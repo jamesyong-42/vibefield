@@ -86,6 +86,7 @@ import {
   createFileCreationRequestRegistry,
   type ProfileStore,
   parseProfileRegistrySnapshot,
+  type RuntimeAgentEventEnvelope,
   type SpawnAgentResult,
 } from "@vibefield/puppeteer-runtime";
 import type { ProcessTable } from "@vibefield/puppeteer-runtime/spawn-through";
@@ -1236,6 +1237,13 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
         entry.lastActivityAt = notice.at;
         this.publish();
       }),
+      // HR-V1 (2026-11-26) — (c) is heard on the runtime's own run rail, live from the moment puppeteer holds a run: a
+      // start it replays while it attaches a run comes before fieldd holds the run's Agent, whose rail keeps nothing
+      // for a late listener. puppeteer marks `onEvent` deprecated for `Agent.on`; this is the one listener that needs
+      // the runtime's rail
+      this.runtime.onEvent((terminalSessionId, envelope) =>
+        this.heardStart(terminalSessionId, envelope),
+      ),
     );
     // R4 — every daemon ready re-applies the record to the personas.
     if (opts.supervisor !== null) {
@@ -2654,10 +2662,12 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
   }
 
   /** HR-V1 (2026-11-26) — a run holds an agent session (`SessionBound`): said when the run enters, whenever its session
-   * changes, and for every session its agent starts inside it, never for a placeholder, provisional or unwritten id
-   * (`isBoundSession`) nor for a child's. Each listener is called synchronously, after the record the statement
-   * describes is written; one that throws is logged, and the run's entry, the next listener and the next statement go
-   * on. The marks record listens (HR-V1's store); `markableRecords` seeds it. */
+   * changes, and for every session its agent starts inside it (a start puppeteer replays while it attaches a run is
+   * said before the run enters, at the time of the move), never for a placeholder, provisional or unwritten id
+   * (`isBoundSession`) nor for a child's. One session may be said by more than one of these and again at every entry:
+   * a listener is idempotent per (provider, nativeSessionId). Each listener is called synchronously, after the record
+   * the statement describes is written; one that throws is logged, and the run's entry, the next listener and the next
+   * statement go on. The marks record listens (HR-V1's store); `markableRecords` seeds it. */
   onSessionBound(listener: (bound: SessionBound) => void): () => void {
     this.sessionBoundListeners.add(listener);
     return () => this.sessionBoundListeners.delete(listener);
@@ -3860,9 +3870,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     if (typeof turnedAt === "string") this.sparkTurned(entry, turnedAt);
     // TH-1, CP-4a2b — every run is heard by its listeners from here: a spark's transcript, a flow's steps
     this.runEntered(entry, agent, launch);
-    // HR-V1 (2026-11-26) — the run holds its session from here: (c) each session its agent starts inside it, and (a)
-    // the one it entered with, once its record is written and when the id is bound
-    this.hearStartedSessions(entry, agent);
+    // HR-V1 (2026-11-26) — (a): the run holds the session it entered with, once its record is written and when the id
+    // is bound ((c), each session its agent starts inside it, is heard on the runtime's rail: `heardStart`)
     if (isBoundSession(info)) {
       this.sayBound(
         this.sessionBound(written, written.continuation.nativeSessionId, begunOf(launch), now),
@@ -6066,57 +6075,68 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     }
   }
 
-  /** HR-V1 (2026-11-26) — (c): every session the run's agent starts inside it is said, a replayed start too, so two
+  /** HR-V1 (2026-11-26) — (c): every session a run's agent starts inside it is said, a replayed start too, so two
    * changes of the run's session between two monitor states are both heard where the continuation's refresh (b) sees
-   * the last alone. The id is the event's own, else its envelope's. A child's start is never said: History takes a
-   * session's tree with its root. While the id is the one the run holds, the run's own flags decide whether it is
-   * bound yet; any other id is held to the placeholder's shape alone. The folder, spark and profile are the record's. */
-  private hearStartedSessions(entry: ManagedEntry, agent: Agent): void {
-    const runtimeRunId = entry.info.runtimeRunId;
-    agent.on("session:started", (envelope) => {
-      if (this.disposed) return;
-      if (
-        envelope.agentId !== undefined ||
-        envelope.actorKey !== undefined ||
-        envelope.actorRole !== undefined
-      )
-        return;
-      const nativeSessionId = envelope.event.nativeSessionId ?? envelope.nativeSessionId;
-      if (nativeSessionId === undefined || nativeSessionId === "") return;
-      let held: AgentSessionInfo | undefined;
-      try {
-        held = agent.info;
-      } catch {
-        // a disposed adapter has no info to read; the id is judged by its shape
-      }
-      const bound =
-        held !== undefined && held.continuation.nativeSessionId === nativeSessionId
-          ? isBoundSession(held)
-          : isBoundContinuation({ nativeSessionId });
-      if (!bound) return;
-      let record: AgentSessionRecord | undefined;
-      try {
-        record = this.records.read(runtimeRunId);
-      } catch (error) {
-        this.logger.warn(
-          "fieldd.agents.started_unsaid",
-          "A session the run's agent started is not said: its record could not be read",
-          { runtimeRunId, reason: error instanceof Error ? error.message : String(error) },
-        );
-        return;
-      }
-      if (record === undefined) {
-        this.logger.warn(
-          "fieldd.agents.started_unsaid",
-          "A session the run's agent started is not said: the run has no verified record",
+   * the last alone. Heard on the runtime's own rail (subscribed at construction), so a start puppeteer replays while it
+   * attaches a run, before fieldd enters the run, is said as well. The id is the event's own, else its envelope's. A
+   * child's start is never said: History takes a session's tree with its root. While the id is the one the run holds,
+   * the run's own flags decide whether it is bound yet; any other id is held to the placeholder's shape alone. The
+   * folder, spark and profile are the run's record's on disk (a re-attached run's, as the last fieldd wrote it). `at` is
+   * the start's own time, the time of the move, so a replayed start keeps its place; the hearing's only when the
+   * envelope's time is unreadable. */
+  private heardStart(terminalSessionId: string, envelope: RuntimeAgentEventEnvelope): void {
+    if (this.disposed) return;
+    const event = envelope.event;
+    if (event.type !== "session:started") return;
+    if (
+      envelope.agentId !== undefined ||
+      envelope.actorKey !== undefined ||
+      envelope.actorRole !== undefined
+    )
+      return;
+    const nativeSessionId = event.nativeSessionId ?? envelope.nativeSessionId;
+    if (nativeSessionId === undefined || nativeSessionId === "") return;
+    const runtimeRunId = envelope.runtimeRunId;
+    // puppeteer revises the run's info before it publishes, so this is the run as the start left it
+    const held = this.runtime.sessionInfo(terminalSessionId);
+    const bound =
+      held !== undefined && held.continuation.nativeSessionId === nativeSessionId
+        ? isBoundSession(held)
+        : isBoundContinuation({ nativeSessionId });
+    if (!bound) return;
+    let record: AgentSessionRecord | undefined;
+    try {
+      record = this.records.read(runtimeRunId);
+    } catch (error) {
+      this.logger.warn(
+        "fieldd.agents.started_unsaid",
+        "A session the run's agent started is not said: its record could not be read",
+        { runtimeRunId, reason: error instanceof Error ? error.message : String(error) },
+      );
+      return;
+    }
+    if (record === undefined) {
+      if (!this.managed.has(runtimeRunId)) {
+        // a fresh run puppeteer holds before fieldd enters it and writes its first record: the entry (a) says the
+        // session the run holds then
+        this.logger.debug(
+          "fieldd.agents.started_before_entry",
+          "A session started before its run entered and was recorded; the entry says the run's session",
           { runtimeRunId },
         );
         return;
       }
-      this.sayBound(
-        this.sessionBound(record, nativeSessionId, "started", this.now().toISOString()),
+      this.logger.warn(
+        "fieldd.agents.started_unsaid",
+        "A session the run's agent started is not said: the run has no verified record",
+        { runtimeRunId },
       );
-    });
+      return;
+    }
+    const at = Number.isFinite(Date.parse(envelope.timestamp))
+      ? new Date(envelope.timestamp).toISOString()
+      : this.now().toISOString();
+    this.sayBound(this.sessionBound(record, nativeSessionId, "started", at));
   }
 
   /** HR-V1 (2026-11-26) — what a run's record says of the session it holds: its folder, spark and profile (This Mac's

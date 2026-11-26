@@ -9,8 +9,13 @@ import {
 } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
 import type { AgentHost, AgentMonitorState } from "@vibefield/puppeteer-core";
-import type { Agent, AgentSessionInfo } from "@vibefield/puppeteer-runtime";
-import { afterEach, describe, expect, it } from "vitest";
+import type {
+  Agent,
+  AgentRuntimeOptions,
+  AgentSessionInfo,
+  RuntimeAgentEventEnvelope,
+} from "@vibefield/puppeteer-runtime";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexService } from "../src/agent-index";
 import { AgentRuntimeService } from "../src/agent-runtime";
 import { SessionRecordStore } from "../src/agent-sessions";
@@ -28,10 +33,48 @@ import { SCRIPTED_ROW } from "./agent-catalog-fixture";
 // `enter`, as the door's spawn, resume, adoption and the boot's re-attach call it, and its monitor states come through
 // the fold's own `onMonitorState`, as puppeteer's runtime calls it (the state is a stand-in: these rows read only the
 // continuation refresh each state ends with). The agent is a fake that does what puppeteer's dispatch does: it revises
-// the run's id first and then tells its listeners. No agent id literal: the provider is the scripted test row's.
+// the run's id first and then tells its listeners, the Agent's and then the runtime's own rail (`onEvent`). (c) is heard
+// on that rail, which puppeteer feeds from the moment it holds a run: a start it replays while it attaches a run, before
+// fieldd holds the run's Agent, is heard there and nowhere else. puppeteer's own runtime is built; its rail and the run
+// info it answers (`sessionInfo`) are opened to this file's fake runs. No agent id literal: the provider is the
+// scripted test row's.
+
+/** Each runtime the service builds: the listeners on its run rail, and the fake runs it holds (by terminal id). */
+type Rail = {
+  listeners: Set<(terminalSessionId: string, envelope: RuntimeAgentEventEnvelope) => void>;
+  held: Map<string, () => AgentSessionInfo>;
+};
+const rails = vi.hoisted(() => new WeakMap<object, Rail>());
+
+vi.mock("@vibefield/puppeteer-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vibefield/puppeteer-runtime")>();
+  return {
+    ...actual,
+    createAgentRuntime: (options: AgentRuntimeOptions) => {
+      const runtime = actual.createAgentRuntime(options);
+      const rail: Rail = { listeners: new Set(), held: new Map() };
+      rails.set(runtime, rail);
+      const subscribe = runtime.onEvent.bind(runtime);
+      const infoOf = runtime.sessionInfo.bind(runtime);
+      runtime.onEvent = (listener) => {
+        rail.listeners.add(listener);
+        const off = subscribe(listener);
+        return () => {
+          rail.listeners.delete(listener);
+          off();
+        };
+      };
+      runtime.sessionInfo = (terminalSessionId) =>
+        rail.held.get(terminalSessionId)?.() ?? infoOf(terminalSessionId);
+      return runtime;
+    },
+  };
+});
 
 const PROVIDER = SCRIPTED_ROW.id;
 const T0 = "2026-11-26T06:00:00.000Z";
+/** a session start an attach replays: the move was made while no fieldd ran, before this service's clock */
+const EARLIER = "2026-11-26T05:12:34.000Z";
 const CWD = "/stand-in/work/app";
 const SPARK = "sp-abc123" as SparkId;
 
@@ -88,6 +131,10 @@ interface Harness {
   records: SessionRecordStore;
   /** a monitor state for the run, as puppeteer's runtime pushes one */
   state(runtimeRunId: string): void;
+  /** the runtime holds a run from here: its `sessionInfo` answers the run's info, as puppeteer's does once it holds it */
+  hold(terminalSessionId: string, info: () => AgentSessionInfo): void;
+  /** an event on the runtime's run rail, to every listener of it (`onEvent`) */
+  publish(terminalSessionId: string, envelope: RuntimeAgentEventEnvelope): void;
 }
 
 function harness(root?: string): Harness {
@@ -117,6 +164,9 @@ function harness(root?: string): Harness {
   const heard: SessionBound[] = [];
   service.onSessionBound((bound) => heard.push(bound));
   const fold = service as unknown as Fold;
+  const rail = rails.get(service.runtime);
+  if (rail === undefined)
+    throw new Error("the service built no runtime through puppeteer's factory");
   return {
     root: userRoot,
     service,
@@ -126,6 +176,10 @@ function harness(root?: string): Harness {
     records: recordStore(userRoot),
     state: (runtimeRunId) =>
       fold.onMonitorState({ runtimeRunId, schemaVersion: 0 } as unknown as AgentMonitorState),
+    hold: (terminalSessionId, info) => void rail.held.set(terminalSessionId, info),
+    publish: (terminalSessionId, envelope) => {
+      for (const listener of [...rail.listeners]) listener(terminalSessionId, envelope);
+    },
   };
 }
 
@@ -144,14 +198,23 @@ interface FakeRun {
   runtimeRunId: string;
   /** puppeteer's revision of the run's session (`updateNativeSession`): the id and its continuation's flags */
   rebind(nativeSessionId: string, flags?: Flags): void;
-  /** a `session:started` on the run's rail; the run's id is revised first, as puppeteer's dispatch does */
+  /** a `session:started` on the run's rails; the run's id is revised first, as puppeteer's dispatch does, and the
+   * envelope's time is the producer's (`timestamp`, T0 unless named) */
   started(
     nativeSessionId: string | undefined,
-    envelope?: { nativeSessionId?: string; replay?: boolean; agentId?: string; revise?: boolean },
+    envelope?: {
+      nativeSessionId?: string;
+      replay?: boolean;
+      agentId?: string;
+      revise?: boolean;
+      timestamp?: string;
+    },
   ): void;
 }
 
+/** A run puppeteer holds in `h`'s runtime from here (as it does from its spawn or its attach, before fieldd enters it). */
 function fakeRun(
+  h: Harness,
   runtimeRunId: string,
   nativeSessionId: string,
   opts: Flags & { profileId?: string; profileSetId?: string } = {},
@@ -186,6 +249,7 @@ function fakeRun(
     ...(opts.profileId !== undefined ? { profileId: opts.profileId } : {}),
     ...(opts.profileSetId !== undefined ? { profileSetId: opts.profileSetId } : {}),
   } as unknown as AgentSessionInfo;
+  h.hold(terminalSessionId, () => structuredClone(info));
   const listeners = new Map<string, Set<(envelope: unknown) => void>>();
   let sequence = 0;
   const agent = {
@@ -223,8 +287,11 @@ function fakeRun(
         rebind(revised);
       sequence += 1;
       const published = {
+        eventId: `${runtimeRunId}-e${sequence}`,
         type: "session:started",
         category: "session",
+        runtimeRunId,
+        runtimeEpoch: 1,
         sequence,
         sessionId: terminalSessionId,
         ...(envelope.nativeSessionId !== undefined
@@ -232,13 +299,15 @@ function fakeRun(
           : {}),
         ...(envelope.agentId !== undefined ? { agentId: envelope.agentId } : {}),
         ...(envelope.replay === true ? { replay: true } : {}),
-        timestamp: T0,
+        timestamp: envelope.timestamp ?? T0,
         monotonicTime: sequence,
         source: "native-hook",
         confidence: "exact",
         event: { type: "session:started", ...(id !== undefined ? { nativeSessionId: id } : {}) },
-      };
+      } as unknown as RuntimeAgentEventEnvelope;
+      // the Agent's listeners, then the runtime's rail, with one envelope (puppeteer's `dispatch`)
       for (const listener of [...(listeners.get("session:started") ?? [])]) listener(published);
+      h.publish(terminalSessionId, published);
     },
   };
 }
@@ -286,7 +355,7 @@ describe("a run says it holds its session as it enters (HR-V1, emit point a)", (
     h.service.onSessionBound((bound) => {
       onDisk.push(h.records.read(bound.runtimeRunId)?.continuation.nativeSessionId);
     });
-    const run = fakeRun("r-spawn", "sess-1");
+    const run = fakeRun(h, "r-spawn", "sess-1");
     h.fold.enter(run.agent, { ...birth, spark: SPARK });
     expect(h.heard).toEqual([
       {
@@ -305,9 +374,9 @@ describe("a run says it holds its session as it enters (HR-V1, emit point a)", (
 
   it("a resume says resume and an adoption says adopt; a profile's run carries its persona and set", () => {
     const h = harness();
-    h.fold.enter(fakeRun("r-resume", "sess-2").agent, { ...birth, resumed: true });
+    h.fold.enter(fakeRun(h, "r-resume", "sess-2").agent, { ...birth, resumed: true });
     h.fold.enter(
-      fakeRun("r-adopt", "sess-3", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      fakeRun(h, "r-adopt", "sess-3", { profileId: "scripted:work", profileSetId: "work" }).agent,
       { ...birth, adopted: { process: { pid: 4242, startedAt: T0 } } },
     );
     expect(said(h.heard)).toEqual([
@@ -325,7 +394,8 @@ describe("a run says it holds its session as it enters (HR-V1, emit point a)", (
     // the run as the last fieldd left it, and that fieldd stopped
     const first = harness(root);
     first.fold.enter(
-      fakeRun("r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      fakeRun(first, "r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" })
+        .agent,
       { cwd: "/stand-in/work/kept", turnedAt: null, spark: SPARK },
     );
     await first.service.dispose();
@@ -335,7 +405,7 @@ describe("a run says it holds its session as it enters (HR-V1, emit point a)", (
     const h = harness(root);
     const terminal = { sessionId: "term-r-again" } as unknown as TerminalInfo;
     h.fold.enter(
-      fakeRun("r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      fakeRun(h, "r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" }).agent,
       { cwd: "/stand-in/work/kept", reattached: { record, terminal } },
     );
     expect(h.heard).toEqual([
@@ -361,7 +431,7 @@ describe("a change of the run's session is said once (HR-V1, emit point b)", () 
     h.service.onSessionBound((bound) => {
       onDisk.push(h.records.read(bound.runtimeRunId)?.continuation.nativeSessionId);
     });
-    const run = fakeRun("r-change", "sess-a");
+    const run = fakeRun(h, "r-change", "sess-a");
     h.fold.enter(run.agent, birth);
     h.state("r-change");
     h.state("r-change");
@@ -379,11 +449,11 @@ describe("a change of the run's session is said once (HR-V1, emit point b)", () 
 
   it("a placeholder, a provisional id and an unwritten one say nothing until the run binds, then say it once", () => {
     const h = harness();
-    const placeholder = fakeRun("r-pending", "scripted-pending-3f2a");
-    const provisional = fakeRun("r-provisional", "c0ffee00-0000-4000-8000-000000000001", {
+    const placeholder = fakeRun(h, "r-pending", "scripted-pending-3f2a");
+    const provisional = fakeRun(h, "r-provisional", "c0ffee00-0000-4000-8000-000000000001", {
       provisional: true,
     });
-    const unwritten = fakeRun("r-unwritten", "sess-u0", { resumable: false });
+    const unwritten = fakeRun(h, "r-unwritten", "sess-u0", { resumable: false });
     for (const run of [placeholder, provisional, unwritten]) h.fold.enter(run.agent, birth);
     for (const run of [placeholder, provisional, unwritten]) h.state(run.runtimeRunId);
     // the placeholder's own start is not a binding either
@@ -409,7 +479,7 @@ describe("a change of the run's session is said once (HR-V1, emit point b)", () 
 
   it("a resumable flip under the same id says it once", () => {
     const h = harness();
-    const run = fakeRun("r-flip", "sess-f", { resumable: false });
+    const run = fakeRun(h, "r-flip", "sess-f", { resumable: false });
     h.fold.enter(run.agent, birth);
     h.state("r-flip");
     expect(h.heard).toEqual([]);
@@ -418,7 +488,7 @@ describe("a change of the run's session is said once (HR-V1, emit point b)", () 
     h.state("r-flip");
     expect(said(h.heard)).toEqual([["r-flip", "sess-f", "change"]]);
     // a provisional flag dropped under the same id is the same binding
-    const flagged = fakeRun("r-flag", "sess-g", { provisional: true });
+    const flagged = fakeRun(h, "r-flag", "sess-g", { provisional: true });
     h.fold.enter(flagged.agent, birth);
     flagged.rebind("sess-g");
     h.state("r-flag");
@@ -430,7 +500,7 @@ describe("a change of the run's session is said once (HR-V1, emit point b)", () 
 describe("every session the agent starts inside the run is said (HR-V1, emit point c)", () => {
   it("two starts with two ids between two monitor states are both said, in order", () => {
     const h = harness();
-    const run = fakeRun("r-two", "sess-0");
+    const run = fakeRun(h, "r-two", "sess-0");
     h.fold.enter(run.agent, birth);
     h.state("r-two");
     run.started("sess-1");
@@ -448,7 +518,7 @@ describe("every session the agent starts inside the run is said (HR-V1, emit poi
 
   it("a replayed start is said too, and so is one whose id rides only its envelope", () => {
     const h = harness();
-    const run = fakeRun("r-replay", "sess-0");
+    const run = fakeRun(h, "r-replay", "sess-0");
     h.fold.enter(run.agent, { ...birth, spark: SPARK });
     run.started("sess-r", { replay: true, revise: false });
     run.started(undefined, { nativeSessionId: "sess-e" });
@@ -461,9 +531,81 @@ describe("every session the agent starts inside the run is said (HR-V1, emit poi
     expect(h.heard.every((bound) => bound.cwd === CWD && bound.spark === SPARK)).toBe(true);
   });
 
+  it("a start is said at its own time: a replayed one at the time of the move, never of the hearing", () => {
+    const h = harness();
+    const run = fakeRun(h, "r-when", "sess-0");
+    h.fold.enter(run.agent, birth);
+    // a rotation the agent made while no fieldd ran, replayed with its own time, and the run's id revised to it
+    run.started("sess-r2", { replay: true, timestamp: EARLIER });
+    // a producer's time without milliseconds is said in the records' own form
+    run.started("sess-r3", { timestamp: "2026-11-26T05:30:00Z" });
+    // a time no clock reads: the hearing's
+    run.started("sess-r4", { timestamp: "not a time" });
+    expect(h.heard.map((bound) => [bound.nativeSessionId, bound.learned, bound.at])).toEqual([
+      ["sess-0", "spawn", T0],
+      ["sess-r2", "started", EARLIER],
+      ["sess-r3", "started", "2026-11-26T05:30:00.000Z"],
+      ["sess-r4", "started", T0],
+    ]);
+  });
+
+  it("a start replayed while a run is attached, before this fieldd enters it, is said from the run's record", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vf-bound-"));
+    roots.push(root);
+    // the run as the last fieldd left it, and that fieldd stopped
+    const first = harness(root);
+    first.fold.enter(
+      fakeRun(first, "r-attach", "sess-1", { profileId: "scripted:work", profileSetId: "work" })
+        .agent,
+      { cwd: "/stand-in/work/kept", turnedAt: null, spark: SPARK },
+    );
+    await first.service.dispose();
+    const record = first.records.read("r-attach");
+    expect(record?.continuation.nativeSessionId).toBe("sess-1");
+    // this fieldd attaches it: puppeteer holds the run and, before it hands the Agent back, replays the session the
+    // agent moved to while no fieldd ran
+    const h = harness(root);
+    const run = fakeRun(h, "r-attach", "sess-1", {
+      profileId: "scripted:work",
+      profileSetId: "work",
+    });
+    run.started("sess-2", { replay: true, timestamp: EARLIER });
+    expect(h.heard).toEqual([
+      {
+        runtimeRunId: "r-attach",
+        provider: PROVIDER,
+        nativeSessionId: "sess-2",
+        cwd: "/stand-in/work/kept",
+        profileId: "scripted:work",
+        profileSet: "work",
+        spark: SPARK,
+        at: EARLIER,
+        learned: "started",
+      },
+    ]);
+    // the attach returns and the run enters, holding the session it moved to
+    const terminal = { sessionId: "term-r-attach" } as unknown as TerminalInfo;
+    h.fold.enter(run.agent, { cwd: "/stand-in/work/kept", reattached: { record, terminal } });
+    expect(said(h.heard)).toEqual([
+      ["r-attach", "sess-2", "started"],
+      ["r-attach", "sess-2", "reattach"],
+    ]);
+    expect(h.records.read("r-attach")?.continuation.nativeSessionId).toBe("sess-2");
+  });
+
+  it("a start before a fresh run's first record says nothing, and the run's entry says the session it holds", () => {
+    const h = harness();
+    const run = fakeRun(h, "r-early", "sess-0");
+    run.started("sess-1");
+    expect(h.heard).toEqual([]);
+    expect(h.logged.filter((line) => line.event === "fieldd.agents.started_unsaid")).toEqual([]);
+    h.fold.enter(run.agent, birth);
+    expect(said(h.heard)).toEqual([["r-early", "sess-1", "spawn"]]);
+  });
+
   it("a child's start is never said; a start under the run's own unwritten id waits for its binding", () => {
     const h = harness();
-    const run = fakeRun("r-child", "sess-0");
+    const run = fakeRun(h, "r-child", "sess-0");
     h.fold.enter(run.agent, birth);
     run.started("sess-child", { agentId: "child-7" });
     expect(said(h.heard)).toEqual([["r-child", "sess-0", "spawn"]]);
@@ -484,9 +626,9 @@ describe("every session the agent starts inside the run is said (HR-V1, emit poi
 describe("an id the index refuses is never said (HR-V1)", () => {
   it("at entry, at a change and at a start, and the run enters all the same", () => {
     const h = harness();
-    const slashed = fakeRun("r-slash", "a/b");
+    const slashed = fakeRun(h, "r-slash", "a/b");
     expect(() => h.fold.enter(slashed.agent, birth)).not.toThrow();
-    const run = fakeRun("r-long", "sess-0");
+    const run = fakeRun(h, "r-long", "sess-0");
     h.fold.enter(run.agent, birth);
     run.rebind("x".repeat(257));
     h.state("r-long");
@@ -596,7 +738,7 @@ describe("markableRecords — the marks' seed from the verified session records 
 
   it("a run bound since its record was written is seeded under its bound id", () => {
     const h = harness();
-    const run = fakeRun("r-later", "scripted-pending-1");
+    const run = fakeRun(h, "r-later", "scripted-pending-1");
     h.fold.enter(run.agent, birth);
     expect(h.service.markableRecords()).toEqual([]);
     run.rebind("sess-later");
@@ -616,7 +758,7 @@ describe("a listener that throws (HR-V1)", () => {
     h.service.onSessionBound((bound) => after.push(bound));
     const off = h.service.onSessionBound((bound) => gone.push(bound));
     off();
-    const run = fakeRun("r-throws", "sess-t");
+    const run = fakeRun(h, "r-throws", "sess-t");
     let entered: unknown;
     expect(() => {
       entered = h.fold.enter(run.agent, birth);
