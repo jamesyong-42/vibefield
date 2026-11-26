@@ -1,0 +1,638 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type AgentSessionRecord,
+  LAYOUT,
+  type SparkId,
+  type TerminalInfo,
+} from "@vibefield/contracts";
+import type { LogFields, Logger } from "@vibefield/logging";
+import type { AgentHost, AgentMonitorState } from "@vibefield/puppeteer-core";
+import type { Agent, AgentSessionInfo } from "@vibefield/puppeteer-runtime";
+import { afterEach, describe, expect, it } from "vitest";
+import type { IndexService } from "../src/agent-index";
+import { AgentRuntimeService } from "../src/agent-runtime";
+import { SessionRecordStore } from "../src/agent-sessions";
+import type { SecretStore } from "../src/plugin-settings";
+import { isBoundSession, type SessionBound } from "../src/run-entry";
+import { SCRIPTED_ROW } from "./agent-catalog-fixture";
+
+// HR-V1 (2026-11-26) — the runtime says, in one place, that a run holds an agent session (`onSessionBound`): (a) when
+// the run enters, after its record is written, learned as it began; (b) when the continuation's refresh sees the run's
+// session change, or its id become bound, once per change; (c) at every `session:started` of the run, a replayed one
+// too. Never a placeholder, a provisional or an unwritten id, nor a child's, nor one the index's grammar refuses.
+// `markableRecords` reads the same statements back from the verified session records, for the marks' seed.
+//
+// The service is built as fieldd builds it, over a temp user root with no floor; a run enters through the fold's own
+// `enter`, as the door's spawn, resume, adoption and the boot's re-attach call it, and its monitor states come through
+// the fold's own `onMonitorState`, as puppeteer's runtime calls it (the state is a stand-in: these rows read only the
+// continuation refresh each state ends with). The agent is a fake that does what puppeteer's dispatch does: it revises
+// the run's id first and then tells its listeners. No agent id literal: the provider is the scripted test row's.
+
+const PROVIDER = SCRIPTED_ROW.id;
+const T0 = "2026-11-26T06:00:00.000Z";
+const CWD = "/stand-in/work/app";
+const SPARK = "sp-abc123" as SparkId;
+
+const roots: string[] = [];
+const services: AgentRuntimeService[] = [];
+afterEach(async () => {
+  for (const service of services.splice(0)) await service.dispose();
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+/** A keychain in a map, so no row reaches the machine's. */
+function memoryKeychain(): SecretStore {
+  const entries = new Map<string, string>();
+  return {
+    get: async (service, account) => entries.get(`${service}/${account}`) ?? null,
+    set: async (service, account, value) => {
+      entries.set(`${service}/${account}`, value);
+    },
+    delete: async (service, account) => {
+      entries.delete(`${service}/${account}`);
+    },
+  };
+}
+
+type Logged = { event: string; attrs: LogFields | undefined };
+
+function capture(events: Logged[]): Logger {
+  const logger: Logger = {
+    child: () => logger,
+    trace: () => undefined,
+    debug: () => undefined,
+    info: () => undefined,
+    warn: (event, _m, attrs) => void events.push({ event, attrs }),
+    error: (event, _m, _e, attrs) => void events.push({ event, attrs }),
+    fatal: () => undefined,
+    isLevelEnabled: () => true,
+  };
+  return logger;
+}
+
+/** The fold's two entries this file drives: a run entering, and puppeteer's monitor state for it. */
+type Fold = {
+  enter(agent: Agent, launch: Record<string, unknown>): unknown;
+  onMonitorState(state: AgentMonitorState): void;
+};
+
+interface Harness {
+  root: string;
+  service: AgentRuntimeService;
+  fold: Fold;
+  heard: SessionBound[];
+  logged: Logged[];
+  /** the session records as fieldd keeps them (the same folder and key) */
+  records: SessionRecordStore;
+  /** a monitor state for the run, as puppeteer's runtime pushes one */
+  state(runtimeRunId: string): void;
+}
+
+function harness(root?: string): Harness {
+  const userRoot = root ?? mkdtempSync(join(tmpdir(), "vf-bound-"));
+  if (root === undefined) roots.push(userRoot);
+  mkdirSync(join(userRoot, "bin"), { recursive: true });
+  const refuse = () => {
+    throw new Error("this file's host starts no terminal");
+  };
+  const logged: Logged[] = [];
+  const service = new AgentRuntimeService({
+    userRoot,
+    vibefieldRoot: null,
+    index: {} as unknown as IndexService,
+    supervisor: null,
+    host: { spawnTerminal: refuse, automateTerminal: refuse } as unknown as AgentHost,
+    providers: () => [],
+    home: userRoot,
+    searchPath: join(userRoot, "bin"),
+    installHome: userRoot,
+    secretStore: memoryKeychain(),
+    runLedgerWriteMs: 0,
+    now: () => new Date(T0),
+    logger: capture(logged),
+  });
+  services.push(service);
+  const heard: SessionBound[] = [];
+  service.onSessionBound((bound) => heard.push(bound));
+  const fold = service as unknown as Fold;
+  return {
+    root: userRoot,
+    service,
+    fold,
+    heard,
+    logged,
+    records: recordStore(userRoot),
+    state: (runtimeRunId) =>
+      fold.onMonitorState({ runtimeRunId, schemaVersion: 0 } as unknown as AgentMonitorState),
+  };
+}
+
+function recordStore(root: string): SessionRecordStore {
+  return new SessionRecordStore({
+    dir: join(root, ...LAYOUT.AGENT_SESSIONS_DIR),
+    keyPath: join(root, ...LAYOUT.AGENT_SESSIONS_KEY_FILE),
+    now: () => new Date(T0),
+  });
+}
+
+type Flags = { resumable?: boolean; provisional?: boolean };
+
+interface FakeRun {
+  agent: Agent;
+  runtimeRunId: string;
+  /** puppeteer's revision of the run's session (`updateNativeSession`): the id and its continuation's flags */
+  rebind(nativeSessionId: string, flags?: Flags): void;
+  /** a `session:started` on the run's rail; the run's id is revised first, as puppeteer's dispatch does */
+  started(
+    nativeSessionId: string | undefined,
+    envelope?: { nativeSessionId?: string; replay?: boolean; agentId?: string; revise?: boolean },
+  ): void;
+}
+
+function fakeRun(
+  runtimeRunId: string,
+  nativeSessionId: string,
+  opts: Flags & { profileId?: string; profileSetId?: string } = {},
+): FakeRun {
+  const terminalSessionId = `term-${runtimeRunId}`;
+  const continuationOf = (id: string, flags: Flags) => ({
+    providerId: PROVIDER,
+    nativeSessionId: id,
+    implementation: "native",
+    ...(flags.resumable !== undefined ? { resumable: flags.resumable } : {}),
+    ...(flags.provisional !== undefined ? { provisional: flags.provisional } : {}),
+  });
+  let revision = 1;
+  const info = {
+    provider: { id: PROVIDER, label: SCRIPTED_ROW.label },
+    agent: PROVIDER,
+    runtimeRunId,
+    runtimeEpoch: 1,
+    terminalSessionId,
+    nativeSession: {
+      namespace: PROVIDER,
+      id: nativeSessionId,
+      basis: "observed",
+      quality: "exact",
+    },
+    nativeSessionRevision: revision,
+    continuation: continuationOf(nativeSessionId, opts),
+    externalRefs: [],
+    sessionId: nativeSessionId,
+    runtimeSessionId: terminalSessionId,
+    workspace: { mode: "direct", root: CWD, sourcePath: CWD },
+    ...(opts.profileId !== undefined ? { profileId: opts.profileId } : {}),
+    ...(opts.profileSetId !== undefined ? { profileSetId: opts.profileSetId } : {}),
+  } as unknown as AgentSessionInfo;
+  const listeners = new Map<string, Set<(envelope: unknown) => void>>();
+  let sequence = 0;
+  const agent = {
+    get info() {
+      return structuredClone(info);
+    },
+    get runtimeRunId() {
+      return runtimeRunId;
+    },
+    state: { lifecycle: "running" },
+    observationLevel: "unknown",
+    on(selector: string, listener: (envelope: unknown) => void) {
+      const set = listeners.get(selector) ?? new Set();
+      set.add(listener);
+      listeners.set(selector, set);
+      return () => set.delete(listener);
+    },
+  } as unknown as Agent;
+  const rebind = (id: string, flags: Flags = {}): void => {
+    revision += 1;
+    Object.assign(info, {
+      nativeSession: { ...info.nativeSession, id },
+      nativeSessionRevision: revision,
+      continuation: continuationOf(id, flags),
+      sessionId: id,
+    });
+  };
+  return {
+    agent,
+    runtimeRunId,
+    rebind,
+    started(id, envelope = {}) {
+      const revised = envelope.nativeSessionId ?? id;
+      if (envelope.revise !== false && envelope.agentId === undefined && revised !== undefined)
+        rebind(revised);
+      sequence += 1;
+      const published = {
+        type: "session:started",
+        category: "session",
+        sequence,
+        sessionId: terminalSessionId,
+        ...(envelope.nativeSessionId !== undefined
+          ? { nativeSessionId: envelope.nativeSessionId }
+          : {}),
+        ...(envelope.agentId !== undefined ? { agentId: envelope.agentId } : {}),
+        ...(envelope.replay === true ? { replay: true } : {}),
+        timestamp: T0,
+        monotonicTime: sequence,
+        source: "native-hook",
+        confidence: "exact",
+        event: { type: "session:started", ...(id !== undefined ? { nativeSessionId: id } : {}) },
+      };
+      for (const listener of [...(listeners.get("session:started") ?? [])]) listener(published);
+    },
+  };
+}
+
+/** What a run says, reduced to the facts a row asserts. */
+const said = (heard: readonly SessionBound[]) =>
+  heard.map((bound) => [bound.runtimeRunId, bound.nativeSessionId, bound.learned]);
+
+const birth = { cwd: CWD, turnedAt: null };
+
+describe("isBoundSession — whether the run's id names the session it holds (HR-V1)", () => {
+  const facts = (id: string, continuation: Record<string, unknown> = {}) =>
+    ({
+      nativeSession: { namespace: PROVIDER, id, basis: "observed", quality: "exact" },
+      continuation: {
+        providerId: PROVIDER,
+        nativeSessionId: id,
+        implementation: "native",
+        ...continuation,
+      },
+    }) as unknown as Pick<AgentSessionInfo, "nativeSession" | "continuation">;
+
+  it("binds an id the agent has written, and no placeholder, provisional or unwritten one", () => {
+    expect(isBoundSession(facts("9b1d4f2e-1c3a-4e5f-8a7b-0c1d2e3f4a5b"))).toBe(true);
+    expect(isBoundSession(facts("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", { resumable: true }))).toBe(
+      true,
+    );
+    expect(isBoundSession(facts("scripted-pending-3f2a"))).toBe(false);
+    expect(isBoundSession(facts("x2-pending-1"))).toBe(false);
+    expect(isBoundSession(facts("sess-1", { resumable: false }))).toBe(false);
+    // puppeteer's flag, read by name: the pin this tree builds on never writes it
+    expect(isBoundSession(facts("sess-1", { provisional: true }))).toBe(false);
+    expect(isBoundSession(facts("sess-1", { provisional: false }))).toBe(true);
+    // the shape is a lowercase word then `-pending-`; an id that only contains the word is bound
+    expect(isBoundSession(facts("pending-1"))).toBe(true);
+    expect(isBoundSession(facts("Scripted-pending-1"))).toBe(true);
+    expect(isBoundSession(facts("sess-pending"))).toBe(true);
+  });
+});
+
+describe("a run says it holds its session as it enters (HR-V1, emit point a)", () => {
+  it("a spawn says spawn, after its record is written, with the record's folder, spark and set", () => {
+    const h = harness();
+    const onDisk: Array<string | undefined> = [];
+    h.service.onSessionBound((bound) => {
+      onDisk.push(h.records.read(bound.runtimeRunId)?.continuation.nativeSessionId);
+    });
+    const run = fakeRun("r-spawn", "sess-1");
+    h.fold.enter(run.agent, { ...birth, spark: SPARK });
+    expect(h.heard).toEqual([
+      {
+        runtimeRunId: "r-spawn",
+        provider: PROVIDER,
+        nativeSessionId: "sess-1",
+        cwd: CWD,
+        profileSet: "native",
+        spark: SPARK,
+        at: T0,
+        learned: "spawn",
+      },
+    ]);
+    expect(onDisk, "the record held the id when it was said").toEqual(["sess-1"]);
+  });
+
+  it("a resume says resume and an adoption says adopt; a profile's run carries its persona and set", () => {
+    const h = harness();
+    h.fold.enter(fakeRun("r-resume", "sess-2").agent, { ...birth, resumed: true });
+    h.fold.enter(
+      fakeRun("r-adopt", "sess-3", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      { ...birth, adopted: { process: { pid: 4242, startedAt: T0 } } },
+    );
+    expect(said(h.heard)).toEqual([
+      ["r-resume", "sess-2", "resume"],
+      ["r-adopt", "sess-3", "adopt"],
+    ]);
+    expect(h.heard[0]?.profileSet).toBe("native");
+    expect(h.heard[1]).toMatchObject({ profileId: "scripted:work", profileSet: "work" });
+    expect(h.heard[1]?.spark).toBeUndefined();
+  });
+
+  it("a re-attach says reattach with its record's id, folder, spark and set", async () => {
+    const root = mkdtempSync(join(tmpdir(), "vf-bound-"));
+    roots.push(root);
+    // the run as the last fieldd left it, and that fieldd stopped
+    const first = harness(root);
+    first.fold.enter(
+      fakeRun("r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      { cwd: "/stand-in/work/kept", turnedAt: null, spark: SPARK },
+    );
+    await first.service.dispose();
+    const record = first.records.read("r-again");
+    expect(record?.continuation.nativeSessionId).toBe("sess-4");
+    // this fieldd attaches it: puppeteer hands back the record's own id
+    const h = harness(root);
+    const terminal = { sessionId: "term-r-again" } as unknown as TerminalInfo;
+    h.fold.enter(
+      fakeRun("r-again", "sess-4", { profileId: "scripted:work", profileSetId: "work" }).agent,
+      { cwd: "/stand-in/work/kept", reattached: { record, terminal } },
+    );
+    expect(h.heard).toEqual([
+      {
+        runtimeRunId: "r-again",
+        provider: PROVIDER,
+        nativeSessionId: "sess-4",
+        cwd: "/stand-in/work/kept",
+        profileId: "scripted:work",
+        profileSet: "work",
+        spark: SPARK,
+        at: T0,
+        learned: "reattach",
+      },
+    ]);
+  });
+});
+
+describe("a change of the run's session is said once (HR-V1, emit point b)", () => {
+  it("says change at the state that brings a new id, after the record's write, and not at every state", () => {
+    const h = harness();
+    const onDisk: Array<string | undefined> = [];
+    h.service.onSessionBound((bound) => {
+      onDisk.push(h.records.read(bound.runtimeRunId)?.continuation.nativeSessionId);
+    });
+    const run = fakeRun("r-change", "sess-a");
+    h.fold.enter(run.agent, birth);
+    h.state("r-change");
+    h.state("r-change");
+    run.rebind("sess-b");
+    h.state("r-change");
+    h.state("r-change");
+    h.state("r-change");
+    expect(said(h.heard)).toEqual([
+      ["r-change", "sess-a", "spawn"],
+      ["r-change", "sess-b", "change"],
+    ]);
+    expect(onDisk).toEqual(["sess-a", "sess-b"]);
+    expect(h.records.read("r-change")?.continuation.nativeSessionId).toBe("sess-b");
+  });
+
+  it("a placeholder, a provisional id and an unwritten one say nothing until the run binds, then say it once", () => {
+    const h = harness();
+    const placeholder = fakeRun("r-pending", "scripted-pending-3f2a");
+    const provisional = fakeRun("r-provisional", "c0ffee00-0000-4000-8000-000000000001", {
+      provisional: true,
+    });
+    const unwritten = fakeRun("r-unwritten", "sess-u0", { resumable: false });
+    for (const run of [placeholder, provisional, unwritten]) h.fold.enter(run.agent, birth);
+    for (const run of [placeholder, provisional, unwritten]) h.state(run.runtimeRunId);
+    // the placeholder's own start is not a binding either
+    placeholder.started("scripted-pending-3f2a");
+    expect(h.heard, "nothing is said before a run binds").toEqual([]);
+    // each binds to the session its agent found, and the monitor brings it
+    placeholder.rebind("sess-p", { resumable: false });
+    h.state("r-pending");
+    expect(h.heard, "found, and not written yet").toEqual([]);
+    placeholder.rebind("sess-p");
+    provisional.rebind("sess-q");
+    unwritten.rebind("sess-u");
+    for (const run of [placeholder, provisional, unwritten]) {
+      h.state(run.runtimeRunId);
+      h.state(run.runtimeRunId);
+    }
+    expect(said(h.heard)).toEqual([
+      ["r-pending", "sess-p", "change"],
+      ["r-provisional", "sess-q", "change"],
+      ["r-unwritten", "sess-u", "change"],
+    ]);
+  });
+
+  it("a resumable flip under the same id says it once", () => {
+    const h = harness();
+    const run = fakeRun("r-flip", "sess-f", { resumable: false });
+    h.fold.enter(run.agent, birth);
+    h.state("r-flip");
+    expect(h.heard).toEqual([]);
+    run.rebind("sess-f", { resumable: true });
+    h.state("r-flip");
+    h.state("r-flip");
+    expect(said(h.heard)).toEqual([["r-flip", "sess-f", "change"]]);
+    // a provisional flag dropped under the same id is the same binding
+    const flagged = fakeRun("r-flag", "sess-g", { provisional: true });
+    h.fold.enter(flagged.agent, birth);
+    flagged.rebind("sess-g");
+    h.state("r-flag");
+    h.state("r-flag");
+    expect(said(h.heard).slice(1)).toEqual([["r-flag", "sess-g", "change"]]);
+  });
+});
+
+describe("every session the agent starts inside the run is said (HR-V1, emit point c)", () => {
+  it("two starts with two ids between two monitor states are both said, in order", () => {
+    const h = harness();
+    const run = fakeRun("r-two", "sess-0");
+    h.fold.enter(run.agent, birth);
+    h.state("r-two");
+    run.started("sess-1");
+    run.started("sess-2");
+    h.state("r-two");
+    expect(said(h.heard)).toEqual([
+      ["r-two", "sess-0", "spawn"],
+      ["r-two", "sess-1", "started"],
+      ["r-two", "sess-2", "started"],
+      // the refresh sees the last alone
+      ["r-two", "sess-2", "change"],
+    ]);
+    expect(h.heard.slice(1).every((bound) => bound.cwd === CWD && bound.at === T0)).toBe(true);
+  });
+
+  it("a replayed start is said too, and so is one whose id rides only its envelope", () => {
+    const h = harness();
+    const run = fakeRun("r-replay", "sess-0");
+    h.fold.enter(run.agent, { ...birth, spark: SPARK });
+    run.started("sess-r", { replay: true, revise: false });
+    run.started(undefined, { nativeSessionId: "sess-e" });
+    expect(said(h.heard)).toEqual([
+      ["r-replay", "sess-0", "spawn"],
+      ["r-replay", "sess-r", "started"],
+      ["r-replay", "sess-e", "started"],
+    ]);
+    // the folder and the spark are the run's record's, never the event's
+    expect(h.heard.every((bound) => bound.cwd === CWD && bound.spark === SPARK)).toBe(true);
+  });
+
+  it("a child's start is never said; a start under the run's own unwritten id waits for its binding", () => {
+    const h = harness();
+    const run = fakeRun("r-child", "sess-0");
+    h.fold.enter(run.agent, birth);
+    run.started("sess-child", { agentId: "child-7" });
+    expect(said(h.heard)).toEqual([["r-child", "sess-0", "spawn"]]);
+    // a session found and not yet written: its start says nothing, its first write says it once
+    run.started("sess-new");
+    run.rebind("sess-late", { resumable: false });
+    run.started("sess-late", { revise: false });
+    run.rebind("sess-late");
+    h.state("r-child");
+    expect(said(h.heard)).toEqual([
+      ["r-child", "sess-0", "spawn"],
+      ["r-child", "sess-new", "started"],
+      ["r-child", "sess-late", "change"],
+    ]);
+  });
+});
+
+describe("an id the index refuses is never said (HR-V1)", () => {
+  it("at entry, at a change and at a start, and the run enters all the same", () => {
+    const h = harness();
+    const slashed = fakeRun("r-slash", "a/b");
+    expect(() => h.fold.enter(slashed.agent, birth)).not.toThrow();
+    const run = fakeRun("r-long", "sess-0");
+    h.fold.enter(run.agent, birth);
+    run.rebind("x".repeat(257));
+    h.state("r-long");
+    run.started("nul\u0000id");
+    run.started("é".repeat(129));
+    run.started("y".repeat(256));
+    expect(said(h.heard)).toEqual([
+      ["r-long", "sess-0", "spawn"],
+      ["r-long", "y".repeat(256), "started"],
+    ]);
+    expect(
+      h.logged.filter((line) => line.event === "fieldd.agents.session_unsayable"),
+    ).toHaveLength(4);
+    // the id is never written into the log
+    for (const line of h.logged) expect(JSON.stringify(line.attrs ?? {})).not.toContain("a/b");
+  });
+});
+
+describe("markableRecords — the marks' seed from the verified session records (HR-V1)", () => {
+  it("one per verified record with a bound id, learned seed, at its birth, with its folder, spark and set", () => {
+    const h = harness();
+    const store = h.records;
+    const record = (
+      runtimeRunId: string,
+      nativeSessionId: string,
+      extra: Omit<Partial<AgentSessionRecord>, "continuation"> & {
+        continuation?: Record<string, unknown>;
+      } = {},
+    ): AgentSessionRecord => {
+      const { continuation, ...rest } = extra;
+      return {
+        format: 1,
+        runtimeRunId,
+        runtimeEpoch: 1,
+        provider: PROVIDER,
+        cwd: `/stand-in/${runtimeRunId}`,
+        continuation: { providerId: PROVIDER, nativeSessionId, ...continuation },
+        createdAt: T0,
+        updatedAt: T0,
+        ...rest,
+      } as AgentSessionRecord;
+    };
+    store.write(
+      record("r-mac", "sess-mac", { spark: SPARK, createdAt: "2026-11-20T01:00:00.000Z" }),
+    );
+    store.write(
+      record("r-work", "sess-work", {
+        profileId: "scripted:work",
+        profileSet: "work",
+        createdAt: "2026-11-21T01:00:00.000Z",
+      }),
+    );
+    // a persona no profile was filed for: its set is unknown, never This Mac's
+    store.write(
+      record("r-old", "sess-old", {
+        profileId: "scripted:old",
+        createdAt: "2026-11-22T01:00:00.000Z",
+      }),
+    );
+    store.write(record("r-provisional", "sess-prov", { continuation: { provisional: true } }));
+    store.write(record("r-placeholder", "scripted-pending-9"));
+    store.write(record("r-unwritten", "sess-unw", { continuation: { resumable: false } }));
+    store.write(record("r-slash", "a/b"));
+    // a record no fieldd signed: never listed
+    writeFileSync(
+      join(h.root, ...LAYOUT.AGENT_SESSIONS_DIR, "r-forged.json"),
+      `${JSON.stringify(record("r-forged", "sess-forged"))}\n`,
+      { mode: 0o600 },
+    );
+    const seeded = h.service
+      .markableRecords()
+      .sort((a, b) => a.runtimeRunId.localeCompare(b.runtimeRunId));
+    expect(seeded).toEqual([
+      {
+        runtimeRunId: "r-mac",
+        provider: PROVIDER,
+        nativeSessionId: "sess-mac",
+        cwd: "/stand-in/r-mac",
+        profileSet: "native",
+        spark: SPARK,
+        at: "2026-11-20T01:00:00.000Z",
+        learned: "seed",
+      },
+      {
+        runtimeRunId: "r-old",
+        provider: PROVIDER,
+        nativeSessionId: "sess-old",
+        cwd: "/stand-in/r-old",
+        profileId: "scripted:old",
+        at: "2026-11-22T01:00:00.000Z",
+        learned: "seed",
+      },
+      {
+        runtimeRunId: "r-work",
+        provider: PROVIDER,
+        nativeSessionId: "sess-work",
+        cwd: "/stand-in/r-work",
+        profileId: "scripted:work",
+        profileSet: "work",
+        at: "2026-11-21T01:00:00.000Z",
+        learned: "seed",
+      },
+    ]);
+    // reading the seed says nothing to the listeners
+    expect(h.heard).toEqual([]);
+  });
+
+  it("a run bound since its record was written is seeded under its bound id", () => {
+    const h = harness();
+    const run = fakeRun("r-later", "scripted-pending-1");
+    h.fold.enter(run.agent, birth);
+    expect(h.service.markableRecords()).toEqual([]);
+    run.rebind("sess-later");
+    h.state("r-later");
+    expect(said(h.service.markableRecords())).toEqual([["r-later", "sess-later", "seed"]]);
+  });
+});
+
+describe("a listener that throws (HR-V1)", () => {
+  it("does not stop the entry, and the next listener still hears it; an unsubscribed one hears nothing", () => {
+    const h = harness();
+    const after: SessionBound[] = [];
+    const gone: SessionBound[] = [];
+    h.service.onSessionBound(() => {
+      throw new Error("a listener's fault");
+    });
+    h.service.onSessionBound((bound) => after.push(bound));
+    const off = h.service.onSessionBound((bound) => gone.push(bound));
+    off();
+    const run = fakeRun("r-throws", "sess-t");
+    let entered: unknown;
+    expect(() => {
+      entered = h.fold.enter(run.agent, birth);
+    }).not.toThrow();
+    expect(entered).toBeDefined();
+    run.started("sess-t2");
+    expect(said(after)).toEqual([
+      ["r-throws", "sess-t", "spawn"],
+      ["r-throws", "sess-t2", "started"],
+    ]);
+    expect(said(h.heard)).toEqual(said(after));
+    expect(gone).toEqual([]);
+    const faults = h.logged.filter((line) => line.event === "fieldd.agents.bound_listener_failed");
+    expect(faults.map((line) => line.attrs?.["learned"])).toEqual(["spawn", "started"]);
+    // the run entered whole: its record was written, and it can be continued
+    expect(h.records.read("r-throws")?.continuation.nativeSessionId).toBe("sess-t");
+    expect(h.service.continuable("r-throws")).toBe(true);
+  });
+});

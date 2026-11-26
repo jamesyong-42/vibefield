@@ -54,6 +54,7 @@ import {
   isAgentResumeRun,
   LAYOUT,
   type PlaceRef,
+  profileSetOfRun,
   type SparkId,
   type TerminalInfo,
 } from "@vibefield/contracts";
@@ -174,7 +175,13 @@ import {
   INTERPRETER_UNAVAILABLE,
 } from "./roles";
 import type { RosettadState, RosettadSupervisor } from "./rosettad-supervisor";
-import type { RunBegun, RunEntered } from "./run-entry";
+import {
+  isBoundContinuation,
+  isBoundSession,
+  type RunBegun,
+  type RunEntered,
+  type SessionBound,
+} from "./run-entry";
 import type { GrantPrincipal } from "./terminal-grants";
 import { bornWithoutTicket, type TerminalService } from "./terminal-service";
 
@@ -978,6 +985,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
   private readonly sparkTurnedListeners = new Set<(spark: SparkId, at: string) => void>();
   /** TH-1, CP-4a2b — each run as it enters (`onRunEntered`): a spark's transcript, a flow's steps */
   private readonly runEnteredListeners = new Set<(entered: RunEntered) => void>();
+  /** HR-V1 (2026-11-26) — each statement that a run holds an agent session (`onSessionBound`): the marks record's */
+  private readonly sessionBoundListeners = new Set<(bound: SessionBound) => void>();
   /** Spark QA F12 (2026-11-25) — the runs born under this fieldd that do not take input yet (`agent-boot.ts`) */
   private readonly boots: RunBoots;
   private publishTimer: NodeJS.Timeout | null = null;
@@ -1420,6 +1429,35 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       });
     }
     return runs;
+  }
+
+  /** HR-V1 (2026-11-26) — the marks' seed: one statement per VERIFIED session record whose id is bound, `learned:
+   * "seed"`, at the record's birth, with its folder, spark and profile. A record still under a placeholder, a
+   * provisional or an unwritten id says nothing until a later write binds it; one that does not verify is never
+   * listed; an id the index refuses is never said. A record keeps a run's LAST id alone, so an earlier session of a
+   * run is not recovered here. Read at each ask, never kept. */
+  markableRecords(): SessionBound[] {
+    let records: AgentSessionRecord[];
+    try {
+      records = this.records.list();
+    } catch (error) {
+      this.logger.warn("fieldd.agents.records_unreadable", "Session records could not be listed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [];
+    }
+    const bound: SessionBound[] = [];
+    for (const record of records) {
+      if (!isBoundContinuation(record.continuation)) continue;
+      const said = this.sessionBound(
+        record,
+        record.continuation.nativeSessionId,
+        "seed",
+        record.createdAt,
+      );
+      if (said !== undefined) bound.push(said);
+    }
+    return bound;
   }
 
   /** QL — the newest session record per agent (any `spawnedBy`: a spawn, a
@@ -2615,6 +2653,16 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     return () => this.runEnteredListeners.delete(listener);
   }
 
+  /** HR-V1 (2026-11-26) — a run holds an agent session (`SessionBound`): said when the run enters, whenever its session
+   * changes, and for every session its agent starts inside it, never for a placeholder, provisional or unwritten id
+   * (`isBoundSession`) nor for a child's. Each listener is called synchronously, after the record the statement
+   * describes is written; one that throws is logged, and the run's entry, the next listener and the next statement go
+   * on. The marks record listens (HR-V1's store); `markableRecords` seeds it. */
+  onSessionBound(listener: (bound: SessionBound) => void): () => void {
+    this.sessionBoundListeners.add(listener);
+    return () => this.sessionBoundListeners.delete(listener);
+  }
+
   /** TU-1 (Q1, D7) — a spark's own session has worked, and when: told at the stamp of its first turn, and again each
    * time such a run enters the fold with a time (a resume that inherits one, History's resume, a re-attach), so a
    * spark's write a crash lost converges at the next entry. The listener's write is idempotent. */
@@ -3688,6 +3736,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     const info = agent.info;
     const now = this.now().toISOString();
     let turnedAt: string | null | undefined;
+    // HR-V1 (2026-11-26) — the record as this entry writes it: the session the run holds is said from it
+    let written: AgentSessionRecord;
     if (launch.reattached === undefined) {
       turnedAt = launch.turnedAt;
       // item 121 — a PTY TC-D4's fallback put off the agent cell (spawned or
@@ -3696,25 +3746,24 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
         launch.adopted === undefined
           ? this.terminalHost?.born(info.terminalSessionId)?.placement
           : undefined;
-      this.records.write(
-        recordForRun({
-          info,
-          cwd: launch.cwd,
-          title: launch.title,
-          now,
-          creationRequestId: launch.creationRequestId,
-          ingress: launch.ingress,
-          attach: launch.attach,
-          placement,
-          replaced: launch.replaced,
-          adopted: launch.adopted?.process,
-          modelSelection: launch.modelSelection,
-          origin: launch.origin,
-          spark: launch.spark,
-          turnedAt,
-          carried: launch.carried,
-        }),
-      );
+      written = recordForRun({
+        info,
+        cwd: launch.cwd,
+        title: launch.title,
+        now,
+        creationRequestId: launch.creationRequestId,
+        ingress: launch.ingress,
+        attach: launch.attach,
+        placement,
+        replaced: launch.replaced,
+        adopted: launch.adopted?.process,
+        modelSelection: launch.modelSelection,
+        origin: launch.origin,
+        spark: launch.spark,
+        turnedAt,
+        carried: launch.carried,
+      });
+      this.records.write(written);
       if (placement !== undefined) this.ledgerPlacement(info, placement);
     } else {
       // the record as it stands on disk: an attach record the adapter reported
@@ -3722,7 +3771,7 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       const current = this.records.read(info.runtimeRunId) ?? launch.reattached.record;
       // TU-1 — the conversation's turn fact is the record's, and the spread below keeps it
       turnedAt = current.turnedAt;
-      this.records.write({
+      written = {
         ...current,
         runtimeEpoch: info.runtimeEpoch,
         continuation: { ...info.continuation },
@@ -3733,7 +3782,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
         ...(current.profileSet === undefined && info.profileSetId !== undefined
           ? { profileSet: info.profileSetId }
           : {}),
-      });
+      };
+      this.records.write(written);
     }
     // FS-1a — the folder this run works in is a place of the files service
     try {
@@ -3810,6 +3860,14 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     if (typeof turnedAt === "string") this.sparkTurned(entry, turnedAt);
     // TH-1, CP-4a2b — every run is heard by its listeners from here: a spark's transcript, a flow's steps
     this.runEntered(entry, agent, launch);
+    // HR-V1 (2026-11-26) — the run holds its session from here: (c) each session its agent starts inside it, and (a)
+    // the one it entered with, once its record is written and when the id is bound
+    this.hearStartedSessions(entry, agent);
+    if (isBoundSession(info)) {
+      this.sayBound(
+        this.sessionBound(written, written.continuation.nativeSessionId, begunOf(launch), now),
+      );
+    }
     // Spark QA F12 (2026-11-25) — a run born here (spawned or resumed) takes input once its agent has said it started;
     // one that was alive before this fieldd (re-attached, adopted) always did
     if (launch.reattached === undefined && launch.adopted === undefined) this.awaitStart(agent);
@@ -5989,14 +6047,7 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     launch: { reattached?: unknown; adopted?: unknown; resumed?: true | undefined },
   ): void {
     const { origin, spark } = entry;
-    const begun: RunBegun =
-      launch.reattached !== undefined
-        ? "reattach"
-        : launch.adopted !== undefined
-          ? "adopt"
-          : launch.resumed === true
-            ? "resume"
-            : "spawn";
+    const begun = begunOf(launch);
     for (const listener of this.runEnteredListeners) {
       try {
         listener({
@@ -6009,6 +6060,108 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       } catch (err) {
         this.logger.warn("fieldd.agents.entered_listener_failed", "A run's entry listener threw", {
           runtimeRunId: entry.info.runtimeRunId,
+          reason: (err as Error).message,
+        });
+      }
+    }
+  }
+
+  /** HR-V1 (2026-11-26) — (c): every session the run's agent starts inside it is said, a replayed start too, so two
+   * changes of the run's session between two monitor states are both heard where the continuation's refresh (b) sees
+   * the last alone. The id is the event's own, else its envelope's. A child's start is never said: History takes a
+   * session's tree with its root. While the id is the one the run holds, the run's own flags decide whether it is
+   * bound yet; any other id is held to the placeholder's shape alone. The folder, spark and profile are the record's. */
+  private hearStartedSessions(entry: ManagedEntry, agent: Agent): void {
+    const runtimeRunId = entry.info.runtimeRunId;
+    agent.on("session:started", (envelope) => {
+      if (this.disposed) return;
+      if (
+        envelope.agentId !== undefined ||
+        envelope.actorKey !== undefined ||
+        envelope.actorRole !== undefined
+      )
+        return;
+      const nativeSessionId = envelope.event.nativeSessionId ?? envelope.nativeSessionId;
+      if (nativeSessionId === undefined || nativeSessionId === "") return;
+      let held: AgentSessionInfo | undefined;
+      try {
+        held = agent.info;
+      } catch {
+        // a disposed adapter has no info to read; the id is judged by its shape
+      }
+      const bound =
+        held !== undefined && held.continuation.nativeSessionId === nativeSessionId
+          ? isBoundSession(held)
+          : isBoundContinuation({ nativeSessionId });
+      if (!bound) return;
+      let record: AgentSessionRecord | undefined;
+      try {
+        record = this.records.read(runtimeRunId);
+      } catch (error) {
+        this.logger.warn(
+          "fieldd.agents.started_unsaid",
+          "A session the run's agent started is not said: its record could not be read",
+          { runtimeRunId, reason: error instanceof Error ? error.message : String(error) },
+        );
+        return;
+      }
+      if (record === undefined) {
+        this.logger.warn(
+          "fieldd.agents.started_unsaid",
+          "A session the run's agent started is not said: the run has no verified record",
+          { runtimeRunId },
+        );
+        return;
+      }
+      this.sayBound(
+        this.sessionBound(record, nativeSessionId, "started", this.now().toISOString()),
+      );
+    });
+  }
+
+  /** HR-V1 (2026-11-26) — what a run's record says of the session it holds: its folder, spark and profile (This Mac's
+   * set for a run with no persona, `profileSetOfRun`'s rule), never an event's. Nothing for an id the index's grammar
+   * refuses (1 to 256 bytes, no `/`, no NUL): rosetta could not be told it, so it is never said. The caller has
+   * judged the id bound. */
+  private sessionBound(
+    record: AgentSessionRecord,
+    nativeSessionId: string,
+    learned: SessionBound["learned"],
+    at: string,
+  ): SessionBound | undefined {
+    if (!indexableSessionId(nativeSessionId)) {
+      this.logger.warn(
+        "fieldd.agents.session_unsayable",
+        "A run's session id is one the index refuses; it is not said",
+        { runtimeRunId: record.runtimeRunId, learned },
+      );
+      return undefined;
+    }
+    const profileSet = profileSetOfRun(record, null);
+    return {
+      runtimeRunId: record.runtimeRunId,
+      provider: record.provider,
+      nativeSessionId,
+      cwd: record.cwd,
+      ...(record.profileId !== undefined ? { profileId: record.profileId } : {}),
+      ...(profileSet !== undefined ? { profileSet } : {}),
+      ...(record.spark !== undefined ? { spark: record.spark } : {}),
+      at,
+      learned,
+    };
+  }
+
+  /** HR-V1 (2026-11-26) — each listener hears that the run holds the session (`onSessionBound`); one that throws is
+   * logged and the next still hears it. Nothing is said once the service has stopped. */
+  private sayBound(bound: SessionBound | undefined): void {
+    if (bound === undefined || this.disposed) return;
+    for (const listener of this.sessionBoundListeners) {
+      try {
+        listener(bound);
+      } catch (err) {
+        this.logger.warn("fieldd.agents.bound_listener_failed", "A run's session listener threw", {
+          runtimeRunId: bound.runtimeRunId,
+          learned: bound.learned,
           reason: (err as Error).message,
         });
       }
@@ -6046,14 +6199,26 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       info.nativeSession.id === entry.info.nativeSession.id
     )
       return;
+    // HR-V1 (2026-11-26) — what the run held before this state, so a change is said once: a new id, or the same id
+    // just bound (`resumable` turned on, `provisional` gone)
+    const held = entry.info;
     entry.info = info;
     const record = this.records.read(info.runtimeRunId);
     if (record === undefined) return;
-    this.records.write({
+    const written: AgentSessionRecord = {
       ...record,
       continuation: { ...info.continuation },
       updatedAt: this.now().toISOString(),
-    });
+    };
+    this.records.write(written);
+    // HR-V1 (2026-11-26) — (b): the run's session changed, said after the record's write when the new id is bound
+    const id = info.continuation.nativeSessionId;
+    if (
+      isBoundSession(info) &&
+      (id !== held.continuation.nativeSessionId || !isBoundSession(held))
+    ) {
+      this.sayBound(this.sessionBound(written, id, "change", written.updatedAt));
+    }
   }
 
   private onMonitorRemoved(runtimeRunId: string): void {
@@ -6519,6 +6684,32 @@ function typedRunAlive(record: AgentSessionRecord): RpcCallError {
  * has ended, its resume ends nothing, and is left to the adapter. */
 function conversationSaved(record: AgentSessionRecord): boolean {
   return record.continuation.resumable !== false;
+}
+
+/** CP-4a2b — how a run came to be entered, read from its launch (`RunBegun`): told to `onRunEntered`, and since HR-V1
+ * (2026-11-26) the `learned` of the session it entered with. */
+function begunOf(launch: {
+  reattached?: unknown;
+  adopted?: unknown;
+  resumed?: true | undefined;
+}): RunBegun {
+  if (launch.reattached !== undefined) return "reattach";
+  if (launch.adopted !== undefined) return "adopt";
+  return launch.resumed === true ? "resume" : "spawn";
+}
+
+/** HR-V1 (2026-11-26) — the most bytes the index takes in a session id (rosetta's enrollment record, format 2) */
+const INDEX_SESSION_ID_MAX_BYTES = 256;
+
+/** HR-V1 (2026-11-26) — whether the index can be told this session: 1 to 256 bytes, no `/`, no NUL, its grammar for a
+ * session id. A run's session is said only under such an id. */
+function indexableSessionId(id: string): boolean {
+  return (
+    id !== "" &&
+    !id.includes("/") &&
+    !id.includes("\0") &&
+    Buffer.byteLength(id, "utf8") <= INDEX_SESSION_ID_MAX_BYTES
+  );
 }
 
 /** The refusal of a replacement whose resume could not succeed: given before
