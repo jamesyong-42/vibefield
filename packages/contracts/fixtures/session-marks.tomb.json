@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "seq": 4,
+  "at": "2026-11-26T06:30:00.000Z",
+  "kind": "tomb",
+  "agent": "claude",
+  "session": "9b1d4c3e-2f6a-4b8e-9c1d-7a5e3f2b1c0d",
+  "set": "native",
+  "bulk": "ran:claude-code",
+  "store": "here-claude-code",
+  "learned": "cleared",
+  "mac": "c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9c3d9"
+}

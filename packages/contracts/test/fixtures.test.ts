@@ -356,6 +356,7 @@ import {
   ScreenshotHelperCommand,
   ScreenshotHelperEvent,
 } from "../src/screenshot";
+import { SessionMarksLine } from "../src/session-marks";
 import {
   SetupAnswerParams,
   SetupLedger,
@@ -890,6 +891,9 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // integration bench writes (crates/rosettad/tests/enrolled_serve.rs) plus
   // the keys only VibeField reads.
   "index-enrollment": IndexEnrollmentRecord,
+  // HR-V1 — the marks record beside it: each line by its head (the head, a mark, a tomb, and a kind this build does not
+  // know, which parses here and is skipped by its reader, `readSessionMarksLine`)
+  "session-marks": SessionMarksLine,
   "index-discovery": IndexDiscovery,
   "index-status": IndexStatus,
   // AR-5e — the find sheet's two sides of one seam: what rosetta answers on

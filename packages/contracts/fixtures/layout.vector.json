@@ -65,6 +65,8 @@
   "INDEX_DB": ["index", "rosetta.db"],
   "INDEX_DAEMONS_DIR": ["index", "daemons"],
   "INDEX_ENROLLMENT_FILE": ["index", "enrollment.json"],
+  "INDEX_MARKS_FILE": ["index", "marks.jsonl"],
+  "INDEX_MARKS_KEY_FILE": ["index", "marks.key"],
   "INDEX_AUTH_DIR": ["index", "auth"],
   "INDEX_TOKEN_FILE": ["index", "auth", "token"],
   "INDEX_GRANT_KEY_FILE": ["index", "auth", "grant.key"],

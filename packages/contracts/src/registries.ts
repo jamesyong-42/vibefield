@@ -2926,6 +2926,12 @@ export const LAYOUT = {
    * BEFORE every rosettad spawn — and the same file is the daemon's
    * `--enroll` input (rosetta ignores the keys only VibeField reads). */
   INDEX_ENROLLMENT_FILE: ["index", "enrollment.json"],
+  /** HR-V1 (2026-11-26) — the marks record beside it (`session-marks.ts`): which sessions ran in VibeField, and the
+   * tombs a clear left. JSONL, appended and never rewritten, 0600 in this 0700 folder, each line chained under its key,
+   * a secret fieldd mints at the first write (0600, never projected, logged or put in an agent's environment: EL7).
+   * fieldd's own: rosetta never reads either, and no clear moves them. */
+  INDEX_MARKS_FILE: ["index", "marks.jsonl"],
+  INDEX_MARKS_KEY_FILE: ["index", "marks.key"],
   /** AR-8b (RO-1, RO-10; rosetta docs/AUTH.md §4) — the credentials fieldd
    * hands each rosettad generation: the bearer (`--token-file`, 32 to 1,024
    * visible ASCII characters) and the grant key (`--grant-key-file`, at least

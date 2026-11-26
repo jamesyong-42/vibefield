@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "seq": 3,
+  "at": "2026-11-26T06:02:41.000Z",
+  "kind": "mark",
+  "agent": "codex",
+  "session": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+  "run": "run-01JDQ81X4C",
+  "cwd": "/data/users/f1/sparks/vela",
+  "set": "native",
+  "spark": "sp-abc123",
+  "learned": "change",
+  "mac": "a81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81fa81f"
+}

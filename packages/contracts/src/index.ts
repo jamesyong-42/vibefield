@@ -46,6 +46,7 @@ export * from "./release-identity";
 export * from "./remote-endpoints";
 export * from "./rows";
 export * from "./screenshot";
+export * from "./session-marks";
 export * from "./session-name";
 export * from "./setup";
 export * from "./shell";
