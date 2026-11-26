@@ -52,6 +52,16 @@ import {
 // rendering in the room are the packaged origin's fetch, preflight and socket
 // working from a real Chromium page.
 //
+// HR-V5 (2026-11-26): Chat's thread reads History, so the godview smoke's stub
+// also keeps what the agent keeps. Each managed session writes its transcript
+// where the agent would (the person's HOME, or the profile root bound), in the
+// seed's own records: a prompt each, with the hook's `prompt_id` as its
+// `promptId`, and a reply for an answered line. A line `/clear` ends the
+// session and starts a new one under a fresh id in a new file, as the agent
+// does, and a line carrying `TYPED_AGENT_MEDIA` sends the person a picture and
+// a video, as the agent's SendUserFile does. It writes only inside the run's
+// own root: a run of the stub handed another HOME keeps nothing.
+//
 // And the pair is handed one seam of fieldd's own: `FIELDD_AGENT_SEARCH_PATH`
 // (fieldd `bin.ts`), the stub's directory — the install inventory then finds
 // no install of the owner's to inspect or run.
@@ -73,6 +83,10 @@ export const TYPED_AGENT_ANSWERED = "sp1d";
 
 /** The words the stub ends an answered line's turn with, as its Stop hook's `last_assistant_message`. */
 export const typedAgentAnswer = (line: string): string => `The stub answered ${line}`;
+
+/** HR-V5 (2026-11-26) — what a line carries to send the person a picture and a video: the agent's SendUserFile round
+ * (`typedAgentMediaFiles`), then its turn ends as an answered line's does. Only the godview smoke's stub sends. */
+export const TYPED_AGENT_MEDIA = "hrv5media";
 
 /** An argument that agent's adapter refuses for an interactive session (its
  * grammar: the session would fire no hook, so it could not be observed). */
@@ -169,6 +183,14 @@ export interface StubRecords {
    * and what it printed; never its command, an argument, a URL or a variable.
    * Absent: the stub runs none of them. */
   readonly forwards?: string;
+  /** HR-V5 (2026-11-26) — a managed session keeps its transcript as the agent keeps it: under the agent's root (the
+   * profile root `TYPED_AGENT_PROFILE_ROOT` binds, else `layout` under HOME), at `projects/<the folder's slug>/<the
+   * session's id>.jsonl`, in the seed's records. Only a root that lies inside `within` (the run's own root) is
+   * written, so a run of the stub handed any other HOME keeps nothing. Absent: it keeps none. */
+  readonly transcripts?: { readonly layout: string; readonly within: string };
+  /** HR-V5 — a line carrying `mark` sends the person the picture and the video at these places (the agent's
+   * SendUserFile), each staged there by the stub when absent, then ends its turn as an answered line does */
+  readonly media?: { readonly mark: string; readonly picture: string; readonly video: string };
 }
 
 /** RV #1 (item 203) — the context window the stub's status line reports, in the
@@ -230,7 +252,8 @@ export function typedAgentStubSource(
   // the hook carries an argument list and through the shell when not, with the
   // hook's document on its input; then its status line (a shell command) once,
   // with the line's document. Each run's exit and what it printed are recorded,
-  // never its command, an argument, a URL or a variable.
+  // never its command, an argument, a URL or a variable. A session starts so
+  // at its launch (source startup) and at a /clear (source clear, HR-V5).
   const forward = (what, command, args, input, seconds) =>
     new Promise((settle) => {
       const options = { cwd: process.cwd(), env: process.env, stdio: ["pipe", "pipe", "pipe"] };
@@ -268,7 +291,7 @@ export function typedAgentStubSource(
     });
   const recordForward = (ran) =>
     appendFileSync(${JSON.stringify(records.forwards)}, JSON.stringify({ pid: process.pid, ...ran }) + "\\n");
-  const boot = async () => {
+  const boot = async (source) => {
     const parsed = read.parsed;
     const groups = parsed?.hooks?.SessionStart;
     for (const group of Array.isArray(groups) ? groups : []) {
@@ -278,7 +301,7 @@ export function typedAgentStubSource(
           session_id: sessionId,
           cwd: process.cwd(),
           hook_event_name: "SessionStart",
-          source: "startup",
+          source,
         });
         const seconds = typeof hook.timeout === "number" ? hook.timeout : 60;
         recordForward(await forward("SessionStart", hook.command, hook.args, document, seconds));
@@ -296,6 +319,156 @@ export function typedAgentStubSource(
     }
   };
 `;
+  const transcripts = records.transcripts;
+  const keeping =
+    transcripts === undefined
+      ? `
+  // It keeps no transcript (no StubRecords.transcripts).
+  const keep = () => {};
+`
+      : `
+  // HR-V5 (2026-11-26) — the session's transcript, kept as the agent keeps it:
+  // under the agent's root (the profile root its variable binds, else its
+  // layout under HOME), at projects/<the folder's slug>/<the session's id>.jsonl,
+  // one record per line in the seed's own shapes (their slots filled here),
+  // each following the one before. A resumed session goes on in its own file,
+  // wherever it is. Only a root inside the run's own folder is written: a run
+  // of the stub handed another HOME keeps nothing.
+  const SHAPES = ${JSON.stringify(transcriptShapes())};
+  const fill = (shape, values) =>
+    typeof shape === "string" && shape.startsWith(${JSON.stringify(TRANSCRIPT_SLOT)})
+      ? values[shape.slice(${TRANSCRIPT_SLOT.length})]
+      : Array.isArray(shape)
+        ? shape.map((part) => fill(part, values))
+        : shape !== null && typeof shape === "object"
+          ? Object.fromEntries(Object.entries(shape).map(([key, part]) => [key, fill(part, values)]))
+          : shape;
+  // A place as the OS names it, through its nearest folder that exists.
+  const real = (place) => {
+    let at = resolve(place);
+    const rest = [];
+    for (;;) {
+      try {
+        return join(realpathSync(at), ...rest);
+      } catch {}
+      const up = dirname(at);
+      if (up === at) return resolve(place);
+      rest.unshift(basename(at));
+      at = up;
+    }
+  };
+  const agentRoot = (() => {
+    const bound = process.env[${JSON.stringify(TYPED_AGENT_PROFILE_ROOT)}];
+    const home = process.env.HOME;
+    const root =
+      bound !== undefined && bound !== ""
+        ? bound
+        : home !== undefined && home !== ""
+          ? join(home, ${JSON.stringify(transcripts.layout)})
+          : undefined;
+    if (root === undefined) return undefined;
+    const within = real(${JSON.stringify(transcripts.within)});
+    const at = real(root);
+    return at === within || at.startsWith(within + sep) ? root : undefined;
+  })();
+  // The id of a file's last record, which a resumed session's next one follows.
+  const lastOf = (file) => {
+    const entries = readFileSync(file, "utf8").split("\\n");
+    for (let at = entries.length - 1; at >= 0; at -= 1) {
+      try {
+        const record = JSON.parse(entries[at]);
+        if (typeof record?.uuid === "string") return record.uuid;
+      } catch {}
+    }
+    return null;
+  };
+  let kept = {};
+  const keep = (kind, values) => {
+    // a picker's launch names no session until one is chosen: nothing to keep under
+    if (agentRoot === undefined || sessionId === undefined) return;
+    if (kept.session !== sessionId) {
+      const projects = join(agentRoot, "projects");
+      let found;
+      try {
+        found = readdirSync(projects)
+          .map((folder) => join(projects, folder, sessionId + ".jsonl"))
+          .find((candidate) => existsSync(candidate));
+      } catch {}
+      kept = {
+        session: sessionId,
+        file: found ?? join(projects, process.cwd().replace(${String(PROJECT_FOLDER_UNSAFE)}, "-"), sessionId + ".jsonl"),
+        parent: found === undefined ? null : lastOf(found),
+      };
+    }
+    const uuid = randomUUID();
+    const record = fill(SHAPES[kind], {
+      ...values,
+      cwd: process.cwd(),
+      sessionId,
+      uuid,
+      parentUuid: kept.parent,
+      timestamp: new Date().toISOString(),
+    });
+    mkdirSync(dirname(kept.file), { recursive: true });
+    appendFileSync(kept.file, JSON.stringify(record) + "\\n");
+    kept.parent = uuid;
+  };
+`;
+  const media = records.media;
+  const sending =
+    media === undefined
+      ? `
+  const media = undefined;
+  const send = () => {};
+`
+      : `
+  // HR-V5 — a line carrying the media mark sends the person a picture and a
+  // video, as the agent's SendUserFile does: each file staged at its place
+  // when absent (a run may put a real one there first), then the call and its
+  // result kept in the transcript, each file named with its size on disk.
+  const media = ${JSON.stringify({
+    mark: media.mark,
+    caption: "A picture and a video.",
+    files: [
+      { path: media.picture, type: "image/png", bytes: TYPED_AGENT_PICTURE_BYTES },
+      { path: media.video, type: "video/mp4", bytes: syntheticMp4().toString("base64") },
+    ],
+  })};
+  const send = (promptId) => {
+    const files = media.files.map((file) => {
+      if (!existsSync(file.path)) {
+        mkdirSync(dirname(file.path), { recursive: true });
+        writeFileSync(file.path, Buffer.from(file.bytes, "base64"));
+      }
+      return { path: file.path, size: statSync(file.path).size, type: file.type };
+    });
+    const call = unique("toolu_stub_");
+    const input = { files: files.map((file) => file.path), caption: media.caption };
+    keep("assistant", {
+      id: unique("msg_stub_"),
+      content: [{ type: "tool_use", id: call, name: "SendUserFile", input }],
+      stop: "tool_use",
+    });
+    keep("user", {
+      content: [
+        { type: "tool_result", tool_use_id: call, content: "Sent " + files.length + " files.", is_error: false },
+      ],
+      promptId,
+      toolUseResult: {
+        attachments: files.map((file) => ({
+          path: file.path,
+          size: file.size,
+          media_type: file.type,
+          isImage: file.type.startsWith("image/"),
+          pathValidated: true,
+          file_uuid: randomUUID(),
+        })),
+        caption: media.caption,
+        display: "inline",
+      },
+    });
+  };
+`;
   return `#!/usr/bin/env node
 "use strict";
 // A smoke's typed-agent stub: a stand-in written by the smoke, never an agent.
@@ -303,9 +476,22 @@ export function typedAgentStubSource(
 // its environment, never a value — and, run as a managed session, waits at its
 // prompt until \`exit\` or the end of its input, telling each prompt to the
 // UserPromptSubmit hook its settings name before it takes the line, and ending
-// the turn of a line it answers through the MessageDisplay and Stop hooks.
+// the turn of a line it answers through the MessageDisplay and Stop hooks. A
+// line \`/clear\` ends the session and starts a new one, and where its stage
+// says so it keeps each session's transcript as the agent does.
 const { spawn } = require("node:child_process");
-const { appendFileSync, readFileSync } = require("node:fs");
+const { randomUUID } = require("node:crypto");
+const {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} = require("node:fs");
+const { basename, dirname, join, resolve, sep } = require("node:path");
 const { isatty } = require("node:tty");
 const argv = process.argv.slice(2);
 appendFileSync(
@@ -357,8 +543,12 @@ ${notASession}
     const value = at < 0 ? undefined : argv[at + 1];
     return value === undefined || value.startsWith("-") ? undefined : value;
   };
-  const sessionId = valueOf("--session-id") ?? valueOf("--resume");
+  // The session's id: its launch's, until a /clear starts another (HR-V5).
+  let sessionId = valueOf("--session-id") ?? valueOf("--resume");
+  // The id of the session's last prompt, which its SessionEnd carries as the agent's does.
+  let lastPrompt;
   const answers = ${records.answers === undefined ? "undefined" : JSON.stringify(records.answers)};
+  const unique = (prefix) => prefix + randomUUID().replaceAll("-", "");
   // The session's settings, read as the agent reads \`--settings\`: a file, or
   // the JSON itself — or the code they could not be read on.
   const read = (() => {
@@ -388,6 +578,8 @@ ${notASession}
   const prompted = hooksOf("UserPromptSubmit");
   const displayed = hooksOf("MessageDisplay");
   const stopped = hooksOf("Stop");
+  const ended = hooksOf("SessionEnd");
+  const started = hooksOf("SessionStart");
   // A hook's headers as the agent sends them: \`$VAR\` and \`\${VAR}\` resolved
   // from the environment for a variable its \`allowedEnvVars\` lists, and empty
   // for any other.
@@ -432,29 +624,53 @@ ${notASession}
     );
     return { hooks };
   };
-  // A line answered: its turn runs a moment, as the agent's does, its words
-  // are displayed, and it ends with them on the Stop hook. The agent gives
-  // them twice, and the rung's one reply must refuse the display's copy. Only
-  // a line carrying the mark is answered (item 227).
+${keeping}${sending}  // A line answered: its turn runs a moment, as the agent's does, its words
+  // are kept as the turn's reply, displayed, and it ends with them on the Stop
+  // hook. The agent gives them twice, and the rung's one reply must refuse the
+  // display's copy. Only a line carrying the mark is answered (item 227), and
+  // one that sent the media (HR-V5).
   const answer = async (line) => {
     await new Promise((done) => setTimeout(done, 200));
     const words = ${JSON.stringify(typedAgentAnswer(""))} + line;
+    keep("assistant", { id: unique("msg_stub_"), content: [{ type: "text", text: words }], stop: "end_turn" });
     await tell(displayed, "MessageDisplay", { message_id: "stub-answer", delta: words, final: true });
     const told = await tell(stopped, "Stop", { stop_hook_active: false, last_assistant_message: words });
     return { answered: told.hooks ?? [] };
   };
-  // One line taken: told first (a prompt; \`exit\` is the stub's way out), then
-  // answered if it is one to answer, then recorded. Lines are taken in the
-  // order they came.
+  // HR-V5 — a /clear, as the agent does it: the session ends (SessionEnd,
+  // reason clear, with its last prompt's id when it had one) and a new one
+  // starts under a fresh id (SessionStart, source clear: its http hooks, then
+  // what it runs as it starts), its transcript a new file. The old file is
+  // left as it is. A /clear is no prompt.
+  const clear = async () => {
+    await tell(ended, "SessionEnd", lastPrompt === undefined ? { reason: "clear" } : { prompt_id: lastPrompt, reason: "clear" });
+    sessionId = randomUUID();
+    lastPrompt = undefined;
+    await tell(started, "SessionStart", { source: "clear" });
+    await restart("clear");
+  };
+  // One line taken: told first (a prompt, with its own id; \`exit\` is the
+  // stub's way out, and \`/clear\` starts a new session), kept, its files sent
+  // if it carries the media mark, answered if it is one to answer, then
+  // recorded. Lines are taken in the order they came.
   const take = async (typed) => {
     const line = typed.trim();
-    const prompt = line !== "" && line !== "exit";
-    const told = prompt ? await tell(prompted, "UserPromptSubmit", { prompt: typed }) : {};
-    const answered = prompt && answers !== undefined && line.includes(answers) ? await answer(line) : {};${recordLine}
+    const cleared = line === "/clear";
+    if (cleared) await clear();
+    const prompt = line !== "" && line !== "exit" && !cleared;
+    const promptId = prompt ? randomUUID() : undefined;
+    if (prompt) lastPrompt = promptId;
+    const told = prompt ? await tell(prompted, "UserPromptSubmit", { prompt: typed, prompt_id: promptId }) : {};
+    if (prompt) keep("user", { content: typed, promptId });
+    const sends = prompt && media !== undefined && line.includes(media.mark);
+    if (sends) send(promptId);
+    const answered =
+      sends || (prompt && answers !== undefined && line.includes(answers)) ? await answer(line) : {};${recordLine}
     if (line === "exit") process.exit(0);
   };
-${atBoot}  // What it runs as it starts comes before any line it takes (RV #1, item 203).
-  let taken = ${records.forwards === undefined ? "Promise.resolve()" : "boot().catch(() => {})"};
+${atBoot}  const restart = ${records.forwards === undefined ? "async () => {}" : "(source) => boot(source).catch(() => {})"};
+  // What it runs as it starts comes before any line it takes (RV #1, item 203).
+  let taken = ${records.forwards === undefined ? "Promise.resolve()" : 'boot("startup").catch(() => {})'};
   process.stdout.write("typed-agent stub: a managed session. Type exit to leave.\\n");
   process.stdin.on("data", (chunk) => {
     pending += chunk;
@@ -672,6 +888,152 @@ autoload -Uz add-zsh-hook && add-zsh-hook precmd _vf_person_cwd
  * so the History rung can tell its transcript rendered from a catalog row. */
 export const HISTORY_SEED_WORDS = "Lanterns hang along the harbour wall tonight";
 
+/** Where one record of the agent's transcript sits: its session's folder and id, its own id, the record it follows
+ * (none for a session's first), and when it was written. */
+interface TranscriptPlace {
+  cwd: string;
+  sessionId: string;
+  uuid: string;
+  parentUuid: string | null;
+  timestamp: string;
+}
+
+/** The fields every record of the agent's transcript opens with, then its place in its session's chain. */
+function transcriptHead(place: TranscriptPlace) {
+  return {
+    isSidechain: false,
+    userType: "external",
+    cwd: place.cwd,
+    sessionId: place.sessionId,
+    version: "2.1.241",
+    gitBranch: "HEAD",
+    parentUuid: place.parentUuid,
+  };
+}
+
+/** A `user` record: a prompt (its words, and the turn's `promptId` when it has one) or a tool's result (its blocks,
+ * and the tool's own `toolUseResult`). The seed's prompt carries neither extra (HR-V5, 2026-11-26: the stub's do). */
+function transcriptUser(
+  place: TranscriptPlace,
+  content: unknown,
+  extra: { promptId?: string; toolUseResult?: unknown } = {},
+) {
+  return {
+    ...transcriptHead(place),
+    type: "user",
+    uuid: place.uuid,
+    timestamp: place.timestamp,
+    message: { role: "user", content },
+    ...(extra.promptId === undefined ? {} : { promptId: extra.promptId }),
+    ...(extra.toolUseResult === undefined ? {} : { toolUseResult: extra.toolUseResult }),
+  };
+}
+
+/** An `assistant` record: a reply's blocks (its words, or a tool's call) and why it stopped. */
+function transcriptAssistant(
+  place: TranscriptPlace,
+  reply: { id: string; content: unknown; stop: string },
+) {
+  return {
+    ...transcriptHead(place),
+    type: "assistant",
+    uuid: place.uuid,
+    timestamp: place.timestamp,
+    message: {
+      id: reply.id,
+      type: "message",
+      role: "assistant",
+      model: "claude-opus-5",
+      content: reply.content,
+      stop_reason: reply.stop,
+      stop_sequence: null,
+      stop_details: null,
+      // the recorded shape the adapter requires: the four counters, the cache
+      // split, and the two nullable-never-absent fields (a reply without them
+      // is a hard error and only the prompt indexes — measured)
+      usage: {
+        input_tokens: 12,
+        output_tokens: 9,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
+        inference_geo: "",
+        service_tier: "standard",
+      },
+    },
+  };
+}
+
+/** HR-V5 (2026-11-26) — what marks a slot in `transcriptShapes`: no constant string of a record begins so. */
+const TRANSCRIPT_SLOT = "slot:";
+
+/** HR-V5 — the seed's two record makers as shapes with named slots, which the stub fills: so a record the stub keeps
+ * is the seed's record, field for field and in the same order. A slot filled with nothing leaves its field out. */
+function transcriptShapes(): { user: unknown; assistant: unknown } {
+  const slot = (name: string): string => `${TRANSCRIPT_SLOT}${name}`;
+  const place: TranscriptPlace = {
+    cwd: slot("cwd"),
+    sessionId: slot("sessionId"),
+    uuid: slot("uuid"),
+    parentUuid: slot("parentUuid"),
+    timestamp: slot("timestamp"),
+  };
+  return {
+    user: transcriptUser(place, slot("content"), {
+      promptId: slot("promptId"),
+      toolUseResult: slot("toolUseResult"),
+    }),
+    assistant: transcriptAssistant(place, {
+      id: slot("id"),
+      content: slot("content"),
+      stop: slot("stop"),
+    }),
+  };
+}
+
+/** What the agent turns into `-` in a working folder's path to name its project's folder. */
+const PROJECT_FOLDER_UNSAFE = /[^A-Za-z0-9]/g;
+
+/** HR-V5 — the picture a media line sends: a one-pixel PNG (the bytes rosetta's own media tests send). */
+const TYPED_AGENT_PICTURE_BYTES =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+
+/** HR-V5 — the video a media line sends: a well-formed MP4 of 64 bytes and no frames, an `ftyp` box of major brand
+ * `isom` and then one `free` box (the shape rosetta's own media tests write). A run may stage a real one in its place. */
+function syntheticMp4(): Buffer {
+  const ftyp = Buffer.alloc(20);
+  ftyp.writeUInt32BE(20, 0);
+  ftyp.write("ftypisom", 4, "latin1");
+  ftyp.writeUInt32BE(0x200, 12);
+  ftyp.write("mp41", 16, "latin1");
+  const free = Buffer.alloc(44);
+  free.writeUInt32BE(44, 0);
+  free.write("free", 4, "latin1");
+  return Buffer.concat([ftyp, free]);
+}
+
+/** HR-V5 — where the godview smoke's stub stages the picture and the video a media line sends: under the run's work
+ * folder, each written at the first such line unless a file is there already. */
+export function typedAgentMediaFiles(staged: Pick<StagedTypedAgent, "work">): {
+  picture: string;
+  video: string;
+} {
+  const folder = join(staged.work, "media");
+  return { picture: join(folder, "picture.png"), video: join(folder, "clip.mp4") };
+}
+
+/** The typed agent's rosetta kind and where it keeps its transcripts under a HOME (its catalog layout root less `~/`). */
+function agentLayout(row: (typeof AGENT_CATALOG)[number]): { kind: string; layout: string } {
+  const kind = row.seams.rosetta?.kind;
+  const layoutRoot = row.layoutRoot;
+  if (kind === undefined || layoutRoot === null || !layoutRoot.startsWith("~/")) {
+    throw new Error(
+      "the typed agent's catalog row names no rosetta kind or home layout: History has nothing to seed",
+    );
+  }
+  return { kind, layout: layoutRoot.slice(2) };
+}
+
 /** The person's one conversation with the typed agent, written where that agent
  * keeps its transcripts (the catalog's layout root under their HOME) in its own
  * line format — a prompt and a reply, timed a minute ago so no recency window
@@ -686,70 +1048,26 @@ function writePersonTranscript(
     said: HISTORY_SEED_WORDS,
   },
 ): { kind: string; nativeSessionId: string } {
-  const kind = row.seams.rosetta?.kind;
-  const layoutRoot = row.layoutRoot;
-  if (kind === undefined || layoutRoot === null || !layoutRoot.startsWith("~/")) {
-    throw new Error(
-      "the typed agent's catalog row names no rosetta kind or home layout: History has nothing to seed",
-    );
-  }
+  const { kind, layout } = agentLayout(row);
   const { sessionId } = conversation;
   const prompt = randomUUID();
   const reply = randomUUID();
   const at = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1_000).toISOString();
-  const common = {
-    isSidechain: false,
-    userType: "external",
-    cwd: work,
-    sessionId,
-    version: "2.1.241",
-    gitBranch: "HEAD",
-  };
   const lines = [
-    {
-      ...common,
-      parentUuid: null,
-      type: "user",
-      uuid: prompt,
-      timestamp: at(60),
-      message: { role: "user", content: conversation.asked },
-    },
-    {
-      ...common,
-      parentUuid: prompt,
-      type: "assistant",
-      uuid: reply,
-      timestamp: at(30),
-      message: {
+    transcriptUser(
+      { cwd: work, sessionId, uuid: prompt, parentUuid: null, timestamp: at(60) },
+      conversation.asked,
+    ),
+    transcriptAssistant(
+      { cwd: work, sessionId, uuid: reply, parentUuid: prompt, timestamp: at(30) },
+      {
         id: "msg_smoke_0000",
-        type: "message",
-        role: "assistant",
-        model: "claude-opus-5",
         content: [{ type: "text", text: `${conversation.said}.` }],
-        stop_reason: "end_turn",
-        stop_sequence: null,
-        stop_details: null,
-        // the recorded shape the adapter requires: the four counters, the cache
-        // split, and the two nullable-never-absent fields (a reply without them
-        // is a hard error and only the prompt indexes — measured)
-        usage: {
-          input_tokens: 12,
-          output_tokens: 9,
-          cache_creation_input_tokens: 0,
-          cache_read_input_tokens: 0,
-          cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
-          inference_geo: "",
-          service_tier: "standard",
-        },
+        stop: "end_turn",
       },
-    },
+    ),
   ];
-  const projects = join(
-    person,
-    layoutRoot.slice(2),
-    "projects",
-    work.replace(/[^A-Za-z0-9]/g, "-"),
-  );
+  const projects = join(person, layout, "projects", work.replace(PROJECT_FOLDER_UNSAFE, "-"));
   mkdirSync(projects, { recursive: true });
   writeFileSync(
     join(projects, `${sessionId}.jsonl`),
@@ -761,9 +1079,10 @@ function writePersonTranscript(
 /** PJ-6 (Q4) — a conversation the stub "had" in a session it was launched
  * into: the agent keeps a transcript for every session, and its resume refuses
  * one that is not on disk ("…is not on disk under <home>/.claude/projects; it
- * cannot be resumed", the Claude adapter). The stub keeps none of its own, so
- * a rung that resumes a stub session writes the transcript the agent would
- * have — the person's, in the agent's own layout, under that session's id. */
+ * cannot be resumed", the Claude adapter). The stub keeps one only once a
+ * session is given a line (HR-V5), so a rung that resumes a stub session it
+ * gave none writes the transcript the agent would have — the person's, in the
+ * agent's own layout, under that session's id. */
 export function writeTypedAgentConversation(
   staged: Pick<StagedTypedAgent, "person" | "work">,
   sessionId: string,
@@ -826,9 +1145,17 @@ export function stageTypedAgent(opts: StagePersonOptions): StagedTypedAgent {
     atATerminal: "refuses",
     standsFor: (entry) => entry.id === TYPED_AGENT_ID,
     // 11m (SP-1d): This Mac signed in, so a spark hatches; each line its session is given, recorded, and its own
-    // line answered (item 227); and (RV #1, item 203) its SessionStart command hooks and its status line run as it
-    // starts, as the agent's do
-    records: { signedIn: true, lines: true, answers: TYPED_AGENT_ANSWERED, forwards: true },
+    // line answered (item 227); (RV #1, item 203) its SessionStart command hooks and its status line run as it
+    // starts, as the agent's do; and (HR-V5) each session's transcript kept where the agent keeps it, and the media
+    // line's picture and video sent
+    records: {
+      signedIn: true,
+      lines: true,
+      answers: TYPED_AGENT_ANSWERED,
+      forwards: true,
+      transcripts: true,
+      media: TYPED_AGENT_MEDIA,
+    },
   });
 }
 
@@ -855,7 +1182,16 @@ function stagePerson(
     /** whether the machine record names the stub for this launchable row */
     standsFor: (entry: (typeof AGENT_CATALOG)[number]) => boolean;
     /** what the stub does beyond its probes (`StubRecords`): none unless named */
-    records?: { signedIn: boolean; lines: boolean; answers?: string; forwards: boolean };
+    records?: {
+      signedIn: boolean;
+      lines: boolean;
+      answers?: string;
+      forwards: boolean;
+      /** HR-V5: its sessions keep their transcripts, inside the run's own root */
+      transcripts?: boolean;
+      /** HR-V5: the mark a line carries to send the person a picture and a video */
+      media?: string;
+    };
   },
 ): StagedTypedAgent {
   const row = AGENT_CATALOG.find((entry) => entry.id === TYPED_AGENT_ID);
@@ -882,6 +1218,7 @@ function stagePerson(
   }
   const lines = shape.records?.lines === true ? join(base, "lines.jsonl") : undefined;
   const forwards = shape.records?.forwards === true ? join(base, "forwards.jsonl") : undefined;
+  const mark = shape.records?.media;
   writeFileSync(
     stub,
     typedAgentStubSource(calls, shape.atATerminal, {
@@ -889,6 +1226,10 @@ function stagePerson(
       ...(lines === undefined ? {} : { lines }),
       ...(shape.records?.answers === undefined ? {} : { answers: shape.records.answers }),
       ...(forwards === undefined ? {} : { forwards }),
+      ...(shape.records?.transcripts === true
+        ? { transcripts: { layout: agentLayout(row).layout, within: resolve(opts.vibefieldRoot) } }
+        : {}),
+      ...(mark === undefined ? {} : { media: { mark, ...typedAgentMediaFiles({ work }) } }),
     }),
   );
   chmodSync(stub, 0o755);

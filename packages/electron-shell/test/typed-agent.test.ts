@@ -1,4 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdtempSync,
@@ -29,14 +30,17 @@ import {
   readTypedAgentForwards,
   readTypedAgentLines,
   STUB_STANDING,
+  type StagedTypedAgent,
   stageFirstRun,
   stageTypedAgent,
   startupFilesRead,
   TYPED_AGENT_ANSWERED,
   TYPED_AGENT_ID,
+  TYPED_AGENT_MEDIA,
   TYPED_AGENT_MODELS,
   TYPED_AGENT_PROFILE_ROOT,
   typedAgentAnswer,
+  typedAgentMediaFiles,
 } from "../src/testing/typed-agent";
 
 // AR-7 — the godview smoke's typed-agent fixture, its PURE and on-disk halves:
@@ -92,6 +96,139 @@ const terminals =
     ["-c", 'cat | script -q /dev/null /bin/sh -c "test -t 0 && test -t 1 && echo both"'],
     { encoding: "utf8", input: "" },
   ).stdout?.includes("both") === true;
+
+/** A version 4 UUID, as `randomUUID` makes one: a prompt's id, a session's after a /clear. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+// HR-V5 (2026-11-26) — the stub's own transcripts, read back. Each helper reads only this file's own child (the stub
+// it spawns), its hooks (a bridge of its own) and the files under the test's own root.
+
+/** The typed agent's root under a HOME: its catalog layout root, read from the row (no agent's name written here). */
+function agentRootUnder(home: string): string {
+  const row = AGENT_CATALOG.find((entry) => entry.id === TYPED_AGENT_ID);
+  return join(home, (row?.layoutRoot ?? "").slice(2));
+}
+
+/** The project folder the agent names for a working folder: the path, each character not a letter or a digit a `-`. */
+const projectFolder = (cwd: string): string => cwd.replace(/[^A-Za-z0-9]/g, "-");
+
+/** Every transcript under an agent root (`projects/<folder>/<session>.jsonl`), sorted, but the seeded one. */
+function stubTranscripts(agentRoot: string, staged: StagedTypedAgent): string[] {
+  const projects = join(agentRoot, "projects");
+  if (!existsSync(projects)) return [];
+  return readdirSync(projects)
+    .flatMap((folder) =>
+      readdirSync(join(projects, folder))
+        .filter((file) => file.endsWith(".jsonl"))
+        .map((file) => join(projects, folder, file)),
+    )
+    .filter((file) => basename(file) !== `${staged.history.nativeSessionId}.jsonl`)
+    .sort();
+}
+
+/** A transcript's records, one JSON line each. */
+function recordsOf(file: string): Record<string, unknown>[] {
+  return readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+/** A record's message, as the agent writes it. */
+const messageOf = (record: Record<string, unknown> | undefined): Record<string, unknown> =>
+  (record?.["message"] ?? {}) as Record<string, unknown>;
+
+/** Waits until `ready` holds, or fails naming `what`. */
+async function until(ready: () => boolean, what: string, ms = 10_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!ready()) {
+    if (Date.now() > deadline) throw new Error(`waited ${ms} ms for ${what}`);
+    await new Promise((tick) => setTimeout(tick, 25));
+  }
+}
+
+/** A loopback bridge for the stub's http hooks: every body it heard, in order, each answered 200. */
+async function hookBridge(): Promise<{
+  handler: Record<string, unknown>;
+  heard: Record<string, unknown>[];
+  close: () => Promise<void>;
+}> {
+  const heard: Record<string, unknown>[] = [];
+  const bridge = createServer((request, response) => {
+    let text = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      heard.push(JSON.parse(text) as Record<string, unknown>);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end("{}");
+    });
+  });
+  await new Promise<void>((listening) => bridge.listen(0, "127.0.0.1", listening));
+  const { port } = bridge.address() as AddressInfo;
+  return {
+    handler: { type: "http", url: `http://127.0.0.1:${port}/hooks`, timeout: 5 },
+    heard,
+    close: () => new Promise<void>((closed) => bridge.close(() => closed())),
+  };
+}
+
+/** A managed session of the stub, run as the person (their HOME, nothing of this process's but PATH), in the stage's
+ * work folder: once it is at its prompt, lines are typed into it. */
+async function personSession(
+  staged: StagedTypedAgent,
+  args: string[],
+  env: Record<string, string> = {},
+): Promise<{
+  child: ReturnType<typeof spawn>;
+  left: Promise<number | null>;
+  type: (line: string) => void;
+  errors: () => string;
+}> {
+  const child = spawn(staged.stub, args, {
+    cwd: staged.work,
+    env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", HOME: staged.person, ...env },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const left = exited(child);
+  let errors = "";
+  child.stderr?.on("data", (chunk: Buffer) => {
+    errors += chunk.toString("utf8");
+  });
+  let said = "";
+  // at its prompt, or gone before it (a leave after the prompt settles nothing: the wait is over)
+  await new Promise<void>((ready, failed) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
+      said += chunk.toString("utf8");
+      if (said.includes("Type exit to leave")) ready();
+    });
+    left.then((code) => failed(new Error(`the stub left at ${code} before its prompt: ${errors}`)));
+  });
+  return {
+    child,
+    left,
+    type: (line) => {
+      child.stdin?.write(`${line}\n`);
+    },
+    errors: () => errors,
+  };
+}
+
+/** The session's settings, beside the stage's calls: these events' hooks. */
+function settingsWith(staged: StagedTypedAgent, hooks: Record<string, unknown[]>): string {
+  const settings = join(dirname(staged.calls), `settings-${randomUUID()}.json`);
+  writeFileSync(
+    settings,
+    JSON.stringify({
+      hooks: Object.fromEntries(
+        Object.entries(hooks).map(([event, list]) => [event, [{ hooks: list }]]),
+      ),
+    }),
+  );
+  return settings;
+}
 
 describe("stageTypedAgent — the run's own root, before the pair boots", () => {
   it("names the stub as the typed agent's ACTIVE install, and an install that does not exist as every other agent's", () => {
@@ -522,13 +659,15 @@ describe("the stub — the smoke's own stand-in, run as the program it is", () =
       child.stdin?.write("pasted words 11m\n");
       child.stdin?.write("exit\n");
       expect(await left).toBe(0);
-      // one hook, the prompt's: the session's id, the line verbatim, the bearer resolved from the environment
+      // one hook, the prompt's: the session's id, the line verbatim, the bearer resolved from the environment; and
+      // (HR-V5, 2026-11-26) the prompt's own id, as the agent sends it, which its transcript's record carries
       expect(heard.map((hook) => hook.body)).toEqual([
         {
           session_id: sessionId,
           cwd: realpathSync(staged.work),
           hook_event_name: "UserPromptSubmit",
           prompt: "pasted words 11m",
+          prompt_id: expect.stringMatching(UUID),
         },
       ]);
       expect(heard[0]?.method).toBe("POST");
@@ -714,6 +853,340 @@ process.stdout.write("hooked");
     const record = readFileSync(forwards, "utf8");
     for (const unsaid of [program, "two words", "$NOT_A_SHELL", "printf"])
       expect(record).not.toContain(unsaid);
+  });
+});
+
+// HR-V5 (2026-11-26): Chat's thread reads History, so the godview smoke's stub keeps what the agent keeps. Its
+// transcript is in the seed's own records (`writePersonTranscript`, the shape rosetta's adapter tests write), where the
+// agent's would be: `<HOME>/<the layout root>/projects/<the folder's slug>/<session>.jsonl`. A `/clear` is the order
+// puppeteer's 2.1.311 capture holds (SessionEnd reason clear, then SessionStart source clear under a new id), and a
+// sent file is the SendUserFile round rosetta's own media tests write (an opener, then a result whose `toolUseResult`
+// lists each file's path, size and type).
+describe("the stub's transcripts (HR-V5) — kept where the agent keeps them, a new one at /clear", () => {
+  it("keeps ONE transcript for a managed session, where the agent keeps it: a user record per prompt and a reply for the answered line, in the seed's records", {
+    timeout: 20_000,
+  }, async () => {
+    const staged = stageTypedAgent({
+      vibefieldRoot: root(),
+      source: {},
+      ownerHome: "/Users/owner",
+    });
+    const bridge = await hookBridge();
+    try {
+      const settings = settingsWith(staged, {
+        UserPromptSubmit: [bridge.handler],
+        MessageDisplay: [bridge.handler],
+        Stop: [bridge.handler],
+      });
+      const sessionId = randomUUID();
+      const session = await personSession(staged, [
+        "--session-id",
+        sessionId,
+        "--settings",
+        settings,
+      ]);
+      const answered = `${TYPED_AGENT_ANSWERED} the second line`;
+      session.type("the first line");
+      session.type(answered);
+      session.type("exit");
+      expect(await session.left, session.errors()).toBe(0);
+      const agentRoot = agentRootUnder(staged.person);
+      const cwd = realpathSync(staged.work);
+      const file = join(agentRoot, "projects", projectFolder(cwd), `${sessionId}.jsonl`);
+      // one file, and only that one beside the seed's
+      expect(stubTranscripts(agentRoot, staged)).toEqual([file]);
+      const records = recordsOf(file);
+      expect(records.map((record) => record["type"])).toEqual(["user", "user", "assistant"]);
+      expect(records.map((record) => messageOf(record)["content"])).toEqual([
+        "the first line",
+        answered,
+        [{ type: "text", text: typedAgentAnswer(answered) }],
+      ]);
+      expect(messageOf(records[2])["stop_reason"]).toBe("end_turn");
+      // one session, its folder as the OS names it, each record following the one before
+      let parent: unknown = null;
+      for (const record of records) {
+        expect(record["sessionId"]).toBe(sessionId);
+        expect(record["cwd"]).toBe(cwd);
+        expect(record["parentUuid"]).toBe(parent);
+        expect(record["uuid"]).toMatch(UUID);
+        expect(Date.now() - Date.parse(record["timestamp"] as string)).toBeLessThan(60_000);
+        parent = record["uuid"];
+      }
+      // the seed's records, field for field: the seed's prompt has no prompt id, the stub's has
+      const seedFolder = join(agentRoot, "projects", projectFolder(staged.work));
+      const [seedPrompt, seedReply] = recordsOf(
+        join(seedFolder, `${staged.history.nativeSessionId}.jsonl`),
+      );
+      expect(Object.keys(records[0] ?? {})).toEqual([...Object.keys(seedPrompt ?? {}), "promptId"]);
+      expect(Object.keys(records[2] ?? {})).toEqual(Object.keys(seedReply ?? {}));
+      expect(Object.keys(messageOf(records[2]))).toEqual(Object.keys(messageOf(seedReply)));
+      expect(messageOf(records[2])["usage"]).toEqual(messageOf(seedReply)["usage"]);
+      expect(records[0]?.["version"]).toBe(seedPrompt?.["version"]);
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  it("gives each prompt its own id: the UserPromptSubmit hook's `prompt_id` is its user record's `promptId`", {
+    timeout: 20_000,
+  }, async () => {
+    const staged = stageTypedAgent({
+      vibefieldRoot: root(),
+      source: {},
+      ownerHome: "/Users/owner",
+    });
+    const bridge = await hookBridge();
+    try {
+      const settings = settingsWith(staged, { UserPromptSubmit: [bridge.handler] });
+      const sessionId = randomUUID();
+      const session = await personSession(staged, [
+        "--session-id",
+        sessionId,
+        "--settings",
+        settings,
+      ]);
+      session.type("one");
+      session.type("two");
+      session.type("exit");
+      expect(await session.left, session.errors()).toBe(0);
+      const told = bridge.heard.map((body) => body["prompt_id"]);
+      expect(bridge.heard.map((body) => body["prompt"])).toEqual(["one", "two"]);
+      for (const id of told) expect(id).toMatch(UUID);
+      expect(new Set(told).size).toBe(2);
+      const file = join(
+        agentRootUnder(staged.person),
+        "projects",
+        projectFolder(realpathSync(staged.work)),
+        `${sessionId}.jsonl`,
+      );
+      expect(recordsOf(file).map((record) => record["promptId"])).toEqual(told);
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  it("sends a picture and a video for a line carrying the media mark: the SendUserFile round names both, each on disk at the size it states, a PNG and an MP4 by their leading bytes", {
+    timeout: 20_000,
+  }, async () => {
+    const staged = stageTypedAgent({
+      vibefieldRoot: root(),
+      source: {},
+      ownerHome: "/Users/owner",
+    });
+    const bridge = await hookBridge();
+    try {
+      const settings = settingsWith(staged, {
+        UserPromptSubmit: [bridge.handler],
+        Stop: [bridge.handler],
+      });
+      const sessionId = randomUUID();
+      const session = await personSession(staged, [
+        "--session-id",
+        sessionId,
+        "--settings",
+        settings,
+      ]);
+      const line = `show me the two files ${TYPED_AGENT_MEDIA}`;
+      session.type(line);
+      session.type("exit");
+      expect(await session.left, session.errors()).toBe(0);
+      const file = join(
+        agentRootUnder(staged.person),
+        "projects",
+        projectFolder(realpathSync(staged.work)),
+        `${sessionId}.jsonl`,
+      );
+      const records = recordsOf(file);
+      // the prompt, the call, its result, and the turn's reply
+      expect(records.map((record) => record["type"])).toEqual([
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+      ]);
+      const [prompt, opener, result, reply] = records;
+      const [call] = messageOf(opener)["content"] as Record<string, unknown>[];
+      expect(call?.["type"]).toBe("tool_use");
+      expect(call?.["name"]).toBe("SendUserFile");
+      expect(messageOf(opener)["stop_reason"]).toBe("tool_use");
+      expect(messageOf(result)["content"]).toEqual([
+        {
+          type: "tool_result",
+          tool_use_id: call?.["id"],
+          content: expect.any(String),
+          is_error: false,
+        },
+      ]);
+      // the result belongs to the prompt's turn
+      expect(result?.["promptId"]).toBe(prompt?.["promptId"]);
+      expect(result?.["promptId"]).toBe(bridge.heard[0]?.["prompt_id"]);
+      const sent = result?.["toolUseResult"] as
+        | { attachments?: Record<string, unknown>[] }
+        | undefined;
+      const attachments = sent?.attachments ?? [];
+      const { picture, video } = typedAgentMediaFiles(staged);
+      expect(attachments.map((attachment) => attachment["path"])).toEqual([picture, video]);
+      const input = call?.["input"] as { files?: string[] } | undefined;
+      expect(input?.files).toEqual([picture, video]);
+      expect(attachments.map((attachment) => attachment["media_type"])).toEqual([
+        "image/png",
+        "video/mp4",
+      ]);
+      // under the run's work folder, each on disk at the size its record states
+      for (const attachment of attachments) {
+        const path = attachment["path"] as string;
+        expect(dirname(dirname(path))).toBe(staged.work);
+        expect(existsSync(path), path).toBe(true);
+        expect(attachment["size"]).toBe(statSync(path).size);
+        expect(attachment["size"]).toBeGreaterThan(0);
+      }
+      // a PNG and an MP4 by their leading bytes: the PNG signature; an MP4's `ftyp` box first
+      expect([...readFileSync(picture).subarray(0, 8)]).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      expect(readFileSync(video).subarray(4, 8).toString("latin1")).toBe("ftyp");
+      // and the turn ends as an answered line's does: its reply kept, then the Stop hook
+      expect(messageOf(reply)["content"]).toEqual([{ type: "text", text: typedAgentAnswer(line) }]);
+      expect(bridge.heard.map((body) => body["hook_event_name"])).toEqual([
+        "UserPromptSubmit",
+        "Stop",
+      ]);
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  it("/clear ends the session as the agent does: SessionEnd (reason clear), then SessionStart (source clear) under a new id, and a new file beside the old, which does not grow", {
+    timeout: 30_000,
+  }, async () => {
+    const staged = stageTypedAgent({
+      vibefieldRoot: root(),
+      source: {},
+      ownerHome: "/Users/owner",
+    });
+    const lines = staged.lines;
+    if (lines === undefined) throw new Error("the godview smoke's stub records no lines");
+    const bridge = await hookBridge();
+    try {
+      // SessionStart also as a command, as puppeteer wires it: a program that keeps the document it was handed
+      const base = dirname(staged.calls);
+      const starts = join(base, "starts.jsonl");
+      const program = join(base, "start-hook.cjs");
+      writeFileSync(
+        program,
+        `const { appendFileSync, readFileSync } = require("node:fs");
+appendFileSync(${JSON.stringify(starts)}, readFileSync(0, "utf8") + "\\n");
+`,
+      );
+      const settings = settingsWith(staged, {
+        UserPromptSubmit: [bridge.handler],
+        SessionEnd: [bridge.handler],
+        SessionStart: [
+          bridge.handler,
+          { type: "command", command: process.execPath, args: [program], timeout: 30 },
+        ],
+      });
+      const first = randomUUID();
+      const session = await personSession(staged, ["--session-id", first, "--settings", settings]);
+      const agentRoot = agentRootUnder(staged.person);
+      const folder = join(agentRoot, "projects", projectFolder(realpathSync(staged.work)));
+      const firstFile = join(folder, `${first}.jsonl`);
+      session.type("before the clear");
+      // the line is recorded last, once its record is kept
+      await until(
+        () => readTypedAgentLines(lines).some((entry) => entry.line === "before the clear"),
+        "the first line taken",
+      );
+      const before = readFileSync(firstFile, "utf8");
+      session.type("/clear");
+      session.type("after the clear");
+      session.type("exit");
+      expect(await session.left, session.errors()).toBe(0);
+      // the hooks, in order: the prompt, the old session's end, the new one's start, the next prompt
+      expect(bridge.heard.map((body) => [body["hook_event_name"], body["session_id"]])).toEqual([
+        ["UserPromptSubmit", first],
+        ["SessionEnd", first],
+        ["SessionStart", expect.stringMatching(UUID)],
+        ["UserPromptSubmit", bridge.heard[2]?.["session_id"]],
+      ]);
+      const second = bridge.heard[2]?.["session_id"] as string;
+      expect(second).not.toBe(first);
+      expect(bridge.heard[1]).toMatchObject({
+        reason: "clear",
+        prompt_id: bridge.heard[0]?.["prompt_id"],
+      });
+      expect(bridge.heard[2]).toMatchObject({ source: "clear" });
+      // the command hook ran at the launch and again at the clear, each under its session's id
+      expect(
+        readFileSync(starts, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as Record<string, unknown>)
+          .map((document) => [document["source"], document["session_id"]]),
+      ).toEqual([
+        ["startup", first],
+        ["clear", second],
+      ]);
+      // a new file beside the old; the old one did not grow; the line after the clear is in the new one
+      const secondFile = join(folder, `${second}.jsonl`);
+      expect(stubTranscripts(agentRoot, staged)).toEqual([firstFile, secondFile].sort());
+      expect(readFileSync(firstFile, "utf8")).toBe(before);
+      expect(recordsOf(firstFile).map((record) => messageOf(record)["content"])).toEqual([
+        "before the clear",
+      ]);
+      const after = recordsOf(secondFile);
+      expect(after.map((record) => messageOf(record)["content"])).toEqual(["after the clear"]);
+      expect(after[0]?.["sessionId"]).toBe(second);
+      expect(after[0]?.["parentUuid"]).toBeNull();
+      expect(after[0]?.["promptId"]).toBe(bridge.heard[3]?.["prompt_id"]);
+      // a /clear is no prompt: recorded as a line, told to no UserPromptSubmit hook
+      expect(readTypedAgentLines(lines).map((entry) => [entry.line, entry.hooks])).toEqual([
+        ["before the clear", [200]],
+        ["/clear", undefined],
+        ["after the clear", [200]],
+        ["exit", undefined],
+      ]);
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  it("keeps it in the profile root a session is bound to, and nowhere outside the run's own root: a HOME it is handed elsewhere gets nothing", {
+    timeout: 20_000,
+  }, async () => {
+    const vibefieldRoot = root();
+    const staged = stageTypedAgent({ vibefieldRoot, source: {}, ownerHome: "/Users/owner" });
+    // a profile's root inside the run's own root: the agent keeps its transcripts there, and the stub does
+    const profileRoot = join(vibefieldRoot, "profiles", "p1", "agent");
+    const bound = randomUUID();
+    const inProfile = await personSession(staged, ["--session-id", bound], {
+      [TYPED_AGENT_PROFILE_ROOT]: profileRoot,
+    });
+    inProfile.type("kept in the profile");
+    inProfile.type("exit");
+    expect(await inProfile.left, inProfile.errors()).toBe(0);
+    const profileFile = join(
+      profileRoot,
+      "projects",
+      projectFolder(realpathSync(staged.work)),
+      `${bound}.jsonl`,
+    );
+    expect(recordsOf(profileFile).map((record) => messageOf(record)["content"])).toEqual([
+      "kept in the profile",
+    ]);
+    expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([]);
+    // a HOME outside the run's own root, as a run of the stub with this process's environment would have: the
+    // stub writes nothing there (the owner's own folders are never touched), though its session goes on
+    const elsewhere = root();
+    const outside = await personSession(staged, ["--session-id", randomUUID()], {
+      HOME: elsewhere,
+    });
+    outside.type("kept nowhere");
+    outside.type("exit");
+    expect(await outside.left, outside.errors()).toBe(0);
+    expect(readdirSync(elsewhere)).toEqual([]);
+    expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([]);
   });
 });
 
