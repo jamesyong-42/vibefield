@@ -1343,7 +1343,7 @@ exception again.
 | Night glass (track ES, 2026-11-08; the ES page's anatomy, under ES-D1 A) | white at 7% (`--vf-night-glass`; 12% under the pointer, `--vf-night-glass-hover`) over a 16 blur (`--vf-night-glass-blur`), ringed inset by white at 14% (`--vf-night-glass-ring`); the same in both themes, for it stands on the night (§2.4) | the starters on the hatch's night (§8 "Chat's list", empty; the phone's empty page after ES-5). Behind the night's words a hush, the night at 58% (`--vf-night-hush`), so no star crosses a word |
 | Search scrim (GV-D8; K7, 2026-10-08) | `black/16` light · `black/46` dark, over a backdrop blur of 18 and `saturate(0.9)` | behind the Peek (§8 "Search"): the window blurred and dimmed, the view and the frame receding to `scale(0.98)` under it. Darker than the backdrop dim so it reads as dimmed (One Frame §23); the backdrop dim stays the sheets' until James rules otherwise (docket PK1). *Since TS-D22 A (2026-10-29):* the phone wears its dim alone, with no blur, under a door that stands over a live field, between the field and the bar (§9). *Retired 2026-11-02 (WI-1, §9's amendment of that day):* no page stands over the field, so the phone wears no scrim, and its Swift copy (`ChromePalette.searchScrim`) and that copy's check went with it. *Returned 2026-11-06 (SE-D3 A, ruled by James on the page The Bands Meter):* the phone's search is a glass sheet over the live field (§8 "The phone's search"), so the phone wears the dim again, alone with no blur, at these two values, fading in 240ms; a tap on it closes search. Its Swift copy comes back as `ChromePalette.searchScrim`, held to `--vf-search-scrim` by its check (SE-2) |
 | Setup Assistant (as built since UA-3w; written down 2026-10-29, track FG; on the field, built at FG-3a as the browser's layers, and since FG-3b drawn by the field's own pass over the live field) | `--vf-wizard-surface` (white 75% by day, `rgb(28 28 30)` 55% by night) over a blur of `--vf-wizard-blur` (32px) and a saturation of `--vf-wizard-saturate` (1.12), the island radius (32). On the field (FG): a 1px edge, `--vf-wizard-edge` (white 60% by day, 12% by night) with a top light, `--vf-wizard-edge-light` (white 75%, 8%); the field's shadow, `--vf-shadow-wizard-field` (`0 40px 120px` and `0 12px 32px` in the field's ground at 55% and 28%); and a grain at `--vf-wizard-grain` (3%), so the blur never bands. Its logo (FG-4b): `--vf-wizard-logo-filter`, `invert(1) hue-rotate(180deg)` by day and `none` by night, so the mark is white on smoke and inverted on milk with its colours kept. Its words (FG-O2's judge, and its fix after row 32 at run59b, 2026-10-31): the ramp stops at the glass's own t2, `--vf-wizard-text` (`rgb(28 28 30)` 80% by day, the ramp's t2 by night), t2, t3 and t4 re-projected to it there (`--vf-text-secondary`, `--vf-text-tertiary`, `--vf-text-faint`); a state word takes its glass ink (§2.5), `--vf-ink-healthy` and `--vf-ink-attention` re-projected to `--vf-wizard-ink-healthy` (`#104C1F` by day) and `--vf-wizard-ink-attention` (`#683400` by day), the inks themselves by night; and a quiet button's words stand at t1 on its fill; its panes' words go with its own, so every word on it reads at 4.5:1 (§8) | the Setup Assistant's glass (§8): on the field its frost lets the tunnel's rings through softly (FG-D15 C; by day through a 75% milk since FG-O2's judge, 2026-10-31, at a little over half the strength 55% let through). Over the live field the field draws this recipe itself, in its own frame and from these tokens (FG-D24); over the field's still the backdrop filter draws it |
-| History's sample (track HG, HG-D2 ruled by James 2026-11-08, frost; built at HG-2) | the room itself under ONE filter on its own layer, never a backdrop filter: a blur of `--vf-history-sample-blur` (7px) at a saturation of `--vf-history-sample-saturate` (0.9), the layer at `--vf-history-sample-opacity` (62% by day, 56% by night) over the cover's glass. Frost, never haze (at 3px and 72% the transcript half-reads) and never a skeleton (it loads nothing); drawn once, and again only on a resize or a theme change | behind History's consent card while the index waits for consent (§8 "History", before its past) |
+| History's sample (track HG, HG-D2 ruled by James 2026-11-08, frost; built at HG-2) | the room itself under ONE filter on its own layer, never a backdrop filter: a blur of `--vf-history-sample-blur` (7px) at a saturation of `--vf-history-sample-saturate` (0.9), the layer at `--vf-history-sample-opacity` (62% by day, 56% by night) over the cover's glass. Frost, never haze (at 3px and 72% the transcript half-reads) and never a skeleton (it loads nothing); drawn once, and again only on a resize or a theme change | behind History's card while no session is listed (§8 "History", before its past). *Amended 2026-11-26 (track HR, HR-D9):* it stood behind the card while the index waited for consent; History is no longer gated, so the glass stands only before anything is listed |
 
 *Added 2026-11-11 (MK-D2):* **the Plugins popup** (§8 "Plugins — the frame's second popup") wears
 two of the rows above and no new material — the *Search popup* shadow, ringed by the strong
@@ -1838,8 +1838,10 @@ that answers before the pane it follows has faded out (120ms) shows no hold at a
 stands at least **800ms** — the logo's 400 in, then a beat to read the line — before its words and the logo leave. The
 frame keeps the floor: the leaving hold stays whole until it is met, then fades as any pane does.
 *Amended 2026-11-08 (track HG; HG-D5, HG-D6, HG-W1 and HG-L1 ruled by James; §8 "History"):* History's motions before
-its past and while it waits. **The room develops** (HG-D5), once each time History shows while the index waits for
-consent: the sample comes into focus from a 24px blur at nothing to its frost (§5, History's sample) over **640ms on
+its past and while it waits. **The room develops** (HG-D5), once each time History shows while no session is listed
+(*amended 2026-11-26, track HR, HR-D9: it developed while the index waited for consent, and the glass now keys on the
+listing; below, the room stops waiting once the reading that Bring in history starts has begun; the motions
+are unchanged*): the sample comes into focus from a 24px blur at nothing to its frost (§5, History's sample) over **640ms on
 the island curve**, stopping short of sharp, while the card forms **160ms** behind it, `.985 → 1` with its opacity over
 560ms on the island curve, as the Setup Assistant's glass forms; ⌘3 out and back develops it again, a resize or a theme
 change does not. **The sample leaves at once** (HG-D6): when the room stops waiting the card goes in **240ms on the
@@ -5156,10 +5158,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   sheet over the app (the wizard's glass and shell, the same words), and **Hide** removes the tile for
   good (each step still lives on its page). A step answered elsewhere leaves the list by itself: a link
   made from the face menu or Settings → Devices, history brought in from History. "Not now" records
-  later; turning every switch off and continuing records no, and a no is never listed. Someone who set
+  later; continuing with nothing ticked records no, and a no is never listed. Someone who set
   up before the chapter existed (AO-D12) gets no wizard: the tile lists "Bring in your past sessions"
-  while history is found on this Mac and none is brought in, and History shows its pane. Never a badge,
+  while history is found on this Mac and none is brought in, and History offers it too. Never a badge,
   never a count on the face, never on launch.
+  *Amended 2026-11-26 (track HR; HR-D9, HR-D22, HR-D23 ruled by James):* the pane chooses with ticks, so a no is
+  continuing with nothing ticked (it was every switch turned off); and History no longer shows its pane in place of
+  the room: before anything is listed its card stands on the glass, and once the room is open the offer is one row at
+  its head (§8 "The moments", earlier sessions, offered once). The tile's line is unchanged.
 - **Settings → History** (track AO, AO-D9 ruled 2026-10-27; AO-L5): the home of whose history is read,
   one page in the Workspace group after Agent Profiles. In order: the History pane's rows, each agent
   with its mark, size, last use, where it lives and its switch; **Look again**
@@ -5255,7 +5261,45 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   is the same in every window and survives a reinstall. Never a badge, a count, or a return on launch.
   The same ledger remembers track TS's notices (TS-D18, ruled (d) 2026-10-27), once per device and once
   per expiry date.
-  - **A new agent with a past** (*built 2026-10-27, AO-6b*): an agent whose history is on this Mac and
+  - **Earlier sessions, offered once** (track HR; HR-D1, HR-D8, HR-D23 ruled by James 2026-11-26 on the page One Road
+    for History; it replaces the last entry of these three): once History's room is open and an agent has sessions on
+    this Mac from outside VibeField that are not brought in, one row at **History's head** asks, once. It names every
+    such agent at once, so three agents never ask three times: their marks, then
+    "**Claude Code and Codex have earlier sessions on this Mac.** 4.4 GB from outside VibeField."
+    With one agent it names it and says when it was last used:
+    "**Codex has earlier sessions on this Mac.** 304 MB from outside VibeField, last used yesterday." Three or more are
+    named as a list ("‹A›, ‹B› and ‹C›"), and the figure is their sizes together, as the census counts them. The acts:
+    **Bring them in** (the primary) · **Not now**. It no longer waits for History's question to be answered with
+    something brought in: the room opens by itself (§8 "History", before its past), and this row is the way in that
+    the Setup Assistant's "Bring it in anytime from History." promises. **Bring them in** brings in every agent it
+    names in one act (`index.enroll` with their kinds; what is brought in only grows) and the row leaves; History's
+    circle then shows the import, "Importing · 188 MB read", as today. A refusal stays on the row in the red at 11.5/16,
+    "Couldn't bring in your history." (§9, IS-282-1). **Not now** retires it for good. Either act retires the moment of
+    every agent it named (`agent-past:‹agent›`, as before), and after it the offer waits only in History's circle (§8
+    "History", the import's sign) and in Settings → History. An agent whose moment was never retired, one installed
+    later with a past, is named by the row the next time History opens. The update row (next) goes first, and the
+    offer waits behind it.
+    **Its look** is today's row's, with its numbers: under the head band, 12 below it, centred over the room, 440 wide
+    and never wider than the room less 32; the line's material (MC-D2: the solid chrome at 88%, 94% by night, a 24
+    blur, the hairline ring and the island shadow; by night the strong hairline and a 6% top light), corners 18 as a
+    menu's, padded 12 14. Two columns: the marks in a column of 28, 10 from the words, each mark at 20 and a second
+    overlapping the first by 6; the words at 13/18 in the secondary ink, 4 below the row's top, the lead sentence at
+    500 in the primary ink; the acts in the words' column, 8 below them, the small pills (28 tall, corners 14, 12.5),
+    8 apart. It enters with a 4px settle over 240ms on the island curve, and leaves at once.
+  - **History keeps what you run** (track HR; HR-D31 ruled by James 2026-11-26 on the same page): the day this ships, a
+    person who never brought anything in opens History and finds it open, listing the sessions VibeField ran. That is
+    the design working; it is also VibeField reading files it did not read the day before. So History says it once,
+    at its head, in the offer's own row with its look: the `history` glyph at 18, centred in the marks' column in the
+    secondary ink, then
+    "**History now keeps what you run in VibeField.** Sessions from outside VibeField still wait until you bring them in."
+    and **OK** (the primary) · **History Settings…**, which opens Settings → History. Either retires it for good. It is the moment `history-kept`, owed once at the upgrade to a person whose History stood
+    behind the glass before it, with nothing brought in. A person who had brought their agents in sees nothing, their
+    choice standing as brought in, and a fresh install never sees it. After OK the offer takes its place, if agents
+    have sessions waiting outside.
+  - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's row. The code says its words,
+    "Grok has history on this Mac." over its figures and **Bring it in**, until the offer lands; delete the entry
+    with it.
+    **A new agent with a past** (*built 2026-10-27, AO-6b*): an agent whose history is on this Mac and
     that History's own question never asked about (installed after it was answered) gets one row at
     **History's head**, once per agent. It waits for that question to be answered with something
     brought in: until then Finish setting up lists History, or the room shows History's pane itself,
@@ -5436,6 +5480,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   record cannot be read now"**, with the door's own words as its detail; **"Could not open — no
   session is recorded for this run"**; **"Could not open — this run is no longer in the
   timeline"**.
+  *Amended 2026-11-26 (track HR; HR-D13 ruled by James; drawn on the page One Road for History):* **a conversation
+  VibeField did not see start** is a fourth case. Some conversations begin inside the agent's own screen, where
+  VibeField cannot yet see them start: a new thread chosen inside Codex, a branch in Claude Code. Until the agent
+  runtime reports those, such a conversation counts as from outside VibeField (HR-D13). When a lane has no recorded
+  session and its agent's sessions from outside VibeField are not brought in, the notice says why and offers the way
+  in, never a blank and never a wrong session:
+  "**This conversation isn't in History.** It began inside ‹agent›, where VibeField couldn't see it start. Bring in ‹agent›'s sessions to read it here."
+  (‹agent› is the catalog's label, R23b), with **Bring in…** at its end, which opens Settings → History on that agent's row. It names the agent and no
+  machinery. It holds while Godview shows, as a notice with an act does, and leaves at the next pick or when Godview
+  does. It has one act, as every notice here has (*Waiting on a ruling (Q8): the page drew a second, Not now*). With
+  the agent brought in, the lane's refusal is the second case above, as before.
   *Amended 2026-10-31 (CP-3, CP3-D5 A; §9 "An agent's notify"):* **an agent's notify** is said
   here too, in every window: "Vela — the build is green". The teller comes first, named as fieldd
   names it (a spark by its name, a session by its title, else its agent's label in its folder,
@@ -6564,6 +6619,27 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   history** (the primary), **Not now** (recorded as later), and with every switch off the primary reads
   **Continue without history** (recorded as no). Not enough space says so with both numbers. Later:
   "Bring it in anytime from History."
+  *Amended 2026-11-26 (track HR; HR-D1, HR-D8, HR-D22 ruled by James on the page One Road for History):* the pane keeps
+  its place and its title, and what it asks narrows. History keeps everything you run in VibeField without asking,
+  so the pane is only about what your agents did before VibeField and what you run outside it. Each row chooses with
+  **a tick** (below), named "Bring in ‹agent›'s history", because bringing in is one decision and nothing on this pane
+  turns off later; **every tick starts on** (AO-D3, carried over); nothing is read before the button. Under the rows,
+  after the two sentences, a third: "What you run in VibeField is kept in History either way." With nothing ticked the
+  primary reads **Continue** (recorded as no): there is no setup without History any more. Bring in history is
+  standing, not a one-time import: a session you start outside VibeField tomorrow comes in too (HR-D1). The pane does
+  not say so; Settings → History does, where the decision lives. The later line stands as it is: History's offer
+  (§8 "The moments") is what makes it true.
+  **The tick** (track HR, HR-D22 ruled by James 2026-11-26; the kit's `UiTick`, new, DESIGN.md first): a pane that
+  only asks chooses with a tick, never a switch, so nothing reads as a setting you could flip back. Two shapes, one
+  look. **Round, 22**, for a row's choice (the History pane, History's card); **a box, 18, with corners 6**, for a
+  choice inside a question (a profile's delete, §8 "Settings → History"). Off: no fill and a ring of 1.5 in the strong
+  hairline (`--vf-hairline-strong`) drawn inside, the check unseen. On: the foreground's fill (`--vf-foreground`), no
+  ring, and the `check` glyph (§13) in the inverse ink (`--vf-foreground-inverse`), **13** in the round tick and
+  **12** in the box. No new colour token. It is named by its row's words, says checked or not to assistive tech as a
+  checkbox does, and an off one (§7 "Off") takes no press.
+  *Retires with HR-V3 (marked 2026-11-26):* in the History pane above, the switch on each row, **Every switch starts
+  on**, and with every switch off **Continue without history** are today's pane. The code says
+  "Continue without history" until the ticks land; delete these words with it.
   **Setting up, then Ready** (AO-D2, AO-D4). Today's pane 3 is retired: the long jobs only exist after
   the chapter, so one pane at the end lists the real phases, each a fact a door reports, never a bar of
   its own: **Your desk** (the boot's own stages), **Agents** (an install still running, as background,
@@ -8757,10 +8833,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     words›" · "Could not restart the index — ‹the refusal›". fieldd's failed sentence names the
     button: "… Restart the index in the desktop's History to try again". The PHONE shows the
     failed state in the same words and offers no act (P2: the phone reads); its sentence is the
-    one that names the desktop. An index waiting for consent, nothing enrolled, says ours:
-    **"No agent's history is read yet"** — "Nothing is enrolled yet, so the index reads nothing.
-    Choose whose history it reads in Settings → Agents." (No count is claimed: a desktop with no
-    agents to find waits the same way.) A recorded file says
+    one that names the desktop. *Retired 2026-11-26 (track HR, HR-D9):* the sentence ours said here while the index
+    waited for consent with nothing brought in, which sent a person to Settings → Agents, went with the wait. No code
+    says it: History opens on what VibeField ran, or stands behind glass before anything is listed (below, before
+    its past). A recorded file says
     "Recorded files can't open here yet — no file door on the desktop" (the live-file read is
     bearer-only upstream, RO-13), and the worktree guest stays closed with its own words until
     VibeField's worktree host (AR-D38, AR-8d). *Corrected 2026-10-04 (RO-13 built):* a recorded
@@ -8776,6 +8852,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     answering keeps the room's words and puts ours under them in a person's terms: **"History isn't
     answering. VibeField is restarting it."** with **Try again**, the daemon's and fieldd's names
     never on screen (§9 "The agents' words"; fieldd's sentences stay in the log and Diagnostics).
+    *Amended 2026-11-26 (track HR; HR-D9, HR-D23 ruled by James on the page One Road for History):* History is never
+    gated on bringing in. The room opens on what VibeField ran and on every profile's sessions, so one session run in
+    VibeField, or one profile's, and it opens by itself. The pane stands only on the glass while no session is listed
+    (below, before its past), and once the room is open the offer is one row at its head (§8 "The moments", earlier
+    sessions, offered once), then History's circle and Settings → History. The view still hands the room its hidden
+    marker in the slot where the pane stood, so an older history service that waits for an answer never draws the
+    room's own words for that wait.
     **While it imports, the room's import is the room's own** (ruled 2026-10-27, "rosetta app
     already well designed, can be directly inherited"): its card's four named steps, its cold
     start, its cooking cards, a transcript's "Indexing history" and "Progress updates paused"
@@ -8853,7 +8936,21 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       the foot, at every moment of the import and at rest. It closes the panel and opens Settings → History, where
       what is kept can be cleared and whose sessions are read is chosen. The words are VibeField's; the room hands out
       plain data and no act.
-    - **Agents not in History** (track HD, HD-7, 2026-11-24; James, the History QA, after bringing in one agent of
+    - **From outside VibeField, not brought in** (track HR; HR-D8, HR-D24 ruled by James 2026-11-26 on the page One
+      Road for History; it replaces the group under it): in the panel's **Agents** section, under the agents History
+      reads, stand the agents with sessions on this Mac from outside VibeField that are not brought in. Over them one
+      quiet line in the tertiary ink, "From outside VibeField, not brought in". Each is a row of the section's own grid:
+      its mark, its name in the secondary ink, its facts under the name in the caption ink
+      ("4.1 GB · last used today", the census's own figures, said as Settings says them), and at the row's end a small
+      quiet pill, **Bring in**. No switch: bringing in is one act, standing until that agent's sessions from outside
+      are cleared (HR-D8). Bring in brings that agent alone in (`index.enroll` with its kind; what is brought in only
+      grows), says **Bringing in…** while it runs (§7's running press), and then the agent leaves this group and
+      stands with the ones History reads, importing. A refusal is said under the rows in the attention ink,
+      "Couldn't bring in your history." (§9, IS-282-1). The section's count counts the agents History reads and no
+      others; the census, when it is asked and the section's absence are as below.
+    - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's panel. The code says
+      "Not in History" and names each switch "Bring in Codex's history" until the pill lands; delete the entry with it.
+      **Agents not in History** (track HD, HD-7, 2026-11-24; James, the History QA, after bringing in one agent of
       two: "it only shows this one agent is done ingested, but it does not show the rest agent that are not ingested,
       we should design those not ingested agents here properly so user can also opt in them here like using the toggle
       in settings"): in the panel's **Agents** section, under the agents History reads, stand the agents with past
@@ -8882,8 +8979,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       line names the agents whose size is not ("Antigravity's size not known yet"); a build that knows no size draws no
       fraction.
   - **Before its past, the room behind glass** (track HG; HG-D1…HG-D6 ruled by James 2026-11-08 05:56:00Z, "good", on
-    the page The Room Behind Glass, `U12DeYQrZB4YRjycrR4wuR`, every mark at its lean): while the index waits for
-    consent the view is the room seen through glass, never a list on an empty view. **The sample** (HG-D2, frost):
+    the page The Room Behind Glass, `U12DeYQrZB4YRjycrR4wuR`, every mark at its lean): while no session is listed
+    the view is the room seen through glass, never a list on an empty view. **The sample** (HG-D2, frost):
     behind the card stands the room itself, the package's demo (`@vibefield/rosetta-room/fixtures`) through the
     shipping by-project adapter over a data-only fixture fieldd, so it is History as it ships and lays itself out at
     the window's size and theme; under §5's frost it is inert, hidden from assistive tech, keeps no preferences, asks
@@ -8891,7 +8988,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     would go stale at rosetta's next release), never a skeleton (it loads nothing), and no lens and no shimmer (FG-D15
     C kept the frost without the lens; §6 keeps loops for a wait on a fact). Its projects bear VibeField's own names
     (vibe-field, rosetta, …), real-shaped as §9 asks, and none reads under the frost. **The card** (HG-D1, HG-D3): the
-    History pane itself, its rows, its switches and its act, in the Setup Assistant's glass (§5), 496 wide, padded 32
+    History pane itself, its rows, its ticks and its act, in the Setup Assistant's glass (§5), 496 wide, padded 32
     32 26 and centred in the room's box, where the room's cold start stands next. **The sample line** (HG-D4): one
     line under the act, 12px in t3, "The room behind this card is a sample. Yours takes its place." **The press**
     (HG-D6): Bring in history says **"Bringing in…"** while `index.enroll` restarts the service with the set (§7's
@@ -8901,6 +8998,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     quiet **Look again**, its sample line the short "The room behind this card is a sample." The census's other
     states (looking, unavailable, a refusal, nine agents) stand as the pane draws them, on the glass; in History the
     unavailable note says only "History isn't available right now." (§9). The develop and the leave are §6's.
+    *Amended 2026-11-26 (track HR; HR-D9, HR-D22 ruled by James on the page One Road for History):* the ruled design
+    stays as it is, the sample under frost, the card on the Setup Assistant's glass, the hold after the press, and
+    only its trigger changes. It stood while History waited for consent; it stands while **no session is listed**,
+    whatever the service's phase. So the glass is rarer: one session run in VibeField, or one profile's session, and
+    the room opens by itself, and nobody is kept out of History for not answering the card. The card is the pane as
+    amended (§8 "The Setup Assistant's agent chapter", History): a tick on each row, every tick on, and under the rows
+    the third sentence, "What you run in VibeField is kept in History either way." Its one act is **Bring in
+    history**, as before, with its sample line; with nothing ticked it is off (§7 "Off"), since History has nowhere to
+    continue to. With nothing to bring in it says, unchanged, "Your history starts here." and its line, now also true
+    of what you run in VibeField. Once a session is listed the card does not return: the offer of what waits outside
+    is a row at the room's head (§8 "The moments", earlier sessions, offered once).
     *Amended 2026-11-24 (History QA; James, in the QA desktop after two cold imports: "the un[as]signed sessions
     stage is confusing for users, can we just show a[n] entire loading screen at this entire stage? so in the empty
     history room state, user click start ingest and it hides the popup and just show our loading logo at the blurred
@@ -8924,11 +9032,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     **When it holds** (`history/history-hold.ts`): while the index reads for the first time (discovering,
     backfilling, restoring, finalizing, publishing), through the restart a grant causes, and after it is live while
     sessions are listed and no project is, for at most **30 seconds**. It never holds once a project is listed,
-    when there are no sessions to place, while the index waits for consent (the card's), or when the index failed,
+    when there are no sessions to place, while no session is listed (the card's), or when the index failed,
     stopped or cannot be reached (the room says those itself, with their acts). The 30 seconds is the one bound that
     is not a fact: places that cannot be read (the files service down) must not keep the room shut, and after it the
     room stands as it would have, the one bucket included. It holds the same way when History is opened during a
-    reading begun elsewhere (the Setup Assistant's), with no card before it.
+    reading begun elsewhere (the Setup Assistant's), with no card before it. *Amended 2026-11-26 (track HR, HR-D9):*
+    the card's case was keyed on the index waiting for consent; it is keyed on the listing, as the glass is. A
+    bring-in from the open room (the offer, the circle, Settings) never holds: the room already lists projects.
     **When it lets go** (amended the same day, after a measured import in a development build): a project LISTED is
     not yet a project DRAWN. The room draws its list a moment after fieldd hands it over (about half a second on a
     busy renderer), and in that moment the room came up at 13% with the one bucket in it. So the hold stays until
