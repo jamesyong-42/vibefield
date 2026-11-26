@@ -52,6 +52,7 @@ export const SPARK_TRANSCRIPT_KINDS = [
   "act",
   "turn",
   "gap",
+  "session",
 ] as const;
 export type SparkTranscriptKind = (typeof SPARK_TRANSCRIPT_KINDS)[number];
 
@@ -136,6 +137,17 @@ export const SparkTranscriptGapLine = SparkTranscriptLine.extend({
   since: z.string().min(1),
 });
 
+/** HR-V2 (2026-11-26, S17) — the thread's spine: rosetta came to hold a session of this run. `session` is rosetta's own
+ * session id, never the agent's native id (AR-L1). Written at the run's start and at each change of its id, never the
+ * same id twice in a row in one run; `at` is the time of the move, not of rosetta's listing, so a run's lines follow
+ * its moves. A thread's chain: each run's `session` lines by `at`, then `seq`, the LAST occurrence of an id kept, so the
+ * session a run is in now is always the chain's last. A build that does not know the kind skips it. */
+export const SparkTranscriptSessionLine = SparkTranscriptLine.extend({
+  kind: z.literal("session"),
+  /** rosetta's own session id, never the agent's native id (AR-L1) */
+  session: z.string().min(1).max(128),
+});
+
 export const SparkTranscriptKnownLine = z.discriminatedUnion("kind", [
   SparkTranscriptRunLine,
   SparkTranscriptYouLine,
@@ -145,6 +157,7 @@ export const SparkTranscriptKnownLine = z.discriminatedUnion("kind", [
   SparkTranscriptActLine,
   SparkTranscriptTurnLine,
   SparkTranscriptGapLine,
+  SparkTranscriptSessionLine,
 ]);
 export type SparkTranscriptKnownLine = z.infer<typeof SparkTranscriptKnownLine>;
 
@@ -217,6 +230,10 @@ export const SparkTranscriptOpenTicketResult = z
     expiresAt: z.number().int().positive(),
     generation: z.number().int().positive(),
     runs: z.array(SparkTranscriptRun).max(SPARK_TRANSCRIPT.RUNS_MAX),
+    /** HR-V2 (2026-11-26, S17) — this desktop writes the thread's spine (`session` lines): the thread reads its
+     * conversation from rosetta by them. Absent from a desktop before HR-V2, and a reader says honestly that it cannot
+     * show the conversation there; it never falls back to another road (HR-D16). */
+    spine: z.literal(true).optional(),
   })
   .passthrough();
 export type SparkTranscriptOpenTicketResult = z.infer<typeof SparkTranscriptOpenTicketResult>;
@@ -263,11 +280,38 @@ export const SparkTranscriptRefused = z
   .object({ type: z.literal("refused"), reason: z.string().min(1).max(64) })
   .passthrough();
 
+/** HR-V5b (2026-11-26, S18) — a streamed reply: the agent's text so far for one message of `run`, never stored and
+ * never a line of the file. `text` is the whole text so far, and a newer frame for the run replaces the older one, a
+ * newer `message` included. `turn` and `turnAt` name the turn it belongs to; `index` is the message's place among the
+ * turn's distinct messages. fieldd sends at SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS and stops past PARTIAL_MAX_CHARS; the
+ * worker keeps the newest per run and sends it to a late opener after `caught-up`. */
+export const SparkTranscriptPartial = z
+  .object({
+    type: z.literal("partial"),
+    run: RunId,
+    message: z.string().min(1).max(256),
+    turn: z.string().min(1).max(256).optional(),
+    turnAt: z.string().min(1),
+    index: z.number().int().min(0),
+    text: z.string().min(1).max(SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS),
+    at: z.string().min(1),
+  })
+  .passthrough();
+export type SparkTranscriptPartial = z.infer<typeof SparkTranscriptPartial>;
+
+/** HR-V5b (S18) — the run's streamed text is over: its turn or the run ended. A reader drops what it holds for it. */
+export const SparkTranscriptPartialClear = z
+  .object({ type: z.literal("partial-clear"), run: RunId })
+  .passthrough();
+export type SparkTranscriptPartialClear = z.infer<typeof SparkTranscriptPartialClear>;
+
 export const SparkTranscriptServerFrame = z.discriminatedUnion("type", [
   SparkTranscriptReady,
   SparkTranscriptLineFrame,
   SparkTranscriptCaughtUp,
   SparkTranscriptRunFrame,
   SparkTranscriptRefused,
+  SparkTranscriptPartial,
+  SparkTranscriptPartialClear,
 ]);
 export type SparkTranscriptServerFrame = z.infer<typeof SparkTranscriptServerFrame>;

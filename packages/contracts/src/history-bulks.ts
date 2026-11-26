@@ -1,0 +1,251 @@
+import { z } from "zod";
+import {
+  AgentKind,
+  AgentProfileSetId,
+  AgentProviderId,
+  IndexClearedFigures,
+  IndexStatus,
+} from "./agent-index";
+import { SparkId } from "./agent-session";
+import { UnavailableDetails } from "./errors";
+import { IndexLegacyState } from "./index-stores";
+
+// ── HR-V3, HR-V4 (2026-11-26): HISTORY'S BULKS AT THE DOORS (S16). A bulk is one unit of History the person keeps or
+// clears on its own: one per agent for what ran in VibeField on This Mac ("Ran in VibeField"), one per agent for what
+// was done outside it, once brought in ("From outside VibeField"), one per Agent Profile, and the sparks' own, which is
+// cleared only in Settings → Sparks (HR-D17). Each is a store of rosetta's (`index-stores.ts`); a window never reads the
+// enrollment record, only these doors. Every clear and both reads are for a desktop window alone, and every clear is
+// audited: a plugin, an MCP agent, a phone and a peer are refused (EL7). An older fieldd answers METHOD_NOT_FOUND.
+// TS-only: field-native reads none of it. ──
+
+/** A bulk's id, VibeField's own (S15.1): `sparks`, `profile:<Agent Profile set>`, `ran:<agent kind>` (This Mac, ran in
+ * VibeField) or `out:<agent kind>` (This Mac, from outside VibeField). Never parsed out of a store's name. */
+export const BULK_ID_PATTERN =
+  /^(?:sparks|profile:[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?|(?:ran|out):[a-z][a-z0-9-]{0,63})$/;
+export const BulkId = z
+  .string()
+  .regex(BULK_ID_PATTERN, "a bulk is sparks, profile:<set>, ran:<kind> or out:<kind>")
+  .transform((id) => id as BulkId);
+export type BulkId = "sparks" | `profile:${string}` | `ran:${string}` | `out:${string}`;
+
+/** A bulk id read into its parts, or undefined when it is not one. */
+export function bulkIdParts(
+  id: string,
+):
+  | { readonly of: "sparks" }
+  | { readonly of: "profile"; readonly set: string }
+  | { readonly of: "ran-here" | "outside"; readonly kind: string }
+  | undefined {
+  if (!BULK_ID_PATTERN.test(id)) return undefined;
+  if (id === "sparks") return { of: "sparks" };
+  const at = id.indexOf(":");
+  const head = id.slice(0, at);
+  const rest = id.slice(at + 1);
+  if (head === "profile") return { of: "profile", set: rest };
+  return { of: head === "ran" ? "ran-here" : "outside", kind: rest };
+}
+
+/** The bulk id of a kind of bulk: the inverse of `bulkIdParts`. */
+export function bulkIdOf(
+  parts:
+    | { readonly of: "sparks" }
+    | { readonly of: "profile"; readonly set: string }
+    | { readonly of: "ran-here" | "outside"; readonly kind: string },
+): BulkId {
+  if (parts.of === "sparks") return "sparks";
+  if (parts.of === "profile") return `profile:${parts.set}`;
+  return parts.of === "ran-here" ? `ran:${parts.kind}` : `out:${parts.kind}`;
+}
+
+/** What kind of bulk a row is (S16 item 1). A word this build does not know reads `unknown`. */
+export const INDEX_BULK_KINDS = ["ran-here", "outside", "profile", "sparks", "unknown"] as const;
+export const IndexBulkKind = z.enum(INDEX_BULK_KINDS).catch("unknown");
+export type IndexBulkKind = (typeof INDEX_BULK_KINDS)[number];
+
+/** Where a bulk stands (S16 item 1): `waiting` (from outside, not brought in), `reading` (its store builds, or today's
+ * index is still being split into stores), `kept`, `clearing`, `unavailable`. A word this build does not know reads
+ * `unknown`. */
+export const INDEX_BULK_STATES = [
+  "waiting",
+  "reading",
+  "kept",
+  "clearing",
+  "unavailable",
+  "unknown",
+] as const;
+export const IndexBulkState = z.enum(INDEX_BULK_STATES).catch("unknown");
+export type IndexBulkState = (typeof INDEX_BULK_STATES)[number];
+
+/** What an agent's own folder holds before anything is read: rosetta's census, counted without opening a file. */
+export const IndexBulkCensus = z
+  .object({
+    bytes: z.number().int().nonnegative(),
+    files: z.number().int().nonnegative(),
+    newestModifiedMs: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type IndexBulkCensus = z.infer<typeof IndexBulkCensus>;
+
+/** One bulk (S16 item 1). `id` is open on this read, so a row of a kind this build does not know still reads.
+ * `sessions` and `bytes` are `null` until rosetta measures; `readBytes` is what a `reading` bulk has streamed. This
+ * Mac's rows name their agent (`agent`, the catalog id; `agentKind`, rosetta's kind) and its root's `~` form, and an
+ * outside row its bring-in (`broughtInAt`) or, while `waiting`, its `census`. A profile's row names its set, label,
+ * agents and whether the profile itself was deleted; the sparks' row counts its sparks. */
+export const IndexBulk = z
+  .object({
+    id: z.string().min(1).max(256),
+    kind: IndexBulkKind,
+    state: IndexBulkState,
+    sessions: z.number().int().nonnegative().nullable(),
+    bytes: z.number().int().nonnegative().nullable(),
+    readBytes: z.number().int().nonnegative().nullable().optional(),
+    agent: AgentProviderId.optional(),
+    agentKind: AgentKind.optional(),
+    root: z.string().min(1).optional(),
+    broughtInAt: z.string().min(1).optional(),
+    census: IndexBulkCensus.optional(),
+    profileSet: AgentProfileSetId.optional(),
+    label: z.string().min(1).optional(),
+    deleted: z.boolean().optional(),
+    agents: z.array(AgentProviderId).optional(),
+    sparks: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
+export type IndexBulk = z.infer<typeof IndexBulk>;
+
+/** The split's remnant as History counts it (`StoresResponse.legacy`): kept while sessions no store selects live only
+ * there, and cleared with "Clear all of History". */
+export const IndexBulksLegacy = z
+  .object({
+    state: IndexLegacyState,
+    bytes: z.number().int().nonnegative().nullable().optional(),
+  })
+  .passthrough();
+export type IndexBulksLegacy = z.infer<typeof IndexBulksLegacy>;
+
+/** `index.bulks {}` (S16 item 1): `index.manage`, local, idempotent; a desktop window's alone. */
+export const IndexBulksParams = z.object({}).passthrough();
+export type IndexBulksParams = z.infer<typeof IndexBulksParams>;
+
+export const IndexBulksResult = z
+  .object({
+    bulks: z.array(IndexBulk),
+    /** every bulk's bytes on this machine, the sparks' included */
+    keptBytes: z.number().int().nonnegative(),
+    legacy: IndexBulksLegacy.nullable().optional(),
+  })
+  .passthrough();
+export type IndexBulksResult = z.infer<typeof IndexBulksResult>;
+
+/** `index.bulks.clear {bulk}` (S16 item 2): `index.manage`, local, NOT idempotent; a desktop window's alone, audited.
+ * The bulk's sessions are tombstoned before the record changes, its store is deleted, and a bulk that lives on (This
+ * Mac's "ran here", a kept profile) starts again empty; clearing an outside bulk also ends its bring-in. `sparks` is
+ * refused here: it has its own door (`compose.sparks.history.clear`). */
+export const IndexBulksClearParams = z.object({ bulk: BulkId }).passthrough();
+export type IndexBulksClearParams = z.infer<typeof IndexBulksClearParams>;
+
+export const IndexBulksClearResult = z
+  .object({ cleared: IndexClearedFigures, status: IndexStatus })
+  .passthrough();
+export type IndexBulksClearResult = z.infer<typeof IndexBulksClearResult>;
+
+/** The clears' honest refusals (S16 items 2, 3, 5, 8; S15.7 step 2). UNAVAILABLE `{service, state}` and retryable,
+ * changing nothing: `splitting` (today's index is still being split into stores), `reading` (the bulk's store has not
+ * read its root yet, so it cannot say what it holds), `sessions-running` with `remaining` (runs of the bulk are live:
+ * a live session would be tombstoned under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's
+ * run would not stop). `clear-failed`: it failed before the record changed, and nothing changed. PRECONDITION_FAILED
+ * `{reason}`: `sparks-bulk` (the Sparks bulk asked of History's door) and `clear-its-bulk` (`index.retire` of a kind's
+ * own root: the way out is clearing its bulk). */
+export const HISTORY_CLEAR_REFUSALS = {
+  SERVICE_INDEX: "index",
+  SERVICE_COMPOSE: "compose",
+  STATE_SPLITTING: "splitting",
+  STATE_READING: "reading",
+  STATE_SESSIONS_RUNNING: "sessions-running",
+  STATE_SPARKS_RUNNING: "sparks-running",
+  STATE_CLEAR_FAILED: "clear-failed",
+  REASON_SPARKS_BULK: "sparks-bulk",
+  REASON_CLEAR_ITS_BULK: "clear-its-bulk",
+} as const;
+
+/** UNAVAILABLE's details for a clear refused: `remaining` counts the runs still live (`sessions-running`,
+ * `sparks-running`). */
+export const HistoryClearUnavailableDetails = UnavailableDetails.extend({
+  remaining: z.number().int().nonnegative().optional(),
+});
+export type HistoryClearUnavailableDetails = z.infer<typeof HistoryClearUnavailableDetails>;
+
+/** PRECONDITION_FAILED's details for a clear or a retire refused: the reason, OPEN. */
+export const HistoryClearPreconditionDetails = z
+  .object({ reason: z.string().min(1) })
+  .passthrough();
+export type HistoryClearPreconditionDetails = z.infer<typeof HistoryClearPreconditionDetails>;
+
+// ── the sparks' own bulk, in Settings → Sparks (S16 items 7, 8; HR-D17, HR-D18, HR-D27) ──
+
+/** One spark's share of the Sparks bulk: its conversations (the sparks store's sessions whose working folder is under
+ * the spark's folder), when it was last active, and their bytes (`null` when rosetta gives none). */
+export const ComposeSparkHistoryRow = z
+  .object({
+    id: SparkId,
+    conversations: z.number().int().nonnegative(),
+    lastActiveAt: z.number().int().nonnegative().nullable().optional(),
+    bytes: z.number().int().nonnegative().nullable(),
+  })
+  .passthrough();
+export type ComposeSparkHistoryRow = z.infer<typeof ComposeSparkHistoryRow>;
+
+/** A count of the Sparks bulk: sparks, their conversations, their bytes (`null` when rosetta gives none). */
+export const ComposeSparkHistoryCount = z
+  .object({
+    sparks: z.number().int().nonnegative(),
+    conversations: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative().nullable(),
+  })
+  .passthrough();
+export type ComposeSparkHistoryCount = z.infer<typeof ComposeSparkHistoryCount>;
+
+/** `compose.sparks.history {}` (S16 item 7): `sparks.use`, local, idempotent; a desktop window's alone. `sparks` are the
+ * sparks that exist, `deleted` what sparks you deleted left in the bulk (kept until the bulk is cleared, HR-D18), and
+ * `total` the whole. Names and faces come from `compose.sparks.list`. `clearedAt`: when spark history was last
+ * cleared, `null` when never. */
+export const ComposeSparksHistoryParams = z.object({}).passthrough();
+export type ComposeSparksHistoryParams = z.infer<typeof ComposeSparksHistoryParams>;
+
+export const ComposeSparksHistoryResult = z
+  .object({
+    state: IndexBulkState,
+    sparks: z.array(ComposeSparkHistoryRow),
+    deleted: ComposeSparkHistoryCount,
+    total: ComposeSparkHistoryCount,
+    clearedAt: z
+      .union([z.string().min(1), z.number().int().nonnegative()])
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResult>;
+
+/** `compose.sparks.history.clear {}` (S16 item 8): `sparks.use`, local, NOT idempotent; a desktop window's alone,
+ * audited. It stops every live run of the sparks, tombstones what the sparks store holds with the sparks' live marks,
+ * clears and applies, removes each spark's run files (keeping `kept.json`), and for each spark drops its `session` and
+ * sets `historyClearedAt` in one signed write. A spark's record, home and kept record are never touched. Refused,
+ * changing nothing: `splitting`, `reading`, and `sparks-running` with `remaining` (HISTORY_CLEAR_REFUSALS). */
+export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
+export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
+
+export const ComposeSparksHistoryClearResult = z
+  .object({
+    cleared: z
+      .object({
+        conversations: z.number().int().nonnegative(),
+        bytes: z.number().int().nonnegative().nullable(),
+      })
+      .passthrough(),
+    /** the sparks whose history was cleared */
+    sparks: z.number().int().nonnegative(),
+    /** the spark runs it stopped */
+    stopped: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type ComposeSparksHistoryClearResult = z.infer<typeof ComposeSparksHistoryClearResult>;

@@ -499,6 +499,11 @@ export const IndexStatus = z
      * from a daemon that does not say. */
     storage: IndexStorage.optional(),
     memory: IndexMemory.optional(),
+    /** HR-V4 (2026-11-26, S16 item 6) — when a bulk of History was last cleared on this desktop, the Sparks bulk
+     * included (the enrollment record's `cleared_at`), epoch ms. Sent to EVERY caller of `index.status`, the phone's
+     * principal included: a phone that sees it move drops the kept sessions that answer NOT_FOUND. Absent: nothing was
+     * cleared, or a fieldd before HR-V4. */
+    clearedAt: z.number().int().nonnegative().optional(),
   })
   .passthrough();
 export type IndexStatus = z.infer<typeof IndexStatus>;
@@ -529,13 +534,29 @@ export type IndexMutationResult = z.infer<typeof IndexMutationResult>;
  * withdrawn in the record, and a fresh daemon starts and waits for consent. The agents' own folders are never
  * touched. A profile's own folder is read by construction (AR-D19), so its sessions are read again by the fresh
  * daemon. Whole only: rosetta has no purge of one runtime (RO-8), so there is no `kinds` here. */
+// *HR (2026-11-26, S16 item 3): the meaning is amended once the stores are split. `index.clear` clears every bulk of
+// History but the Sparks bulk, the split's remnant, and ends every bring-in; the Sparks bulk is cleared only in
+// Settings → Sparks (HR-D17). It answers what it cleared (`cleared`). Today's whole clear, which puts the daemon down
+// and moves its folder aside, is retired with the first format-2 record: it would sweep the Sparks store with the rest.*
 export const IndexClearParams = z.object({}).passthrough();
 export type IndexClearParams = z.infer<typeof IndexClearParams>;
+
+/** HR (S16) — what a clear removed from History: the top-level sessions, and their bytes on this machine (`null` when
+ * rosetta had not measured them). */
+export const IndexClearedFigures = z
+  .object({
+    sessions: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative().nullable(),
+  })
+  .passthrough();
+export type IndexClearedFigures = z.infer<typeof IndexClearedFigures>;
 
 export const IndexClearResult = z
   .object({
     /** the index as the fresh daemon reports it (`awaiting_consent` when no profile's folder is enrolled) */
     status: IndexStatus,
+    /** HR (S16 item 3) — what the clear removed; absent from a fieldd before it */
+    cleared: IndexClearedFigures.optional(),
   })
   .passthrough();
 export type IndexClearResult = z.infer<typeof IndexClearResult>;
@@ -3055,11 +3076,37 @@ export type AgentsProfileSetsUpdateParams = z.infer<typeof AgentsProfileSetsUpda
  * out, the profile is unregistered and its folder deleted. Refused for the
  * native set and for the default (PRECONDITION_FAILED: make another the
  * default first). */
-export const AgentsProfileSetsDeleteParams = z.object({ set: AgentProfileSetId }).passthrough();
+export const AgentsProfileSetsDeleteParams = z
+  .object({
+    set: AgentProfileSetId,
+    /** HR-V4 (2026-11-26, HR-D4, S16 item 5) — whether the profile's history in History goes with it: `clear` clears
+     * its bulk, `keep` leaves its sessions in History, which then holds their only copy. Absent is `keep`: a window
+     * before HR-V4 never asks for a clear. The sparks that worked under it keep their conversations either way (I7). */
+    history: z.enum(["clear", "keep"]).optional(),
+  })
+  .passthrough();
 export type AgentsProfileSetsDeleteParams = z.infer<typeof AgentsProfileSetsDeleteParams>;
 
+/** HR-V4 (S16 item 5) — what became of the profile's history: `cleared` (with what it held), `kept`, or `none` (it
+ * held nothing). A word this build does not know reads `unknown`. */
+export const AGENTS_PROFILE_HISTORY_STATES = ["cleared", "kept", "none", "unknown"] as const;
+export const AgentsProfileHistoryState = z.enum(AGENTS_PROFILE_HISTORY_STATES).catch("unknown");
+export type AgentsProfileHistoryState = (typeof AGENTS_PROFILE_HISTORY_STATES)[number];
+
 export const AgentsProfileSetsDeleteResult = z
-  .object({ deleted: z.boolean(), stopped: z.number().int().nonnegative() })
+  .object({
+    deleted: z.boolean(),
+    stopped: z.number().int().nonnegative(),
+    /** HR-V4 (S16 item 5) — absent from a fieldd before HR-V4 */
+    history: z
+      .object({
+        state: AgentsProfileHistoryState,
+        sessions: z.number().int().nonnegative().optional(),
+        bytes: z.number().int().nonnegative().nullable().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
   .passthrough();
 export type AgentsProfileSetsDeleteResult = z.infer<typeof AgentsProfileSetsDeleteResult>;
 

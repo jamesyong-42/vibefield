@@ -99,6 +99,7 @@ import {
   IndexStatus,
   IndexThreadsParams,
   IndexThreadsResult,
+  IndexTimelineEntryRow,
   IndexTimelineFrameRow,
   IndexTimelinePageResponse,
   IndexTimelineParams,
@@ -231,6 +232,14 @@ import {
   FreewayState,
   FreewayWelcome,
 } from "../src/freeway";
+import { ComposeSparksHistoryResult, IndexBulksResult } from "../src/history-bulks";
+import {
+  DeleteStoreResponse,
+  IndexEnrollmentRecordV2,
+  ReloadResponse,
+  StoreSessionsResponse,
+  StoresResponse,
+} from "../src/index-stores";
 import {
   BrowserProfiles,
   LiveSurfaceIosSimulatorBindingV1,
@@ -890,7 +899,34 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // VibeField's truth; the valid fixture is the exact shape rosetta's own
   // integration bench writes (crates/rosettad/tests/enrolled_serve.rs) plus
   // the keys only VibeField reads.
-  "index-enrollment": IndexEnrollmentRecord,
+  // HR-V2 — and format 2 beside it: S1's example (`.format2.valid`, equal as JSON to rosetta's), the record as
+  // VibeField writes it (`.format2.vibefield`), and S1's cases (`.format2.refusals`: `{case, record}` rows, its
+  // accepted ones marked), each case held to its record in index-stores.test.ts
+  "index-enrollment": z.union([
+    IndexEnrollmentRecord,
+    IndexEnrollmentRecordV2,
+    z.array(
+      z
+        .object({
+          case: z.string().min(1),
+          accepted: z.literal(true).optional(),
+          record: z.unknown(),
+        })
+        .passthrough(),
+    ),
+  ]),
+  // HR-V2 — rosetta's answers about its stores, mirrored (each equal as JSON to the block of SEAMS that rosetta's wire
+  // golden is written from): the list, one store's sessions, a reload, the remnant's delete
+  "index-stores": StoresResponse,
+  "index-store-sessions": StoreSessionsResponse,
+  "index-reload": ReloadResponse,
+  "index-store-delete": DeleteStoreResponse,
+  // HR-V3, HR-V4 — History's bulks at the doors, and the sparks' own bulk in Settings → Sparks
+  "history-bulks": IndexBulksResult,
+  "spark-history": ComposeSparksHistoryResult,
+  // HR (S6) — one of rosetta's timeline rows as fieldd's projection and the phone read it: a turn's end, failed, with
+  // its reason
+  "index-timeline-row": IndexTimelineEntryRow,
   // HR-V1 — the marks record beside it: each line by its head (the head, a mark, a tomb, and a kind this build does not
   // know, which parses here and is skipped by its reader, `readSessionMarksLine`)
   "session-marks": SessionMarksLine,
@@ -1275,7 +1311,8 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // TH-1 — the spark's transcript: each line by its head (one per kind, the person's words from Chat and from the
   // terminal, an uncertain outcome, VibeField's own served tool; a forged line, whose MAC no key of fieldd's made, and
   // a kind this build does not know, both of which parse here and are refused or skipped by their readers), the
-  // ticket's ask and answer, and the wire both ways
+  // ticket's ask and answer, and the wire both ways. HR (S17, S18): the spine's `session` line, a ticket from a desktop
+  // that writes the spine, and a streamed reply's two frames
   "spark-transcript-line": SparkTranscriptLine,
   "spark-transcript-ticket-params": SparkTranscriptOpenTicketParams,
   "spark-transcript-ticket": SparkTranscriptOpenTicketResult,

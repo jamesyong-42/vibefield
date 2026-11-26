@@ -1,0 +1,32 @@
+{
+  "format": 2,
+  "stores": [
+    {
+      "name": "gamma",
+      "change": "updated"
+    },
+    {
+      "name": "delta-g2",
+      "change": "added"
+    },
+    {
+      "name": "delta",
+      "change": "deleted",
+      "sessions": 1842,
+      "bytes": 4402341478,
+      "removed": true
+    }
+  ],
+  "selected": [
+    {
+      "store": "gamma",
+      "kind": "claude-code",
+      "root": null,
+      "native_session_id": "5f0c2a9e-…",
+      "session_id": "c41e…",
+      "state": "listed"
+    }
+  ],
+  "removed_sessions": 0,
+  "split": null
+}

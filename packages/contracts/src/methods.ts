@@ -2444,6 +2444,24 @@ export const METHODS: MethodDef[] = [
     idempotent: false, // it deletes: a repeat after a new import began would delete that too
     locality: "local",
   }),
+  // HR-V3, HR-V4 (2026-11-26, S16 items 1 and 2; history-bulks.ts) — History's bulks: the read Settings → History,
+  // History's head row and a profile's delete draw from, and the clear of ONE bulk. Both on index.manage, the consent
+  // acts' scope, and `local`: the person's act at this desktop, a desktop window's alone (the handler refuses a plugin,
+  // an MCP agent, a phone and a peer). The read is idempotent; the clear deletes, so it is not.
+  defineMethod({
+    surface: "product",
+    method: "index.bulks",
+    scope: "index.manage",
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "index.bulks.clear",
+    scope: "index.manage",
+    idempotent: false,
+    locality: "local",
+  }),
   // SP-3 (thinking-sync-planes.md §5.4, §6; thinking-desktop-sync-plane.md
   // §6.4; design-06 §6, §8) — the DIRECT PLANE's door, DECLARED: a session's
   // transcript read at the OWNER's rosettad, as rosetta's own stream, with
@@ -3433,6 +3451,24 @@ export const METHODS: MethodDef[] = [
     scope: "sparks.use",
     idempotent: false,
     locality: "federate",
+  }),
+  // HR-V4 (2026-11-26, S16 items 7 and 8; HR-D17, HR-D27; history-bulks.ts) — the sparks' own bulk in Settings →
+  // Sparks: what it keeps, spark by spark, and its one clear. The family's `sparks.use`, but `local`: a desktop
+  // window's alone (the handler refuses the phone, a plugin, an MCP agent and a peer). The read is idempotent; the clear
+  // stops the sparks' runs and deletes, so it is not.
+  defineMethod({
+    surface: "product",
+    method: "compose.sparks.history",
+    scope: "sparks.use",
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "compose.sparks.history.clear",
+    scope: "sparks.use",
+    idempotent: false,
+    locality: "local",
   }),
   // CP-3 (`draft/compose-plane/cp3-the-person.md`, CP3-D6 A) — the needs-you queue's doors, beside the sparks'.
   // `approval.respond` stays reserved for AR-6's answers to an agent's own asks. *Corrected 2026-11-04 (IOS-12a;

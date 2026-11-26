@@ -1,0 +1,102 @@
+{
+  "format": 2,
+  "stores": [
+    {
+      "name": "sparks",
+      "bulk": {
+        "of": "sparks"
+      },
+      "sources": [
+        {
+          "kind": "claude-code",
+          "root": "/…/users/f1/agents/profiles/work/claude-1a2b3c4d",
+          "set": "work",
+          "include": {
+            "projects": ["/…/users/f1/sparks"],
+            "sessions": ["77aa…"]
+          },
+          "exclude": {
+            "sessions": []
+          }
+        },
+        {
+          "kind": "codex",
+          "include": {
+            "projects": ["/…/users/f1/sparks"],
+            "sessions": ["0199…"]
+          },
+          "exclude": {
+            "sessions": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile-work",
+      "bulk": {
+        "of": "profile",
+        "set": "work"
+      },
+      "sources": [
+        {
+          "kind": "claude-code",
+          "root": "/…/users/f1/agents/profiles/work/claude-1a2b3c4d",
+          "label": "Work",
+          "profile_id": "claude:1a2b",
+          "set": "work",
+          "exclude": {
+            "projects": ["/…/users/f1/sparks"],
+            "sessions": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "here-claude-code-g2",
+      "bulk": {
+        "of": "ran-here",
+        "kind": "claude-code"
+      },
+      "sources": [
+        {
+          "kind": "claude-code",
+          "include": {
+            "sessions": ["9b1d…"]
+          },
+          "exclude": {
+            "projects": ["/…/users/f1/sparks"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "out-codex",
+      "bulk": {
+        "of": "outside",
+        "kind": "codex"
+      },
+      "sources": [
+        {
+          "kind": "codex",
+          "exclude": {
+            "sessions": ["0199…"],
+            "projects": ["/…/users/f1/sparks"]
+          }
+        }
+      ]
+    }
+  ],
+  "delete": ["here-claude-code"],
+  "brought_in": [
+    {
+      "kind": "codex",
+      "at": "2026-11-24T10:00:00Z"
+    }
+  ],
+  "retired": [],
+  "generations": {
+    "here-claude-code": 2
+  },
+  "cleared_at": "2026-11-26T06:30:00Z",
+  "updated_at": "2026-11-26T06:30:00Z"
+}

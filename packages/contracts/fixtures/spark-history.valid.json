@@ -1,0 +1,22 @@
+{
+  "state": "kept",
+  "sparks": [
+    {
+      "id": "sp-0a1b2c3d4e5f6a7b",
+      "conversations": 96,
+      "lastActiveAt": 1764118000000,
+      "bytes": null
+    }
+  ],
+  "deleted": {
+    "sparks": 3,
+    "conversations": 52,
+    "bytes": null
+  },
+  "total": {
+    "sparks": 14,
+    "conversations": 212,
+    "bytes": 671088640
+  },
+  "clearedAt": null
+}

@@ -1319,6 +1319,29 @@ export const SPARK_TRANSCRIPT = {
   OPEN_TIMEOUT_MS: 10_000,
   RETRY_MIN_MS: 500,
   RETRY_MAX_MS: 10_000,
+  /** HR-V5b (2026-11-26) — a streamed reply's frames (`SparkTranscriptPartial`): fieldd sends a run's newest text at
+   * most once per PARTIAL_FLOOR_MS, the trailing edge always sent and a final flushed at once, and stops sending once
+   * the text is past PARTIAL_MAX_CHARS. */
+  PARTIAL_FLOOR_MS: 100,
+  PARTIAL_MAX_CHARS: 262_144,
+} as const;
+
+/** HR (2026-11-26) — VibeField's own MCP server's name, as an agent's transcript names it (rosetta's `mcp[].server`):
+ * a turn's line leaves its calls out of "Used N tools", since VibeField's own tools are said by its own lines
+ * (HR-D28 (b)). The one spelling: fieldd's briefing names its server by it, and the thread's words golden pins it for
+ * the phone. */
+export const VIBEFIELD_MCP_SERVER = APP_ID;
+
+/** HR-V2 (2026-11-26, S15.6) — the sets, written into the enrollment record (format 2) and applied live. Every
+ * change of the marks, the profiles or the brought-in set re-renders the record; when it changed, fieldd publishes
+ * it and asks the daemon to reload, waiting RELOAD_WAIT_MS for the newly selected sessions to be listed, one flight
+ * at a time, a burst coalesced for RELOAD_COALESCE_MS. SESSIONS_MAX and PROJECTS_MAX are rosetta's bounds on one
+ * filter's lists (S1 rule 9): past either the record is refused and said so, never cut. */
+export const INDEX_SETS = {
+  RELOAD_WAIT_MS: 2000,
+  RELOAD_COALESCE_MS: 250,
+  SESSIONS_MAX: 100_000,
+  PROJECTS_MAX: 4096,
 } as const;
 
 /** TH-1 (TH0-Q5 (b)) — the transcript worker's honest refusal vocabulary (`UnavailableDetails`): `service` on every

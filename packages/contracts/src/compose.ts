@@ -65,6 +65,11 @@ const sparkFields = {
    * hello is for this spark alone. Absent: a spark from before TU-1, unknown, so once started it is never said to be
    * new. */
   turnedAt: z.string().min(1).nullable().optional(),
+  /** HR-V4 (2026-11-26, HR-D30, S16 item 9) — when spark history was last cleared (ISO), set on every spark by the one
+   * clear in Settings → Sparks, in the same signed write that drops its `session`. Its thread begins with one line that
+   * says so, until a later conversation holds its first reply. `null` or absent: never cleared, or a fieldd before
+   * HR-V4, which keeps it through its passthrough. */
+  historyClearedAt: z.string().min(1).nullable().optional(),
 };
 
 const thinksUnderItsProfiles = (

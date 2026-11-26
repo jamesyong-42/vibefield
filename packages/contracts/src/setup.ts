@@ -69,6 +69,12 @@ export type SetupMomentAnswer = z.infer<typeof SetupMomentAnswer>;
  * `owed`; the question's answer retires it. */
 export const SYNC_QUESTION_MOMENT = "sync-question";
 
+/** HR-V2 (2026-11-26, HR-D31; DESIGN.md §8 "History keeps what you run") — the update row History owes once: fieldd
+ * writes it `owed` when it first moves a format-1 enrollment record to format 2, and only when that record had
+ * brought no agent's past in (`enabled_kinds` empty). A fresh install writes nothing, so never sees it. OK and History
+ * Settings… answer it `retired`. */
+export const HISTORY_KEPT_MOMENT = "history-kept";
+
 export const SetupMomentRecord = z
   .object({ state: SetupMomentState, at: z.string().min(1) })
   .passthrough();

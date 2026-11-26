@@ -1,0 +1,17 @@
+{
+  "name": "beta",
+  "sessions": [
+    {
+      "kind": "claude-code",
+      "root": "/srv/agents/p1/claude",
+      "runtime_id": "9a…",
+      "native_session_id": "5f0c2a9e-…",
+      "session_id": "c41e…",
+      "cwd": "/srv/work/app",
+      "first_at": 1764090000000,
+      "last_at": 1764100000000,
+      "bytes": null
+    }
+  ],
+  "next": null
+}

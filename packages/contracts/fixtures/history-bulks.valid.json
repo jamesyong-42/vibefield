@@ -1,0 +1,62 @@
+{
+  "bulks": [
+    {
+      "id": "ran:claude-code",
+      "kind": "ran-here",
+      "agent": "claude",
+      "agentKind": "claude-code",
+      "root": "~/.claude",
+      "state": "kept",
+      "sessions": 312,
+      "bytes": 1288490188,
+      "readBytes": null
+    },
+    {
+      "id": "out:claude-code",
+      "kind": "outside",
+      "agent": "claude",
+      "agentKind": "claude-code",
+      "root": "~/.claude",
+      "state": "kept",
+      "sessions": 1842,
+      "bytes": 4402341478,
+      "broughtInAt": "2026-11-26T05:31:00Z"
+    },
+    {
+      "id": "out:codex",
+      "kind": "outside",
+      "agent": "codex",
+      "agentKind": "codex",
+      "root": "~/.codex",
+      "state": "waiting",
+      "sessions": null,
+      "bytes": null,
+      "census": {
+        "bytes": 318767104,
+        "files": 41,
+        "newestModifiedMs": 1764100000000
+      }
+    },
+    {
+      "id": "profile:work",
+      "kind": "profile",
+      "profileSet": "work",
+      "label": "Work",
+      "deleted": false,
+      "agents": ["claude", "codex"],
+      "state": "kept",
+      "sessions": 88,
+      "bytes": 440401920
+    },
+    {
+      "id": "sparks",
+      "kind": "sparks",
+      "state": "kept",
+      "sessions": 212,
+      "bytes": 671088640,
+      "sparks": 14
+    }
+  ],
+  "keptBytes": 7408779264,
+  "legacy": null
+}

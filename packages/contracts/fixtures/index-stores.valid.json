@@ -1,0 +1,40 @@
+{
+  "format": 2,
+  "stores": [
+    {
+      "name": "beta",
+      "state": "live",
+      "named": true,
+      "sources": [
+        {
+          "kind": "claude-code",
+          "root": "/srv/agents/p1/claude",
+          "runtime_id": "9a…",
+          "label": "One",
+          "state": "active"
+        }
+      ],
+      "sessions": 412,
+      "bytes": 52428800,
+      "measured_at": 1764100000000,
+      "canonical_ready": true,
+      "search": {
+        "readiness": "ready",
+        "progress": null,
+        "projection_epoch": "…",
+        "revision": 3
+      },
+      "error": null
+    }
+  ],
+  "legacy": {
+    "state": "serving",
+    "bytes": 734003200
+  },
+  "split": {
+    "state": "running",
+    "stores_done": 2,
+    "stores_total": 7,
+    "unassigned_sessions": 0
+  }
+}

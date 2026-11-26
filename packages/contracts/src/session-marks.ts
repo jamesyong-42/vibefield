@@ -166,10 +166,10 @@ export function readSessionMarksLine(raw: unknown): SessionMarksLineRead {
 export interface SessionMarkFacts {
   readonly agent: string;
   readonly session: string;
-  readonly run?: string;
-  readonly cwd?: string;
-  readonly set?: string;
-  readonly spark?: string;
+  readonly run?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly set?: string | undefined;
+  readonly spark?: string | undefined;
   readonly at: string;
   readonly learned: string;
 }
@@ -178,7 +178,7 @@ export interface SessionMarkFacts {
 export interface SessionTombFacts {
   readonly agent: string;
   readonly session: string;
-  readonly set?: string;
+  readonly set?: string | undefined;
   readonly bulk: string;
   readonly store: string;
   readonly at: string;

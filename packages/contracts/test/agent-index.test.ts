@@ -131,6 +131,10 @@ describe("index.* and agents.* registry rows (AR-1)", () => {
       { method: "index.enroll", scope: "index.manage", idempotent: true, locality: "local" },
       { method: "index.retire", scope: "index.manage", idempotent: true, locality: "local" },
       { method: "index.clear", scope: "index.manage", idempotent: false, locality: "local" },
+      // HR-V3, HR-V4 (S16) — History's bulks: the read and the clear of one bulk, on the consent
+      // acts' scope and this desktop's own; the clear deletes, so it is not idempotent
+      { method: "index.bulks", scope: "index.manage", idempotent: true, locality: "local" },
+      { method: "index.bulks.clear", scope: "index.manage", idempotent: false, locality: "local" },
       // SP-3 — the direct plane's door, declared (it answers
       // `direct-plane-unbuilt` until DS-7): a MINT at the owner, so not
       // idempotent, and it leaves the device by definition — a transcript is

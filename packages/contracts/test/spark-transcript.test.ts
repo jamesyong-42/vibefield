@@ -17,7 +17,10 @@ import {
   SparkTranscriptOpen,
   SparkTranscriptOpenTicketParams,
   SparkTranscriptOpenTicketResult,
+  SparkTranscriptPartial,
+  SparkTranscriptPartialClear,
   SparkTranscriptServerFrame,
+  SparkTranscriptSessionLine,
   sparkTranscriptLineOf,
 } from "../src/spark-transcript";
 
@@ -246,5 +249,72 @@ describe("the wire between the window and the transcript worker", () => {
     expect(caught.type === "caught-up" && caught.dropped).toBe(1);
     // a frame of a type this build does not know does not parse: the window passes it over
     expect(SparkTranscriptServerFrame.safeParse({ type: "pause" }).success).toBe(false);
+  });
+
+  it("streams a reply's text so far, never stored, and says when it is over (HR-V5b, S18)", () => {
+    const partial = SparkTranscriptServerFrame.parse(fixture("spark-transcript-frame.partial"));
+    if (partial.type !== "partial") throw new Error("not a partial frame");
+    expect([partial.run, partial.message, partial.turn, partial.index, partial.text]).toEqual([
+      "r1",
+      "msg_01",
+      "t9",
+      0,
+      "The badge took its ink",
+    ]);
+    const clear = SparkTranscriptServerFrame.parse(fixture("spark-transcript-frame.partial-clear"));
+    expect(clear.type === "partial-clear" && clear.run).toBe("r1");
+    // a turn id is the agent's to give: a frame with none still reads
+    const { turn, ...noTurn } = fixture("spark-transcript-frame.partial") as Record<
+      string,
+      unknown
+    >;
+    expect(turn).toBe("t9");
+    expect(SparkTranscriptPartial.safeParse(noTurn).success).toBe(true);
+    expect(SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS).toBe(100);
+    expect(SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS).toBe(262_144);
+  });
+
+  it("holds a streamed text to PARTIAL_MAX_CHARS, and a frame to its fields", () => {
+    const partial = fixture("spark-transcript-frame.partial") as Record<string, unknown>;
+    const at = (text: string) => SparkTranscriptPartial.safeParse({ ...partial, text }).success;
+    expect(at("x".repeat(SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS))).toBe(true);
+    expect(at("x".repeat(SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS + 1))).toBe(false);
+    expect(at("")).toBe(false);
+    expect(SparkTranscriptPartial.safeParse({ ...partial, index: -1 }).success).toBe(false);
+    expect(SparkTranscriptPartial.safeParse({ ...partial, turnAt: undefined }).success).toBe(false);
+    expect(SparkTranscriptPartialClear.safeParse({ type: "partial-clear" }).success).toBe(false);
+  });
+});
+
+describe("the thread's spine (HR-V2, S17)", () => {
+  it("reads a session line: rosetta's session id, by kind", () => {
+    const line = sparkTranscriptLineOf(fixture("spark-transcript-line.session"));
+    if (line?.kind !== "session") throw new Error("not a session line");
+    expect(line.session).toMatch(/^[0-9a-f]{64}$/);
+    expect(line.at).toBe("2026-11-27T10:00:00.000Z");
+    expect(SPARK_TRANSCRIPT_KINDS).toContain("session");
+  });
+
+  it("refuses a session line with no session, or one past 128 characters", () => {
+    const raw = fixture("spark-transcript-line.session") as Record<string, unknown>;
+    expect(SparkTranscriptSessionLine.safeParse({ ...raw, session: "" }).success).toBe(false);
+    expect(SparkTranscriptSessionLine.safeParse({ ...raw, session: "a".repeat(129) }).success).toBe(
+      false,
+    );
+    expect(sparkTranscriptLineOf({ ...raw, session: "a".repeat(128) })?.kind).toBe("session");
+  });
+
+  it("is said by the ticket of a desktop that writes it, and absent from one before it", () => {
+    const spine = SparkTranscriptOpenTicketResult.parse(fixture("spark-transcript-ticket.spine"));
+    expect(spine.spine).toBe(true);
+    expect(
+      SparkTranscriptOpenTicketResult.parse(fixture("spark-transcript-ticket.valid")).spine,
+    ).toBeUndefined();
+    expect(
+      SparkTranscriptOpenTicketResult.safeParse({
+        ...(fixture("spark-transcript-ticket.valid") as Record<string, unknown>),
+        spine: false,
+      }).success,
+    ).toBe(false);
   });
 });
