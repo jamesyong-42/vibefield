@@ -9099,7 +9099,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       grows), says **Bringing in…** while it runs (§7's running press), and then the agent leaves this group and
       stands with the ones History reads, importing. A refusal is said under the rows in the attention ink,
       "Couldn't bring in your history." (§9, IS-282-1). The section's count counts the agents History reads and no
-      others; the census, when it is asked and the section's absence are as below.
+      others. The census is fieldd's (`index.discoveries`: sizes, never content), asked when the panel opens and again
+      after a Bring in; an index that does not answer shows no such rows. With no agent History reads and none it
+      could, the section is not drawn. The words are VibeField's; the room's sign names only what the index reads.
     - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's panel. The code says
       "Not in History" and names each switch "Bring in Codex's history" until the pill lands; delete the entry with it.
       **Agents not in History** (track HD, HD-7, 2026-11-24; James, the History QA, after bringing in one agent of
