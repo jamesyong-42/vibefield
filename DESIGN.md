@@ -5309,6 +5309,56 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       its own. Each kind of This Mac's, each profile's and the sparks' now clears alone, and what you browse, search
       and its media are each kind's own, so **Clear…** stands beside each kind (above) and clearing one removes no
       other.
+- **Settings → Sparks** (track HR; HR-D17, HR-D18 and HR-D27 ruled by James 2026-11-26 on the page One Road for
+  History; new): the sparks' own page, one page in the Workspace group after History, its rail glyph `sparkle`
+  (§13). Its line: "Your sparks, and the conversations VibeField keeps for them."
+  Sparks have a history of their own, kept apart from the rest of History and cleared only here, and only whole
+  (HR-D17); Settings had no page for sparks or Chat before it. The page says three things: what is kept, for which
+  sparks, and the one act. It also says the fact that would otherwise surprise: a spark you deleted leaves its
+  conversations here until you clear spark history (HR-D18). One section:
+  - **Conversations**, its line
+    "Every spark's conversations with you, kept on this Mac apart from the rest of History."
+    and **Clear spark history…** beside its title, a quiet pill, off while nothing is kept. Its body, in order:
+    - the total, at 12/18 in the secondary ink, 6 over the rows: "14 sparks · 212 conversations · 640 MB";
+    - one row per spark, the last active first: its face at 24 (§2.10), its name over what it keeps,
+      "96 conversations · last active now", and its size at the row's end, "310 MB". A row is at least 44 tall,
+      padded 5 0, in three columns (28, the words, the size) 12 apart, a hairline between rows; the name at 13/18 and
+      500, the line under it at 11.5/16 in the secondary ink, the size at 11.5 in the tertiary ink with tabular
+      figures. The first three are drawn and the rest fold under one row, "11 more sparks", its name in the secondary
+      ink after `chevron` 14 in the tertiary ink and their size at its end; a press unfolds them;
+    - the sparks you deleted, together on one row: `sparkle` 16 in the tertiary ink, "3 sparks you deleted" in the
+      secondary ink over "52 conversations, kept until you clear spark history", and their size;
+    - a note at 12/18 in the secondary ink, 10 under the rows: "They also show in History, under each spark's folder."
+    A spark's size stands only where History can say it without reading every file again; where it cannot, the row
+    says its count and its last activity alone (*Waiting on a ruling (Q12)*). The last activity is "now", "today",
+    "yesterday" or the day, "Nov 20", as Settings says a last use (*Waiting on a ruling (Q7)*). While the figures are
+    still being read, the total says "Measuring…" (*Waiting on a ruling (Q7)*).
+  - **Clear spark history…** asks once, in the page, at the section's edge, in Settings → History's question box:
+    "Clear every spark's conversations?"
+    "All 212 conversations (640 MB) leave VibeField, the ones from sparks you deleted included."
+    "Your 14 sparks stay, with their names, faces and folders. Each starts a new conversation the next time you message it. Your agents' own files stay where they are."
+    with **Clear spark history** (the danger pill; "Clearing…" while it runs) and **Cancel**. While a spark is at
+    work the question ends with "Sparks at work stop first." (*Waiting on a ruling (Q6)*): every spark's run stops
+    before anything is removed, and if one will not stop, nothing is. Clearing empties every spark's thread, the
+    conversations and VibeField's own lines in each spark's record alike. It keeps every spark, its record, its home
+    and its brief, and ends each spark's current conversation, so its next message starts a new one: without that,
+    waking a spark would resume its old session and read it all back. The agents' own files stay where they are, as
+    every clear leaves them. A clear refused says why under the section in the attention ink, in Settings →
+    History's words (§8 "Settings → History", a clear refused; *Waiting on a ruling (Q7)*).
+  - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
+    **Clear spark history…** is off.
+  - **No act of History's touches it**: not a kind's clear, not a profile's delete, not Clear all of History…
+    (HR-D17). History's room still lists the sparks' conversations under each spark's folder and its search finds
+    them (HR-D19); only their clearing lives here.
+  - **One spark's delete** (RU-19, not built; HR-D18 ruled by James 2026-11-26): what the delete must say, written
+    here so the sentence has its place before RU-19 designs the rest. The spark's menu ends, under a hairline, with
+    "Delete Vela…" in the danger ink; its question, under the spark's face at 40:
+    "Delete Vela?"
+    "Vela leaves Chat, with its name and its face."
+    "Its conversations stay in History. They are cleared only with all spark history, in Settings → Sparks."
+    with **Delete Vela** (the danger pill) and **Cancel**. The spark leaves Chat and its conversations do not: they
+    stay in History and on this page, among the sparks you deleted, until all spark history is cleared. What happens
+    to the spark's folder and its files is RU-19's to design, and these words leave room for it.
 - **Settings → Sound** (track SD, SD-D19 and SD-D22 ruled 2026-11-05; built at SD-2, its foot's second sentence at
   SD-3; the law is §14): the field's
   sounds, one page in the Preferences group after Appearance, its rail glyph `sound` (§13), its line "How agents
@@ -13743,10 +13793,12 @@ set of sign-ins, one per agent; "Agent Profiles" is only the Settings group's he
 one agent's account inside a profile ("Signed in as me@example.com"). A **plan** is what a sign-in
 runs on, by its product name ("Claude Max", "ChatGPT Pro"); "subscription" is only the idea ("Every
 subscription, side by side."). **History** is the place, and its verbs are **bring in** (the yes),
-**read** (the work) and **stop reading** (the no). What comes in is **past sessions**. **Get** starts
+**read** (the work) and **clear** (History's copy removed; amended 2026-11-26, below: it was **stop reading**, the
+no). What comes in is **past sessions**. **Get** starts
 an install and becomes **Install**; never "Download". Never on screen: ingest or ingestion, enroll or
 consent, runtime or kind, persona, index, rosetta or rosettad, puppeteer, fieldd, backfill, skim or
-census, and "we" ("VibeField found", never "we found"); they stay in logs, Diagnostics and the code.
+census, bulk, store or source, and "we" ("VibeField found", never "we found"); they stay in logs, Diagnostics and
+the code.
 Inside History the room's own words stand as rosetta wrote them, and the Setup Assistant borrows them
 ("Discovering conversations", "Reading conversations"), so History says the same thing when it opens.
 *Built 2026-10-27, AO-6a — the page's rewrites:*
@@ -13768,12 +13820,35 @@ Inside History the room's own words stand as rosetta wrote them, and the Setup A
 - One row stands by decision. An agent that never says who keeps Settings' "Doesn't say who is signed in" over the
   page's "Signed in · doesn't say which account": VibeField cannot know it is signed in.
 
-*Ruled 2026-11-08 (track HG; §8 "History", before its past):* History waiting for consent says **"Bringing in…"** on
+*Ruled 2026-11-08 (track HG; §8 "History", before its past):* History before its past says **"Bringing in…"** on
 its pressed act and, under the act, "The room behind this card is a sample. Yours takes its place."; with nothing to
 bring in, **"Your history starts here."** over "When you work with an agent on this Mac, its sessions appear here, by
 project, ready to pick up again." and **Look again**. In History the unavailable note is its first sentence alone,
 "History isn't available right now.", for the second ("You can bring sessions in later from History.") is the Setup
 Assistant's to say. History's waits say the Setup Assistant's words (`history-line.ts`), which are the room's own.
+*(Amended 2026-11-26, track HR, HR-D9: this said History waiting for consent; the glass now stands while no session
+is listed.)*
+
+*Amended 2026-11-26 (track HR; HR-D1, HR-D8, HR-D13, HR-D24 and HR-D25 ruled by James on the page One Road for
+History; where each sentence stands is §8):* History's verbs are **bring in** (the yes), **read** (the work) and
+**clear** (History's copy removed, the agent's own files untouched: HR-D25), never "stop reading". Bringing in has no
+off: it stands until that agent's sessions from outside VibeField are cleared, which also ends it (HR-D8). **Delete**
+is only for what is destroyed: a profile and a spark. An agent's history on this Mac is of two kinds, named
+**Ran in VibeField** and **From outside VibeField** (HR-D24), true before and after Bring in; History's circle groups
+the agents waiting as "From outside VibeField, not brought in". The promise, under the History pane's rows and on
+History's card:
+"What you run in VibeField is kept in History either way."
+A conversation VibeField did not see start says (§8 "The status line", ‹agent› the catalog's label):
+"This conversation isn't in History. It began inside ‹agent›, where VibeField couldn't see it start."
+Bulk, store and source join the words never on screen (above): History speaks of what you ran, what you brought in
+and what it keeps. The acts are **Bring in** ("Bringing in…" while it runs), **Bring them in**, **Clear…**,
+**Clear all of History…** and **Clear spark history…**; the offer says
+"‹A› and ‹B› have earlier sessions on this Mac."
+and the update
+"History now keeps what you run in VibeField."
+over "Sessions from outside VibeField still wait until you bring them in." (§8 "The moments"). The words for states
+the page did not draw wait on a ruling (Q6, Q7, Q8) and are marked so where they stand (§8 "Settings → History",
+"Settings → Sparks", "The status line").
 
 **The desk's at-work words** (item 550, 2026-11-18; where each stands is §8 "At work on the mat"). They are the agents'
 words above: ‹name› is the agent's catalog label (R23b; never a literal), or the agent's id itself for one this build
