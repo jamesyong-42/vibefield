@@ -5166,16 +5166,89 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   continuing with nothing ticked (it was every switch turned off); and History no longer shows its pane in place of
   the room: before anything is listed its card stands on the glass, and once the room is open the offer is one row at
   its head (§8 "The moments", earlier sessions, offered once). The tile's line is unchanged.
-- **Settings → History** (track AO, AO-D9 ruled 2026-10-27; AO-L5): the home of whose history is read,
-  one page in the Workspace group after Agent Profiles. In order: the History pane's rows, each agent
-  with its mark, size, last use, where it lives and its switch; **Look again**
-  (the census asked afresh, for an agent installed since); the space History's copy uses on this Mac;
-  and the room's own state while it imports, in the room's words. Profiles' own folders are read by
-  construction and are listed with their profile's name, not a switch.
+- **Settings → History** (track AO, AO-D9 ruled 2026-10-27; AO-L5; *rewritten 2026-11-26, track HR: HR-D8, HR-D14,
+  HR-D15, HR-D17, HR-D24 and HR-D25 ruled by James on the page One Road for History*): the place where each kind of
+  history is listed, measured and cleared on its own, one page in the Workspace group after Agent Profiles. Its line:
+  "What History keeps on this Mac, and what it brings in."
+  In order, four sections, each with its act beside its title: **This Mac**, **Agent Profiles**, **Sparks** and
+  **On this Mac**. What you ran in VibeField is always there. What came from outside has one act, **Bring in**, and
+  after it only **Clear…** (HR-D8). The sparks' conversations are listed with no act and point at their own page
+  (HR-D17). Each **Clear…** asks once, in the page, under the row it clears, as Clear History asked: its words say
+  what goes, what comes back, and that the agent's own files stay. The question is a box ringed by the strong
+  hairline, corners 12, padded 10 12, 8 between its lines, at 12.5/18 in the primary ink, its first line the
+  question at 600, its acts 6 apart: the danger pill, which says "Clearing…" while it runs (§7's running press),
+  then **Cancel**. Under a kind's row it stands 40 in, under the agent's label; under a section's own row, at the
+  section's edge. Clearing removes History's copy and remembers which sessions it removed, so a standing bring-in
+  does not read them straight back; a session that runs in VibeField again is read whole again, and each question
+  says what comes back. *This said the page held the History pane's rows, each agent with its switch, then Look
+  again, the space History's copy uses, and the room's state while it imports. HR-D15's interim, today's switch kept
+  until a kind could be cleared alone, is not drawn: the kinds' clears land with this page.*
+  *Retires with HR-V4 (marked 2026-11-26):* the correction under this line is about today's switch.
   *Corrected 2026-11-24 (HD-2, below):* this said the switches mean what they mean in the pane, "on: read; off:
   **Stop reading**, which keeps what was read and says so", and that changing a switch asks once more when it turns
   reading off. A switch that is on no longer turns off.
-    - **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
+    - **This Mac** (HR-D14, HR-D24), its line
+      "What you run in VibeField is kept in History. Sessions from outside VibeField come in when you bring them in."
+      and **Look again** beside its title (the census asked afresh, for an agent installed since). One block per agent
+      with sessions on this Mac, in the catalog's order, each agent's two kinds its own (HR-D14): its head row, 44
+      tall, the mark, the label and where it lives (`~/.claude`, mono); then its two kinds, each a row 40 in under the
+      label with a hairline over it, at least 38 tall, padded 4 0: the kind's name in a column of 150 (12.5/500, the
+      primary ink), its facts (11.5, the secondary ink, one line cut with an ellipsis), then its act, 10 apart. The two
+      names are **Ran in VibeField** and **From outside VibeField** (HR-D24), true before and after Bring in and the
+      offer's words everywhere else.
+      - **Ran in VibeField**: its figures, "312 sessions · 1.2 GB", and **Clear…**. With none yet it says
+        "Nothing yet", the row in the tertiary ink, and has no act. Its question:
+        "Clear the Claude Code sessions you ran in VibeField?"
+        "History's copy of 312 sessions (1.2 GB) is removed. A session comes back, whole, the next time it runs here."
+        "Claude Code's own files stay where they are. Your phone drops its copies the next time it reaches this Mac."
+        with **Clear** and **Cancel**.
+      - **From outside VibeField**, brought in: "1,842 sessions · 4.1 GB · brought in Nov 26" and **Clear…**. Its
+        question:
+        "Clear Claude Code's sessions from outside VibeField?"
+        "History's copy of 1,842 sessions (4.1 GB) is removed, and VibeField stops bringing new ones in. You can bring them in again later."
+        "Claude Code's own files stay where they are."
+        with **Clear** and **Cancel**. Cleared, that agent's decision ends and the row offers **Bring in** again (HR-D8).
+      - **From outside VibeField**, not brought in: the census's figures before anything is read, sizes only,
+        "304 MB on this Mac · last used yesterday", and **Bring in** (the small primary). Bring in is that agent's one
+        decision, and it stands: a session you start outside VibeField tomorrow comes in too (HR-D1), until this kind
+        is cleared. Pressed it says **Bringing in…** (§7's running press) and the row says "Importing · 188 MB read"
+        while it reads (below, while an agent is brought in), then its figures and **Clear…**.
+      - A kind whose figures History has not measured yet says "Measuring…" in place of them
+        (*Waiting on a ruling (Q7)*).
+      - When History cannot say its kinds, the section says "History isn't available right now." in their place.
+    - **Agent Profiles** (HR-D2, HR-D25), its line "A profile's sessions are kept while the profile exists." One row
+      per profile: the `folder` glyph at 18, its name, its agents and figures under it
+      ("Claude Code and Codex · 88 sessions · 420 MB"), and **Clear…**. Its question, at the section's edge:
+      "Clear Work's sessions?"
+      "History's copy of 88 sessions (420 MB) is removed. A session comes back the next time it runs."
+      "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations."
+      with **Clear** and **Cancel**. A deleted profile whose history was kept (below) stays listed, its name
+      "Work · deleted", with **Clear…** as any (*Waiting on a ruling (Q7)*).
+    - **A profile's delete asks about its history** (track HR; HR-D4, HR-D26 ruled by James 2026-11-26): on the
+      profile's own page (Settings → Agent Profiles), **Delete this agent profile** over
+      "Deletes Work’s folder and the 2 sign-ins in it."
+      arms into today's question, which gains one row and one sentence. In order:
+      "Delete Work?"
+      "Its folder, ~/Library/Application Support/VibeField/…/Work, is deleted, with the sign-ins for Claude Code and Codex. Sessions running under Work stop first. Your subscriptions themselves aren’t touched."
+      (the folder in mono); then the ticked row, "Also clear Work's sessions from History", its detail under it,
+      "88 sessions · 420 MB. Unticked, they stay in History, which then holds their only copy."
+      and then "The sparks that worked under Work keep their conversations."
+      One danger button, as today: **Delete Work** · **Cancel**. The box starts ticked: the history goes with the
+      profile unless you say otherwise (HR-D4), and a person who never reads the box clears it, which is the ruled
+      default. The profile's folder holds the agent's own files and is deleted, so unticked, History keeps the only
+      copy of those conversations; the line under the box says so. Where History cannot say the figures, the detail
+      is its second sentence alone, "Unticked, they stay in History, which then holds their only copy." The row is
+      the tick's box (§8 "The Setup Assistant's agent chapter", the tick), 18 in a column of 18, 10 from its label
+      (12.5/18), its detail at 11.5 in the tertiary ink, the row padded 8 10 with corners 10 on the foreground at
+      3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
+    - **Sparks** (HR-D17, HR-D19), its line "Their conversations are kept apart. Nothing on this page clears them."
+      One row and no act of clearing: a spark's face at 24 (§2.10), "14 sparks' conversations" over
+      "212 conversations · 640 MB", and **Sparks settings** with `chevron` 12 after the word (the small quiet pill),
+      which opens Settings → Sparks. History's room still lists the sparks' conversations and its search finds them
+      (HR-D19); only their clearing lives on that page.
+    - *Retires with HR-V4 (marked 2026-11-26; HR-D8, HR-D15):* the entry under this line is today's switch. The code
+      says its line until each row has its own act; delete the entry with it.
+      **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
       history can be removed: "for the toggles, just make them gray once toggled on so there is no such thing as
       toggle off"). Turning one on applies at once and brings that agent's history in. From then it is drawn off
       (§7 "Off": `disabled`, the kit's dimmed switch, on and gray) and takes no press. While any is on, one line
@@ -5187,7 +5260,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       for the first time says so where its last use stood: "Importing · 188 MB read" while it reads, "Importing…"
       before its first figure, and its facts again once it is in. The page asks `index.status` every 2 s while any
       agent imports (5 s otherwise), so On this Mac grows as the reading does; the measure itself stays rosetta's,
-      at its own pace.
+      at its own pace. *Amended 2026-11-26 (track HR, HR-D8):* the row that says so is the agent's
+      **From outside VibeField** kind under This Mac (above), after its Bring in, with **Bringing in…** as its act
+      until the agent is in; a kind whose own copy is still being read says the same words.
     - **On this Mac** (track HD, HD-1, 2026-11-24; James, the History QA: "there should be similar ingested cache space size
       indicators uis like those in the hover menu, and there should be a button for user to clear the entire ingested
       data, and the history room will go back to pre-ingested empty state"): the second section, under the rows. It
@@ -5197,7 +5272,29 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       size on a Settings page is (§9, in thousands: "5.4 GB"), where the panel's are the room's own words ("5.40 GB").
       It says its other states in a line: "Measuring…", "History isn't available right now.", "History hasn't
       measured its space yet." (an index that does not say), "History keeps nothing on this Mac.".
-    - **Clear History…** is the section's act, a quiet pill beside its title, off while there is nothing to clear. It is
+      *Amended 2026-11-26 (track HR; HR-D17, HR-D25):* it is the page's last section. Its line is
+      "Everything History keeps here. Your agents' own files are not part of it."
+      and its act is **Clear all of History…** (next). The drawing and its states are unchanged.
+    - **Clear all of History…** (track HR; HR-D8, HR-D17, HR-D25 ruled by James 2026-11-26) is On this Mac's act, a
+      quiet pill beside its title, off while there is nothing to clear. It asks once, in the page, at the section's
+      edge:
+      "Clear everything History keeps on this Mac?"
+      "Its copy of your sessions (6.3 GB) is removed, and the agents you brought in are no longer brought in. A session you run in VibeField comes back when it runs again."
+      "Sparks' conversations stay: clear those in Settings → Sparks. Your agents' own files stay where they are."
+      with **Clear History** (the danger pill; "Clearing…" while it runs) and **Cancel**. Its figure is what History
+      keeps less the sparks' conversations, which it never clears (HR-D17); it clears every kind of This Mac's and
+      every profile's, and ends every bring-in (HR-D8).
+    - **A clear refused** says why under its section in the attention ink (12/18), and nothing was removed. The same
+      sentences answer a profile's delete with its box ticked, which then deletes nothing
+      (*Waiting on a ruling (Q7)*, each sentence a one-line change):
+      - a clear that failed: "Couldn't clear. Nothing was removed."
+      - a clear asked while History is still reading that kind, or is still sorting what it kept before into its
+        kinds: "History is still reading this. You can clear it when it's done."
+      - a clear asked while sessions of that kind run here (Q31: you stop them first; a clear never runs under a
+        live session): "‹N› sessions are still running here. Stop them, then clear."
+    - *Retires with HR-V4 (marked 2026-11-26; HR-D17, HR-D25):* the entry under this line is today's act. The code
+      says its question until Clear all of History… lands; delete the entry with it.
+      **Clear History…** is the section's act, a quiet pill beside its title, off while there is nothing to clear. It is
       asked once, in the page: "Clear everything History read on this Mac? Its copy of your past
       sessions (5.4 GB) is removed, and History asks before it reads again. Your agents' own files stay where they
       are." with **Clear History** (the danger pill; "Clearing…" while it runs, §7's running press) and **Cancel**.
@@ -5208,6 +5305,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - **Only Clear removes what was read.** rosetta can drop no single agent's sessions (RO-8: its record is per agent,
       but what you browse, search and its media are shared), so there is no "remove this agent's history" beside a
       switch, and no turning one off (HD-2).
+      *Corrected 2026-11-26 (track HR; HR-D3, HR-D12, HR-D25):* this held until History kept each kind in a place of
+      its own. Each kind of This Mac's, each profile's and the sparks' now clears alone, and what you browse, search
+      and its media are each kind's own, so **Clear…** stands beside each kind (above) and clearing one removes no
+      other.
 - **Settings → Sound** (track SD, SD-D19 and SD-D22 ruled 2026-11-05; built at SD-2, its foot's second sentence at
   SD-3; the law is §14): the field's
   sounds, one page in the Preferences group after Appearance, its rail glyph `sound` (§13), its line "How agents
