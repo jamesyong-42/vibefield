@@ -2092,9 +2092,28 @@
               provider-neutral kind) and adds VibeField's own facts (your words with their chips and receipt, a wake,
               an answer, a notify), one JSONL file per run in app data under the spark's custody, each line MAC'd by
               fieldd's record signer (<code>packages/contracts/src/spark-transcript.ts</code>). No vendor file is
-              read here and no tool's native name is kept (AR-L1); History is not the road. R20 and R29 hold: the
+              read here and no tool's native name is kept (AR-L1); History is not the road. <em>(Amended 2026-11-27,
+              HR: TH0-Q1 was reversed on 2026-11-26 (HR-D6, HR-D7, HR-D10), and History is now the road. The next
+              paragraph says the new seam and how much of it is in code.)</em> R20 and R29 hold: the
               recorder is fieldd's, outside <code>tool-plane/</code>, and the tool plane writes its acts through an
               interface.</p>
+            <p><em>HR (2026-11-26, one road for agent history):</em> a spark's thread reads the agent's own
+              conversation from rosetta, by turns, through a History lease of its own and a per-session grant (EL2,
+              EL7). VibeField's record keeps only its own facts (the run, your words sent from Chat, an outcome, an
+              act, a failed turn) and the thread's spine: a <code>session</code> line naming rosetta's session id,
+              never the agent's native id (AR-L1), written each time the run comes to hold a session. Every kind
+              the record wrote before stays readable, because files on disk keep them.
+              <span class="badge tone-built">Built</span> the spine's contract, the record's <code>session</code>
+              kind and the ticket's <code>spine</code> flag (<code>packages/contracts/src/spark-transcript.ts</code>,
+              HR-V2), and the thread's own port over History's lease (<code>packages/field-app/src/chat/thread-ports.ts</code>
+              over <code>history/session-port.ts</code>, HR-V5): one lease per session per port, so History and Chat
+              reading one session hold two grants. The thread's chain and facts are read from the record by
+              <code>chat/thread-spine.ts</code> and <code>chat/thread-facts.ts</code> (HR-V5).
+              <span class="badge tone-designed">Designed</span> fieldd writing the <code>session</code> lines, the
+              shared conversation view mounted in a lazy chunk of its own, and Chat's switch to it; then fieldd stops
+              recording replies, tools, a turn's start and end, gaps and words typed in the terminal (HR-V6). Until the
+              switch, nothing mounts the port and Chat draws the record as the paragraph above says
+              (<code>chat/ChatView.tsx</code>).</p>
             <p>The read is ticketed (EL2): <code>compose.sparks.transcript.openTicket</code> mints a single-use
               credential for a renderer window of this desktop; the window dials a mille-free transcript worker of
               fieldd's own (TH0-Q5 (b), in the files worker's pattern, so a thread never waits on mille's engine),
@@ -2259,6 +2278,7 @@
       rosetta.db (+ ledger · assets · search)
       daemons/                              <span class="comment">INDEX_DAEMONS_DIR — fieldd's PRIVATE announce dir, not rosetta's shared one</span>
       enrollment.json                       <span class="comment">INDEX_ENROLLMENT_FILE — the consent record AND rosettad's --enroll input</span>
+      marks.jsonl · marks.key               <span class="comment">INDEX_MARKS_FILE · INDEX_MARKS_KEY_FILE — the marks record (HR-V1), fieldd's own</span>
 ~/.claude · ~/.codex · ~/.pi · …            <span class="comment">the OS user's own vendor roots — discovered, then consented to</span></code></pre>
             <div class="table-wrap">
               <table class="reference-table">
@@ -2295,6 +2315,15 @@
                         Personas and their roots, session records and run claims, and the whole index: the daemon's
                         database, its ledger and the enrollment record. Ingestion is isolated per user, so two VibeField
                         users on one machine each index the shared vendor roots into their own database.
+                        <em>Amended 2026-11-27 (HR-V1): beside the enrollment record, the marks record
+                        (<code>index/marks.jsonl</code>): which sessions ran in VibeField, and the tombs a clear left.
+                        It is appended and never rewritten, each line chained under a key fieldd mints at its first
+                        write (<code>index/marks.key</code>, 0600, never in an agent's environment: EL7). rosetta never
+                        reads either file and no clear moves them. <span class="badge tone-built">Built</span> the
+                        contract (<code>packages/contracts/src/session-marks.ts</code>) and fieldd's store
+                        (<code>packages/fieldd/src/session-marks.ts</code>);
+                        <span class="badge tone-designed">Designed</span> the store's wiring into fieldd, which
+                        nothing constructs yet.</em>
                       </p>
                     </td>
                     <td>
