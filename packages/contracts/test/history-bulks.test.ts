@@ -31,7 +31,8 @@ import { HISTORY_KEPT_MOMENT, SetupMomentKey, SetupMomentParams } from "../src/s
 // HR-V3, HR-V4 (2026-11-26) — History's bulks at the doors (S16): the read, the clear of one bulk, the sparks' own bulk
 // in Settings → Sparks, and the small additions around them (a profile's delete, `index.clear`'s figures, the date a
 // clear leaves on the status and on each spark, the update row's moment). What fieldd answers is fieldd's
-// (`history-bulks-list.test.ts`, `history-clear.test.ts` there); these hold the shapes both sides parse (EL9).
+// (`history-bulks-list.test.ts`, `history-bulks-clear.test.ts`, `spark-history-clear.test.ts` there); these hold the
+// shapes both sides parse (EL9).
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
 // biome-ignore lint/suspicious/noExplicitAny: a fixture is any JSON, read and edited by each case
@@ -156,8 +157,20 @@ describe("index.bulks (S16 item 1)", () => {
       ["claude", "codex"],
     ]);
     expect(sparks?.sparks).toBe(14);
-    expect([answer.keptBytes, answer.legacy]).toEqual([7408779264, null]);
+    expect([answer.keptBytes, answer.legacy]).toEqual([6802322226, null]);
     expect(roundTrip(answer)).toEqual(raw);
+  });
+
+  // HR-V4 (2026-11-27, the lead's settle of S16 item 1): the fixture said 7,408,779,264, which is no sum of its rows.
+  // The kept bytes are every bulk's bytes, the sparks' included, and the remnant's; a bulk waiting to be brought in
+  // keeps nothing.
+  it("holds the fixture's kept bytes to the sum of its bulks' bytes and the remnant's; a waiting bulk adds nothing", () => {
+    const answer = IndexBulksResult.parse(fixture("history-bulks.valid"));
+    const kept = answer.bulks.filter((bulk) => bulk.state !== "waiting");
+    expect(kept.every((bulk) => typeof bulk.bytes === "number")).toBe(true);
+    const sum = kept.reduce((total, bulk) => total + (bulk.bytes ?? 0), 0);
+    expect(sum + (answer.legacy?.bytes ?? 0)).toBe(answer.keptBytes);
+    expect(answer.keptBytes).toBe(1288490188 + 4402341478 + 440401920 + 671088640);
   });
 
   it("reads a kind, a state and an id this build does not know, and keeps the row", () => {
@@ -182,9 +195,9 @@ describe("index.bulks (S16 item 1)", () => {
     expect(roundTrip(answer)).toEqual(raw);
     // the door always writes the key: a missing one is not "unmeasured"
     const { keptBytes, ...missing } = fixture("history-bulks.valid");
-    expect(keptBytes).toBe(7408779264);
+    expect(keptBytes).toBe(6802322226);
     expect(IndexBulksResult.safeParse(missing).success).toBe(false);
-    for (const wrong of [-1, 1.5, "7408779264", true])
+    for (const wrong of [-1, 1.5, "6802322226", true])
       expect(IndexBulksResult.safeParse({ ...raw, keptBytes: wrong }).success, String(wrong)).toBe(
         false,
       );

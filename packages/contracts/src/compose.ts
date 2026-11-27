@@ -219,7 +219,9 @@ export type SparkSummary = z.infer<typeof SparkSummary>;
 // window's token and the phone's preset, and every read and act rides the phone's home (PC-L2): the list and
 // needs.list merge each self desktop's rows at the home, and open, say and needs.answer carry the spark's `device`,
 // which the home forwards to (design-04 §6's `device?`; DS-2). Hatch stays local: a spark is made on the desktop the
-// call reaches, which for the phone is its home (PC-D8 A).* ──
+// call reaches, which for the phone is its home (PC-D8 A).* (HR-V4, 2026-11-26: except `compose.sparks.history` and
+// `compose.sparks.history.clear`, which are `index.manage` and local, a desktop window's alone:
+// `history-bulks.ts`.) ──
 
 /** IOS-12a (PC-L2, PC-L4) — how each self desktop answered the home's merge: OPEN words, so a newer home's word still
  * reads. `answered`; `asleep` (the roster says it is not up, so it was not asked); `timeout` (asked, no answer in

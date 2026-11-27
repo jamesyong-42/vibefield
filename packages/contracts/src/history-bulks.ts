@@ -236,7 +236,8 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
 
 /** `compose.sparks.history.clear {}` (S16 item 8): `index.manage`, local, NOT idempotent; a desktop window's alone,
  * audited. (HR, mend of 2026-11-26: it rode `sparks.use`, the phone's; a door that deletes is held by the window's own
- * scope, and the handler's refusals stay as the second wall.) It stops every live run of the sparks, tombstones what the sparks store holds with the sparks' live marks,
+ * scope, and the handler's refusals stay as the second wall.) It stops every live run of the sparks,
+ * tombstones what the sparks store holds with the sparks' live marks,
  * clears and applies, removes each spark's run files (keeping `kept.json`), and for each spark drops its `session` and
  * sets `historyClearedAt` in one signed write. A spark's record, home and kept record are never touched. Refused,
  * changing nothing: `splitting`, `reading`, and `sparks-running` with `remaining` (HISTORY_CLEAR_REFUSALS). */
