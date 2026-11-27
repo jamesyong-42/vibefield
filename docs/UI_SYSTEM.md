@@ -148,15 +148,28 @@ The catalog currently mounts these shipping views directly:
     and when the read fails; and a send under way, Send's over its draft and a starter's, one fact
     (`CHAT_SENDING`, which holds Wake's too) handed to the panel's `sending` and the composer's
     `busy`, as Chat's controller hands its thread's one act to both;
-  - the flow (TH-1, DESIGN.md §8 "Chat's thread"): the shipping `ThreadFlowView`, handed to the
-    panel under the head on every plate that shows a thread, over the product's own projection
-    (`transcriptItemsOf`) of fixture transcript lines and the product's own receipt words
-    (`chat-fixtures.ts`: the plate's own conversation, else the shown spark's, `chatFlowOf`), never
-    a copy of its markup or CSS — a new spark with its hello as the first row and its three
-    starters, which send nothing there and wait while a starter's send runs, a worked thread with
-    its tools folded and one opened, a long reply in the markdown subset, a spark asleep, two runs
-    joined and "Earlier conversations", every receipt, Thinking…, the three honest lines, and the
-    conversation reading and unreadable.
+  - the flow (TH-1, HR-V5, DESIGN.md §8 "Chat's thread"): the shipping thread as Chat's controller
+    mounts it (`ThreadConversationMount`, the thread's chunk), handed to the panel under the head on
+    every plate that shows a thread. History's service is stood in for by the room's own
+    conversation demo (`thread-fixtures.ts`: `createConversationDemo` from
+    `@vibefield/rosetta-room/fixtures`, one per plate and spark), read by turns over the chain the
+    fixture record's `session` lines name; VibeField's own facts stand in the view's places, both
+    the product's own readings of that record (`threadOfRecord`: `threadSpineOf`, `threadFactsOf`;
+    `chat-fixtures.ts`: the plate's own record, else the shown spark's, `chatFlowOf`), and the record
+    first read or unreadable is the product's own line (`ThreadRecordLine`). Never a copy of its
+    markup or CSS — a new spark with its hello as the first row and its three starters, which send
+    nothing there and wait while a starter's send runs, a worked thread with "Earlier conversations"
+    (pressable on the plate) and every conversation opened with its own line, a long conversation, a
+    spark asleep, your says with every receipt, Thinking…, the honest lines (a part that failed its
+    check, and a conversation History does not hold), and the conversation reading and unreadable.
+    `test/ui-system-boundaries.test.ts` holds every catalog file to the thread ChatView mounts.
+    *Dated 2026-11-27 (HR-V5, the thread reads History; DESIGN.md §8 "The spark's transcript",
+    reversed 2026-11-26):* this said the flow was the shipping `ThreadFlowView` over the product's
+    own projection (`transcriptItemsOf`) of fixture transcript lines, with a worked thread's tools
+    folded and one opened, a long reply in the markdown subset, and three honest lines. Chat stopped
+    mounting that flow at the switch (vct-6), and the catalog followed it; the stretch a plate opened
+    and the record's markdown reply went with it, since the shared view opens its own and draws
+    History's replies.
     *Dated 2026-11-05 (TH-1, the pane leaves Chat; ER-C21):* the thread's plates were the line in
     the pane's place, the pane's place itself (the shipping `SparkPaneView` in the words a window
     with no terminals says, and on three plates its words while it was found, off this desktop's
@@ -181,7 +194,9 @@ The catalog currently mounts these shipping views directly:
   agent's ask, from a run @ does not offer, says fieldd's name. Its acts answer nothing outside the
   plate
 - Chat's crew card (SP-1e2, DESIGN.md §8 "Chat's crew card"): in a specimen of its own
-  (`CrewCardPreview`), the shipping `CrewCardView` inside the shipping thread view, over the
+  (`CrewCardPreview`), the shipping `CrewCardView` inside the shipping thread view (*since
+  2026-11-27, HR-V5:* `ThreadConversationMount` over the room's demo, its crew's act line one of the
+  product's facts of Vela's record; it was `ThreadFlowView`), over the
   product's own reading (`crewCardsOf`) of fixture crews, board rows and Agent Profiles, its names
   by the product's own `sessionHandlesOf` (`crew-fixtures.ts`, on `chat-fixtures.ts`'s clock, board
   helpers and Vela), never a copy of its markup or CSS (*corrected 2026-11-05, SP-1e2's renderer
