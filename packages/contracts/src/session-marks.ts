@@ -75,7 +75,9 @@ export const SessionMarksLine = z
     v: z.number().int().min(1),
     /** its place in the file: 1, 2, 3… */
     seq: z.number().int().min(1),
-    /** when it was written (ISO) */
+    /** ISO. A mark's is the time of the move (when its run learned the session; the store's clock only when that
+     * does not parse), a tomb's and the head's the store's clock at the write (S14.1 item 1; HR-V1, 2026-11-27: this
+     * said "when it was written"). */
     at: z.string().min(1),
     kind: z.string().min(1).max(32),
     mac: SessionMarksMac,

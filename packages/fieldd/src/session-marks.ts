@@ -3,6 +3,7 @@ import {
   fstatSync,
   fsyncSync,
   ftruncateSync,
+  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -12,6 +13,7 @@ import {
 import { basename, dirname } from "node:path";
 import {
   isIndexSessionId,
+  RECORD_STORES,
   readSessionMarksLine,
   SESSION_MARKS_FORMAT,
   SESSION_MARKS_KINDS,
@@ -46,10 +48,16 @@ import { newerFormat, RecordSigner, type SetAsideWhy, setAsideFile } from "./sig
 // cannot read (a kind it does not know, or a known kind whose body it refuses) is skipped, the chain going on through
 // its `mac`. A failed line keeps the verified prefix: the file is set aside (`<file>.<why>-<ms>`), a fresh file holds
 // the prefix's lines as they were, and the act is logged and audited. A file open to other users is read and verified
-// all the same and set aside `exposed` with its prefix kept. A last piece with no newline after it is a line the disk
-// never finished: never folded, dropped before the next append. A head above this build's format HOLDS the file, and
-// a file the disk does not answer is left where it is: either way nothing is written and nothing is served until the
-// next boot. The seed that marks again what a set-aside dropped is the caller's (`seed` after `load`, every boot).
+// all the same and set aside `exposed` with its prefix kept. A folder at the record's path, whatever its mode, is set
+// aside `unreadable` with nothing kept. A last piece with no newline after it is a line the disk never finished: never
+// folded, dropped before the next append. A head above this build's format HOLDS the file, and a file the disk does
+// not answer is left where it is: either way nothing is written and nothing is served until the next boot. The seed
+// that marks again what a set-aside dropped is the caller's (`seed` after `load`, every boot).
+//
+// A set-aside never leaves the path without a record (HR-V1, mend of 2026-11-27): the file is first linked under its
+// aside name, and the kept prefix then replaces it in ONE rename, so a fieldd that dies at any point leaves at the path
+// either the file it read or the prefix. Only a disk that makes no hard link renames the file away first, as before.
+// A record moved or shortened under a running store is read again once, and the write tried again over what it holds.
 //
 // The fold: per (agent, session) the last line in file order stands, except that a tomb is undone only by a later
 // move (S14.1 item 1): a mark revives a tombstoned session only when its `at`, the time of the move, is LATER than the
@@ -73,6 +81,15 @@ function errnoOf(error: unknown): string | undefined {
 
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/** The record at the path is shorter than this store left it: moved, replaced or cut under it (HR-V1, mend of
+ * 2026-11-27). The store reads it again once and tries the write again. */
+class RecordShortened extends Error {
+  constructor() {
+    super("the marks record is shorter than fieldd left it");
+    this.name = "RecordShortened";
+  }
+}
 
 /** Whether a mark at `markAt`, learned so, undoes a tomb written at `tombAt`: only a later move, and never a
  * re-attach. The times are compared as instants; one that does not parse never revives, and equal is not later. */
@@ -204,6 +221,10 @@ export class SessionMarks {
   /** At every boot: one mark for each bound record whose (agent, session) has no line at all, once per pair, in one
    * write and one sync. It never revives a tomb. Answers how many it wrote; never throws. */
   seed(bound: readonly SessionBound[]): number {
+    return this.#seed(bound, true);
+  }
+
+  #seed(bound: readonly SessionBound[], mayReread: boolean): number {
     if (!this.#ready()) return 0;
     const seen = new Set<string>();
     const bodies: MarkBody[] = [];
@@ -220,6 +241,7 @@ export class SessionMarks {
     try {
       this.#append(bodies);
     } catch (error) {
+      if (mayReread && this.#reread(error, "seed")) return this.#seed(bound, false);
       this.#writeFailed("seed", error);
       return 0;
     }
@@ -237,6 +259,10 @@ export class SessionMarks {
    * or a move no later than the clear), its id is one the index grammar refuses, or the file is held or the disk does
    * not answer. Answers whether it wrote; never throws. */
   note(bound: SessionBound): boolean {
+    return this.#note(bound, true);
+  }
+
+  #note(bound: SessionBound, mayReread: boolean): boolean {
     if (!this.#ready()) return false;
     if (!this.#markable(bound)) return false;
     const standing = this.#fold.get(pairKey(bound.provider, bound.nativeSessionId));
@@ -254,6 +280,7 @@ export class SessionMarks {
     try {
       this.#append([body]);
     } catch (error) {
+      if (mayReread && this.#reread(error, "mark")) return this.#note(bound, false);
       this.#writeFailed("mark", error, bound.runtimeRunId);
       return false;
     }
@@ -282,6 +309,14 @@ export class SessionMarks {
   tombstone(
     rows: readonly { agent: string; session: string; set?: string }[],
     of: { bulk: string; store: string },
+  ): number {
+    return this.#tombstone(rows, of, true);
+  }
+
+  #tombstone(
+    rows: readonly { agent: string; session: string; set?: string }[],
+    of: { bulk: string; store: string },
+    mayReread: boolean,
   ): number {
     if (!this.#ready())
       throw new Error(
@@ -327,6 +362,7 @@ export class SessionMarks {
     try {
       this.#append(bodies);
     } catch (error) {
+      if (mayReread && this.#reread(error, "tomb")) return this.#tombstone(rows, of, false);
       this.#writeFailed("tomb", error);
       throw error;
     }
@@ -379,12 +415,19 @@ export class SessionMarks {
       return;
     } else if (read.why === "exposed") {
       // a line that verifies was signed with the 0600 key, so the file's lines are read all the same
-      try {
-        text = readFileSync(this.#path, "utf8");
-      } catch (error) {
-        this.#unavailable(errnoOf(error) ?? "unknown", error);
+      const reread = this.#exposedText();
+      if ("absent" in reread) return;
+      if ("folder" in reread) {
+        // HR-V1 (mend of 2026-11-27): a folder a plain `mkdir` made (0755) reads as exposed before it reads
+        // as a folder; it is no record either way
+        this.#setAside("unreadable", [], EMPTY_TAIL, new Map(), 1);
         return;
       }
+      if (!("text" in reread)) {
+        this.#unavailable(reread.code, reread.error);
+        return;
+      }
+      text = reread.text;
       exposed = true;
     } else {
       // a folder where the file is: no line to keep
@@ -439,6 +482,30 @@ export class SessionMarks {
         return;
       }
     }
+  }
+
+  /** An exposed file's text, read as the signer reads a file: tried READ_TRIES times while the disk does not answer;
+   * nothing there (ENOENT, ENOTDIR) is `absent`, and a folder at the path is `folder`. */
+  #exposedText():
+    | { readonly text: string }
+    | { readonly absent: true }
+    | { readonly folder: true }
+    | { readonly code: string; readonly error: unknown } {
+    let failed: { readonly code: string; readonly error: unknown } = {
+      code: "unknown",
+      error: undefined,
+    };
+    for (let attempt = 0; attempt < RECORD_STORES.READ_TRIES; attempt += 1) {
+      try {
+        return { text: readFileSync(this.#path, "utf8") };
+      } catch (error) {
+        const code = errnoOf(error) ?? "unknown";
+        if (code === "ENOENT" || code === "ENOTDIR") return { absent: true };
+        if (code === "EISDIR") return { folder: true };
+        failed = { code, error };
+      }
+    }
+    return failed;
   }
 
   /** Read the file's text line by line, folding what verifies. */
@@ -548,9 +615,11 @@ export class SessionMarks {
     fold.set(key, { kind: "tomb", facts });
   }
 
-  /** A file that failed: the verified prefix written to a fresh file beside it (a temp file, synced, renamed in, the
-   * folder synced), the file set aside, the act logged and audited. An empty prefix leaves no file: the next append
-   * writes a head. If the prefix cannot be written nothing is moved and the store reads as unavailable. */
+  /** A file that failed: the verified prefix written to a fresh file beside it (a temp file, synced), the file linked
+   * under its aside name, the prefix renamed over it in one move (the folder synced), the act logged and audited. A
+   * disk that makes no hard link renames the file aside first, as before. An empty prefix leaves no file: the file is
+   * renamed aside and the next append writes a head. If the prefix cannot be written nothing is moved and the store
+   * reads as unavailable. */
   #setAside(
     why: SetAsideWhy,
     kept: readonly string[],
@@ -574,18 +643,40 @@ export class SessionMarks {
         return;
       }
     }
-    const aside = setAsideFile(this.#path, why);
-    if (temp !== undefined) {
+    let aside: string;
+    if (temp === undefined) aside = setAsideFile(this.#path, why);
+    else {
+      // HR-V1 (mend of 2026-11-27): the file stays at its path until the prefix replaces it, so a fieldd that dies
+      // between the two moves leaves the file it read there (and its aside), never no file at all
+      aside = asideOf(this.#path, why);
+      let linked = true;
       try {
-        durableRenameSync(temp, this.#path);
-        this.#syncFolder();
-      } catch (error) {
-        // put the file back where it was, so the next boot reads it again
+        linkSync(this.#path, aside);
+      } catch {
+        // a disk with no hard links (or an aside of that name already there): renamed away first, as before
+        linked = false;
+        aside = setAsideFile(this.#path, why);
+      }
+      const putBack = (): void => {
+        // linked, the file never left its path; renamed, it is put back, so the next boot reads it again
+        if (linked) return;
         try {
           renameSync(aside, this.#path);
         } catch {
           // nothing else to do: the file stays aside for a human
         }
+      };
+      try {
+        durableRenameSync(temp, this.#path);
+      } catch (error) {
+        putBack();
+        this.#unavailable(errnoOf(error) ?? "unknown", error);
+        return;
+      }
+      try {
+        this.#syncFolder();
+      } catch (error) {
+        putBack();
         this.#unavailable(errnoOf(error) ?? "unknown", error);
         return;
       }
@@ -701,7 +792,7 @@ export class SessionMarks {
     const fd = openSync(this.#path, "a", 0o600);
     try {
       const size = fstatSync(fd).size;
-      if (size < tail.bytes) throw new Error("the marks record is shorter than fieldd left it");
+      if (size < tail.bytes) throw new RecordShortened();
       if (size > tail.bytes) {
         ftruncateSync(fd, tail.bytes);
         this.#logger.warn(
@@ -736,6 +827,21 @@ export class SessionMarks {
     } finally {
       closeSync(fd);
     }
+  }
+
+  /** A write found the record shorter than this store left it (moved, replaced or cut under it): said at error and
+   * read again once, the caller then trying its write again over what the file holds now. Answers whether it read
+   * again: false for any other failure. */
+  #reread(error: unknown, what: "mark" | "seed" | "tomb"): boolean {
+    if (!(error instanceof RecordShortened)) return false;
+    this.#logger.error(
+      "fieldd.index.marks.shortened",
+      "The marks record is shorter than fieldd left it; it is read again and the line written over what it holds",
+      undefined,
+      { file: basename(this.#path), what },
+    );
+    this.load();
+    return true;
   }
 
   #writeFailed(what: "mark" | "seed" | "tomb", error: unknown, runtimeRunId?: string): void {
@@ -800,6 +906,11 @@ function refusalOf(body: Body): string | undefined {
   const parsed = schema.safeParse(line);
   if (parsed.success) return undefined;
   return [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "line"))].join(",");
+}
+
+/** The name `setAsideFile` gives a file it sets aside now: `<file>.<why>-<ms>` beside it. */
+function asideOf(path: string, why: SetAsideWhy): string {
+  return `${path}.${why}-${Date.now()}`;
 }
 
 /** Write every byte with one call, or throw: a short write is a line the disk did not take. */

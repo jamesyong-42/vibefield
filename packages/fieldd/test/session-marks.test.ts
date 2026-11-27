@@ -6,8 +6,10 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +22,7 @@ import {
   SESSION_MARKS_LINE_VERSION,
 } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SystemAudit } from "../src/agent-runtime";
 import type { AuditMutation } from "../src/audit-service";
 import type { SessionBound } from "../src/run-entry";
@@ -32,6 +34,41 @@ import { SCRIPTED_ROW } from "./agent-catalog-fixture";
 // the fold (a tomb undone only by a later move), the seed at every boot, and a file that fails keeping its verified
 // prefix. Contracts' four fixtures are re-signed here under a test key (EL9's second side). Provider ids come from the
 // catalog, never a literal.
+
+/** HR-V1 (mend of 2026-11-27) — the record's moves (`renameSync`, `linkSync`) as the store and every module under it
+ * make them, the real calls unless a row says otherwise: `dieAfter` N is a fieldd that died right after its N-th move
+ * (every later move throws and does nothing, as nothing is done after a death), and `noLink` a disk that makes no
+ * hard link. */
+const moves = vi.hoisted(() => ({
+  count: 0,
+  dieAfter: undefined as number | undefined,
+  dead: false,
+  noLink: false,
+  reset() {
+    this.count = 0;
+    this.dieAfter = undefined;
+    this.dead = false;
+    this.noLink = false;
+  },
+}));
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const moved =
+    <A extends unknown[]>(real: (...args: A) => void, link: boolean) =>
+    (...args: A): void => {
+      if (moves.dead)
+        throw Object.assign(new Error("fieldd died before this move"), { code: "EDIED" });
+      if (link && moves.noLink)
+        throw Object.assign(new Error("this disk makes no hard link"), { code: "EPERM" });
+      real(...args);
+      moves.count += 1;
+      if (moves.dieAfter !== undefined && moves.count >= moves.dieAfter) moves.dead = true;
+    };
+  const renameSync = moved(actual.renameSync, false);
+  const linkSync = moved(actual.linkSync, true);
+  return { ...actual, renameSync, linkSync, default: { ...actual, renameSync, linkSync } };
+});
 
 const AGENT = SCRIPTED_ROW.id;
 const OTHER = (() => {
@@ -49,6 +86,7 @@ const fixture = (name: string): Record<string, unknown> =>
 
 const roots: string[] = [];
 afterEach(() => {
+  moves.reset();
   for (const root of roots.splice(0)) {
     // a row may leave a file it made unreadable to show a disk that does not answer
     try {
@@ -434,7 +472,7 @@ describe("SessionMarks — the marks record's store (HR-V1, 2026-11-26)", () => 
   });
 
   describe("a tomb is undone only by a later move", () => {
-    /** A tomb at T over a live mark, then the three moves of the rulings: before the clear, a re-attach after it, a
+    /** A tomb at T over a live mark, then the three moves of S14.1 item 1: before the clear, a re-attach after it, a
      * start after it. */
     function threeMoves(store: SessionMarks, e: Env, cleared: SessionBound) {
       const before = linesOf(e.path).length;
@@ -523,6 +561,29 @@ describe("SessionMarks — the marks record's store (HR-V1, 2026-11-26)", () => 
       expect(store.tombs().map((tomb) => tomb.session)).toEqual(["s-early", "s-replay"]);
       expect(store.live().map((facts) => [facts.session, facts.learned])).toEqual([
         ["s-later", "started"],
+      ]);
+    });
+
+    it("a re-attach outranks only a standing tomb: with none, it marks, in the store and in the fold of a file", () => {
+      const e = env();
+      const store = e.loaded();
+      const reattached = bound({ learned: "reattach" });
+      expect(store.note(reattached)).toBe(true);
+      expect(store.isMarked(AGENT, reattached.nativeSessionId)).toBe(true);
+      expect(linesOf(e.path).at(-1)).toMatchObject({ kind: "mark", learned: "reattach" });
+      expect(
+        e
+          .loaded()
+          .live()
+          .map((facts) => [facts.session, facts.learned]),
+      ).toEqual([[reattached.nativeSessionId, "reattach"]]);
+      const f = env();
+      writeRecord(f, signed(f.keyPath, [head(), markLine(2, "s-reattached", iso(T), "reattach")]));
+      const read = f.loaded();
+      expect(asides(f.path)).toEqual([]);
+      expect(read.isMarked(AGENT, "s-reattached")).toBe(true);
+      expect(read.live().map((facts) => [facts.session, facts.learned])).toEqual([
+        ["s-reattached", "reattach"],
       ]);
     });
 
@@ -724,6 +785,46 @@ describe("SessionMarks — the marks record's store (HR-V1, 2026-11-26)", () => 
     expect(events(e, "fieldd.index.marks.unavailable")).toHaveLength(1);
   });
 
+  // HR-V1 (mend of 2026-11-27): a record moved or shortened under a running store answered false to every mark and
+  // threw from every clear until fieldd restarted
+  it("a record moved away or shortened under a running store is read again once, and the line is written over it", async () => {
+    const e = env();
+    const store = e.loaded();
+    const first = bound();
+    expect(store.note(first)).toBe(true);
+    renameSync(e.path, join(e.root, "moved.jsonl"));
+    const second = bound();
+    expect(store.note(second), "the mark after the move").toBe(true);
+    const said = events(e, "fieldd.index.marks.shortened");
+    expect(said).toHaveLength(1);
+    expect(said[0]?.level).toBe("error");
+    expect(linesOf(e.path).map((line) => [line["seq"], line["kind"]])).toEqual([
+      [1, "head"],
+      [2, "mark"],
+    ]);
+    expect(store.isMarked(AGENT, second.nativeSessionId)).toBe(true);
+    expect(store.isMarked(AGENT, first.nativeSessionId), "its record left the path").toBe(false);
+    const third = bound();
+    expect(store.note(third)).toBe(true);
+    expect(events(e, "fieldd.index.marks.shortened")).toHaveLength(1);
+    // shortened in place to its head: the clear reads it again and tombs what it reads now
+    truncateSync(e.path, Buffer.byteLength(`${rawLinesOf(e.path)[0]}\n`, "utf8"));
+    e.clock = T + 1_000;
+    const rows = [second, third].map((one) => ({ agent: AGENT, session: one.nativeSessionId }));
+    expect(store.tombstone(rows, { bulk: BULK, store: STORE })).toBe(2);
+    expect(events(e, "fieldd.index.marks.shortened")).toHaveLength(2);
+    expect(linesOf(e.path).map((line) => [line["seq"], line["kind"]])).toEqual([
+      [1, "head"],
+      [2, "tomb"],
+      [3, "tomb"],
+    ]);
+    const again = e.loaded();
+    await settle();
+    expect(asides(e.path)).toEqual([]);
+    expect(again.tombs().map((tomb) => tomb.session)).toEqual(rows.map((row) => row.session));
+    expect(events(e, "fieldd.index.marks.write_failed")).toEqual([]);
+  });
+
   describe("a file that fails keeps its verified prefix", () => {
     it("a forged middle line", async () => {
       const e = env();
@@ -745,15 +846,18 @@ describe("SessionMarks — the marks record's store (HR-V1, 2026-11-26)", () => 
       await expectSetAside(e, "forged", before, raw.slice(0, 2));
     });
 
-    it("a line copied from another file of the same key", async () => {
+    it("a line copied from another file of the same key, at its own place: only the chain refuses it", async () => {
       const e = env();
       const { raw } = written(e);
       e.clock = T + 1_000;
       const otherPath = join(dirname(e.path), "other.jsonl");
       const other = e.make({ path: otherPath });
       other.load();
-      expect(other.note(bound())).toBe(true);
-      const copied = rawLinesOf(otherPath)[1] ?? "";
+      for (let line = 0; line < 3; line += 1) expect(other.note(bound())).toBe(true);
+      // the other file's third line, put third: its seq is its place, so only its `prev` is wrong (mend of
+      // 2026-11-27: the line copied was the other file's second, which its seq refused before the chain was read)
+      const copied = rawLinesOf(otherPath)[2] ?? "";
+      expect(JSON.parse(copied)).toMatchObject({ seq: 3, kind: "mark" });
       const before = `${[raw[0], raw[1], copied, raw[3]].join("\n")}\n`;
       writeFileSync(e.path, before);
       e.audits.length = 0;
@@ -808,6 +912,82 @@ describe("SessionMarks — the marks record's store (HR-V1, 2026-11-26)", () => 
           name.startsWith(`${basename(e.keyPath)}.exposed-`),
         ),
       ).toHaveLength(1);
+    });
+
+    // HR-V1 (mend of 2026-11-27): a plain `mkdir` makes the folder 0755, which reads as exposed before it reads as a
+    // folder; it stopped the store at every boot and was never set aside
+    for (const mode of [0o755, 0o700]) {
+      it(`a folder at the record's path (mode ${mode.toString(8)}) is set aside unreadable, and the next mark writes a head`, async () => {
+        const e = env();
+        mkdirSync(e.path, { recursive: true });
+        chmodSync(e.path, mode);
+        const store = e.loaded();
+        await settle();
+        const aside = asides(e.path);
+        expect(aside).toHaveLength(1);
+        expect(aside[0]?.startsWith(`${basename(e.path)}.unreadable-`), aside[0]).toBe(true);
+        expect(statSync(join(dirname(e.path), aside[0] ?? "")).isDirectory()).toBe(true);
+        expect(events(e, "fieldd.index.marks.unavailable")).toEqual([]);
+        expect(audited(e, "index.marks.set_aside").map((one) => one.attrs)).toEqual([
+          { why: "unreadable", kept: 0 },
+        ]);
+        const one = bound();
+        expect(store.note(one)).toBe(true);
+        expect(linesOf(e.path).map((line) => line["kind"])).toEqual(["head", "mark"]);
+        expect(e.loaded().isMarked(AGENT, one.nativeSessionId)).toBe(true);
+        expect(asides(e.path)).toHaveLength(1);
+      });
+    }
+
+    // HR-V1 (mend of 2026-11-27): the set-aside renamed the record away before the kept prefix was renamed in, so a
+    // fieldd that died between the two left no record at the path, and a session cleared before it read live again
+    // once the next boot's seed marked it
+    it("a fieldd that dies inside a set-aside leaves a record at the path: the next boot keeps the prefix and its tombs", async () => {
+      const e = env();
+      const store = e.loaded();
+      const [live, cleared, later] = [bound(), bound(), bound()];
+      expect(store.note(live)).toBe(true);
+      expect(store.note(cleared)).toBe(true);
+      expect(
+        store.tombstone([{ agent: AGENT, session: cleared.nativeSessionId }], {
+          bulk: BULK,
+          store: STORE,
+        }),
+      ).toBe(1);
+      expect(store.note(later)).toBe(true);
+      const kept = rawLinesOf(e.path);
+      const before = `${[...kept, "{not a line"].join("\n")}\n`;
+      writeFileSync(e.path, before);
+      moves.dieAfter = 1;
+      e.make().load();
+      moves.reset();
+      expect(existsSync(e.path), "a record stands at the path after the death").toBe(true);
+      expect(textOf(e.path), "the record at the path is the one that was read").toBe(before);
+      // the next boot reads it again, sets it aside whole, keeps its prefix, and the seed brings nothing back
+      const boot = e.loaded();
+      await settle();
+      expect(rawLinesOf(e.path)).toEqual(kept);
+      expect(boot.tombs().map((tomb) => tomb.session)).toEqual([cleared.nativeSessionId]);
+      expect(boot.seed([live, cleared, later].map((one) => ({ ...one, learned: "seed" })))).toBe(0);
+      expect(boot.isMarked(AGENT, cleared.nativeSessionId)).toBe(false);
+      expect(boot.live().map((facts) => facts.session)).toEqual([
+        live.nativeSessionId,
+        later.nativeSessionId,
+      ]);
+      const unreadable = asides(e.path).filter((name) =>
+        name.startsWith(`${basename(e.path)}.unreadable-`),
+      );
+      expect(unreadable.length).toBeGreaterThanOrEqual(1);
+      for (const name of unreadable) expect(textOf(join(dirname(e.path), name))).toBe(before);
+    });
+
+    it("on a disk that makes no hard link, the set-aside renames as before", async () => {
+      const e = env();
+      const { raw } = written(e);
+      const before = `${[raw[0], raw[1], "{not a line"].join("\n")}\n`;
+      writeFileSync(e.path, before);
+      moves.noLink = true;
+      await expectSetAside(e, "unreadable", before, raw.slice(0, 2));
     });
 
     it("never for a signed line of a known kind whose body this build refuses: it is skipped", async () => {
