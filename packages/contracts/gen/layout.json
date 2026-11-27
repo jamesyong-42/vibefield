@@ -249,6 +249,10 @@
     "browser",
     "profiles"
   ],
+  "BROWSER_PROFILES_FILE": [
+    "browser",
+    "profiles.json"
+  ],
   "INDEX_DIR": [
     "index"
   ],

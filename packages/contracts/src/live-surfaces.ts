@@ -228,6 +228,109 @@ export function isBrowserProfileRef(ref: string): boolean {
 /** BP-D10 (2026-11-25) — the most browser profiles a person's list holds (`BrowserDataClearResult.profiles`' bound). */
 export const BROWSER_PROFILES_MAX = 64;
 
+/** BP-S1b (2026-11-27) — a NAMED browser profile's id: the other arm of BROWSER_PROFILE_REF_PATTERN, `p-` and 16 to 32
+ * of `[a-z0-9]`. Never the desk's: the default profile is listed nowhere, so it is never renamed, recoloured or removed.
+ * Main mints every id (`p-` and BROWSER_PROFILE_ID_MINTED_CHARS of `[a-z0-9]`, from a CSPRNG); the rule's wider length
+ * is what a reader takes. */
+export const BROWSER_PROFILE_ID_PATTERN = /^p-[a-z0-9]{16,32}$/u;
+export const BrowserProfileIdSchema = z.string().regex(BROWSER_PROFILE_ID_PATTERN);
+export type BrowserProfileId = z.infer<typeof BrowserProfileIdSchema>;
+/** BP-S1b — how many of `[a-z0-9]` follow `p-` in an id main mints. */
+export const BROWSER_PROFILE_ID_MINTED_CHARS = 24;
+
+/** BP-S1b — the most characters a profile's label holds, once trimmed. */
+export const BROWSER_PROFILE_LABEL_MAX = 64;
+/** BP-S1b — a profile's label, the person's own words for it: trimmed, then 1 to BROWSER_PROFILE_LABEL_MAX characters,
+ * with no control character. It names nothing on disk (an id names the folder, and a rename moves none), and it never
+ * reaches a log line or an audit attribute: a log names a profile by its id. */
+export const BrowserProfileLabelSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(BROWSER_PROFILE_LABEL_MAX)
+  .refine(hasNoControlCharacters, "control characters are forbidden");
+
+/** BP-S1b — a profile's light: one id of DESIGN.md §2.11's set (BP-D20 A, a point of light in the profile's badge), in
+ * its dealing order (New browser profile… takes the next free one, the renderer's to pick). A record keeps the id,
+ * never a hex: the value is the token's (`--vf-profile-<id>`). §2.11 marks the set ‹draft›; a change to it changes
+ * this tuple, and a reader then takes the old ids too, or a list that holds one reads as corrupt. Default wears none. */
+export const BROWSER_PROFILE_COLORS = ["violet", "aqua", "rose", "lime"] as const;
+export const BrowserProfileColorSchema = z.enum(BROWSER_PROFILE_COLORS);
+export type BrowserProfileColor = z.infer<typeof BrowserProfileColorSchema>;
+
+/** BP-S1b — one named browser profile, as main keeps it in the person's list on this Mac (BP-D11: each Mac keeps its
+ * own, and a profile is used only on the Mac it is on). */
+export const BrowserProfileRecord = z
+  .object({
+    id: BrowserProfileIdSchema,
+    label: BrowserProfileLabelSchema,
+    color: BrowserProfileColorSchema,
+    /** when main made it, ISO 8601 in UTC */
+    createdAt: z.string().datetime(),
+  })
+  .passthrough();
+export type BrowserProfileRecord = z.infer<typeof BrowserProfileRecord>;
+
+/** BP-S1b — the most NAMED profiles the list holds: with Default, a person has at most BROWSER_PROFILES_MAX browser
+ * profiles, so Clear all (Default and every listed one) stays within `BrowserDataClearResult.profiles`' bound. */
+export const BROWSER_PROFILES_NAMED_MAX = BROWSER_PROFILES_MAX - 1;
+/** BP-S1b — the most removed ids the list keeps. Removals only grow, and one past this is refused (`full`). */
+export const BROWSER_PROFILES_REMOVED_MAX = 4096;
+
+/**
+ * BP-S1b (2026-11-27) — THE PERSON'S BROWSER PROFILES ON THIS MAC, as main keeps them (`LAYOUT.BROWSER_PROFILES_FILE`)
+ * and as every window is told them (`IPC_CHANNELS.browserProfilesChanged`, the whole list):
+ *  - `profiles`: the named ones (Default is listed nowhere), each id once;
+ *  - `removed`: every id taken off the list. It only grows, and none of it is listed again: main's mint refuses a
+ *    removed id as it refuses one never listed;
+ *  - `lastUsed`: the profile a new pane starts in (BP-D18 A): the desk's, or a listed id.
+ * With no file it is `emptyBrowserProfiles()`. A file that breaks any rule here is no list (corrupt), never part of one.
+ */
+export const BrowserProfiles = z
+  .object({
+    profiles: z.array(BrowserProfileRecord).max(BROWSER_PROFILES_NAMED_MAX),
+    removed: z.array(BrowserProfileIdSchema).max(BROWSER_PROFILES_REMOVED_MAX),
+    lastUsed: BrowserProfileRefSchema,
+  })
+  .passthrough()
+  .superRefine((list, context) => {
+    const listed = new Set<string>();
+    list.profiles.forEach((profile, index) => {
+      if (listed.has(profile.id)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["profiles", index, "id"],
+          message: "a profile is listed once",
+        });
+      }
+      listed.add(profile.id);
+    });
+    const removed = new Set<string>();
+    list.removed.forEach((id, index) => {
+      if (listed.has(id) || removed.has(id)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["removed", index],
+          message: "a removed id is kept once, and is no listed profile's",
+        });
+      }
+      removed.add(id);
+    });
+    if (list.lastUsed !== BROWSER_DESK_PROFILE_REF && !listed.has(list.lastUsed)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["lastUsed"],
+        message: "the profile used last is the desk's or a listed one",
+      });
+    }
+  });
+export type BrowserProfiles = z.infer<typeof BrowserProfiles>;
+
+/** BP-S1b — the list with no file: no named profile, nothing removed, and the desk's the one used last. */
+export function emptyBrowserProfiles(): BrowserProfiles {
+  return { profiles: [], removed: [], lastUsed: BROWSER_DESK_PROFILE_REF };
+}
+
 export const LiveSurfaceBrowserSourceV1 = z
   .object({
     kind: z.literal("browser"),

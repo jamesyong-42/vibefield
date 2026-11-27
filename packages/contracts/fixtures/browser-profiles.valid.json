@@ -1,0 +1,18 @@
+{
+  "profiles": [
+    {
+      "id": "p-k7m2q9x4w8r1t5y3u6i0o2a4",
+      "label": "Work",
+      "color": "violet",
+      "createdAt": "2026-11-27T06:20:11.482Z"
+    },
+    {
+      "id": "p-3fh8d2ls9vb4nq7ce1zj6wkp",
+      "label": "Personal",
+      "color": "aqua",
+      "createdAt": "2026-11-27T06:21:40.017Z"
+    }
+  ],
+  "removed": ["p-9qw2e7r4t1y8u3i6o5p0a2s4"],
+  "lastUsed": "p-k7m2q9x4w8r1t5y3u6i0o2a4"
+}

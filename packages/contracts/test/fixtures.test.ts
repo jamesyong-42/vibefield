@@ -232,6 +232,7 @@ import {
   FreewayWelcome,
 } from "../src/freeway";
 import {
+  BrowserProfiles,
   LiveSurfaceIosSimulatorBindingV1,
   LiveSurfaceRendererControlMessageV1,
   SimulatorsMadeRemoveResult,
@@ -357,6 +358,16 @@ import {
 } from "../src/setup";
 import {
   AppPreferences,
+  BrowserDataClearAnswer,
+  BrowserDataClearRequest,
+  BrowserProfileCreateParams,
+  BrowserProfileRecolorParams,
+  BrowserProfileRemoveParams,
+  BrowserProfileRenameParams,
+  BrowserProfileResult,
+  BrowserProfilesDoneResult,
+  BrowserProfilesLastUsedParams,
+  BrowserProfilesListResult,
   CommunityStatement,
   FielddLinkUnavailable,
   ShellOpenMadeAppParams,
@@ -592,6 +603,19 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "shell-surfaces-control-result": ShellSurfacesControlResult,
   // EY-1 — a provider's outcome as main sends it and fieldd reads it: a pages UNAVAILABLE with its state.
   "shell-provider-outcome": ShellProviderOutcome,
+  // BP-S1b (2026-11-27) — the browser profiles' list as main keeps it and every window is told it (the changed event's
+  // payload too), and its door, renderer → main (TS-only): main's store and the preload parse each through these.
+  "browser-profiles": BrowserProfiles,
+  "browser-profiles-list-result": BrowserProfilesListResult,
+  "browser-profile-create-params": BrowserProfileCreateParams,
+  "browser-profile-rename-params": BrowserProfileRenameParams,
+  "browser-profile-recolor-params": BrowserProfileRecolorParams,
+  "browser-profile-remove-params": BrowserProfileRemoveParams,
+  "browser-profiles-last-used-params": BrowserProfilesLastUsedParams,
+  "browser-profile-result": BrowserProfileResult,
+  "browser-profiles-done-result": BrowserProfilesDoneResult,
+  "browser-data-clear-request": BrowserDataClearRequest,
+  "browser-data-clear-answer": BrowserDataClearAnswer,
   "native-health": NativeHealth,
   // Item 600 — fieldd's `system.health` as a product client reads it; fieldd's own blocks ride through unread.
   // Its own rows: system-health.test.ts.

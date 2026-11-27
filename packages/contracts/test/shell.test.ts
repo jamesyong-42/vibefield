@@ -275,7 +275,7 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
   // meet at it in a merge and conflict out loud, where a number in the title
   // went stale in silence (item 102, found at HN's rebase rehearsal).
   it("exposes exactly its channel keys, in order", () => {
-    expect(Object.keys(IPC_CHANNELS)).toHaveLength(49);
+    expect(Object.keys(IPC_CHANNELS)).toHaveLength(56);
     expect(Object.keys(IPC_CHANNELS)).toEqual([
       "zoomHaptic",
       "windowBootstrap",
@@ -318,6 +318,14 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
       "handFileKept",
       "rendererReplace", // DK-9 — the window's renderer replaced at its own asking (a plugin's kinds)
       "browserDataClear", // BP-D4 — Settings' Clear browsing data: the desk's profile cleared, its pages reloaded
+      // BP-S1b — the browser profiles' list main keeps on this Mac: its read, its five changes, and its changed event
+      "browserProfilesList",
+      "browserProfileCreate",
+      "browserProfileRename",
+      "browserProfileRecolor",
+      "browserProfileRemove",
+      "browserProfilesLastUsed",
+      "browserProfilesChanged",
       "simulatorSetupCheck",
       "simulatorSetupOpen",
       // item 568's C — Settings' Remove VibeField's simulators: its read and its remove
@@ -375,6 +383,13 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
       handFileKept: "vibefield:screenshot:hand-file-kept",
       rendererReplace: "vibefield:shell:renderer-replace",
       browserDataClear: "vibefield:browser:clear-data",
+      browserProfilesList: "vibefield:browser:profiles-list",
+      browserProfileCreate: "vibefield:browser:profile-create",
+      browserProfileRename: "vibefield:browser:profile-rename",
+      browserProfileRecolor: "vibefield:browser:profile-recolor",
+      browserProfileRemove: "vibefield:browser:profile-remove",
+      browserProfilesLastUsed: "vibefield:browser:profiles-last-used",
+      browserProfilesChanged: "vibefield:browser:profiles-changed",
       simulatorSetupCheck: "vibefield:simulator:setup-check",
       simulatorSetupOpen: "vibefield:simulator:setup-open",
       simulatorsMadeRead: "vibefield:simulator:made-read",

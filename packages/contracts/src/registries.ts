@@ -2903,6 +2903,11 @@ export const LAYOUT = {
    * session, which is Electron's `userData`. Electron main's (`session.fromPath`), under the user because a browser's
    * sign-ins are a person's: a second user of this machine never opens them. */
   BROWSER_PROFILES_DIR: ["browser", "profiles"],
+  /** BP-S1b (2026-11-27) — this user's LIST of browser profiles on this Mac (`BrowserProfiles`): the named ones with their
+   * labels and lights, the ids removed, and the one used last. Electron main's alone, written whole (a temporary beside
+   * it, then a rename), BESIDE the profiles' folders and never among them: a folder there is a profile's session, named
+   * by a digest. A file that can't be read as a list is a named failed state, never an empty list. */
+  BROWSER_PROFILES_FILE: ["browser", "profiles.json"],
   /** AR-0 — the agent index (rosetta): the disposable SQLite projection
    * rosettad serves for this user (`serve --db`), with its ledger, assets and
    * search sidecars beside it. Per USER root (design: one rosettad per user). */
@@ -3252,8 +3257,31 @@ export const IPC_CHANNELS = {
   /** renderer → main invoke: {} → BrowserDataClearResult — Settings › General's
    * "Clear browsing data" (BP-D4, thinking-browser-profile.md §3·3): main clears
    * the desk's browser profile and reloads the open pages on it. No path, no
-   * site, no size crosses; a registered window alone may ask. */
+   * site, no size crosses; a registered window alone may ask.
+   * BP-S1b (2026-11-27): the request may be a BrowserDataClearRequest — one
+   * profile, or all — and nothing still means all; the answer is a
+   * BrowserDataClearAnswer (the counts, or a refusal by name). */
   browserDataClear: "vibefield:browser:clear-data",
+  /** BP-S1b (2026-11-27) — the person's browser profiles on this Mac, which main
+   * keeps (LAYOUT.BROWSER_PROFILES_FILE). renderer → main invoke: {} →
+   * BrowserProfilesListResult (the list, or its file's named failed state). */
+  browserProfilesList: "vibefield:browser:profiles-list",
+  /** renderer → main invoke: BrowserProfileCreateParams → BrowserProfileResult —
+   * a new profile; main mints its id. */
+  browserProfileCreate: "vibefield:browser:profile-create",
+  /** renderer → main invoke: BrowserProfileRenameParams → BrowserProfileResult. */
+  browserProfileRename: "vibefield:browser:profile-rename",
+  /** renderer → main invoke: BrowserProfileRecolorParams → BrowserProfileResult. */
+  browserProfileRecolor: "vibefield:browser:profile-recolor",
+  /** renderer → main invoke: BrowserProfileRemoveParams → BrowserProfilesDoneResult —
+   * the profile off the list, its id removed for good. */
+  browserProfileRemove: "vibefield:browser:profile-remove",
+  /** renderer → main invoke: BrowserProfilesLastUsedParams →
+   * BrowserProfilesDoneResult — the profile a new pane starts in (BP-D18 A). */
+  browserProfilesLastUsed: "vibefield:browser:profiles-last-used",
+  /** main → renderer send: BrowserProfiles — the whole list, to every product
+   * window, after each change main made to it. */
+  browserProfilesChanged: "vibefield:browser:profiles-changed",
   simulatorSetupCheck: "vibefield:simulator:setup-check",
   simulatorSetupOpen: "vibefield:simulator:setup-open",
   /** renderer → main invoke: {} → SimulatorsMadeStatus — Settings' "Remove VibeField's

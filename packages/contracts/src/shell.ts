@@ -12,6 +12,12 @@ import { CustodyLevel } from "./custody";
 import { ClientKind, SemverString } from "./envelope";
 import { ErrorKind, UnavailableDetails } from "./errors";
 import {
+  BrowserProfileColorSchema,
+  BrowserProfileIdSchema,
+  BrowserProfileLabelSchema,
+  BrowserProfileRecord,
+  BrowserProfileRefSchema,
+  BrowserProfiles,
   LiveSurfaceAttachTicketV1,
   LiveSurfaceIdV1,
   LiveSurfaceSourceSpecV1,
@@ -292,7 +298,8 @@ export type RendererReplaceResult = z.infer<typeof RendererReplaceResult>;
  * thinking-browser-profile.md §3·3, 2026-10-26). Main cleared the desk's browser profile — its cookies, every site
  * storage, the HTTP and auth caches — and any other persistent profile this shell opened, then reloaded the open pages
  * on them, so none keeps a session it no longer has. Counts only: no path, no site, no size crosses. The request
- * carries nothing. */
+ * carried nothing; since BP-S1b (2026-11-27) it may name one profile or all (`BrowserDataClearRequest`), and nothing
+ * still means all. */
 export const BrowserDataClearResult = z
   .object({
     profiles: z.number().int().min(0).max(64),
@@ -300,6 +307,100 @@ export const BrowserDataClearResult = z
   })
   .passthrough();
 export type BrowserDataClearResult = z.infer<typeof BrowserDataClearResult>;
+
+// BP-S1b (2026-11-27) — THE BROWSER PROFILES' DOOR, renderer → main (`IPC_CHANNELS.browserProfiles*`, and Clear's own
+// channel): main keeps the person's list on this Mac (`BrowserProfiles`, `LAYOUT.BROWSER_PROFILES_FILE`) and is its only
+// writer. Every request is checked in main before it touches anything, and each answer is the change done or a refusal
+// by name. A sender this shell did not register, or a request outside these shapes, is no state of the list: main throws
+// for it and changes nothing. A label crosses only inside a record; main's logs name a profile by its id.
+
+/** Why main refused a change to the list, by name. Each is an honest state of the list, and nothing was written for it:
+ *  · `unreadable` — the list's file is there and can't be read as a list (`BrowserProfilesListResult`'s named state).
+ *    Main writes nothing over it until it is moved aside by hand;
+ *  · `unwritable` — main could not write the changed list (the file system refused it), and the list is as it was;
+ *  · `full` — one profile past the most a person has (BROWSER_PROFILES_MAX, Default among them), or one removal past
+ *    the most the list keeps (BROWSER_PROFILES_REMOVED_MAX);
+ *  · `not-listed` — the id is no listed profile's: never one, or removed. */
+export const BrowserProfilesRefused = z
+  .object({
+    status: z.literal("refused"),
+    reason: z.enum(["unreadable", "unwritable", "full", "not-listed"]),
+  })
+  .passthrough();
+export type BrowserProfilesRefused = z.infer<typeof BrowserProfilesRefused>;
+export type BrowserProfilesRefusal = BrowserProfilesRefused["reason"];
+
+/** main → renderer: the list as main read it (`IPC_CHANNELS.browserProfilesList`; the request carries nothing).
+ * `listed`, with the list: no file is `emptyBrowserProfiles()`. Or `unreadable`, the NAMED failed state of a file that is
+ * there and is no list: `corrupt` (not JSON, or not this shape) or `unreadable` (the read itself failed: a permission, a
+ * folder in its place). It is never read as an empty list: while it stands, main's mint refuses every named profile and
+ * every change to the list is refused (`unreadable`), until the file is moved aside by hand. */
+export const BrowserProfilesListResult = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("listed"), list: BrowserProfiles }).passthrough(),
+  z
+    .object({ status: z.literal("unreadable"), problem: z.enum(["corrupt", "unreadable"]) })
+    .passthrough(),
+]);
+export type BrowserProfilesListResult = z.infer<typeof BrowserProfilesListResult>;
+
+/** renderer → main: a new browser profile (`IPC_CHANNELS.browserProfileCreate`). Main mints its id and its `createdAt`;
+ * the request names neither. Answered `BrowserProfileResult`: the new record, or `full`, `unreadable`, `unwritable`. */
+export const BrowserProfileCreateParams = z
+  .object({ label: BrowserProfileLabelSchema, color: BrowserProfileColorSchema })
+  .strict();
+export type BrowserProfileCreateParams = z.infer<typeof BrowserProfileCreateParams>;
+
+/** renderer → main: a listed profile's new label (`IPC_CHANNELS.browserProfileRename`). Its folder never moves (an id
+ * names it). Answered `BrowserProfileResult`. */
+export const BrowserProfileRenameParams = z
+  .object({ id: BrowserProfileIdSchema, label: BrowserProfileLabelSchema })
+  .strict();
+export type BrowserProfileRenameParams = z.infer<typeof BrowserProfileRenameParams>;
+
+/** renderer → main: a listed profile's new light (`IPC_CHANNELS.browserProfileRecolor`). Answered `BrowserProfileResult`. */
+export const BrowserProfileRecolorParams = z
+  .object({ id: BrowserProfileIdSchema, color: BrowserProfileColorSchema })
+  .strict();
+export type BrowserProfileRecolorParams = z.infer<typeof BrowserProfileRecolorParams>;
+
+/** renderer → main: a profile taken off the list (`IPC_CHANNELS.browserProfileRemove`). Its id joins `removed` for good,
+ * and the desk's becomes the one used last if it was. Answered `BrowserProfilesDoneResult`. */
+export const BrowserProfileRemoveParams = z.object({ id: BrowserProfileIdSchema }).strict();
+export type BrowserProfileRemoveParams = z.infer<typeof BrowserProfileRemoveParams>;
+
+/** renderer → main: the profile a new pane starts in (`IPC_CHANNELS.browserProfilesLastUsed`; BP-D18 A): the desk's, or a
+ * listed id. Answered `BrowserProfilesDoneResult`. */
+export const BrowserProfilesLastUsedParams = z.object({ ref: BrowserProfileRefSchema }).strict();
+export type BrowserProfilesLastUsedParams = z.infer<typeof BrowserProfilesLastUsedParams>;
+
+/** main → renderer: a profile as it stands after a create, a rename or a recolour, or why it was refused. */
+export const BrowserProfileResult = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("done"), profile: BrowserProfileRecord }).passthrough(),
+  BrowserProfilesRefused,
+]);
+export type BrowserProfileResult = z.infer<typeof BrowserProfileResult>;
+
+/** main → renderer: a removal or the profile used last, done or refused. The list itself comes by the changed event. */
+export const BrowserProfilesDoneResult = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("done") }).passthrough(),
+  BrowserProfilesRefused,
+]);
+export type BrowserProfilesDoneResult = z.infer<typeof BrowserProfilesDoneResult>;
+
+/** renderer → main: what Clear clears (`IPC_CHANNELS.browserDataClear`, BP-D19 A). `{ profile }` clears that one: the
+ * desk's, or a listed profile's (`not-listed` for any other). `{ all: true }` clears the desk's, every listed one and
+ * every open page's persistent profile. A request with nothing (BP-D4's door, as an older page asks) is `{ all: true }`. */
+export const BrowserDataClearRequest = z.union([
+  z.object({ profile: BrowserProfileRefSchema }).strict(),
+  z.object({ all: z.literal(true) }).strict(),
+]);
+export type BrowserDataClearRequest = z.infer<typeof BrowserDataClearRequest>;
+
+/** main → renderer: Clear's answer: its counts as BP-D4's are (`BrowserDataClearResult`), or a refusal before anything
+ * was cleared: `not-listed`, or `unreadable` (a named profile, or all of them, can't be found while the list can't be
+ * read; the desk's alone still clears). */
+export const BrowserDataClearAnswer = z.union([BrowserDataClearResult, BrowserProfilesRefused]);
+export type BrowserDataClearAnswer = z.infer<typeof BrowserDataClearAnswer>;
 
 /** The UTF-8 bytes of a text: the measure `SHELL_CLIPBOARD.READ_MAX_BYTES` and the
  * pane's own paste refusal (D6) both state. */
