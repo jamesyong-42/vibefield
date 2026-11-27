@@ -2948,8 +2948,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **What the thread draws** (track HR, 2026-11-26; HR-D6, HR-D7, HR-D28 (b) and HR-D29 (a), ruled by James). The
     shared view draws, from History's service:
     - each prompt, and every reply of a turn, where a managed Claude Code's thread said a turn's last words alone;
-    - one quiet line a turn for everything between its replies, which opens in place to its rows, each in VibeField's
-      words (§9 "Chat's words", its quiet lines);
+    - one quiet line for each stretch of a turn between its replies (a turn with several replies has several), which
+      opens in place to that stretch's rows, each in VibeField's words (§9 "Chat's words", its quiet lines);
     - the pictures and videos the turn holds (below, "Pictures and videos");
     - the day lines, and the line where the agent summarized its conversation (below).
     VibeField draws, in the view's places for its host: the chips and the receipt on a prompt it sent, a say still
@@ -2961,9 +2961,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       nearest pair is matched first, a tie going to the older prompt, and each is matched once. It is drawn as your
       bubble, with its chips and its receipt. A prompt Chat did not send, words typed into Vela's terminal, is the
       view's own bubble in the same look, with no receipt. A say not yet matched stands at its time as your bubble.
-    - **The turn's line stays a count** (HR-D28 (b)): "Used 9 tools", hidden at 0. VibeField's own tools leave the
+    - **A stretch's line stays a count** (HR-D28 (b)): "Used 9 tools", hidden at 0. VibeField's own tools leave the
       count by the name of VibeField's own tool server, since what they did stands as its own line. Nothing is said
       by kind.
+      *Amended 2026-11-27 (track HR; HR-D7 and HR-D28 (b); the lead, after the post-join review):* this said one
+      quiet line a turn, and called it the turn's line. Every reply of a turn is drawn (HR-D7), so the tools between
+      two replies are a line of their own with their own count, as History's service gives a turn's parts and the
+      shared view draws them.
   - **Its rows, from the top:**
     - **Day lines,** where the day changes: centred, 11/500 in tertiary ink, padded 14 at their top (the Sparks page's
       `m-day`). "Today", "Yesterday", else the weekday and the date ("Mon, Nov 2"), by the window's own clock.
@@ -3008,16 +3012,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         one per tool in the turn, each by its kind in VibeField's words, then what it touched in mono (§9 "Chat's
         words"), 6 apart; pressed again, it folds. Never a tool's own name, from any agent (AR-L1). VibeField's own
         tools leave the count, since what they did stands as its own line.
-        *Amended 2026-11-26 (track HR, HR-D28 (b)):* the line and its rows are the turn's, read from History's
-        service; the count is the turn's tools less its calls to VibeField's own tool server (above, "What the thread
-        draws"). The words stay a count.
+        *Amended 2026-11-26 (track HR, HR-D28 (b)):* the line stands once for each stretch of the turn between its
+        replies (above, "What the thread draws"): the line and its rows are that stretch's, read from History's
+        service; the count is the stretch's tools less its calls to VibeField's own tool server. The words stay a
+        count. *Amended 2026-11-27 (track HR; the lead, after the post-join review):* this said the line and its rows
+        are the turn's, and the count the turn's tools.
       - **VibeField's own acts** (CO-Q1 (b), James; TH-Q12 (a)): a wake that told it something (`resume`), an answer
         you gave (`check`), a notify (`message`), and a crew's start (`agents`; since SP-1e2's renderer half, its card
         under it, §8 "Chat's crew card"). They are typed lines in the record, never words read for a prefix, so nothing
         a person or an agent types is drawn as one.
       - **Where the agent summarized its conversation** (track HR, 2026-11-26; HR-D7, ruled by James; new): one line,
         "Vela summarized the conversation so far", at the column's start in the honest lines' look, where the agent
-        summarized its own conversation to keep going. Pressed, it opens in place to the summary, as a turn's line
+        summarized its own conversation to keep going. Pressed, it opens in place to the summary, as the tools' line
         opens to its rows. Today's thread drew nothing there.
     - **Thinking…** stands at the flow's foot while Vela's own run works (its board row, TH-Q2 (a)): three dots, 5
       round and 4 apart, in tertiary ink, then "Thinking…" in the quiet lines' words, in the lead's place. It carries
@@ -12435,6 +12441,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       what it touched in mono. VibeField's own acts are one line each: a wake that told it something (`resume`), an
       answer you gave (`check`), a notify (`message`) and a crew's start (`agents`). VibeField's own tools leave the
       count, since what they did stands as its own line.
+      *Amended 2026-11-27 (track HR; HR-D7 and HR-D10; the lead, after the post-join review):* its tools are one line
+      for each stretch between replies, as on the Mac.
     - The receipt sits 6 under your bubble at its right, 11.5 tertiary: Queued, Delivered (under your last words
       alone), Waking ‹name›… (PC-D3 A; CP2-D2), and "‹name› may not have it: look in its pane" in the attention ink.
     - Day lines are centred, 12/500 tertiary, 14 above them. "Earlier conversations (3)" is a quiet line with
