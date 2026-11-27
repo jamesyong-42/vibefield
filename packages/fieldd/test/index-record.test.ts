@@ -1,0 +1,837 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  createAgentCatalogReaders,
+  IndexEnrollmentRecordV2,
+  LAYOUT,
+  type SessionMarkFacts,
+  type SessionTombFacts,
+} from "@vibefield/contracts";
+import type { LogFields, Logger } from "@vibefield/logging";
+import { afterEach, describe, expect, it } from "vitest";
+import type { BulkRecordPort } from "../src/history-ports";
+import { BulkUnknown, IndexRecord, type IndexRecordEnv, RecordHeld } from "../src/index-record";
+import { SetsRefusal, storeName } from "../src/index-sets";
+import { SCRIPTED_CATALOG } from "./agent-catalog-fixture";
+
+// HR-V2 (vfs-3a, 2026-11-27; S15.3 to S15.5, S15.7) — the record's model, its migration from format 1 and its
+// publish. Each row is named by what it holds (`M: …` the migration, `F: …` the file, `B: …` the bulks' port, `R: …`
+// the roots, `I3`, `I7`, `I8`, `I9` the invariants of S15.3 the model carries). A row makes a user root in the OS temp
+// folder and removes it; no daemon starts here. The catalog is a table the test brings, read through its own readers,
+// and no row compares an agent id to a literal.
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+const readers = createAgentCatalogReaders(SCRIPTED_CATALOG);
+const HOME = "/home/u";
+const ownRoots = new Map(
+  readers.table.flatMap((row) =>
+    row.seams.rosetta !== null && row.layoutRoot !== null
+      ? [[row.seams.rosetta.kind, row.layoutRoot.replace(/^~/, HOME)] as const]
+      : [],
+  ),
+);
+const agentOf = (kind: string): string => {
+  const id = readers.idForKind(kind);
+  if (id === undefined) throw new Error(`the test catalog has no row for the kind ${kind}`);
+  return id;
+};
+const CC = "claude-code";
+const CX = "codex";
+const CLAUDE = agentOf(CC);
+const CODEX = agentOf(CX);
+const T0 = new Date("2026-11-27T06:00:00.000Z");
+const AT = "2026-11-27T07:00:00.000Z";
+
+interface Logged {
+  readonly level: string;
+  readonly event: string;
+  readonly attrs: LogFields | undefined;
+}
+
+/** A user root, the record's path where LAYOUT puts it, and the facts a model reads beside its own. */
+function world() {
+  const root = mkdtempSync(join(tmpdir(), "vf-index-record-"));
+  roots.push(root);
+  const user = join(root, "users", "f1");
+  const data = (...parts: string[]) => join(user, ...parts);
+  const w = {
+    user,
+    data,
+    path: join(user, ...LAYOUT.INDEX_ENROLLMENT_FILE),
+    homes: [join(user, ...LAYOUT.SPARK_HOMES_DIR)],
+    live: [] as SessionMarkFacts[],
+    tombs: [] as SessionTombFacts[],
+    refused: new Set<string>(),
+    logged: [] as Logged[],
+    sets: new Map<string, string>(),
+    clock: T0,
+    env(): IndexRecordEnv {
+      return {
+        ownRoots,
+        kindOf: readers.kindFor,
+        homes: w.homes,
+        refusedKinds: w.refused,
+      };
+    },
+    logger(): Logger {
+      const at = (level: string) => (event: string, _m: string, a?: unknown, b?: unknown) =>
+        void w.logged.push({ level, event, attrs: (level === "error" ? b : a) as LogFields });
+      return {
+        child: () => w.logger(),
+        trace: () => undefined,
+        debug: () => undefined,
+        info: at("info"),
+        warn: at("warn"),
+        error: at("error"),
+        fatal: () => undefined,
+        isLevelEnabled: () => true,
+      } as unknown as Logger;
+    },
+    make(): IndexRecord {
+      return new IndexRecord({
+        path: w.path,
+        env: () => w.env(),
+        marks: { live: () => w.live, tombs: () => w.tombs },
+        setOfProfile: (id) => w.sets.get(id),
+        now: () => w.clock,
+        logger: w.logger(),
+      });
+    },
+    write(record: unknown): string {
+      mkdirSync(dirname(w.path), { recursive: true, mode: 0o700 });
+      const text = `${JSON.stringify(record, null, 2)}\n`;
+      writeFileSync(w.path, text, { mode: 0o600 });
+      return text;
+    },
+    text(): string {
+      return readFileSync(w.path, "utf8");
+    },
+    onDisk(): IndexEnrollmentRecordV2 {
+      return IndexEnrollmentRecordV2.parse(JSON.parse(w.text()));
+    },
+  };
+  return w;
+}
+
+const mark = (
+  agent: string,
+  session: string,
+  over: Partial<SessionMarkFacts> = {},
+): SessionMarkFacts => ({
+  agent,
+  session,
+  set: "native",
+  cwd: "/work/app",
+  at: "2026-11-27T05:00:00.000Z",
+  learned: "spawn",
+  ...over,
+});
+const tomb = (agent: string, session: string, bulk: string, store: string): SessionTombFacts => ({
+  agent,
+  session,
+  bulk,
+  store,
+  at: "2026-11-27T05:30:00.000Z",
+});
+const namesOf = (record: IndexEnrollmentRecordV2 | null): string[] =>
+  (record?.stores ?? []).map((store) => store.name);
+const storeOf = (record: IndexEnrollmentRecordV2, name: string) => {
+  const found = record.stores.find((store) => store.name === name);
+  if (found === undefined) throw new Error(`the record has no store ${name}`);
+  return found;
+};
+const profileRoot = (w: ReturnType<typeof world>, set: string, dir: string) =>
+  w.data("agents", "profiles", set, dir);
+
+// ── M: the migration from format 1 ──
+
+describe("M: a format-1 record is migrated in memory and written as format 2 at the first publish", () => {
+  it("M: an empty record — nothing brought in, no root — migrates to an empty format 2, and owes history-kept once", () => {
+    const w = world();
+    const before = w.write({ format: 1, enabled_kinds: [], runtimes: [], updated_at: AT });
+    const record = w.make();
+    // nothing is written before the publish
+    expect(w.text()).toBe(before);
+    expect(record.record()).toBeNull();
+    const first = record.publish();
+    expect(first.changed).toBe(true);
+    expect(first.moved).toEqual({ historyKeptOwed: true });
+    expect(w.onDisk()).toEqual({
+      format: 2,
+      stores: [],
+      delete: [],
+      brought_in: [],
+      retired: [],
+      generations: {},
+      updated_at: AT,
+    });
+    // once: a second publish, and a model read back from the file, owe nothing
+    expect(record.publish().moved).toBeNull();
+    const again = w.make().publish();
+    expect(again).toMatchObject({ changed: false, moved: null });
+  });
+
+  it("M: consent only — each enabled kind is brought in at the record's updated_at, and nothing is owed", () => {
+    const w = world();
+    w.write({ format: 1, enabled_kinds: [CX, CC], runtimes: [], updated_at: AT });
+    const record = w.make();
+    expect([...record.broughtIn()]).toEqual([
+      [CC, AT],
+      [CX, AT],
+    ]);
+    const out = record.publish();
+    expect(out.moved).toEqual({ historyKeptOwed: false });
+    expect(namesOf(out.record)).toEqual(["out-claude-code", "out-codex"]);
+    expect(out.record.brought_in).toEqual([
+      { kind: CC, at: AT },
+      { kind: CX, at: AT },
+    ]);
+    // a record with no updated_at brings in at the moment it is read
+    const w2 = world();
+    w2.write({ format: 1, enabled_kinds: [CC], runtimes: [] });
+    expect([...w2.make().broughtIn()]).toEqual([[CC, T0.toISOString()]]);
+  });
+
+  it("M: profiles only — each managed root a sign-in root of its set: from the profile's own record, else from its folder, else r<8 hex>", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const named = w.data("agents", "roots", "claude", "uuid-1");
+    const stray = "/srv/elsewhere/codex-root";
+    w.sets.set("claude:named", "team");
+    w.write({
+      format: 1,
+      enabled_kinds: [],
+      runtimes: [
+        { kind: CC, data_root: work, label: "Work", profile_id: "claude:work" },
+        { kind: CC, data_root: named, profile_id: "claude:named" },
+        { kind: CX, data_root: stray },
+      ],
+      updated_at: AT,
+    });
+    const record = w.make();
+    const sets = record.roots().map((root) => [root.root, root.set]);
+    expect(sets).toEqual([
+      [work, "work"],
+      [named, "team"],
+      [stray, expect.stringMatching(/^r[0-9a-f]{8}$/)],
+    ]);
+    const out = record.publish().record;
+    const fallback = record.roots()[2]?.set ?? "";
+    expect(namesOf(out)).toEqual([`profile-${fallback}`, "profile-team", "profile-work"].sort());
+    expect(storeOf(out, "profile-work").sources).toEqual([
+      {
+        kind: CC,
+        root: work,
+        label: "Work",
+        profile_id: "claude:work",
+        set: "work",
+        exclude: { projects: w.homes, sessions: [] },
+      },
+    ]);
+    // the profile's own record wins over the folder
+    const w2 = world();
+    const work2 = profileRoot(w2, "work", "claude-1a2b3c4d");
+    w2.sets.set("claude:work", "elsewhere");
+    w2.write({
+      format: 1,
+      enabled_kinds: [],
+      runtimes: [{ kind: CC, data_root: work2, profile_id: "claude:work" }],
+    });
+    expect(
+      w2
+        .make()
+        .roots()
+        .map((root) => root.set),
+    ).toEqual(["elsewhere"]);
+  });
+
+  it("M: retired rows — a root the person retired stays readable, retired; a root the daemon refused stays only among the retired rows", () => {
+    const w = world();
+    const kept = profileRoot(w, "old", "claude-0000aaaa");
+    const refused = profileRoot(w, "bad", "codex-0000bbbb");
+    w.write({
+      format: 1,
+      enabled_kinds: [CC],
+      runtimes: [],
+      retired: [
+        { kind: CC, data_root: kept, label: "Old", retired_at: "2026-11-20T00:00:00Z" },
+        {
+          kind: CX,
+          data_root: refused,
+          retired_at: "2026-11-21T00:00:00Z",
+          refused: { detail: "--enroll /x: unknown agent kind" },
+        },
+      ],
+      updated_at: AT,
+    });
+    const record = w.make();
+    expect(record.roots()).toEqual([
+      { kind: CC, root: kept, set: "old", label: "Old", retiredAt: "2026-11-20T00:00:00Z" },
+    ]);
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["profile-old", "out-claude-code"]);
+    expect(storeOf(out, "profile-old").sources.map((held) => held.root)).toEqual([kept]);
+    // both rows stay, as they were
+    expect(out.retired?.map((row) => row.data_root)).toEqual([kept, refused]);
+    expect(out.retired?.[1]?.refused).toEqual({ detail: "--enroll /x: unknown agent kind" });
+    // and a model read back from the file holds the retired root retired
+    expect(w.make().roots()[0]?.retiredAt).toBe("2026-11-20T00:00:00Z");
+    expect(
+      w
+        .make()
+        .bulks()
+        .find((bulk) => bulk.id === "profile:old")?.retired,
+    ).toBe(true);
+  });
+
+  it("M: unknown fields at every level are read, and none is carried into format 2", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    w.write({
+      format: 1,
+      enabled_kinds: [CC],
+      runtimes: [{ kind: CC, data_root: work, someday: true }],
+      retired: [],
+      exclude_cwds: ["/x"],
+      future_key: { a: 1 },
+      updated_at: AT,
+    });
+    const out = w.make().publish().record;
+    expect(namesOf(out)).toEqual(["profile-work", "out-claude-code"]);
+    const text = w.text();
+    for (const key of ["future_key", "someday", "exclude_cwds", "enabled_kinds", "runtimes"])
+      expect(text).not.toContain(key);
+  });
+
+  it("M: one spelling per root through the migration — a runtime's spelling wins over a retired row's respelling, and a root that nests is kept among the retired rows, never read", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const own = ownRoots.get(CC) ?? "";
+    w.write({
+      format: 1,
+      enabled_kinds: [],
+      runtimes: [
+        { kind: CC, data_root: `${work}/` },
+        { kind: CX, data_root: `${own}/inner` },
+      ],
+      retired: [{ kind: CC, data_root: work, retired_at: "2026-11-20T00:00:00Z" }],
+      updated_at: AT,
+    });
+    const record = w.make();
+    expect(record.roots().map((root) => root.root)).toEqual([`${work}/`]);
+    // the stale row beside the root that is read is gone (read back it would mark that root retired); the root that
+    // nests with an agent's own root (of another kind: S1 rule 8 refuses it once that own root is read) is kept as a row
+    expect(record.retired().map((row) => row.data_root)).toEqual([`${own}/inner`]);
+    expect(w.logged.map((row) => row.event)).toContain("fieldd.index.enrollment_root_not_migrated");
+    // it renders: no roots-nest, no source-root-own
+    const out = record.publish().record;
+    expect(storeOf(out, "profile-work").sources.map((held) => held.root)).toEqual([`${work}/`]);
+  });
+});
+
+// ── F: the file ──
+
+describe("F: the file — round trip, held, set aside, refused, rolled back", () => {
+  it("F: format 2 round-trips byte for byte, 0600 in a 0700 folder; a publish that changes nothing writes nothing", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1"), mark(CODEX, "c1", { spark: "sp-vela00000000", cwd: w.homes[0] })];
+    const record = w.make();
+    record.bringIn([CX], AT);
+    const first = record.publish();
+    expect(first.changed).toBe(true);
+    expect(statSync(w.path).mode & 0o777).toBe(0o600);
+    expect(statSync(dirname(w.path)).mode & 0o777).toBe(0o700);
+    const bytes = w.text();
+    expect(bytes).toBe(`${JSON.stringify(first.record, null, 2)}\n`);
+    expect(record.publish().changed).toBe(false);
+    const reread = w.make();
+    expect(reread.record()).toEqual(first.record);
+    expect(reread.publish().changed).toBe(false);
+    expect(w.text()).toBe(bytes);
+    // nothing of a temp file is left beside it
+    expect(readdirSync(dirname(w.path))).toEqual(["enrollment.json"]);
+  });
+
+  it("F: a format above 2 is held — never written over, nothing published, nothing named", () => {
+    const w = world();
+    const held = w.write({ format: 3, stores: [{ name: "x", sources: [] }] });
+    const record = w.make();
+    expect(record.held()).toEqual({ format: 3 });
+    expect(() => record.publish()).toThrow(RecordHeld);
+    record.bringIn([CC], AT);
+    expect(() => record.publish()).toThrow(RecordHeld);
+    expect(w.text()).toBe(held);
+    expect(record.bulks()).toEqual([]);
+    expect(record.unfinished()).toEqual([]);
+    expect(w.logged.map((row) => row.event)).toContain("fieldd.index.enrollment_held");
+  });
+
+  it("F: an unreadable record is set aside with its bytes, and the model starts empty — bad JSON, a format-2 record the contract refuses, and no format", () => {
+    for (const bad of ["{not json", '{"format":2,"stores":"x"}', '{"stores":[]}']) {
+      const w = world();
+      mkdirSync(dirname(w.path), { recursive: true });
+      writeFileSync(w.path, bad);
+      const record = w.make();
+      expect(existsSync(w.path)).toBe(false);
+      const aside = readdirSync(dirname(w.path)).filter((name) => name.includes(".unreadable-"));
+      expect(aside).toHaveLength(1);
+      expect(readFileSync(join(dirname(w.path), aside[0] ?? ""), "utf8")).toBe(bad);
+      expect(record.roots()).toEqual([]);
+      expect([...record.broughtIn()]).toEqual([]);
+      expect(w.logged.map((row) => row.event)).toContain("fieldd.index.enrollment_unreadable");
+      // a set-aside record owes nothing: it is not a move from format 1
+      expect(record.publish().moved).toBeNull();
+    }
+  });
+
+  it("F: publish never writes what the validator refuses — the file and the model's names stay as they were", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    const before = w.text();
+    // a session id the grammar refuses, and then no sparks' homes folder
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a/b")];
+    expect(() => record.publish()).toThrow(SetsRefusal);
+    expect(w.text()).toBe(before);
+    w.live = [mark(CLAUDE, "a1")];
+    w.homes = [];
+    expect(() => record.publish()).toThrow(SetsRefusal);
+    expect(w.text()).toBe(before);
+  });
+
+  it("F: a refusal rolls the file back to the last bytes rosetta took, and the next render carries from them", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    record.accept();
+    const accepted = w.text();
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a2")];
+    record.publish();
+    expect(w.text()).not.toBe(accepted);
+    expect(record.rollback()).toBe(true);
+    expect(w.text()).toBe(accepted);
+    expect(record.record()).toEqual(JSON.parse(accepted));
+    // a second rollback has nothing to do
+    expect(record.rollback()).toBe(false);
+    // a model read from disk takes its bytes as accepted
+    const reread = w.make();
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a3")];
+    reread.publish();
+    expect(reread.rollback()).toBe(true);
+    expect(w.text()).toBe(accepted);
+  });
+});
+
+// ── B: the bulks' port ──
+
+describe("B: the bulks' port, the record's half (S15.7)", () => {
+  it("B: IndexRecord is the port less apply(), which the index service owns: the compiler holds it", () => {
+    type Holds = IndexRecord extends Omit<BulkRecordPort, "apply"> ? true : never;
+    const held: Holds = true;
+    expect(held).toBe(true);
+  });
+
+  it("B: bringIn adds and never withdraws, and answers whether anything changed", () => {
+    const w = world();
+    const record = w.make();
+    expect(record.bringIn([CC], AT)).toBe(true);
+    expect(record.bringIn([CC], "2026-11-28T00:00:00Z")).toBe(false);
+    expect(record.bringIn([], AT)).toBe(false);
+    expect(record.bringIn([CX, CC], "2026-11-28T00:00:00Z")).toBe(true);
+    expect([...record.broughtIn()]).toEqual([
+      [CC, AT],
+      [CX, "2026-11-28T00:00:00Z"],
+    ]);
+    expect(() => record.bringIn(["Not A Kind"], AT)).toThrow();
+  });
+
+  it("B: bulks() names each store of the record by its bulk key — the sparks', a profile's with its label, here and out with their kind and when", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    w.live = [
+      mark(CLAUDE, "a1"),
+      mark(CODEX, "s1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+    ];
+    const record = w.make();
+    expect(record.bulks()).toEqual([]);
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work", label: "Work" });
+    record.bringIn([CX], AT);
+    record.publish();
+    expect(record.bulks()).toEqual([
+      { id: "sparks", store: "sparks" },
+      { id: "profile:work", store: "profile-work", profileSet: "work", label: "Work" },
+      { id: `ran:${CC}`, store: "here-claude-code", kind: CC },
+      { id: `out:${CX}`, store: "out-codex", kind: CX, broughtInAt: AT },
+    ]);
+  });
+
+  it("B: clear(ran) — the store goes to delete, the next generation takes its place, cleared_at is set", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    expect(record.clear(`ran:${CC}`, AT)).toEqual({
+      deleting: "here-claude-code",
+      next: "here-claude-code-g2",
+    });
+    // the clear's tombs, as the clear writes them before (S15.7 step 4)
+    w.live = [];
+    w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["here-claude-code-g2"]);
+    expect(storeOf(out, "here-claude-code-g2").sources).toEqual([]);
+    expect(out.delete).toEqual(["here-claude-code"]);
+    expect(out.generations).toEqual({ "here-claude-code": 2 });
+    expect(out.cleared_at).toBe(AT);
+    expect(record.unfinished()).toEqual([]);
+  });
+
+  it("B: clear(out) — the kind leaves brought_in, its store goes to delete, nothing takes its place; a second bring-in names a new store", () => {
+    const w = world();
+    const record = w.make();
+    record.bringIn([CX], AT);
+    record.publish();
+    expect(record.clear(`out:${CX}`, AT)).toEqual({ deleting: "out-codex", next: null });
+    expect([...record.broughtIn()]).toEqual([]);
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual([]);
+    expect(out.delete).toEqual(["out-codex"]);
+    record.bringIn([CX], "2026-11-28T00:00:00Z");
+    expect(namesOf(record.publish().record)).toEqual(["out-codex-g2"]);
+  });
+
+  it("B: clear(sparks) and clear of a kept profile — each lives on in its next generation", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    w.live = [mark(CLAUDE, "s1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` })];
+    const record = w.make();
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
+    record.publish();
+    expect(record.clear("sparks", AT)).toEqual({ deleting: "sparks", next: "sparks-g2" });
+    expect(record.clear("profile:work", AT)).toEqual({
+      deleting: "profile-work",
+      next: "profile-work-g2",
+    });
+    w.live = [];
+    w.tombs = [tomb(CLAUDE, "s1", "sparks", "sparks")];
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["sparks-g2", "profile-work-g2"]);
+    expect(out.delete).toEqual(["profile-work", "sparks"]);
+  });
+
+  it("B: clear of a bulk the record holds no store of throws, and changes nothing", () => {
+    const w = world();
+    const record = w.make();
+    expect(() => record.clear(`ran:${CC}`, AT)).toThrow(BulkUnknown);
+    record.publish();
+    const before = w.text();
+    expect(() => record.clear("profile:nobody", AT)).toThrow(BulkUnknown);
+    expect(record.publish().changed).toBe(false);
+    expect(w.text()).toBe(before);
+  });
+
+  it("B: members(bulk) — every live mark the one rule places there: a crew run in a spark's folder is the sparks', never This Mac's", () => {
+    const w = world();
+    w.live = [
+      mark(CLAUDE, "a1"),
+      mark(CLAUDE, "crew", { cwd: `${w.homes[0]}/vela/notes` }),
+      mark(CODEX, "w1", { set: "work" }),
+      mark(CLAUDE, "plain", { set: undefined }),
+    ];
+    const record = w.make();
+    expect(record.members(`ran:${CC}`)).toEqual([{ agent: CLAUDE, session: "a1", set: "native" }]);
+    expect(record.members("sparks")).toEqual([{ agent: CLAUDE, session: "crew", set: "native" }]);
+    expect(record.members("profile:work")).toEqual([{ agent: CODEX, session: "w1", set: "work" }]);
+    expect(record.members(`out:${CC}`)).toEqual([]);
+    // with no homes folder it refuses, as the rule does
+    w.homes = [];
+    expect(() => record.members("sparks")).toThrow(SetsRefusal);
+  });
+
+  it("B: wouldPublish — the record a clear would publish, with its rows as tombs of the bulk's store, tried on a copy: undefined when it stands, the refusal when not, and nothing changes", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.bringIn([CC], AT);
+    record.publish();
+    const before = w.text();
+    expect(
+      record.wouldPublish(`ran:${CC}`, [{ agent: CLAUDE, session: "a1", set: "native" }], AT),
+    ).toBeUndefined();
+    // a row the record cannot carry (an id the grammar refuses, written into the outside store's exclude): refused,
+    // under the render's own rule, and nothing moved
+    const refused = record.wouldPublish(`ran:${CC}`, [{ agent: CLAUDE, session: "a/b" }], AT);
+    expect(refused?.rule).toBe("filter-session-id");
+    expect(refused?.message).toContain("out-claude-code");
+    expect(refused?.message).not.toContain("a/b");
+    expect(record.wouldPublish("profile:nobody", [], AT)?.rule).toBe("bulk-unknown");
+    expect(w.text()).toBe(before);
+    expect(record.publish().changed).toBe(false);
+    expect(record.bulks().map((bulk) => bulk.store)).toEqual([
+      "here-claude-code",
+      "out-claude-code",
+    ]);
+    // the clear it tried, done for real with those tombs, publishes what the try rendered
+    const tried = record.preview({
+      clear: `ran:${CC}`,
+      tombs: [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")],
+      at: AT,
+    });
+    record.clear(`ran:${CC}`, AT);
+    w.live = [];
+    w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
+    expect(record.publish().record.stores).toEqual(tried.stores);
+  });
+
+  it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    const before = w.text();
+    const seen = record.preview({
+      clear: `ran:${CC}`,
+      tombs: [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")],
+      at: AT,
+    });
+    expect(namesOf(seen)).toEqual(["here-claude-code-g2"]);
+    expect(seen.delete).toEqual(["here-claude-code"]);
+    expect(w.text()).toBe(before);
+    expect(record.publish().changed).toBe(false);
+    expect(record.bulks()).toEqual([{ id: `ran:${CC}`, store: "here-claude-code", kind: CC }]);
+    // a preview the validator refuses throws, and nothing moved
+    w.homes = [];
+    expect(() => record.preview()).toThrow(SetsRefusal);
+  });
+});
+
+// ── the invariants the model carries ──
+
+describe("I3, I9: a deleted name stays in delete for good, and the model takes the record's names", () => {
+  it("I3: a deleted name stays in delete through every later clear, publish and reload, and is never named again", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    record.clear(`ran:${CC}`, AT);
+    w.live = [mark(CLAUDE, "a2")];
+    w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
+    record.publish();
+    record.clear(`ran:${CC}`, AT);
+    w.live = [mark(CLAUDE, "a3")];
+    w.tombs = [...w.tombs, tomb(CLAUDE, "a2", `ran:${CC}`, "here-claude-code-g2")];
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["here-claude-code-g3"]);
+    expect(out.delete).toEqual(["here-claude-code", "here-claude-code-g2"]);
+    // the tombs lifted (each session ran here again) and the model read back: the names stand in delete
+    w.tombs = [];
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a2"), mark(CLAUDE, "a3")];
+    const reread = w.make().publish().record;
+    expect(reread.delete).toEqual(["here-claude-code", "here-claude-code-g2"]);
+    expect(namesOf(reread)).toEqual(["here-claude-code-g3"]);
+  });
+
+  it("I3: after a lost record, the render steps past a name a standing tomb holds, and the model's next clear names the store the record holds", () => {
+    const w = world();
+    // the record is gone; a tomb of a clear of here-claude-code stands
+    w.tombs = [tomb(CLAUDE, "a0", `ran:${CC}`, "here-claude-code")];
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["here-claude-code-g2"]);
+    expect(out.generations).toEqual({ "here-claude-code": 2 });
+    // the model took the record's generation: the clear deletes the live g2, never the name already deleted
+    expect(record.clear(`ran:${CC}`, AT)).toEqual({
+      deleting: "here-claude-code-g2",
+      next: "here-claude-code-g3",
+    });
+  });
+
+  it("I3's reach: a lost record seeded from rosetta's list of stores keeps the live generation and deletes every one below it", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    expect(
+      record.seedFromStores(["here-claude-code-g3", "here-claude-code-g2", "_legacy", "nope"]),
+    ).toBe(true);
+    expect(record.seedFromStores(["here-claude-code-g3"])).toBe(false);
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["here-claude-code-g3"]);
+    expect(out.delete).toEqual(["here-claude-code", "here-claude-code-g2"]);
+    expect(storeName("here", CC, 3)).toBe("here-claude-code-g3");
+  });
+
+  it("I9: a root the daemon refused leaves its store, the store stays with no source, and the row keeps the daemon's line", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const record = w.make();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
+    record.publish();
+    expect(
+      record.retireRoot({ kind: CX, dataRoot: work }, { detail: "--enroll /x: refused" }),
+    ).toBe(true);
+    const out = record.publish().record;
+    expect(storeOf(out, "profile-work").sources).toEqual([]);
+    expect(out.retired).toEqual([
+      {
+        kind: CX,
+        data_root: work,
+        retired_at: T0.toISOString(),
+        refused: { detail: "--enroll /x: refused" },
+      },
+    ]);
+    // enrolled again, it is read again and the row goes
+    expect(record.enrollRoot({ kind: CX, dataRoot: work, set: "work" })).toBe(true);
+    const back = record.publish().record;
+    expect(storeOf(back, "profile-work").sources.map((held) => held.root)).toEqual([work]);
+    expect(back.retired).toEqual([]);
+  });
+});
+
+describe("I7: an ended profile — kept, its roots retired and read; cleared, its store deleted and the sparks' sources carried", () => {
+  it("I7: endProfile(keep) keeps every root a retired source, deletes nothing, and the bulk reads retired", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const record = w.make();
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work", label: "Work" });
+    const before = record.publish().record;
+    expect(record.endProfile("work", "keep", AT)).toEqual({ deleting: null });
+    const out = record.publish().record;
+    expect(storeOf(out, "profile-work")).toEqual(storeOf(before, "profile-work"));
+    expect(out.retired?.map((row) => [row.data_root, row.retired_at])).toEqual([[work, AT]]);
+    expect(record.bulks()[0]).toMatchObject({ id: "profile:work", retired: true });
+    // a second keep changes nothing more
+    record.endProfile("work", "keep", "2026-11-28T00:00:00Z");
+    expect(record.retired()[0]?.retired_at).toBe(AT);
+  });
+
+  it("I7: endProfile(clear) deletes the profile's store for good, keeps its roots as retired rows, and the sparks' sources over them stay", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    w.live = [
+      mark(CLAUDE, "w-spark", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+    ];
+    const record = w.make();
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
+    const before = record.publish().record;
+    const sparksBefore = storeOf(before, "sparks");
+    expect(record.endProfile("work", "clear", AT)).toEqual({ deleting: "profile-work" });
+    expect(record.roots()).toEqual([]);
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["sparks"]);
+    expect(out.delete).toEqual(["profile-work"]);
+    expect(out.cleared_at).toBe(AT);
+    expect(storeOf(out, "sparks")).toEqual(sparksBefore);
+    expect(out.retired?.map((row) => row.data_root)).toEqual([work]);
+    // the cleared root is not read again after a restart: the model reads its roots from the profile stores alone
+    expect(w.make().roots()).toEqual([]);
+    // a profile that never published deletes nothing
+    expect(w.make().endProfile("never", "clear", AT)).toEqual({ deleting: null });
+  });
+});
+
+describe("I8: a clear that began is found, from the record as it was read", () => {
+  it("I8: a tomb of the bulk naming a store the loaded record still lists is unfinished, before any publish of the boot", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    w.make().publish();
+    // the clear wrote its tombs and died before its record changed
+    w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
+    const booted = w.make();
+    expect(booted.unfinished()).toEqual([{ bulk: `ran:${CC}`, store: "here-claude-code" }]);
+    // finished: the clear, then the publish (the tomb outranks the mark it was written over, S14.1)
+    booted.clear(`ran:${CC}`, AT);
+    w.live = [];
+    booted.publish();
+    expect(booted.unfinished()).toEqual([]);
+  });
+});
+
+describe("R: one spelling per sign-in root", () => {
+  it("R: a root enrolled again respelled keeps its first spelling and takes the new label and set; the render never holds two spellings", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    w.live = [
+      mark(CLAUDE, "w-spark", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+    ];
+    const record = w.make();
+    expect(record.enrollRoot({ kind: CC, dataRoot: `${work}/`, set: "work" })).toBe(true);
+    record.publish();
+    expect(record.enrollRoot({ kind: CC, dataRoot: work, set: "work" })).toBe(false);
+    expect(
+      record.enrollRoot({ kind: CC, dataRoot: `${work}//.`, set: "work", label: "Work" }),
+    ).toBe(true);
+    expect(record.roots()).toEqual([{ kind: CC, root: `${work}/`, set: "work", label: "Work" }]);
+    // the render accepts it: the sparks' store holds one spelling
+    const out = record.publish().record;
+    expect(storeOf(out, "sparks").sources.filter((held) => held.root !== undefined)).toHaveLength(
+      1,
+    );
+    // and a model read back keeps that spelling
+    expect(w.make().roots()[0]?.root).toBe(`${work}/`);
+  });
+
+  it("R: a root that nests with another, with its kind's own root, or that names This Mac's set is refused, and nothing changes", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const record = w.make();
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
+    const own = ownRoots.get(CC) ?? "";
+    expect(() => record.enrollRoot({ kind: CC, dataRoot: `${work}/inner`, set: "side" })).toThrow();
+    expect(() => record.enrollRoot({ kind: CX, dataRoot: work, set: "side" })).toThrow();
+    expect(() => record.enrollRoot({ kind: CC, dataRoot: `${own}/x`, set: "side" })).toThrow();
+    expect(() => record.enrollRoot({ kind: CC, dataRoot: "relative/x", set: "side" })).toThrow();
+    expect(() =>
+      record.enrollRoot({ kind: CC, dataRoot: w.data("agents", "x"), set: "native" }),
+    ).toThrow();
+    expect(record.roots()).toHaveLength(1);
+  });
+
+  it("R: a retired root keeps its source; enrolling it again ends its retirement", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const record = w.make();
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
+    expect(record.retireRoot({ kind: CC, dataRoot: `${work}/` })).toBe(true);
+    expect(record.retireRoot({ kind: CC, dataRoot: work })).toBe(false);
+    const out = record.publish().record;
+    expect(storeOf(out, "profile-work").sources.map((held) => held.root)).toEqual([work]);
+    expect(out.retired?.map((row) => row.data_root)).toEqual([work]);
+    expect(record.enrollRoot({ kind: CC, dataRoot: work, set: "work" })).toBe(true);
+    expect(record.publish().record.retired).toEqual([]);
+  });
+
+  it("R: a kind the daemon refused is not written, its stores stay, and it is read again once the daemon knows it", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    w.live = [mark(CODEX, "c1")];
+    const record = w.make();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
+    record.bringIn([CX], AT);
+    const before = record.publish().record;
+    w.refused.add(CX);
+    const refused = record.publish().record;
+    expect(namesOf(refused)).toEqual(namesOf(before));
+    for (const store of refused.stores) expect(store.sources).toEqual([]);
+    // the model still holds the root
+    expect(record.roots().map((root) => root.root)).toEqual([work]);
+    w.refused.clear();
+    expect(record.publish().record).toEqual(before);
+  });
+});

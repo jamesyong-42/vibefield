@@ -135,6 +135,11 @@ function under(path: string, folder: string): boolean {
 /** One folder is the other, or lies inside it. */
 const nests = (a: string, b: string): boolean => under(a, b) || under(b, a);
 
+/** The record's model (vfs-3a, 2026-11-27) holds one spelling per sign-in root and refuses a root that nests with
+ * another by the same rule the validator holds: a folder's lexical form, and whether two folders nest. */
+export const folderKey = (path: string): string => lexical(path);
+export const rootsNest = (a: string, b: string): boolean => nests(a, b);
+
 /** An absolute folder by the contracts' own grammar (POSIX, a drive or UNC; never a `~` form). */
 const isAbsolute = (path: string): boolean => IndexProjectPath.safeParse(path).success;
 
@@ -208,6 +213,11 @@ function generationIn(name: string, prefix: NamePrefix, key: string | null): num
     ? generation
     : 0;
 }
+
+/** `generationIn` for the record's model, which seeds a lost record from rosetta's own list of stores (vfs-3a,
+ * 2026-11-27; I3's reach). */
+export const generationOfName = (name: string, prefix: NamePrefix, key: string | null): number =>
+  generationIn(name, prefix, key);
 
 /** The name prefix and key of a bulk's own store, or undefined for an id that is not a bulk and for an outside bulk:
  * an outside clear writes no tomb (S15.7 step 4), so a tomb of one vouches for no name. */

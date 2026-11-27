@@ -1,0 +1,898 @@
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeSync,
+} from "node:fs";
+import { dirname } from "node:path";
+import {
+  AbsoluteDataRoot,
+  AgentKind,
+  AgentProfileSetId,
+  bulkIdOf,
+  bulkIdParts,
+  INDEX_ENROLLMENT_FORMAT_2,
+  type IndexEnrollmentRecord,
+  IndexEnrollmentRecord as IndexEnrollmentRecordSchema,
+  IndexEnrollmentRecordV2,
+  type IndexRetiredRuntime,
+  LAYOUT,
+  NATIVE_PROFILE_SET_ID,
+  type SessionTombFacts,
+} from "@vibefield/contracts";
+import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
+import type { BulkDef, BulkId, BulkRecordPort, MarksPort } from "./history-ports";
+import {
+  folderKey,
+  generationOfName,
+  type ProfileRoot,
+  placeOf,
+  renderStores,
+  rootsNest,
+  type SetsInput,
+  SetsRefusal,
+  storeName,
+  unfinishedClears,
+} from "./index-sets";
+
+// HR-V2 (vfs-3a, 2026-11-27; S15.3 to S15.5, S15.7): THE RECORD. What this user brought in, which Agent Profile sign-in
+// roots History reads, what was cleared, and the names rosetta was told: the MODEL of the enrollment record
+// (`users/<fuid>/index/enrollment.json`, LAYOUT.INDEX_ENROLLMENT_FILE), and its publish. The model is the truth; the
+// file is what `renderStores` makes of it with the marks (index-sets.ts), byte for byte rosettad's `--enroll` input.
+//
+// Loading: format 2 is parsed into the model. Format 1 (`enabled_kinds`, `runtimes`, `retired`) is migrated in memory
+// and written as format 2 at the first publish: each kind brought in at the record's `updated_at`, each managed root
+// a sign-in root of its Agent Profile (the set from the profile's own record, else from its folder
+// `agents/profiles/<set>/…`, else `r<8 hex of the root>`), a root the person retired kept as a retired root (its
+// history stays readable, S16.4) and a root the daemon refused kept only among the record's `retired` rows. A format
+// above 2 is HELD: never written over, and nothing is published (a newer build wrote it). An unreadable file is set
+// aside, as format 1 did, and the model starts empty.
+//
+// Two lines here can lose a person's history, and both are kept:
+//   - a lost `brought_in` or sign-in root would leave what it held in rosetta's remnant of today's index (S4.3): the
+//     migration carries every one, and a root it cannot write (one that nests with a kind's own root or with another
+//     sign-in root) is kept in `retired` and logged, never dropped silently;
+//   - a name a clear deleted is never named again, and stays in `delete` for good (S15.4): the model takes the
+//     record's `delete` and `generations` after every render, and nothing here removes a name from either.
+// ONE spelling per sign-in root, the first published (also through the migration): a root respelled (`…/claude-1/`
+// then `…/claude-1`) would sit beside its first spelling in the sparks' store, which I7 never drops, and every render
+// would be refused `roots-nest` for good (the sets' harm review, finding 4).
+//
+// Not wired here: nothing in fieldd constructs this before vfs-3b, so nothing writes format 2 yet.
+
+/** Where the model's facts come from beside its own: the catalog's kinds and own roots, the sparks' homes, and the
+ * kinds the running daemon refused (S15.3 as amended). Read at every render. */
+export interface IndexRecordEnv {
+  readonly ownRoots: ReadonlyMap<string, string>;
+  readonly kindOf: (agent: string) => string | undefined;
+  readonly homes: readonly string[];
+  readonly refusedKinds?: ReadonlySet<string> | undefined;
+}
+
+export interface IndexRecordOptions {
+  /** the record's absolute path (LAYOUT.INDEX_ENROLLMENT_FILE under the user root) */
+  readonly path: string;
+  readonly env: () => IndexRecordEnv;
+  /** the marks record (S14): its live marks and standing tombs */
+  readonly marks: Pick<MarksPort, "live" | "tombs">;
+  /** the migration's first source of a root's set: the Agent Profile's own record, by its profile id */
+  readonly setOfProfile?: ((profileId: string) => string | undefined) | undefined;
+  readonly now?: (() => Date) | undefined;
+  readonly logger?: Logger | undefined;
+}
+
+/** One sign-in root as the model holds it: spelled as first published, filed under its set. A retired root keeps
+ * its source (S16.4); `retiredAt` says when it was retired. */
+export interface RecordRoot {
+  readonly kind: string;
+  readonly root: string;
+  readonly set: string;
+  readonly label?: string | undefined;
+  readonly profileId?: string | undefined;
+  readonly retiredAt?: string | undefined;
+}
+
+/** A root to read, from an Agent Profile's sign-in (the profile service's enrollment spec, with its set). */
+export interface EnrollRootSpec {
+  readonly kind: string;
+  readonly dataRoot: string;
+  readonly set: string;
+  readonly label?: string | undefined;
+  readonly profileId?: string | undefined;
+}
+
+/** What a publish did. `moved` is set on the one publish that first wrote format 2 over a format-1 file: the
+ * migration owes the setup moment `history-kept` (HR-D31) only when that record had brought nothing in. */
+export interface PublishResult {
+  readonly changed: boolean;
+  readonly record: IndexEnrollmentRecordV2;
+  readonly moved: { readonly historyKeptOwed: boolean } | null;
+}
+
+/** The record is held: a newer build wrote a format this one does not know. Nothing is written over it. */
+export class RecordHeld extends Error {
+  readonly format: unknown;
+  constructor(format: unknown) {
+    super(
+      `the enrollment record is format ${String(format)}, newer than this build: held, never written over`,
+    );
+    this.name = "RecordHeld";
+    this.format = format;
+  }
+}
+
+/** A bulk the record holds no store for: nothing to clear. */
+export class BulkUnknown extends Error {
+  readonly bulk: string;
+  constructor(bulk: string) {
+    super(`the record holds no store for bulk ${bulk}`);
+    this.name = "BulkUnknown";
+    this.bulk = bulk;
+  }
+}
+
+/** The model: plain data, so a preview can work on a copy. */
+interface Model {
+  broughtIn: Map<string, string>;
+  roots: RecordRoot[];
+  retired: IndexRetiredRuntime[];
+  generations: Record<string, number>;
+  deleted: string[];
+  clearedAt: string | undefined;
+  updatedAt: string;
+}
+
+type Loaded =
+  | { readonly from: "none" }
+  | { readonly from: "format-2"; readonly record: IndexEnrollmentRecordV2; readonly bytes: string }
+  | { readonly from: "format-1"; readonly historyKeptOwed: boolean }
+  | { readonly from: "held"; readonly format: unknown }
+  | { readonly from: "set-aside" };
+
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const textOf = (record: IndexEnrollmentRecordV2): string => `${JSON.stringify(record, null, 2)}\n`;
+const sameRoot = (a: { kind: string; root: string }, b: { kind: string; root: string }): boolean =>
+  a.kind === b.kind && folderKey(a.root) === folderKey(b.root);
+const rowRoot = (row: IndexRetiredRuntime): { kind: string; root: string } => ({
+  kind: row.kind,
+  root: row.data_root,
+});
+
+/** A managed root's set from its folder: `…/agents/profiles/<set>/…` (LAYOUT.AGENT_PROFILE_SETS_DIR), the last such
+ * run of segments, when what follows reads as a set. */
+function setFromPath(root: string): string | undefined {
+  const parts = folderKey(root).split("/");
+  const dir = LAYOUT.AGENT_PROFILE_SETS_DIR;
+  for (let at = parts.length - dir.length - 1; at >= 0; at -= 1) {
+    if (!dir.every((segment, i) => parts[at + i] === segment)) continue;
+    const set = parts[at + dir.length];
+    if (
+      set !== undefined &&
+      AgentProfileSetId.safeParse(set).success &&
+      set !== NATIVE_PROFILE_SET_ID
+    )
+      return set;
+  }
+  return undefined;
+}
+
+/** A root equal to, inside or around an agent's own root, of any kind. */
+const nestsAnOwnRoot = (root: string, ownRoots: ReadonlyMap<string, string>): boolean =>
+  [...ownRoots.values()].some((own) => rootsNest(root, own));
+
+/** The set of a root nothing names: `r<8 hex of the sha256 of the root as spelled>`, one store per such root. */
+const fallbackSet = (root: string): string =>
+  `r${createHash("sha256").update(root, "utf8").digest("hex").slice(0, 8)}`;
+
+/** The record's model, its load and migration, and its publish (S15.5). Every method but `publish`, `accept` and
+ * `rollback` works in memory; the port's `apply()` (publish, then rosetta's reload, S15.6) is the index service's,
+ * which owns the daemon. */
+export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
+  readonly #opts: IndexRecordOptions;
+  readonly #logger: Logger;
+  readonly #now: () => Date;
+  #model: Model;
+  /** the record last written or loaded, which a render carries its lists from (S15.3 I5, I7, I9) */
+  #written: IndexEnrollmentRecordV2 | null = null;
+  #writtenBytes: string | null = null;
+  /** the bytes rosetta last took: what a 400 rolls the file back to (S15.6) */
+  #accepted: string | null = null;
+  #held: { readonly format: unknown } | null = null;
+  /** a format-1 file was read, and no publish has written format 2 over it yet */
+  #moving: { readonly historyKeptOwed: boolean } | null = null;
+
+  constructor(opts: IndexRecordOptions) {
+    this.#opts = opts;
+    this.#logger = opts.logger ?? createNoopLogger();
+    this.#now = opts.now ?? (() => new Date());
+    this.#model = this.#empty();
+    const loaded = this.#load();
+    if (loaded.from === "format-2") {
+      this.#model = this.#fromRecord(loaded.record);
+      this.#written = loaded.record;
+      this.#writtenBytes = loaded.bytes;
+      this.#accepted = loaded.bytes;
+    } else if (loaded.from === "held") {
+      this.#held = { format: loaded.format };
+    }
+  }
+
+  path(): string {
+    return this.#opts.path;
+  }
+
+  /** Set when a newer build's record is on disk: nothing is published over it, and the daemon is not started. */
+  held(): { readonly format: unknown } | null {
+    return this.#held;
+  }
+
+  /** The record last written or read, a deep copy; null before the first publish of a fresh or migrated record. */
+  record(): IndexEnrollmentRecordV2 | null {
+    return this.#written === null ? null : structuredClone(this.#written);
+  }
+
+  /** Every sign-in root the model reads, retired ones too, in the order they came. */
+  roots(): readonly RecordRoot[] {
+    return this.#model.roots.map((root) => ({ ...root }));
+  }
+
+  /** kind → when it was brought in (ISO). */
+  broughtIn(): ReadonlyMap<string, string> {
+    return new Map(this.#model.broughtIn);
+  }
+
+  /** The record's `retired` rows: roots retired or ended, and roots the daemon refused. */
+  retired(): readonly IndexRetiredRuntime[] {
+    return structuredClone(this.#model.retired);
+  }
+
+  // ── BulkRecordPort, the record's half ──
+
+  /** One row per store of the record last written or read whose bulk this build knows, read by its `bulk` key. */
+  bulks(): readonly BulkDef[] {
+    const record = this.#written;
+    if (record === null) return [];
+    const defs: BulkDef[] = [];
+    for (const store of record.stores) {
+      const bulk = store.bulk;
+      if (bulk === undefined) continue;
+      if (bulk.of === "sparks") defs.push({ id: bulkIdOf({ of: "sparks" }), store: store.name });
+      else if (bulk.of === "profile" && bulk.set !== undefined) {
+        const roots = this.#model.roots.filter((root) => root.set === bulk.set);
+        const label = roots.find((root) => root.label !== undefined)?.label;
+        defs.push({
+          id: bulkIdOf({ of: "profile", set: bulk.set }),
+          store: store.name,
+          profileSet: bulk.set,
+          ...(label !== undefined ? { label } : {}),
+          ...(roots.length > 0 && roots.every((root) => root.retiredAt !== undefined)
+            ? { retired: true }
+            : {}),
+        });
+      } else if ((bulk.of === "ran-here" || bulk.of === "outside") && bulk.kind !== undefined) {
+        const at = this.#model.broughtIn.get(bulk.kind);
+        defs.push({
+          id: bulkIdOf({ of: bulk.of, kind: bulk.kind }),
+          store: store.name,
+          kind: bulk.kind,
+          ...(bulk.of === "outside" && at !== undefined ? { broughtInAt: at } : {}),
+        });
+      }
+    }
+    return defs;
+  }
+
+  /** Brings kinds in (HR-D8): additive, a kind already in stays as it was. Answers whether the model changed. */
+  bringIn(kinds: readonly string[], at: string): boolean {
+    let changed = false;
+    for (const kind of kinds) {
+      const parsed = AgentKind.parse(kind);
+      if (this.#model.broughtIn.has(parsed)) continue;
+      this.#model.broughtIn.set(parsed, at);
+      changed = true;
+    }
+    if (changed) this.#touch();
+    return changed;
+  }
+
+  /** S15.4: the bulk's store (read from the record by its `bulk` key) moves to `delete` for good, its generation
+   * steps, and the next generation's store takes its place when the bulk lives on; an outside bulk's kind leaves
+   * `brought_in`. The tombs are the clear's to write BEFORE this (S15.7 step 4). Throws `BulkUnknown` when the record
+   * holds no store of that bulk. */
+  clear(bulk: BulkId, at: string): { deleting: string; next: string | null } {
+    const outcome = clearIn(this.#model, this.#written, bulk, at);
+    this.#touch();
+    return outcome;
+  }
+
+  /** A profile's end (S16.5). `keep`: its roots stay sources, marked retired, and its store stays. `clear`: its store
+   * moves to `delete` for good and its roots leave the model, kept as `retired` rows to name it by; the sparks' sources
+   * over its roots stay (I7, carried by the renderer). */
+  endProfile(set: string, mode: "clear" | "keep", at: string): { deleting: string | null } {
+    const outcome = endProfileIn(this.#model, this.#written, set, mode, at);
+    this.#touch();
+    return outcome;
+  }
+
+  /** Every live mark the renderer places in that bulk (S15.2), through the one rule. */
+  members(bulk: BulkId): readonly { agent: string; session: string; set?: string }[] {
+    const env = this.#opts.env();
+    return this.#opts.marks
+      .live()
+      .filter((mark) => placeOf(mark, env.homes, env.kindOf) === bulk)
+      .map((mark) => ({
+        agent: mark.agent,
+        session: mark.session,
+        ...(mark.set !== undefined ? { set: mark.set } : {}),
+      }));
+  }
+
+  /** I8: the stores of the record last written or read that a tomb of their own bulk names. Works from the loaded
+   * record before any publish, so a clear a dead fieldd left is found first at the next boot. */
+  unfinished(): readonly { bulk: BulkId; store: string }[] {
+    if (this.#written === null) return [];
+    return unfinishedClears(this.#written, this.#opts.marks.tombs());
+  }
+
+  // ── the roots ──
+
+  /** A sign-in root to read (an Agent Profile's). Answers whether the model changed. A root the model holds already,
+   * however it is spelled now, keeps its FIRST spelling and takes the new set, label and profile id; enrolling it
+   * again ends its retirement. Throws, changing nothing, for a root the daemon would refuse: one that nests with a
+   * kind's own root or with another sign-in root. */
+  enrollRoot(spec: EnrollRootSpec): boolean {
+    const kind = AgentKind.parse(spec.kind);
+    const root = AbsoluteDataRoot.parse(spec.dataRoot);
+    const set = AgentProfileSetId.parse(spec.set);
+    if (set === NATIVE_PROFILE_SET_ID)
+      throw new Error(
+        "enrollment: This Mac's own roots are read through its bulks, never as a sign-in root",
+      );
+    // any kind's own root: another kind's would be refused `roots-nest` once that kind's own root is read (S1 rule 8)
+    if (nestsAnOwnRoot(root, this.#opts.env().ownRoots))
+      throw new Error("enrollment: a sign-in root nests with an agent's own root");
+    const model = this.#model;
+    const at = model.roots.findIndex((held) => sameRoot(held, { kind, root }));
+    const next: RecordRoot = {
+      kind,
+      root: at === -1 ? root : (model.roots[at] as RecordRoot).root,
+      set,
+      ...(spec.label !== undefined ? { label: spec.label } : {}),
+      ...(spec.profileId !== undefined ? { profileId: spec.profileId } : {}),
+    };
+    if (at === -1) {
+      if (model.roots.some((held) => rootsNest(held.root, root)))
+        throw new Error("enrollment: a sign-in root duplicates or nests with another");
+      model.roots.push(next);
+    } else {
+      const before = model.roots[at] as RecordRoot;
+      if (
+        before.set === next.set &&
+        before.label === next.label &&
+        before.profileId === next.profileId &&
+        before.retiredAt === undefined
+      )
+        return false;
+      model.roots[at] = next;
+    }
+    model.retired = model.retired.filter((row) => !sameRoot(rowRoot(row), next));
+    this.#touch();
+    return true;
+  }
+
+  /** Retires a sign-in root. Kept as a source (S16.4: its history stays readable) and marked retired; with `refused`
+   * (the daemon refused the root, AC-D8) it leaves every store, its store stays (I9), and the row keeps the daemon's
+   * line. Answers whether the model changed. */
+  retireRoot(row: { kind: string; dataRoot: string }, refused?: { detail: string }): boolean {
+    const model = this.#model;
+    const at = model.roots.findIndex((held) =>
+      sameRoot(held, { kind: row.kind, root: row.dataRoot }),
+    );
+    if (at === -1) return false;
+    const held = model.roots[at] as RecordRoot;
+    if (refused === undefined && held.retiredAt !== undefined) return false;
+    const when = this.#now().toISOString();
+    if (refused === undefined) model.roots[at] = { ...held, retiredAt: when };
+    else model.roots.splice(at, 1);
+    model.retired = [
+      ...model.retired.filter((kept) => !sameRoot(rowRoot(kept), held)),
+      retiredRow(held, when, refused),
+    ];
+    this.#touch();
+    return true;
+  }
+
+  /** I3's reach, the caller's half (vfs-2's note, 2026-11-27): when the record was lost and rosetta's data root
+   * already holds stores, seed the model from rosetta's own list of store folders (`GET /api/stores`, every row, named
+   * or not) BEFORE the first publish: for each bulk the model can name, its generation is the highest the list holds
+   * and every generation below it is deleted. Names are composed and compared, never parsed. Answers whether the
+   * model changed. */
+  seedFromStores(names: readonly string[]): boolean {
+    const env = this.#opts.env();
+    const model = this.#model;
+    const kinds = new Set<string>([...env.ownRoots.keys(), ...model.broughtIn.keys()]);
+    for (const mark of this.#opts.marks.live()) {
+      const kind = env.kindOf(mark.agent);
+      if (kind !== undefined) kinds.add(kind);
+    }
+    const sets = new Set(model.roots.map((root) => root.set));
+    for (const tomb of this.#opts.marks.tombs()) {
+      const parts = bulkIdParts(tomb.bulk);
+      if (parts?.of === "profile") sets.add(parts.set);
+      if (parts?.of === "ran-here" || parts?.of === "outside") kinds.add(parts.kind);
+    }
+    const bases: { prefix: "sparks" | "profile" | "here" | "out"; key: string | null }[] = [
+      { prefix: "sparks", key: null },
+      ...[...sets].map((key) => ({ prefix: "profile" as const, key })),
+      ...[...kinds].flatMap((key) => [
+        { prefix: "here" as const, key },
+        { prefix: "out" as const, key },
+      ]),
+    ];
+    let changed = false;
+    const deleted = new Set(model.deleted);
+    for (const { prefix, key } of bases) {
+      let highest = 0;
+      for (const name of names) highest = Math.max(highest, generationOfName(name, prefix, key));
+      if (highest === 0) continue;
+      const base = storeName(prefix, key, 1);
+      if ((model.generations[base] ?? 1) < highest) {
+        model.generations[base] = highest;
+        changed = true;
+      }
+      for (let generation = 1; generation < highest; generation += 1) {
+        const gone = storeName(prefix, key, generation);
+        if (!deleted.has(gone)) {
+          deleted.add(gone);
+          changed = true;
+        }
+      }
+    }
+    model.deleted = [...deleted].sort(compare);
+    return changed;
+  }
+
+  // ── the file ──
+
+  /** The record this model would publish now, rendered on a copy and written nowhere (S15.3: refused rather than
+   * partial; throws `SetsRefusal`). `clear` and `tombs` let a clear try its record first, with the tombs it is about
+   * to write, before it writes any (S15.7 as amended, 2026-11-27). */
+  preview(
+    opts: {
+      readonly clear?: BulkId;
+      readonly tombs?: readonly SessionTombFacts[];
+      readonly at?: string;
+    } = {},
+  ): IndexEnrollmentRecordV2 {
+    const model = structuredClone(this.#model);
+    if (opts.clear !== undefined)
+      clearIn(model, this.#written, opts.clear, opts.at ?? this.#now().toISOString());
+    return renderStores(this.#input(model, opts.tombs ?? []));
+  }
+
+  /** S15.7 as amended (2026-11-27), step 3's try, before any tomb: the record this clear would publish (the bulk's
+   * store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as tombs of
+   * that store, each with the bulk's id), rendered and validated on a copy. Changes nothing. Answers undefined when
+   * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
+   * store of that bulk. */
+  wouldPublish(
+    bulk: BulkId,
+    rows: readonly { agent: string; session: string; set?: string }[],
+    at: string,
+  ): { readonly rule: string; readonly message: string } | undefined {
+    const store = storeOfBulk(this.#written, bulk);
+    if (store === undefined)
+      return { rule: "bulk-unknown", message: new BulkUnknown(bulk).message };
+    const tombs: SessionTombFacts[] = rows.map((row) => ({
+      agent: row.agent,
+      session: row.session,
+      ...(row.set !== undefined ? { set: row.set } : {}),
+      bulk,
+      store,
+      at,
+    }));
+    try {
+      this.preview({ clear: bulk, tombs, at });
+      return undefined;
+    } catch (error) {
+      if (error instanceof SetsRefusal) return { rule: error.rule, message: error.message };
+      throw error;
+    }
+  }
+
+  /** render → validate → a durable write (temp, fsync, rename, the folder synced), 0600 in a 0700 folder. Writes
+   * nothing when the bytes are the file's already, and nothing at all when the render is refused (it throws
+   * `SetsRefusal`) or the record is held (`RecordHeld`). After every render the model takes the record's `generations`
+   * and `delete` as its own. */
+  publish(): PublishResult {
+    if (this.#held !== null) throw new RecordHeld(this.#held.format);
+    const record = renderStores(this.#input(this.#model, []));
+    this.#model.generations = { ...(record.generations ?? {}) };
+    this.#model.deleted = [...(record.delete ?? [])];
+    const bytes = textOf(record);
+    const moved = this.#moving;
+    if (bytes === this.#writtenBytes) return { changed: false, record, moved: null };
+    this.#write(bytes);
+    this.#written = record;
+    this.#writtenBytes = bytes;
+    this.#moving = null;
+    if (moved !== null)
+      this.#logger.info("fieldd.index.enrollment_migrated", "Enrollment record moved to format 2", {
+        historyKeptOwed: moved.historyKeptOwed,
+      });
+    return { changed: true, record, moved };
+  }
+
+  /** rosetta took what is on disk (a reload answered 200, or a daemon started on it): these bytes are what a later
+   * refusal rolls back to. */
+  accept(): void {
+    if (this.#writtenBytes !== null) this.#accepted = this.#writtenBytes;
+  }
+
+  /** rosetta refused what is on disk (a reload answered 400, S15.6): the last accepted bytes go back, and the next
+   * render carries from them. The model keeps its facts. Answers whether the file changed. */
+  rollback(): boolean {
+    const accepted = this.#accepted;
+    if (accepted === null || accepted === this.#writtenBytes) return false;
+    this.#write(accepted);
+    this.#written = IndexEnrollmentRecordV2.parse(JSON.parse(accepted));
+    this.#writtenBytes = accepted;
+    return true;
+  }
+
+  // ── inside ──
+
+  #input(model: Model, extraTombs: readonly SessionTombFacts[]): SetsInput {
+    const env = this.#opts.env();
+    const profileRoots: ProfileRoot[] = model.roots.map((root) => ({
+      kind: root.kind,
+      root: root.root,
+      set: root.set,
+      ...(root.label !== undefined ? { label: root.label } : {}),
+      ...(root.profileId !== undefined ? { profileId: root.profileId } : {}),
+    }));
+    return {
+      ownRoots: env.ownRoots,
+      kindOf: env.kindOf,
+      homes: env.homes,
+      refusedKinds: env.refusedKinds,
+      profileRoots,
+      broughtIn: new Map(model.broughtIn),
+      // a tomb to be written outranks the live mark of its session, as the marks record folds it (S14.1)
+      marks: this.#opts.marks
+        .live()
+        .filter(
+          (mark) =>
+            !extraTombs.some((held) => held.agent === mark.agent && held.session === mark.session),
+        ),
+      tombs: [...this.#opts.marks.tombs(), ...extraTombs],
+      previous: this.#written,
+      generations: { ...model.generations },
+      deleted: [...model.deleted],
+      retired: structuredClone(model.retired),
+      clearedAt: model.clearedAt,
+      updatedAt: model.updatedAt,
+    };
+  }
+
+  #touch(): void {
+    this.#model.updatedAt = this.#now().toISOString();
+  }
+
+  #empty(): Model {
+    return {
+      broughtIn: new Map(),
+      roots: [],
+      retired: [],
+      generations: {},
+      deleted: [],
+      clearedAt: undefined,
+      updatedAt: this.#now().toISOString(),
+    };
+  }
+
+  /** The model of a format-2 record: the brought-in kinds, each profile store's sign-in roots (retired when a
+   * `retired` row of the same root, not a refusal, says so), and the record's own keys. */
+  #fromRecord(record: IndexEnrollmentRecordV2): Model {
+    const model = this.#empty();
+    for (const row of record.brought_in ?? [])
+      if (!model.broughtIn.has(row.kind)) model.broughtIn.set(row.kind, row.at);
+    model.retired = structuredClone(record.retired ?? []);
+    for (const store of record.stores) {
+      if (store.bulk?.of !== "profile" || store.bulk.set === undefined) continue;
+      for (const source of store.sources) {
+        if (source.root === undefined) continue;
+        const candidate = { kind: source.kind, root: source.root };
+        if (model.roots.some((held) => sameRoot(held, candidate))) continue;
+        const row = model.retired.find(
+          (kept) => kept.refused === undefined && sameRoot(rowRoot(kept), candidate),
+        );
+        model.roots.push({
+          ...candidate,
+          set: store.bulk.set,
+          ...(source.label !== undefined ? { label: source.label } : {}),
+          ...(source.profile_id !== undefined ? { profileId: source.profile_id } : {}),
+          ...(row !== undefined ? { retiredAt: row.retired_at } : {}),
+        });
+      }
+    }
+    model.generations = { ...(record.generations ?? {}) };
+    model.deleted = [...(record.delete ?? [])];
+    model.clearedAt = record.cleared_at;
+    model.updatedAt = record.updated_at ?? model.updatedAt;
+    return model;
+  }
+
+  /** S15.5's migration of a format-1 record, in memory. */
+  #fromFormat1(record: IndexEnrollmentRecord): Model {
+    const model = this.#empty();
+    const at = record.updated_at ?? model.updatedAt;
+    for (const kind of [...record.enabled_kinds].sort(compare))
+      if (!model.broughtIn.has(kind)) model.broughtIn.set(kind, at);
+    model.retired = structuredClone(record.retired ?? []);
+    model.updatedAt = at;
+    const own = this.#opts.env().ownRoots;
+    const setOf = (row: { data_root: string; profile_id?: string | undefined }): string => {
+      const named =
+        row.profile_id !== undefined ? this.#opts.setOfProfile?.(row.profile_id) : undefined;
+      if (
+        named !== undefined &&
+        AgentProfileSetId.safeParse(named).success &&
+        named !== NATIVE_PROFILE_SET_ID
+      )
+        return named;
+      return setFromPath(row.data_root) ?? fallbackSet(row.data_root);
+    };
+    const take = (
+      row: {
+        kind: string;
+        data_root: string;
+        label?: string | undefined;
+        profile_id?: string | undefined;
+      },
+      retiredAt: string | undefined,
+    ): void => {
+      const candidate = { kind: row.kind, root: row.data_root };
+      // one spelling per root: the first one, a runtime's before a retired row's
+      if (model.roots.some((held) => sameRoot(held, candidate))) return;
+      const nests =
+        nestsAnOwnRoot(row.data_root, own) ||
+        model.roots.some((held) => rootsNest(held.root, row.data_root));
+      if (nests) {
+        // never dropped: the row stays among `retired`, where the History room can still name it
+        if (!model.retired.some((kept) => sameRoot(rowRoot(kept), candidate)))
+          model.retired.push(retiredRow({ ...candidate, ...labelsOf(row) }, at, undefined));
+        this.#logger.warn(
+          "fieldd.index.enrollment_root_not_migrated",
+          "A managed root nests with another root; kept among the retired rows, not read",
+          {
+            kind: row.kind,
+            ...(row.profile_id !== undefined ? { profileId: row.profile_id } : {}),
+          },
+        );
+        return;
+      }
+      model.roots.push({
+        ...candidate,
+        set: setOf(row),
+        ...(row.label !== undefined ? { label: row.label } : {}),
+        ...(row.profile_id !== undefined ? { profileId: row.profile_id } : {}),
+        ...(retiredAt !== undefined ? { retiredAt } : {}),
+      });
+    };
+    for (const row of record.runtimes) take(row, undefined);
+    // a root the person retired (AR-D19: its rows kept) stays readable; one the daemon refused held nothing
+    for (const row of record.retired ?? [])
+      if (row.refused === undefined) take(row, row.retired_at);
+    // a retired row left over beside a root that is read again, respelled, says nothing the root does not: read back,
+    // it would mark that root retired
+    model.retired = model.retired.filter(
+      (row) =>
+        row.refused !== undefined ||
+        !model.roots.some((root) => root.retiredAt === undefined && sameRoot(root, rowRoot(row))),
+    );
+    return model;
+  }
+
+  #load(): Loaded {
+    let text: string;
+    try {
+      text = readFileSync(this.#opts.path, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { from: "none" };
+      throw error;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return this.#setAside("invalid json");
+    }
+    const format =
+      typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)["format"]
+        : undefined;
+    if (
+      typeof format === "number" &&
+      Number.isInteger(format) &&
+      format > INDEX_ENROLLMENT_FORMAT_2
+    ) {
+      this.#logger.error(
+        "fieldd.index.enrollment_held",
+        "Enrollment record is from a newer build; held, never written over",
+        undefined,
+        { format },
+      );
+      return { from: "held", format };
+    }
+    if (format === INDEX_ENROLLMENT_FORMAT_2) {
+      const record = IndexEnrollmentRecordV2.safeParse(parsed);
+      if (!record.success) return this.#setAside(record.error.issues[0]?.message ?? "?");
+      return { from: "format-2", record: record.data, bytes: text };
+    }
+    const record = IndexEnrollmentRecordSchema.safeParse(parsed);
+    if (!record.success) return this.#setAside(record.error.issues[0]?.message ?? "?");
+    this.#model = this.#fromFormat1(record.data);
+    const historyKeptOwed = record.data.enabled_kinds.length === 0;
+    this.#moving = { historyKeptOwed };
+    return { from: "format-1", historyKeptOwed };
+  }
+
+  /** An unreadable record is set aside, never handed to the daemon and never silently overwritten; the bytes stay
+   * for a person to look at, and the model starts empty, as format 1 did. */
+  #setAside(issue: string): Loaded {
+    const aside = `${this.#opts.path}.unreadable-${this.#now().getTime()}`;
+    this.#logger.error(
+      "fieldd.index.enrollment_unreadable",
+      "Enrollment record is unreadable; set aside, starting from an empty record",
+      undefined,
+      { aside, issue },
+    );
+    try {
+      renameSync(this.#opts.path, aside);
+    } catch {
+      // nothing more to do: the next publish writes over it
+    }
+    return { from: "set-aside" };
+  }
+
+  #write(bytes: string): void {
+    const path = this.#opts.path;
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const tmp = `${path}.${process.pid}.tmp`;
+    const fd = openSync(tmp, "w", 0o600);
+    try {
+      writeSync(fd, bytes);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    durableRenameSync(tmp, path);
+    try {
+      const dir = openSync(dirname(path), "r");
+      try {
+        fsyncSync(dir);
+      } finally {
+        closeSync(dir);
+      }
+    } catch {
+      // a folder that cannot be synced (not every platform allows it) leaves the rename as durable as the OS makes it
+    }
+  }
+}
+
+function labelsOf(row: { label?: string | undefined; profile_id?: string | undefined }): {
+  label?: string;
+  profileId?: string;
+} {
+  return {
+    ...(row.label !== undefined ? { label: row.label } : {}),
+    ...(row.profile_id !== undefined ? { profileId: row.profile_id } : {}),
+  };
+}
+
+function retiredRow(
+  root: { kind: string; root: string; label?: string | undefined; profileId?: string | undefined },
+  at: string,
+  refused: { detail: string } | undefined,
+): IndexRetiredRuntime {
+  return {
+    kind: root.kind,
+    data_root: root.root,
+    ...(root.label !== undefined ? { label: root.label } : {}),
+    ...(root.profileId !== undefined ? { profile_id: root.profileId } : {}),
+    retired_at: at,
+    ...(refused !== undefined ? { refused } : {}),
+  };
+}
+
+/** The name prefix and key of a bulk's store. */
+function storeKeyOf(bulk: BulkId): {
+  prefix: "sparks" | "profile" | "here" | "out";
+  key: string | null;
+} {
+  const parts = bulkIdParts(bulk);
+  if (parts === undefined) throw new BulkUnknown(bulk);
+  if (parts.of === "sparks") return { prefix: "sparks", key: null };
+  if (parts.of === "profile") return { prefix: "profile", key: parts.set };
+  return { prefix: parts.of === "ran-here" ? "here" : "out", key: parts.kind };
+}
+
+/** The store of a bulk in a record, by its `bulk` key alone. */
+function storeOfBulk(record: IndexEnrollmentRecordV2 | null, bulk: BulkId): string | undefined {
+  if (record === null) return undefined;
+  for (const store of record.stores) {
+    const of = store.bulk;
+    if (of === undefined) continue;
+    const id =
+      of.of === "sparks"
+        ? bulkIdOf({ of: "sparks" })
+        : of.of === "profile" && of.set !== undefined
+          ? bulkIdOf({ of: "profile", set: of.set })
+          : (of.of === "ran-here" || of.of === "outside") && of.kind !== undefined
+            ? bulkIdOf({ of: of.of, kind: of.kind })
+            : undefined;
+    if (id === bulk) return store.name;
+  }
+  return undefined;
+}
+
+/** S15.4 on a model: the store's name to `delete`, its base's generation the record's plus one, the kind out of
+ * `brought_in` for an outside bulk, `cleared_at` set. */
+function clearIn(
+  model: Model,
+  record: IndexEnrollmentRecordV2 | null,
+  bulk: BulkId,
+  at: string,
+): { deleting: string; next: string | null } {
+  const deleting = storeOfBulk(record, bulk);
+  if (deleting === undefined) throw new BulkUnknown(bulk);
+  const { prefix, key } = storeKeyOf(bulk);
+  const base = storeName(prefix, key, 1);
+  const deleted = new Set([...model.deleted, deleting]);
+  let generation = (record?.generations?.[base] ?? 1) + 1;
+  while (deleted.has(storeName(prefix, key, generation))) generation += 1;
+  model.generations[base] = Math.max(model.generations[base] ?? 1, generation);
+  model.deleted = [...deleted].sort(compare);
+  model.clearedAt = at;
+  let next: string | null = storeName(prefix, key, model.generations[base] ?? generation);
+  if (prefix === "out") {
+    if (key !== null) model.broughtIn.delete(key);
+    next = null;
+  } else if (prefix === "profile" && !model.roots.some((root) => root.set === key)) {
+    next = null;
+  }
+  return { deleting, next };
+}
+
+/** S16.5 on a model. */
+function endProfileIn(
+  model: Model,
+  record: IndexEnrollmentRecordV2 | null,
+  set: string,
+  mode: "clear" | "keep",
+  at: string,
+): { deleting: string | null } {
+  // a row for each root not retired yet: a root retired earlier keeps its row and its date
+  const ending = model.roots.filter((root) => root.set === set && root.retiredAt === undefined);
+  model.retired = [
+    ...model.retired.filter((row) => !ending.some((root) => sameRoot(rowRoot(row), root))),
+    ...ending.map((root) => retiredRow(root, at, undefined)),
+  ];
+  if (mode === "keep") {
+    model.roots = model.roots.map((root) =>
+      root.set === set && root.retiredAt === undefined ? { ...root, retiredAt: at } : root,
+    );
+    return { deleting: null };
+  }
+  model.roots = model.roots.filter((root) => root.set !== set);
+  const deleting = storeOfBulk(record, bulkIdOf({ of: "profile", set }));
+  if (deleting === undefined) return { deleting: null };
+  model.deleted = [...new Set([...model.deleted, deleting])].sort(compare);
+  model.clearedAt = at;
+  return { deleting };
+}
