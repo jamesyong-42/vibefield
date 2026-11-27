@@ -211,7 +211,11 @@ function ownStoreOf(bulk: string): { prefix: NamePrefix; key: string | null } | 
 /** I3, I8 (2026-11-27): the names standing tombs hold. A tomb names the store its clear deletes, and the marks file
  * outlives the record: when the record is set aside or absent, the tombs alone keep a cleared store's name from being
  * named again. A tomb holds a name only when that name is its own bulk's store at some generation, and only when the
- * previous record does not list it (a store the record still lists is a clear that did not finish, I8's to finish). */
+ * previous record does not list it (a store the record still lists is a clear that did not finish, I8's to finish).
+ * Their reach (2026-11-27): a tomb stops standing once its session runs here again (S14.1),
+ * so a clear whose every tomb was lifted is held by nothing here. With the record and its generations lost too, no
+ * input names that clear's generation, and the caller seeds `generations` and `deleted` from rosetta's own list of
+ * stores before it renders. */
 function namesHeldByTombs(
   tombs: readonly SessionTombFacts[],
   listed: ReadonlySet<string>,
@@ -423,7 +427,9 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   /** I3: the generation a bulk's store is named at. The model's own, unless a deleted name of that bulk stands at or
    * past it: then the one after the highest such name (a generation is bumped only by a clear, so every one below a
    * deleted one was deleted too), and never a name in `delete` whatever is found. So a record whose generations
-   * were lost, or are behind its `delete`, names its stores as before and refuses nothing. */
+   * were lost, or are behind its `delete`, names its stores as before and refuses nothing. A generation that no input
+   * names (no record, no generations, no `deleted` and no tomb of its clear standing) is not known here: the caller
+   * seeds it (see `namesHeldByTombs`). */
   const chosen = new Map<string, number>();
   const generationOf = (prefix: NamePrefix, key: string | null): number => {
     const base = storeName(prefix, key, 1);
@@ -886,7 +892,8 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     }
   }
 
-  // I3, a name a clear deleted is never named again, with the record or without it
+  // I3, a name a clear deleted is never named again while a tomb of its clear stands, or while the record or its
+  // generations stand: with the record lost, a name a standing tomb holds is not kept and is in delete
   const kept = new Set(record.stores.map((store) => store.name));
   const deletes = new Set(record.delete ?? []);
   const listed = new Set((input.previous?.stores ?? []).map((store) => store.name));
@@ -966,7 +973,8 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
  * finish, and the answer is a destructive act, so nothing weaker than that answers it (2026-11-27): a tomb whose bulk
  * is another's, or is not a bulk, is a fault and never a clear; an outside store is never answered, since its clear
  * writes no tomb (S15.7 step 4); a tomb that names no store (`""`) is never one, and neither is a store whose name
- * moved to `delete`. A name the record lost is not answered either: `renderStores` never names it again (I3). */
+ * moved to `delete`. A name the record lost is not answered either: while a tomb of its clear stands,
+ * `renderStores` puts it in `delete` and never names it again (I3). */
 export function unfinishedClears(
   record: IndexEnrollmentRecordV2,
   tombs: readonly SessionTombFacts[],

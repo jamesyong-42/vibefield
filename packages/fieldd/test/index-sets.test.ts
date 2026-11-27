@@ -1151,6 +1151,81 @@ describe("I3: a name that was deleted is never named again", () => {
       { bulk: `ran:${CC}`, store: "here-claude-code" },
     ]);
   });
+
+  it("I3: after a render stepped a generation, a clear named from the record's store moves the bulk on; one named from the model's lagging count deletes nothing live", () => {
+    const first = tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code");
+    const input = base({ marks: [mark(CLAUDE, "a2")], tombs: [first] });
+    // the record lost after a finished clear: the standing tomb steps the store past the name it holds, and the
+    // record says the generation the model's own count (none) does not
+    const lost = renderStores(input);
+    expect(namesOf(lost)).toEqual(["here-claude-code-g2"]);
+    expect(lost.generations).toEqual({ "here-claude-code": 2 });
+    const ranStore = lost.stores.find((store) => store.bulk?.of === "ran-here")?.name;
+    expect(ranStore).toBe("here-claude-code-g2");
+    // a2 cleared by a model that composed the store from its own count: its tomb names a store already in delete,
+    // the live -g2 keeps its name and what it holds, and nothing is left to finish. The clear did nothing.
+    const laggingTombs = [first, tomb(CLAUDE, "a2", `ran:${CC}`, "here-claude-code")];
+    const lagging = renderStores({
+      ...input,
+      marks: [],
+      tombs: laggingTombs,
+      previous: lost,
+      deleted: ["here-claude-code"],
+      generations: { "here-claude-code": 2 },
+    });
+    expect(namesOf(lagging)).toEqual(["here-claude-code-g2"]);
+    expect(lagging.delete).toEqual(["here-claude-code"]);
+    expect(unfinishedClears(lagging, laggingTombs)).toEqual([]);
+    // the same clear named from the record: the store the record writes for the bulk is deleted, and the next starts
+    const read = renderStores({
+      ...input,
+      marks: [],
+      tombs: [first, tomb(CLAUDE, "a2", `ran:${CC}`, ranStore as string)],
+      previous: lost,
+      deleted: [...(lost.delete ?? []), ranStore as string],
+      generations: { ...lost.generations, "here-claude-code": 3 },
+    });
+    expect(namesOf(read)).toEqual(["here-claude-code-g3"]);
+    expect(read.delete).toEqual(["here-claude-code", "here-claude-code-g2"]);
+    expect(read.generations).toEqual({ "here-claude-code": 3 });
+  });
+
+  it("I3's reach: a lost record whose clear left no tomb standing is named from what the input gives — seeded from rosetta's list of stores, the live generation is kept and every one below it deleted", () => {
+    const later = { at: "2026-11-26T07:00:00.000Z" };
+    // one clear of This Mac's Claude Code (a1 tombstoned against here-claude-code), then a1 ran here again: its tomb
+    // no longer stands (S14.1), and the record is lost. No input names generation 2, so the render cannot know it:
+    // the name rosetta deleted is named again and the live -g2 is in neither stores nor delete
+    const marks = [mark(CLAUDE, "a1", later), mark(CLAUDE, "a2")];
+    const blind = renderStores(base({ marks }));
+    expect(namesOf(blind)).toEqual(["here-claude-code"]);
+    expect(blind.delete).toEqual([]);
+    // the input seeded from rosetta's list of stores (it lists retired and deleting folders too): each bulk's highest
+    // generation there, and every lower one in deleted. The live store is kept, the ones below it deleted
+    const seeded = renderStores(
+      base({ marks, generations: { "here-claude-code": 2 }, deleted: ["here-claude-code"] }),
+    );
+    expect(namesOf(seeded)).toEqual(["here-claude-code-g2"]);
+    expect(seeded.delete).toEqual(["here-claude-code"]);
+    expect(unfinishedClears(seeded, [])).toEqual([]);
+    // two clears, the first one's tomb standing and the second one's lifted: the tomb reaches generation 2 alone
+    const two = [mark(CLAUDE, "a2", later), mark(CLAUDE, "a3")];
+    const standing = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
+    const short = renderStores(base({ marks: two, tombs: standing }));
+    expect(namesOf(short)).toEqual(["here-claude-code-g2"]);
+    expect(short.delete).toEqual(["here-claude-code"]);
+    const full = renderStores(
+      base({
+        marks: two,
+        tombs: standing,
+        generations: { "here-claude-code": 3 },
+        deleted: ["here-claude-code", "here-claude-code-g2"],
+      }),
+    );
+    expect(namesOf(full)).toEqual(["here-claude-code-g3"]);
+    expect(full.delete).toEqual(["here-claude-code", "here-claude-code-g2"]);
+    expect(sourceIn(full, "here-claude-code-g3", CC).include?.sessions).toEqual(["a2", "a3"]);
+    expect(unfinishedClears(full, standing)).toEqual([]);
+  });
 });
 
 // ── I4: bounds and order ──
