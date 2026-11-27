@@ -1,11 +1,22 @@
 // @vitest-environment node
-// WO-2 (2026-11-27) — the window's homes follow the desk mounted now.
+// WO-2, WO-3 (2026-11-27) — the window's homes follow the desk mounted now, and run the move when a claim stands.
+import { SAMPLE_URL } from "@vibefield/plugin-browser-pane";
 import { afterEach, describe, expect, it } from "vitest";
 import { type MountedDesk, publishDesk } from "../src/field/desk/desk-door";
 import { followDeskHomes } from "../src/field/desk/homes/follow-homes";
 import { homesFor } from "../src/field/desk/homes/homes";
-import { type Desktop, DOC, desktop, microtasks, PANE, WHERE_MADE } from "./desk-homes-fixture";
+import {
+  cellOf,
+  type Desktop,
+  DOC,
+  desktop,
+  keysOf,
+  microtasks,
+  PANE,
+  WHERE_MADE,
+} from "./desk-homes-fixture";
 
+const SECRET = "https://mail.example.com/inbox?account=7";
 const opened: Desktop[] = [];
 const offs: (() => void)[] = [];
 afterEach(() => {
@@ -23,8 +34,8 @@ const mountOf = (d: Desktop): MountedDesk =>
     docId: DOC,
   }) as MountedDesk;
 
-describe("the window's homes (WO-2)", () => {
-  it("start for the desk mounted now and claim its old pane, which lives here once the claim stood", async () => {
+describe("the window's homes (WO-2, WO-3)", () => {
+  it("start for the desk mounted now, claim its old pane, and move its private props once the claim stood", async () => {
     const a = desktop("a");
     opened.push(a);
     const widget = a.ce.catalog.widget(PANE);
@@ -35,7 +46,7 @@ describe("the window's homes (WO-2)", () => {
         y: 0,
         w: widget.defaultSize.w,
         h: widget.defaultSize.h,
-        props: { url: "https://a.example/" },
+        props: { url: SECRET },
         undoable: false,
       }),
     );
@@ -46,9 +57,15 @@ describe("the window's homes (WO-2)", () => {
     await microtasks();
     expect(homes?.stateOf(key)).toBe("settling");
     expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "claimed" });
+    // nothing moves before the claim stood
+    expect(a.store.sets).toEqual([]);
     a.settles.standAll();
     await microtasks();
+    await microtasks();
     expect(homes?.stateOf(key)).toBe("here");
+    expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+    expect(keysOf(a, PANE)).toEqual([key]);
   });
 
   it("let the desk's homes go when it is unmounted", async () => {

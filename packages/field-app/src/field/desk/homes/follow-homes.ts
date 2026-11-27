@@ -1,7 +1,9 @@
 import { getBoardStatus, subscribeBoardStatus } from "../../../board-status";
 import { getDocSyncStatuses, subscribeDocSync } from "../../../doc-sync-store";
+import { getRendererLogger } from "../../../logging";
 import { currentDesk, type MountedDesk, subscribeDesk } from "../desk-door";
 import type { HomeDoor } from "./home-door";
+import { moveStays } from "./home-move";
 import { type Settle, type SettleSources, settleOver } from "./home-settle";
 import { type DeskHomesDeps, publishHomes, startDeskHomes } from "./homes";
 
@@ -25,9 +27,7 @@ export const windowSettleSources: SettleSources = {
 
 export function followDeskHomes(
   door: HomeDoor,
-  deps: Pick<DeskHomesDeps, "onStood" | "onLost" | "whereMade"> & {
-    readonly settle?: Settle;
-  } = {},
+  deps: Pick<DeskHomesDeps, "onLost" | "whereMade"> & { readonly settle?: Settle } = {},
 ): () => void {
   const settle = deps.settle ?? settleOver(windowSettleSources);
   let live: { readonly desk: MountedDesk; readonly stop: () => void } | null = null;
@@ -45,7 +45,23 @@ export function followDeskHomes(
       door,
       settle,
       ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
-      ...(deps.onStood !== undefined ? { onStood: deps.onStood } : {}),
+      // WO-3: a claim that stands moves the object's staying props off the board, once (home-move.ts)
+      onStood: (key) => {
+        moveStays({
+          engine: mounted.engine,
+          docId,
+          key,
+          door,
+          ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
+        }).catch((cause: unknown) => {
+          // fieldd away, or the window closing: the claim is found standing at the next show and the move runs again
+          getRendererLogger()
+            .child({ component: "desk.homes" })
+            .warn("renderer.desk.home_move_failed", "A claimed object's move did not finish", {
+              reason: cause instanceof Error ? cause.message : String(cause),
+            });
+        });
+      },
       ...(deps.onLost !== undefined ? { onLost: deps.onLost } : {}),
     });
     const unpublish = publishHomes(homes);
