@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { FieldGlyph } from "./glyphs/FieldGlyph";
 import "./primitives.css";
 import { uiButtonClass, uiFieldClass, uiIconButtonClass, uiLabelClass } from "./primitive-classes";
 
@@ -86,6 +87,43 @@ export function UiSwitch({
       className={`vf-ui-switch ${className}`.trim()}
     >
       <span aria-hidden="true" className="vf-ui-switch__thumb" />
+    </button>
+  );
+}
+
+export type UiTickShape = "round" | "box";
+
+// The tick (DESIGN.md §8 "The tick", HR-D22, 2026-11-26): the control a pane that only asks chooses with, never a
+// switch. Round (22) for a row's choice, a box (18, corners 6) for a choice inside a question; one look. The check is
+// drawn only while it is on (13 in the round tick, 12 in the box), and the row's words name it.
+export function UiTick({
+  checked,
+  onChange,
+  label,
+  shape = "round",
+  disabled = false,
+  className = "",
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  shape?: UiTickShape;
+  disabled?: boolean;
+  className?: string;
+}): ReactElement {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a drawn button that is a checkbox to assistive tech, as UiSwitch is a switch; a native input would bring its own box
+    <button
+      type="button"
+      role="checkbox"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
+      data-shape={shape}
+      onClick={() => onChange(!checked)}
+      className={`vf-ui-tick ${className}`.trim()}
+    >
+      {checked && <FieldGlyph name="check" size={shape === "box" ? 12 : 13} />}
     </button>
   );
 }

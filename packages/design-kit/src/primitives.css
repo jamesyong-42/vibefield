@@ -102,13 +102,15 @@
 .vf-ui-button:focus-visible,
 .vf-ui-icon-button:focus-visible,
 .vf-ui-switch:focus-visible,
+.vf-ui-tick:focus-visible,
 .vf-ui-segmented button:focus-visible {
   outline: 2px solid var(--vf-select);
   outline-offset: 2px;
 }
 
 .vf-ui-icon-button:disabled,
-.vf-ui-switch:disabled {
+.vf-ui-switch:disabled,
+.vf-ui-tick:disabled {
   cursor: default;
   opacity: 0.4;
   pointer-events: none;
@@ -212,6 +214,35 @@
 
 .vf-ui-switch[aria-checked="true"] .vf-ui-switch__thumb {
   transform: translateX(16px);
+}
+
+/* DESIGN.md §8 "The tick" (HR-D22, 2026-11-26): off, no fill and a ring of 1.5 drawn inside; on, the foreground's fill
+   and the check in the inverse ink. No motion: the paragraph names none. */
+.vf-ui-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--vf-hairline-strong);
+  color: var(--vf-foreground-inverse);
+  cursor: pointer;
+}
+
+.vf-ui-tick[data-shape="box"] {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+
+.vf-ui-tick[aria-checked="true"] {
+  background: var(--vf-foreground);
+  box-shadow: none;
 }
 
 .vf-ui-pill {

@@ -21,6 +21,8 @@ export {
   UiIconButton,
   UiPill,
   UiSwitch,
+  UiTick,
+  type UiTickShape,
   UnavailableState,
   uiButtonClass,
   uiFieldClass,
