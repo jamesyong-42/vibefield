@@ -7,18 +7,23 @@ export * from "./devices";
 export { chordOf, createPaneHand, handOf, type PaneHand, type PaneHandStats } from "./hand";
 export * from "./head";
 export {
+  BADGE_MASK_MARGIN,
+  badgeMasks,
   createFaviconPictures,
+  cutBadge,
   decodeFavicon,
   drawHead,
   FAVICON_PICTURES_MAX,
   type HeadContext,
   headBitmap,
   headRaster,
+  type LaidBadge,
 } from "./head-canvas";
 export {
   packRuns,
   type StillHead,
   type StillNotice,
+  stillBadge,
   stillHead,
   stillNotice,
   stillSplit,

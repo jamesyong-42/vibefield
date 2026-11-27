@@ -144,6 +144,13 @@ const BROWSER_SPEC = {
   lamp: PHYSICS.light,
   /** Resizing: how far from the outline (CSS px on screen) a press takes an edge, and the smallest page (CSS px). */
   resize: { band: 9, min: MIN_VIEWPORT },
+  /**
+   * BP-S5a (2026-11-27) — a browser profile's BADGE, lit (BP-D20 A; DESIGN.md §8 "A pane's browser profile"): a display
+   * under the slab whose name is emitted light. Its BLOOM in the glass: the share of the name's light, and its σ in mm
+   * by day and by night (it widens by night). Its POOL: the share of the page's pool its light lays on the mat by night
+   * (a fifth), and of the page's near light on the clear glass round it. The decision page's numbers.
+   */
+  badge: { bloom: 0.3, sigma: [0.5, 0.8], pool: 0.2 },
 } as const;
 
 /** The law with its literals widened — what a host tunes. */
@@ -570,6 +577,52 @@ export function bandLayout(S: PaneShape): BandLayout {
   const capW = Math.min(Math.max(S.half[0] * 0.5, 40 * MM), 84 * MM);
   const reload: [number, number] = [capW - glyph * 0.62, cy];
   return { cy, glyph, back, forward, reload, address: [0, cy, capW, capH], size: inner, compact };
+}
+
+/**
+ * BP-S5a (2026-11-27) — A BROWSER PROFILE'S BADGE, its cut in millimetres (DESIGN.md §8 "A pane's browser profile"; BP-D20 A,
+ * the decision page's lit capsule): the address capsule's own height (2 capH) and fully round; its name at the address's
+ * at-rest size, weight 600, as it was named, cut with … past `max`; padded `pad` a side and `padDot` on its light's side;
+ * its light a `dot` across, `dotGap` before the name; and `gap` from what it leads. Where it stands is the head's
+ * (head-canvas.ts `drawHead`): it leads the centred address group at rest, stands outside the capsule's left end in hand,
+ * and leads the field on a narrow (a phone's) head.
+ */
+export const BADGE_CUT = {
+  size: 2.5,
+  max: 28,
+  pad: 1.9,
+  padDot: 1.6,
+  dot: 1.5,
+  dotGap: 1.2,
+  gap: 1.15,
+} as const;
+
+/** BP-S5a — where a head laid its badge, in the pane's frame (world units): the capsule's centre and half extents (its
+ * corner its half height), and the dot its light is lit in: its centre u (v is the capsule's) and radius. */
+export interface BadgePlace {
+  readonly cap: readonly [number, number, number, number];
+  readonly dot: readonly [number, number];
+}
+
+/**
+ * BP-S5a — THE BADGE'S RECT ON THE DESK (BP-S5b's menu grows from it): a head's badge as the pane's own eye sees it — its
+ * centre and full extents in world units, centre-based as `pageRect` is, magnified about the eye by the face's height as the
+ * silhouette is — and its corner.
+ */
+export function badgeRect(
+  G: PaneGeometry,
+  place: BadgePlace,
+): {
+  readonly cx: number;
+  readonly cy: number;
+  readonly w: number;
+  readonly h: number;
+  readonly r: number;
+} {
+  const [u, v, hx, hy] = place.cap;
+  const k = G.eye.h / Math.max(G.eye.h - G.centre[2], 1e-3);
+  const [cx, cy] = seen(G.eye, pointAt(G, u, v));
+  return { cx, cy, w: 2 * hx * k, h: 2 * hy * k, r: hy * k };
 }
 
 /** Which engraved control is at a head point (local u, v), if any. */

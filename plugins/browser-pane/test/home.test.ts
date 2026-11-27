@@ -418,6 +418,9 @@ describe("WO mend C6 — nothing of a removed pane is written", () => {
     expect(local.keeping(1 as Entity)).toBe("away");
     expect(local.keep(1 as Entity, { url: "https://example.com/moved" })).toBe("refused");
     expect(h.written).toEqual([]);
+    // forgotten (the fade ended), no answer is held for it: the same entity unkeyed is one that was never keyed
+    local.forget?.(1 as Entity);
+    expect(local.keeping(1 as Entity)).toBe("board");
   });
 
   it("a keyed pane keeps as before, and an entity that was never keyed is its board's, as before", () => {

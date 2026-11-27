@@ -18,7 +18,14 @@ import {
   type RGB,
   type Sight,
 } from "@vibefield/plugin-sdk/desk";
-import { BROWSER, type BrowserLaw, bandLayout, MM, type PaneGeometry } from "./law";
+import {
+  type BadgePlace,
+  BROWSER,
+  type BrowserLaw,
+  bandLayout,
+  MM,
+  type PaneGeometry,
+} from "./law";
 
 export const Pane = defineStruct("Pane", [
   ["centre", "vec4f"], // the top face's centre xyz (world, z = its height), presence
@@ -40,6 +47,9 @@ export const Pane = defineStruct("Pane", [
   ["bounds", "vec4f"], // the quad: x0 y0 x1 y1 (world)
   ["notice", "vec4f"], // a failed page's NOTICE (PT-5b — its own texture, the words' block alone): centre u, v, half extents
   ["notice2", "vec4f"], // its texture: texels wide, high; its last level; on (0/1)
+  ["badge", "vec4f"], // BP-S5a — a browser profile's BADGE, a display under the head (BP-D20 A): its capsule's centre u, v, half extents
+  ["badgeDot", "vec4f"], // the dot its light is lit in: its centre u, its radius; unused ×2
+  ["badgeLight", "vec4f"], // its light (sRGB — the profile's, DESIGN.md §2.11), on (0/1: off, every term the badge adds is none)
 ] as const);
 
 export const PaneUniforms = defineStruct("PaneUniforms", [
@@ -64,6 +74,8 @@ export const PaneUniforms = defineStruct("PaneUniforms", [
   ["nightLeaves", "vec4f"], // the canopy by night
   ["lamp", "vec4f"], // the lamp on a face: its fill, its cap; unused ×2
   ["env", "vec4f"], // the window round the lamp: its brightness (× the sky), its share by night; unused ×2
+  ["badge", "vec4f"], // BP-S5a — a badge's lit name (sRGB, near-white), its bloom's share of its light
+  ["badge2", "vec4f"], // the bloom's σ by day, by night (world), the share of the page's pool its light lays; unused
 ] as const);
 
 /** The most panes one slot's pass draws (the record store grows to it). */
@@ -90,6 +102,9 @@ export interface PaneLookValues {
   readonly nightSky: RGB;
   readonly nightLeaves: RGB;
   readonly finishes: Readonly<Record<string, PaneFinish>>;
+  /** BP-S5a: a browser profile's badge — its name's light, and each profile's light by its id (DESIGN.md §2.11). */
+  readonly badge: RGB;
+  readonly lights: Readonly<Record<string, RGB>>;
 }
 
 /** What the page shows: a still the plugin draws (PT-1) or a live page's texture (PT-2), its key and its texture's size — or nothing (the dark film). */
@@ -128,6 +143,12 @@ export interface HeadBitmap {
   /** The engraving's rows [0, h); the print's from `at`. */
   readonly h: number;
   readonly at: number;
+  /**
+   * BP-S5a — where the head laid a browser profile's badge (none: it wears none). The raster then carries the badge's name
+   * in its engraving rows' COLOUR channels (the engraving keeps alpha): R the name's coverage, G its bloom by day, B by night
+   * — none outside the badge's margin (head-canvas.ts `badgeMasks`).
+   */
+  readonly badge?: BadgePlace;
 }
 
 /** What the head says, and the raster that says it: the lent service's (the product's), or none — the pass lays its committed one. */
@@ -140,6 +161,8 @@ export interface HeadPlan {
   readonly still?: string | undefined;
   /** The split the shader reads: the raster's height and its halves' rows. */
   readonly split?: { readonly height: number; readonly h: number; readonly at: number } | undefined;
+  /** BP-S5a — where the raster laid the badge (its bitmap's, or the committed raster's), when the head wears one. */
+  readonly badge?: BadgePlace | undefined;
 }
 
 /** One pane for the pass: its geometry, its glass, its page and its head, the knobs' look. */
@@ -166,6 +189,11 @@ export interface PaneInstance {
   readonly live?:
     | { readonly e: Entity; readonly face: LiveFace; readonly sight: Sight }
     | undefined;
+  /**
+   * BP-S5a — the pane wears a browser profile's BADGE: its light, the profile's (the look's value for its id; null — an id this
+   * build does not know — its dot unlit). Where the head laid it is the head's (`head.badge`); a head with no raster wears none.
+   */
+  readonly badge?: { readonly light: RGB | null } | undefined;
 }
 
 /** A live page's plan: the face's texture as it stands — its size is what the shader's level reads (a new size remakes the record). */
@@ -201,6 +229,9 @@ export function paneValues(p: PaneInstance) {
   const page = p.page;
   const split = p.head.split;
   const inked = split !== undefined && (p.head.bitmap !== undefined || p.head.still !== undefined);
+  // BP-S5a: a badge is drawn from the head's raster (its name's masks are there) — a head with none wears none
+  const b = inked && p.badge !== undefined ? p.head.badge : undefined;
+  const light = p.badge?.light ?? [0, 0, 0];
   return {
     centre: [G.centre[0], G.centre[1], G.centre[2], G.alpha],
     ex: [G.ex[0], G.ex[1], G.ex[2], S.half[0]],
@@ -223,6 +254,9 @@ export function paneValues(p: PaneInstance) {
     slope: [G.slope[0], G.slope[1], G.bottom, 0],
     bounds: [G.bounds.x0, G.bounds.y0, G.bounds.x1, G.bounds.y1],
     ...noticeValues(p),
+    badge: b === undefined ? [0, 0, 0, 0] : [b.cap[0], b.cap[1], b.cap[2], b.cap[3]],
+    badgeDot: b === undefined ? [0, 0, 0, 0] : [b.dot[0], b.dot[1], 0, 0],
+    badgeLight: b === undefined ? [0, 0, 0, 0] : [light[0], light[1], light[2], 1],
   };
 }
 
@@ -272,5 +306,7 @@ export function paneUniformValues(look: PaneLookValues, law: BrowserLaw = BROWSE
     nightLeaves: v(look.nightLeaves),
     lamp: [law.lamp.ambient, law.lamp.cap, 0, 0],
     env: [g.window, g.windowNight, 0, 0],
+    badge: v(look.badge, law.badge.bloom),
+    badge2: [(law.badge.sigma[0] ?? 0.5) * MM, (law.badge.sigma[1] ?? 0.8) * MM, law.badge.pool, 0],
   };
 }

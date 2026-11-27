@@ -34,7 +34,7 @@ import { PANE_HELD_ACTS } from "./device";
 import { deviceForProps, deviceIdentity } from "./devices";
 import { handOf } from "./hand";
 import { bandDensity, bandFor, headKey, headStateOf, pageStill, rungFor } from "./head";
-import { stillSplit } from "./head-still";
+import { stillBadge, stillSplit } from "./head-still";
 import { PANE_ON_ITS_BOARD, type PaneWhere, paneProps } from "./home";
 import { BROWSER_PANE_KIND, PANE_SCHEMES, type PaneScheme, SAMPLE_URL } from "./ids";
 import {
@@ -66,7 +66,7 @@ import { coveredReadout, waitingReadout } from "./notice";
 import { PanePass } from "./pass";
 import { pageTexels } from "./sample-page";
 import { paneShaders } from "./shaders";
-import { type BrowserPanePalette, paneFinish, paneLook } from "./theme";
+import { type BrowserPanePalette, lightOf, paneFinish, paneLook } from "./theme";
 
 /** The page's colour scheme: the pane's own, or the desk's (the pages follow the desk into dark — the default). */
 export function schemeOf(
@@ -220,14 +220,15 @@ const inkOf = (look: PaneLookValues): string => {
 };
 
 /** A head's plan from its key and the lent raster's bitmap — none lent (a Node still): the committed raster its key names,
- * if one says it, else none. */
+ * if one says it, else none. BP-S5a: and where it laid its badge, when it wears one (the service's raster says, or the
+ * committed one). */
 function headPlanOf(key: string, bitmap: HeadPlan["bitmap"]): HeadPlan {
   const split =
     bitmap !== undefined ? { height: bitmap.height, h: bitmap.h, at: bitmap.at } : stillSplit(key);
   return bitmap !== undefined
-    ? { key, bitmap, split }
+    ? { key, bitmap, split, badge: bitmap.badge }
     : split !== undefined
-      ? { key, still: key, split }
+      ? { key, still: key, split, badge: stillBadge(key) }
       : { key };
 }
 
@@ -282,15 +283,17 @@ export function browserPaneKind(
     local: (host) => createPaneLocal(host),
     resolve(ctx: ObjectContext): PaneGeometry {
       // WO-5 (2026-11-27) — where it lives (home.ts): here its props are its board's with what it keeps on this desktop;
-      // elsewhere its shape alone — no page, so no glow, no failure, and never in hand (it takes no part)
+      // elsewhere its shape alone — no page, so no glow, no failure, no badge, and never in hand (it takes no part)
       const local = ctx.local as PaneLocal | undefined;
       const where = local?.where(ctx.entity) ?? PANE_ON_ITS_BOARD;
       const props = paneProps(ctx.props, where);
       const here = where.is === "here";
       const S = shapeOf(ctx.rect, deviceForProps(props), law);
-      // by night a lit page's glow reaches round the pane: the quad grows to hold it (a still's, or a live page's)
-      const { url, live } = paneAddressOf(props);
-      const lit = here && ctx.theme.name === "dark" && (url === SAMPLE_URL || live);
+      // by night a lit page's glow reaches round the pane: the quad grows to hold it (a still's, or a live page's) — and
+      // (BP-S5a) a browser profile's badge's, whose light lays a pool of its own
+      const { url, live, run } = paneAddressOf(props);
+      const badged = here && !run && local?.badge(ctx.entity) !== undefined;
+      const lit = here && ctx.theme.name === "dark" && (url === SAMPLE_URL || live || badged);
       // PT-5a — a failed page (as its face last said: a state that moves remakes the pane): its film carries a notice
       const state = here ? local?.page(ctx.entity)?.state : undefined;
       return resolvePane(
@@ -351,6 +354,9 @@ export function browserPaneKind(
       // STILL: a photograph, never passed off as the page
       const failed = words?.state.is === "failed" ? words.state : undefined;
       const still = pageStill(words?.info);
+      // BP-S5a — the browser profile's BADGE the host says the pane wears; a run's pane, whose pages never use your profiles,
+      // wears none whatever it says
+      const badge = run ? undefined : local?.badge(ctx.entity);
       // PT-4 — the page's favicon as the head can print it now (its picture decoded), the generic mark where it has none;
       // PT-5a — what the capsule says for a moment instead of its address (a download refused); PT-5b — the REST MARK on
       // the capsule of a pane that shows a photograph (never a failed one's: nothing says a rested page failed, and a
@@ -366,6 +372,7 @@ export function browserPaneKind(
           interactive: ctx.held !== undefined,
           hint: ctx.flux.hover > 0.85,
           muted: props.muted === true,
+          badge,
         },
       );
       const tpu = bandDensity(S, bandFor(ctx.view.zoom * ctx.view.dpr));
@@ -400,6 +407,7 @@ export function browserPaneKind(
         loading: words?.info.loading ?? -1,
         head,
         ...(notice === undefined ? {} : { notice }),
+        ...(badge === undefined ? {} : { badge: { light: lightOf(look, badge.color) } }),
         ...(face === undefined || local === undefined
           ? {}
           : { live: { e: ctx.entity, face, sight: local.sight } }),

@@ -44,6 +44,16 @@ export interface HeadState {
    * nothing in the address's place (never the prompt, which asks for typing a covered pane does not take), no lock, no
    * favicon; its size readout stays, since its device travels. */
   readonly covered?: true;
+  /** BP-S5a — the browser profile the pane's pages open in, as its BADGE leading the address (none: Default's, and every pane
+   * while no second profile exists — the head is as it was). */
+  readonly badge?: HeadBadge;
+}
+
+/** BP-S5a (2026-11-27) — a browser profile's BADGE as a head wears it (BP-D20 A, the lit capsule): the profile's name as it
+ * was named, and its light's id (DESIGN.md §2.11: violet, aqua, rose or lime — the look holds each one's value). */
+export interface HeadBadge {
+  readonly text: string;
+  readonly color: string;
 }
 
 /**
@@ -68,6 +78,8 @@ export function headStateOf(
     readonly muted?: boolean;
     /** WO-5: a covered pane's head — nothing said of an address, nothing it takes (its url, its info and its chrome go) */
     readonly covered?: boolean;
+    /** BP-S5a: the browser profile's badge the pane wears (`PaneLocal.badge`), or none. */
+    readonly badge?: HeadBadge | undefined;
   } = {},
 ): HeadState {
   if (chrome.covered === true)
@@ -95,7 +107,47 @@ export function headStateOf(
     viewport: S.viewport,
     ...(saying === undefined ? {} : { saying }),
     ...(rest ? { rest: true as const } : {}),
+    ...(chrome.badge === undefined ? {} : { badge: chrome.badge }),
   };
+}
+
+/**
+ * BP-S5a (2026-11-27) — WHERE A PANE'S BADGE COMES FROM: the host says which browser profile's badge a pane wears, by the
+ * pane's durable key (`KindHost.keyOf`). A pane's profile is kept on its own Mac, off the board (WO-D2 A), so no prop says
+ * it; the host reads it there and in this Mac's list (BP-S4). Where none is lent (today, and a still that lends none) no pane
+ * wears a badge and the glass is as it was. The host answers none for Default, for every pane while no second profile
+ * exists, and for a pane that lives on another desktop; a run's pane, whose pages never use your profiles, wears none
+ * whatever it answers (kind.ts). The key is the pane's own until the SDK's door carries the profiles (BP-S5b).
+ */
+export interface PaneBadges {
+  /** The badge the pane `key` wears now, or undefined: none. */
+  badge(key: string): HeadBadge | undefined;
+  /** Tell `listener` whenever any pane's badge may have moved (a switch, a rename, another light): the kind remakes the
+   * panes it asked about. Answers the way to stop telling it. */
+  changed?(listener: () => void): () => void;
+}
+
+/** The key a host lends a pane's badges under (`KindHost.use(PANE_BADGES)`). */
+export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges");
+
+/** The most characters a badge's name holds: a profile's label's bound (the contracts' `BROWSER_PROFILE_LABEL_MAX`). */
+export const BADGE_TEXT_MAX = 64;
+
+/** A code unit no name holds: C0, DEL and C1 (the contracts' label rule refuses them). */
+const isControl = (c: number): boolean => c < 0x20 || (c >= 0x7f && c <= 0x9f);
+
+/**
+ * What a host said of a pane's badge, read tolerantly (the host is another package: its answer is parsed, never trusted):
+ * a name (trimmed, 1 … `BADGE_TEXT_MAX` characters, no control character) and a light's id — else none.
+ */
+export function badgeOf(said: unknown): HeadBadge | undefined {
+  if (typeof said !== "object" || said === null) return undefined;
+  const { text, color } = said as { readonly text?: unknown; readonly color?: unknown };
+  if (typeof text !== "string" || typeof color !== "string") return undefined;
+  const name = text.trim();
+  if (name.length === 0 || name.length > BADGE_TEXT_MAX) return undefined;
+  for (let i = 0; i < name.length; i++) if (isControl(name.charCodeAt(i))) return undefined;
+  return { text: name, color };
 }
 
 /** What the head says, for a moment, of something the page asked for and may not have (the SDK's `LiveBrowserRefusal`) —
@@ -271,6 +323,8 @@ export const headKey = (S: PaneShape, st: HeadState, tpu: number): string => {
     ...(st.muted === true ? ["muted"] : []),
     // WO-5: only when covered (every other head's key stands as it was cut)
     ...(st.covered === true ? ["covered"] : []),
+    // BP-S5a: the badge's name (its light is the shader's, from the record: another light draws no new raster)
+    ...(st.badge === undefined ? [] : [`badge:${st.badge.text}`]),
   ].join("|");
 };
 

@@ -11,8 +11,11 @@
 // WO-5 (2026-11-27) — and the COVERED pane's (the playground's `covered` state): its head, whose capsule says nothing, and
 // its film's readout (notice.ts `readoutKey`), committed as runs of its colour (`STILL_NOTICES`), the words' light over
 // black, drawn by the product's own `drawReadout` on the same Node canvas.
+//
+// BP-S5a (2026-11-27) — and the default pane on the sample wearing a browser profile's badge, its name's masks with it.
 
 import { STILL_HEADS, STILL_NOTICES } from "./head-still.gen";
+import type { BadgePlace } from "./law";
 import type { HeadBitmap } from "./layout";
 import type { NoticeBitmap } from "./notice";
 
@@ -27,6 +30,10 @@ export interface StillHead {
   readonly engraving: string;
   /** The print's rows [at, height): runs of (count 1…255, r, g, b, a) — premultiplied. */
   readonly print: string;
+  /** BP-S5a — a head that wears a badge: the engraving rows' colour (its name's masks, head-canvas.ts `badgeMasks`) as runs of
+   * (count 1…255, r, g, b), and where it lies. */
+  readonly masks?: string;
+  readonly badge?: BadgePlace;
 }
 
 const bytesOf = (base64: string): Uint8Array => {
@@ -65,7 +72,21 @@ export function unpackHead(still: StillHead): HeadBitmap {
       bytes[o + 3] = pr[i + 4] as number;
     }
   }
-  return { bytes, width, height, h, at };
+  if (still.masks === undefined || still.badge === undefined)
+    return { bytes, width, height, h, at };
+  // BP-S5a: a badge's masks over the engraving's colour
+  const ms = bytesOf(still.masks);
+  px = 0;
+  for (let i = 0; i + 3 < ms.length && px < width * h; i += 4) {
+    const n = ms[i] as number;
+    for (let k = 0; k < n && px < width * h; k++, px++) {
+      const o = px * 4;
+      bytes[o] = ms[i + 1] as number;
+      bytes[o + 1] = ms[i + 2] as number;
+      bytes[o + 2] = ms[i + 3] as number;
+    }
+  }
+  return { bytes, width, height, h, at, badge: still.badge };
 }
 
 /** Run-length runs of a channel's values (count 1…255, value…), `stride` bytes a value — the maker's packing. */
@@ -155,4 +176,9 @@ export function stillNotice(key: string): NoticeBitmap | undefined {
   const bitmap = unpackNotice(still);
   notices.set(key, bitmap);
   return bitmap;
+}
+
+/** BP-S5a — where the committed head a key names laid its badge, or undefined: none committed, or it wears none. */
+export function stillBadge(key: string): BadgePlace | undefined {
+  return STILL_HEADS.find((s) => s.key === key)?.badge;
 }

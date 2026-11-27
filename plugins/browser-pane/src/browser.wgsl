@@ -327,6 +327,37 @@ fn bw_head(P: Pane, u: MatUniforms, k: PaneUniforms, q: vec2f, n: vec3f, V: vec3
   return col;
 }
 
+// ---- a browser profile's BADGE (BP-S5a, 2026-11-27; BP-D20 A, DESIGN.md §8 "A pane's browser profile"): a small display
+// laminated under the slab at the page film's depth, leading the head's address. Off, it is the film's own black under the
+// page's over-terms (the panel's scatter by day, the slab's veil of the sky, the glint); lit, the profile's name is EMITTED
+// near-white with a bloom in the glass, and its light is one point before the name. A light, not paint: by night it keeps
+// the day's level (the page's film dims to the night's) and its bloom widens. Its name's masks are the head raster's
+// engraving rows' colour (head-canvas.ts `badgeMasks`: R the name, G its bloom by day, B by night). Off
+// (`P.badgeLight.w` 0): what the head made, untouched.
+fn bw_badge(P: Pane, u: MatUniforms, k: PaneUniforms, q: vec2f, px: f32, col: vec3f, F: f32, mirror: vec3f, glint: vec3f,
+            gobo: f32, ink_tex: texture_2d<f32>, ink_samp: sampler) -> vec3f {
+  if (P.badgeLight.w < 0.5) { return col; }
+  let sd = sdf_round_box(q - P.badge.xy, P.badge.zw, P.badge.w);
+  // past its bloom's reach (4 σ of the night's) it adds nothing
+  if (sd > 4.0 * k.badge2.y) { return col; }
+  let night = clamp(u.night.x, 0.0, 1.0);
+  let level = k.glass2.w;
+  let white = srgb_to_linear(k.badge.rgb);
+  let light = srgb_to_linear(P.badgeLight.rgb);
+  let top = -P.ey.w;
+  let uvx = (q.x + P.ex.w) / (2.0 * P.ex.w);
+  let fy = clamp((q.y - top) / max(P.band.x - top, 1.0e-3), 0.0, 1.0);
+  let m = textureSampleLevel(ink_tex, ink_samp, vec2f(uvx, fy * P.ink.y), 0.0).rgb;
+  let pin = length(q - vec2f(P.badgeDot.x, P.badge.y)) - P.badgeDot.y;
+  // the display, as the page's film is shown: its panel, the over-terms, and its name and light emitted at the day's level
+  let panel = mix(srgb_to_linear(k.panelOff.rgb) * (0.5 + 0.5 * gobo), u.eigengrau.xyz, night);
+  let over = vec3f(k.glass2.y * gobo * (1.0 - night)) + F * k.glass2.x * mirror + glint;
+  let shown = mix(col, panel + over + (white * m.r + light * bw_cov(pin, px)) * level, bw_cov(sd, px));
+  // its bloom in the glass: the name's (the day's width, the night's) and the light's
+  let bloom = white * mix(m.g, m.b, night) + light * bw_blur(pin, mix(k.badge2.x, k.badge2.y, night));
+  return shown + bloom * (k.badge.w * level);
+}
+
 // ---- one pane at a desk point `s`: premultiplied colour. `px` is world units per DEVICE px at the desk; `frag` the framebuffer pixel.
 fn shade_pane(P: Pane, u: MatUniforms, k: PaneUniforms, s: vec2f, px: f32, frag: vec2f,
               gobo_tex: texture_2d<f32>, gobo_samp: sampler, noise_tex: texture_2d<f32>, noise_samp: sampler,
@@ -427,10 +458,17 @@ fn shade_pane(P: Pane, u: MatUniforms, k: PaneUniforms, s: vec2f, px: f32, frag:
         let near = exp(-max(dPage, 0.0) / (3.0 * k.optics.y)) * 0.1;
         clear = clear + glowc * ((k.glow2.z * e + near) * night);
       }
+      // BP-S5a — and a badge's light on the clear glass round it: the page's own near path, at its pool's share
+      if (night > 0.0 && P.badgeLight.w > 0.5) {
+        let db = sdf_round_box(q - P.badge.xy, P.badge.zw, P.badge.w);
+        clear = clear + srgb_to_linear(k.badge.rgb) * (exp(-max(db, 0.0) / (3.0 * k.optics.y)) * 0.1 * k.badge2.z * night);
+      }
       lin = lin + clear * wClear;
       if (inBand > 0.0) {
-        // THE HEAD: the same clear glass, engraved — the controls, the address field, the favicon's print
-        lin = lin + bw_head(P, u, k, q, n, V, pw, pxg, frag, gobo, bn, gobo_tex, gobo_samp, ink_tex, ink_samp, glowc, clear, lit) * inBand;
+        // THE HEAD: the same clear glass, engraved — the controls, the address field, the favicon's print; and (BP-S5a) a
+        // browser profile's badge leading the address, a display under it
+        let head = bw_head(P, u, k, q, n, V, pw, pxg, frag, gobo, bn, gobo_tex, gobo_samp, ink_tex, ink_samp, glowc, clear, lit);
+        lin = lin + bw_badge(P, u, k, q, pxg, head, F, mirror, glint, gobo, ink_tex, ink_samp) * inBand;
       }
     }
     if (inPage > 0.0) {
@@ -497,6 +535,11 @@ fn light_pane(P: Pane, u: MatUniforms, k: PaneUniforms, s: vec2f, gobo_tex: text
     let pool = bw_blur(bw_page(P, q), k.glow2.y) * k.glow2.x;
     let halo = exp(-max(dOut, 0.0) / max(k.glow3.y, 1.0e-3)) * step(0.0, dOut) * k.glow3.x;
     light = light + c * ((pool + halo) * night);
+  }
+  // BP-S5a — a badge's light lays a pool of its own: the page pool's path from its capsule, at its share
+  if (night > 0.0 && P.badgeLight.w > 0.5) {
+    let db = sdf_round_box(q - P.badge.xy, P.badge.zw, P.badge.w);
+    light = light + srgb_to_linear(k.badge.rgb) * (bw_blur(db, k.glow2.y) * k.glow2.x * k.badge2.z * night);
   }
   return light * P.centre.w;
 }

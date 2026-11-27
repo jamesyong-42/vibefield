@@ -1,6 +1,16 @@
 {
   "host": "Metal driver on macOS Version 26.7.2 (Build 25G332) (apple metal-3) · darwin-arm64 · webgpu 0.4.0",
   "stills": {
+    "vibefield.browser-pane:badge:day": {
+      "width": 2996,
+      "height": 2524,
+      "sha256": "8cd988414da66ee3cb94954de10166ea55ee01c8e25013b86ce1abd87d0c289a"
+    },
+    "vibefield.browser-pane:badge:night": {
+      "width": 2996,
+      "height": 2524,
+      "sha256": "1c53410a3db0c9cebca4e06b530d7371c62fcd770c780229a1753de02b4448b7"
+    },
     "vibefield.browser-pane:blank:day": {
       "width": 2996,
       "height": 2524,

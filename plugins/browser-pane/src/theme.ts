@@ -14,7 +14,12 @@
 // and keeps no copy (PT-1 ruling 10's copy, retired at PT-5a).
 //
 // The same colours by day and by night: the LIGHT changes (the Moon, the night's chain — the kit's).
+//
+// BP-S5a (2026-11-27) — a browser profile's BADGE (BP-D20 A): its name's light, emitted near-white, and each profile's light
+// by its id — DESIGN.md §2.11's four values, which a record never keeps (it keeps the id). The shader takes them as it takes
+// the glass's dress; a light is a light, the same by day and by night.
 
+import type { BrowserProfileColor } from "@vibefield/contracts";
 import { type KindPalette, type RGB, rgb, type TokenRef } from "@vibefield/plugin-sdk/desk";
 import { PANE_FINISHES, type PaneFinishName } from "./ids";
 import type { PaneFinish, PaneLookValues } from "./layout";
@@ -36,6 +41,14 @@ export interface PaneTokens {
   readonly room: TokenRef;
   readonly nightSky: TokenRef;
   readonly nightLeaves: TokenRef;
+  /** BP-S5a: a browser profile's badge (a host's dress may leave it out: the plugin's own then). */
+  readonly badge?: BadgeTokens;
+}
+
+/** BP-S5a: a browser profile's badge as tokens — its name's light, and each profile's light by its id. */
+export interface BadgeTokens {
+  readonly name: TokenRef;
+  readonly lights: Readonly<Record<BrowserProfileColor, TokenRef>>;
 }
 
 /** A host's palette as the pane reads it: its `select` (the loading line), its `cast` (the shadow's colour on the mat), and
@@ -50,7 +63,18 @@ const glass = (token: string, css: string, path: number): FinishToken => ({
   path,
 });
 
-/** The plugin's own dress (the prototype's, value for value). */
+/** BP-S5a: the badge's own dress — its name the page's drawing's near-white, and DESIGN.md §2.11's four lights. */
+export const BADGE_PALETTE: BadgeTokens = {
+  name: t("a browser profile badge's name, emitted (BP-D20 A, near-white)", "#f2f5f7"),
+  lights: {
+    violet: t("a browser profile's light: violet (DESIGN.md §2.11)", "#cec0ff"),
+    aqua: t("a browser profile's light: aqua (DESIGN.md §2.11)", "#74e0d9"),
+    rose: t("a browser profile's light: rose (DESIGN.md §2.11)", "#ffb1c8"),
+    lime: t("a browser profile's light: lime (DESIGN.md §2.11)", "#c1d58a"),
+  },
+};
+
+/** The plugin's own dress (the prototype's, value for value; the badge's, BP-S5a). */
 export const BROWSER_PANE_PALETTE: PaneTokens = {
   finishes: {
     "low-iron": glass(
@@ -79,6 +103,7 @@ export const BROWSER_PANE_PALETTE: PaneTokens = {
   room: t("the room's dim side, mirrored at a slant (the phone's)", "#6b7075"),
   nightSky: t("the Moon's sky, mirrored (the phone's)", "#0f1726"),
   nightLeaves: t("the canopy by night (the phone's)", "#040605"),
+  badge: BADGE_PALETTE,
 };
 
 /** A finish's glass, parsed: the edge colour and the path it is measured over (mm). */
@@ -94,6 +119,9 @@ export function paneLook(palette: BrowserPanePalette): PaneLookValues {
     finishes[name] = { edge: rgb(f.css), path: f.path };
   }
   const c = (token: TokenRef): RGB => rgb(token.css);
+  const badge = own.badge ?? BADGE_PALETTE;
+  const lights: Record<string, RGB> = {};
+  for (const [id, token] of Object.entries(badge.lights)) lights[id] = c(token);
   return {
     cast: rgb(palette.cast.css),
     panelOff: c(own.panelOff),
@@ -106,5 +134,11 @@ export function paneLook(palette: BrowserPanePalette): PaneLookValues {
     nightSky: c(own.nightSky),
     nightLeaves: c(own.nightLeaves),
     finishes,
+    badge: c(badge.name),
+    lights,
   };
 }
+
+/** BP-S5a: a profile's light as the look holds it, by its id — null for an id this build does not know (its dot unlit). */
+export const lightOf = (look: PaneLookValues, id: string): RGB | null =>
+  Object.hasOwn(look.lights, id) ? (look.lights[id] ?? null) : null;

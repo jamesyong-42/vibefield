@@ -29,6 +29,10 @@
 // that lives on another desktop is drawn covered (kind.ts): no face, no input, its film's READOUT (`notice`'s words
 // variant) naming the desktop. What a pane keeps on its Mac is read through `propsOf` and written through `keep`, never to
 // the board; the desk is told to remake the panes it answered for whenever their homes move.
+//
+// BP-S5a (2026-11-27) — and each pane's BADGE: the browser profile the host says it wears (`PANE_BADGES`, by its durable key —
+// the profile is kept on its Mac, off the board), read tolerantly; when the host says a badge moved, the panes it answered
+// for are remade. None lent: none worn.
 
 import {
   BROWSER_NAVIGATION,
@@ -47,11 +51,15 @@ import {
   type Sight,
 } from "@vibefield/plugin-sdk/desk";
 import {
+  badgeOf,
   faviconId,
   GENERIC_FAVICON,
   HEAD_RASTER,
+  type HeadBadge,
   type HeadState,
   headKey,
+  PANE_BADGES,
+  type PaneBadges,
   pageDocument,
   pageFavicon,
   refusalWords,
@@ -59,6 +67,7 @@ import {
 import { stillNotice } from "./head-still";
 import { PANE_ON_ITS_BOARD, type PaneKeeper, type PaneWhere, paneProps, paneWhere } from "./home";
 import { BROWSER_PANE_KIND, SAMPLE_URL } from "./ids";
+import { lastAnswer } from "./last-answer";
 import {
   HELD_CONTROLS,
   type HeldPart,
@@ -185,6 +194,9 @@ export interface PaneLocal extends KindLocal, PaneKeeper {
   saying(e: Entity): string | undefined;
   /** PT-5a — notices drawn since the desk was made (a test's witness). */
   readonly notices: number;
+  /** BP-S5a — the browser profile's badge `e` wears, as the host says it (`PANE_BADGES`, by its durable key), or undefined:
+   * none — none lent, no durable key, or an answer this pane cannot read. */
+  badge(e: Entity): HeadBadge | undefined;
 }
 
 const doorsOf = (host: KindHost | undefined): PaneDoors | undefined => {
@@ -211,17 +223,16 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
   // fade of its delete, from the props of its last record, and the document keys it no longer, so its home cannot be
   // asked. It read as its board's own then (the sample address, no page): it let go of its page at the first frame of
   // the fade and faded as the sample, or covered. It reads its last answer, whatever that was, until it is forgotten;
-  // a pane an undo brings back is asked afresh.
-  const whereWas = new Map<Entity, PaneWhere>();
+  // a pane an undo brings back is asked afresh (last-answer.ts: the one helper every read by the key takes).
+  const keyOf = (e: Entity): string | undefined => host?.keyOf?.(e);
+  const whereWas = lastAnswer<PaneWhere>(keyOf);
   const where = (e: Entity): PaneWhere => {
     if (homes === undefined) return PANE_ON_ITS_BOARD;
     homed.add(e);
-    const key = host?.keyOf?.(e);
-    if (key === undefined) return whereWas.get(e) ?? PANE_ON_ITS_BOARD;
-    const now = paneWhere(homes, key);
-    whereWas.set(e, now);
-    return now;
+    return whereWas.of(e, (key) => paneWhere(homes, key), PANE_ON_ITS_BOARD);
   };
+  // BP-S5a — the badge each pane wears, by the same rule: a removed pane fades wearing the badge it wore
+  const badgeWas = lastAnswer<HeadBadge | undefined>(keyOf);
   /** PT-3 — each pane's layout in hand, its press (on its page, or on a control until its release), and the url its record read. */
   const laidOut = new Map<
     Entity,
@@ -305,6 +316,26 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     return d;
   };
   const waiting = (): boolean => (doors()?.pending() ?? 0) > 0;
+  /** BP-S5a — the panes whose badge was asked (a badge that moves remakes them), and the source told to say so. */
+  const badged = new Set<Entity>();
+  let badges:
+    | { readonly source: PaneBadges; readonly unwatch: (() => void) | undefined }
+    | undefined;
+  const watch = (source: PaneBadges): void => {
+    if (badges?.source === source) return;
+    badges?.unwatch?.();
+    const moved = (): void => {
+      for (const e of badged) host?.remake?.(e);
+      host?.wake?.();
+    };
+    let unwatch: (() => void) | undefined;
+    try {
+      unwatch = source.changed?.(moved);
+    } catch {
+      unwatch = undefined;
+    }
+    badges = { source, unwatch };
+  };
   return {
     head(e, S, state, tpu) {
       doors();
@@ -387,6 +418,25 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     },
     get notices() {
       return notices;
+    },
+    badge(e) {
+      const source = host?.use?.(PANE_BADGES);
+      if (source === undefined) return undefined;
+      watch(source);
+      badged.add(e);
+      // (an entity the document keys no longer wears the badge it last wore, until it is forgotten: last-answer.ts)
+      return badgeWas.of(
+        e,
+        (key) => {
+          try {
+            return badgeOf(source.badge(key));
+          } catch {
+            // a host that throws is a host that says nothing: no badge, never a struck kind
+            return undefined;
+          }
+        },
+        undefined,
+      );
     },
     drop(e) {
       // A sample is recorded with no face every time. Only losing an actual page cancels an in-flight press.
@@ -502,7 +552,7 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       // WO mend C6 (2026-11-30): a pane the document keys no longer that it keyed before is a REMOVED pane, drawn
       // through the fade of its delete from what it was last told (`where`). Nothing of it is written, to this
       // desktop's store or to its board: the store refuses an edit of an entity it no longer holds, by a throw
-      if (key === undefined && whereWas.has(e)) return "away";
+      if (key === undefined && whereWas.had(e)) return "away";
       return at.kept === undefined || homes === undefined || key === undefined ? "board" : "store";
     },
     // WO-5: what a pane keeps on its Mac goes to this desktop's store, never the board; with no homes for it, the caller
@@ -513,7 +563,7 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       const key = host?.keyOf?.(e);
       // WO mend C6 (2026-11-30): a removed pane (`keeping`): refused, so its caller writes nothing. Before, it answered
       // "board", and the hand's write of a page's own navigation (hand.ts) edited an entity the store no longer held
-      if (key === undefined && whereWas.has(e)) return "refused";
+      if (key === undefined && whereWas.had(e)) return "refused";
       if (at.kept === undefined || homes === undefined || key === undefined) return "board";
       // (a refusal writes nothing: the homes moved under it, and their next word remakes the pane). WO mend B2
       // (2026-11-28): the host says each refusal in its log by the pane's type, why and the props it named (a kind has
@@ -562,13 +612,19 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       noticed.delete(e);
       releaseNotice(e);
       homed.delete(e);
-      whereWas.delete(e);
+      whereWas.forget(e);
+      badgeWas.forget(e);
+      badged.delete(e);
     },
     dispose() {
       for (const e of [...noticeRows.keys()]) releaseNotice(e);
       offHomes?.();
       homed.clear();
       whereWas.clear();
+      badgeWas.clear();
+      badges?.unwatch?.();
+      badges = undefined;
+      badged.clear();
       live.dispose();
       heads.clear();
       saying.clear();

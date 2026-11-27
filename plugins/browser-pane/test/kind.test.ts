@@ -71,14 +71,24 @@ describe("the browser pane's kind, judged by the kind-conformance harness WITH t
     // it OPENS (ICE's pick-up), and goes into no mini mat (it provides no CONTAINABLE: no chip yet)
     expect(r.plan.modes).toEqual(["idle", "selected", "held", "open"]);
     // WO-5 (2026-11-27): and `covered`, a pane on a desktop it does not live on (the harness lends no homes: drawn as its
-    // board says; its still is lent them)
-    expect(r.plan.fixtures).toEqual(["default", "smoke", "bronze", "blank", "live", "covered"]);
-    expect(r.states).toBe(6 * (4 * r.plan.zooms.length + 1));
+    // board says; its still is lent them); BP-S5a: and `badge`, the default pane, its badge lent in its still alone
+    // (playground/services.ts)
+    expect(r.plan.fixtures).toEqual([
+      "default",
+      "smoke",
+      "bronze",
+      "blank",
+      "live",
+      "covered",
+      "badge",
+    ]);
+    expect(r.states).toBe(7 * (4 * r.plan.zooms.length + 1));
     // its declaration, its program (READ: the not-compiled note), each fixture driven, its dispose
     expect(r.verdicts.map((v) => v.code)).toEqual([
       "ok",
       "ok",
       "object-wgsl-not-compiled",
+      "ok",
       "ok",
       "ok",
       "ok",

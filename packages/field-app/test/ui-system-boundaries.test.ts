@@ -1870,8 +1870,9 @@ describe("UI system ownership boundaries", () => {
     // exact, never skipped: a kind's material is its own recipe in its palette, each colour naming its source (DESIGN.md
     // §5.1: none a DESIGN.md token yet), and a kind prints a look's ink as `rgb(…)` where it draws words.
     const allow = new Map<string, number>([
-      // the pane's glass, frost, film and mirrored room (§5.1; BROWSER.md Q-10)
-      ["browser-pane/src/theme.ts", 16],
+      // the pane's glass, frost, film and mirrored room (§5.1; BROWSER.md Q-10); and a browser profile's badge, its name's
+      // near-white and the four lights of §2.11 the pane's shader takes as its dress (BP-S5a, 2026-11-27)
+      ["browser-pane/src/theme.ts", 21],
       // a failed page's words, in the look's `notice` ink
       ["browser-pane/src/kind.ts", 1],
       // WO-5 (2026-11-27): that ink in the covered pane's committed readout's key (make-head-still.ts)

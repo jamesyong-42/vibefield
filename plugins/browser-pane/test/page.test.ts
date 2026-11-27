@@ -160,31 +160,41 @@ describe("the head — keyed by what it says and its band", () => {
     expect(engraveSplit(118)).toEqual({ h: 58, at: 60 });
   });
 
-  it("the committed heads are a still's: the default pane on the sample and on a blank page, a phone's on the sample, the default pane on a live page (PT-2), at the still's band", () => {
+  it("the committed heads are a still's: the default pane on the sample and on a blank page, a phone's on the sample, the default pane on a live page (PT-2), and on the sample wearing a badge (BP-S5a), at the still's band", () => {
     const phone = deviceById("phone");
     if (phone === undefined) throw new Error("phone");
     const P = shapeOf(cutOf(phone), phone);
-    const want = [
-      headKey(S, headStateOf(SAMPLE_URL, S), bandDensity(S, bandFor(2))),
-      headKey(S, headStateOf("about:blank", S), bandDensity(S, bandFor(2))),
-      headKey(P, headStateOf(SAMPLE_URL, P), bandDensity(P, bandFor(2))),
+    /** A head's keys at rest and in hand, at the still's band. */
+    const keys = (
+      shape: typeof S,
+      url: string,
+      info?: { readonly address: string },
+      badge?: { readonly text: string; readonly color: string },
+    ) =>
+      [false, true].map((interactive) =>
+        headKey(
+          shape,
+          headStateOf(url, shape, info, null, undefined, false, { interactive, badge }),
+          bandDensity(shape, bandFor(2)),
+        ),
+      );
+    const heads = [
+      keys(S, SAMPLE_URL),
+      keys(S, "about:blank"),
+      keys(P, SAMPLE_URL),
       // the playground's live state: the face's words (playground/live.ts) say its address
-      headKey(
-        S,
-        headStateOf("https://lumen.example/reader", S, { address: "https://lumen.example/reader" }),
-        bandDensity(S, bandFor(2)),
-      ),
+      keys(S, "https://lumen.example/reader", { address: "https://lumen.example/reader" }),
+      // the playground's badge state: playground/services.ts lends it "Work", in violet
+      keys(S, SAMPLE_URL, undefined, { text: "Work", color: "violet" }),
     ];
+    const want = heads.map(([rest]) => rest as string);
     // WO-5 (2026-11-27): and the covered pane's (the playground's covered state), one head: never in hand
     const covered = headKey(
       S,
       headStateOf("", S, undefined, null, undefined, false, { covered: true }),
       bandDensity(S, bandFor(2)),
     );
-    expect(STILL_HEADS.map((h) => h.key)).toEqual([
-      ...want.flatMap((k) => [k, `${k}|interactive`]),
-      covered,
-    ]);
+    expect(STILL_HEADS.map((h) => h.key)).toEqual([...heads.flat(), covered]);
     expect(stillSplit(covered)).toBeDefined();
     for (const key of want) {
       const bm = stillHead(key);

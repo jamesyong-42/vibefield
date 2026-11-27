@@ -19,8 +19,10 @@
 //    blessed once by the named flag — its dress AND its writing (DK-17b; ICE I35): a still lends the desk's hand
 //    (`TEXT_RASTER`, the product's faces on a Node canvas) and the pad reads it, so `written` and `long` carry their
 //    comments, each inside the pad's own box;
-//  - the browser pane (plugins/browser-pane — PORTALS' first kind, PT-1): held to ITS golden over its five playground states (PT-2's
-//    `live` a web page's face, filled by `stillLive` over the pane's own playground/live.ts — the one that READS what was lent),
+//  - the browser pane (plugins/browser-pane — PORTALS' first kind, PT-1): held to ITS golden over its seven playground states (PT-2's
+//    `live` a web page's face, filled by `stillLive` over the pane's own playground/live.ts — one that READS what was lent; WO-5's
+//    `covered` a pane on a desktop it does not live on, lent the desk's homes, and BP-S5a's `badge` a pane in a browser
+//    profile, its lit badge lent, both by the pane's own playground/services.ts — the others),
 //    blessed once by the named flag — it reads none of the desk's hand (its head is its own lent service's, and a Node still
 //    draws the committed heads); and a PHONE-SIZE pane, drawn at a phone's cut, judged by its face's colour count and
 //    contrast, never a hash: its page the phone's own 66.59 mm display across, light with contrast by day and dark by night,
@@ -436,8 +438,9 @@ describe("the browser pane — PORTALS' first kind (PT-1)", () => {
     ran = await still(PANE);
   });
 
-  // WO-5 (2026-11-27): and its sixth, `covered` — a pane on a desktop it does not live on, lent the desk's homes
-  it("is held to its golden: its six playground states by day and by night, blessed once by the named flag", () => {
+  // WO-5 (2026-11-27): and its sixth, `covered` — a pane on a desktop it does not live on, lent the desk's homes; BP-S5a:
+  // and its seventh, `badge` — a pane in a browser profile, lent its badge
+  it("is held to its golden: its seven playground states by day and by night, blessed once by the named flag", () => {
     expect(ran.code).toBe(0);
     expect(ran.stills.map((s) => `${s.state} · ${s.theme}: ${s.code}`)).toEqual([
       "default · day: ok",
@@ -446,28 +449,28 @@ describe("the browser pane — PORTALS' first kind (PT-1)", () => {
       "blank · day: ok",
       "live · day: ok",
       "covered · day: ok",
+      "badge · day: ok",
       "default · night: ok",
       "smoke · night: ok",
       "bronze · night: ok",
       "blank · night: ok",
       "live · night: ok",
       "covered · night: ok",
+      "badge · night: ok",
     ]);
     for (const s of ran.stills) expect(s.detail).toContain("held to its golden");
   });
 
-  it("reads none of the desk's hand — its head is its own service's, and a Node still draws the committed heads — but a web page READS the faces lent (PT-2), a covered pane the desk's homes (WO-5), and each state is its own", () => {
-    for (const s of ran.stills)
-      expect(s.lent, `${s.state} · ${s.theme}`).toEqual(
-        s.state === "live"
-          ? ["live"]
-          : s.state === "covered"
-            ? ["vibefield.desk.homes"]
-            : undefined,
-      );
+  it("reads none of the desk's hand — its head is its own service's, and a Node still draws the committed heads — but a web page READS the faces lent (PT-2), a covered pane the desk's homes (WO-5), a pane in a browser profile its badge (BP-S5a), and each state is its own", () => {
+    const lent: Record<string, readonly string[]> = {
+      live: ["live"],
+      covered: ["vibefield.desk.homes"],
+      badge: ["vibefield.browser-pane.badges"],
+    };
+    for (const s of ran.stills) expect(s.lent, `${s.state} · ${s.theme}`).toEqual(lent[s.state]);
     for (const theme of ["day", "night"]) {
       const shas = ran.stills.filter((s) => s.theme === theme).map((s) => s.sha256);
-      expect(new Set(shas).size, theme).toBe(6);
+      expect(new Set(shas).size, theme).toBe(7);
     }
   });
 
@@ -599,6 +602,178 @@ describe("the browser pane — PORTALS' first kind (PT-1)", () => {
         const mat = region(day, -S.half[0] - 60, top - 60, -S.half[0] - 30, top - 30);
         expect(head.max - mat.mean, "the resting address against the mat").toBeGreaterThan(80);
         expect(head.colours, "the head's colours").toBeGreaterThan(20);
+      } finally {
+        day.dispose();
+        night.dispose();
+      }
+    } finally {
+      await gpu.destroy();
+    }
+  });
+
+  it("draws a browser profile's badge as DESIGN.md §8 says (BP-S5a; BP-D20 A): a dark display leading the address, its name emitted near-white, its light violet — and by night the name keeps its brightness while the host's engraving dims", async () => {
+    const gpu: StillGpu = await stillGpu();
+    try {
+      type Size = { readonly w: number; readonly h: number };
+      const mod = (await import(/* @vite-ignore */ join(PANE, "src", "index.ts"))) as {
+        readonly browserPane: ObjectBinding;
+        readonly browserPaneManifest: {
+          readonly contributes?: { readonly objects?: readonly ObjectContribution[] };
+        };
+        readonly PANE_BADGES: Parameters<typeof service>[0];
+        readonly PANE_SIZE: Size;
+        readonly SAMPLE_URL: string;
+        readonly MM: number;
+        readonly shapeOf: (size: Size) => unknown;
+        readonly headStateOf: (
+          url: string,
+          S: unknown,
+          info: undefined,
+          icon: null,
+          saying: undefined,
+          rest: boolean,
+          chrome: { readonly badge: { readonly text: string; readonly color: string } },
+        ) => unknown;
+        readonly headKey: (S: unknown, st: unknown, tpu: number) => string;
+        readonly bandDensity: (S: unknown, band: number) => number;
+        readonly bandFor: (zoomDpr: number) => number;
+        readonly stillBadge: (key: string) =>
+          | {
+              readonly cap: readonly [number, number, number, number];
+              readonly dot: readonly [number, number];
+            }
+          | undefined;
+        readonly resolvePane: (
+          rect: { readonly cx: number; readonly cy: number } & Size,
+          flux: { readonly lift: number; readonly hover: number; readonly fade: number },
+          S: unknown,
+        ) => unknown;
+        readonly badgeRect: (
+          G: unknown,
+          place: NonNullable<ReturnType<typeof mod.stillBadge>>,
+        ) => { readonly cx: number; readonly cy: number; readonly w: number; readonly h: number };
+      };
+      const row = mod.browserPaneManifest.contributes?.objects?.[0] as ObjectContribution;
+      const type: WidgetType = buildObjectType({ ...row, behaviors: [] }, mod.browserPane);
+      const cut = mod.PANE_SIZE;
+      const S = mod.shapeOf(cut);
+      const work = { text: "Work", color: "violet" } as const;
+      const st = mod.headStateOf(mod.SAMPLE_URL, S, undefined, null, undefined, false, {
+        badge: work,
+      });
+      const place = mod.stillBadge(mod.headKey(S, st, mod.bandDensity(S, mod.bandFor(2))));
+      if (place === undefined) throw new Error("the badge's head is not committed");
+      const frame = stillFrame(cut, kindOfBinding(mod.browserPane)?.reach ?? 0);
+      const dpr = 2;
+      const draw = (theme: "light" | "dark") =>
+        createStill({
+          device: gpu.device,
+          format: "rgba8unorm",
+          size: frame.size,
+          dpr,
+          objects: [type],
+          theme,
+          palette: productPalette[theme],
+          services: [service(mod.PANE_BADGES, { badge: () => work })],
+          stage: ({ engine }) => {
+            engine.ops.spawnWidget(row.type, {
+              x: frame.at.x,
+              y: frame.at.y,
+              w: cut.w,
+              h: cut.h,
+              props: {},
+              undoable: false,
+            });
+          },
+        });
+      // the pane's own frame → the still's device px, through the badge's rect as the pane's eye sees it (law.ts `badgeRect`:
+      // the pane at rest, its centre the world's origin and the still's centre)
+      const G = mod.resolvePane({ cx: 0, cy: 0, ...cut }, { lift: 0, hover: 0, fade: 1 }, S);
+      const seen = mod.badgeRect(G, place);
+      const W = frame.size.width;
+      const H = frame.size.height;
+      const k = seen.w / (2 * place.cap[2]);
+      const mm = mod.MM;
+      const at = (u: number, v: number) =>
+        [
+          Math.round((seen.cx + (u - place.cap[0]) * k + W / 2) * dpr),
+          Math.round((seen.cy + (v - place.cap[1]) * k + H / 2) * dpr),
+        ] as const;
+      const shot = (s: { readonly width: number; readonly rgba: Uint8Array }) => ({
+        rgb: (x: number, y: number) => {
+          const i = (y * s.width + x) * 4;
+          return [s.rgba[i] as number, s.rgba[i + 1] as number, s.rgba[i + 2] as number] as const;
+        },
+        /** the lightest and darkest luma over the pane-frame box [u0, u1] × [v0, v1] */
+        lumas: (u0: number, v0: number, u1: number, v1: number) => {
+          const [x0, y0] = at(u0, v0);
+          const [x1, y1] = at(u1, v1);
+          let min = 255;
+          let max = 0;
+          for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+              const i = (y * s.width + x) * 4;
+              const l =
+                0.2126 * (s.rgba[i] as number) +
+                0.7152 * (s.rgba[i + 1] as number) +
+                0.0722 * (s.rgba[i + 2] as number);
+              min = Math.min(min, l);
+              max = Math.max(max, l);
+            }
+          return { min, max };
+        },
+      });
+      const [cu, cv, chx, chy] = place.cap;
+      const [du, dr] = place.dot;
+      const day = await draw("light");
+      const night = await draw("dark");
+      try {
+        for (const [when, s] of [
+          ["day", shot(day)],
+          ["night", shot(night)],
+        ] as const) {
+          // the name, emitted: near-white in the capsule past the dot
+          const name = s.lumas(
+            du + dr + 1.2 * mm,
+            cv - 1.3 * mm,
+            cu + chx - 1.9 * mm,
+            cv + 1.3 * mm,
+          );
+          expect(name.max, `the name's light by ${when}`).toBeGreaterThan(215);
+          // the display: the film's black under the glass, at the capsule's leading end past its dot's bloom
+          const film = s.lumas(
+            cu - chx + 0.4 * mm,
+            cv - chy * 0.5,
+            du - dr - 0.3 * mm,
+            cv + chy * 0.5,
+          );
+          expect(film.min, `the display's black by ${when}`).toBeLessThan(45);
+          // its light, one point: violet — blue its strongest channel, green its weakest
+          const [r, g, b] = s.rgb(...at(du, cv));
+          expect(b, `its light's blue by ${when} (${r} ${g} ${b})`).toBeGreaterThanOrEqual(r);
+          expect(b - g, `its light's violet by ${when} (${r} ${g} ${b})`).toBeGreaterThan(20);
+        }
+        // by night it keeps its brightness (a light, not paint); the host's engraving, past the lock and the favicon, dims
+        const nameDay = shot(day).lumas(
+          du + dr + 1.2 * mm,
+          cv - 1.3 * mm,
+          cu + chx - 1.9 * mm,
+          cv + 1.3 * mm,
+        );
+        const nameNight = shot(night).lumas(
+          du + dr + 1.2 * mm,
+          cv - 1.3 * mm,
+          cu + chx - 1.9 * mm,
+          cv + 1.3 * mm,
+        );
+        expect(nameNight.max, "the name by night against by day").toBeGreaterThan(
+          nameDay.max * 0.9,
+        );
+        const host = (s: ReturnType<typeof shot>) =>
+          s.lumas(cu + chx + 8 * mm, cv - 1.3 * mm, cu + chx + 30 * mm, cv + 1.3 * mm);
+        expect(host(shot(night)).max, "the host's engraving by night against by day").toBeLessThan(
+          host(shot(day)).max * 0.7,
+        );
       } finally {
         day.dispose();
         night.dispose();

@@ -15,6 +15,15 @@
 // THE SERVICE (PT-1 ruling 8): the plugin's DOM half lends `headRaster()` under `HEAD_RASTER` wherever the platform has
 // an OffscreenCanvas (the product's renderer); the same `drawHead` makes the committed raster a Node still draws
 // (scripts/make-head-still.ts), on a Node canvas.
+//
+// BP-S5a (2026-11-27) — A BROWSER PROFILE'S BADGE (BP-D20 A): a capsule LEADING the address, the profile's name in it and
+// its light's dot before the name. It is not engraved: it is a display under the slab, which the shader draws from the
+// record (where it lies, its light) and from its name's MASKS, which the raster carries in its engraving rows' colour
+// channels (`badgeMasks`). Where it stands (DESIGN.md §8 "A pane's browser profile"): at rest it leads the centred address
+// group, the host cut with … to make room; in hand it stands outside the capsule's left end, its name cut to the room the
+// forward chevron leaves it; on a narrow (a phone's) head it leads the field — in hand that is the capsule, whose frost is
+// cut away over it. Never while the capsule says something else for a moment, or the narrow head's hint stands in for the
+// address: those stand alone.
 
 import { PROMPT } from "./address";
 import {
@@ -27,7 +36,7 @@ import {
   headSize,
   type PageFavicon,
 } from "./head";
-import { bandLayout, type PaneShape } from "./law";
+import { BADGE_CUT, type BadgePlace, BROWSER, bandLayout, type PaneShape } from "./law";
 import type { HeadBitmap } from "./layout";
 import { drawNotice, drawReadout, type NoticeContext, noticeBytes } from "./notice-canvas";
 import { sampleFavicon } from "./sample-page";
@@ -75,8 +84,41 @@ export interface HeadCanvas {
   height: number;
 }
 
+/** BP-S5a — a badge as the head laid it: its place (the pane's frame), and its name as cut, where it is written (its start u,
+ * its middle v) — what its masks are drawn from (`badgeMasks`). */
+export interface LaidBadge extends BadgePlace {
+  readonly text: string;
+  readonly at: readonly [number, number];
+}
+
+/**
+ * BP-S5a — a badge's name measured and cut, at its size and weight (the context's font is left the badge's): cut with … past
+ * `BADGE_CUT.max`, or past what `room` — the whole badge's, world units — leaves the name; and the badge's width. Undefined
+ * when not even a letter and … has room. Cut by code point, so no surrogate pair is split.
+ */
+export function cutBadge(
+  ctx: Pick<HeadContext, "measureText" | "font">,
+  name: string,
+  mm: number,
+  room: number,
+): { readonly text: string; readonly w: number } | undefined {
+  const frame = (BADGE_CUT.padDot + BADGE_CUT.dot + BADGE_CUT.dotGap + BADGE_CUT.pad) * mm;
+  const max = Math.min(BADGE_CUT.max * mm, room - frame);
+  ctx.font = `600 ${BADGE_CUT.size * mm}px ${SANS}`;
+  const width = (s: string): number => ctx.measureText(s).width;
+  let text = name;
+  if (width(text) > max) {
+    const chars = [...name];
+    while (chars.length > 1 && width(`${chars.join("")}…`) > max) chars.pop();
+    text = `${chars.join("")}…`;
+  }
+  const tw = width(text);
+  return tw > max ? undefined : { text, w: frame + tw };
+}
+
 /** Cut a pane's head into `canvas` (resized to fit) at `tpu` texels per world unit; `favicon` is the print's picture, or null
- * — and a head that says the GENERIC mark (`st.favicon`) has a globe engraved where the picture would be printed. */
+ * — and a head that says the GENERIC mark (`st.favicon`) has a globe engraved where the picture would be printed. BP-S5a: a
+ * head that wears a badge answers where it laid it. */
 export function drawHead(
   canvas: HeadCanvas,
   ctx: HeadContext,
@@ -84,7 +126,7 @@ export function drawHead(
   st: HeadState,
   tpu: number,
   favicon: CanvasImageSource | null,
-): { readonly width: number; readonly height: number } {
+): { readonly width: number; readonly height: number; readonly badge?: LaidBadge } {
   const L = bandLayout(S);
   const hx = S.half[0];
   const top = -S.half[1];
@@ -189,13 +231,25 @@ export function drawHead(
     ? "Double-click to browse"
     : (st.saying ?? (st.display || (st.covered === true ? "" : PROMPT)));
   if (compactHint) favicon = null;
+  // BP-S5a — THE BADGE: the room it has (in hand on a wide head, from the forward chevron's reach to the capsule's end; else
+  // the field's), its name cut to it, and where the address's field starts (after it, on a narrow head)
+  const lead = BADGE_CUT.gap * mm;
+  const outside = active && !L.compact;
+  const reach = L.forward !== null ? L.forward[0] + L.glyph * 0.62 : -S.half[0] + S.border;
+  const badge =
+    st.badge === undefined || saying || compactHint
+      ? undefined
+      : cutBadge(ctx, st.badge.text, mm, outside ? cx - chx - lead - reach : right - left - lead);
+  const from = badge !== undefined && L.compact ? left + badge.w + lead : left;
   ctx.font = `${st.display || saying ? 600 : 500} ${size}px ${SANS}`;
   ctx.textBaseline = "middle";
   const generic = !compactHint && !saying && favicon === null && st.favicon === GENERIC_FAVICON;
   const icon = favicon || generic ? 2.8 * mm : 0;
   const gap = favicon || generic ? 1.15 * mm : 0;
   const lock = !compactHint && !saying && st.secure && st.display ? 1.95 * mm : 0;
-  const room = right - left - icon - gap - lock;
+  // at rest on a wide head the badge LEADS the centred group: the group is centred with it, the host cut to make room
+  const leads = badge !== undefined && !active && !L.compact ? badge.w + lead : 0;
+  const room = right - from - icon - gap - lock - leads;
   let shown = text;
   if (ctx.measureText(shown).width > room) {
     while (shown.length > 1 && ctx.measureText(`${shown}…`).width > room)
@@ -203,7 +257,27 @@ export function drawHead(
     shown = `${shown}…`;
   }
   const tw = ctx.measureText(shown).width;
-  let x = Math.max(left, (left + right) / 2 - (tw + icon + gap + lock) / 2);
+  let x = Math.max(from, (from + right) / 2 - (tw + icon + gap + lock + leads) / 2);
+  let laid: LaidBadge | undefined;
+  if (badge !== undefined) {
+    const at = outside ? cx - chx - lead - badge.w : L.compact ? left : x;
+    x += leads;
+    const capH = L.address[3];
+    const d = BADGE_CUT.dot * mm;
+    laid = {
+      cap: [at + badge.w / 2, cy, badge.w / 2, capH],
+      dot: [at + BADGE_CUT.padDot * mm + d / 2, d / 2],
+      text: badge.text,
+      at: [at + (BADGE_CUT.padDot + BADGE_CUT.dot + BADGE_CUT.dotGap) * mm, cy + 0.08 * mm],
+    };
+    if (active && L.compact) {
+      // in hand a narrow head's badge stands IN its capsule: the frost is cut away over it, clear glass over the display
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.roundRect(at, cy - capH, badge.w, 2 * capH, capH);
+      ctx.fill();
+    }
+  }
   ctx.globalCompositeOperation = active ? "destination-out" : "source-over";
   if (lock) {
     ctx.lineWidth = 0.24 * mm;
@@ -276,7 +350,106 @@ export function drawHead(
     ctx.drawImage(favicon, iconAt, cy - icon / 2, icon, icon);
     ctx.restore();
   }
-  return { width, height };
+  return laid === undefined ? { width, height } : { width, height, badge: laid };
+}
+
+/** How far past its capsule a badge's masks reach (mm): past its name's bloom by night (3σ from a letter, and a letter
+ * stands a pad inside the capsule). */
+export const BADGE_MASK_MARGIN = 2.6;
+
+/** A separable Gaussian blur of a coverage field, σ per axis in texels, its edges clamped (the field's margin is clear). */
+function blurred(src: Float32Array, w: number, h: number, sx: number, sy: number): Float32Array {
+  const pass = (from: Float32Array, sigma: number, along: "x" | "y"): Float32Array => {
+    if (!(sigma > 0.05)) return from.slice();
+    const r = Math.ceil(3 * sigma);
+    const k = new Float32Array(2 * r + 1);
+    let sum = 0;
+    for (let i = -r; i <= r; i++) {
+      k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
+      sum += k[i + r] as number;
+    }
+    for (let i = 0; i < k.length; i++) k[i] = (k[i] as number) / sum;
+    const out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let a = 0;
+        for (let i = -r; i <= r; i++) {
+          const at =
+            along === "x"
+              ? y * w + Math.min(w - 1, Math.max(0, x + i))
+              : Math.min(h - 1, Math.max(0, y + i)) * w + x;
+          a += (from[at] as number) * (k[i + r] as number);
+        }
+        out[y * w + x] = a;
+      }
+    return out;
+  };
+  return pass(pass(src, sx, "x"), sy, "y");
+}
+
+/**
+ * BP-S5a — A BADGE'S MASKS, laid into a drawn head's bitmap (its canvas is still the head's, read back): the name drawn alone,
+ * white, at the head's density — so as crisp as its words at every band — and read back over the capsule and its margin. The
+ * engraving rows' COLOUR channels then carry it (their alpha stays the engraving): R the name's coverage, G its bloom by day
+ * (σ the law's day width), B by night (its night width); none outside that margin. The bitmap answers where the badge lies.
+ */
+export function badgeMasks(
+  canvas: HeadCanvas,
+  ctx: HeadContext,
+  S: PaneShape,
+  bitmap: HeadBitmap,
+  laid: LaidBadge,
+): HeadBitmap {
+  const L = bandLayout(S);
+  const mm = L.glyph / 4.2;
+  const hx = S.half[0];
+  const top = -S.half[1];
+  const { width, h } = bitmap;
+  const sx = width / (2 * hx);
+  const sy = h / (S.band - top);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(sx, 0, 0, sy, hx * sx, -top * sy);
+  ctx.fillStyle = "white";
+  ctx.font = `600 ${BADGE_CUT.size * mm}px ${SANS}`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText(laid.text, laid.at[0], laid.at[1]);
+  const [cu, cv, chx, chy] = laid.cap;
+  const m = BADGE_MASK_MARGIN * mm;
+  const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), hi);
+  const x0 = clamp(Math.floor((cu - chx - m + hx) * sx), width);
+  const x1 = clamp(Math.ceil((cu + chx + m + hx) * sx), width);
+  const y0 = clamp(Math.floor((cv - chy - m - top) * sy), h);
+  const y1 = clamp(Math.ceil((cv + chy + m - top) * sy), h);
+  const W = x1 - x0;
+  const H = y1 - y0;
+  const bytes = new Uint8Array(bitmap.bytes);
+  for (let i = 0; i < width * h; i++) {
+    bytes[i * 4] = 0;
+    bytes[i * 4 + 1] = 0;
+    bytes[i * 4 + 2] = 0;
+  }
+  if (W > 0 && H > 0) {
+    const data = ctx.getImageData(x0, y0, W, H).data;
+    const cov = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) cov[i] = (data[i * 4 + 3] as number) / 255;
+    const [day = 0.5, night = 0.8] = BROWSER.badge.sigma;
+    const g = blurred(cov, W, H, day * mm * sx, day * mm * sy);
+    const b = blurred(cov, W, H, night * mm * sx, night * mm * sy);
+    const byte = (v: number) => Math.round(Math.min(Math.max(v, 0), 1) * 255);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const o = ((y0 + y) * width + x0 + x) * 4;
+        bytes[o] = byte(cov[i] as number);
+        bytes[o + 1] = byte(g[i] as number);
+        bytes[o + 2] = byte(b[i] as number);
+      }
+  }
+  return { ...bitmap, bytes, badge: { cap: laid.cap, dot: laid.dot } };
 }
 
 /** A drawn head read back as the pass lays it: premultiplied RGBA rows (the engraving's alpha and the print's colour), its split. */
@@ -341,8 +514,12 @@ export function headRaster(
   };
   return {
     raster(S, st, tpu) {
-      const { width, height } = drawHead(canvas, ctx as HeadContext, S, st, tpu, icon(st.favicon));
-      return headBitmap(ctx as HeadContext, width, height);
+      const drawn = drawHead(canvas, ctx as HeadContext, S, st, tpu, icon(st.favicon));
+      const bitmap = headBitmap(ctx as HeadContext, drawn.width, drawn.height);
+      // BP-S5a: a badge's name's masks laid into its engraving rows' colour
+      return drawn.badge === undefined
+        ? bitmap
+        : badgeMasks(canvas, ctx as HeadContext, S, bitmap, drawn.badge);
     },
     picture: pictures.offer,
     notice(spec) {

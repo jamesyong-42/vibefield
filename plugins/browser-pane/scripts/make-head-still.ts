@@ -20,8 +20,8 @@ import { kindPalette, type LiveInfo } from "@vibefield/plugin-sdk/desk";
 import { productPalette } from "@vibefield/plugin-sdk/testing";
 import { COVERED_HOME } from "../playground/services";
 import { cutOf, DEFAULT_DEVICE, type Device, deviceById } from "../src/devices";
-import { bandDensity, bandFor, headKey, headStateOf } from "../src/head";
-import { drawHead, type HeadContext, headBitmap } from "../src/head-canvas";
+import { bandDensity, bandFor, type HeadBadge, headKey, headStateOf } from "../src/head";
+import { badgeMasks, drawHead, type HeadContext, headBitmap } from "../src/head-canvas";
 import { packRuns } from "../src/head-still";
 import { SAMPLE_URL } from "../src/ids";
 import { shapeOf } from "../src/law";
@@ -34,12 +34,15 @@ import { paneLook } from "../src/theme";
 const STILL_ZOOM_DPR = 2;
 
 /** The heads a still draws: the default pane on the sample and on a blank page, a phone's pane on the sample — and (PT-2) the
- * default pane on a live page, its words the face's (the playground's `live` state: playground/live.ts says its address). */
+ * default pane on a live page, its words the face's (the playground's `live` state: playground/live.ts says its address) —
+ * and (BP-S5a) the default pane on the sample wearing a browser profile's badge (the playground's `badge` state: its
+ * playground/services.ts lends "Work", in violet), its name's masks committed with it. */
 const LIVE_URL = "https://lumen.example/reader";
 const HEADS: readonly {
   readonly device: Device;
   readonly url: string;
   readonly info?: LiveInfo;
+  readonly badge?: HeadBadge;
   readonly what: string;
 }[] = [
   { device: DEFAULT_DEVICE, url: SAMPLE_URL, what: "the default pane on the sample" },
@@ -50,6 +53,12 @@ const HEADS: readonly {
     url: LIVE_URL,
     info: { address: LIVE_URL },
     what: "the default pane on a live page",
+  },
+  {
+    device: DEFAULT_DEVICE,
+    url: SAMPLE_URL,
+    badge: { text: "Work", color: "violet" },
+    what: "the default pane on the sample, wearing a badge",
   },
 ];
 
@@ -64,23 +73,32 @@ const ctx = canvas.getContext("2d") as unknown as HeadContext;
 
 const rows: string[] = [];
 let total = 0;
-for (const { device, url, info, what } of HEADS) {
+for (const { device, url, info, badge, what } of HEADS) {
   // the size a document holds for the device (a new pane's, a device switch's) — what a still spawns, so the keys agree
   const S = shapeOf(cutOf(device), device);
   for (const interactive of [false, true]) {
-    const st = headStateOf(url, S, info, null, undefined, false, { interactive });
+    const st = headStateOf(url, S, info, null, undefined, false, { interactive, badge });
     const tpu = bandDensity(S, bandFor(STILL_ZOOM_DPR));
     const fav = st.favicon === "sample" ? (favicon as unknown as CanvasImageSource) : null;
-    const { width, height } = drawHead(canvas, ctx, S, st, tpu, fav);
-    const bm = headBitmap(ctx, width, height);
+    const drawn = drawHead(canvas, ctx, S, st, tpu, fav);
+    const { width, height } = drawn;
+    const plain = headBitmap(ctx, width, height);
+    // BP-S5a: a badge's name's masks in the engraving rows' colour, and where it lies
+    const bm = drawn.badge === undefined ? plain : badgeMasks(canvas, ctx, S, plain, drawn.badge);
     const engraving = base64(packRuns(bm.bytes, 0, width * bm.h, [3]));
     const print = base64(packRuns(bm.bytes, bm.at * width, width * height, [0, 1, 2, 3]));
-    total += engraving.length + print.length;
+    const masks =
+      bm.badge === undefined ? "" : base64(packRuns(bm.bytes, 0, width * bm.h, [0, 1, 2]));
+    total += engraving.length + print.length + masks.length;
+    const worn =
+      bm.badge === undefined
+        ? ""
+        : `\n    masks:\n      ${JSON.stringify(masks)},\n    badge: ${JSON.stringify(bm.badge)},`;
     rows.push(
-      `  // ${what}: ${width} × ${height} texels at ${tpu} a world unit\n  {\n    key: ${JSON.stringify(headKey(S, st, tpu))},\n    width: ${width},\n    height: ${height},\n    h: ${bm.h},\n    at: ${bm.at},\n    engraving:\n      ${JSON.stringify(engraving)},\n    print:\n      ${JSON.stringify(print)},\n  },`,
+      `  // ${what}: ${width} × ${height} texels at ${tpu} a world unit\n  {\n    key: ${JSON.stringify(headKey(S, st, tpu))},\n    width: ${width},\n    height: ${height},\n    h: ${bm.h},\n    at: ${bm.at},\n    engraving:\n      ${JSON.stringify(engraving)},\n    print:\n      ${JSON.stringify(print)},${worn}\n  },`,
     );
     console.log(
-      `${what}: ${width} × ${height}, ${engraving.length + print.length} base64 characters`,
+      `${what}${interactive ? " (in hand)" : ""}: ${width} × ${height}, ${engraving.length + print.length + masks.length} base64 characters`,
     );
   }
 }

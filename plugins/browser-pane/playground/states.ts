@@ -21,5 +21,8 @@ export default {
     // lives on (DESIGN.md §8). Its still is lent the desk's homes saying so (playground/services.ts); the harness, which lends
     // none, draws it as the pane its board says
     covered: {},
+    // BP-S5a — a new pane on the sample, opened in a browser profile: its glass wears the profile's lit badge, "Work" in
+    // violet, leading the address — what its host tells it, not a prop (playground/services.ts lends it this state alone)
+    badge: {},
   },
 };
