@@ -8642,6 +8642,9 @@ export async function bootstrap(
       audit,
       isWindowToken: (tokenId) => windowTokenIds.has(tokenId),
       boardKnown: boardKnownIn(docs),
+      // WO-3 (2026-11-27): the stable id a where-made object's home names, never the roster's (it moves at a relink)
+      device: () => devices.localDeviceId(),
+      logger: logger.child({ component: "objects" }),
     });
     api.register("needs.answer", async (ctx, params) => {
       admitSparkActor(ctx, "needs.answer");

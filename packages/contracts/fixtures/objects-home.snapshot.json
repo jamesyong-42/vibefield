@@ -1,0 +1,31 @@
+{
+  "docId": "doc-main",
+  "device": "local-0f3c9a52-8d1e-4b7a-9c3e-2f1a6b5d4e70",
+  "entries": [
+    {
+      "key": "peer-a-7",
+      "version": 3,
+      "moved": true,
+      "props": {
+        "url": "https://mail.example.com/inbox",
+        "runAddress": "",
+        "agentRun": "",
+        "muted": false,
+        "userAgent": "",
+        "userAgentMode": "device",
+        "navigatorPlatform": "",
+        "inputMode": "device"
+      }
+    },
+    {
+      "key": "peer-a-9",
+      "version": 1,
+      "props": {
+        "binding": {
+          "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+          "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-1"
+        }
+      }
+    }
+  ]
+}

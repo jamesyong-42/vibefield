@@ -3558,6 +3558,32 @@ export const METHODS: MethodDef[] = [
     locality: "local",
     subscription: { shape: "stream", cadenceFloorMs: PRODUCT_API_LIMITS.STREAM_MIN_INTERVAL_MS },
   }),
+  // WO-3 (2026-11-27; objects.ts) — the per-Mac store: a where-made object's props that stay on this desktop. Each row is
+  // `objects.window` and local, and fieldd holds each to a window's own token, as the rows above: an agent's token, a
+  // plugin's and another desktop's window are refused (EL7). A set is absolute values, so the same set again sets the
+  // same values; the subscription is one board's entries, whole at every change.
+  defineMethod({
+    surface: "product",
+    method: "objects.home.get",
+    scope: "objects.window",
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "objects.home.set",
+    scope: "objects.window",
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "objects.home.subscribe",
+    scope: "objects.window",
+    idempotent: true,
+    locality: "local",
+    subscription: true,
+  }),
   // notify's carrier (CP3-D5 A): an event, never kept, heard by every window's status line and by main's OS notice.
   defineMethod({
     surface: "product",

@@ -9,7 +9,7 @@ import {
 } from "../src/agent-index";
 import { ComposeSparksCrewsSubscribeParams } from "../src/compose";
 import { METHODS, type SubscriptionFrames } from "../src/methods";
-import { ObjectsIntentsSubscribeParams } from "../src/objects";
+import { ObjectsHomeSubscribeParams, ObjectsIntentsSubscribeParams } from "../src/objects";
 import { PluginRuntimeDiagnosticsSubscribeParams } from "../src/plugin-diagnostics";
 import { SettingsSubscribeParams } from "../src/plugin-registry";
 import { PluginUpdateSubscribeParams } from "../src/plugin-update";
@@ -54,6 +54,7 @@ const PARAMS: Readonly<Record<string, z.AnyZodObject>> = {
   "agents.extensions.subscribe": AgentsExtensionsSubscribeParams,
   "compose.sparks.crews.subscribe": ComposeSparksCrewsSubscribeParams,
   "objects.intents.subscribe": ObjectsIntentsSubscribeParams,
+  "objects.home.subscribe": ObjectsHomeSubscribeParams,
 };
 
 interface RefusedAsk {
@@ -192,7 +193,9 @@ const defaultHolders = (): number => resolve("no.such.subscribe", {}, {}).limit;
 
 describe("item 476 — every product subscription row declares its admission (the census)", () => {
   it("declares exactly the product subscription rows of METHODS, both ways", () => {
-    expect(PRODUCT_SUBSCRIPTIONS).toHaveLength(35);
+    // WO-3 (2026-11-27): 36 with `objects.home.subscribe`, a things row naming its board (no closed key: the figures
+    // below stand)
+    expect(PRODUCT_SUBSCRIPTIONS).toHaveLength(36);
     // a product `.subscribe` row is a subscription row, and the other way round
     const named = METHODS.filter(
       (m) => m.surface === "product" && m.method.endsWith(".subscribe"),
@@ -201,7 +204,7 @@ describe("item 476 — every product subscription row declares its admission (th
     expect(Object.keys(SUBSCRIPTION_ADMISSION).sort()).toEqual([...PRODUCT_SUBSCRIPTIONS].sort());
   });
 
-  it("classes the 35 rows: 22 one, 5 variants, 6 things, 2 bounded", () => {
+  it("classes the 36 rows: 22 one, 5 variants, 7 things, 2 bounded", () => {
     const byClass = (cls: SubscriptionAdmission["class"]): string[] =>
       PRODUCT_SUBSCRIPTIONS.filter((method) => rowOf(method).class === cls).sort();
     // item 521 (2026-11-18): a board's intents are keyed by the board, which fieldd's handler must hold
@@ -214,6 +217,7 @@ describe("item 476 — every product subscription row declares its admission (th
         "agents.extensions.subscribe",
         "compose.sparks.crews.subscribe",
         "objects.intents.subscribe",
+        "objects.home.subscribe",
       ].sort(),
     );
     expect(byClass("variants")).toEqual(

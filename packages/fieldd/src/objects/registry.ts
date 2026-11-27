@@ -3,6 +3,8 @@ import {
   OBJECT_RECORD_FORMAT,
   type ObjectGrant,
   type ObjectGrantEntry,
+  type ObjectHomeEntry,
+  ObjectHomeKept,
   type ObjectRecord,
   type ObjectRef,
   type ObjectYours,
@@ -38,6 +40,8 @@ export interface ObjectsRegistryOptions {
 export class ObjectsRegistry {
   readonly #records = new Map<ObjectRef, ObjectRecord>();
   readonly #places = new Map<string, ObjectRef>();
+  /** WO-3 — who hears that a board's kept props changed, by the board's id */
+  readonly #homeListeners = new Set<(docId: string) => void>();
   readonly #grants: GrantsFile;
   readonly #now: () => number;
   readonly #mint: () => ObjectRef;
@@ -154,6 +158,74 @@ export class ObjectsRegistry {
     const record = this.#required(ref);
     if (record.kind === kind) return;
     this.#keep({ ...record, kind });
+  }
+
+  // ── WO-3 (2026-11-27): the per-Mac store, on the object's own record ──────────────────────────────────────────────
+  // A where-made object's props that stay on this desktop are kept as `home` on its record: written through, signed,
+  // 0600, as its name is, and on this fieldd alone. Its ref is minted the first time a value is kept (a name grants
+  // nothing). A drop takes the values and leaves the name.
+
+  /** One object's kept props, or undefined when this desktop keeps none for it. */
+  homeOf(docId: string, key: string): ObjectHomeEntry | undefined {
+    const ref = this.#places.get(placeOf(docId, key));
+    const home = ref === undefined ? undefined : this.#records.get(ref)?.home;
+    return home === undefined ? undefined : { key, ...home };
+  }
+
+  /** Every object of a board this desktop keeps props for, by key. */
+  homesOn(docId: string): ObjectHomeEntry[] {
+    const out: ObjectHomeEntry[] = [];
+    for (const record of this.#records.values())
+      if (record.docId === docId && record.home !== undefined)
+        out.push({ key: record.key, ...record.home });
+    return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  }
+
+  /** Patch one object's kept props (a `null` takes a prop out) and, once, mark its move; the version rises. Refused
+   * when the kept entry would pass the store's bounds; nothing is written then. */
+  setHome(
+    docId: string,
+    key: string,
+    change: { readonly patch?: Readonly<Record<string, unknown>>; readonly moved?: true },
+  ): ObjectHomeEntry {
+    const ref = this.refFor(docId, key);
+    const record = this.#required(ref);
+    const props: Record<string, unknown> = { ...(record.home?.props ?? {}) };
+    for (const [name, value] of Object.entries(change.patch ?? {})) {
+      if (value === null) delete props[name];
+      else props[name] = value;
+    }
+    const kept = ObjectHomeKept.safeParse({
+      version: (record.home?.version ?? 0) + 1,
+      props,
+      ...(change.moved === true || record.home?.moved === true ? { moved: true } : {}),
+    });
+    if (!kept.success)
+      throw new RpcCallError("PRECONDITION_FAILED", "more than one object may keep", false);
+    this.#keep({ ...record, home: kept.data });
+    this.#homeChanged(docId);
+    return { key, ...kept.data };
+  }
+
+  /** Take one object's kept props away, leaving its name. False when this desktop kept none (no name is minted). */
+  dropHome(docId: string, key: string): boolean {
+    const ref = this.#places.get(placeOf(docId, key));
+    const record = ref === undefined ? undefined : this.#records.get(ref);
+    if (record?.home === undefined) return false;
+    const { home: _dropped, ...name } = record;
+    this.#keep(name);
+    this.#homeChanged(docId);
+    return true;
+  }
+
+  /** Hear each board whose kept props change. */
+  onHomeChange(listener: (docId: string) => void): () => void {
+    this.#homeListeners.add(listener);
+    return () => this.#homeListeners.delete(listener);
+  }
+
+  #homeChanged(docId: string): void {
+    for (const listener of [...this.#homeListeners]) listener(docId);
   }
 
   /** OB-D11 — a remove's undo re-spawned the object under a new key: its ref follows it. */

@@ -1,0 +1,19 @@
+[
+  {
+    "docId": "doc-main",
+    "key": "peer-a-7",
+    "patch": { "url": "https://mail.example.com/inbox", "muted": true }
+  },
+  {
+    "docId": "doc-main",
+    "key": "peer-a-7",
+    "patch": { "url": "https://mail.example.com/inbox", "runAddress": "", "agentRun": "" },
+    "moved": true
+  },
+  {
+    "docId": "doc-main",
+    "key": "peer-a-7",
+    "patch": { "userAgent": null }
+  },
+  { "docId": "doc-main", "key": "peer-a-7", "drop": true }
+]

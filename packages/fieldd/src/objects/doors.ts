@@ -4,18 +4,23 @@ import {
   ObjectsGrantsParams,
   ObjectsHandParams,
   ObjectsHeldParams,
+  ObjectsHomeGetParams,
+  ObjectsHomeSetParams,
+  ObjectsHomeSubscribeParams,
   ObjectsIntentsSubscribeParams,
   ObjectsRefParams,
   ObjectsResolveParams,
   ObjectsRunParams,
 } from "@vibefield/contracts";
+import { createNoopLogger, type Logger } from "@vibefield/logging";
 import { RpcCallError } from "../native-link";
 import { wholeValueDoor } from "../projection";
 import type { ToolPlaneAudit } from "../tool-plane";
 import type { DeskObjects } from "./desk-objects";
 import { isNoAnswer } from "./intents";
 
-// OB-3, OB-4 (thinking-objects-at-work.md §5.5) — the window's door to the desk's state, the ten `objects.*` rows.
+// OB-3, OB-4 (thinking-objects-at-work.md §5.5) — the window's door to the desk's state, the ten `objects.*` rows (and,
+// WO-3 2026-11-27, the per-Mac store's three `objects.home.*` rows at the end, held the same way).
 // Every one is held to a window's own token: `objects.window` is minted only into window tokens, and this holds it
 // again, because a scope is not "the person's window" (EL7) and `clientKind` is only self-declared. The person's acts
 // (a hand, an undo, a take-back) are audited; what objects hold never enters a line.
@@ -53,6 +58,11 @@ export interface ObjectDoorsDeps {
   readonly boardKnown: (docId: string) => boolean;
   /** a window's own token, by its id */
   isWindowToken(tokenId: string): boolean;
+  /** WO-3 (2026-11-27): this desktop's stable id (`DeviceService.localDeviceId`, which no link, unlink or relink moves),
+   * as the `objects.home.*` doors tell the window: it is what the window's home stamp names */
+  device(): string;
+  /** WO-3: where the per-Mac store's changes are said, by the board, the key and the props' names (never a value) */
+  readonly logger?: Logger;
   /** the product API's stream floor on `objects.presence.subscribe` (tests) */
   readonly presenceIntervalMs?: number;
 }
@@ -226,5 +236,86 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
       deps.presenceIntervalMs !== undefined ? { minIntervalMs: deps.presenceIntervalMs } : {},
     );
     return { snapshot: door.snapshot, dispose: door.dispose };
+  });
+
+  // ── WO-3 (2026-11-27): the per-Mac store ─────────────────────────────────────────────────────────────────────────
+  // A where-made object's props that stay on this desktop, kept on the object's own record (registry.ts). Each door is
+  // held to a window's own token, as every row above: an agent's token (its MCP session, or a loopback token that is no
+  // window's), a plugin's, the shell's, and another desktop's window (a peer daemon forwarding it, the tailnet) are each
+  // refused, since none is a local window token of this fieldd (EL7). A board fieldd does not hold is
+  // refused before anything is kept. A line names the board, the key and the props' NAMES, never a value; nothing here
+  // is audited, because nothing here grants (the values are the person's own, and an audit attr is a value).
+  const homeLog = deps.logger ?? createNoopLogger();
+  const knownBoard = (docId: string): void => {
+    if (!boardKnown(docId)) throw new RpcCallError("NOT_FOUND", `no such board: ${docId}`, false);
+  };
+
+  api.register("objects.home.get", (ctx, params) => {
+    windowToken(ctx, "objects.home.get");
+    const parsed = ObjectsHomeGetParams.safeParse(params);
+    if (!parsed.success) throw bad("{ docId, key }");
+    const { docId, key } = parsed.data;
+    knownBoard(docId);
+    objects.registry.readable();
+    return { device: deps.device(), entry: objects.registry.homeOf(docId, key) ?? null };
+  });
+
+  api.register("objects.home.set", (ctx, params) => {
+    windowToken(ctx, "objects.home.set");
+    const parsed = ObjectsHomeSetParams.safeParse(params);
+    if (!parsed.success) throw bad("{ docId, key, patch?, moved? } or { docId, key, drop: true }");
+    const { docId, key, patch, moved, drop } = parsed.data;
+    knownBoard(docId);
+    objects.registry.readable();
+    if (drop === true) {
+      if (objects.registry.dropHome(docId, key))
+        homeLog.info(
+          "fieldd.objects.home_dropped",
+          "A where-made object's kept props were dropped",
+          {
+            docId,
+            key,
+          },
+        );
+      return { entry: null };
+    }
+    const entry = objects.registry.setHome(docId, key, {
+      ...(patch !== undefined ? { patch } : {}),
+      ...(moved === true ? { moved } : {}),
+    });
+    homeLog.info("fieldd.objects.home_set", "A where-made object's kept props changed", {
+      docId,
+      key,
+      props: Object.keys(patch ?? {})
+        .sort()
+        .join(","),
+      version: entry.version,
+      ...(moved === true ? { moved: true } : {}),
+    });
+    return { entry };
+  });
+
+  api.registerSubscription("objects.home.subscribe", (ctx, params, emit) => {
+    windowToken(ctx, "objects.home.subscribe");
+    const parsed = ObjectsHomeSubscribeParams.safeParse(params ?? {});
+    if (!parsed.success) throw bad("{ docId }");
+    const { docId } = parsed.data;
+    knownBoard(docId);
+    objects.registry.readable();
+    const frame = () => ({
+      docId,
+      device: deps.device(),
+      entries: objects.registry.homesOn(docId),
+    });
+    let off: (() => void) | undefined;
+    return {
+      snapshot: frame(),
+      start: () => {
+        off = objects.registry.onHomeChange((changed) => {
+          if (changed === docId) emit(frame(), "delta");
+        });
+      },
+      dispose: () => off?.(),
+    };
   });
 }

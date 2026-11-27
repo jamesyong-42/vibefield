@@ -358,6 +358,113 @@ export type IntentUndoValue = z.infer<typeof IntentUndoValue>;
 export const ObjectsIntentsSubscribeParams = z.object({ docId: DeskDocId }).passthrough();
 export const ObjectsIntentAnswerResult = z.object({ taken: z.boolean() }).passthrough();
 
+// ── Where a where-made object lives, and what stays there (WO-2, WO-3, 2026-11-27) ─────────────────
+// A kind that lives where it is made (`ObjectContribution.lives`, WO-1) runs each of its objects only on the desktop that
+// made it. That desktop is written on the board as the object's HOME, a cell the host keeps beside the kind's props and
+// never one of them. The props its kind's `travels` does not name stay on that desktop alone: in fieldd's record of the
+// object, behind the three `objects.home.*` doors, which answer this desktop's own windows only. TS-only: the window,
+// its own fieldd and the board document's cell; field-native reads none of it.
+
+export const OBJECT_HOME_LIMITS = {
+  /** A desktop's stable id, as a home names it: fieldd's `localDeviceId` (`local-` and a UUID), which no link, unlink
+   * or relink moves. */
+  DEVICE_CHARS: 128,
+  /** An ISO 8601 instant. */
+  AT_CHARS: 40,
+  /** The props one object keeps on its desktop: as many as its kind may declare (PLUGIN_LIMITS.PROPS_MAX). */
+  PROPS: 64,
+  /** A kept prop's name. */
+  PROP_NAME_CHARS: 64,
+  /** One object's kept values as JSON: an address, a run, a binding and its settings. */
+  ENTRY_BYTES: 64_000,
+} as const;
+
+/** WO-2 — how an object's home was written: by the desktop that made it (`made`), or, for an object made before homes
+ * were, by the first desktop that showed it after the update (`claimed`: the one-time legacy claim). Only a claimed
+ * object's staying props are moved off the board into the store (WO-3). */
+export const ObjectHomeHow = z.enum(["made", "claimed"]);
+export type ObjectHomeHow = z.infer<typeof ObjectHomeHow>;
+
+const HomeDevice = z.string().min(1).max(OBJECT_HOME_LIMITS.DEVICE_CHARS);
+
+/** WO-2 — the home a where-made object carries on its board: written by the window of the desktop it names, in a
+ * transaction no undo takes back, and never by a kind, a plugin or an agent's tool. Read tolerantly: a cell this build
+ * cannot read is no home. */
+export const ObjectHome = z
+  .object({
+    device: HomeDevice,
+    at: z.string().min(1).max(OBJECT_HOME_LIMITS.AT_CHARS),
+    how: ObjectHomeHow,
+  })
+  .passthrough();
+export type ObjectHome = z.infer<typeof ObjectHome>;
+
+const HomePropName = z.string().min(1).max(OBJECT_HOME_LIMITS.PROP_NAME_CHARS);
+
+/** One object's kept values, within the store's bounds: its kind's props at most, and the entry's bytes. */
+const HomeProps = z.record(HomePropName, z.unknown()).superRefine((props, ctx) => {
+  if (Object.keys(props).length > OBJECT_HOME_LIMITS.PROPS)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "more props than a kind may declare" });
+  const bytes = new TextEncoder().encode(JSON.stringify(props)).byteLength;
+  if (bytes > OBJECT_HOME_LIMITS.ENTRY_BYTES)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "more than one object may keep" });
+});
+
+/** WO-3 — a where-made object's staying props as fieldd keeps them, on the object's own record (`ObjectRecord.home`).
+ * `version` rises with every change; `moved` marks the one-time move of a claimed object's values off the board. A json
+ * prop is kept as its value, never the board's string of it. */
+export const ObjectHomeKept = z
+  .object({
+    version: z.number().int().min(1),
+    props: HomeProps,
+    moved: z.boolean().optional(),
+  })
+  .passthrough();
+export type ObjectHomeKept = z.infer<typeof ObjectHomeKept>;
+
+/** WO-3 — one object's kept props on the wire: its key on the board beside them. */
+export const ObjectHomeEntry = ObjectHomeKept.extend({ key: DeskObjectKey }).passthrough();
+export type ObjectHomeEntry = z.infer<typeof ObjectHomeEntry>;
+
+/** WO-3 — `objects.home.get`: one object's kept props, and the desktop this fieldd is. */
+export const ObjectsHomeGetParams = z
+  .object({ docId: DeskDocId, key: DeskObjectKey })
+  .passthrough();
+export type ObjectsHomeGetParams = z.infer<typeof ObjectsHomeGetParams>;
+export const ObjectsHomeGetResult = z
+  .object({ device: HomeDevice, entry: ObjectHomeEntry.nullable() })
+  .passthrough();
+export type ObjectsHomeGetResult = z.infer<typeof ObjectsHomeGetResult>;
+
+/** WO-3 — `objects.home.set`: a patch of one object's kept props (each named prop's value; `null` takes it out), the
+ * move's mark, or the whole entry dropped (a desktop whose claim lost keeps nothing). A drop carries nothing else. */
+export const ObjectsHomeSetParams = z
+  .object({
+    docId: DeskDocId,
+    key: DeskObjectKey,
+    patch: HomeProps.optional(),
+    moved: z.literal(true).optional(),
+    drop: z.literal(true).optional(),
+  })
+  .passthrough()
+  .superRefine((set, ctx) => {
+    if (set.drop === true && (set.patch !== undefined || set.moved !== undefined))
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a drop carries nothing else" });
+    if (set.drop !== true && set.patch === undefined && set.moved === undefined)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a patch, the move's mark or a drop" });
+  });
+export type ObjectsHomeSetParams = z.infer<typeof ObjectsHomeSetParams>;
+export const ObjectsHomeSetResult = z.object({ entry: ObjectHomeEntry.nullable() }).passthrough();
+export type ObjectsHomeSetResult = z.infer<typeof ObjectsHomeSetResult>;
+
+/** WO-3 — `objects.home.subscribe`: one board's kept entries for this desktop's window, whole at every change, and the
+ * desktop this fieldd is (what the window's home stamp names). */
+export const ObjectsHomeSubscribeParams = z.object({ docId: DeskDocId }).passthrough();
+export const ObjectsHomeSnapshot = z
+  .object({ docId: DeskDocId, device: HomeDevice, entries: z.array(ObjectHomeEntry) })
+  .passthrough();
+export type ObjectsHomeSnapshot = z.infer<typeof ObjectsHomeSnapshot>;
+
 // ── What fieldd keeps per object (§5.6; OB-L1, EY-D9 B) ────────────────────────────────────────
 
 export const OBJECT_RECORD_FORMAT = 1;
@@ -384,6 +491,9 @@ export const ObjectRecord = z
     key: DeskObjectKey,
     /** absent until the window has told fieldd what it is */
     kind: KindId.optional(),
+    /** WO-3 (2026-11-27) — a where-made object's staying props, kept on this desktop alone (`objects.home.*`). Absent
+     * on a record that keeps none, as every record written before it is; the format stays 1. */
+    home: ObjectHomeKept.optional(),
   })
   .passthrough();
 export type ObjectRecord = z.infer<typeof ObjectRecord>;

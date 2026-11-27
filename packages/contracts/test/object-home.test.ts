@@ -1,0 +1,124 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { METHODS } from "../src/methods";
+import {
+  OBJECT_HOME_LIMITS,
+  ObjectHome,
+  ObjectRecord,
+  ObjectsHomeGetResult,
+  ObjectsHomeSetParams,
+  ObjectsHomeSnapshot,
+} from "../src/objects";
+import { PLUGIN_LIMITS } from "../src/plugins";
+import { TAILNET_SCOPES } from "../src/registries";
+import { SUBSCRIPTION_ADMISSION } from "../src/subscription-admission";
+
+// WO-2, WO-3 (2026-11-27) — where a where-made object lives (its home, a cell on the board), and the props that stay on
+// that desktop (fieldd's record of the object, behind the three `objects.home.*` doors).
+
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
+const fixture = (name: string): unknown => JSON.parse(readFileSync(join(FIXTURES, name), "utf8"));
+
+describe("an object's home (WO-2)", () => {
+  it("names the desktop by its stable id, when, and how it was written", () => {
+    const home = ObjectHome.parse({
+      device: "local-0f3c9a52-8d1e-4b7a-9c3e-2f1a6b5d4e70",
+      at: "2026-11-27T06:30:00.000Z",
+      how: "made",
+    });
+    expect(home.how).toBe("made");
+    expect(ObjectHome.safeParse({ ...home, how: "claimed" }).success).toBe(true);
+  });
+
+  it("refuses a home with no desktop or an unknown how, and keeps a field it does not know", () => {
+    const at = "2026-11-27T06:30:00.000Z";
+    expect(ObjectHome.safeParse({ device: "", at, how: "made" }).success).toBe(false);
+    expect(ObjectHome.safeParse({ device: "local-a", at, how: "taken" }).success).toBe(false);
+    expect(ObjectHome.parse({ device: "local-a", at, how: "made", later: 1 })).toMatchObject({
+      later: 1,
+    });
+  });
+});
+
+describe("the per-Mac store's doors (WO-3)", () => {
+  const HOME_ROWS = ["objects.home.get", "objects.home.set", "objects.home.subscribe"];
+
+  it("is three rows, each the window's own (`objects.window`) and local, never on the tailnet", () => {
+    for (const method of HOME_ROWS) {
+      const row = METHODS.find((m) => m.method === method);
+      expect(row, method).toBeDefined();
+      expect(row?.scope, method).toBe("objects.window");
+      expect(row?.locality, method).toBe("local");
+    }
+    expect(TAILNET_SCOPES).not.toContain("objects.window");
+  });
+
+  it("admits one board's subscription per key, as the intents' row does", () => {
+    expect(SUBSCRIPTION_ADMISSION["objects.home.subscribe"]).toMatchObject({
+      class: "things",
+      identity: { docId: {} },
+    });
+  });
+
+  it("reads the snapshot fixture: the desktop this fieldd is, and each object's kept props by version", () => {
+    const snapshot = ObjectsHomeSnapshot.parse(fixture("objects-home.snapshot.json"));
+    expect(snapshot.device).toMatch(/^local-/);
+    const [pane, phone] = snapshot.entries;
+    expect(pane).toMatchObject({ key: "peer-a-7", version: 3, moved: true });
+    expect(pane?.props).toMatchObject({ url: "https://mail.example.com/inbox", muted: false });
+    // a json prop is kept as its value, never the board's string
+    expect(phone?.props["binding"]).toEqual({
+      deviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
+    });
+  });
+
+  it("takes a patch (null takes a prop out), the move's mark, or a drop, and nothing mixed with a drop", () => {
+    const sets = fixture("objects-home-set.valid.json") as unknown[];
+    for (const set of sets)
+      expect(ObjectsHomeSetParams.safeParse(set).success, JSON.stringify(set)).toBe(true);
+    const at = { docId: "doc-1", key: "k1" };
+    expect(ObjectsHomeSetParams.safeParse({ ...at, patch: { url: null } }).success).toBe(true);
+    expect(ObjectsHomeSetParams.safeParse({ ...at, drop: true, patch: { url: "x" } }).success).toBe(
+      false,
+    );
+    expect(ObjectsHomeSetParams.safeParse({ ...at, drop: true, moved: true }).success).toBe(false);
+    expect(ObjectsHomeSetParams.safeParse(at).success).toBe(false);
+  });
+
+  it("bounds what one object keeps: its kind's props at most, and the entry's bytes", () => {
+    expect(OBJECT_HOME_LIMITS.PROPS).toBe(PLUGIN_LIMITS.PROPS_MAX);
+    const at = { docId: "doc-1", key: "k1" };
+    const many = Object.fromEntries(
+      Array.from({ length: OBJECT_HOME_LIMITS.PROPS + 1 }, (_, i) => [`p${i}`, i]),
+    );
+    expect(ObjectsHomeSetParams.safeParse({ ...at, patch: many }).success).toBe(false);
+    const big = { url: "x".repeat(OBJECT_HOME_LIMITS.ENTRY_BYTES) };
+    expect(ObjectsHomeSetParams.safeParse({ ...at, patch: big }).success).toBe(false);
+  });
+
+  it("answers a get with the desktop and an entry, or none", () => {
+    expect(ObjectsHomeGetResult.safeParse({ device: "local-a", entry: null }).success).toBe(true);
+    expect(
+      ObjectsHomeGetResult.safeParse({
+        device: "local-a",
+        entry: { key: "k1", version: 1, props: { url: "https://a.example/" } },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("keeps the store on the object's own record, which an older record (none kept) still parses as", () => {
+    const base = { format: 1, ref: "vf:obj/7hk2qx4m", docId: "doc-1", key: "k1" };
+    expect(ObjectRecord.safeParse(base).success).toBe(true);
+    const kept = ObjectRecord.parse({
+      ...base,
+      home: { version: 2, props: { url: "https://a.example/" }, moved: true },
+    });
+    expect(kept.home).toEqual({ version: 2, props: { url: "https://a.example/" }, moved: true });
+    expect(ObjectRecord.safeParse({ ...base, home: { version: 0, props: {} } }).success).toBe(
+      false,
+    );
+  });
+});

@@ -35,7 +35,7 @@ afterEach(() => {
   for (const dir of trails.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const TEN = [
+const ROWS = [
   "objects.intents.subscribe",
   "objects.intent.answer",
   "objects.ref",
@@ -46,6 +46,10 @@ const TEN = [
   "objects.held",
   "objects.grants",
   "objects.presence.subscribe",
+  // WO-3 (2026-11-27): the per-Mac store's three, held the same way (objects-home-doors.test.ts)
+  "objects.home.get",
+  "objects.home.set",
+  "objects.home.subscribe",
 ];
 
 type Handler = (ctx: CallerContext, params: unknown) => unknown;
@@ -100,6 +104,7 @@ function doors(
     audit: real ?? fake,
     isWindowToken: (id) => windows.has(id),
     boardKnown: known,
+    device: () => "local-test-desktop",
     presenceIntervalMs: 1,
   });
   return { rows, subs, audited, windows, ask };
@@ -113,9 +118,9 @@ const ctxOf = (principal: CallerContext["principal"]): CallerContext => ({
 const WINDOW = ctxOf({ kind: "local-token", tokenId: "tok-window", scopes: ["objects.window"] });
 
 describe("the window's door (OB-3a)", () => {
-  it("is ten rows, every one `objects.window` and local, and the scope is never on the tailnet", () => {
+  it("is thirteen rows, every one `objects.window` and local, and the scope is never on the tailnet", () => {
     const rows = METHODS.filter((m) => m.method.startsWith("objects."));
-    expect(rows.map((m) => m.method).sort()).toEqual([...TEN].sort());
+    expect(rows.map((m) => m.method).sort()).toEqual([...ROWS].sort());
     for (const row of rows) {
       expect(row.scope, row.method).toBe("objects.window");
       expect(row.locality, row.method).toBe("local");
@@ -123,10 +128,10 @@ describe("the window's door (OB-3a)", () => {
     expect(TAILNET_SCOPES).not.toContain("objects.window");
   });
 
-  it("registers exactly those ten", () => {
+  it("registers exactly those thirteen", () => {
     const h = world();
     const { rows, subs } = doors(h);
-    expect([...rows.keys(), ...subs.keys()].sort()).toEqual([...TEN].sort());
+    expect([...rows.keys(), ...subs.keys()].sort()).toEqual([...ROWS].sort());
   });
 
   it("refuses every row to anything but a window's own token, whatever scope it holds", async () => {

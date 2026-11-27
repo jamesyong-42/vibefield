@@ -299,6 +299,8 @@ import {
   ObjectGrantsFile,
   ObjectIntent,
   ObjectIntentAnswer,
+  ObjectsHomeSetParams,
+  ObjectsHomeSnapshot,
   ObjectsPresenceSnapshot,
 } from "../src/objects";
 import {
@@ -646,6 +648,11 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // OB at work (item 550): the desk's presence feed, each object's agents with their run's project,
   // spark and starter as ids (objects.ts; TS-only). Its own rows: objects.test.ts.
   "objects-presence": ObjectsPresenceSnapshot,
+  // WO-3 (2026-11-27): the per-Mac store's doors (objects.ts; TS-only, fieldd and this desktop's windows): a board's kept
+  // entries with the desktop fieldd is, and the window's sets (a patch, the move's mark, a drop). Their own rows:
+  // object-home.test.ts, and both sides' (fieldd objects-home-doors, field-app desk-home-door).
+  "objects-home": ObjectsHomeSnapshot,
+  "objects-home-set": z.array(ObjectsHomeSetParams),
   // EY-1 (1f) — the window's door: a place of a pane a pages call made, with `made` and the run-naming prop
   // (objects.ts, pages.ts; TS-only). Its own rows: shell.test.ts.
   "object-intent": ObjectIntent,

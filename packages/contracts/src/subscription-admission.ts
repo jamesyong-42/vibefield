@@ -251,6 +251,12 @@ export const SUBSCRIPTION_ADMISSION: Readonly<Record<string, SubscriptionAdmissi
     identity: { spark: {} },
     reason: "One spark's crews for Chat's crew card, so one key per spark at the default holders.",
   },
+  "objects.home.subscribe": {
+    class: "things",
+    identity: { docId: {} },
+    reason:
+      "One board's kept props for this desktop's window (WO-3), and the handler refuses a board fieldd's documents do not list, so one key per board at the default holders, as the intents' row: a window follows the one desk mounted now.",
+  },
   "objects.intents.subscribe": {
     class: "things",
     identity: { docId: {} },

@@ -187,7 +187,15 @@ describe("what fieldd keeps: an object's name, and the grants in one file (OB cu
   const grant = { holder: "01JA7RUNAAAAAAAAAAAAAAAAAA", how: "handed", at: 1 };
 
   it("keeps an object's record as its name alone: a grant is no part of it", () => {
-    expect(Object.keys(ObjectRecord.shape)).toEqual(["format", "ref", "docId", "key", "kind"]);
+    // WO-3 (2026-11-27): `home`, the props that stay on this desktop, is a where-made object's data and never a grant
+    expect(Object.keys(ObjectRecord.shape)).toEqual([
+      "format",
+      "ref",
+      "docId",
+      "key",
+      "kind",
+      "home",
+    ]);
     expect(ObjectRecord.safeParse(name).success).toBe(true);
     expect(ObjectRecord.safeParse({ ...name, kind: "vibefield.mindmap" }).success).toBe(true);
     // a record written before the grants left still parses: its list is a key nobody reads
