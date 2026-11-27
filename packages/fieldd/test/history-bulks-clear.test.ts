@@ -567,6 +567,8 @@ describe("a clear refused changes nothing (S15.7 step 2)", () => {
     for (const over of [
       { state: "building" as const, canonical_ready: false },
       { state: "live" as const, canonical_ready: false },
+      // rosetta lists no folder of that name yet: the record's store has not begun to read
+      { name: "another-store" },
     ]) {
       const w = world({
         listed: { [HERE]: [row(CC, "r1")] },
