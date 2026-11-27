@@ -1168,6 +1168,61 @@ outside `tokens.css` is allowed, the way an emoji's bitmap is a user's face's (�
 `star-spark/engine.js`, and it is vendored with its first user, the New spark sheet's hatch
 (SP-1c), not before.
 
+### 2.11 A browser profile's light (track BP)
+
+*Added 2026-11-27 (track BP, BP-S0; BP-D20 A ruled by James on the page *Profiles on a Pane*, 05:09:36Z: a profile's
+colour is one point of light; the set below, its numbers and its order ‹draft› for James's eye):* **A browser profile
+wears one light.** A pane names a browser profile (BP-D10 A; §8 "A pane's browser profile"), and every profile but Default
+carries one of the four lights below. It is drawn in one place: the point of light in the profile's badge, beside its
+name, wherever the badge stands (a pane's glass, the badge's list, the Browser's page in Plugins…). It is never a stroke,
+a fill, a ring, a tint or a mark on the mat, and never without its name.
+
+**Why a colour at all.** §2.8 took colour off people (UA-D17) because an accent on a user collided with the project inks
+and with §2.5, and a profile's colour meets the same collisions. Two things let it stand: BP-D20 A keeps it to one
+point of light 1.5 mm across, so it is never a surface; and its name is always beside it, so the light is an index and
+the name makes it certain (§2.8's I-4).
+
+**What it keeps clear of.** The wheel is already spoken for. State keeps the warm half and green (350° through 0° to
+180°, withheld from projects by §2.9), §2.9 gives projects the arcs 180°–238° and 265°–350°, and 238°–265° is the
+selection's and the pencil's. On the mat the at-work frame wears every hue but the 27° round the selection (§2.6's second exception). So no
+hue is clear of all three, and the four are cleared two ways, measured in OKLCH and OKLab on the hex below:
+- **Of state and the selection, by hue.** A light is a dot, the form §2.5's fills take (the status dot, the update's dot),
+  so it stays off their hues: each stands at least **26°** from every §2.5 fill and ink, and at least **42°** from
+  `--vf-select` and the pencil.
+- **Of the projects, by lightness, chroma and form.** A project's ink is a stroke on the mat or a folder mark, never a
+  dot (§2.9), and never in a pane's glass. The lights are lighter and softer than any ink: **L 0.84, C 0.10** (less
+  where sRGB holds less, the engine's way, §2.9), where the inks are L 0.60 by day and 0.74 by night at C 0.15. Each
+  lies at least **0.10** in OKLab from every project ink as dealt, by day and by night, and from every frame's ink.
+  *Said, as §2.9 says its cyan:* violet and aqua share their hues with projects' inks (at those distances), and rose and
+  lime lie in the half withheld from projects; the frame's iridescent leans (L 0.82 and 0.80, C 0.14, §2.9) come within
+  0.02–0.04 of them, a sheen along a stroke on the mat, never a dot.
+
+| Id | Token | Value | OKLCH | The nearest it keeps off |
+|---|---|---|---|---|
+| `violet` | `--vf-profile-violet` | `#cec0ff` | L 0.84 · C 0.088 · 295° | the pencil 42.6°, `--vf-select` 43.2° |
+| `aqua` | `--vf-profile-aqua` | `#74e0d9` | L 0.84 · C 0.101 · 190° | `--vf-cyan` 41.0°, `--vf-ink-healthy` 42.1° |
+| `rose` | `--vf-profile-rose` | `#ffb1c8` | L 0.84 · C 0.095 · 0° | `--vf-ink-danger` 27.2°, `--vf-red` 28.2° |
+| `lime` | `--vf-profile-lime` | `#c1d58a` | L 0.84 · C 0.100 · 121° | `--vf-yellow` 26.0°, `--vf-green` 26.2° |
+
+On the badge's black (the page film's `#08090b`, §8) each reads **11.7–12.7:1**. Two of them lie **0.099** (violet and
+rose, the nearest pair) to **0.195** (aqua and rose) apart in OKLab, and each lies 0.154–0.164 from the name's near-white
+(`#f2f5f7`), so a light never reads as a letter. Aqua is the nearest to the pane's own glass, 0.091 from the low-iron
+tint (`#c9e4dd`), and lies under it as an emitted light, not a tint. **Four, not six:** a point 1.5 mm across carries
+few colours a person names alone, one pane at a time and not side by side; a fifth, an orchid at 330°, lay 0.058 from
+violet and 0.051 from rose. A light holds one value in both themes and keeps its brightness by night: it is a light,
+not paint, as the pencil is (§2.5).
+
+**Dealing** ‹draft›. New browser profile… takes the next free light in the order violet, aqua, rose, lime (farthest from
+§2.5's hues first); when all four are worn, the one the fewest profiles wear, first in that order. A profile's light can
+be changed on the Browser's page (§8 "Plugins — the frame's second popup", "Its settings", the Browser's rows). Default
+has none: it wears no badge (§8 "A pane's browser profile").
+
+**In code.** A profile's record keeps the id (`color`), never a hex. The four tokens go into `tokens.css` with the slice
+that draws the badge, DESIGN.md first (`docs/UI_SYSTEM.md`); the pane's shader takes the value as it takes its dress
+(`plugins/browser-pane/src/theme.ts`). The page's drawing (*Profiles on a Pane*, the lit capsule) showed its two
+profiles in `#4f5bd5` and `#d9762b`: a blue 9° past the selection's band and inside the projects' second arc, and an
+orange 4° from the attention ink. Neither is kept.
+
 ---
 
 ## 3. Typography
