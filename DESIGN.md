@@ -5257,13 +5257,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
       When History holds none of the profile's sessions, the box that asks about them is not drawn, and the question
       is today's (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
-      With its box ticked the delete has one refusal: while History is still sorting what it kept before into its
+      With its box ticked the delete gains one refusal: while History is still sorting what it kept before into its
       kinds, it deletes nothing and says, where the profile's page says its refusals,
       "History is still reading this. You can delete ‹profile› when it's done."
       (‹profile› the profile's name; *Q33, ruled at its lean*). Sessions running under it stop first, as the
-      question says, so no running session refuses it. *Amended 2026-11-26 (track HR; the review of this
-      passage):* a clear refused (below) said its three sentences answered this delete too; they are the clear's
-      alone.
+      question says. One that will not stop refuses the delete as it does today, ticked or not (`deleteSet`'s
+      `sessions-running`), and so do today's other refusals. *Amended 2026-11-26 (track HR; the review of this
+      passage):* a clear refused (below) said its three sentences answered this delete too; they are the clear's alone.
     - **Sparks** (HR-D17, HR-D19), its line "Their conversations are kept apart. Nothing on this page clears them."
       One row and no act of clearing: no face, the `sparkle` glyph at 16, as on the row for the sparks you deleted
       (§8 "Settings → Sparks"), then "14 sparks' conversations" over
