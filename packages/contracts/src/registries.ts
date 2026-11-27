@@ -3265,7 +3265,10 @@ export const IPC_CHANNELS = {
    * Corrected 2026-11-27 (BP mend): BP-D4's door, which asked {} (nothing),
    * retired; the browser profiles' `clear` is this channel's one asker, and its
    * request is always a BrowserDataClearRequest. Nothing is no request: main
-   * throws for it and clears nothing. */
+   * throws for it and clears nothing.
+   * Kept by its name (2026-11-27): the browser profiles' Clear, one profile or
+   * all, has ridden this channel since BP-S3, and the name says what it
+   * carries, so no wire rename. */
   browserDataClear: "vibefield:browser:clear-data",
   /** BP-S1b (2026-11-27) — the person's browser profiles on this Mac, which main
    * keeps (LAYOUT.BROWSER_PROFILES_FILE). renderer → main invoke: {} →
