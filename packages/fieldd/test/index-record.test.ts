@@ -983,4 +983,91 @@ describe("R: one spelling per sign-in root", () => {
     w.refused.clear();
     expect(record.publish().record).toEqual(before);
   });
+
+  // vf-fieldd.1 mend (2026-11-27; S15.3 as amended, I7): what an excused kind's render leaves out is kept by the
+  // model and comes back whole. The sparks' source over a CLEARED profile's root is held by no root and no mark, only
+  // by the record a render carries from: before the mend the first publish while the kind was excused dropped it,
+  // and the kind's return could not bring it back.
+  it("R: a kind excused with no restart — refused by the daemon, or with no own root — comes back whole: the sparks' source over a cleared profile's root, an ended profile's root with its label and retired flag, and every store's lists (I7)", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const home = profileRoot(w, "home", "codex-5e6f7a8b");
+    const spark = { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` };
+    w.live = [
+      mark(CODEX, "x1", { set: "work", ...spark }),
+      mark(CODEX, "x2", { set: "home", ...spark }),
+      mark(CODEX, "c1"),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work", label: "Work" });
+    record.enrollRoot({ kind: CX, dataRoot: home, set: "home", label: "Home" });
+    record.bringIn([CX], AT);
+    record.publish();
+    record.endProfile("work", "clear", AT);
+    record.endProfile("home", "keep", AT);
+    const before = record.publish().record;
+    const bulksBefore = record.bulks();
+    // the case: the cleared root's source stands in the sparks' store with its session, carried and nothing else
+    expect(record.roots().map((root) => root.root)).toEqual([home]);
+    const overWork = storeOf(before, "sparks").sources.find((held) => held.root === work);
+    expect(overWork?.include?.sessions).toEqual(["x1"]);
+    expect(bulksBefore.find((bulk) => bulk.id === "profile:home")).toMatchObject({
+      label: "Home",
+      retired: true,
+    });
+
+    // refused by the daemon
+    w.refused.add(CX);
+    const refused = record.publish().record;
+    expect(namesOf(refused)).toEqual(namesOf(before));
+    for (const store of refused.stores) expect(store.sources).toEqual([]);
+    // a second render while refused carries from the first: what it withheld is still held
+    expect(record.publish().changed).toBe(false);
+    w.refused.clear();
+    expect(record.publish().record).toEqual(before);
+    expect(record.bulks()).toEqual(bulksBefore);
+
+    // with no own root in this build's catalog
+    const full = w.env;
+    w.env = () => ({
+      ...full(),
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
+    });
+    for (const store of record.publish().record.stores) expect(store.sources).toEqual([]);
+    expect(record.publish().changed).toBe(false);
+    w.env = full;
+    expect(record.publish().record).toEqual(before);
+    expect(record.bulks()).toEqual(bulksBefore);
+  });
+
+  // The same sequence with a restart while the kind is excused (harm reviews 1 and 2 of vf-fieldd.1, H3 and R1): the
+  // record holds no key for what an excused kind's render leaves out, so a model read back from it has neither the
+  // ended profile's root nor the sparks' sources over ended roots, and the kind's return brings neither back. Held
+  // as the loss it is, by `fails`, until the record gains such a key (S15.5); the row then turns red and is made a
+  // plain row in the open.
+  it.fails("R: (a known loss, open) a kind excused across a restart comes back whole: the ended profile's root with its label and retired flag, and the sparks' sources over ended roots", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const home = profileRoot(w, "home", "codex-5e6f7a8b");
+    const spark = { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` };
+    w.live = [
+      mark(CODEX, "x1", { set: "work", ...spark }),
+      mark(CODEX, "x2", { set: "home", ...spark }),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work", label: "Work" });
+    record.enrollRoot({ kind: CX, dataRoot: home, set: "home", label: "Home" });
+    record.publish();
+    record.endProfile("work", "clear", AT);
+    record.endProfile("home", "keep", AT);
+    const before = record.publish().record;
+    const bulksBefore = record.bulks();
+    w.refused.add(CX);
+    record.publish();
+    const reborn = w.make();
+    expect(reborn.needsSeed()).toBe(false);
+    w.refused.clear();
+    expect(reborn.publish().record).toEqual(before);
+    expect(reborn.bulks()).toEqual(bulksBefore);
+  });
 });
