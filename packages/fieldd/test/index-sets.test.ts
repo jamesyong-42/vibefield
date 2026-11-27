@@ -34,6 +34,7 @@ import {
   unfinishedClears,
   validateStores,
 } from "../src/index-sets";
+import type { SessionMarks } from "../src/session-marks";
 import { SCRIPTED_CATALOG, SCRIPTED_ROW } from "./agent-catalog-fixture";
 
 // HR-V2 (2026-11-26; S15) — the sets: the ports every clear is built to, the one rule that says which bulk a session
@@ -362,6 +363,14 @@ describe("the ports the clears build to (S15.7)", () => {
       "members",
       "unfinished",
     ]);
+  });
+
+  it("P3: the marks store satisfies MarksPort (S14.3): the compiler holds it, and nothing of the store runs here", () => {
+    // A type-level check over the real class: were `SessionMarks` to lose a member or change one's shape, `held`
+    // would be `never` and this file would stop compiling. The import is `import type`, so no file is opened.
+    type Holds = SessionMarks extends MarksPort ? true : never;
+    const held: Holds = true;
+    expect(held).toBe(true);
   });
 
   it("P3: a switch over ReloadOutcome is complete: the compiler holds its four states", () => {
