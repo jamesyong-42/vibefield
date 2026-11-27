@@ -111,20 +111,43 @@ describe("a marks line (S14.1)", () => {
     expect(SessionMarksKnownLine.safeParse(raw).success).toBe(false);
   });
 
-  it("calls a known kind whose body does not parse invalid, never unknown", () => {
+  // HR-V1 (mend, 2026-11-26): this case said "invalid, never unknown". A line whose MAC verifies was written by fieldd,
+  // never forged, and an `invalid` sets the file aside with every later line, its tombs included. So a known kind
+  // whose body this build cannot read is skipped as an unknown kind is, its head kept for the chain.
+  it("reads a known kind whose body this build cannot read as unknown, its head kept for the chain", () => {
     const { session, ...noSession } = fixture("session-marks.mark");
     expect(session).toBeDefined();
-    expect(readSessionMarksLine(noSession).state).toBe("invalid");
-    expect(readSessionMarksLine({ ...fixture("session-marks.head"), format: 0 }).state).toBe(
-      "invalid",
-    );
-    // no line's head at all: no signature, or none of the right length
-    const { mac, ...unsigned } = fixture("session-marks.head");
+    const cases: [string, Record<string, unknown>][] = [
+      ["a mark with no session", noSession],
+      [
+        "a mark whose session the grammar refuses",
+        { ...fixture("session-marks.mark"), session: "x/y" },
+      ],
+      ["a head of a format below 1", { ...fixture("session-marks.head"), format: 0 }],
+    ];
+    for (const [name, raw] of cases) {
+      const read = readSessionMarksLine(raw);
+      expect(read.state, name).toBe("unknown");
+      expect(
+        read.state === "unknown" && [read.line.kind, read.line.seq, read.line.mac],
+        name,
+      ).toEqual([raw.kind, raw.seq, raw.mac]);
+    }
+  });
+
+  it("calls invalid only a line whose own head does not read", () => {
+    // no signature, or none of the right length
+    const { mac, ...unsigned } = fixture("session-marks.mark");
     expect(mac).toBeDefined();
     expect(readSessionMarksLine(unsigned).state).toBe("invalid");
     expect(readSessionMarksLine({ ...fixture("session-marks.head"), mac: "abc" }).state).toBe(
       "invalid",
     );
+    // no place in the file
+    expect(readSessionMarksLine({ ...fixture("session-marks.tomb"), seq: 0 }).state).toBe(
+      "invalid",
+    );
+    // no line at all
     expect(readSessionMarksLine("not a line").state).toBe("invalid");
   });
 
@@ -160,11 +183,14 @@ describe("the index grammar for an agent's own session id (S1 rule 9; S14.2)", (
     expect(isIndexSessionId("…".repeat(86))).toBe(false);
   });
 
+  // HR-V1 (mend, 2026-11-26): such a line read `invalid` here; it reads `unknown` now, skipped with the chain intact.
   it("is never a mark's: a session id the grammar refuses makes no mark and no tomb", () => {
     expect(IndexNativeSessionId.safeParse("x/y").success).toBe(false);
     for (const name of ["mark", "tomb"]) {
-      const bad = { ...fixture(`session-marks.${name}`), session: "../escape" };
-      expect(readSessionMarksLine(bad).state, name).toBe("invalid");
+      const base = fixture(`session-marks.${name}`);
+      const read = readSessionMarksLine({ ...base, session: "../escape" });
+      expect(read.state, name).toBe("unknown");
+      expect(read.state === "unknown" && read.line.seq, name).toBe(base.seq);
     }
   });
 });

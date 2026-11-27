@@ -13,11 +13,15 @@ import { SparkId } from "./agent-session";
 // Three kinds of line. The `head` is the first, and names the file's `format`: a head whose format is above this
 // build's holds the file, and nothing is written. A `mark` says a session ran here. A `tomb` says a bulk holding the
 // session was cleared: the session is read into no store until it runs here again. Fold: per `(agent, session)` the
-// last line in file order stands, and a mark after a tomb revives the session for every `learned` but `reattach`.
+// last line in file order stands, but a tomb is undone only by a mark whose `at` (the time of the move) is LATER than
+// the tomb's, and never by a `reattach`: a start from before the clear, replayed after it, brings nothing back.
+// (HR-V1, mend of 2026-11-26: this said that any mark after a tomb in file order revived the session.)
 //
 // TOLERANT: every line parses as its head (`SessionMarksLine`, its kind OPEN), and `readSessionMarksLine` takes the
-// known kinds. A kind this build does not know is skipped and the chain kept; a known kind whose body does not parse
-// fails verification like a forged one. `learned` is OPEN. TS-only: fieldd writes and reads it; field-native never
+// known kinds. A line whose MAC verifies was written by fieldd and is never a forgery: a kind this build does not
+// know, and a known kind whose body this build cannot read, are both skipped with the chain kept. (HR-V1, mend of
+// 2026-11-26: a body that did not parse failed verification as a forged line does, which set the file aside and lost
+// every later line, its tombs included.) `learned` is OPEN. TS-only: fieldd writes and reads it; field-native never
 // does. ──
 
 /** The file format this build writes in its head, and the highest it reads: a head above it holds the file. */
@@ -117,9 +121,14 @@ export const SessionMarksKnownLine = z.discriminatedUnion("kind", [
 ]);
 export type SessionMarksKnownLine = z.infer<typeof SessionMarksKnownLine>;
 
-/** One line as a reader takes it: `known` (one of this build's kinds), `unknown` (a kind this build does not know:
- * skipped, and its `mac` still chains), or `invalid` (no line's head, or a known kind whose body does not parse: it
- * fails verification as a forged line does). */
+/** One line as a reader takes it, and what a store does with each answer:
+ * - `known`: one of this build's kinds, whole. A mark or a tomb folds.
+ * - `unknown`: a line whose head reads (its `kind`, `seq` and `mac`) and that this build cannot read further: a kind it
+ *   does not know, or a known kind whose body does not parse (a session id the index grammar refuses included). It is
+ *   skipped: it makes no mark and no tomb, and its `mac` still chains, so every later line stands.
+ * - `invalid`: no line's head reads. It is a failed line, as one whose MAC does not verify is.
+ * A store verifies a line's MAC over the raw line before it asks what the line is, and the file's first line must
+ * still be its `head`. (HR-V1, mend of 2026-11-26: a known kind whose body did not parse answered `invalid`.) */
 export type SessionMarksLineRead =
   | { readonly state: "known"; readonly line: SessionMarksKnownLine }
   | { readonly state: "unknown"; readonly line: SessionMarksLine }
@@ -131,7 +140,9 @@ export function readSessionMarksLine(raw: unknown): SessionMarksLineRead {
   if (!(SESSION_MARKS_KINDS as readonly string[]).includes(head.data.kind))
     return { state: "unknown", line: head.data };
   const known = SessionMarksKnownLine.safeParse(raw);
-  return known.success ? { state: "known", line: known.data } : { state: "invalid" };
+  return known.success
+    ? { state: "known", line: known.data }
+    : { state: "unknown", line: head.data };
 }
 
 /** A live mark as the fold answers it: the last line of its `(agent, session)` is a mark. */
