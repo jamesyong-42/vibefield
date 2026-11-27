@@ -54,6 +54,9 @@ the schema itself says — `check` prints it verbatim with a pointer.
 | conflict groups name declared props, and each prop joins at most one | `contributes.objects.0` | group names undeclared prop missing |
 | an immutable prop belongs to no conflict group | `contributes.objects.0` | immutable prop text must not belong to a conflict group |
 | a prop default must satisfy its own prop spec | `contributes.objects.0` | enum default c not in options for prop mode |
+| a where-made kind's travels name its declared props, each once | `contributes.objects.0.travels.1` | travels names undeclared prop url |
+| elsewhere and travels are a where-made kind's alone — absent, a kind lives everywhere | `contributes.objects.0.elsewhere` | only a kind that lives where-made has an elsewhere |
+| elsewhere and travels are a where-made kind's alone — absent, a kind lives everywhere | `contributes.objects.0.travels` | only a kind that lives where-made names what travels |
 | `a service namespace is x.<pluginId>` | `contributes.services` | service namespace x.com.example.other must be x.com.example.demo |
 | an activation event names something the plugin declares | `activation` | activation event onObject:com.example.demo.nothing names no owned declaration |
 | the retired onWidget: activation event is refused by name — it is onObject: | `activation.0` | activation event onWidget:com.example.demo is retired: an object's activation event is onObject:com.example.demo — it fires when the type's first instance appears in the document |

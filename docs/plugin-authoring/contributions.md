@@ -31,6 +31,9 @@ by ONE export name; `tray` hangs it on the pegboard. `objects.md` is the deep en
 | `tray` | { category: string, label: string, order?: number, hang: object, props?: object mapping name → one of string, number, boolean, take?: one of `"face"`, object mapping name → one of string, number, boolean, local?: boolean } | no | — |
 | `agent` | { summary: string, concurrency: `many` \| `one`, faces: object[], guide?: string, tools: object[], room?: `"pages"` } | no | — |
 | `sticker` | `{ art: string, radius: number, paint?: object[], name?: string }` | no | — |
+| `lives` | `everywhere` \| `where-made` | no | — |
+| `elsewhere` | `placeholder` \| `own` | no | — |
+| `travels` | `string[]` | no | at most 64 item(s) |
 | `binding` | { kind: string } | yes | — |
 
 ```json

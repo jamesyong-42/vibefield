@@ -8,7 +8,9 @@ import {
   OBJECT_LIMITS,
   type ObjectConcurrency,
   type ObjectContribution,
+  type ObjectElsewhere,
   type PluginRecord,
+  whereMade,
 } from "@vibefield/contracts";
 
 // OB-3b — the one seam the desk room reads a kind through (OB-L2: one declaration per kind): the built-ins' durable
@@ -43,6 +45,13 @@ export interface DeskKind {
   readonly livePages?: true | undefined;
   /** R-2 (2026-11-19): its agent tools are this tool-plane room's rows, not the desk's (the manifest's `agent.room`) */
   readonly room?: "pages" | undefined;
+  /** WO-1 (2026-11-27): where its objects live, as contracts' `whereMade` reads its manifest row: a where-made kind
+   * carries all three, a kind that lives everywhere none (every built-in). Read here; no verb acts on it until WO-4. */
+  readonly lives?: "where-made";
+  /** what a desktop the object does not live on draws in its place (WO-1) */
+  readonly elsewhere?: ObjectElsewhere;
+  /** the props that go with the board; its place and size always go (WO-1) */
+  readonly travels?: readonly string[];
 }
 
 /** At most `max` bytes of `text`, ending on a whole character. */
@@ -123,6 +132,7 @@ const fromPlugin = (
     version: object.schemaVersion,
     ...(object.agent?.room !== undefined ? { room: object.agent.room } : {}),
     ...(livePages ? { livePages: true as const } : {}),
+    ...(whereMade(object) ?? {}),
   };
 };
 

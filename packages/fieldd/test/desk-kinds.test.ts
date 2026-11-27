@@ -299,4 +299,41 @@ describe("the kinds a desk knows (OB-L2)", () => {
       pluginDeskKinds([record("com.b", false, [object("b.map", agentHalf)])], () => root),
     ).toEqual([]);
   });
+
+  it("WO-1: reads where a plugin's kind lives — a where-made kind's three facts with the contract's defaults, and none for a kind that lives everywhere, each built-in among them", () => {
+    const [pane, phone, plain, said] = pluginDeskKinds(
+      [
+        record("com.a", true, [
+          {
+            ...object("a.pane", agentHalf),
+            lives: "where-made",
+            elsewhere: "own",
+            travels: ["finish"],
+          },
+          { ...object("a.phone", agentHalf), lives: "where-made" },
+          object("a.map", agentHalf),
+          { ...object("a.said", agentHalf), lives: "everywhere" },
+        ]),
+      ],
+      () => undefined,
+    );
+    expect(pane).toMatchObject({
+      kind: "a.pane",
+      lives: "where-made",
+      elsewhere: "own",
+      travels: ["finish"],
+    });
+    // absent, another desktop draws the kit's placeholder, and only the object's place and size travel
+    expect(phone).toMatchObject({
+      kind: "a.phone",
+      lives: "where-made",
+      elsewhere: "placeholder",
+      travels: [],
+    });
+    // where it lives changes nothing an agent is told it may do: it places one of its own, which lives on its desktop
+    expect([pane?.placeable, phone?.placeable]).toEqual([true, true]);
+    for (const kind of [plain, said, ...deskKinds()])
+      for (const fact of ["lives", "elsewhere", "travels"])
+        expect(Object.hasOwn(kind ?? {}, fact), `${kind?.kind} ${fact}`).toBe(false);
+  });
 });

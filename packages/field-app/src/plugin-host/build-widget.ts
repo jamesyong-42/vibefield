@@ -1,6 +1,12 @@
 import { type AnyBehaviorDef, defineWidget, p, type WidgetType } from "@vibecook/ice";
 import { defineObject, isObjectKind } from "@vibecook/ice/desk";
-import type { ObjectAgentHalf, ObjectContribution, PropSpec } from "@vibefield/contracts";
+import {
+  type ObjectAgentHalf,
+  type ObjectContribution,
+  type ObjectElsewhere,
+  type PropSpec,
+  whereMade,
+} from "@vibefield/contracts";
 import type { ObjectBinding } from "@vibefield/plugin-sdk";
 
 // §12.2 — the HOST builds every prefab from manifest data; plugins never call
@@ -64,6 +70,14 @@ export interface TypeDefinition {
   readonly binding?: ObjectBinding;
   /** What its manifest says it offers an agent (OB-2): the faces a card of it carries. */
   readonly agent?: ObjectAgentHalf;
+  /** WO-1 (2026-11-27): where its objects live, as contracts' `whereMade` reads the row (`kind` only: a faceless type
+   * mounts no face anywhere). A where-made kind carries all three, a kind that lives everywhere none. The window's own
+   * reading of the kind, never handed to ICE's `defineObject`; the desk acts on it from WO-4. */
+  readonly lives?: "where-made";
+  /** what a desktop the object does not live on draws in its place (WO-1) */
+  readonly elsewhere?: ObjectElsewhere;
+  /** the props that go with the board; its place and size always go (WO-1) */
+  readonly travels?: readonly string[];
 }
 const definitions = new Map<string, TypeDefinition>();
 
@@ -186,6 +200,8 @@ export function buildObjectType(
     schemaVersion: o.schemaVersion,
     binding,
     ...(o.agent === undefined ? {} : { agent: o.agent }),
+    // WO-1: where it lives is the window's reading alone; `def` above, ICE's, never names it
+    ...(whereMade(o) ?? {}),
   });
   return object;
 }

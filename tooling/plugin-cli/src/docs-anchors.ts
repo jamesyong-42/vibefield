@@ -311,6 +311,21 @@ export const INVARIANT_PROBES: readonly InvariantProbe[] = [
       },
     },
   },
+  // WO-1 (2026-11-27): where a kind's objects live
+  {
+    topic: "a where-made kind's travels name its declared props, each once",
+    manifest: {
+      ...base(),
+      contributes: { objects: [object({ lives: "where-made", travels: ["style", "url"] })] },
+    },
+  },
+  {
+    topic: "elsewhere and travels are a where-made kind's alone — absent, a kind lives everywhere",
+    manifest: {
+      ...base(),
+      contributes: { objects: [object({ elsewhere: "own", travels: ["style"] })] },
+    },
+  },
   {
     topic: "a service namespace is x.<pluginId>",
     manifest: {

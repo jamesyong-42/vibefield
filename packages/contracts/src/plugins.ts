@@ -1002,6 +1002,16 @@ export function agentHalfProblems(half: {
   return out;
 }
 
+/** WO-1, 2026-11-27 — where an object of a kind runs: on every desktop that shows its board, or only on the one that
+ * made it (`ObjectContribution.lives`). */
+export const ObjectLives = z.enum(["everywhere", "where-made"]);
+export type ObjectLives = z.infer<typeof ObjectLives>;
+
+/** WO-1, 2026-11-27 — what a desktop draws for a where-made object that lives on another one: the kit's placeholder, or
+ * the kind's own face for other desktops (`ObjectContribution.elsewhere`). */
+export const ObjectElsewhere = z.enum(["placeholder", "own"]);
+export type ObjectElsewhere = z.infer<typeof ObjectElsewhere>;
+
 export const ObjectContribution = z
   .object({
     type: z.string().max(PLUGIN_LIMITS.ID_MAX * 2),
@@ -1031,10 +1041,45 @@ export const ObjectContribution = z
     agent: ObjectAgentHalf.optional(),
     /** OB-D16 — its likeness, cut to its shape, worn by a Godview pane whose agent holds it (`stickers.ts`) */
     sticker: ObjectSticker.optional(),
+    /** WO-1, 2026-11-27 — where its objects run. `everywhere` (absent means it, as for every kind before it): each
+     * desktop that shows the board mounts the kind's face from the board's document. `where-made`: the host runs an
+     * object only on the desktop that made it, and every other desktop draws what `elsewhere` says in its place and
+     * size. Read onto the window's type definition and fieldd's kind (`whereMade`); nothing draws or refuses by it
+     * until WO-4. */
+    lives: ObjectLives.optional(),
+    /** WO-1, 2026-11-27 — a where-made kind's alone: what another desktop draws for one of its objects. `placeholder`
+     * (absent means it): the kit's card naming the kind and the desktop it lives on. `own`: the kind's own face for
+     * other desktops, handed only the props that travel. Read as `lives` is; nothing draws either yet. */
+    elsewhere: ObjectElsewhere.optional(),
+    /** WO-1, 2026-11-27 — a where-made kind's alone: the declared props that go with the board, each once. The
+     * object's place and size always go; every other prop stays on the desktop it lives on. Absent, only the place
+     * and size go. Read as `lives` is; until the host keeps them apart, every prop still goes with the board. */
+    travels: z.array(z.string()).max(PLUGIN_LIMITS.PROPS_MAX).optional(),
     binding: ObjectBindingRef,
   })
   .passthrough();
 export type ObjectContribution = z.infer<typeof ObjectContribution>;
+
+/** WO-1, 2026-11-27 — a where-made kind's three facts as its readers carry them, the contract's defaults filled. */
+export interface WhereMade {
+  readonly lives: "where-made";
+  readonly elsewhere: ObjectElsewhere;
+  readonly travels: readonly string[];
+}
+
+/** WO-1, 2026-11-27 — the one reading of where a kind's objects live, which the window's type definition and fieldd's
+ * kind both take: undefined for a kind that lives everywhere, said or not; for a where-made kind its `elsewhere` and
+ * `travels`, absent meaning the kit's placeholder and the object's place and size alone. */
+export function whereMade(
+  row: Pick<ObjectContribution, "lives" | "elsewhere" | "travels">,
+): WhereMade | undefined {
+  if (row.lives !== "where-made") return undefined;
+  return {
+    lives: "where-made",
+    elsewhere: row.elsewhere ?? "placeholder",
+    travels: row.travels ?? [],
+  };
+}
 
 /** DK-0f (2026-10-02): the ICE 0.11 build drew widgets, so every host door refused
  * to ACTIVATE a plugin that declared object kinds with this one stable code and
@@ -1428,6 +1473,22 @@ export const PluginManifestV1: z.ZodEffects<typeof PluginManifestV1Shape> =
           grouped.set(name, n);
           if (n > 1) issue(`prop ${name} appears in more than one group`, path);
         }
+      }
+      // WO-1 (2026-11-27): where its objects live. What travels names declared props, each once; it and `elsewhere`
+      // are a where-made kind's alone, and a where-made kind that names nothing sends only its place and size
+      const travelling = new Set<string>();
+      for (const [index, name] of (w.travels ?? []).entries()) {
+        if (!propNames.includes(name))
+          issue(`travels names undeclared prop ${name}`, [...path, "travels", index]);
+        else if (travelling.has(name))
+          issue(`travels names prop ${name} more than once`, [...path, "travels", index]);
+        travelling.add(name);
+      }
+      if (w.lives !== "where-made") {
+        if (w.elsewhere !== undefined)
+          issue("only a kind that lives where-made has an elsewhere", [...path, "elsewhere"]);
+        if (w.travels !== undefined)
+          issue("only a kind that lives where-made names what travels", [...path, "travels"]);
       }
       for (const [name, spec] of Object.entries(w.props)) {
         if (spec.mutable === false && grouped.has(name))

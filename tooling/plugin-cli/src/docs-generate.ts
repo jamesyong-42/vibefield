@@ -735,6 +735,8 @@ function objectsDoc(): string {
       "  placeable but hangs nowhere.",
       "- `binding.kind` names the export (an identifier) that holds the kind — one name,",
       "  read by the host, never registered from `activate`.",
+      "- `lives`, `elsewhere` and `travels` say whether every desktop the board is on runs",
+      "  the kind's objects, or only the desktop that made each one — Where it lives, below.",
       "- `onObject:<type>` is an object's activation event — the plugin is activated no",
       "  later than the type's first instance appearing in the document, independent of",
       "  the kind's pass (the desk makes every registered kind's pass at its mount). The",
@@ -797,6 +799,54 @@ function objectsDoc(): string {
           "},",
         ].join("\n"),
       ),
+      "",
+    ]),
+    // WO-1 (2026-11-27): the contract's prose; the host acts on it from WO-4, and this says so
+    section("Where it lives — every desktop, or the one that made it", [
+      "A board goes to every desktop it is on, and every one of them runs each object from the",
+      "board's document. A kind whose objects should run on one desktop alone — a live page, a",
+      "device — says so in its row:",
+      "",
+      table(
+        ["field", "what it says"],
+        [
+          [
+            "`lives`",
+            "`everywhere` (absent means it): every desktop that shows the board runs the object · `where-made`: only the desktop that made the object runs it",
+          ],
+          [
+            "`elsewhere`",
+            "a `where-made` kind's alone — what each other desktop draws in the object's place and size: `placeholder` (absent means it), the kit's card naming the kind and the desktop it lives on · `own`, the kind's own face for other desktops, handed only the props that travel",
+          ],
+          [
+            "`travels`",
+            "a `where-made` kind's alone — the declared props that go with the board, each once. The object's place and size always go, and every other prop stays on the desktop it lives on; absent, only the place and size go",
+          ],
+        ],
+      ),
+      "",
+      "They are refused at emit unless they hold together (the cross-field invariants in",
+      "`manifest.md`): `travels` names only declared props, each once, and `elsewhere` and",
+      "`travels` are refused on a kind that does not live `where-made`.",
+      "",
+      fence(
+        "ts",
+        [
+          "// its objects run on the desktop that made them; every other desktop draws the kind's",
+          "// own face for one, from its model and finish alone",
+          'lives: "where-made",',
+          'elsewhere: "own",',
+          'travels: ["model", "finish"],',
+        ].join("\n"),
+      ),
+      "",
+      "**What this build does with them.** The law above is checked, and the window and fieldd",
+      "each read the three facts onto the kind; nothing draws or refuses by them yet. Every",
+      "desktop still runs every object, and every prop still goes with the board. The host's",
+      "side arrives in later slices, from WO-4: a desktop where an object does not live mounts",
+      "no live face for it and draws what `elsewhere` says, and only what `travels` names goes",
+      "with the board. A build older than these fields keeps them in the manifest and acts on",
+      "none of them: it runs every object from whatever the board carries.",
       "",
     ]),
     section("The tray entry", [

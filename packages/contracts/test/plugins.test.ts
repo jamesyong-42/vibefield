@@ -737,6 +737,66 @@ describe("the object contribution (DK-0f)", () => {
     );
   });
 
+  it("WO-1: a kind says where it lives, and the row keeps the three facts as declared", () => {
+    const issuesOf = (m: unknown): string[] => {
+      const r = validatePluginManifest(m);
+      return r.ok ? [] : r.issues;
+    };
+    // where-made with its own face elsewhere and props that travel; where-made with the kit's placeholder said
+    // aloud; where-made alone (only its place and size travel), and with an empty list; everywhere said aloud
+    for (const row of [
+      object({ lives: "where-made", elsewhere: "own", travels: ["style", "seconds"] }),
+      object({ lives: "where-made", elsewhere: "placeholder" }),
+      object({ lives: "where-made" }),
+      object({ lives: "where-made", travels: [] }),
+      object({ lives: "everywhere" }),
+    ])
+      expect(issuesOf(withObjects([row]))).toEqual([]);
+    const result = validatePluginManifest(
+      withObjects([object({ lives: "where-made", elsewhere: "own", travels: ["seconds"] })]),
+    );
+    expect(result.ok && result.manifest.contributes?.objects?.[0]).toMatchObject({
+      lives: "where-made",
+      elsewhere: "own",
+      travels: ["seconds"],
+    });
+    // a word outside either vocabulary is the enum's refusal, at its field
+    expect(refused(withObjects([object({ lives: "here" })]))).toContainEqual(
+      expect.stringContaining("contributes.objects.0.lives: Invalid enum value"),
+    );
+    expect(
+      refused(withObjects([object({ lives: "where-made", elsewhere: "blank" })])),
+    ).toContainEqual(
+      expect.stringContaining("contributes.objects.0.elsewhere: Invalid enum value"),
+    );
+  });
+
+  it("WO-1: travels names only the kind's declared props, each once", () => {
+    expect(
+      refused(withObjects([object({ lives: "where-made", travels: ["style", "url"] })])),
+    ).toEqual(["contributes.objects.0.travels.1: travels names undeclared prop url"]);
+    expect(
+      refused(
+        withObjects([object({ lives: "where-made", travels: ["style", "seconds", "style"] })]),
+      ),
+    ).toEqual(["contributes.objects.0.travels.2: travels names prop style more than once"]);
+  });
+
+  it("WO-1: elsewhere and travels are a where-made kind's alone — absent, a kind lives everywhere", () => {
+    for (const lives of [{}, { lives: "everywhere" }]) {
+      expect(refused(withObjects([object({ ...lives, travels: ["style"] })]))).toEqual([
+        "contributes.objects.0.travels: only a kind that lives where-made names what travels",
+      ]);
+      // an empty list still says what travels
+      expect(refused(withObjects([object({ ...lives, travels: [] })]))).toEqual([
+        "contributes.objects.0.travels: only a kind that lives where-made names what travels",
+      ]);
+      expect(refused(withObjects([object({ ...lives, elsewhere: "placeholder" })]))).toEqual([
+        "contributes.objects.0.elsewhere: only a kind that lives where-made has an elsewhere",
+      ]);
+    }
+  });
+
   it("names the one refusal every host door gives on this build", () => {
     expect(OBJECTS_NEED_DESK).toEqual({
       code: "objects-need-desk",

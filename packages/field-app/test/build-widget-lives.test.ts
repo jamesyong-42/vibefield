@@ -1,0 +1,105 @@
+/**
+ * WO-1 (2026-11-27) — WHERE A KIND'S OBJECTS LIVE, AS THE WINDOW READS IT (plugin-host/build-widget.ts): an object
+ * row's `lives`, `elsewhere` and `travels` reach the realm's type definition, the window's own reading of a kind, with
+ * the contract's defaults filled; ICE's `defineObject` is handed none of them, since it has no such words. ICE's
+ * `defineObject` is watched and still called: what the host hands it is the row (desk-layer-services.test.ts's pattern).
+ */
+import { ObjectContribution } from "@vibefield/contracts";
+import type { ObjectKind } from "@vibefield/plugin-sdk/desk";
+import { describe, expect, it, vi } from "vitest";
+
+const handed: Record<string, unknown>[] = [];
+vi.mock("@vibecook/ice/desk", async (original) => {
+  const ice = await original<typeof import("@vibecook/ice/desk")>();
+  return {
+    ...ice,
+    defineObject: (def: Parameters<typeof ice.defineObject>[0]) => {
+      handed.push(def as unknown as Record<string, unknown>);
+      return ice.defineObject(def);
+    },
+  };
+});
+
+// test/setup.ts loads the field's engine, and with it this module, before the mock above stands: the copy read after
+// the reset is the one whose ICE is watched
+vi.resetModules();
+const { buildObjectType, typeDefinition } = await import("../src/plugin-host/build-widget");
+
+const FACTS = ["lives", "elsewhere", "travels"] as const;
+
+/** An object row of one plugin's and the kind its renderer module would export for it. */
+const kindRow = (name: string, over: Record<string, unknown> = {}) => {
+  const type = `com.example.lives.${name}`;
+  const row = ObjectContribution.parse({
+    type,
+    title: name,
+    schemaVersion: 1,
+    size: { w: 120, h: 90 },
+    provides: ["desk.object"],
+    props: {
+      url: { kind: "string", default: "" },
+      finish: { kind: "enum", options: ["silver", "black"], default: "silver" },
+    },
+    binding: { kind: "kind" },
+    ...over,
+  });
+  const kind: ObjectKind = {
+    name: type,
+    stratum: "things",
+    reach: 0,
+    create: () => Promise.reject(new Error("no GPU in a unit test")),
+    resolve: () => ({}),
+    record: () => ({}),
+    hit: () => "content",
+  };
+  return { row, binding: { kind } };
+};
+
+/** What the host handed ICE's `defineObject` for `type`. */
+const handedFor = (type: string): Record<string, unknown> | undefined =>
+  handed.find((def) => def["type"] === type);
+
+describe("the window reads where a kind's objects live (WO-1)", () => {
+  it("carries a where-made row's three facts on the realm's type definition, and hands ICE's defineObject none of them", () => {
+    const pane = kindRow("pane", { lives: "where-made", elsewhere: "own", travels: ["finish"] });
+    buildObjectType(pane.row, pane.binding);
+    expect(typeDefinition(pane.row.type)).toMatchObject({
+      face: "kind",
+      lives: "where-made",
+      elsewhere: "own",
+      travels: ["finish"],
+    });
+    const def = handedFor(pane.row.type);
+    expect(def, "ICE's defineObject was never called for the pane").toBeDefined();
+    for (const fact of FACTS) expect(Object.hasOwn(def ?? {}, fact), fact).toBe(false);
+    // the rest of the row still reaches ICE: its durable half and its kind
+    expect(def).toMatchObject({ type: pane.row.type, kind: pane.binding.kind });
+  });
+
+  it("fills a where-made row's defaults: the kit's placeholder elsewhere, and only its place and size travel", () => {
+    const phone = kindRow("phone", { lives: "where-made" });
+    buildObjectType(phone.row, phone.binding);
+    expect(typeDefinition(phone.row.type)).toMatchObject({
+      lives: "where-made",
+      elsewhere: "placeholder",
+      travels: [],
+    });
+    const def = handedFor(phone.row.type);
+    expect(def, "ICE's defineObject was never called for the phone").toBeDefined();
+    for (const fact of FACTS) expect(Object.hasOwn(def ?? {}, fact), fact).toBe(false);
+  });
+
+  it("reads a kind that says nothing, or says everywhere, as living everywhere: its definition carries none of the three", () => {
+    for (const [name, over] of [
+      ["plain", {}],
+      ["everywhere", { lives: "everywhere" }],
+    ] as const) {
+      const plain = kindRow(name, over);
+      buildObjectType(plain.row, plain.binding);
+      const definition = typeDefinition(plain.row.type);
+      expect(definition?.face, name).toBe("kind");
+      for (const fact of FACTS)
+        expect(Object.hasOwn(definition ?? {}, fact), `${name} ${fact}`).toBe(false);
+    }
+  });
+});
