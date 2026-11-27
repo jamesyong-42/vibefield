@@ -4,7 +4,11 @@
 // its commit message for James's eye. Nothing here names a key, a signature, a hash, a rung, a worker, a process, a
 // restart, a repository's address, a power's id or a daemon (§9, VibeField's insides; James 2026-11-10 00:46Z).
 
-import { type GrantDenialReason, PLUGIN_SERVICE_QUARANTINE_AT } from "@vibefield/contracts";
+import {
+  BROWSER_PROFILES_NAMED_MAX,
+  type GrantDenialReason,
+  PLUGIN_SERVICE_QUARANTINE_AT,
+} from "@vibefield/contracts";
 
 /** The popup's name to assistive tech (MK's, ‹draft›; the Peek's popup is named "Search"). */
 export const PLUGINS_NAME = "Plugins";
@@ -277,6 +281,9 @@ export const BROWSER_ROW_WORDS = {
   /** a new profile, or a name or light changed, refused: the form's words (§9 "Couldn't save that. Try again.") */
   saveRefused: SETTINGS_WORDS.refused,
   taken: (name: string) => `There's already a profile named ${name}.`,
+  /** BP-S7 (2026-11-27, the cap; §8 "A pane's browser profile", §9 ‹draft›): a new profile past the most a Mac keeps
+   * (main's `full`), said in its own words, never "Try again": trying again cannot help until one goes */
+  profilesFull: `This Mac keeps at most ${BROWSER_PROFILES_NAMED_MAX} browser profiles besides Default. Delete one to make another.`,
 } as const;
 
 /** " · 1 open page reloaded", " · 3 open pages reloaded", or nothing: main's count of the open pages it reloaded. */

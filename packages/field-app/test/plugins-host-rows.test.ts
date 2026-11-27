@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  BROWSER_PROFILE_COLORS,
+  BROWSER_PROFILES_NAMED_MAX,
   type BrowserDataClearAnswer,
   type BrowserDataClearRequest,
   type BrowserProfileRecord,
@@ -202,7 +207,8 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
       expect(said, reason).toEqual([
         BROWSER_ROW_WORDS.clearRefused,
         BROWSER_ROW_WORDS.deleteRefused,
-        BROWSER_ROW_WORDS.saveRefused,
+        // BP-S7 (the cap): a new profile refused `full` says the cap's own words (the row below)
+        reason === "full" ? BROWSER_ROW_WORDS.profilesFull : BROWSER_ROW_WORDS.saveRefused,
         BROWSER_ROW_WORDS.saveRefused,
         BROWSER_ROW_WORDS.clearRefused,
       ]);
@@ -252,6 +258,40 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
       expect(taken.calls.some(([door]) => door === "create")).toBe(false);
     }
     expect(BROWSER_ROW_WORDS.taken("Work")).toBe("There's already a profile named Work.");
+  });
+
+  // BP-S7 (2026-11-27, the cap; DESIGN.md §8 "A pane's browser profile", §9): a Mac keeps at most 63 browser profiles
+  // besides Default, 64 in all. Main refuses a 64th as `full`, and the page says so in its own words,
+  // never the form's "Try again" (trying again cannot help until one is deleted).
+  it("a 64th named profile is refused in the cap's own words: This Mac keeps at most 63 browser profiles besides Default", async () => {
+    const full = BrowserProfiles.parse({
+      profiles: Array.from({ length: BROWSER_PROFILES_NAMED_MAX }, (_, n) => ({
+        id: `p-${String(n).padStart(24, "0")}`,
+        label: `Profile ${n + 1}`,
+        color: BROWSER_PROFILE_COLORS[n % BROWSER_PROFILE_COLORS.length],
+        createdAt: WORK.createdAt,
+      })),
+      removed: [],
+      lastUsed: "desk",
+    });
+    const host = fake({
+      list: { status: "listed", list: full },
+      create: { status: "refused", reason: "full" },
+    });
+    expect(await profilesOf(host).add?.("Travel")).toEqual({
+      kind: "refused",
+      said: "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another.",
+    });
+    expect(host.calls.filter(([door]) => door === "create")).toHaveLength(1);
+    expect(BROWSER_ROW_WORDS.profilesFull).toBe(
+      "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another.",
+    );
+    // §9 holds the sentence: DESIGN.md is read here, so the doc and the words move together
+    const design = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../DESIGN.md"),
+      "utf8",
+    ).replace(/\s+/gu, " ");
+    expect(design).toContain(`keeps says "${BROWSER_ROW_WORDS.profilesFull}"`);
   });
 
   it("deals the lights violet, aqua, rose, lime, then the one the fewest wear, first in that order (§2.11)", () => {

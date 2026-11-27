@@ -2,10 +2,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-  BrowserProfilesRefusal,
-  DesktopBrowserSignIns,
-  PluginRecord,
+import {
+  BROWSER_PROFILES_NAMED_MAX,
+  type BrowserProfilesRefusal,
+  type DesktopBrowserSignIns,
+  type PluginRecord,
 } from "@vibefield/contracts";
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -323,6 +324,26 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
       ["Travel", "rose"],
     ]);
     expect(list.querySelector("[data-add]")).toBeNull();
+  });
+
+  // BP-S7 (2026-11-27, the cap): main keeps at most 63 profiles besides Default, and refuses a 64th as
+  // `full`; the fixture main holds the same rule (BROWSER_PROFILES_NAMED_MAX)
+  it("a 64th named profile is refused under the field in the cap's own words, and nothing is made", async () => {
+    const { main, create } = fixtureMain({ named: BROWSER_PROFILES_NAMED_MAX });
+    const settings = await open({ main });
+    const list = rowOf(settings, "profiles");
+    expect(list.querySelectorAll("[data-item]")).toHaveLength(BROWSER_PROFILES_NAMED_MAX + 1);
+    await press(buttonOf(list, "New browser profile…"));
+    const field = list.querySelector<HTMLInputElement>("[data-add] input");
+    if (field === null) throw new Error("the Name field");
+    await type(field, "Travel");
+    await press(buttonOf(list, "Create"));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(list.querySelector("[data-add] .vf-plugins-page-refused")?.textContent).toBe(
+      "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another.",
+    );
+    expect(list.querySelectorAll("[data-item]")).toHaveLength(BROWSER_PROFILES_NAMED_MAX + 1);
+    expect(settings.textContent).not.toContain("Couldn't save that");
   });
 
   it("a name already on the list says so under the field, and nothing is made", async () => {

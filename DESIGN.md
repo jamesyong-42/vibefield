@@ -6378,6 +6378,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   **New browser profile…** asks for its name in place, its field opening under its row as a choice that asks for values
   does (§8 "The bar grown"), with **Create** at its end ‹draft›. The profile takes the next free light (§2.11), and from
   a pane's list the page then opens in it ‹draft›.
+  *Added 2026-11-27 (BP-S7; BP-S3's cap, ruled by VF-PM):* **a Mac keeps at most 63 browser profiles besides Default**,
+  64 in all (`BROWSER_PROFILES_NAMED_MAX` and `BROWSER_PROFILES_MAX` in contracts: the most Clear all counts). A 64th
+  is refused, said in §9's words wherever it was asked ("This Mac keeps at most 63 browser profiles besides Default.
+  Delete one to make another." ‹draft›), and nothing is made; a profile deleted makes room again.
   **A new pane's profile** (BP-D18 A): **the one you used last on this Mac.** Nothing is asked; the badge says where you
   are. A pane made before profiles existed is in Default. A duplicate keeps its pane's profile (the page's BP-D18),
   unless it is made on another desktop, where it starts as a new pane does there ‹draft›. **An agent's own pages never
@@ -10135,6 +10139,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           *Said, ‹draft›:* a site is counted when it keeps data in the profile, which is not always a sign-in; and
           Default's line counts as the others' do, where the page wrote "Panes made before your first profile", which
           BP-D18 A makes untrue once a new pane opens in Default.
+          *Added 2026-11-27 (BP-S7; ruled by VF-PM):* the list holds at most 63 profiles besides Default (§8 "A pane's
+          browser profile"). New browser profile… past them is refused under the list in its own words (§9), not the
+          form's "Couldn't save that. Try again.", since trying again cannot help until one is deleted.
         - **A profile's name and light** ‹draft› change on its row: a press on its badge opens, under the row, its name
           and the four lights, the current one ringed, with **Done**. The page drew no act for it.
         - **Clear all browsing data**, its line "Signs every profile out of every site, open or not.", and **Clear all
@@ -14399,6 +14406,10 @@ plugins a new VibeField would leave incompatible); and "consent" is never on scr
     reloaded." · "Cleared: every browser profile is signed out of every site · 3 open pages reloaded." · "Nothing to
     clear: Work holds no site data yet." · and a refusal, "Couldn't clear that. Try again." or "Couldn't delete it.
     Try again.", the form's way, never the error's own text.
+  - *Added 2026-11-27 (BP-S7; the cap ruled by VF-PM, §8 "A pane's browser profile"):* **New browser profile…** past
+    the most a Mac keeps says "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another."
+    ‹draft›, under the list, in place of "Couldn't save that. Try again.": trying again cannot help until one is
+    deleted.
   - A profile's name and light ‹draft›: its field says **Name**, its lights are named **Violet**, **Aqua**, **Rose**
     and **Lime** (§2.11), and its act **Done**; a name already on the list says "There's already a profile named
     Work."

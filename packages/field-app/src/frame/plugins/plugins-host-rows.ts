@@ -7,6 +7,7 @@ import {
   BrowserProfileColorSchema,
   BrowserProfileIdSchema,
   type BrowserProfiles,
+  type BrowserProfilesRefusal,
   type DesktopBrowserSignIns,
 } from "@vibefield/contracts";
 import type { FieldBrowserProfilesHost } from "../../host";
@@ -98,15 +99,19 @@ function takenBy(list: BrowserProfiles, name: string, except: string | null): st
   return names.find((one) => one.toLocaleLowerCase() === typed) ?? null;
 }
 
-/** A change sent to main: done, or refused in `words` for a refusal by name or a door that failed. */
+/** A change sent to main: done, or refused in `words` for a refusal by name or a door that failed — or, for a refusal
+ * `by` names (BP-S7: New browser profile…'s `full`), in its own words. */
 async function changed(
-  request: () => Promise<{ readonly status: string }>,
+  request: () => Promise<{ readonly status: string; readonly reason?: string }>,
   words: string,
+  by: Partial<Record<BrowserProfilesRefusal, string>> = {},
 ): Promise<RowOutcome> {
   try {
-    return (await request()).status === "done"
-      ? { kind: "done", said: null }
-      : { kind: "refused", said: words };
+    const answer = await request();
+    if (answer.status === "done") return { kind: "done", said: null };
+    const own =
+      answer.reason === undefined ? undefined : by[answer.reason as BrowserProfilesRefusal];
+    return { kind: "refused", said: own ?? words };
   } catch {
     return { kind: "refused", said: words };
   }
@@ -166,9 +171,11 @@ function profilesDoor(main: FieldBrowserProfilesHost): ListDoor {
       const taken = takenBy(list, name, null);
       if (taken !== null) return { kind: "refused", said: BROWSER_ROW_WORDS.taken(taken) };
       const color = nextLight(list.profiles.map((profile) => profile.color));
+      // BP-S7 (2026-11-27, the cap): past the most a Mac keeps, main refuses `full`, said in its own words
       return changed(
         () => main.create({ label: name.trim(), color }),
         BROWSER_ROW_WORDS.saveRefused,
+        { full: BROWSER_ROW_WORDS.profilesFull },
       );
     },
     async edit(item, change) {

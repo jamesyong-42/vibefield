@@ -1,4 +1,6 @@
 import {
+  BROWSER_PROFILE_COLORS,
+  BROWSER_PROFILES_NAMED_MAX,
   type BrowserProfileRecord,
   BrowserProfiles,
   BrowserProfilesListResult,
@@ -956,11 +958,13 @@ export const PLUGINS_FIXTURE_BROWSER_SNAPSHOT = PluginRegistrySnapshot.parse({
 });
 
 /** BP-S6: how a plate's or a test's browser profiles answer (main's door from BP-S3, in memory): each change at once,
- * refused as main refuses one (`refusal`), or never; and a list main can't read. */
+ * refused as main refuses one (`refusal`), or never; and a list main can't read. BP-S7 (2026-11-27): `named`, how many
+ * named profiles the Mac holds at the start (Work and Personal lead them; absent, those two), up to main's cap. */
 export interface BrowserProfilesFixture {
   readonly acts?: PluginsFixtureActs;
   readonly refusal?: BrowserProfilesRefusal;
   readonly unreadable?: boolean;
+  readonly named?: number;
 }
 
 /** One of the fixture's profiles: its record, whether its folder is on disk, and its pages open now. */
@@ -1002,6 +1006,21 @@ export function browserProfilesFixtureHost(
       open: 0,
     },
   ];
+  // BP-S7: more named profiles where a plate or a test asks for them, each in the next light dealt, nothing stored
+  const start = Math.min(fixture.named ?? profiles.length, BROWSER_PROFILES_NAMED_MAX);
+  profiles.length = Math.min(profiles.length, start);
+  for (let n = profiles.length; n < start; n += 1) {
+    profiles.push({
+      record: {
+        id: `p-s${String(n).padStart(23, "0")}`,
+        label: `Profile ${n + 1}`,
+        color: BROWSER_PROFILE_COLORS[n % BROWSER_PROFILE_COLORS.length] ?? "violet",
+        createdAt: FIXTURE_MADE_AT,
+      },
+      stored: false,
+      open: 0,
+    });
+  }
   const desk = { stored: true, open: 1 };
   const removed: string[] = [];
   let lastUsed = "desk";
@@ -1034,6 +1053,9 @@ export function browserProfilesFixtureHost(
       ),
     create: ({ label, color }) =>
       change(() => {
+        // BP-S7 (the cap): main refuses a profile past the most a Mac keeps, as `full`
+        if (profiles.length >= BROWSER_PROFILES_NAMED_MAX)
+          return { ...refused, reason: "full" as const };
         made += 1;
         const record = {
           id: `p-n${String(made).padStart(23, "0")}`,
