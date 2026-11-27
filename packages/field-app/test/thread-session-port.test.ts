@@ -369,6 +369,42 @@ describe("the grant each lease holds (S19.1; for the packaged app's video door, 
     port.dispose();
   });
 
+  it("a listener that throws stops nothing: the open resolves, the next listener hears, a renewal keeps the lease's streams open", async () => {
+    // 2026-11-27 (vf-chat.1's review, finding 4): the video door's push is validated and can throw; a throw there once
+    // rejected the open after its lease was held, and at a renewal it was read as the ticket refused
+    vi.useFakeTimers({ now: 1_000_000 });
+    FakeSocket.opened = [];
+    const tickets = [
+      ticket(52811, "g1", 1_000_000 + 600_000),
+      ticket(52811, "g2", 1_000_000 + 10_000_000),
+    ];
+    const fields = door({ "index.openTicket": () => tickets.shift() });
+    const port = sessionPortOver(fields, {
+      WebSocketImpl: FakeSocket as unknown as typeof WebSocket,
+      fetchFn: rosettad().fetchFn,
+    });
+    port.onGrant(() => {
+      throw new Error("the door refused it");
+    });
+    const heard: string[] = [];
+    port.onGrant((_session, grant) => heard.push(grant.grant));
+    const session = await port.open("s1");
+    const errors: string[] = [];
+    const statuses: SubscriptionStatus[] = [];
+    session.subscribeTurns("s1", {
+      onError: (error) => errors.push(error.message),
+      onStatus: (status) => statuses.push(status),
+    });
+    await vi.advanceTimersByTimeAsync(600_000 - TICKET_RENEW_LEAD_MS);
+    expect(fields.tickets()).toBe(2);
+    expect(heard).toEqual(["g1", "g2"]);
+    // the renewal said no refusal to the stream and closed nothing of it
+    expect(errors).toEqual([]);
+    expect(statuses).not.toContain("closed");
+    expect(port.grantOf("s1")?.grant).toBe("g2");
+    port.dispose();
+  });
+
   it("a listener that stopped hears nothing, and dispose lets go of every lease's grant", async () => {
     const fields = door({ "index.openTicket": () => ticket(52811, "g1", Date.now() + 600_000) });
     const port = sessionPortOver(fields, { fetchFn: rosettad().fetchFn });

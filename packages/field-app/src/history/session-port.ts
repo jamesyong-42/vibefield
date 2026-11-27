@@ -12,6 +12,7 @@ import type {
   ConversationSessionClient,
   TurnsSubscriptionHandlers,
 } from "@vibefield/rosetta-room/conversation";
+import { getRendererLogger } from "../logging";
 
 // THE ROOM'S SESSION PORT (AR-8c; thinking-ar-history-room.md §2, AR-D37 (a)).
 // One session's BODY — its live transcript, its entries, plans and assets —
@@ -383,7 +384,9 @@ export function sessionPortOver(
     }, delay);
   }
 
-  /** HR-V5 — the lease holds `ticket`'s grant now: said to every listener. */
+  /** HR-V5 — the lease holds `ticket`'s grant now: said to every listener. A listener that throws is its own
+   * failure, logged without the grant and passed over (2026-11-27): it never rejects the open, and a renewal never
+   * reads it as the ticket refused, which would end every stream of the lease. */
   function hold(lease: Lease, ticket: IndexOpenTicket): void {
     const grant: SessionGrant = {
       origin: originOf(ticket),
@@ -391,7 +394,18 @@ export function sessionPortOver(
       expiresAt: ticket.expiresAt,
     };
     lease.grant = grant;
-    for (const listener of [...grantListeners]) listener(lease.sessionId, grant);
+    for (const listener of [...grantListeners]) {
+      try {
+        listener(lease.sessionId, grant);
+      } catch (cause) {
+        getRendererLogger()
+          .child({ component: "history.session-port" })
+          .warn("renderer.history.grant_listener_failed", "a grant's listener threw", {
+            sessionId: lease.sessionId,
+            error: cause instanceof Error ? cause.name : typeof cause,
+          });
+      }
+    }
   }
 
   /** Apply a fresh ticket to the lease's one client: the grant first, so the
