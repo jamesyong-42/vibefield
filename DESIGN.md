@@ -6211,7 +6211,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   that desktop's own store, never on the board, so no address reaches a desktop it does not live on, and the board's ⌘Z
   cannot reach it (BP-D17 B follows). Where it lives is written into the board once, by the desktop that makes it, never
   by a plugin or an agent. **Objects made before this carry no desktop:** the first desktop that shows one after the
-  update keeps it, once. It can be the wrong Mac, as the page said.
+  update keeps it, once. It can be the wrong Mac, as the page said. The move takes a pre-change object's staying props
+  off the board's state and out of a shallow export. A full snapshot's history keeps values written before the move
+  until ICE's trimmed save ships and each desktop runs it (petition WO-3, 2026-11-27). No account sharing exists, so
+  that history stays on the person's own Macs.
   **An older VibeField** knows none of this and draws the face from what travels: the pane's sample page, never your
   page or your account (it finds no address), and an unbound phone, which opens nothing.
   **Agents:** an agent on another desktop sees it in the board's list as living on ‹Mac›, and its tools refuse to work
