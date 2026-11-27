@@ -58,7 +58,7 @@ import {
   whenSparkEntry,
 } from "./sparks-feed";
 import { startersOf } from "./starters";
-import { ThreadConversationMount } from "./thread-chunk";
+import { ThreadConversationMount, ThreadRecordLine } from "./thread-chunk";
 import { sparkWorking, threadFactsOf } from "./thread-facts";
 import { footItemsOf, type Starter, sparkIsNew } from "./thread-items";
 import { type ThreadPortsLike, windowThreadPorts } from "./thread-ports";
@@ -70,7 +70,6 @@ import {
   type ThreadSendOutcome,
 } from "./thread-send";
 import { threadSpineOf } from "./thread-spine";
-import { FLOW_WORDS } from "./thread-words";
 import { saidRequestsOf } from "./transcript-items";
 import {
   READING,
@@ -613,13 +612,7 @@ export function ChatView({
   const flow =
     shown === undefined || shownFace === null ? undefined : drawn.state !== "ready" ? (
       // the record is first read, or can't be: said centred in the flow, as Chat's other honest lines are
-      <div className="vf-chat-flow" data-flow-state={drawn.state}>
-        <p className="vf-chat-flow-words" role="status">
-          {drawn.state === "reading"
-            ? FLOW_WORDS.reading(shown.spark.name)
-            : FLOW_WORDS.unreadable(shown.spark.name, drawn.reason)}
-        </p>
-      </div>
+      <ThreadRecordLine name={shown.spark.name} reading={drawn} />
     ) : (
       <ThreadConversationMount
         key={shown.spark.id}

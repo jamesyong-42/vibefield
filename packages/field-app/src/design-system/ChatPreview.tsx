@@ -1,13 +1,13 @@
 import type { SparkId } from "@vibefield/contracts";
 import { SegmentedControl } from "@vibefield/design-kit/primitives";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useMemo, useState } from "react";
 import { ChatComposerView } from "../chat/ChatComposerView";
 import { ChatEmptyView } from "../chat/ChatEmptyView";
 import { ChatPanelView, shownOf } from "../chat/ChatPanelView";
 import { waitingCardOf } from "../chat/needs-card";
-import { ThreadFlowView } from "../chat/ThreadFlowView";
+import { ThreadConversationMount, ThreadRecordLine } from "../chat/thread-chunk";
+import { sparkWorking } from "../chat/thread-facts";
 import { footItemsOf } from "../chat/thread-items";
-import { transcriptItemsOf } from "../chat/transcript-items";
 import {
   CHAT_ACT,
   CHAT_CHOSEN,
@@ -26,6 +26,7 @@ import {
   chatReadingOf,
   FIXTURE_NOW,
 } from "./chat-fixtures";
+import { chatHistoryOf, threadOfRecord } from "./thread-fixtures";
 
 // Chat on fixtures (SP-1b, SP-1d, CP-3, TH-1; docs/UI_SYSTEM.md): the SHIPPING panel (`ChatPanelView`) over the
 // product's own reading of fixture sparks, rows and, on the waiting plate, the needs-you queue's items
@@ -49,6 +50,13 @@ import {
 // *Amended 2026-11-05 (TH-1, the pane leaves Chat):* the pane's place showed the shipping `SparkPaneView`'s words on
 // the plates with no conversation (`CHAT_PANE`: finding, off the floor, no answer, no terminals), and the hello stood
 // over it (`threadItemsOf`). They are in git.
+// *Amended 2026-11-27 (HR-V5; DESIGN.md §8 "The spark's transcript", reversed 2026-11-26):* every shown thread is the
+// shipping thread as Chat's controller mounts it (`ThreadConversationMount`, the thread's chunk): the conversation read
+// from History's service, stood in for by the room's own conversation demo (`thread-fixtures.ts`, `chatHistoryOf`),
+// over the chain the fixture record's `session` lines name, with VibeField's own facts in its places, both read by the
+// product (`threadOfRecord`: `threadSpineOf`, `threadFactsOf`); the record first read or unreadable is the product's
+// own line (`ThreadRecordLine`). The flow was the shipping `ThreadFlowView` over `transcriptItemsOf`, which the product
+// no longer mounts; the tools-opened state (`opened`) went with it, since the shared view opens its own.
 
 /** One of Chat's states, in the cover's place, on the frame's ground. */
 export function ChatPreview({
@@ -62,29 +70,47 @@ export function ChatPreview({
   onNewSpark?: () => void;
 }): ReactElement {
   const [chosen, setChosen] = useState<SparkId | null>(CHAT_CHOSEN[state]);
+  // the threads whose earlier conversations were asked for on this plate (Earlier conversations, pressed)
+  const [asked, setAsked] = useState<ReadonlySet<SparkId>>(() => new Set());
   const reading = chatReadingOf(state);
   const shown = reading.state === "ready" ? shownOf(reading.entries, chosen) : undefined;
+  const shownId = shown?.spark.id;
   const sending = CHAT_SENDING.has(state);
-  // TH-1 — every shown thread drawn: the shipping flow over the product's own projection of its fixture lines
-  const drawn = shown === undefined ? undefined : chatFlowOf(state, shown.spark.id);
-  const flow =
-    drawn === undefined || shown === undefined ? undefined : (
-      <ThreadFlowView
-        key={shown.spark.id}
-        flow={transcriptItemsOf({
-          entry: shown,
-          reading: drawn.reading,
-          pending: drawn.pending,
-          earlier: drawn.earlier,
-          now: FIXTURE_NOW,
-          locale,
-        })}
-        name={shown.spark.name}
-        face={{ seed: shown.spark.face.seed, status: shown.status }}
-        sending={sending}
-        opened={drawn.opened}
-      />
-    );
+  // HR-V5 — every shown thread drawn by the shipping thread, as Chat's controller mounts it: History's service stood
+  // in for by the room's own demo (`chatHistoryOf`, one per plate and spark), and the spine and facts the product
+  // reads of the plate's fixture record (`threadOfRecord`)
+  const ports = useMemo(
+    () => (shownId === undefined ? undefined : chatHistoryOf(state, shownId)),
+    [state, shownId],
+  );
+  const drawn = shownId === undefined ? undefined : chatFlowOf(state, shownId);
+  const whole = shownId !== undefined && (drawn?.earlier === true || asked.has(shownId));
+  let flow: ReactElement | undefined;
+  if (shown !== undefined && drawn !== undefined && ports !== undefined) {
+    if (drawn.reading.state !== "ready") {
+      flow = <ThreadRecordLine name={shown.spark.name} reading={drawn.reading} />;
+    } else {
+      const thread = threadOfRecord(shown, drawn.reading, whole, drawn.pending);
+      const id = shown.spark.id;
+      flow = (
+        <ThreadConversationMount
+          key={id}
+          sessionPort={ports.sessionPort}
+          assets={ports.assets}
+          entry={shown}
+          reading={drawn.reading}
+          spine={thread.spine}
+          facts={thread.facts}
+          now={FIXTURE_NOW}
+          locale={locale}
+          face={{ seed: shown.spark.face.seed, status: shown.status }}
+          sending={sending}
+          onEarlier={() => setAsked((was) => new Set(was).add(id))}
+          working={sparkWorking(shown)}
+        />
+      );
+    }
+  }
   const drafted = CHAT_COMPOSER[state];
   const composer =
     shown === undefined ? undefined : (

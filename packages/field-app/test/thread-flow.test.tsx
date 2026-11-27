@@ -1,7 +1,8 @@
 /**
  * TH-1 — the flow, drawn (`chat/ThreadFlowView.tsx`; DESIGN.md §8 "Chat's thread"): the catalog's thread plates,
- * mounted as the catalog mounts them (the shipping view over the product's own projection of fixture record lines,
- * docs/UI_SYSTEM.md), and the flow alone for what an agent's words may never become.
+ * mounted as the catalog mounts them (docs/UI_SYSTEM.md), and the flow alone for what an agent's words may never
+ * become. Since HR-V5 (2026-11-27) the plates mount the shipping thread (`ThreadConversationMount`) over History's
+ * service, stood in for by the room's own demo, with the product's spine and facts of the fixture record.
  */
 
 import { readFileSync } from "node:fs";
@@ -9,22 +10,36 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { CrewCard, CrewCardRow } from "../src/chat/crew-card";
 import { ThreadFlowView } from "../src/chat/ThreadFlowView";
 import { FLOW_WORDS } from "../src/chat/transcript-items";
 import { ChatPreview } from "../src/design-system/ChatPreview";
 import { CrewCardPlates } from "../src/design-system/CrewCardPreview";
 import type { ChatState } from "../src/design-system/chat-fixtures";
+import { standConversationLayout } from "./conversation-layout";
 
 let host: HTMLElement | null = null;
 let root: Root | null = null;
+let unlay: (() => void) | null = null;
+
+// HR-V5 — the thread is its own chunk (`chat/thread-chunk.tsx`): fetched once here, as the window fetches it at its
+// first idle moment; and the shared view draws the rows its window reaches, so its scroller gets a box
+beforeAll(async () => {
+  await import("../src/chat/ThreadConversation");
+});
+
+beforeEach(() => {
+  unlay = standConversationLayout();
+});
 
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
   host = null;
   root = null;
+  unlay?.();
+  unlay = null;
 });
 
 async function mount(node: React.ReactElement): Promise<void> {
@@ -36,40 +51,45 @@ async function mount(node: React.ReactElement): Promise<void> {
   await act(async () => root?.render(node));
 }
 
-const plate = (state: ChatState) => mount(<ChatPreview state={state} locale="en-US" />);
+async function settle(): Promise<void> {
+  for (let round = 0; round < 8; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+/** A plate as the catalog mounts it, once its thread has read History's demo. */
+async function plate(state: ChatState): Promise<void> {
+  await mount(<ChatPreview state={state} locale="en-US" />);
+  await settle();
+}
 const $ = (selector: string) => host?.querySelector<HTMLElement>(selector) ?? null;
 const $$ = (selector: string) => [...(host?.querySelectorAll<HTMLElement>(selector) ?? [])];
 const words = (element: Element | null | undefined) =>
   (element?.textContent ?? "").replace(/\s+/gu, " ").trim();
-const rows = () => $$(".vf-chat-flow-col > *").map((row) => row.dataset.row);
+/** the rows the thread draws in its own column (no session held yet): each item's own row */
+const rows = () =>
+  $$(".vf-chat-flow-col > [data-conv-row] > [data-row]").map((row) => row.dataset.row);
 
-describe("the thread's plates (TH-1)", () => {
-  it("draws the conversation in the pane's place, the earlier one folded, and the composer at the foot", async () => {
+describe("the thread's plates (TH-1; HR-V5: the shipping thread over History, stood in for by the room's demo)", () => {
+  it("draws the latest conversation from History in the pane's place, the earlier one folded, and the composer at the foot", async () => {
     await plate("thread");
     expect($(".vf-spark-pane")).toBeNull();
     expect($(".vf-chat-flow")?.dataset.flowState).toBe("ready");
-    expect(rows()).toEqual([
-      "earlier",
-      "day",
-      "you",
-      "tools",
-      "reply",
-      "act",
-      "day",
-      "act",
-      "you",
-      "reply",
-    ]);
+    expect($(".vf-chat-flow.vf-chat-conv .tr-conv")?.dataset.convState).toBe("ready");
     expect(words($('[data-row="earlier"]'))).toBe(FLOW_WORDS.earlier(1));
-    // VibeField's own served call leaves the count; the line opens to each tool by its kind
-    const tools = $('[data-row="tools"] button');
-    expect(words(tools)).toBe("Used 3 tools");
-    expect(tools?.getAttribute("aria-expanded")).toBe("false");
-    act(() => tools?.click());
-    expect($$(".vf-chat-tool-rows li").map((row) => words(row.querySelector("span")))).toEqual([
-      "Read a file",
-      "Ran a command",
-      "Edited a file",
+    // the latest conversation's two sessions (`c2`, `c3`), read by turns, with no line between them
+    expect($$('[data-conv-row="turn"]').length).toBeGreaterThan(0);
+    expect($('[data-row="conversation"]')).toBeNull();
+    // VibeField's own facts in the view's places: your says, an act, a notify
+    expect(
+      $$('[data-conv-row="item"] [data-row="you"]').map((row) =>
+        words(row.querySelector(".vf-chat-bubble")),
+      ),
+    ).toEqual([
+      "Why does the composer test fail on main?",
+      "Have Claude Code in vibe-field review the fix",
     ]);
     // your chip is drawn as its words, never the run id it carries for the spark's tools
     const chip = $(".vf-chat-bubble-chip");
@@ -77,92 +97,53 @@ describe("the thread's plates (TH-1)", () => {
     expect(words($$('[data-row="you"]').at(-1)?.querySelector(".vf-chat-receipt"))).toBe(
       "Delivered",
     );
-    expect($$('[data-row="you"]')[0]?.querySelector(".vf-chat-receipt")).toBeNull();
     expect(words($$('[data-row="act"]').at(-1))).toBe(
       'VibeField told Juno: you answered Lyra\'s question "Push the fix?": Yes',
     );
     expect($(".vf-chat-composer")).not.toBeNull();
   });
 
-  it("draws Vela's face once per run of its rows", async () => {
+  it("never draws the record's own replies: the conversation is History's (HR-V5, S20.2)", async () => {
     await plate("thread");
-    const leads = $$(".vf-chat-flow-col > .vf-chat-msg").map(
-      (row) => row.firstElementChild?.classList.contains("vf-chat-msg-gap") === false,
+    expect(words($(".vf-chat-flow"))).not.toContain(
+      "Sent it to vibe-field. I'll tell you what it finds.",
     );
-    expect(leads).toEqual([true, false, false, true, true]);
+    expect(words($(".vf-chat-flow"))).not.toContain("the draft's caret");
+    await plate("thread-asleep");
+    expect(words($(".vf-chat-flow"))).not.toContain("The tests in packages/fieldd are done");
   });
 
   it("opens every conversation, each with its own line, once asked", async () => {
     await plate("thread-earlier");
-    expect(rows()[0]).toBe("day");
+    expect($('[data-row="earlier"]')).toBeNull();
     expect(
-      $$('[data-row="day"]')
+      $$('[data-row="conversation"]')
         .map((row) => words(row))
         .filter((line) => line.startsWith("A new conversation")),
     ).toHaveLength(2);
+    // Earlier conversations, pressed on the thread's own plate, opens them too
+    await plate("thread");
+    await act(async () => $('[data-row="earlier"]')?.click());
+    await settle();
     expect($('[data-row="earlier"]')).toBeNull();
+    expect($$('[data-row="conversation"]')).toHaveLength(2);
   });
 
-  it("draws a reply in the named subset, its link as words", async () => {
+  it("draws a long conversation, a link in a reply never one", async () => {
     await plate("thread-long");
-    const reply = $('[data-row="reply"] .vf-chat-reply-text');
-    expect(reply?.querySelector("p strong")?.textContent).toBe("What changed");
-    expect(reply?.querySelectorAll("ul li code")).toHaveLength(2);
-    expect(reply?.querySelector("pre.vf-chat-code code")?.textContent).toBe(
-      "useLayoutEffect(() => editor.current?.focus(), []);",
-    );
-    expect(words(reply?.querySelector("blockquote"))).toBe("The other suites were already green.");
-    expect(reply?.querySelector("a")).toBeNull();
-    expect(words(reply)).toContain("The run is in the CI log.");
-    // Spark QA F1, 2026-11-25 — a table drawn as one: its head's cells name their columns, its cells in the subset,
-    // each set by its column's colons, in a box of its own that scrolls sideways (thread-flow.css)
-    const table = reply?.querySelector(":scope > .vf-chat-table > table");
-    expect(
-      [...(table?.querySelectorAll("thead th") ?? [])].map((th) => [
-        th.getAttribute("scope"),
-        words(th),
-        th.getAttribute("data-align"),
-      ]),
-    ).toEqual([
-      ["col", "Suite", null],
-      ["col", "Tests", "right"],
-      ["col", "Time", "right"],
-    ]);
-    expect(
-      [...(table?.querySelectorAll("tbody tr") ?? [])].map((tr) =>
-        [...tr.querySelectorAll("td")].map(words),
-      ),
-    ).toEqual([
-      ["chat-composer", "42", "1.2 s"],
-      ["thread-flow", "18", "0.9 s"],
-    ]);
-    expect(table?.querySelectorAll("tbody td:first-child > code")).toHaveLength(2);
-    // Spark QA F2, 2026-11-25 — a bold line that opens on code is bold, its asterisks never drawn
-    const verdict = reply?.querySelector(":scope > p > strong > code")?.parentElement;
-    expect(words(verdict)).toBe("chat-composer passes on both runs.");
-    expect(words(reply)).not.toContain("*");
-  });
-
-  it("scrolls a wide table sideways inside its own box, never widening the thread (Spark QA F1, 2026-11-25)", () => {
-    const css = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../src/chat/thread-flow.css"),
-      "utf8",
-    );
-    const box = css.match(/^\.vf-chat-reply-text \.vf-chat-table \{([^}]*)\}/mu)?.[1] ?? "";
-    expect(box).toContain("max-width: 100%;");
-    expect(box).toContain("overflow-x: auto;");
-    // a cell's words break only where they may, so a wide table scrolls rather than splitting its words
-    const cells = css.match(/^\.vf-chat-table th,\n\.vf-chat-table td \{([^}]*)\}/mu)?.[1] ?? "";
-    expect(cells).toContain("overflow-wrap: normal;");
+    expect($(".tr-conv")?.dataset.convState).toBe("ready");
+    expect($$('[data-conv-row="turn"]').length).toBeGreaterThan(10);
+    expect($(".vf-chat-flow a[href]")).toBeNull();
   });
 
   it("draws an asleep spark's conversation too", async () => {
     await plate("thread-asleep");
-    expect(rows()).toEqual(["day", "reply"]);
+    expect($(".tr-conv")?.dataset.convState).toBe("ready");
+    expect($$('[data-conv-row="turn"]').length).toBeGreaterThan(0);
     expect($(".vf-spark-pane")).toBeNull();
   });
 
-  it("says each receipt, and none under words typed into the terminal", async () => {
+  it("says each receipt, and draws nothing of words typed into the terminal", async () => {
     await plate("thread-receipts");
     expect(
       $$('[data-row="you"]').map((row) => words(row.querySelector(".vf-chat-receipt")) || null),
@@ -170,16 +151,15 @@ describe("the thread's plates (TH-1)", () => {
       null,
       "Not delivered: Juno's session ended",
       "Juno may not have it: look in its pane",
-      null,
       "Queued",
     ]);
+    expect(words($(".vf-chat-flow"))).not.toContain("/compact");
     expect($('[data-row="you"] .vf-chat-receipt[data-tone="attention"]')).not.toBeNull();
   });
 
   it("draws Thinking… at the foot while the spark's own run works", async () => {
     await plate("thread-thinking");
-    expect(rows().at(-1)).toBe("thinking");
-    expect(words($('[data-row="thinking"]'))).toBe("Thinking…");
+    expect(words($('[data-conv-row="tail"] [data-row="thinking"]'))).toBe("Thinking…");
     expect(words($$('[data-row="you"]').at(-1)?.querySelector(".vf-chat-receipt"))).toBe(
       "Queued · Juno is busy; it lands when it's done",
     );
@@ -189,8 +169,7 @@ describe("the thread's plates (TH-1)", () => {
     await plate("thread-honest");
     expect($$('[data-row="honest"]').map((row) => row.dataset.honest)).toEqual([
       "dropped",
-      "before",
-      "gap",
+      "not-held",
     ]);
   });
 
@@ -220,7 +199,7 @@ describe("the needs-you card at the foot (TH-1; TH-Q26 (a), TH-Q29 (a))", () => 
     expect(words(card?.querySelector(".vf-needs-question"))).toBe("Vela has a question");
     expect(words(card?.querySelector(".vf-needs-act"))).toBe("Show");
     // the flow stands beside it, never under it
-    expect(rows()).toEqual(["day", "you", "reply"]);
+    expect($(".tr-conv")?.dataset.convState).toBe("ready");
     expect($(".vf-chat-flow .vf-needs-card")).toBeNull();
   });
 
@@ -511,6 +490,7 @@ describe("the crew card's plates (SP-1e2's renderer half; docs/UI_SYSTEM.md, SR-
 
   it("draws every plate on the product's reading, by this page's light and the Moon's", async () => {
     await mount(<CrewCardPlates locale="en-US" />);
+    await settle();
     expect($$(".vf-ds-crew-plates")).toHaveLength(2);
     expect($$(".vf-ds-crew-plates.dark .vf-crew-card").length).toBe(
       $$(".vf-ds-crew-plates:not(.dark) .vf-crew-card").length,

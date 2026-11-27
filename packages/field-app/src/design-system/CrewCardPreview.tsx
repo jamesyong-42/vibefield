@@ -1,12 +1,14 @@
 import type { SparkId } from "@vibefield/contracts";
 import { UiButton } from "@vibefield/design-kit/primitives";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
-import { crewCardsOf, crewsOfFlow } from "../chat/crew-card";
+import { type CrewCard, crewCardsOf, crewsOfFlow } from "../chat/crew-card";
 import { type CrewsDoor, useSparkCrews } from "../chat/crews-port";
-import { ThreadFlowView } from "../chat/ThreadFlowView";
+import type { SparkEntry } from "../chat/spark-status";
 import { ThreadItemsView } from "../chat/ThreadItemsView";
+import { ThreadConversationMount } from "../chat/thread-chunk";
 import { footItemsOf } from "../chat/thread-items";
 import { transcriptItemsOf } from "../chat/transcript-items";
+import type { TranscriptReading } from "../chat/transcript-port";
 import { FIXTURE_NOW } from "./chat-fixtures";
 import {
   CREW_LIVE_STEPS,
@@ -16,6 +18,7 @@ import {
   crewLiveEntryOf,
   crewLiveHandlesOf,
 } from "./crew-fixtures";
+import { CREW_HISTORY, historyPortsOf, threadOfRecord } from "./thread-fixtures";
 
 // Chat's crew card on fixtures (SP-1e2's renderer half; DESIGN.md §8 "Chat's crew card"; docs/UI_SYSTEM.md): the
 // SHIPPING card (`CrewCardView`) inside the SHIPPING thread view (`ThreadFlowView`), each plate the product's own
@@ -25,18 +28,48 @@ import {
 // the Moon's. And the card live: the product's own reader (`useSparkCrews`, over a fixture door) and `crewCardsOf`,
 // the door stepping a crew from starting to "All done" a beat at a time. Its rows and its foot open nothing outside the
 // plate; nothing here reaches fieldd, the feed, the line or Godview. The markup and the CSS are the product's.
+// *Amended 2026-11-27 (HR-V5):* the thread each card stands in is the shipping thread as Chat's controller mounts it
+// (`ThreadConversationMount`, the thread's chunk), over Vela's conversation in History, stood in for by the room's own
+// demo (`thread-fixtures.ts`, `CREW_HISTORY`), with the spine and facts the product reads of her fixture record
+// (`threadOfRecord`): the crew's act line is one of those facts, and its card stands under it. It was the shipping
+// `ThreadFlowView` over `transcriptItemsOf`, which the product no longer mounts.
 
 /** How long each live beat stands: long enough to see a row change and the ring ease. */
 export const CREW_BEAT_MS = 1400;
 
+/** Vela's thread with its crews' cards, as Chat's controller mounts it: one History demo for the plate's life. */
+function CrewThread({
+  entry,
+  reading,
+  cards,
+  locale,
+}: {
+  entry: SparkEntry;
+  reading: TranscriptReading;
+  cards: ReadonlyMap<string, CrewCard>;
+  locale?: string | undefined;
+}): ReactElement {
+  const ports = useMemo(() => historyPortsOf(CREW_HISTORY), []);
+  const thread = useMemo(() => threadOfRecord(entry, reading, false), [entry, reading]);
+  return (
+    <ThreadConversationMount
+      sessionPort={ports.sessionPort}
+      assets={ports.assets}
+      entry={entry}
+      reading={reading}
+      spine={thread.spine}
+      facts={thread.facts}
+      now={FIXTURE_NOW}
+      locale={locale}
+      face={{ seed: entry.spark.face.seed, status: entry.status }}
+      working={false}
+      crews={cards}
+    />
+  );
+}
+
 /** One still plate: Vela's flow with its crews' cards, the foot's card under it, named under it. */
 function Plate({ plate, locale }: { plate: CrewPlate; locale?: string | undefined }): ReactElement {
-  const flow = transcriptItemsOf({
-    entry: plate.entry,
-    reading: plate.reading,
-    now: FIXTURE_NOW,
-    locale,
-  });
   return (
     <figure
       className="vf-ds-crew-plate"
@@ -44,11 +77,11 @@ function Plate({ plate, locale }: { plate: CrewPlate; locale?: string | undefine
       {...(plate.narrow === true ? { "data-narrow": "" } : {})}
     >
       <div className="vf-ds-crew-plate-box">
-        <ThreadFlowView
-          flow={flow}
-          name={plate.entry.spark.name}
-          face={{ seed: plate.entry.spark.face.seed, status: plate.entry.status }}
-          crews={plate.cards}
+        <CrewThread
+          entry={plate.entry}
+          reading={plate.reading}
+          cards={plate.cards}
+          locale={locale}
         />
         <ThreadItemsView items={footItemsOf(plate.foot)} />
       </div>
@@ -132,12 +165,7 @@ export function CrewCardLivePlate({ locale }: { locale?: string }): ReactElement
         </UiButton>
       </div>
       <div className="vf-ds-crew-plate-box" data-live="">
-        <ThreadFlowView
-          flow={flow}
-          name={entry.spark.name}
-          face={{ seed: entry.spark.face.seed, status: entry.status }}
-          crews={cards}
-        />
+        <CrewThread entry={entry} reading={step.reading} cards={cards} locale={locale} />
       </div>
     </div>
   );

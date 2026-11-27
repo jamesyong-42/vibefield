@@ -12,6 +12,7 @@ import {
 import { getRendererLogger } from "../logging";
 import type { ThreadConversationProps } from "./ThreadConversation";
 import { FLOW_WORDS } from "./thread-words";
+import type { TranscriptReading } from "./transcript-port";
 
 // CHAT'S THREAD'S CHUNK (HR-V5, 2026-11-27; S19.3). The shared conversation view, its sheet and `ThreadConversation`
 // are one lazy chunk, `ThreadConversation`, reached by the ONE dynamic import below and by nothing static
@@ -79,6 +80,40 @@ function lazyThread(loader: ThreadLoader): LazyThread {
   return lazy(async () => ({ default: (await loader.load()).ThreadConversation }));
 }
 
+/** A line said centred in the flow's place, as Chat's other honest lines are: the record first read or unreadable
+ * (ChatView's, and the catalog's over the same reading), the chunk arriving, or the thread that could not draw. */
+export function ThreadFlowLine({
+  state,
+  words,
+}: {
+  state: "reading" | "unreadable";
+  words: string;
+}): ReactElement {
+  return (
+    <div className="vf-chat-flow" data-flow-state={state}>
+      <p className="vf-chat-flow-words" role="status">
+        {words}
+      </p>
+    </div>
+  );
+}
+
+/** The spark's record first read, or unreadable in fieldd's words, in the flow's place (2026-11-27: ChatView's and the
+ * catalog's one drawing of it). */
+export function ThreadRecordLine({
+  name,
+  reading,
+}: {
+  name: string;
+  reading: Exclude<TranscriptReading, { readonly state: "ready" }>;
+}): ReactElement {
+  return reading.state === "reading" ? (
+    <ThreadFlowLine state="reading" words={FLOW_WORDS.reading(name)} />
+  ) : (
+    <ThreadFlowLine state="unreadable" words={FLOW_WORDS.unreadable(name, reading.reason)} />
+  );
+}
+
 /** Holds what failed (the chunk refused, or the thread as it drew) in the flow's place. */
 class ThreadBoundary extends Component<
   { name: string; onRetry: () => void; children: ReactNode },
@@ -100,11 +135,10 @@ class ThreadBoundary extends Component<
   override render(): ReactNode {
     if (this.state.reason === null) return this.props.children;
     return (
-      <div className="vf-chat-flow" data-flow-state="unreadable">
-        <p className="vf-chat-flow-words" role="status">
-          {FLOW_WORDS.unreadable(this.props.name, this.state.reason)}
-        </p>
-      </div>
+      <ThreadFlowLine
+        state="unreadable"
+        words={FLOW_WORDS.unreadable(this.props.name, this.state.reason)}
+      />
     );
   }
 }
@@ -124,15 +158,7 @@ export function ThreadConversationMount({
   const name = thread.entry.spark.name;
   return (
     <ThreadBoundary key={attempt} name={name} onRetry={retry}>
-      <Suspense
-        fallback={
-          <div className="vf-chat-flow" data-flow-state="reading">
-            <p className="vf-chat-flow-words" role="status">
-              {FLOW_WORDS.reading(name)}
-            </p>
-          </div>
-        }
-      >
+      <Suspense fallback={<ThreadFlowLine state="reading" words={FLOW_WORDS.reading(name)} />}>
         <Thread {...thread} />
       </Suspense>
     </ThreadBoundary>

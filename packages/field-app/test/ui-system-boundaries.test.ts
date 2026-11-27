@@ -318,6 +318,33 @@ describe("UI system ownership boundaries", () => {
     expect(preview).not.toContain("FieldGlassContext");
   });
 
+  it("mounts in the catalog the thread the product mounts — never a flow Chat no longer draws (HR-V5, 2026-11-27)", () => {
+    // docs/UI_SYSTEM.md: the catalog mounts the SHIPPING view. Chat's controller mounts its thread through the
+    // thread's chunk (`ThreadConversationMount`); a catalog plate that still mounts the flow before it
+    // (`ThreadFlowView`) would show a thread no window draws. Every catalog file that draws a thread mounts what
+    // ChatView mounts.
+    const chat = source("chat/ChatView.tsx");
+    const productMounts = [/<ThreadConversationMount\s/u, /<ThreadFlowView\s/u].filter((mount) =>
+      mount.test(chat),
+    );
+    expect(productMounts.map(String)).toEqual([String(/<ThreadConversationMount\s/u)]);
+    const offenders: string[] = [];
+    const walk = (relativeDir: string): void => {
+      for (const entry of readdirSync(join(PACKAGE_ROOT, "src", relativeDir), {
+        withFileTypes: true,
+      })) {
+        const relativePath = `${relativeDir}/${entry.name}`;
+        if (entry.isDirectory()) walk(relativePath);
+        else if (/\.tsx$/u.test(entry.name) && /<ThreadFlowView\s/u.test(source(relativePath)))
+          offenders.push(`${relativePath}: mounts ThreadFlowView`);
+      }
+    };
+    walk("design-system");
+    expect(offenders).toEqual([]);
+    for (const file of ["design-system/ChatPreview.tsx", "design-system/CrewCardPreview.tsx"])
+      expect(source(file), file).toMatch(/<ThreadConversationMount\s/u);
+  });
+
   it("keeps Chat's fixture an ADAPTER — the product's reading over fixture sparks and rows, never the panel's markup (SP-1b)", () => {
     // The catalog stands in for what fieldd answers — the sparks it keeps and the field board's rows — and runs them
     // through the PRODUCT's own reading (`sparkEntriesOf`); the panel it mounts is the shipping one. Never the
@@ -330,14 +357,26 @@ describe("UI system ownership boundaries", () => {
     // a drawn copy of a card
     expect(preview).toContain("footItemsOf(");
     expect(preview).not.toMatch(/<ThreadItemsView\s/u);
-    // TH-1: every thread's plate mounts the shipping flow over the product's own projection of fixture record lines,
-    // read as the reader reads them — never a drawn conversation, nor a copy of the hello
-    expect(preview).toMatch(/<ThreadFlowView\s/u);
-    expect(preview).toContain("transcriptItemsOf(");
+    // TH-1: every thread's plate mounts the shipping thread over fixture record lines read as the reader reads them —
+    // never a drawn conversation, nor a copy of the hello. HR-V5 (2026-11-27): the thread is the one Chat's
+    // controller mounts (`ThreadConversationMount`, the thread's chunk), over History's service stood in for by the
+    // room's own conversation demo, with the product's own spine and facts of the record (`threadOfRecord`:
+    // `threadSpineOf`, `threadFactsOf`); the record first read or unreadable is the product's own line. It mounted
+    // `ThreadFlowView` over `transcriptItemsOf`, which the product no longer draws.
+    const thread = source("design-system/thread-fixtures.ts");
+    expect(preview).toMatch(/<ThreadConversationMount\s/u);
+    expect(preview).toMatch(/<ThreadRecordLine\s/u);
+    expect(preview).toContain("threadOfRecord(");
+    expect(preview).toContain("sparkWorking(");
     expect(fixtures).toContain("transcriptReadingOf(");
+    expect(thread).toContain('from "@vibefield/rosetta-room/fixtures"');
+    expect(thread).toContain("createConversationDemo(");
+    expect(thread).toContain("threadSpineOf(");
+    expect(thread).toContain("threadFactsOf(");
+    expect(thread).not.toMatch(/from "@vibefield\/rosetta-room\/conversation"/u);
     // track ES: the empty plates mount the shipping night, handed the panel as the product hands it — never a drawn sky
     expect(preview).toMatch(/<ChatEmptyView\s/u);
-    for (const file of [preview, fixtures]) {
+    for (const file of [preview, fixtures, thread]) {
       expect(file).not.toMatch(/className="vf-chat/);
       expect(file).not.toContain("<style");
       expect(file).not.toContain("getHost");
@@ -382,12 +421,15 @@ describe("UI system ownership boundaries", () => {
   it("keeps the crew card's fixture an ADAPTER — the shipping card in the shipping flow over the product's reading (SP-1e2)", () => {
     // The catalog stands in for what fieldd answers — Vela's record lines, the crews it keeps, the board's rows — and
     // runs them through the PRODUCT's own readings (`transcriptItemsOf`, `crewsOfFlow`, `crewCardsOf`, @'s
-    // `sessionHandlesOf`); the card it mounts is the shipping one, inside the shipping flow (`ThreadFlowView`), and
-    // the live plate reads its fixture door through the product's own reader (`useSparkCrews`). Never the card's
-    // classes, never a stylesheet, never the product's doors, its feed, the line, the reveal or Godview.
+    // `sessionHandlesOf`); the card it mounts is the shipping one, inside the shipping thread, and the live plate reads
+    // its fixture door through the product's own reader (`useSparkCrews`). Never the card's classes, never a
+    // stylesheet, never the product's doors, its feed, the line, the reveal or Godview. HR-V5 (2026-11-27): the thread
+    // is the one Chat's controller mounts (`ThreadConversationMount`), its crew's act line one of the product's facts
+    // of the record (`threadOfRecord`); it was the shipping flow (`ThreadFlowView`), which the product no longer draws.
     const preview = source("design-system/CrewCardPreview.tsx");
     const fixtures = source("design-system/crew-fixtures.ts");
-    expect(preview).toMatch(/<ThreadFlowView\s/u);
+    expect(preview).toMatch(/<ThreadConversationMount\s/u);
+    expect(preview).toContain("threadOfRecord(");
     expect(preview).toContain("useSparkCrews(");
     expect(fixtures).toContain("crewCardsOf(");
     expect(fixtures).toContain("crewsOfFlow(");

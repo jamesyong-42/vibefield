@@ -144,6 +144,8 @@ function linesOf(act: string, later?: string): unknown[] {
       fixtureLine(7, "outcome", ago(4), { of: "in-crew-2", state: "delivered" }),
       fixtureLine(8, "act", ago(3), { what: "crew", text: later, crew: LATER }),
     );
+  // HR-V5 (2026-11-27): the session History's service holds of Vela's run (`thread-fixtures.ts`, `CREW_HISTORY`)
+  lines.push(fixtureLine(9, "session", FIXTURE_HATCH, { session: "c1" }));
   return lines;
 }
 

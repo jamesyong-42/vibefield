@@ -777,7 +777,9 @@ const run = (runtimeRunId: string, startedAt: string, fresh: boolean) => ({
 });
 
 /** Juno's conversation: an earlier one three days ago (a fresh start), and the latest, begun yesterday and resumed
- * this morning (two runs joined). */
+ * this morning (two runs joined). HR-V5 (2026-11-27): each run's `session` line names the session History's service
+ * holds of it (`thread-fixtures.ts`: `c1`, then `c2` and `c3`); the thread reads the conversation from there, and the
+ * record's reply, tool and turn lines, written before the spine, are never drawn (S20.2). */
 const JUNO_RUNS = [
   run("run-juno-1", minutesAgo(60 * 24 * 3), true),
   run("run-juno-2", minutesAgo(60 * 22), true),
@@ -806,6 +808,7 @@ const JUNO_EARLIER = [
     messageId: "m-juno-01",
     text: "I'll watch the agents you start in vibe-field and tell you when one needs you.",
   }),
+  said(5, "session", minutesAgo(60 * 24 * 3), { session: "c1" }),
 ];
 
 const JUNO_YESTERDAY = [
@@ -850,6 +853,7 @@ const JUNO_YESTERDAY = [
   }),
   said(10, "turn", minutesAgo(60 * 22 - 4), { edge: "end", turn: "t-1" }),
   said(11, "act", minutesAgo(60 * 22 - 5), { what: "notify", text: "the composer suite is green" }),
+  said(12, "session", minutesAgo(60 * 22), { session: "c2" }),
 ];
 
 const JUNO_TODAY = [
@@ -871,6 +875,7 @@ const JUNO_TODAY = [
     messageId: "m-juno-03",
     text: "Sent it to vibe-field. I'll tell you what it finds.",
   }),
+  said(6, "session", minutesAgo(30), { session: "c3" }),
 ];
 
 const JUNO_LINES = new Map<string, readonly unknown[]>([
@@ -924,6 +929,7 @@ const RECEIPT_LINES = [
     said(3 + index * 2, "outcome", minutesAgo(38 - index), { of: input, state }),
   ]),
   said(8, "you", minutesAgo(30), { via: "terminal", text: "/compact" }),
+  said(9, "session", minutesAgo(40), { session: "c1" }),
 ];
 
 /** What a plate's flow reads: the record as the reader holds it, this window's sends it does not show yet, whether
@@ -950,6 +956,7 @@ const READ_KIWI = transcriptReadingOf(
           messageId: "m-kiwi",
           text: "The tests in packages/fieldd are done: two fail, both in the kill matrix.",
         }),
+        said(3, "session", minutesAgo(60 * 5), { session: "c1" }),
       ],
     ],
   ]),
@@ -974,6 +981,7 @@ const READ_VELA = transcriptReadingOf(
           messageId: "m-v",
           text: "The suite is green. Before I push: to `main`, or a branch for review?",
         }),
+        said(5, "session", HATCH, { session: "c1" }),
       ],
     ],
   ]),
@@ -999,6 +1007,7 @@ export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
             }),
             said(3, "outcome", minutesAgo(12), { of: "in-l", state: "delivered" }),
             said(4, "reply", minutesAgo(11), { messageId: "m-long", text: LONG_REPLY }),
+            said(5, "session", minutesAgo(30), { session: "c1" }),
           ],
         ],
       ]),
@@ -1036,6 +1045,7 @@ export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
               state: "queued",
             }),
             said(3, "outcome", minutesAgo(2), { of: "in-t", state: "delivered" }),
+            said(4, "session", minutesAgo(30), { session: "c1" }),
           ],
         ],
       ]),
@@ -1050,10 +1060,16 @@ export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
       },
     ],
   },
+  // HR-V5 (2026-11-27): the record holds a part that failed its check, and its runs name no session History's service
+  // holds (yesterday's run began where VibeField could not see it start): the thread says both at its top
   "thread-honest": {
     reading: transcriptReadingOf(
-      [run("run-juno", minutesAgo(30), false)],
+      [run("run-juno-2", minutesAgo(60 * 22), true), run("run-juno", minutesAgo(30), false)],
       new Map([
+        [
+          "run-juno-2",
+          [said(1, "run", minutesAgo(60 * 22), { runtimeRunId: "run-juno-2", fresh: true })],
+        ],
         [
           "run-juno",
           [
