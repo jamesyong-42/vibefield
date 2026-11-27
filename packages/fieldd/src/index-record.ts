@@ -53,7 +53,7 @@ import {
 // `agents/profiles/<set>/…`, else `r<8 hex of the root>`), a root the person retired kept as a retired root (its
 // history stays readable, S16.4) and a root the daemon refused kept only among the record's `retired` rows. A format
 // above 2 is HELD: never written over, and nothing is published (a newer build wrote it). An unreadable file is set
-// aside, as format 1 did, and the model starts empty.
+// aside, as format 1 did, and so is a folder at the record's path; the model then starts empty.
 //
 // Two lines here can lose a person's history, and both are kept:
 //   - a lost `brought_in` or sign-in root would leave what it held in rosetta's remnant of today's index (S4.3): the
@@ -63,7 +63,7 @@ import {
 //     record's `delete` and `generations` after every render, and nothing here removes a name from either.
 // ONE spelling per sign-in root, the first published (also through the migration): a root respelled (`…/claude-1/`
 // then `…/claude-1`) would sit beside its first spelling in the sparks' store, which I7 never drops, and every render
-// would be refused `roots-nest` for good (the sets' harm review, finding 4).
+// would be refused `roots-nest` for good.
 //
 // Not wired here: nothing in fieldd constructs this before vfs-3b, so nothing writes format 2 yet.
 
@@ -249,7 +249,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   /** every store name rosetta listed to `seedFromStores`, applied again at every render: a bulk the model learns
    * after the seed (a profile's set enrolled later, a kind brought in later) is held to the same list */
   #seedNames: readonly string[] | null = null;
-  /** HR-V2 (vf-fieldd.1 mend, 2026-11-27; S15.3 as amended, I7): by store name, the sources of the record a render
+  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended, I7): by store name, the sources of the record a render
    * carried from that the last publish left out because their kind was excused (refused by the daemon, or with no
    * own root). Every render carries from the written record WITH these, so they come back, whole, when the kind is
    * known again: the sparks' source over a cleared profile's root among them, which nothing else holds. A store that
@@ -290,6 +290,15 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * not. */
   needsSeed(): boolean {
     return this.#unseeded;
+  }
+
+  /** HR-V2 (vfs-3a, 2026-11-27): what the next publish will answer as `moved`, readable BEFORE it. Set while a
+   * format-1 file was migrated in memory and no publish has written format 2 over it yet; null otherwise, and null
+   * again once that publish landed. With it the service can record the setup moment `history-kept` before the first
+   * format-2 write: a fieldd that dies between the two then finds the format-1 file again and owes the same, where
+   * the other order would lose the moment for good. */
+  migrationOwed(): { readonly historyKeptOwed: boolean } | null {
+    return this.#moving === null ? null : { ...this.#moving };
   }
 
   /** The record last written or read, a deep copy; null before the first publish of a fresh or migrated record. */
@@ -361,10 +370,14 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return changed;
   }
 
-  /** S15.4: the bulk's store (read from the record by its `bulk` key) moves to `delete` for good, its generation
-   * steps, and the next generation's store takes its place when the bulk lives on; an outside bulk's kind leaves
-   * `brought_in`. The tombs are the clear's to write BEFORE this (S15.7 step 4). Throws `BulkUnknown` when the record
-   * holds no store of that bulk. */
+  /** A bulk's clear, in the model (S15.4): the bulk's store (read from the record by its `bulk` key) moves to
+   * `delete` for good, its generation steps, and the next generation's store takes its place when the bulk lives on;
+   * an outside bulk's kind leaves `brought_in`. The tombs are the clear's to write BEFORE this (S15.7 step 4). Throws
+   * `BulkUnknown` when the record holds no store of that bulk. `next` is the name the bulk's next generation takes
+   * WHEN a render writes its store, and null when the bulk does not live on. It is no promise that the next record
+   * lists it: the next render writes it at once for the sparks, a kept profile and an agent with an own root, and
+   * writes no store for an agent that has none (one that left this build's catalog). A reader that needs the bulk's
+   * store reads `bulks()` after the publish. */
   clear(bulk: BulkId, at: string): { deleting: string; next: string | null } {
     const outcome = clearIn(this.#model, this.#written, bulk, at);
     this.#touch();
@@ -809,7 +822,11 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     try {
       text = readFileSync(this.#opts.path, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { from: "none" };
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") return { from: "none" };
+      // a folder at the record's path (HR-V2, vfs-3a, 2026-11-27): thrown, it stopped every boot until a person moved
+      // it. It is set aside with what it holds, and the record is a lost one, which asks for the seed
+      if (code === "EISDIR") return this.#setAside("a folder at the record's path");
       throw error;
     }
     let parsed: unknown;
@@ -848,8 +865,8 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return { from: "format-1", historyKeptOwed };
   }
 
-  /** An unreadable record is set aside, never handed to the daemon and never silently overwritten; the bytes stay
-   * for a person to look at, and the model starts empty, as format 1 did. */
+  /** An unreadable record (or a folder at its path) is set aside, never handed to the daemon and never silently
+   * overwritten; the bytes stay for a person to look at, and the model starts empty, as format 1 did. */
   #setAside(issue: string): Loaded {
     const aside = `${this.#opts.path}.unreadable-${this.#now().getTime()}`;
     this.#logger.error(
@@ -861,7 +878,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     try {
       renameSync(this.#opts.path, aside);
     } catch {
-      // nothing more to do: the next publish writes over it
+      // nothing more to do: the next publish writes over a file, and throws over a folder it cannot replace
     }
     return { from: "set-aside" };
   }
@@ -969,8 +986,8 @@ function storeOfBulk(record: IndexEnrollmentRecordV2 | null, bulk: BulkId): stri
   return undefined;
 }
 
-/** S15.4 on a model: the store's name to `delete`, its base's generation the record's plus one, the kind out of
- * `brought_in` for an outside bulk, `cleared_at` set. */
+/** A bulk's clear, on a model (this one, or a preview's copy): the store's name to `delete`, its base's generation
+ * the record's plus one, the kind out of `brought_in` for an outside bulk, `cleared_at` set. */
 function clearIn(
   model: Model,
   record: IndexEnrollmentRecordV2 | null,
@@ -997,7 +1014,9 @@ function clearIn(
   return { deleting, next };
 }
 
-/** S16.5 on a model. */
+/** A profile's end, on a model. `keep`: each root not retired yet is marked retired and gets its `retired` row, and
+ * nothing is deleted. `clear`: the set's roots leave the model, kept as `retired` rows, and its store's name goes to
+ * `delete` for good. */
 function endProfileIn(
   model: Model,
   record: IndexEnrollmentRecordV2 | null,

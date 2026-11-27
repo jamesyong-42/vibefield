@@ -98,7 +98,7 @@ export interface SetsInput extends SetsEnv {
 }
 
 /** A kind whose sources are not written: refused by the running daemon, or with no own root this build knows. The
- * record's model reads the same rule to keep what a render left out (HR-V2, vf-fieldd.1 mend, 2026-11-27). */
+ * record's model reads the same rule to keep what a render left out (HR-V2, vfs-3a, 2026-11-27). */
 export const excusedIn =
   (input: Pick<SetsInput, "ownRoots" | "refusedKinds">) =>
   (kind: string): boolean =>

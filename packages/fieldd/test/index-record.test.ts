@@ -199,12 +199,14 @@ describe("M: a format-1 record is migrated in memory and written as format 2 at 
     const w = world();
     const before = w.write({ format: 1, enabled_kinds: [], runtimes: [], updated_at: AT });
     const record = w.make();
-    // nothing is written before the publish
+    // nothing is written before the publish, and what the first publish will owe can be read before it
     expect(w.text()).toBe(before);
     expect(record.record()).toBeNull();
+    expect(record.migrationOwed()).toEqual({ historyKeptOwed: true });
     const first = record.publish();
     expect(first.changed).toBe(true);
     expect(first.moved).toEqual({ historyKeptOwed: true });
+    expect(record.migrationOwed()).toBeNull();
     expect(w.onDisk()).toEqual({
       format: 2,
       stores: [],
@@ -218,6 +220,7 @@ describe("M: a format-1 record is migrated in memory and written as format 2 at 
     expect(record.publish().moved).toBeNull();
     const again = w.make().publish();
     expect(again).toMatchObject({ changed: false, moved: null });
+    expect(w.make().migrationOwed()).toBeNull();
   });
 
   it("M: consent only — each enabled kind is brought in at the record's updated_at, and nothing is owed", () => {
@@ -228,6 +231,7 @@ describe("M: a format-1 record is migrated in memory and written as format 2 at 
       [CC, AT],
       [CX, AT],
     ]);
+    expect(record.migrationOwed()).toEqual({ historyKeptOwed: false });
     const out = record.publish();
     expect(out.moved).toEqual({ historyKeptOwed: false });
     expect(namesOf(out.record)).toEqual(["out-claude-code", "out-codex"]);
@@ -438,6 +442,31 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     }
   });
 
+  // HR-V2 (vfs-3a, 2026-11-27): a folder at the record's path made the constructor throw EISDIR at every boot until
+  // a person moved it, and nothing was set aside
+  it("F: a folder at the record's path is set aside with what it holds, whatever its mode — the record is a lost one, asks for the seed, and is then written at its path", () => {
+    for (const mode of [0o755, 0o700]) {
+      const w = world();
+      mkdirSync(w.path, { recursive: true, mode });
+      writeFileSync(join(w.path, "kept.txt"), "kept");
+      const record = w.make();
+      expect(existsSync(w.path)).toBe(false);
+      const aside = readdirSync(dirname(w.path)).filter((name) => name.includes(".unreadable-"));
+      expect(aside).toHaveLength(1);
+      expect(readFileSync(join(dirname(w.path), aside[0] ?? "", "kept.txt"), "utf8")).toBe("kept");
+      expect(w.logged.map((row) => row.event)).toContain("fieldd.index.enrollment_unreadable");
+      expect(record.roots()).toEqual([]);
+      expect(record.migrationOwed()).toBeNull();
+      // a lost record: nothing is published before rosetta's list is read
+      expect(record.needsSeed()).toBe(true);
+      expect(() => record.publish()).toThrow(RecordUnseeded);
+      record.seedFromStores([]);
+      expect(record.publish()).toMatchObject({ changed: true, moved: null });
+      expect(statSync(w.path).isFile()).toBe(true);
+      expect(w.onDisk().format).toBe(2);
+    }
+  });
+
   it("F: a lost record — no file, or one set aside — publishes nothing until rosetta's list was read; then it publishes the seeded generation", () => {
     for (const lost of ["none", "set-aside"] as const) {
       const w = world();
@@ -445,7 +474,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
         mkdirSync(dirname(w.path), { recursive: true });
         writeFileSync(w.path, "{not json");
       }
-      // the lead's case: every session of the last clear ran here again, so no tomb stands
+      // the case: every session of the last clear ran here again, so no tomb stands
       w.live = [mark(CLAUDE, "a1")];
       const record = w.make();
       expect(record.needsSeed()).toBe(true);
@@ -710,6 +739,36 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     const out = record.publish().record;
     expect(namesOf(out)).toEqual(["sparks-g2", "profile-work-g2"]);
     expect(out.delete).toEqual(["profile-work", "sparks"]);
+  });
+
+  // HR-V2 (vfs-3a, 2026-11-27): `next` is the name a render gives the bulk's next store, never a count of what the
+  // next record lists. The bulk's store is read from `bulks()` after the publish
+  it("B: clear's next is the name the next generation takes, not a promise — an agent that left the catalog is written no store, bulks() after the publish says so, and back in the catalog it is written under that name", () => {
+    const w = world();
+    w.live = [mark(CODEX, "c1")];
+    const record = w.fresh();
+    record.publish();
+    expect(record.bulks()).toEqual([{ id: `ran:${CX}`, store: "here-codex", kind: CX }]);
+    // the agent leaves this build's catalog: it has no own root
+    const full = w.env;
+    w.env = () => ({
+      ...full(),
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
+    });
+    expect(record.clear(`ran:${CX}`, AT)).toEqual({
+      deleting: "here-codex",
+      next: "here-codex-g2",
+    });
+    w.live = [];
+    w.tombs = [tomb(CODEX, "c1", `ran:${CX}`, "here-codex")];
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual([]);
+    expect(out.delete).toEqual(["here-codex"]);
+    expect(record.bulks()).toEqual([]);
+    // back in the catalog: the store is written, under the name the clear gave
+    w.env = full;
+    expect(namesOf(record.publish().record)).toEqual(["here-codex-g2"]);
+    expect(record.bulks()).toEqual([{ id: `ran:${CX}`, store: "here-codex-g2", kind: CX }]);
   });
 
   it("B: clear of a bulk the record holds no store of throws, and changes nothing", () => {
@@ -1018,7 +1077,7 @@ describe("R: one spelling per sign-in root", () => {
     expect(record.publish().record).toEqual(before);
   });
 
-  // vf-fieldd.1 mend (2026-11-27; S15.3 as amended, I7): what an excused kind's render leaves out is kept by the
+  // HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended, I7): what an excused kind's render leaves out is kept by the
   // model and comes back whole. The sparks' source over a CLEARED profile's root is held by no root and no mark, only
   // by the record a render carries from: before the mend the first publish while the kind was excused dropped it,
   // and the kind's return could not bring it back.
@@ -1074,7 +1133,7 @@ describe("R: one spelling per sign-in root", () => {
     expect(record.bulks()).toEqual(bulksBefore);
   });
 
-  // The same sequence with a restart while the kind is excused (harm reviews 1 and 2 of vf-fieldd.1, H3 and R1): the
+  // The same sequence with a restart while the kind is excused (HR-V2, vfs-3a, 2026-11-27): the
   // record holds no key for what an excused kind's render leaves out, so a model read back from it has neither the
   // ended profile's root nor the sparks' sources over ended roots, and the kind's return brings neither back. Held
   // as the loss it is, by `fails`, until the record gains such a key (S15.5); the row then turns red and is made a

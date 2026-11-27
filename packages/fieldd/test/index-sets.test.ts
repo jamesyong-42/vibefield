@@ -599,7 +599,7 @@ describe("placeOf (S15.2)", () => {
   });
 
   it("P1: placeOf — with no homes folder it refuses as the renderer does, and never places a crew run in a spark's folder with This Mac", () => {
-    // harm review 1, finding 5 (vfs-3a, 2026-11-27): with `homes: []` this run read as `ran:<kind>`
+    // HR-V2 (vfs-3a, 2026-11-27): with `homes: []` this run read as `ran:<kind>`
     const crew = { agent: CLAUDE, set: "native", cwd: "/x/sparks/vela" };
     expect(placeOf(crew, homes, kindOf)).toBe("sparks");
     expect(ruleOf(() => placeOf(crew, [], kindOf))).toBe("homes");
@@ -1495,7 +1495,7 @@ describe("I5: no id leaves a here include or an exclude.sessions but by a line o
   });
 
   it("I5: a sparks' source keeps an exclude id when its Sparks tomb is lost, and lets it go only when a live mark names it", () => {
-    // contract review 1, finding 1 (vfs-3a, 2026-11-27): no row carried a sparks' source's exclude
+    // HR-V2 (vfs-3a, 2026-11-27): no row carried a sparks' source's exclude
     const opening = base({
       marks: [sparkMark(CODEX, "sp-b")],
       tombs: [tomb(CODEX, "sp-x", "sparks", "sparks-old")],
@@ -2185,7 +2185,7 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
   });
 
   it("S1: a sign-in root respelled after the sparks' store carried it is refused roots-nest on the sparks' store, while the new spelling stands", () => {
-    // harm review 1, finding 4 (vfs-3a, 2026-11-27): pinned so the cause stays in sight. I7 keeps the sparks' source
+    // HR-V2 (vfs-3a, 2026-11-27): pinned so the cause stays in sight. I7 keeps the sparks' source
     // as first spelled, so the record holds two spellings of one folder. The record's model keeps ONE spelling per
     // sign-in root, the first it published (index-record.ts), so it never hands the renderer the second.
     const slashed: ProfileRoot = { ...WORK, root: `${WORK.root}/` };
@@ -2300,7 +2300,7 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
   });
 
   it("S1: a kind that leaves the registry while the previous record holds a store of it — its source is not written, its store stays, and it comes back when the kind is known again", () => {
-    // Changed in the open (vfs-3a, 2026-11-27; S15.3 as amended, LEAD-DECISIONS-2 §11.3). This row pinned the old
+    // Changed in the open (HR-V2, vfs-3a, 2026-11-27; S15.3 as amended). This row pinned the old
     // letter: such a render was refused `source-kind-unknown`, so one kind a version apart stopped every render and
     // History with it. Now the source is left out, the store stays (I9), the validator excuses the lost source from
     // I5, and nothing is purged: rosetta keeps what the store holds.
