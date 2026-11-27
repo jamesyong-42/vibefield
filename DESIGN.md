@@ -5378,7 +5378,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         is cleared. Pressed it says **Bringing in…** (§7's running press) and the row says "Importing · 188 MB read"
         while it reads (below, while an agent is brought in), then its figures and **Clear…**.
       - A kind whose figures History has not measured yet says "Measuring…" in place of them
-        (*Waiting on a ruling (Q7)*).
+        (ruled 2026-11-26, build question 7).
       - A kind History cannot read just now (its state unavailable, or one this build does not know) keeps its row
         under the agent's name; its facts say
         "Not available right now."
@@ -5396,7 +5396,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       "History's copy of 88 sessions (420 MB) is removed. A session comes back the next time it runs."
       "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations."
       with **Clear** and **Cancel**. A deleted profile whose history was kept (below) stays listed, its name
-      "Work · deleted", with **Clear…** as any (*Waiting on a ruling (Q7)*). With no profile to list, the section
+      "Work · deleted", with **Clear…** as any (ruled 2026-11-26, build question 7). With no profile to list, the section
       is not drawn (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
       A profile whose kind History cannot read just now keeps its row and its name; its small line says
       "Not available right now."
@@ -5480,7 +5480,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - **A clear refused** says why under its section in the attention ink (12/18), and nothing was removed. Its
       sentences are the clear's alone; a profile's delete says its own (above). *Amended 2026-11-26 (track HR; the
       review of this passage):* this said the same sentences answer a profile's delete with its box ticked. The
-      clear's sentences (*Waiting on a ruling (Q7)*, each sentence a one-line change):
+      clear's sentences (ruled 2026-11-26, build question 7):
       - a clear that failed: "Couldn't clear. Nothing was removed."
       - a clear asked while History is still reading that kind, or is still sorting what it kept before into its
         kinds: "History is still reading this. You can clear it when it's done."
@@ -5526,17 +5526,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       secondary ink over "52 conversations, kept until you clear spark history", and their size;
     - a note at 12/18 in the secondary ink, 10 under the rows: "They also show in History, under each spark's folder."
     A spark's size stands only where History can say it without reading every file again; where it cannot, the row
-    says its count and its last activity alone (*Waiting on a ruling (Q12)*). The last activity is "now", "today",
-    "yesterday" or the day, "Nov 20", as Settings says a last use (*Waiting on a ruling (Q7)*). It is "now" while
+    says its count and its last activity alone (ruled 2026-11-26, build question 12). The last activity is "now", "today",
+    "yesterday" or the day, "Nov 20", as Settings says a last use (ruled 2026-11-26, build question 7). It is "now" while
     the spark is at work, or within a minute of its last line; after that, "today" (*amended 2026-11-26, track HR:
     a cut the page did not draw; Q33, ruled at its lean*). While the figures are
-    still being read, the total says "Measuring…" (*Waiting on a ruling (Q7)*).
+    still being read, the total says "Measuring…" (ruled 2026-11-26, build question 7).
   - **Clear spark history…** asks once, in the page, at the section's edge, in Settings → History's question box:
     "Clear every spark's conversations?"
     "All 212 conversations (640 MB) leave VibeField, the ones from sparks you deleted included."
     "Your 14 sparks stay, with their names, faces and folders. Each starts a new conversation the next time you message it. Your agents' own files stay where they are."
     with **Clear spark history** (the danger pill; "Clearing…" while it runs) and **Cancel**. While a spark is at
-    work the question ends with "Sparks at work stop first." (*Waiting on a ruling (Q6)*): every spark's run stops
+    work the question ends with "Sparks at work stop first." (ruled 2026-11-26, build question 6): every spark's run stops
     before anything is removed, and if one will not stop, nothing is. Clearing empties every spark's thread, the
     conversations and VibeField's own lines in each spark's run files alike. It keeps every spark, its record, its
     home and its brief, and ends each spark's current conversation, so its next message starts a new one: without
@@ -5544,13 +5544,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     are, as every clear leaves them. *Amended 2026-11-26 (track HR; the review of this passage):* this said
     VibeField's own lines in each spark's record, one sentence before the record the clear keeps. A clear refused
     says why under the section in the attention ink, in Settings → History's words (§8 "Settings → History", a
-    clear refused; *Waiting on a ruling (Q7)*). Refused because a spark would not stop, it says its own words, and
+    clear refused; ruled 2026-11-26, build question 7). Refused because a spark would not stop, it says its own words, and
     nothing was removed:
     "Couldn't stop ‹N› sparks. Nothing was removed."
     and for one,
     "Couldn't stop 1 spark. Nothing was removed."
-    ‹N› counts the sparks with a run that would not stop; the refusal's `remaining` counts runs, a crew's among them
-    (*Waiting on the lead*).
+    ‹N› counts the sparks with a run that would not stop, each spark once, a crew's run in a spark's folder counted
+    under that spark: the refusal's `sparks`, or, from a fieldd that sends none, its `remaining`, which counts runs
+    (*Amended 2026-11-27 (track HR; the lead, after the review of this passage):* this said the count waited on the
+    lead).
     (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
     **Clear spark history…** is off. Before any spark, the page says the same line, its act off. When the page
@@ -5861,7 +5863,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   "**This conversation isn't in History.** It began inside ‹agent›, where VibeField couldn't see it start. Bring in ‹agent›'s sessions to read it here."
   (‹agent› is the catalog's label, R23b), with **Bring in…** at its end, which opens Settings → History on that agent's row. It names the agent and no
   machinery. It holds while Godview shows, as a notice with an act does, and leaves at the next pick or when Godview
-  does. It has one act, as every notice here has (*Waiting on a ruling (Q8): the page drew a second, Not now*). With
+  does. It has one act, as every notice here has (ruled 2026-11-26, build question 8; the page drew a second, Not now). With
   the agent brought in, the lane's refusal is the second case above, as before.
   *Amended 2026-10-31 (CP-3, CP3-D5 A; §9 "An agent's notify"):* **an agent's notify** is said
   here too, in every window: "Vela — the build is green". The teller comes first, named as fieldd
