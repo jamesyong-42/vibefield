@@ -1,7 +1,25 @@
+import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { wgsl } from "@vibefield/plugin-build/wgsl";
 import { defineConfig } from "vitest/config";
 import { milleAliases } from "../../scripts/mille-aliases.mjs";
+import { linkedPackages } from "../../scripts/siblings.mjs";
+
+// HR, 2026-11-27: Vite loads a file only under its allow list (vitest's own: the workspace root) or one its import
+// graph reached. A LINKED sibling's package (`pnpm siblings use`, a committed `link:` row) lies outside the root: its
+// statically imported modules load by being reached, but a module loaded by a computed path
+// (`perf/lib/puppeteer-views-path.ts`) is refused, "Failed to load url … Does the file exist?". The linked packages'
+// real directories join the list, as the renderer's do (electron-shell's vite.config.ts, AR-0); with nothing linked
+// the list is vitest's alone, unchanged. Real paths, because Vite resolves a module by its real path.
+const linkedDirs = [...linkedPackages(resolve(import.meta.dirname, "../..")).values()].flatMap(
+  ({ dir }) => {
+    try {
+      return [realpathSync(dir)];
+    } catch {
+      return [];
+    }
+  },
+);
 
 // Renderer unit tests under happy-dom, with the localStorage setup shim (theme.ts
 // reads localStorage at init). Tests live in test/, not colocated with src, so
@@ -13,6 +31,7 @@ export default defineConfig({
   // WGSL as `.wgsl` files; the suite loads them as plugin-build inlines them — as their text
   plugins: [wgsl()],
   esbuild: { jsx: "automatic", jsxImportSource: "react" },
+  ...(linkedDirs.length > 0 ? { server: { fs: { allow: linkedDirs } } } : {}),
   // The sibling `link:` rows (puppeteer's views) resolved their own react by
   // Node's rules; dedupe is what makes the tests load ONE React, exactly as
   // the renderer's Vite config does for the bundle (AR-5a). Since puppeteer

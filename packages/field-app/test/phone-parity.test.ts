@@ -10,9 +10,17 @@
  * goldens show is fixed in its own item first). The semantic rows below do not read the goldens'
  * bytes, so a re-bless cannot carry a behaviour past them.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { AgentModelMeshFrame } from "@vibefield/contracts";
 import { MONITOR_SKIN } from "@vibefield/puppeteer-view-sdk";
 import { MONITOR_VIEWS } from "@vibefield/puppeteer-views";
@@ -47,7 +55,7 @@ import {
   readWitnessInputs,
   unregisteredViewFiles,
 } from "../perf/lib/phone-goldens";
-import { importPuppeteerViews } from "../perf/lib/puppeteer-views-path";
+import { importPuppeteerViews, puppeteerViewsFile } from "../perf/lib/puppeteer-views-path";
 import { BoardScreen } from "../src/godview/monitor/board-screen";
 
 const HOME = "dev-01HQ9S7UD1";
@@ -567,6 +575,51 @@ describe("PG-4t — a puppeteer-views module by its path", () => {
     await expect(importPuppeteerViews("views/nope/missing.js")).rejects.toThrow(
       `puppeteer-views ${views}`,
     );
+  });
+
+  // HR, 2026-11-27: under `pnpm siblings use puppeteer` the root entry is the checkout's src, so the loader's dist
+  // module was a second instance there (L1 red), and no row had held the loader in that shape.
+  it("L4 — the file is the one the package's root loads: dist when installed, src when a checkout is linked", () => {
+    const pkg = mkdtempSync(join(tmpdir(), "pg4t-views-"));
+    try {
+      const put = (rel: string, text: string) => {
+        mkdirSync(dirname(join(pkg, rel)), { recursive: true });
+        writeFileSync(join(pkg, rel), text);
+      };
+      put("dist/monitor/registry.js", "");
+      put("dist/views/spend/SpendView.js", "");
+      put("src/monitor/registry.ts", "");
+      put("src/views/spend/SpendView.tsx", "");
+      const real = (rel: string) => realpathSync(join(pkg, rel));
+      // installed: the published exports name dist
+      put(
+        "package.json",
+        JSON.stringify({
+          version: "9.9.9",
+          exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
+        }),
+      );
+      expect(puppeteerViewsFile("monitor/registry.js", pkg)).toBe(real("dist/monitor/registry.js"));
+      expect(puppeteerViewsFile("views/spend/SpendView.js", pkg)).toBe(
+        real("dist/views/spend/SpendView.js"),
+      );
+      // linked: the checkout's own exports name src, and its build compiles src/<p>.ts(x) to dist/<p>.js
+      put("package.json", JSON.stringify({ version: "9.9.9", exports: { ".": "./src/index.ts" } }));
+      expect(puppeteerViewsFile("monitor/registry.js", pkg)).toBe(real("src/monitor/registry.ts"));
+      expect(puppeteerViewsFile("views/spend/SpendView.js", pkg)).toBe(
+        real("src/views/spend/SpendView.tsx"),
+      );
+      // a module the linked checkout's src lacks rejects as L3 does, though a stale dist still has it
+      put("dist/views/gone/old.js", "");
+      expect(() => puppeteerViewsFile("views/gone/old.js", pkg)).toThrow(
+        "puppeteer-views 9.9.9 has no dist/views/gone/old.js",
+      );
+      // and the two refusals stand in both shapes
+      expect(() => puppeteerViewsFile("../package.json", pkg)).toThrow(/never leaves dist/);
+      expect(() => puppeteerViewsFile("monitor/registry.ts", pkg)).toThrow(/loads only \.js/);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
   });
 });
 
