@@ -289,6 +289,35 @@ describe("index.bulks.clear and index.clear (S16 items 2, 3)", () => {
         .success,
     ).toBe(false);
   });
+
+  // HR-V4 (2026-11-27, the lead's settle of S16 item 8): "Couldn't stop ‹N› sparks." counts sparks, and `remaining`
+  // counts runs. The Sparks clear's refusal carries both; an older fieldd's carries `remaining` alone.
+  it("reads the Sparks clear's refusal with the sparks that would not stop beside the runs, and one without them", () => {
+    const refused = ErrorData.parse({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "compose", state: "sparks-running", remaining: 3, sparks: 2 },
+    });
+    const details = HistoryClearUnavailableDetails.parse(refused.details);
+    expect([details.state, details.remaining, details.sparks]).toEqual(["sparks-running", 3, 2]);
+    const older = HistoryClearUnavailableDetails.parse({
+      service: "compose",
+      state: "sparks-running",
+      remaining: 1,
+    });
+    expect([older.remaining, older.sparks]).toEqual([1, undefined]);
+    // the details are open to unknown keys, so only a refusal the key causes holds it
+    for (const wrong of [-1, 1.5, "2", null])
+      expect(
+        HistoryClearUnavailableDetails.safeParse({
+          service: "compose",
+          state: "sparks-running",
+          remaining: 1,
+          sparks: wrong,
+        }).success,
+        JSON.stringify(wrong),
+      ).toBe(false);
+  });
 });
 
 describe("a profile's delete asks about its history (S16 item 5; HR-D4)", () => {
