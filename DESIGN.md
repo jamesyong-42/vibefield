@@ -5171,8 +5171,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   HR-D15, HR-D17, HR-D24 and HR-D25 ruled by James on the page One Road for History*): the place where each kind of
   history is listed, measured and cleared on its own, one page in the Workspace group after Agent Profiles. Its line:
   "What History keeps on this Mac, and what it brings in."
-  In order, four sections, each with its act beside its title: **This Mac**, **Agent Profiles**, **Sparks** and
-  **On this Mac**. What you ran in VibeField is always there. What came from outside has one act, **Bring in**, and
+  In order, four sections: **This Mac** (**Look again** beside its title), **Agent Profiles**, **Sparks** and
+  **On this Mac** (**Clear all of History…** beside its title). *Amended 2026-11-26 (track HR; the review of this
+  passage):* this said each section has its act beside its title; Agent Profiles' **Clear…** is on each row, and
+  Sparks has none. What you ran in VibeField is always there. What came from outside has one act, **Bring in**, and
   after it only **Clear…** (HR-D8). The sparks' conversations are listed with no act and point at their own page
   (HR-D17). Each **Clear…** asks once, in the page, under the row it clears, as Clear History asked: its words say
   what goes, what comes back, and that the agent's own files stay. The question is a box ringed by the strong
@@ -5238,10 +5240,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       profile unless you say otherwise (HR-D4), and a person who never reads the box clears it, which is the ruled
       default. The profile's folder holds the agent's own files and is deleted, so unticked, History keeps the only
       copy of those conversations; the line under the box says so. Where History cannot say the figures, the detail
-      is its second sentence alone, "Unticked, they stay in History, which then holds their only copy." The row is
+      is its second sentence alone, "Unticked, they stay in History, which then holds their only copy."
+      (*Waiting on the lead*: neither the page nor Q33 words this state.) The row is
       the tick's box (§8 "The Setup Assistant's agent chapter", the tick), 18 in a column of 18, 10 from its label
       (12.5/18), its detail at 11.5 in the tertiary ink, the row padded 8 10 with corners 10 on the foreground at
       3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
+      With its box ticked the delete has one refusal: while History is still sorting what it kept before into its
+      kinds, it deletes nothing and says, where the profile's page says its refusals,
+      "History is still reading this. You can delete ‹profile› when it's done."
+      (‹profile› the profile's name; *Q33, ruled at its lean*). Sessions running under it stop first, as the
+      question says, so no running session refuses it. *Amended 2026-11-26 (track HR; the review of this
+      passage):* a clear refused (below) said its three sentences answered this delete too; they are the clear's
+      alone.
     - **Sparks** (HR-D17, HR-D19), its line "Their conversations are kept apart. Nothing on this page clears them."
       One row and no act of clearing: a spark's face at 24 (§2.10), "14 sparks' conversations" over
       "212 conversations · 640 MB", and **Sparks settings** with `chevron` 12 after the word (the small quiet pill),
@@ -5285,9 +5295,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       with **Clear History** (the danger pill; "Clearing…" while it runs) and **Cancel**. Its figure is what History
       keeps less the sparks' conversations, which it never clears (HR-D17); it clears every kind of This Mac's and
       every profile's, and ends every bring-in (HR-D8).
-    - **A clear refused** says why under its section in the attention ink (12/18), and nothing was removed. The same
-      sentences answer a profile's delete with its box ticked, which then deletes nothing
-      (*Waiting on a ruling (Q7)*, each sentence a one-line change):
+    - **A clear refused** says why under its section in the attention ink (12/18), and nothing was removed. Its
+      sentences are the clear's alone; a profile's delete says its own (above). *Amended 2026-11-26 (track HR; the
+      review of this passage):* this said the same sentences answer a profile's delete with its box ticked. The
+      clear's sentences (*Waiting on a ruling (Q7)*, each sentence a one-line change):
       - a clear that failed: "Couldn't clear. Nothing was removed."
       - a clear asked while History is still reading that kind, or is still sorting what it kept before into its
         kinds: "History is still reading this. You can clear it when it's done."
@@ -5341,11 +5352,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     with **Clear spark history** (the danger pill; "Clearing…" while it runs) and **Cancel**. While a spark is at
     work the question ends with "Sparks at work stop first." (*Waiting on a ruling (Q6)*): every spark's run stops
     before anything is removed, and if one will not stop, nothing is. Clearing empties every spark's thread, the
-    conversations and VibeField's own lines in each spark's record alike. It keeps every spark, its record, its home
-    and its brief, and ends each spark's current conversation, so its next message starts a new one: without that,
-    waking a spark would resume its old session and read it all back. The agents' own files stay where they are, as
-    every clear leaves them. A clear refused says why under the section in the attention ink, in Settings →
-    History's words (§8 "Settings → History", a clear refused; *Waiting on a ruling (Q7)*).
+    conversations and VibeField's own lines in each spark's run files alike. It keeps every spark, its record, its
+    home and its brief, and ends each spark's current conversation, so its next message starts a new one: without
+    that, waking a spark would resume its old session and read it all back. The agents' own files stay where they
+    are, as every clear leaves them. *Amended 2026-11-26 (track HR; the review of this passage):* this said
+    VibeField's own lines in each spark's record, one sentence before the record the clear keeps. A clear refused
+    says why under the section in the attention ink, in Settings → History's words (§8 "Settings → History", a
+    clear refused; *Waiting on a ruling (Q7)*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
     **Clear spark history…** is off.
   - **No act of History's touches it**: not a kind's clear, not a profile's delete, not Clear all of History…
@@ -5414,40 +5427,49 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   The same ledger remembers track TS's notices (TS-D18, ruled (d) 2026-10-27), once per device and once
   per expiry date.
   - **Earlier sessions, offered once** (track HR; HR-D1, HR-D8, HR-D23 ruled by James 2026-11-26 on the page One Road
-    for History; it replaces the last entry of these three): once History's room is open and an agent has sessions on
-    this Mac from outside VibeField that are not brought in, one row at **History's head** asks, once. It names every
-    such agent at once, so three agents never ask three times: their marks, then
+    for History; it replaces the entry "A new agent with a past", below; *amended 2026-11-26, track HR, the review of
+    this passage: this said it replaces the last entry of these three*): once History's room is open and an agent
+    has sessions on this Mac from outside VibeField that are not brought in, one row at **History's head** asks,
+    once. It names every such agent at once, so three agents never ask three times: their marks, then
     "**Claude Code and Codex have earlier sessions on this Mac.** 4.4 GB from outside VibeField."
     With one agent it names it and says when it was last used:
     "**Codex has earlier sessions on this Mac.** 304 MB from outside VibeField, last used yesterday." Three or more are
-    named as a list ("‹A›, ‹B› and ‹C›"), and the figure is their sizes together, as the census counts them. The acts:
-    **Bring them in** (the primary) · **Not now**. It no longer waits for History's question to be answered with
-    something brought in: the room opens by itself (§8 "History", before its past), and this row is the way in that
+    named as a list ("‹A›, ‹B› and ‹C›"; *Q33, ruled at its lean*), and the figure is their sizes together, as the
+    census counts them. The acts: **Bring them in** (the primary) · **Not now**. It no longer waits for History's
+    question to be answered with something brought in: the room opens by itself (§8 "History", before its past),
+    and this row is the way in that
     the Setup Assistant's "Bring it in anytime from History." promises. **Bring them in** brings in every agent it
     names in one act (`index.enroll` with their kinds; what is brought in only grows) and the row leaves; History's
     circle then shows the import, "Importing · 188 MB read", as today. A refusal stays on the row in the red at 11.5/16,
-    "Couldn't bring in your history." (§9, IS-282-1). **Not now** retires it for good. Either act retires the moment of
-    every agent it named (`agent-past:‹agent›`, as before), and after it the offer waits only in History's circle (§8
-    "History", the import's sign) and in Settings → History. An agent whose moment was never retired, one installed
+    "Couldn't bring in your history." (§9, IS-282-1; on this row, *Q33, ruled at its lean*). **Not now** retires it
+    for good. Either act retires the moment of every agent it named (`agent-past:‹agent›`, as before), and after it
+    the offer waits only in History's circle (§8 "History", the import's sign) and in Settings → History. An agent
+    whose moment was never retired, one installed
     later with a past, is named by the row the next time History opens. The update row (next) goes first, and the
     offer waits behind it.
-    **Its look** is today's row's, with its numbers: under the head band, 12 below it, centred over the room, 440 wide
+    **Its look** is the page's. It keeps today's row's place, material and corners, and differs in two things: its
+    acts are the kit's small buttons (`UiButton` at 28 tall, corners 14, 12.5), and its marks are more than one, a
+    second overlapping the first. With its numbers: under the head band, 12 below it, centred over the room, 440 wide
     and never wider than the room less 32; the line's material (MC-D2: the solid chrome at 88%, 94% by night, a 24
     blur, the hairline ring and the island shadow; by night the strong hairline and a 6% top light), corners 18 as a
     menu's, padded 12 14. Two columns: the marks in a column of 28, 10 from the words, each mark at 20 and a second
     overlapping the first by 6; the words at 13/18 in the secondary ink, 4 below the row's top, the lead sentence at
-    500 in the primary ink; the acts in the words' column, 8 below them, the small pills (28 tall, corners 14, 12.5),
-    8 apart. It enters with a 4px settle over 240ms on the island curve, and leaves at once.
+    500 in the primary ink; the acts in the words' column, 8 below them, the small buttons, 8 apart. It enters with a
+    4px settle over 240ms on the island curve, and leaves at once. *Amended 2026-11-26 (track HR; the review of this
+    passage):* this said its look is today's row's; today's row draws the regular buttons and one mark.
   - **History keeps what you run** (track HR; HR-D31 ruled by James 2026-11-26 on the same page): the day this ships, a
     person who never brought anything in opens History and finds it open, listing the sessions VibeField ran. That is
     the design working; it is also VibeField reading files it did not read the day before. So History says it once,
     at its head, in the offer's own row with its look: the `history` glyph at 18, centred in the marks' column in the
     secondary ink, then
     "**History now keeps what you run in VibeField.** Sessions from outside VibeField still wait until you bring them in."
-    and **OK** (the primary) · **History Settings…**, which opens Settings → History. Either retires it for good. It is the moment `history-kept`, owed once at the upgrade to a person whose History stood
-    behind the glass before it, with nothing brought in. A person who had brought their agents in sees nothing, their
-    choice standing as brought in, and a fresh install never sees it. After OK the offer takes its place, if agents
-    have sessions waiting outside.
+    and **OK** (the primary) · **History Settings…**, which opens Settings → History. Either retires it for good. It
+    is the moment `history-kept`, owed once at the upgrade when nothing had been brought in, a person with Agent
+    Profiles only included: the old record had brought in no agent of this Mac, whatever profiles it held. A person
+    who had brought their agents in sees nothing, their choice standing as brought in, and a fresh install never sees
+    it. After OK the offer takes its place, if agents have sessions waiting outside. *Amended 2026-11-26 (track HR;
+    the review of this passage):* this said it is owed to a person whose History stood behind the glass before the
+    upgrade; a person with a profile's sessions had History open, and is owed it too.
   - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's row. The code says its words,
     "Grok has history on this Mac." over its figures and **Bring it in**, until the offer lands; delete the entry
     with it.
@@ -9098,12 +9120,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       are cleared (HR-D8). Bring in brings that agent alone in (`index.enroll` with its kind; what is brought in only
       grows), says **Bringing in…** while it runs (§7's running press), and then the agent leaves this group and
       stands with the ones History reads, importing. A refusal is said under the rows in the attention ink,
-      "Couldn't bring in your history." (§9, IS-282-1). The section's count counts the agents History reads and no
-      others. The census is fieldd's (`index.discoveries`: sizes, never content), asked when the panel opens and again
-      after a Bring in; an index that does not answer shows no such rows. With no agent History reads and none it
-      could, the section is not drawn. The words are VibeField's; the room's sign names only what the index reads.
-    - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's panel. The code says
+      "Couldn't bring in your history." (§9, IS-282-1; here, *Q33, ruled at its lean*). The section's count counts
+      the agents History reads and no others. The census is fieldd's (`index.discoveries`: sizes, never content),
+      asked when the panel opens and again after a Bring in; an index that does not answer shows no such rows. With
+      no agent History reads and none it could, the section is not drawn. The words are VibeField's; the room's sign names only what the index reads.
+    - *Retires with HR-V4 (marked 2026-11-26):* the entry under this line is today's panel. The code says
       "Not in History" and names each switch "Bring in Codex's history" until the pill lands; delete the entry with it.
+      *(Amended 2026-11-26, track HR, the review of this passage: this marker said HR-V3; the panel's code goes with
+      the clearing slice.)*
       **Agents not in History** (track HD, HD-7, 2026-11-24; James, the History QA, after bringing in one agent of
       two: "it only shows this one agent is done ingested, but it does not show the rest agent that are not ingested,
       we should design those not ingested agents here properly so user can also opt in them here like using the toggle
@@ -9195,7 +9219,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     holds the same way when History is opened during a reading begun elsewhere (the Setup Assistant's), with no card
     before it. *Amended 2026-11-26 (track HR, HR-D9):* the card's case was keyed on the index waiting for consent; it
     is keyed as the glass is, on the listing and the service's phase. A bring-in from the open room (the offer, the
-    circle, Settings) never holds: the room already lists projects.
+    circle, Settings) holds only as the cases above say, while no project is listed yet; with a project listed it
+    never holds. *Amended 2026-11-26 (track HR; the review of this passage):* this said such a bring-in never holds,
+    as if the open room always listed projects; it can list sessions before any project.
     **When it lets go** (amended the same day, after a measured import in a development build): a project LISTED is
     not yet a project DRAWN. The room draws its list a moment after fieldd hands it over (about half a second on a
     busy renderer), and in that moment the room came up at 13% with the one bucket in it. So the hold stays until
@@ -15375,6 +15401,10 @@ host, which says the turn and the rest; it is never drawn alone.
 opening to the right, with two arcs beside the cone for the field's answer. It is an Instrument glyph and the
 desktop's alone: it is not among the phone's picks. The set was 64 until it came, so every "among the 64" in this
 section was true when it was written.
+**Settings → Sparks and the tick** (2026-11-26, track HR; HR-D22, HR-D27) need no glyph of their own: `sparkle` is
+Settings → Sparks' rail (§8 "Settings → Sparks"), at the rail's 18, as Chat's create already wears it; and `check` is
+the tick's mark (§8 "The Setup Assistant's agent chapter", the tick), **13** in the round tick and **12** in the box,
+in the inverse ink. The set stays 68.
 **`start`** and **`resume`** (2026-10-03, One Frame §13; Session Glyphs' picks of 30 Sep, spawn-T3
 and resume-play-T3) are the line's create in Godview and in History — `start` in both since HN-7,
 `resume` History's until then and the chosen session's act since (§8, the line; §8 "History"): `terminal`'s
