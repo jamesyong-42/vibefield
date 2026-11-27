@@ -5365,10 +5365,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   says what comes back. *This said the page held the History pane's rows, each agent with its switch, then Look
   again, the space History's copy uses, and the room's state while it imports. HR-D15's interim, today's switch kept
   until a kind could be cleared alone, is not drawn: the kinds' clears land with this page.*
-  *Retires with HR-V4 (marked 2026-11-26):* the correction under this line is about today's switch.
-  *Corrected 2026-11-24 (HD-2, below):* this said the switches mean what they mean in the pane, "on: read; off:
-  **Stop reading**, which keeps what was read and says so", and that changing a switch asks once more when it turns
-  reading off. A switch that is on no longer turns off.
     - **This Mac** (HR-D14, HR-D24), its line
       "What you run in VibeField is kept in History. Sessions from outside VibeField come in when you bring them in."
       and **Look again** beside its title (the census asked afresh, for an agent installed since). One block per agent
@@ -5464,15 +5460,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       conversations of the sparks you deleted are still kept, the title drops its count and reads
       "Deleted sparks' conversations"
       over the same figures (*Waiting on James's ruling, put to him 2026-11-27; drawn at the lead's lean*).
-    - *Retires with HR-V4 (marked 2026-11-26; HR-D8, HR-D15):* the entry under this line is today's switch. The code
-      says its line until each row has its own act; delete the entry with it.
-      **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
-      history can be removed: "for the toggles, just make them gray once toggled on so there is no such thing as
-      toggle off"). Turning one on applies at once and brings that agent's history in. From then it is drawn off
-      (§7 "Off": `disabled`, the kit's dimmed switch, on and gray) and takes no press. While any is on, one line
-      stands under the rows: "An agent History reads stays on. Clear History, below, removes what was read and turns
-      them all off." Stop reading and its question are gone. In the panes that only ask (the Setup Assistant's,
-      History's own card), nothing is read yet and every switch is free.
     - **While an agent is brought in** (track HD, HD-7, 2026-11-24; James, on turning a second agent on here: "nothing
       seems happens … th size in the history settings also has no updates"): the row of an agent History is reading
       for the first time says so where its last use stood: "Importing · 188 MB read" while it reads, "Importing…"
@@ -5511,16 +5498,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         kinds: "History is still reading this. You can clear it when it's done."
       - a clear asked while sessions of that kind run here (you stop them first, ruled 2026-11-26, build question 31; a
         clear never runs under a live session): "‹N› sessions are still running here. Stop them, then clear."
-    - *Retires with HR-V4 (marked 2026-11-26; HR-D17, HR-D25):* the entry under this line is today's act. The code
-      says its question until Clear all of History… lands; delete the entry with it.
-      **Clear History…** is the section's act, a quiet pill beside its title, off while there is nothing to clear. It is
-      asked once, in the page: "Clear everything History read on this Mac? Its copy of your past
-      sessions (5.4 GB) is removed, and History asks before it reads again. Your agents' own files stay where they
-      are." with **Clear History** (the danger pill; "Clearing…" while it runs, §7's running press) and **Cancel**.
-      With a profile's folder enrolled it adds "Sessions from your agent profiles are read again right away.", since
-      those are read by construction. Clearing removes everything History read and turns every switch off, so History
-      is back before its first import and its room shows the pane that asks (§8 "History", before its past). A
-      refusal is said under the section in the attention ink.
     - **Only Clear removes what was read.** rosetta can drop no single agent's sessions (RO-8: its record is per agent,
       but what you browse, search and its media are shared), so there is no "remove this agent's history" beside a
       switch, and no turning one off (HD-2).
@@ -5654,8 +5631,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   The same ledger remembers track TS's notices (TS-D18, ruled (d) 2026-10-27), once per device and once
   per expiry date.
   - **Earlier sessions, offered once** (track HR; HR-D1, HR-D8, HR-D23 ruled by James 2026-11-26 on the page One Road
-    for History; it replaces the entry "A new agent with a past", below; *amended 2026-11-26, track HR, the review of
-    this passage: this said it replaces the last entry of these three*): once History's room is open and an agent
+    for History; it replaces AO-6b's entry "A new agent with a past", retired with it; *amended 2026-11-26, track
+    HR, the review of this passage: this said it replaces the last entry of these three*): once History's room is open and an agent
     has sessions on this Mac from outside VibeField that are not brought in, one row at **History's head** asks,
     once. It names every such agent at once, so three agents never ask three times: their marks, then
     "**Claude Code and Codex have earlier sessions on this Mac.** 4.4 GB from outside VibeField."
@@ -5674,7 +5651,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     whose moment was never retired, one installed
     later with a past, is named by the row the next time History opens. The update row (next) goes first, and the
     offer waits behind it.
-    **Its look** is the page's. It keeps today's row's place, material and corners, and differs in two things: its
+    **Its look** is the page's. It keeps AO-6b's row's place, material and corners, and differs in two things: its
     acts are the kit's small buttons (`UiButton` at 28 tall, corners 14, 12.5), and its marks are more than one, a
     second overlapping the first. With its numbers: under the head band, 12 below it, centred over the room, 440 wide
     and never wider than the room less 32; the line's material (MC-D2: the solid chrome at 88%, 94% by night, a 24
@@ -5697,20 +5674,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     it. After OK the offer takes its place, if agents have sessions waiting outside. *Amended 2026-11-26 (track HR;
     the review of this passage):* this said it is owed to a person whose History stood behind the glass before the
     upgrade; a person with a profile's sessions had History open, and is owed it too.
-  - *Retires with HR-V3 (marked 2026-11-26):* the entry under this line is today's row. The code says its words,
-    "Grok has history on this Mac." over its figures and **Bring it in**, until the offer lands; delete the entry
-    with it.
-    **A new agent with a past** (*built 2026-10-27, AO-6b*): an agent whose history is on this Mac and
-    that History's own question never asked about (installed after it was answered) gets one row at
-    **History's head**, once per agent. It waits for that question to be answered with something
-    brought in: until then Finish setting up lists History, or the room shows History's pane itself,
-    which lists every agent. The row sits under the head band, centred over the room, in the line's
-    material (MC-D2) with a menu's corners (18), entering with a 4px settle on the island curve: the
-    agent's mark, "**Grok has history on this Mac.** 240 MB, last used in August." and **Bring it in**
-    (the primary) · **Not now**. Bring it in adds the agent to the complete set History reads, read
-    afresh at the press so nothing another door brought in is revoked; a refusal stays on the row in
-    the daemon's words. Either act retires the moment, and the row leaves at once. Answering History's
-    pane retires the moment of every agent it asked about, whatever its switch said.
   - **The limit moment** (AO-D11; *built 2026-10-27, AO-6b; one row since AO-6b3, the same day; a card beside the
     profiles column's add since UM-D23, 2026-11-06*): a plan at 90% or more of one of its windows while This Mac is
     the only profile offers a profile once, **beside the profiles column's add** (§8 "Godview's profiles column"),
@@ -7012,13 +6975,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   exists, so it has no Hide (the page's prototype drew one).
   **History — "Bring in your past sessions."** One row per agent that has history on this Mac, an agent
   no longer installed included: the mark, the label, its size (§9, as Finder counts it), when it was last
-  used and where it lives (`~/.claude`, mono), and a switch. **Every switch starts on** (AO-D3); nothing
-  is read before the button. Voice: "Find your agents' past conversations on this Mac and pick up
+  used and where it lives (`~/.claude`, mono). Voice: "Find your agents' past conversations on this Mac and pick up
   where you left off." Under the rows, two sentences: how long the first reading takes ("About a
   minute on a quiet Mac, one time only. History fills in while you work.") and where it stays ("Your
   history stays on your devices. Nothing is uploaded."). The acts: **Bring in
-  history** (the primary), **Not now** (recorded as later), and with every switch off the primary reads
-  **Continue without history** (recorded as no). Not enough space says so with both numbers. Later:
+  history** (the primary) and **Not now** (recorded as later). Not enough space says so with both numbers. Later:
   "Bring it in anytime from History."
   *Amended 2026-11-26 (track HR; HR-D1, HR-D8, HR-D22 ruled by James on the page One Road for History):* the pane keeps
   its place and its title, and what it asks narrows. History keeps everything you run in VibeField without asking,
@@ -7038,9 +6999,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   ring, and the `check` glyph (§13) in the inverse ink (`--vf-foreground-inverse`), **13** in the round tick and
   **12** in the box. No new colour token. It is named by its row's words, says checked or not to assistive tech as a
   checkbox does, and an off one (§7 "Off") takes no press.
-  *Retires with HR-V3 (marked 2026-11-26):* in the History pane above, the switch on each row, **Every switch starts
-  on**, and with every switch off **Continue without history** are today's pane. The code says
-  "Continue without history" until the ticks land; delete these words with it.
   **Setting up, then Ready** (AO-D2, AO-D4). Today's pane 3 is retired: the long jobs only exist after
   the chapter, so one pane at the end lists the real phases, each a fact a door reports, never a bar of
   its own: **Your desk** (the boot's own stages), **Agents** (an install still running, as background,
@@ -9315,8 +9273,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       title at 15/600 with its count under it; **What you can do now**, the four steps, each what it opens ("Projects
       and sessions", "Open any conversation", "Charts and figures", "Search everything") and its figure at the row's end,
       a done step ticked, the current one ringed and its lines under it with HG-W3's hairline; **Agents**, each one still
-      importing on its own row (its mark, its name, its figure, its caption, its hairline) and the ones done on one line,
-      "Ready to browse", with their marks; **On this Mac**, what was read from the agents and what is kept on disk, one
+      importing on its own row (its mark, its name, its figure, its caption, its hairline), and the ones done (below);
+      **On this Mac**, what was read from the agents and what is kept on disk, one
       bar of the four parts on one scale (the record, kept for good; the archive, hatched while it is still in memory;
       search; media) over their legend with each part's note, then the index's memory in use; and the foot, the step's
       rate and the time it has taken. The bar is colourless: 8 tall, corners 4, on the foreground at 6%, the parts the
@@ -9332,8 +9290,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       An agent whose sessions both ran here and were brought in stands on one row, the brought-in form,
       "‹N› sessions" with no check: bringing it in took every session, those that ran here among them
       (*Amended 2026-11-27 (track HR; the lead, after build question 33)*).
-      *Retires with HR-V4 (marked 2026-11-26):* in the panel above, the one line for the agents done, with their
-      marks, "Ready to browse", is today's panel. The code says it until the rows land; delete those words with it.
     - **The column card retires** (IM-D3): with the sign up the projects column draws no import card. The cold start's
       hold before the first project stays (HG-W1).
     - **The space is rosetta's own measure** (IM-D4): rosetta says its files and its memory on `/api/status` (`storage`,
@@ -9350,7 +9306,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       what is kept can be cleared and whose sessions are read is chosen. The words are VibeField's; the room hands out
       plain data and no act.
     - **From outside VibeField, not brought in** (track HR; HR-D8, HR-D24 ruled by James 2026-11-26 on the page One
-      Road for History; it replaces the group under it): in the panel's **Agents** section, under the agents History
+      Road for History; it replaces HD-7's group "Agents not in History", retired with it): in the panel's **Agents**
+      section, under the agents History
       reads, stand the agents with sessions on this Mac from outside VibeField that are not brought in. Over them one
       quiet line in the tertiary ink, "From outside VibeField, not brought in". Each is a row of the section's own grid:
       its mark, its name in the secondary ink, its facts under the name in the caption ink
@@ -9363,26 +9320,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       the agents History reads and no others. The census is fieldd's (`index.discoveries`: sizes, never content),
       asked when the panel opens and again after a Bring in; an index that does not answer shows no such rows. With
       no agent History reads and none it could, the section is not drawn. The words are VibeField's; the room's sign names only what the index reads.
-    - *Retires with HR-V4 (marked 2026-11-26):* the entry under this line is today's panel. The code says
-      "Not in History" and names each switch "Bring in Codex's history" until the pill lands; delete the entry with it.
-      *(Amended 2026-11-26, track HR, the review of this passage: this marker said HR-V3; the panel's code goes with
-      the clearing slice.)*
-      **Agents not in History** (track HD, HD-7, 2026-11-24; James, the History QA, after bringing in one agent of
-      two: "it only shows this one agent is done ingested, but it does not show the rest agent that are not ingested,
-      we should design those not ingested agents here properly so user can also opt in them here like using the toggle
-      in settings"): in the panel's **Agents** section, under the agents History reads, stand the agents with past
-      sessions on this Mac that it does not read. Over them one quiet line in the tertiary ink, "Not in History".
-      Each is a row of the section's own grid: its mark, its name in the secondary ink (it is not read, so it does
-      not take the ink of one that is), its facts under the name in the caption ink ("304 MB · last used yesterday",
-      the census's own figures, said as Settings says them), and at the row's end the kit's small switch, named
-      "Bring in Codex's history". Turning one on applies at once, as it does in Settings → History: one `index.enroll`
-      with the complete set. The switch stands on and gray while the history service takes it (§7 "Off"), then the
-      agent leaves this group and stands with the ones History reads, importing. A switch that is on stays on
-      (HD-2): there is no row here to turn off. A refusal is said under the rows in the attention ink. The section's
-      count ("1 of 1 done") counts the agents History reads and no others. The census is fieldd's
-      (`index.discoveries`: sizes, never content), asked when the panel opens and again after a switch; an index that
-      does not answer shows no such rows. With no agent History reads and none it could, the section is not drawn.
-      The words are VibeField's; the room's sign names only what the index reads.
     - **An agent brought in later is an import** (HD-7; James: "when later opt in agent ingest, the indicator should go
       back to ingesting state and show all the process properly, and other UIs as well"). *Corrected 2026-11-24:*
       turning an agent on after the first import showed nothing anywhere: the history service read that agent's whole
@@ -10927,8 +10864,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   updating"** — "Its projects arrive when the update ends." · **"History on studio is opening"** — "Its projects
   arrive when it is open." · **"studio is reading its history"** — "8,400 of 13,700 sessions read; its projects
   arrive as it reads." · **"studio keeps no history"** — "History is off on studio." · **"History on studio is
-  stopped"** — "Its projects arrive when it runs again." **"No projects yet"** — "Your desktops have recorded
-  none. Choose whose history they keep on a desktop (Settings → Agents)." is said only over an index that is READY
+  stopped"** — "Its projects arrive when it runs again." **"No projects yet"**, over its sentence (below), is said
+  only over an index that is READY
   (or a desktop whose door offers no `index.status`). fieldd's own detail and reason are never said on the phone.
   The phone offers no restart; desktop History's failed state carries **Restart the index**. While it is not ready
   the ledger is read again every few seconds (nothing pings when it becomes ready).
@@ -10961,9 +10898,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   It cannot before then, and the desktop's clear question says so (§8 "Settings → History").
   *Amended 2026-11-27 (track HR; HR-D10; the lead, after the post-join review):* this said only "in its note's
   place, under the session's head"; the box is the page's (One Road for History).
-  *Retires with HR-V7 (marked 2026-11-26):* the sentence under "No projects yet" above, "Your desktops have recorded
-  none. Choose whose history they keep on a desktop (Settings → Agents)." The kit says it until its History's words
-  change; delete it with it.
   **The ledger is the door's whole listing** (item 352, 2026-11-12; James, 11:38:00Z: "the history items on the phone
   does not match the items on the desktop, desktop have more items"): a desktop answers a phone a hundred projects a
   page with a cursor to the next, and the phone follows the pages to the listing's end, so it lists what the desktop
