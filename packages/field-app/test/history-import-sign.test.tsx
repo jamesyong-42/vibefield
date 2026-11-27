@@ -19,7 +19,7 @@ import {
   SIGN_OPEN_INTENT_MS,
 } from "../src/frame/HistoryImportSign";
 import { publishImportSign, readImportSign } from "../src/frame/import-sign-door";
-import { type UnreadAgents, unreadRowsOf } from "../src/frame/unread-agents";
+import { doneFactsOf, type UnreadAgents, unreadRowsOf } from "../src/frame/unread-agents";
 import { onHistoryRoomRefresh } from "../src/history/room-refresh";
 import type { HistoryAgentRow } from "../src/setup/history-consent";
 
@@ -361,9 +361,12 @@ describe("IM-1 — its panel", () => {
     expect(stepRows[1]?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe(
       "25",
     );
-    // the agent still reading on its own row, the one done on the Ready to browse line
-    expect(shown?.querySelector(".vf-history-sign-agent")?.textContent).toContain("Claude Code");
-    expect(shown?.querySelector(".vf-history-sign-done")?.textContent).toContain("Codex");
+    // the agent still reading on its own row, and (HR-V4, Q33 item 10) the one done on a row of its own: the single
+    // line "Ready to browse" retired
+    const agentRows = [...(shown?.querySelectorAll(".vf-history-sign-agent") ?? [])];
+    expect(agentRows[0]?.textContent).toContain("Claude Code");
+    expect(agentRows[1]?.textContent).toContain("Codex");
+    expect(shown?.textContent).not.toContain("Ready to browse");
     const space = shown?.querySelector('[aria-label="On this Mac"]');
     expect(space?.textContent).toContain("Read from your agents");
     expect(space?.textContent).toContain("1.05 GB of 5.10 GB");
@@ -442,13 +445,15 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     ...(panel()?.querySelectorAll<HTMLElement>('.vf-history-sign-agent[data-state="unread"]') ??
       []),
   ];
+  /** HR-V3 (HR-D8) — a row's one act, the small quiet pill Bring in: no switch */
   const toggle = (row: HTMLElement | undefined): HTMLButtonElement => {
-    const found = row?.querySelector<HTMLButtonElement>('[role="switch"]');
-    if (found === null || found === undefined) throw new Error("no switch");
+    expect(row?.querySelector('[role="switch"]')).toBeNull();
+    const found = row?.querySelector<HTMLButtonElement>("button.vf-history-sign-bring-in");
+    if (found === null || found === undefined) throw new Error("no Bring in");
     return found;
   };
 
-  it("under the agents History reads: a quiet line, then each one with the census's facts and a switch", () => {
+  it("under the agents History reads: a quiet line, then each one with the census's facts and its Bring in", () => {
     const onBringIn = vi.fn();
     render(
       createElement(HistoryImportSignView, {
@@ -461,7 +466,7 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     const section = panel()?.querySelector('[aria-label="Agents"]');
     const group = section?.querySelector(".vf-history-sign-unread");
     expect(group?.querySelector(".vf-history-sign-unread-word")?.textContent).toBe(
-      "Not in History",
+      "From outside VibeField, not brought in",
     );
     // it stands after the agents History reads, inside their section
     expect(section?.lastElementChild).toBe(group);
@@ -469,15 +474,15 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     expect(rows()[0]?.textContent).toContain("Codex");
     expect(rows()[0]?.textContent).toContain("304 MB · last used yesterday");
     const control = toggle(rows()[0]);
-    expect(control.getAttribute("aria-label")).toBe("Bring in Codex's history");
-    expect(control.getAttribute("aria-checked")).toBe("false");
+    expect(control.textContent).toBe("Bring in");
+    expect(control.disabled).toBe(false);
     act(() => control.click());
     expect(onBringIn).toHaveBeenCalledWith("codex");
     // the section's count is of the agents History reads, and no others
     expect(section?.querySelector("h3")?.textContent).toContain(`of ${REST.agents.length} done`);
   });
 
-  it("a switch being taken stands on and gray, and no other can be pressed meanwhile", () => {
+  it("a Bring in being taken says Bringing in…, and no other can be pressed meanwhile", () => {
     const onBringIn = vi.fn();
     const pi: HistoryAgentRow = { ...CODEX, kind: "pi", agent: "pi", label: "Pi" };
     render(
@@ -489,9 +494,9 @@ describe("HD-7 — the agents not in History, in the panel", () => {
       }),
     );
     const [first, second] = rows();
-    expect(toggle(first).getAttribute("aria-checked")).toBe("true");
-    expect(toggle(first).disabled).toBe(true);
-    expect(toggle(second).getAttribute("aria-checked")).toBe("false");
+    expect(toggle(first).textContent).toBe("Bringing in…");
+    expect(toggle(first).hasAttribute("data-running")).toBe(true);
+    expect(toggle(second).textContent).toBe("Bring in");
     expect(toggle(second).disabled).toBe(true);
     act(() => toggle(second).click());
     expect(onBringIn).not.toHaveBeenCalled();
@@ -544,7 +549,7 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     expect(unreadRowsOf([claude, CODEX, consented], new Set(["claude-code"]))).toEqual([CODEX]);
   });
 
-  it("the frame's circle asks the census when its panel opens, and a switch enrolls the complete set", async () => {
+  it("the frame's circle asks the census when its panel opens, and Bring in enrolls the complete set", async () => {
     // Claude Code is read; Codex has past sessions and is not. After the switch the census says both.
     let census = {
       discoveries: [found("claude-code", 900_000_000, true), found("codex", 304_000_000, false)],
@@ -563,7 +568,7 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     await answered();
     expect(rows()).toHaveLength(1);
     expect(rows()[0]?.textContent).toContain("Codex");
-    // the switch: the complete set (what is consented, plus this one), then the room is asked to look again
+    // Bring in: the complete set (what is brought in, plus this one), then the room is asked to look again
     act(() => toggle(rows()[0]).click());
     census = {
       discoveries: [found("claude-code", 900_000_000, true), found("codex", 304_000_000, true)],
@@ -577,7 +582,7 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     undo();
   });
 
-  it("a refused switch comes back off and says why", async () => {
+  it("a refused Bring in comes back and says the act's own sentence, never fieldd's words", async () => {
     const client = fieldd(() => ({ discoveries: [found("codex", 304_000_000, false)] }));
     (client.request as ReturnType<typeof vi.fn>).mockImplementation(async (method: string) => {
       if (method === "agent.catalog") return CATALOG;
@@ -592,11 +597,46 @@ describe("HD-7 — the agents not in History, in the panel", () => {
     await answered();
     act(() => toggle(rows()[0]).click());
     await answered();
-    expect(toggle(rows()[0]).getAttribute("aria-checked")).toBe("false");
+    expect(toggle(rows()[0]).textContent).toBe("Bring in");
     expect(toggle(rows()[0]).disabled).toBe(false);
     expect(panel()?.querySelector('.vf-history-sign-unread [role="alert"]')?.textContent).toBe(
-      "the agent index is failed",
+      "Couldn't bring in your history.",
     );
+  });
+
+  it("an agent done stands on its own row with what it keeps: ran here with the check, or brought in (HR-V4)", () => {
+    render(
+      createElement(HistoryImportSignView, {
+        sign: REST,
+        initiallyOpen: true,
+        unread: unreadOf({
+          rows: [],
+          done: new Map([["codex", { line: "88 sessions · ran in VibeField", ranHere: true }]]),
+        }),
+        now: NOW,
+      }),
+    );
+    const kept = panel()?.querySelector('.vf-history-sign-agent[data-state="kept"]');
+    expect(kept?.textContent).toContain("Codex");
+    expect(kept?.querySelector(".vf-history-sign-line")?.textContent).toBe(
+      "88 sessions · ran in VibeField",
+    );
+    expect(kept?.querySelector('[data-glyph="check"]')).not.toBeNull();
+  });
+
+  it("reads what each agent done keeps from History's kinds: one brought in wins over its ran-here row", () => {
+    const bulk = (over: Record<string, unknown>) =>
+      ({ state: "kept", sessions: 1, bytes: 1, ...over }) as never;
+    const facts = doneFactsOf([
+      bulk({ id: "ran:codex", kind: "ran-here", agentKind: "codex", sessions: 88 }),
+      bulk({ id: "ran:claude-code", kind: "ran-here", agentKind: "claude-code", sessions: 12 }),
+      bulk({ id: "out:claude-code", kind: "outside", agentKind: "claude-code", sessions: 1842 }),
+      bulk({ id: "out:pi", kind: "outside", agentKind: "pi", state: "waiting", sessions: null }),
+    ]);
+    expect(Object.fromEntries(facts)).toEqual({
+      codex: { line: "88 sessions · ran in VibeField", ranHere: true },
+      "claude-code": { line: "1,842 sessions", ranHere: false },
+    });
   });
 });
 

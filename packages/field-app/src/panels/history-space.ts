@@ -11,6 +11,10 @@ import type { HistorySpaceFacts } from "../frame/HistorySpace";
 // itself, every few seconds while it is open. The parts' names and resting notes are the room's (rosetta-room's
 // `spaceOf`), restated here because the room hands out its sign and nothing else; the sizes are said as every size
 // on a Settings page is (`formatBytes`, §9: in thousands, as Finder counts).
+//
+// HR-V4 (2026-11-27): what the page says of each kind (its figures, "Importing · 188 MB read") is read from
+// `index.bulks` now (`history-settings-model.ts`); this file draws only the space, and the record's old consent wait
+// and the profiles' count, which the old Clear History…'s question read, retire with it.
 
 /** What the page knows of the index's space. */
 export type HistoryKept =
@@ -24,45 +28,14 @@ export type HistoryKept =
       readonly space: HistorySpaceFacts | null;
       /** the four parts together, in bytes; null with `space` */
       readonly keptBytes: number | null;
-      /** the index waits for consent: it reads nothing */
-      readonly waiting: boolean;
-      /** the profiles' own folders the record enrols: read by construction, so read again after a clear */
-      readonly profiles: number;
-      /** HD-7 — the agents History is reading for the first time now, by kind, each in the page's words
-       * ("Importing · 188 MB read"); empty when none is */
-      readonly importing: ReadonlyMap<string, string>;
     };
-
-/** HD-7 — what a row says while its agent is read for the first time: "Importing · 188 MB read", and "Importing…"
- * before its first figure. An import is on only while the index says so (its phase is not live): a runtime's board
- * row outlives its import, so its state alone says nothing afterwards. */
-export function importingOf(status: IndexStatus): ReadonlyMap<string, string> {
-  const importing = new Map<string, string>();
-  if (status.phase === "live" || status.phase === "awaiting_consent") return importing;
-  for (const runtime of status.runtimes) {
-    const backfill = runtime.backfill;
-    if (runtime.provenance !== "discovered" || backfill === undefined || backfill.state === "done")
-      continue;
-    importing.set(
-      runtime.kind,
-      backfill.bytesStreamed > 0
-        ? `Importing · ${formatBytes(backfill.bytesStreamed)} read`
-        : "Importing…",
-    );
-  }
-  return importing;
-}
 
 /** The drawing's facts from one status. */
 export function historyKeptOf(status: IndexStatus): HistoryKept {
   // a daemon that is down answers a status with no runtimes and no measure: nothing can be said of the space
   if (status.rosettad.phase !== "ready") return { kind: "unavailable" };
-  const waiting = status.phase === "awaiting_consent";
-  const profiles = status.enrollment.runtimes.length;
-  const importing = importingOf(status);
   const storage = status.storage;
-  if (storage === undefined)
-    return { kind: "read", space: null, keptBytes: null, waiting, profiles, importing };
+  if (storage === undefined) return { kind: "read", space: null, keptBytes: null };
   const inMemory = status.memory?.archiveBytes ?? null;
   const size = (bytes: number): string => (bytes > 0 ? formatBytes(bytes) : "—");
   const keptBytes =
@@ -70,9 +43,6 @@ export function historyKeptOf(status: IndexStatus): HistoryKept {
   return {
     kind: "read",
     keptBytes,
-    waiting,
-    profiles,
-    importing,
     space: {
       read: null,
       kept: formatBytes(keptBytes),
@@ -123,7 +93,7 @@ export function historyKeptOf(status: IndexStatus): HistoryKept {
 
 /** The page asks again this often while it is open: rosettad's own walk is paced behind its last (never under 5 s). */
 const ASK_EVERY_MS = 5_000;
-/** HD-7 — and this often while an agent imports: what it has read moves every second. */
+/** HD-7 — and this often while the index reads: what it has read moves every second. */
 const ASK_IMPORTING_MS = 2_000;
 const ASK_TIMEOUT_MS = 5_000;
 
@@ -144,11 +114,8 @@ export function useHistoryKept(client: FielddClient): { kept: HistoryKept; askNo
           await client.request("index.status", {}, { timeoutMs: ASK_TIMEOUT_MS }),
         );
         const next = historyKeptOf(status);
-        // an index that is still looking for an agent just turned on is about to import, too
-        every =
-          (next.kind === "read" && next.importing.size > 0) || status.phase === "discovering"
-            ? ASK_IMPORTING_MS
-            : ASK_EVERY_MS;
+        // HR-V4: a kind being read says what it has read from `index.bulks`; the space grows with it meanwhile
+        every = status.phase === "live" ? ASK_EVERY_MS : ASK_IMPORTING_MS;
         if (!stopped) setKept(next);
       } catch {
         if (!stopped) setKept({ kind: "unavailable" });

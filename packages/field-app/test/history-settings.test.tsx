@@ -1,24 +1,67 @@
 // @vitest-environment happy-dom
 
-import type { IndexStatus } from "@vibefield/contracts/agent-index";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { IndexBulksResult } from "@vibefield/contracts";
+import type { FielddClient } from "@vibefield/fieldd-client";
+import { FielddProvider } from "@vibefield/fieldd-client/react";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FIXTURE_HISTORY_KEPT_STATUS } from "../src/design-system/account-fixtures";
+import { type FieldHost, setHost } from "../src/host";
+import { HistorySettings, HistorySettingsView } from "../src/panels/HistorySettings";
+import { openHistorySettings } from "../src/panels/history-settings-focus";
 import {
-  FIXTURE_HISTORY_CENSUS,
-  FIXTURE_HISTORY_KEPT_STATUS,
-} from "../src/design-system/account-fixtures";
-import { HistoryKeptView, HistorySettingsView } from "../src/panels/HistorySettings";
-import { type HistoryKept, historyKeptOf, importingOf } from "../src/panels/history-space";
-import type { HistoryCensus } from "../src/setup/use-history-census";
+  clearRefusalWords,
+  HISTORY_SETTINGS_WORDS,
+  historySettingsOf,
+} from "../src/panels/history-settings-model";
+import { historyKeptOf } from "../src/panels/history-space";
 
-// AO-3 (AO-D9; DESIGN.md §8 "Settings → History") — the home of whose history is
-// read: the switches say what History reads now (never all on, as the asking
-// panes start), and Look again asks the census afresh. HD-2 — a switch that is
-// on stays on: it is drawn off and takes no press, and the page says where the
-// way back is (Clear History…).
+// HR-V3, HR-V4 (track HR; HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled by James 2026-11-26; DESIGN.md §8
+// "Settings → History"; SEAMS S16 items 1 to 4): the page lists each kind of history, measures it and clears it on
+// its own. This Mac: each agent's two kinds, Ran in VibeField and From outside VibeField, Bring in once and then only
+// Clear…; Agent Profiles, one row each; Sparks listed with no clear; On this Mac, what History keeps and Clear all of
+// History…, never the sparks. Each Clear… asks once, in the page, under its row. It replaces AO-3's switches (HD-2)
+// and HD-1's one Clear History….
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+/** The day after the census's newest file (the fixture's 2025-11-25), so its last use reads "yesterday". */
+const NOW = new Date("2025-11-26T12:00:00").getTime();
+
+/** SEAMS S16 item 1's example: the bulks of one Mac, `keptBytes` the defined sum as the lead amended it (vf-clear.1
+ * corrects the fixture's one figure; this test holds either way). */
+const BULKS = IndexBulksResult.parse({
+  ...(JSON.parse(
+    readFileSync(join(HERE, "../../contracts/fixtures/history-bulks.valid.json"), "utf8"),
+  ) as object),
+  keptBytes: 6_802_322_226,
+});
+const LABELS: ReadonlyMap<string, string> = new Map([
+  ["claude", "Claude Code"],
+  ["codex", "Codex"],
+  ["grok", "Grok"],
+]);
+const KEPT = historyKeptOf(FIXTURE_HISTORY_KEPT_STATUS);
+const BROUGHT_IN_DAY = new Date("2026-11-26T05:31:00Z").toLocaleDateString("en-US", {
+  month: "short",
+  day: "numeric",
+});
+
+const noopLogger: FieldHost["logger"] = {
+  child: () => noopLogger,
+  trace() {},
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+  fatal() {},
+  isLevelEnabled: () => false,
+};
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -29,373 +72,432 @@ afterEach(async () => {
   container = null;
 });
 
-async function mount(
-  props: Partial<Parameters<typeof HistorySettingsView>[0]> & { census?: HistoryCensus } = {},
-) {
-  const handlers = { onTurnOn: vi.fn(), onLookAgain: vi.fn() };
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  await act(async () => {
-    root?.render(
-      createElement(HistorySettingsView, {
-        census: FIXTURE_HISTORY_CENSUS,
-        consented: new Set(["claude-code"]),
-        busy: false,
-        error: null,
-        now: Date.parse("2026-10-27T12:00:00Z"),
-        ...handlers,
-        ...props,
-      }),
-    );
-  });
-  return handlers;
-}
-
-const switches = () =>
-  Array.from(container?.querySelectorAll<HTMLButtonElement>('[role="switch"]') ?? []).map((s) => [
-    s.getAttribute("aria-label"),
-    s.getAttribute("aria-checked"),
-  ]);
-
-describe("Settings → History (AO-D9)", () => {
-  it("says what History reads now, and where it stays", async () => {
-    await mount();
-    expect(switches()).toEqual([
-      ["Bring in Claude Code's history", "true"],
-      ["Bring in Codex's history", "false"],
-      ["Bring in Grok's history", "false"],
-    ]);
-    expect(container?.textContent).toContain("VibeField never uploads them");
-  });
-
-  it("turns one on at once; one that is on stays on, drawn off, and takes no press (HD-2)", async () => {
-    const handlers = await mount();
-    const toggles = Array.from(
-      container?.querySelectorAll<HTMLButtonElement>('[role="switch"]') ?? [],
-    );
-    // Claude Code is read: its switch is on and off to the hand; the others are free
-    expect(toggles.map((toggle) => toggle.disabled)).toEqual([true, false, false]);
-    expect(toggles[0]?.getAttribute("aria-checked")).toBe("true");
-    await act(async () => toggles[0]?.click());
-    expect(handlers.onTurnOn).not.toHaveBeenCalled();
-    await act(async () => toggles[1]?.click());
-    expect(handlers.onTurnOn).toHaveBeenCalledTimes(1);
-    expect(handlers.onTurnOn).toHaveBeenCalledWith("codex");
-    // no question stands anywhere: there is no turning one off
-    expect(container?.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(container?.textContent).not.toContain("Stop reading");
-    expect(container?.querySelector(".vf-history-settings-locked")?.textContent).toBe(
-      "An agent History reads stays on. Clear History, below, removes what was read and turns them all off.",
-    );
-  });
-
-  it("with nothing read yet every switch is free and the line is not said; while a change runs none takes a press", async () => {
-    await mount({ consented: new Set() });
-    const free = Array.from(
-      container?.querySelectorAll<HTMLButtonElement>('[role="switch"]') ?? [],
-    );
-    expect(free.map((toggle) => [toggle.disabled, toggle.getAttribute("aria-checked")])).toEqual([
-      [false, "false"],
-      [false, "false"],
-      [false, "false"],
-    ]);
-    expect(container?.querySelector(".vf-history-settings-locked")).toBeNull();
-
-    await act(async () => root?.unmount());
-    container?.remove();
-    await mount({ busy: true });
-    for (const toggle of container?.querySelectorAll<HTMLButtonElement>('[role="switch"]') ?? []) {
-      expect(toggle.disabled).toBe(true);
-    }
-  });
-
-  it("looks again on request, and says each census state in words", async () => {
-    const handlers = await mount();
-    const look = Array.from(container?.querySelectorAll("button") ?? []).find(
-      (b) => b.textContent === "Look again",
-    );
-    await act(async () => look?.click());
-    expect(handlers.onLookAgain).toHaveBeenCalledTimes(1);
-
-    for (const [census, words] of [
-      [{ kind: "looking" }, "Looking for past sessions…"],
-      [{ kind: "unavailable" }, "History isn't available right now."],
-      [{ kind: "found", rows: [], consented: [] }, "No past sessions on this Mac yet."],
-    ] as const) {
-      await act(async () => root?.unmount());
-      container?.remove();
-      await mount({ census: census as HistoryCensus });
-      expect(container?.textContent).toContain(words);
-    }
-  });
-});
-
-// HD-7 (DESIGN.md §8 "Settings → History", While an agent is brought in) — a second agent turned on here showed
-// nothing: its row now says the import where its last use stood, from the status the page already reads.
-describe("Settings → History, while an agent is brought in (HD-7)", () => {
-  const [first, second] = FIXTURE_HISTORY_CENSUS.rows;
-  if (first === undefined || second === undefined) throw new Error("the census fixture lists two");
-  const runtime = (kind: string, state: string, bytesStreamed: number) => ({
-    runtimeId: `rt_${kind}`,
-    kind,
-    provenance: "discovered" as const,
-    watched: true,
-    backfill: {
-      state,
-      filesTotal: 535,
-      bytesTotal: 0,
-      filesSkimmed: 535,
-      bytesStreamed,
-      sessionsTotal: 248,
-      records: 0,
-    },
-  });
-  const status = (
-    phase: IndexStatus["phase"],
-    runtimes: ReturnType<typeof runtime>[],
-  ): IndexStatus => ({
-    ...FIXTURE_HISTORY_KEPT_STATUS,
-    phase,
-    runtimes,
-  });
-
-  it("says what the agent being read has read, and nothing of one that stands", () => {
-    const reading = importingOf(
-      status("backfilling", [
-        runtime(first.kind, "done", 0),
-        runtime(second.kind, "streaming", 188_000_000),
-      ]),
-    );
-    expect([...reading]).toEqual([[second.kind, "Importing · 188 MB read"]]);
-    // found and not yet read: no figure to say
-    expect(
-      importingOf(status("backfilling", [runtime(second.kind, "queued", 0)])).get(second.kind),
-    ).toBe("Importing…");
-    // a board row outlives its import: once the index is live nothing imports, whatever a row says
-    expect(importingOf(status("live", [runtime(second.kind, "queued", 0)])).size).toBe(0);
-    expect(importingOf(status("awaiting_consent", [])).size).toBe(0);
-    const kept = historyKeptOf(
-      status("backfilling", [runtime(second.kind, "streaming", 188_000_000)]),
-    );
-    expect(kept.kind === "read" && kept.importing.get(second.kind)).toBe("Importing · 188 MB read");
-  });
-
-  it("the row says the import where its last use stood, and its facts again once it is in", async () => {
-    const facts = (): string[] =>
-      Array.from(container?.querySelectorAll(".vf-history-consent-facts") ?? []).map(
-        (line) => line.textContent ?? "",
-      );
-    await mount({
-      consented: new Set([first.kind, second.kind]),
-      importing: new Map([[second.kind, "Importing · 188 MB read"]]),
-    });
-    expect(facts()[0]).toContain("last used");
-    expect(facts()[1]).toContain("Importing · 188 MB read");
-    expect(facts()[1]).not.toContain("last used");
-    await act(async () => root?.unmount());
-    container?.remove();
-    await mount({ consented: new Set([first.kind, second.kind]), importing: new Map() });
-    expect(facts()[1]).toContain("last used");
-  });
-});
-
-// HD-1 (DESIGN.md §8 "Settings → History", On this Mac) — what History keeps on this Mac, drawn as the import
-// sign's panel draws it, and Clear History…: asked once, saying what goes and what stays.
-
-const KEPT = historyKeptOf(FIXTURE_HISTORY_KEPT_STATUS);
-
-async function mountKept(props: Partial<Parameters<typeof HistoryKeptView>[0]> = {}) {
-  const handlers = { onAsk: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn() };
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  await act(async () => {
-    root?.render(
-      createElement(HistoryKeptView, {
-        kept: KEPT,
-        asking: false,
-        clearing: false,
-        error: null,
-        ...handlers,
-        ...props,
-      }),
-    );
-  });
-  return handlers;
-}
-
-const clearButton = () =>
-  Array.from(container?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
-    (b) => b.textContent === "Clear History…",
+const text = (): string => container?.textContent ?? "";
+const buttons = (label: string): HTMLButtonElement[] =>
+  Array.from(container?.querySelectorAll<HTMLButtonElement>("button") ?? []).filter(
+    (b) => b.textContent?.trim() === label,
   );
+const button = (label: string): HTMLButtonElement => {
+  const hit = buttons(label)[0];
+  if (hit === undefined) throw new Error(`no button "${label}" in ${text()}`);
+  return hit;
+};
+const tick = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
 
-describe("Settings → History, On this Mac (HD-1)", () => {
-  it("reads rosetta's measure into the four parts, sized as Settings says a size", () => {
-    expect(KEPT).toMatchObject({
-      kind: "read",
-      keptBytes: 5_396_000_000,
-      waiting: false,
-      profiles: 0,
-    });
-    if (KEPT.kind !== "read" || KEPT.space === null) throw new Error("no space");
-    expect(KEPT.space.kept).toBe("5.4 GB");
-    expect(KEPT.space.read).toBeNull();
-    expect(KEPT.space.inMemory).toBeNull();
-    expect(KEPT.space.memory).toBe("212 MB");
-    expect(KEPT.space.parts.map((part) => [part.key, part.size, part.disk, part.memory])).toEqual([
-      ["record", "1.2 GB", 1_180_000_000, 0],
-      ["archive", "3.7 GB", 3_700_000_000, 0],
-      ["search", "420 MB", 420_000_000, 0],
-      ["media", "96 MB", 96_000_000, 0],
+describe("Settings → History, its model", () => {
+  const model = historySettingsOf(BULKS, LABELS, NOW);
+
+  it("This Mac: each agent's two kinds, measured, Clear… on each kept, Bring in on the one waiting", () => {
+    if (model.thisMac.kind !== "agents") throw new Error("no agents");
+    expect(
+      model.thisMac.blocks.map((block) => [
+        block.label,
+        block.root,
+        block.kinds.map((row) => [row.name, row.facts, row.act?.kind ?? null]),
+      ]),
+    ).toEqual([
+      [
+        "Claude Code",
+        "~/.claude",
+        [
+          ["Ran in VibeField", "312 sessions · 1.3 GB", "clear"],
+          // the day the bring-in was, in this Mac's own time
+          [
+            "From outside VibeField",
+            `1,842 sessions · 4.4 GB · brought in ${BROUGHT_IN_DAY}`,
+            "clear",
+          ],
+        ],
+      ],
+      [
+        "Codex",
+        "~/.codex",
+        [
+          ["Ran in VibeField", "Nothing yet", null],
+          ["From outside VibeField", "318.8 MB on this Mac · last used yesterday", "bring-in"],
+        ],
+      ],
     ]);
-    // while an import still holds the archive in memory, the part says so and the bar hatches it
-    const importing = historyKeptOf({
-      ...FIXTURE_HISTORY_KEPT_STATUS,
-      storage: { ...FIXTURE_HISTORY_KEPT_STATUS.storage, archiveBytes: 0 } as never,
-      memory: { footprintBytes: 2_400_000_000, archiveBytes: 2_100_000_000 },
-    });
-    if (importing.kind !== "read" || importing.space === null) throw new Error("no space");
-    expect(importing.space.inMemory).toBe("2.1 GB");
-    expect(importing.space.parts[1]).toMatchObject({
-      note: "in memory while the import runs",
-      disk: 0,
-      memory: 2_100_000_000,
-    });
   });
 
-  it("says each state the index can be in: down, unmeasured, waiting for consent, with profiles", () => {
+  it("asks each clear in its own words, the figure the kind's own", () => {
+    if (model.thisMac.kind !== "agents") throw new Error("no agents");
+    const [ran, out] = model.thisMac.blocks[0]?.kinds ?? [];
+    expect(ran?.act?.kind === "clear" ? ran.act.ask : null).toEqual({
+      bulk: "ran:claude-code",
+      lines: [
+        "Clear the Claude Code sessions you ran in VibeField?",
+        "History's copy of 312 sessions (1.3 GB) is removed. A session comes back, whole, the next time it runs here.",
+        "Claude Code's own files stay where they are. Your phone drops its copies the next time it reaches this Mac.",
+      ],
+    });
+    expect(out?.act?.kind === "clear" ? out.act.ask.lines : null).toEqual([
+      "Clear Claude Code's sessions from outside VibeField?",
+      "History's copy of 1,842 sessions (4.4 GB) is removed, and VibeField stops bringing new ones in. You can bring them in again later.",
+      "Claude Code's own files stay where they are.",
+    ]);
+  });
+
+  it("Agent Profiles, Sparks, and Clear all of History…, whose figure leaves the sparks out", () => {
+    expect(model.profiles).toEqual([
+      {
+        bulk: "profile:work",
+        label: "Work",
+        line: "Claude Code and Codex · 88 sessions · 440.4 MB",
+        ask: {
+          bulk: "profile:work",
+          lines: [
+            "Clear Work's sessions?",
+            "History's copy of 88 sessions (440.4 MB) is removed. A session comes back the next time it runs.",
+            "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations.",
+          ],
+        },
+      },
+    ]);
+    expect(model.sparks).toEqual({
+      title: "14 sparks' conversations",
+      line: "212 conversations · 671.1 MB",
+      open: true,
+    });
+    // 6,802,322,226 less the sparks' 671,088,640
+    expect(model.clearAll?.lines[1]).toBe(
+      "Its copy of your sessions (6.1 GB) is removed, and the agents you brought in are no longer brought in. A session you run in VibeField comes back when it runs again.",
+    );
+  });
+
+  it("says the states the page did not draw (Q7, Q33, the lead after Q33)", () => {
+    const bulks = (over: Record<string, Record<string, unknown>>) =>
+      IndexBulksResult.parse({
+        ...BULKS,
+        bulks: BULKS.bulks.map((bulk) => ({ ...bulk, ...(over[bulk.id] ?? {}) })),
+      });
+    const odd = historySettingsOf(
+      bulks({
+        "ran:claude-code": { state: "unavailable" },
+        "out:claude-code": {
+          state: "reading",
+          sessions: null,
+          bytes: null,
+          readBytes: 188_000_000,
+        },
+        "profile:work": { deleted: true, state: "unavailable" },
+        sparks: { state: "unavailable" },
+      }),
+      LABELS,
+      NOW,
+    );
+    if (odd.thisMac.kind !== "agents") throw new Error("no agents");
+    expect(odd.thisMac.blocks[0]?.kinds.map((row) => [row.facts, row.act])).toEqual([
+      ["Not available right now.", null],
+      // brought in and still read: Bringing in… until the agent is in
+      ["Importing · 188 MB read", { kind: "bring-in", agentKind: "claude-code", running: true }],
+    ]);
+    expect(odd.profiles[0]).toMatchObject({
+      label: "Work · deleted",
+      line: "Not available right now.",
+      ask: null,
+    });
+    expect(odd.sparks).toEqual({ title: "Sparks", line: "Not available right now.", open: false });
+    const measuring = historySettingsOf(
+      bulks({ "ran:claude-code": { sessions: null, bytes: null } }),
+      LABELS,
+      NOW,
+    );
+    if (measuring.thisMac.kind !== "agents") throw new Error("no agents");
+    expect(measuring.thisMac.blocks[0]?.kinds[0]?.facts).toBe("Measuring…");
+    // no agent at all, no profile, nothing to clear; and a History that cannot say
+    const bare = historySettingsOf(
+      IndexBulksResult.parse({ bulks: [], keptBytes: 0, legacy: null }),
+      LABELS,
+      NOW,
+    );
+    expect(bare.thisMac).toEqual({ kind: "none" });
+    expect(bare.profiles).toEqual([]);
+    expect(bare.clearAll).toBeNull();
+    expect(historySettingsOf(null, LABELS, NOW).thisMac).toEqual({ kind: "unavailable" });
+  });
+
+  it("says a clear refused in the page's words", () => {
+    const refused = (details: Record<string, unknown>) =>
+      Object.assign(new Error("x"), { kind: "UNAVAILABLE", retryable: true, details });
+    expect(clearRefusalWords(refused({ service: "index", state: "splitting" }))).toBe(
+      "History is still reading this. You can clear it when it's done.",
+    );
+    expect(
+      clearRefusalWords(refused({ service: "index", state: "sessions-running", remaining: 3 })),
+    ).toBe("3 sessions are still running here. Stop them, then clear.");
+    expect(clearRefusalWords(refused({ service: "index", state: "clear-failed" }))).toBe(
+      "Couldn't clear. Nothing was removed.",
+    );
+  });
+});
+
+/** fieldd as the page asks it. */
+function fieldd(opts: {
+  bulks?: () => unknown;
+  clear?: () => unknown;
+  enroll?: () => unknown;
+}): FielddClient & { request: ReturnType<typeof vi.fn> } {
+  const catalog = JSON.parse(
+    readFileSync(join(HERE, "../../contracts/fixtures/agent-catalog.valid.json"), "utf8"),
+  ) as unknown;
+  return {
+    status: "ready",
+    onStatusChange: () => () => undefined,
+    subscribe: vi.fn(async () => {
+      throw new Error("no subscriptions here");
+    }),
+    request: vi.fn(async (method: string) => {
+      if (method === "index.bulks") return (opts.bulks ?? (() => BULKS))();
+      if (method === "agent.catalog") return catalog;
+      if (method === "index.status") return FIXTURE_HISTORY_KEPT_STATUS;
+      if (method === "index.discoveries") return { discoveries: [] };
+      if (method === "index.enroll") return (opts.enroll ?? (() => ({ changed: true })))();
+      if (method === "index.bulks.clear" || method === "index.clear")
+        return (opts.clear ?? (() => ({ cleared: { sessions: 1, bytes: 1 } })))();
+      if (method === "setup.answer" || method === "setup.moment") return { ok: true };
+      throw new Error(`unexpected request: ${method}`);
+    }),
+  } as unknown as FielddClient & { request: ReturnType<typeof vi.fn> };
+}
+
+async function mountPage(client: FielddClient, onOpenSparks = vi.fn()): Promise<void> {
+  setHost({
+    logger: noopLogger,
+    getConnection: async () => ({ port: 1, token: "test" }),
+    onPrepareClose: () => () => undefined,
+    completeClose: () => undefined,
+  });
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      createElement(FielddProvider, { client }, createElement(HistorySettings, { onOpenSparks })),
+    ),
+  );
+  for (let i = 0; i < 6; i++) await tick();
+}
+
+describe("Settings → History, the page", () => {
+  it("draws its four sections in order, each agent's head and its two kinds, and no switch", async () => {
+    await mountPage(fieldd({}));
+    expect(
+      Array.from(container?.querySelectorAll("section h3") ?? [], (h) => h.textContent),
+    ).toEqual(["This Mac", "Agent Profiles", "Sparks", "On this Mac"]);
+    expect(text()).toContain(HISTORY_SETTINGS_WORDS.thisMacLine);
+    const claude = container?.querySelector('[data-agent="claude"]');
+    expect(claude?.querySelector(".vf-history-settings-agent-root")?.textContent).toBe("~/.claude");
+    expect(
+      Array.from(
+        claude?.querySelectorAll(".vf-history-settings-kind-name") ?? [],
+        (n) => n.textContent,
+      ),
+    ).toEqual(["Ran in VibeField", "From outside VibeField"]);
+    expect(
+      container
+        ?.querySelector('[data-agent="codex"] [data-kind="ran-here"]')
+        ?.hasAttribute("data-quiet"),
+    ).toBe(true);
+    // the sign's own space under On this Mac
+    expect(
+      container?.querySelector(".vf-history-settings-space .vf-history-space-figures")?.textContent,
+    ).toBe("Kept on disk5.4 GB");
+    // bringing in is one act, standing until that kind is cleared: no switch anywhere
+    expect(container?.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it("each Clear… asks in place, under its row, and sends its own bulk", async () => {
+    const client = fieldd({});
+    await mountPage(client);
+    await act(async () => buttons("Clear…")[0]?.click());
+    const ask = container?.querySelector(".vf-settings-ask");
+    expect(ask?.hasAttribute("data-inset")).toBe(true);
+    expect(ask?.querySelector(".vf-settings-ask-question")?.textContent).toBe(
+      "Clear the Claude Code sessions you ran in VibeField?",
+    );
+    // one question at a time: every other act rests
+    expect(buttons("Clear…").every((b) => b.disabled)).toBe(true);
+    await act(async () => button("Clear").click());
+    expect(client.request).toHaveBeenCalledWith("index.bulks.clear", { bulk: "ran:claude-code" });
+  });
+
+  it("Clear all of History… asks at the section's edge and clears all but the sparks", async () => {
+    const client = fieldd({});
+    await mountPage(client);
+    await act(async () => button("Clear all of History…").click());
+    expect(container?.querySelector(".vf-settings-ask")?.textContent).toContain(
+      "Sparks' conversations stay: clear those in Settings → Sparks.",
+    );
+    await act(async () => button("Clear History").click());
+    expect(client.request).toHaveBeenCalledWith("index.clear", {});
+    expect(client.request).not.toHaveBeenCalledWith("index.bulks.clear", { bulk: "sparks" });
+  });
+
+  it("a clear refused says why under its section, never fieldd's words", async () => {
+    await mountPage(
+      fieldd({
+        clear: () => {
+          throw Object.assign(new Error("index is splitting"), {
+            kind: "UNAVAILABLE",
+            details: { service: "index", state: "splitting" },
+          });
+        },
+      }),
+    );
+    await act(async () => buttons("Clear…")[0]?.click());
+    await act(async () => button("Clear").click());
+    await tick();
+    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
+      "History is still reading this. You can clear it when it's done.",
+    );
+    expect(text()).not.toContain("index is splitting");
+  });
+
+  it("Bring in brings that agent alone in, says Bringing in… while it runs, and a refusal in the act's words", async () => {
+    let land: (() => void) | null = null;
+    const client = fieldd({
+      enroll: () =>
+        new Promise((resolve) => {
+          land = () => resolve({ changed: true });
+        }),
+    });
+    await mountPage(client);
+    await act(async () => button("Bring in").click());
+    await tick();
+    expect(client.request).toHaveBeenCalledWith("index.enroll", { kinds: ["codex"] });
+    expect(button("Bringing in…").hasAttribute("data-running")).toBe(true);
+    await act(async () => land?.());
+    await act(async () => root?.unmount());
+    container?.remove();
+    await mountPage(
+      fieldd({
+        enroll: () => {
+          throw new Error("the index refused the set");
+        },
+      }),
+    );
+    await act(async () => button("Bring in").click());
+    for (let i = 0; i < 3; i++) await tick();
+    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't bring in your history.",
+    );
+  });
+
+  it("Sparks settings opens the sparks' page; a History that cannot answer says so", async () => {
+    const onOpenSparks = vi.fn();
+    await mountPage(fieldd({}), onOpenSparks);
+    await act(async () => button("Sparks settings").click());
+    expect(onOpenSparks).toHaveBeenCalledTimes(1);
+    await act(async () => root?.unmount());
+    container?.remove();
+    await mountPage(
+      fieldd({
+        bulks: () => {
+          throw Object.assign(new Error("no such method"), { kind: "METHOD_NOT_FOUND" });
+        },
+      }),
+    );
+    expect(text()).toContain("History isn't available right now.");
+    expect(button("Clear all of History…").disabled).toBe(true);
+  });
+
+  it("stands the agent a surface asked about in view", async () => {
+    const seen: Element[] = [];
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      seen.push(this);
+    };
+    try {
+      openHistorySettings("codex");
+      await mountPage(fieldd({}));
+      expect(seen.map((element) => element.getAttribute("data-agent"))).toEqual(["codex"]);
+    } finally {
+      proto.scrollIntoView = before;
+    }
+  });
+
+  it("the shipping view stands on a catalog's fixture reading, the sign's space drawn", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root?.render(
+        createElement(HistorySettingsView, {
+          model: historySettingsOf(BULKS, LABELS, NOW),
+          kept: KEPT,
+          asking: null,
+          busy: null,
+          refusal: null,
+          onLookAgain: () => undefined,
+          onBringIn: () => undefined,
+          onAsk: () => undefined,
+          onConfirm: () => undefined,
+          onCancel: () => undefined,
+        }),
+      ),
+    );
+    expect(
+      Array.from(container?.querySelectorAll(".vf-history-space-bar > i") ?? [], (part) =>
+        part.getAttribute("data-part"),
+      ),
+    ).toEqual(["record", "archive", "search", "media"]);
+    // no page to open: no Sparks settings
+    expect(buttons("Sparks settings")).toHaveLength(0);
+  });
+});
+
+describe("Settings → History, On this Mac's space (HD-1)", () => {
+  it("reads rosetta's measure, and says a down or unmeasured index", () => {
+    expect(KEPT).toMatchObject({ kind: "read", keptBytes: 5_396_000_000 });
     const base = FIXTURE_HISTORY_KEPT_STATUS;
     expect(historyKeptOf({ ...base, rosettad: { ...base.rosettad, phase: "restarting" } })).toEqual(
       { kind: "unavailable" },
     );
     const { storage: _storage, memory: _memory, ...unmeasured } = base;
-    expect(historyKeptOf(unmeasured)).toEqual({
-      kind: "read",
-      space: null,
-      keptBytes: null,
-      waiting: false,
-      profiles: 0,
-      importing: new Map(),
-    });
-    expect(
-      historyKeptOf({
-        ...base,
-        phase: "awaiting_consent",
-        enrollment: { ...base.enrollment, runtimes: [{ kind: "claude-code", label: "Work" }] },
-      }),
-    ).toMatchObject({ kind: "read", waiting: true, profiles: 1 });
+    expect(historyKeptOf(unmeasured)).toEqual({ kind: "read", space: null, keptBytes: null });
   });
+});
 
-  it("draws the sign's own space: the figure, one bar of the four parts, their legend, memory in use", async () => {
-    await mountKept();
-    const section = container?.querySelector(".vf-history-settings-space");
-    expect(section?.querySelector(".vf-history-space-figures")?.textContent).toBe(
-      "Kept on disk5.4 GB",
-    );
-    expect(
-      Array.from(section?.querySelectorAll(".vf-history-space-bar > i") ?? []).map((part) =>
-        part.getAttribute("data-part"),
-      ),
-    ).toEqual(["record", "archive", "search", "media"]);
-    expect(
-      Array.from(section?.querySelectorAll(".vf-history-space-legend > li") ?? []).map(
-        (row) => row.textContent,
-      ),
-    ).toEqual([
-      "Record · kept for good1.2 GB",
-      "Archive · what you browse · rebuilt from the record3.7 GB",
-      "Search · rebuilt from the archive420 MB",
-      "Media · images and files agents sent96 MB",
-    ]);
-    expect(section?.querySelector(".vf-history-space-memory")?.textContent).toBe(
-      "Memory in use212 MB",
-    );
-    expect(container?.textContent).toContain("Your agents' own files are not part of it.");
-    expect(container?.querySelector('[role="alertdialog"]')).toBeNull();
-  });
-
-  it("Clear History… asks once, says what goes and what stays, and runs only on its confirm", async () => {
-    const idle = await mountKept();
-    await act(async () => clearButton()?.click());
-    expect(idle.onAsk).toHaveBeenCalledTimes(1);
-    expect(idle.onConfirm).not.toHaveBeenCalled();
-
-    await act(async () => root?.unmount());
-    container?.remove();
-    const asked = await mountKept({ asking: true });
-    const dialog = container?.querySelector('[role="alertdialog"][aria-label="Clear History"]');
-    expect(dialog?.textContent).toContain("Clear everything History read on this Mac?");
-    expect(dialog?.textContent).toContain("Its copy of your past sessions (5.4 GB) is removed");
-    expect(dialog?.textContent).toContain("History asks before it reads again");
-    expect(dialog?.textContent).toContain("Your agents' own files stay where they are.");
-    expect(dialog?.textContent).not.toContain("agent profiles");
-    // the question stands: its trigger is off
-    expect(clearButton()?.disabled).toBe(true);
-    const [confirm, cancel] = Array.from(dialog?.querySelectorAll("button") ?? []);
-    expect(confirm?.textContent).toBe("Clear History");
-    expect(confirm?.getAttribute("data-variant")).toBe("danger");
-    await act(async () => confirm?.click());
-    await act(async () => cancel?.click());
-    expect(asked.onConfirm).toHaveBeenCalledTimes(1);
-    expect(asked.onCancel).toHaveBeenCalledTimes(1);
-  });
-
-  it("while it clears the act says so and cannot be pressed twice; a refusal is said under it", async () => {
-    await mountKept({ asking: true, clearing: true, error: "History could not be cleared." });
-    const dialog = container?.querySelector('[role="alertdialog"]');
-    const [confirm, cancel] = Array.from(dialog?.querySelectorAll("button") ?? []);
-    expect(confirm?.textContent).toBe("Clearing…");
-    expect(confirm?.disabled).toBe(true);
-    expect(confirm?.hasAttribute("data-running")).toBe(true);
-    expect(cancel?.disabled).toBe(true);
-    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
-      "History could not be cleared.",
-    );
-  });
-
-  it("a profile's own folder is read again, and the question says so", async () => {
-    await mountKept({
-      asking: true,
-      kept: { ...(KEPT as Extract<HistoryKept, { kind: "read" }>), profiles: 2 },
-    });
-    expect(container?.querySelector('[role="alertdialog"]')?.textContent).toContain(
-      "Sessions from your agent profiles are read again right away.",
-    );
-  });
-
-  it("says the states with nothing to draw, and offers no clear where there is nothing to clear", async () => {
-    for (const [kept, words, off] of [
-      [{ kind: "looking" }, "Measuring…", true],
-      [{ kind: "unavailable" }, "History isn't available right now.", true],
-      [
-        {
-          kind: "read",
-          space: null,
-          keptBytes: null,
-          waiting: false,
-          profiles: 0,
-          importing: new Map(),
-        },
-        "History hasn't measured its space yet.",
-        false,
-      ],
-      [
-        {
-          ...(KEPT as Extract<HistoryKept, { kind: "read" }>),
-          keptBytes: 0,
-          waiting: true,
-        },
-        "History keeps nothing on this Mac.",
-        true,
-      ],
-    ] as const) {
-      await mountKept({ kept: kept as HistoryKept });
-      expect(container?.textContent).toContain(words);
-      expect(container?.querySelector(".vf-history-space-bar")).toBeNull();
-      expect(clearButton()?.disabled).toBe(off);
-      await act(async () => root?.unmount());
-      container?.remove();
-    }
+describe("the words are DESIGN.md's (S21)", () => {
+  it("says every sentence of Settings → History as DESIGN.md writes it", () => {
+    const design = readFileSync(join(HERE, "../../../DESIGN.md"), "utf8");
+    for (const sentence of [
+      HISTORY_SETTINGS_WORDS.description,
+      HISTORY_SETTINGS_WORDS.thisMacLine,
+      HISTORY_SETTINGS_WORDS.profilesLine,
+      HISTORY_SETTINGS_WORDS.sparksLine,
+      HISTORY_SETTINGS_WORDS.onThisMacLine,
+      HISTORY_SETTINGS_WORDS.clearAll,
+      HISTORY_SETTINGS_WORDS.sparksSettings,
+      HISTORY_SETTINGS_WORDS.nothingYet,
+      HISTORY_SETTINGS_WORDS.notAvailable,
+      HISTORY_SETTINGS_WORDS.unavailable,
+      HISTORY_SETTINGS_WORDS.none,
+      HISTORY_SETTINGS_WORDS.failed,
+      HISTORY_SETTINGS_WORDS.reading,
+      "‹N› sessions are still running here. Stop them, then clear.",
+      "Clear the Claude Code sessions you ran in VibeField?",
+      "History's copy of 312 sessions (1.2 GB) is removed. A session comes back, whole, the next time it runs here.",
+      "Claude Code's own files stay where they are. Your phone drops its copies the next time it reaches this Mac.",
+      "Clear Claude Code's sessions from outside VibeField?",
+      "History's copy of 1,842 sessions (4.1 GB) is removed, and VibeField stops bringing new ones in. You can bring them in again later.",
+      "Clear Work's sessions?",
+      "History's copy of 88 sessions (420 MB) is removed. A session comes back the next time it runs.",
+      "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations.",
+      "Clear everything History keeps on this Mac?",
+      "Its copy of your sessions (6.3 GB) is removed, and the agents you brought in are no longer brought in. A session you run in VibeField comes back when it runs again.",
+      "Sparks' conversations stay: clear those in Settings → Sparks. Your agents' own files stay where they are.",
+      "Importing · 188 MB read",
+      "Work · deleted",
+      "From outside VibeField, not brought in",
+      "‹N› sessions · ran in VibeField",
+    ])
+      expect(design, sentence).toContain(sentence);
   });
 });

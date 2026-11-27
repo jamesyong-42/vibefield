@@ -364,9 +364,13 @@
   overflow-wrap: anywhere;
 }
 
-/* Settings → History (track AO, AO-3; AO-D9; DESIGN.md §8 "Settings → History"):
-   the History pane's rows, a switch applying at once when it is turned on (HD-2: one that is on stays on), and the
-   one question the page asks, Clear History…, in the page under its section. */
+/* Settings → History (track AO, AO-3; AO-D9; rewritten for track HR, HR-V3 and HR-V4, 2026-11-27; DESIGN.md §8
+   "Settings → History"): This Mac's agents, each a head row 44 tall (the mark, the label, where it lives in mono)
+   over its two kinds, each kind a row 40 in under the label with a hairline over it, at least 38 tall, padded 4 0:
+   the kind's name in a column of 150 (12.5/500, the primary ink), its facts (11.5, the secondary ink, one line cut
+   with an ellipsis), then its act, 10 apart; "Nothing yet" in the tertiary ink. Agent Profiles' and Sparks' rows: a
+   mark column, the name over its line, the act at the end. The acts are the kit's small pills (28 tall, corners 14,
+   12.5), set here as Chat's plate sets its own. Each question is `SettingsAsk` (`settings-ask.css`). */
 .vf-history-settings-note {
   margin: 0;
   color: var(--vf-text-secondary);
@@ -374,37 +378,130 @@
   line-height: 18px;
 }
 
-/* HD-2: the line under the rows once a switch is on (it stays on; Clear History… is the way back). */
-.vf-history-settings-locked {
-  margin-top: 10px;
+.vf-history-settings-agents,
+.vf-history-settings-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-history-settings-agent + .vf-history-settings-agent {
+  margin-top: 6px;
+}
+
+.vf-history-settings-agent-head {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-history-settings-mark {
+  display: flex;
+  width: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--vf-text-tertiary);
+}
+
+.vf-history-settings-agent-head .vf-history-settings-mark > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.vf-history-settings-agent-label {
+  color: var(--vf-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vf-history-settings-agent-root {
+  overflow: hidden;
+  color: var(--vf-text-tertiary);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-history-settings-kind {
+  display: grid;
+  min-height: 38px;
+  box-sizing: border-box;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-left: 40px;
+  padding: 4px 0;
+  box-shadow: inset 0 1px 0 var(--vf-hairline);
+}
+
+.vf-history-settings-kind-name {
+  color: var(--vf-text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.vf-history-settings-kind-facts {
+  overflow: hidden;
+  color: var(--vf-text-secondary);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-history-settings-kind[data-quiet] .vf-history-settings-kind-name,
+.vf-history-settings-kind[data-quiet] .vf-history-settings-kind-facts {
+  color: var(--vf-text-tertiary);
+}
+
+.vf-history-settings-row {
+  display: grid;
+  min-height: 44px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-history-settings-row + .vf-history-settings-row {
+  box-shadow: inset 0 1px 0 var(--vf-hairline);
+}
+
+.vf-history-settings-row-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.vf-history-settings-row-name {
+  color: var(--vf-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.vf-history-settings-row-line {
+  overflow: hidden;
+  color: var(--vf-text-secondary);
+  font-size: 11.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-history-settings-act.vf-ui-button {
+  height: 28px;
+  gap: 4px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 /* On this Mac (track HD, HD-1): what History keeps, the import sign's own drawing (`frame/history-space.css`) at the
    page's measure. */
 .vf-history-settings-space {
   max-width: 420px;
-}
-
-.vf-history-settings-stop {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--vf-hairline);
-  border-radius: 12px;
-}
-
-.vf-history-settings-stop > p {
-  margin: 0;
-  color: var(--vf-text-primary);
-  font-size: 12.5px;
-  line-height: 18px;
-}
-
-.vf-history-settings-stop-acts {
-  display: flex;
-  gap: 6px;
 }
 
 .vf-history-settings-error {

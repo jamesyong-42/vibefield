@@ -1,4 +1,5 @@
 import type { ThemePreference } from "@vibefield/contracts";
+import { IndexBulksResult } from "@vibefield/contracts";
 import { SegmentedControl as UiSegmentedControl, UnavailableState } from "@vibefield/design-kit";
 import { type ReactElement, useState } from "react";
 import {
@@ -16,7 +17,8 @@ import {
   type DevicesSheet,
   type RemoveStep,
 } from "../../panels/DevicesSection";
-import { HistoryKeptView, HistorySettingsView } from "../../panels/HistorySettings";
+import { HistorySettingsView } from "../../panels/HistorySettings";
+import { historySettingsOf } from "../../panels/history-settings-model";
 import { historyKeptOf } from "../../panels/history-space";
 import {
   SettingsDialog,
@@ -31,7 +33,6 @@ import { finishSetupRows } from "../../setup/ledger";
 import { AgentsSettingsPreview } from "../AgentsSettingsPreview";
 import {
   FIXTURE_HISTORY_CENSUS,
-  FIXTURE_HISTORY_CONSENTED,
   FIXTURE_HISTORY_KEPT_STATUS,
   FIXTURE_ME,
   FIXTURE_OTHERS_WAITING,
@@ -68,13 +69,77 @@ import {
   updatesFixture,
 } from "../updates-settings-fixtures";
 
+/** HR-V4 — `index.bulks` in the shape of SEAMS S16 item 1's example, for Settings → History's plate, over the census
+ * fixture's agents (no agent is named here: AR-L1): the first ran here and was brought in, the others wait outside;
+ * one profile, the sparks (the catalog's fixtures take it in vh-12). */
+const FIXTURE_HISTORY_AGENTS = FIXTURE_HISTORY_CENSUS.rows.flatMap((row) =>
+  row.agent === null ? [] : [{ ...row, agent: row.agent }],
+);
+const FIXTURE_HISTORY_BULKS = IndexBulksResult.parse({
+  bulks: [
+    ...FIXTURE_HISTORY_AGENTS.flatMap((row, index): unknown[] => {
+      const of = { agent: row.agent, agentKind: row.kind, root: row.root };
+      return index === 0
+        ? [
+            {
+              id: `ran:${row.kind}`,
+              kind: "ran-here",
+              ...of,
+              state: "kept",
+              sessions: 312,
+              bytes: 1_288_490_188,
+              readBytes: null,
+            },
+            {
+              id: `out:${row.kind}`,
+              kind: "outside",
+              ...of,
+              state: "kept",
+              sessions: 1_842,
+              bytes: 4_402_341_478,
+              broughtInAt: "2026-11-26T05:31:00Z",
+            },
+          ]
+        : [
+            {
+              id: `out:${row.kind}`,
+              kind: "outside",
+              ...of,
+              state: "waiting",
+              sessions: null,
+              bytes: null,
+              census: { bytes: row.bytes, files: 41, newestModifiedMs: row.newestModifiedMs },
+            },
+          ];
+    }),
+    {
+      id: "profile:work",
+      kind: "profile",
+      profileSet: "work",
+      label: "Work",
+      deleted: false,
+      agents: FIXTURE_HISTORY_AGENTS.slice(0, 2).map((row) => row.agent),
+      state: "kept",
+      sessions: 88,
+      bytes: 440_401_920,
+    },
+    { id: "sparks", kind: "sparks", state: "kept", sessions: 212, bytes: 671_088_640, sparks: 14 },
+  ],
+  keptBytes: 6_802_322_226,
+  legacy: null,
+});
+const FIXTURE_HISTORY_LABELS: ReadonlyMap<string, string> = new Map(
+  FIXTURE_HISTORY_AGENTS.map((row) => [row.agent, row.label] as const),
+);
+const FIXTURE_HISTORY_BULKS_NOW = Date.parse("2026-11-26T20:00:00Z");
+
 export function SurfacesSection(): ReactElement {
   const [appearancePick, setAppearancePick] = useState<ThemePreference>("auto");
   const [settingsPage, setSettingsPage] = useState<SettingsPage>("appearance");
   // A press on a nav item returns to that page's top (the Agents shelf).
   const [settingsVisit, setSettingsVisit] = useState(0);
   // HD-1 — Settings → History's Clear History… asked, in the specimen
-  const [historyClearAsked, setHistoryClearAsked] = useState(false);
+  const [historyClearAsked, setHistoryClearAsked] = useState<string | null>(null);
   const [settingsSubpage, setSettingsSubpage] = useState<SettingsSubpage | null>(null);
   // AO-D10 — Finish setting up under the account, until Hide is pressed here.
   const [finishHidden, setFinishHidden] = useState(false);
@@ -138,28 +203,25 @@ export function SurfacesSection(): ReactElement {
                 onSubpage={setSettingsSubpage}
               />
             ) : settingsPage === "history" ? (
-              // AO-3 — Settings → History, the shipping views on a fixture census; HD-1 — and On this Mac under
-              // it, on a fixture reading of what History keeps (Clear History… asks, as it does in the product).
-              <div className="space-y-4">
-                <HistorySettingsView
-                  census={FIXTURE_HISTORY_CENSUS}
-                  consented={FIXTURE_HISTORY_CONSENTED}
-                  busy={false}
-                  error={null}
-                  now={Date.parse("2026-10-27T12:00:00Z")}
-                  onTurnOn={() => undefined}
-                  onLookAgain={() => undefined}
-                />
-                <HistoryKeptView
-                  kept={historyKeptOf(FIXTURE_HISTORY_KEPT_STATUS)}
-                  asking={historyClearAsked}
-                  clearing={false}
-                  error={null}
-                  onAsk={() => setHistoryClearAsked(true)}
-                  onConfirm={() => setHistoryClearAsked(false)}
-                  onCancel={() => setHistoryClearAsked(false)}
-                />
-              </div>
+              // HR-V4 — Settings → History, the shipping view over a fixture reading of `index.bulks` (SEAMS S16 item
+              // 1's example) and of what History keeps; each Clear… asks, as it does in the product
+              <HistorySettingsView
+                model={historySettingsOf(
+                  FIXTURE_HISTORY_BULKS,
+                  FIXTURE_HISTORY_LABELS,
+                  FIXTURE_HISTORY_BULKS_NOW,
+                )}
+                kept={historyKeptOf(FIXTURE_HISTORY_KEPT_STATUS)}
+                asking={historyClearAsked}
+                busy={null}
+                refusal={null}
+                onLookAgain={() => undefined}
+                onBringIn={() => undefined}
+                onAsk={(ask) => setHistoryClearAsked(ask.bulk)}
+                onConfirm={() => setHistoryClearAsked(null)}
+                onCancel={() => setHistoryClearAsked(null)}
+                onOpenSparks={() => undefined}
+              />
             ) : settingsPage === "terminal" ? (
               <TerminalSettingsPreview
                 key={settingsVisit}

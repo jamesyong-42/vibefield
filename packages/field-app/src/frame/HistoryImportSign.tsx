@@ -1,6 +1,6 @@
 import { catalogIdForKind } from "@vibefield/contracts";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
-import { UiSwitch } from "@vibefield/design-kit/primitives";
+import { UiButton } from "@vibefield/design-kit/primitives";
 import { useFielddClient } from "@vibefield/fieldd-client/react";
 import { AgentIcon } from "@vibefield/puppeteer-view-sdk/react";
 // the room's types only, which ride no chunk: this module is the frame's
@@ -21,6 +21,7 @@ import {
 } from "react";
 import { formatBytes } from "../format/bytes";
 import { lastUsedWords } from "../setup/history-consent";
+import { HISTORY_WORDS } from "../setup/history-words";
 import { COVER_RESERVE_PX, HEAD_BAND_PX } from "./frame-geometry";
 import { HistorySpace } from "./HistorySpace";
 import { useImportSign } from "./import-sign-door";
@@ -39,6 +40,11 @@ import "./history-import-sign.css";
 // *2026-11-24 (HD-7):* under the agents History reads, the panel lists THE AGENTS NOT IN HISTORY: the ones with past
 // sessions on this Mac that it does not read, each with the census's facts and a switch that brings it in, as its
 // switch in Settings → History does. They are fieldd's census, not the room's sign (`unread-agents.ts`).
+//
+// *2026-11-27 (track HR, HR-V3 and HR-V4; HR-D8, HR-D24):* that group is "From outside VibeField, not brought in", each
+// row with a small quiet pill, Bring in (no switch: bringing in is one act, standing until that kind is cleared), and
+// the agents done stand one row each with what they keep ("‹N› sessions · ran in VibeField" with a check, or "‹N›
+// sessions" for one brought in); the one line "Ready to browse" retires.
 
 /** The pointer rests this long on the circle before the panel opens. */
 export const SIGN_OPEN_INTENT_MS = 120;
@@ -451,48 +457,59 @@ function AgentRows({
       {working.map((agent) => (
         <AgentRow key={agent.runtimeId || agent.kind} agent={agent} />
       ))}
-      {resting
-        ? done.map((agent) => (
-            <div key={agent.runtimeId || agent.kind} className="vf-history-sign-agent">
-              <AgentMarkOf kind={agent.kind} />
-              <span className="vf-history-sign-agent-name">{agent.name}</span>
-              <span className="vf-history-sign-figure">{agent.lastNew ?? agent.figure}</span>
-            </div>
-          ))
-        : done.length > 0 && (
-            <div className="vf-history-sign-done">
-              <span className="vf-history-sign-done-word">Ready to browse</span>
-              {done.map((agent) => (
-                <span key={agent.runtimeId || agent.kind} className="vf-history-sign-done-agent">
-                  <AgentMarkOf kind={agent.kind} />
-                  {agent.name}
-                </span>
-              ))}
-            </div>
-          )}
+      {done.map((agent) => {
+        // HR-V4 (Q33 item 10; the lead, after Q33): one row each, what it keeps under its name, the check for an
+        // agent whose sessions ran here; where History has not said it, the sign's own figure as at rest
+        const kept = unread?.done?.get(agent.kind);
+        return kept === undefined ? (
+          <div key={agent.runtimeId || agent.kind} className="vf-history-sign-agent">
+            <AgentMarkOf kind={agent.kind} />
+            <span className="vf-history-sign-agent-name">{agent.name}</span>
+            <span className="vf-history-sign-figure">
+              {resting ? (agent.lastNew ?? agent.figure) : agent.figure}
+            </span>
+          </div>
+        ) : (
+          <div
+            key={agent.runtimeId || agent.kind}
+            className="vf-history-sign-agent"
+            data-state="kept"
+          >
+            <AgentMarkOf kind={agent.kind} />
+            <span className="vf-history-sign-agent-name">{agent.name}</span>
+            <span className="vf-history-sign-figure" aria-hidden="true">
+              {kept.ranHere && <FieldGlyph name="check" size={14} />}
+            </span>
+            <span className="vf-history-sign-agent-under">
+              <span className="vf-history-sign-line">{kept.line}</span>
+            </span>
+          </div>
+        );
+      })}
       {unread !== undefined && unread.rows.length > 0 && <UnreadRows unread={unread} now={now} />}
     </section>
   );
 }
 
-/** HD-7 — the agents with past sessions on this Mac that History does not read: each with the census's facts and
- * the switch that brings it in. A switch that is on stays on, so a row here is only ever off, or being taken. */
+/** HD-7, HR-V3 (HR-D8, HR-D24) — the agents with sessions on this Mac from outside VibeField that are not brought
+ * in: each with the census's facts and its one act, a small quiet pill, Bring in, which says Bringing in… while it
+ * runs. Bringing in stands until that kind is cleared, so there is nothing here to turn off. */
 function UnreadRows({ unread, now }: { unread: UnreadAgents; now: number }): ReactElement {
   return (
     <div className="vf-history-sign-unread">
-      <span className="vf-history-sign-unread-word">Not in History</span>
+      <span className="vf-history-sign-unread-word">{HISTORY_WORDS.outsideNotIn}</span>
       {unread.rows.map((row) => (
         <div key={row.kind} className="vf-history-sign-agent" data-state="unread">
           <AgentMarkOf kind={row.kind} />
           <span className="vf-history-sign-agent-name">{row.label}</span>
-          <UiSwitch
-            label={`Bring in ${row.label}'s history`}
-            checked={unread.bringing === row.kind}
+          <UiButton
+            className="vf-history-sign-bring-in"
+            running={unread.bringing === row.kind}
             disabled={unread.bringing !== null}
-            onChange={(on) => {
-              if (on) unread.onBringIn(row.kind);
-            }}
-          />
+            onClick={() => unread.onBringIn(row.kind)}
+          >
+            {unread.bringing === row.kind ? HISTORY_WORDS.bringingIn : HISTORY_WORDS.bringInOne}
+          </UiButton>
           <span className="vf-history-sign-agent-under">
             <span className="vf-history-sign-line">
               {formatBytes(row.bytes)} · last used {lastUsedWords(row.newestModifiedMs, now)}

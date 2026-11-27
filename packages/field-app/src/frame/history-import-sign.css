@@ -332,41 +332,23 @@
   font-size: 14px;
 }
 
-.vf-history-sign-done {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
+/* HR-V4 (Q33 item 10): an agent done stands on its own row, what it keeps under its name, `check` 14 at the row's end
+   for one whose sessions ran here. */
+.vf-history-sign-agent[data-state="kept"] .vf-history-sign-figure {
   color: var(--vf-text-secondary);
-  font-size: 12px;
 }
 
-.vf-history-sign-done-word {
-  color: var(--vf-text-tertiary);
-}
-
-.vf-history-sign-done-agent {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.vf-history-sign-done-agent .vf-history-sign-agent-mark {
-  width: 13px;
-  height: 13px;
-  font-size: 12px;
-}
-
-/* The agents not in History (HD-7): under the ones it reads, one quiet line and a row each. A row takes the section's
-   grid; its name is in the secondary ink (it is not read), its facts ride under it clear of the switch's column. */
+/* The agents not in History (HD-7; HR-V3: "From outside VibeField, not brought in"): under the ones it reads, one quiet
+   line and a row each. A row takes the section's grid; its name is in the secondary ink (it is not read), its facts
+   ride under it clear of the act's column. Its act is the kit's small quiet pill (28 tall, corners 14, 12.5), set here
+   as Chat's plate sets its own. */
 .vf-history-sign-unread {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.vf-history-sign-agent + .vf-history-sign-unread,
-.vf-history-sign-done + .vf-history-sign-unread {
+.vf-history-sign-agent + .vf-history-sign-unread {
   padding-top: 8px;
   border-top: 1px solid var(--vf-hairline);
 }
@@ -384,7 +366,12 @@
   color: var(--vf-text-secondary);
 }
 
-.vf-history-sign-agent[data-state="unread"] .vf-ui-switch {
+.vf-history-sign-agent[data-state="unread"] .vf-ui-button.vf-history-sign-bring-in {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
   grid-row: 1 / 3;
   grid-column: 3;
 }

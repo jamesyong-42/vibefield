@@ -630,7 +630,8 @@ export function SettingsPanel({
       />
     );
   } else if (activePage === "history") {
-    pageContent = <HistorySettings />;
+    // HR-V4 — its Sparks row's Sparks settings opens the sparks' own page
+    pageContent = <HistorySettings onOpenSparks={() => selectPage("sparks")} />;
   } else if (activePage === "sparks") {
     // HR-V4 (HR-D17) — the sparks' own page: their conversations, and the one clear that reaches them
     pageContent = <SparksSettings />;

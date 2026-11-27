@@ -1,279 +1,464 @@
-import { UiButton } from "@vibefield/design-kit";
+import { IndexBulksResult } from "@vibefield/contracts";
+import { AgentCatalogResult } from "@vibefield/contracts/agent-catalog";
+import { FieldGlyph } from "@vibefield/design-kit/glyphs";
+import { UiButton } from "@vibefield/design-kit/primitives";
 import { useFielddClient } from "@vibefield/fieldd-client/react";
-import { type ReactElement, useEffect, useState } from "react";
+import { AgentIcon } from "@vibefield/puppeteer-view-sdk/react";
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { HistorySpace } from "../frame/HistorySpace";
 import { requestHistoryRoomRefresh } from "../history/room-refresh";
-import { enrollmentFor } from "../setup/consent-act";
-import { HistoryConsentRows } from "../setup/HistoryConsentView";
-import type { HistoryAgentRow } from "../setup/history-consent";
+import { peekHost } from "../host";
+import { bringInAgent } from "../setup/consent-act";
 import { HISTORY_WORDS } from "../setup/history-words";
-import { answerSetupStep } from "../setup/ledger";
-import { type HistoryCensus, useHistoryCensus } from "../setup/use-history-census";
+import { takeHistorySettingsFocus } from "./history-settings-focus";
+import {
+  anyReading,
+  type ClearAsk,
+  clearRefusalWords,
+  HISTORY_SETTINGS_WORDS,
+  type HistorySettingsModel,
+  historySettingsOf,
+  type KindRow,
+} from "./history-settings-model";
 import { type HistoryKept, useHistoryKept } from "./history-space";
+import { SettingsAsk } from "./SettingsAsk";
 import { SettingsSection } from "./settings-ui";
 
-// Settings → History (track AO, AO-3; AO-D9; DESIGN.md §8 "Settings → History"):
-// the home of whose history is read. The History pane's rows, each with its
-// switch, and Look again for an agent installed since. Turning one on applies
-// at once, as Settings' changes do: one `index.enroll` with the complete set,
-// so the history service restarts once.
+// SETTINGS → HISTORY (track AO, AO-3; AO-D9; HD-1, HD-7; rewritten for track HR, HR-V3 and HR-V4 on 2026-11-27:
+// HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled by James 2026-11-26; DESIGN.md §8 "Settings → History"). The
+// place where each kind of history is listed, measured and cleared on its own, in four sections: **This Mac** (Look
+// again; each agent with its two kinds, Ran in VibeField and From outside VibeField, Bring in once, then only Clear…),
+// **Agent Profiles** (one row each, Clear…), **Sparks** (one row, no clear: Sparks settings opens their page) and **On
+// this Mac** (what History keeps, drawn as the import sign draws it, and Clear all of History…, which never touches the
+// sparks). Each Clear… asks once, in the page, under the row it clears (`SettingsAsk`). The page reads `index.bulks`
+// every 5 s, every 2 s while a kind is read, and the space from `index.status` as before (`history-space.ts`).
 //
-// *2026-11-24 (track HD, HD-1):* under the rows stands **On this Mac**: what
-// History keeps here, drawn as the import sign's panel draws it (the one
-// `HistorySpace`), and **Clear History…**, asked once. Clearing removes
-// everything History read and withdraws every switch, so History is back where
-// it was before its first import and asks before it reads again. It is the one
-// way to remove what was read: rosetta can drop no single agent's sessions
-// (RO-8).
-//
-// *2026-11-24 (HD-2, DECISIONS HD: once on, a switch is gray and there is no
-// turning it off):* A SWITCH THAT IS ON STAYS ON. It is drawn off
-// (§7 "Off": `disabled`, the kit's dimmed switch) and takes no press, and a
-// line under the rows says where the way back is. Stop reading, and its
-// question, are gone: turning one agent off kept everything it had read, which
-// a switch does not say. Clear History… turns them all off.
-//
-// *2026-11-24 (HD-7):* WHILE AN AGENT IS BROUGHT IN its row says so where its
-// last use stood ("Importing · 188 MB read"), from the same `index.status` the
-// page reads its space from, asked every 2 s while one imports.
+// HD-2's switch and today's one Clear History… are gone with this page (HR-D15's interim is not drawn): bringing in
+// stands until that kind is cleared, and clearing removes only its own kind.
 
-const NO_ROWS: readonly HistoryAgentRow[] = [];
-
-export function HistorySettingsView({
-  census,
-  consented,
-  busy,
-  error,
-  now,
-  importing,
-  onTurnOn,
-  onLookAgain,
-}: {
-  census: HistoryCensus;
-  /** the listed kinds History reads now: each one's switch is on, and stays on */
-  consented: ReadonlySet<string>;
-  busy: boolean;
-  error: string | null;
-  now: number;
-  /** HD-7 — by kind, what the row of an agent being read for the first time says ("Importing · 188 MB read") */
-  importing?: ReadonlyMap<string, string> | undefined;
-  /** a switch that was off was pressed */
-  onTurnOn: (kind: string) => void;
-  onLookAgain: () => void;
-}): ReactElement {
-  const rows = census.kind === "found" ? census.rows : NO_ROWS;
-  const anyOn = rows.some((row) => consented.has(row.kind));
-  return (
-    <SettingsSection
-      title="Past sessions"
-      description="Whose past sessions History reads on this Mac. They stay on your devices; VibeField never uploads them."
-      action={
-        <UiButton onClick={onLookAgain} disabled={census.kind === "looking"}>
-          Look again
-        </UiButton>
-      }
-    >
-      {census.kind === "looking" ? (
-        <p className="vf-history-settings-note">{HISTORY_WORDS.looking}</p>
-      ) : census.kind === "unavailable" ? (
-        <p className="vf-history-settings-note">History isn't available right now.</p>
-      ) : rows.length === 0 ? (
-        <p className="vf-history-settings-note">
-          No past sessions on this Mac yet. New ones appear in History as you work.
-        </p>
-      ) : (
-        <>
-          <HistoryConsentRows
-            control="switch"
-            rows={rows}
-            chosen={consented}
-            locked={consented}
-            notes={importing}
-            now={now}
-            disabled={busy}
-            onToggle={(kind, on) => {
-              if (on) onTurnOn(kind);
-            }}
-          />
-          {anyOn && (
-            <p className="vf-history-settings-note vf-history-settings-locked">
-              An agent History reads stays on. Clear History, below, removes what was read and turns
-              them all off.
-            </p>
-          )}
-        </>
-      )}
-      {error !== null && (
-        <p className="vf-history-settings-error" role="alert">
-          {error}
-        </p>
-      )}
-    </SettingsSection>
-  );
+/** A clear refused or a bring-in refused, under the section it was asked in. */
+export interface HistorySettingsRefusal {
+  readonly section: "this-mac" | "profiles" | "on-this-mac";
+  readonly text: string;
 }
 
-/** On this Mac: what History keeps, and Clear History… asked once. */
-export function HistoryKeptView({
-  kept,
+function KindRowView({
+  row,
   asking,
-  clearing,
-  error,
+  busy,
+  onBringIn,
   onAsk,
   onConfirm,
   onCancel,
 }: {
-  kept: HistoryKept;
-  /** Clear History… was pressed: the question stands */
-  asking: boolean;
-  /** the clear runs */
-  clearing: boolean;
-  error: string | null;
-  onAsk: () => void;
-  onConfirm: () => void;
+  row: KindRow;
+  asking: string | null;
+  busy: string | null;
+  onBringIn: (agentKind: string) => void;
+  onAsk: (ask: ClearAsk) => void;
+  onConfirm: (ask: ClearAsk) => void;
   onCancel: () => void;
 }): ReactElement {
-  // nothing to clear: an index that waits for consent and keeps nothing
-  const empty = kept.kind === "read" && kept.waiting && (kept.keptBytes ?? 0) === 0;
-  const holds = kept.kind === "read" && kept.space !== null && (kept.keptBytes ?? 0) > 0;
+  const act = row.act;
+  const bringing =
+    act?.kind === "bring-in" && (act.running || busy === `bring-in:${act.agentKind}`);
   return (
-    <SettingsSection
-      title="On this Mac"
-      description="What History keeps on this Mac from the sessions it read. Your agents' own files are not part of it."
-      action={
-        <UiButton onClick={onAsk} disabled={kept.kind !== "read" || empty || asking || clearing}>
-          Clear History…
-        </UiButton>
-      }
-    >
-      {kept.kind === "looking" ? (
-        <p className="vf-history-settings-note">Measuring…</p>
-      ) : kept.kind === "unavailable" ? (
-        <p className="vf-history-settings-note">History isn't available right now.</p>
-      ) : holds && kept.space !== null ? (
-        <div className="vf-history-settings-space">
-          <HistorySpace space={kept.space} />
-        </div>
-      ) : kept.space === null ? (
-        <p className="vf-history-settings-note">History hasn't measured its space yet.</p>
-      ) : (
-        <p className="vf-history-settings-note">History keeps nothing on this Mac.</p>
+    <>
+      <div
+        className="vf-history-settings-kind"
+        data-kind={row.kind}
+        data-quiet={row.quiet ? "" : undefined}
+      >
+        <span className="vf-history-settings-kind-name">{row.name}</span>
+        <span className="vf-history-settings-kind-facts">{row.facts}</span>
+        {act?.kind === "bring-in" ? (
+          <UiButton
+            className="vf-history-settings-act"
+            variant="primary"
+            running={bringing}
+            onClick={() => onBringIn(act.agentKind)}
+          >
+            {bringing ? HISTORY_WORDS.bringingIn : HISTORY_WORDS.bringInOne}
+          </UiButton>
+        ) : act?.kind === "clear" ? (
+          <UiButton
+            className="vf-history-settings-act"
+            disabled={asking !== null || busy !== null}
+            onClick={() => onAsk(act.ask)}
+          >
+            {HISTORY_SETTINGS_WORDS.clear}
+          </UiButton>
+        ) : null}
+      </div>
+      {act?.kind === "clear" && asking === act.ask.bulk && (
+        <SettingsAsk
+          label={act.ask.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
+          lines={act.ask.lines}
+          confirm={HISTORY_SETTINGS_WORDS.confirm}
+          running={busy === act.ask.bulk}
+          inset
+          onConfirm={() => onConfirm(act.ask)}
+          onCancel={onCancel}
+        />
       )}
-      {(asking || clearing) && (
-        <div className="vf-history-settings-stop" role="alertdialog" aria-label="Clear History">
-          <p>
-            Clear everything History read on this Mac?{" "}
-            {kept.kind === "read" && kept.space !== null && (kept.keptBytes ?? 0) > 0
-              ? `Its copy of your past sessions (${kept.space.kept}) is removed`
-              : "Its copy of your past sessions is removed"}
-            , and History asks before it reads again. Your agents' own files stay where they are.
-            {kept.kind === "read" && kept.profiles > 0
-              ? " Sessions from your agent profiles are read again right away."
-              : ""}
-          </p>
-          <div className="vf-history-settings-stop-acts">
-            <UiButton variant="danger" onClick={onConfirm} running={clearing}>
-              {clearing ? "Clearing…" : "Clear History"}
-            </UiButton>
-            <UiButton onClick={onCancel} disabled={clearing}>
-              Cancel
-            </UiButton>
-          </div>
-        </div>
-      )}
-      {error !== null && (
-        <p className="vf-history-settings-error" role="alert">
-          {error}
-        </p>
-      )}
-    </SettingsSection>
+    </>
   );
 }
 
-export function HistorySettings(): ReactElement {
-  const client = useFielddClient();
-  const { census, lookAgain } = useHistoryCensus(client);
-  const { kept, askNow } = useHistoryKept(client);
-  const [askingClear, setAskingClear] = useState(false);
-  const [clearing, setClearing] = useState(false);
-  const [clearError, setClearError] = useState<string | null>(null);
-  const [consented, setConsented] = useState<ReadonlySet<string>>(new Set());
+/** The whole page, controller-free, so the catalog mounts the shipping face over a fixture reading. */
+export function HistorySettingsView({
+  model,
+  kept,
+  looking = false,
+  asking,
+  busy,
+  refusal,
+  onLookAgain,
+  onBringIn,
+  onAsk,
+  onConfirm,
+  onCancel,
+  onOpenSparks,
+}: {
+  model: HistorySettingsModel;
+  /** the space History keeps, from `index.status` */
+  kept: HistoryKept;
+  /** the first read of the kinds is under way */
+  looking?: boolean;
+  /** the bulk whose question stands ("all": Clear all of History…), or none */
+  asking: string | null;
+  /** the act that runs: a bulk's clear ("all" for all), or `bring-in:‹kind›` */
+  busy: string | null;
+  refusal: HistorySettingsRefusal | null;
+  onLookAgain: () => void;
+  onBringIn: (agentKind: string) => void;
+  onAsk: (ask: ClearAsk) => void;
+  onConfirm: (ask: ClearAsk) => void;
+  onCancel: () => void;
+  /** Sparks settings: Settings → Sparks; absent, the pill is not drawn */
+  onOpenSparks?: (() => void) | undefined;
+}): ReactElement {
+  const said = (section: HistorySettingsRefusal["section"]) =>
+    refusal !== null && refusal.section === section ? (
+      <p className="vf-history-settings-error" role="alert">
+        {refusal.text}
+      </p>
+    ) : null;
+  const kinds = { asking, busy, onBringIn, onAsk, onConfirm, onCancel };
+  const clearAll = model.clearAll;
+  return (
+    <div className="space-y-4">
+      <SettingsSection
+        title={HISTORY_SETTINGS_WORDS.thisMac}
+        description={HISTORY_SETTINGS_WORDS.thisMacLine}
+        action={
+          <UiButton onClick={onLookAgain} disabled={looking}>
+            {HISTORY_WORDS.lookAgain}
+          </UiButton>
+        }
+      >
+        {looking ? (
+          <p className="vf-history-settings-note">{HISTORY_WORDS.looking}</p>
+        ) : model.thisMac.kind === "unavailable" ? (
+          <p className="vf-history-settings-note">{HISTORY_SETTINGS_WORDS.unavailable}</p>
+        ) : model.thisMac.kind === "none" ? (
+          <p className="vf-history-settings-note">{HISTORY_SETTINGS_WORDS.none}</p>
+        ) : (
+          <ul className="vf-history-settings-agents">
+            {model.thisMac.blocks.map((block) => (
+              <li key={block.agent} className="vf-history-settings-agent" data-agent={block.agent}>
+                <div className="vf-history-settings-agent-head">
+                  <span className="vf-history-settings-mark" aria-hidden="true">
+                    <AgentIcon providerId={block.agent} />
+                  </span>
+                  <span className="vf-history-settings-agent-label">{block.label}</span>
+                  {block.root !== null && (
+                    <span className="vf-history-settings-agent-root vf-ui-mono">{block.root}</span>
+                  )}
+                </div>
+                {block.kinds.map((row) => (
+                  <KindRowView key={row.bulk} row={row} {...kinds} />
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+        {said("this-mac")}
+      </SettingsSection>
+
+      {model.profiles.length > 0 && (
+        <SettingsSection
+          title={HISTORY_SETTINGS_WORDS.profiles}
+          description={HISTORY_SETTINGS_WORDS.profilesLine}
+        >
+          <ul className="vf-history-settings-rows">
+            {model.profiles.map((row) => (
+              <li key={row.bulk} className="vf-history-settings-row" data-bulk={row.bulk}>
+                <span className="vf-history-settings-mark" aria-hidden="true">
+                  <FieldGlyph name="folder" size={18} />
+                </span>
+                <span className="vf-history-settings-row-words">
+                  <span className="vf-history-settings-row-name">{row.label}</span>
+                  <span className="vf-history-settings-row-line">{row.line}</span>
+                </span>
+                {row.ask !== null && (
+                  <UiButton
+                    className="vf-history-settings-act"
+                    disabled={asking !== null || busy !== null}
+                    onClick={() => row.ask !== null && onAsk(row.ask)}
+                  >
+                    {HISTORY_SETTINGS_WORDS.clear}
+                  </UiButton>
+                )}
+              </li>
+            ))}
+          </ul>
+          {model.profiles.map((row) =>
+            row.ask !== null && asking === row.ask.bulk ? (
+              <SettingsAsk
+                key={row.bulk}
+                label={row.ask.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
+                lines={row.ask.lines}
+                confirm={HISTORY_SETTINGS_WORDS.confirm}
+                running={busy === row.ask.bulk}
+                onConfirm={() => row.ask !== null && onConfirm(row.ask)}
+                onCancel={onCancel}
+              />
+            ) : null,
+          )}
+          {said("profiles")}
+        </SettingsSection>
+      )}
+
+      {model.sparks !== null && (
+        <SettingsSection
+          title={HISTORY_SETTINGS_WORDS.sparks}
+          description={HISTORY_SETTINGS_WORDS.sparksLine}
+        >
+          <div className="vf-history-settings-row" data-bulk="sparks">
+            <span className="vf-history-settings-mark" aria-hidden="true">
+              <FieldGlyph name="sparkle" size={16} />
+            </span>
+            <span className="vf-history-settings-row-words">
+              <span className="vf-history-settings-row-name">{model.sparks.title}</span>
+              <span className="vf-history-settings-row-line">{model.sparks.line}</span>
+            </span>
+            {model.sparks.open && onOpenSparks !== undefined && (
+              <UiButton className="vf-history-settings-act" onClick={onOpenSparks}>
+                {HISTORY_SETTINGS_WORDS.sparksSettings}
+                <FieldGlyph name="chevron" size={12} />
+              </UiButton>
+            )}
+          </div>
+        </SettingsSection>
+      )}
+
+      <SettingsSection
+        title={HISTORY_SETTINGS_WORDS.onThisMac}
+        description={HISTORY_SETTINGS_WORDS.onThisMacLine}
+        action={
+          <UiButton
+            onClick={() => clearAll !== null && onAsk(clearAll)}
+            disabled={clearAll === null || asking !== null || busy !== null}
+          >
+            {HISTORY_SETTINGS_WORDS.clearAll}
+          </UiButton>
+        }
+      >
+        {kept.kind === "looking" ? (
+          <p className="vf-history-settings-note">{HISTORY_SETTINGS_WORDS.measuring}</p>
+        ) : kept.kind === "unavailable" ? (
+          <p className="vf-history-settings-note">{HISTORY_SETTINGS_WORDS.unavailable}</p>
+        ) : kept.space !== null && (kept.keptBytes ?? 0) > 0 ? (
+          <div className="vf-history-settings-space">
+            <HistorySpace space={kept.space} />
+          </div>
+        ) : kept.space === null ? (
+          <p className="vf-history-settings-note">History hasn't measured its space yet.</p>
+        ) : (
+          <p className="vf-history-settings-note">History keeps nothing on this Mac.</p>
+        )}
+        {clearAll !== null && asking === clearAll.bulk && (
+          <SettingsAsk
+            label={clearAll.lines[0] ?? HISTORY_SETTINGS_WORDS.clearAllConfirm}
+            lines={clearAll.lines}
+            confirm={HISTORY_SETTINGS_WORDS.clearAllConfirm}
+            running={busy === clearAll.bulk}
+            onConfirm={() => onConfirm(clearAll)}
+            onCancel={onCancel}
+          />
+        )}
+        {said("on-this-mac")}
+      </SettingsSection>
+    </div>
+  );
+}
+
+/** The page asks `index.bulks` this often while it is open, and sooner while a kind is read (HD-7). */
+const ASK_EVERY_MS = 5_000;
+const ASK_READING_MS = 2_000;
+
+/** What `index.bulks` and the catalog say, read while the page is open. */
+function useHistoryBulks(client: ReturnType<typeof useFielddClient>): {
+  bulks: IndexBulksResult | null;
+  labels: ReadonlyMap<string, string>;
+  looking: boolean;
+  askNow: () => void;
+} {
+  const [bulks, setBulks] = useState<IndexBulksResult | null>(null);
+  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
+  const [looking, setLooking] = useState(true);
+  const ask = useRef<() => void>(() => undefined);
   useEffect(() => {
-    if (census.kind === "found") setConsented(new Set(census.consented));
-  }, [census]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const once = async (): Promise<void> => {
+      clearTimeout(timer);
+      let next: IndexBulksResult | null = null;
+      try {
+        const [answer, catalog] = await Promise.all([
+          client.request("index.bulks", {}),
+          client.request("agent.catalog", {}).then(
+            (found) => AgentCatalogResult.parse(found),
+            () => null,
+          ),
+        ]);
+        next = IndexBulksResult.parse(answer);
+        if (!stopped && catalog !== null)
+          setLabels(new Map(catalog.catalog.map((row) => [row.id, row.label] as const)));
+      } catch {
+        next = null;
+      }
+      if (stopped) return;
+      setBulks(next);
+      setLooking(false);
+      timer = setTimeout(() => void once(), anyReading(next) ? ASK_READING_MS : ASK_EVERY_MS);
+    };
+    ask.current = () => void once();
+    void once();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      ask.current = () => undefined;
+    };
+  }, [client]);
+  const askNow = useCallback(() => ask.current(), []);
+  return { bulks, labels, looking, askNow };
+}
 
-  const apply = (next: ReadonlySet<string>): void => {
-    if (census.kind !== "found") return;
-    setBusy(true);
-    setError(null);
-    const listed = census.rows.map((row) => row.kind);
-    client
-      .request("index.enroll", {
-        kinds: enrollmentFor({ consented: census.consented, listed, chosen: next }),
-      })
-      .then(
-        () => {
-          setConsented(next);
-          setBusy(false);
-          // the history service restarted with the set: the room and this page's space read it now
-          requestHistoryRoomRefresh();
-          askNow();
-          // a choice made here answers the Setup Assistant's question too
-          answerSetupStep(client, "history", "answered").catch(() => undefined);
-        },
-        (cause: unknown) => {
-          setBusy(false);
-          setError(cause instanceof Error ? cause.message : String(cause));
-        },
-      );
+/** The agent (its catalog id) whose outside kind a Bring in names, so its moment is retired with it. */
+function agentOfKind(model: HistorySettingsModel, agentKind: string): string | null {
+  if (model.thisMac.kind !== "agents") return null;
+  return (
+    model.thisMac.blocks.find((block) =>
+      block.kinds.some((row) => row.act?.kind === "bring-in" && row.act.agentKind === agentKind),
+    )?.agent ?? null
+  );
+}
+
+export function HistorySettings({
+  onOpenSparks,
+}: {
+  /** Sparks settings: the Settings panel's own page change */
+  onOpenSparks?: (() => void) | undefined;
+}): ReactElement {
+  const client = useFielddClient();
+  const { bulks, labels, looking, askNow: askBulks } = useHistoryBulks(client);
+  const { kept, askNow: askKept } = useHistoryKept(client);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<HistorySettingsRefusal | null>(null);
+  const model = historySettingsOf(bulks, labels, Date.now());
+
+  // The agent a surface asked about (Godview's unseen conversation, its Bring in…): its block in view once drawn
+  const [focus] = useState(() => takeHistorySettingsFocus()?.agent ?? null);
+  const page = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
+  useLayoutEffect(() => {
+    if (focus === null || focused.current || looking) return;
+    focused.current = true;
+    const block = page.current?.querySelector(`[data-agent="${CSS.escape(focus)}"]`);
+    block?.scrollIntoView?.({ block: "center" });
+  });
+
+  const after = (): void => {
+    askBulks();
+    askKept();
+    requestHistoryRoomRefresh();
   };
+  const sectionOf = (bulk: string): HistorySettingsRefusal["section"] =>
+    bulk === "all" ? "on-this-mac" : bulk.startsWith("profile:") ? "profiles" : "this-mac";
 
-  const clear = (): void => {
-    setClearing(true);
-    setClearError(null);
-    client.request("index.clear", {}).then(
+  const bringIn = (agentKind: string): void => {
+    const key = `bring-in:${agentKind}`;
+    setBusy(key);
+    setRefusal(null);
+    // one agent brought in (S16 item 4: what is brought in only grows); its moment retired with it
+    bringInAgent(client, { kind: agentKind, agent: agentOfKind(model, agentKind) }).then(
       () => {
-        setClearing(false);
-        setAskingClear(false);
-        // every switch is off now, and the room is back before its first import
-        setConsented(new Set());
-        lookAgain();
-        askNow();
-        requestHistoryRoomRefresh();
+        setBusy((now) => (now === key ? null : now));
+        after();
       },
       (cause: unknown) => {
-        setClearing(false);
-        setClearError(cause instanceof Error ? cause.message : String(cause));
-        askNow();
-        requestHistoryRoomRefresh();
+        setBusy((now) => (now === key ? null : now));
+        peekHost()
+          ?.logger.child({ component: "history_settings" })
+          .warn("renderer.history.bring_in_failed", "Bring in was refused", {
+            cause: (cause instanceof Error ? cause.message : String(cause)).slice(0, 512),
+          });
+        setRefusal({ section: "this-mac", text: HISTORY_WORDS.couldnt });
+        after();
+      },
+    );
+  };
+
+  const confirm = (ask: ClearAsk): void => {
+    setBusy(ask.bulk);
+    setRefusal(null);
+    const request =
+      ask.bulk === "all"
+        ? client.request("index.clear", {})
+        : client.request("index.bulks.clear", { bulk: ask.bulk });
+    request.then(
+      () => {
+        setBusy(null);
+        setAsking(null);
+        after();
+      },
+      (cause: unknown) => {
+        setBusy(null);
+        setAsking(null);
+        setRefusal({ section: sectionOf(ask.bulk), text: clearRefusalWords(cause) });
+        after();
       },
     );
   };
 
   return (
-    <div className="space-y-4">
+    <div ref={page}>
       <HistorySettingsView
-        census={census}
-        consented={consented}
-        busy={busy || clearing}
-        error={error}
-        now={Date.now()}
-        importing={kept.kind === "read" ? kept.importing : undefined}
-        onTurnOn={(kind) => apply(new Set([...consented, kind]))}
-        onLookAgain={lookAgain}
-      />
-      <HistoryKeptView
+        model={model}
         kept={kept}
-        asking={askingClear}
-        clearing={clearing}
-        error={clearError}
-        onAsk={() => {
-          setClearError(null);
-          setAskingClear(true);
+        looking={looking}
+        asking={asking}
+        busy={busy}
+        refusal={refusal}
+        onLookAgain={askBulks}
+        onBringIn={bringIn}
+        onAsk={(ask) => {
+          setRefusal(null);
+          setAsking(ask.bulk);
         }}
-        onConfirm={clear}
-        onCancel={() => setAskingClear(false)}
+        onConfirm={confirm}
+        onCancel={() => setAsking(null)}
+        onOpenSparks={onOpenSparks}
       />
     </div>
   );
