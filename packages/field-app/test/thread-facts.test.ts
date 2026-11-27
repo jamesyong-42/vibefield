@@ -178,6 +178,23 @@ describe("the thread's facts (S20.2)", () => {
     ]);
   });
 
+  it("holds this window's first send to a spark whose record names no run yet (a new spark's first words)", () => {
+    const reading = transcriptReadingOf([], new Map());
+    const facts = saysOf(
+      threadFactsOf({
+        entry: entry(),
+        reading,
+        spine: threadSpineOf(reading, false),
+        pending: [
+          { requestId: "say-first00001", text: "hello", chips: [], at: AT, state: "queued" },
+        ],
+      }),
+    );
+    expect(facts.map((fact) => [fact.key, fact.pending, fact.text])).toEqual([
+      ["pending:say-first00001", true, "hello"],
+    ]);
+  });
+
   it("says a crew's latest words where its first line stood", () => {
     const facts = factsOf([
       line("act-crew", { seq: 2, at: "2026-11-27T10:00:10.000Z", text: "Started 1 agent" }),

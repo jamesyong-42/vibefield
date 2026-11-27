@@ -163,7 +163,12 @@ export function threadFactsOf({
   );
   const said = saidRequests(reading);
   const out: ThreadFact[] = [];
-  conversations.forEach((conversation, place) => {
+  // a spark whose record holds no run yet (a new spark's first send): this window's sends stand alone
+  const shownConversations =
+    conversations.length > 0
+      ? conversations
+      : [{ index: 0, runs: [], sessions: [], startedAt: "", unbound: [] }];
+  shownConversations.forEach((conversation, place) => {
     const says: Omit<SayFact, "receipt">[] = [];
     const facts: (ThreadFact | Omit<SayFact, "receipt">)[] = [];
     const crews = new Map<string, number>();
@@ -230,7 +235,7 @@ export function threadFactsOf({
       }
     }
     // this window's sends the record does not show yet stand in the latest conversation
-    if (place === conversations.length - 1) {
+    if (place === shownConversations.length - 1) {
       for (const send of pending) {
         if (said.has(send.requestId)) continue;
         const at = lineTime(send.at);
