@@ -3047,6 +3047,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       grows: Claude Code, Codex, Grok, Hermes, Kimi Code and OpenCode. GitHub Copilot, Pi and Antigravity give it
       whole, so theirs stays Thinking… until it lands. The phone draws the same reply as it arrives (§8 "The phone's
       Chat").
+      *Amended 2026-11-27 (track HR; HR-D11 (a); the lead, after the post-join review):* the growing reply is drawn
+      with the shared view's own prose, the one it draws a landed reply with (above, "Its rows", the Mac's
+      markdown), so a heading or fenced code wears the landed reply's look as it grows and nothing changes look when
+      the reply lands. The promise above stands.
   - **The honest lines** (TH0-Q7 (a), James's; each a defect state, never a choice), in the quiet lines' look with
     no glyph:
     - *Retires with HR-V6 (marked 2026-11-26; HR-D6):* the two items under this line. The code says them until the
