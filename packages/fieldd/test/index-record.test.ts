@@ -18,7 +18,7 @@ import {
   type SessionTombFacts,
 } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BulkRecordPort } from "../src/history-ports";
 import { BulkUnknown, IndexRecord, type IndexRecordEnv, RecordHeld } from "../src/index-record";
 import { SetsRefusal, storeName } from "../src/index-sets";
@@ -30,8 +30,31 @@ import { SCRIPTED_CATALOG } from "./agent-catalog-fixture";
 // folder and removes it; no daemon starts here. The catalog is a table the test brings, read through its own readers,
 // and no row compares an agent id to a literal.
 
+// The disk's faults (vfs-3a mend, 2026-11-27): `write(2)` may take part of what it is given and say so only in its
+// count (`half`), and a nearly full disk then refuses the rest (`full`). Off, every call is the real one.
+const disk = vi.hoisted(() => ({ fault: "none" as "none" | "half" | "full", calls: 0 }));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const real = actual.writeSync as (...args: unknown[]) => number;
+  const writeSync = (fd: number, data: unknown, ...rest: unknown[]): number => {
+    if (disk.fault === "none") return real(fd, data, ...rest);
+    disk.calls += 1;
+    if (disk.fault === "full" && disk.calls > 1)
+      throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
+    const bytes =
+      typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data as Uint8Array);
+    const offset = typeof data === "string" ? 0 : typeof rest[0] === "number" ? rest[0] : 0;
+    const length =
+      typeof data === "string" || typeof rest[1] !== "number" ? bytes.length - offset : rest[1];
+    return actual.writeSync(fd, bytes, offset, Math.max(1, Math.floor(length / 2)));
+  };
+  return { ...actual, writeSync };
+});
+
 const roots: string[] = [];
 afterEach(() => {
+  disk.fault = "none";
+  disk.calls = 0;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -396,6 +419,38 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
       // a set-aside record owes nothing: it is not a move from format 1
       expect(record.publish().moved).toBeNull();
     }
+  });
+
+  it("F: a write the disk takes in parts is finished; one it refuses part way throws, and the record on disk stays as it was, byte for byte", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    record.publish();
+    const before = w.text();
+    // write(2) takes half of what it is given, each time: every byte still lands
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a2")];
+    disk.fault = "half";
+    const whole = record.publish();
+    disk.fault = "none";
+    expect(disk.calls).toBeGreaterThan(1);
+    expect(w.text()).toBe(`${JSON.stringify(whole.record, null, 2)}\n`);
+    const good = w.text();
+    expect(good).not.toBe(before);
+    // a nearly full disk takes half and then refuses the rest: the publish throws, nothing replaced the record, and
+    // no temp file is left beside it
+    w.live = [mark(CLAUDE, "a1"), mark(CLAUDE, "a2"), mark(CLAUDE, "a3")];
+    disk.calls = 0;
+    disk.fault = "full";
+    expect(() => record.publish()).toThrow(/ENOSPC/);
+    disk.fault = "none";
+    expect(w.text()).toBe(good);
+    expect(readdirSync(dirname(w.path))).toEqual(["enrollment.json"]);
+    // the next boot reads the record whole, and the next publish writes what the failed one could not
+    const booted = w.make();
+    expect(booted.roots()).toEqual([]);
+    expect(namesOf(booted.record())).toEqual(["here-claude-code"]);
+    expect(storeOf(record.publish().record, "here-claude-code")).toBeDefined();
+    expect(w.text()).not.toBe(good);
   });
 
   it("F: publish never writes what the validator refuses — the file and the model's names stay as they were", () => {

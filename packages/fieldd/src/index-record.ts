@@ -6,6 +6,7 @@ import {
   openSync,
   readFileSync,
   renameSync,
+  unlinkSync,
   writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -506,8 +507,8 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
 
   /** render → validate → a durable write (temp, fsync, rename, the folder synced), 0600 in a 0700 folder. Writes
    * nothing when the bytes are the file's already, and nothing at all when the render is refused (it throws
-   * `SetsRefusal`) or the record is held (`RecordHeld`). After every render the model takes the record's `generations`
-   * and `delete` as its own. */
+   * `SetsRefusal`) or the record is held (`RecordHeld`). A write the disk does not take whole throws, and the file
+   * stays as it was. After every render the model takes the record's `generations` and `delete` as its own. */
   publish(): PublishResult {
     if (this.#held !== null) throw new RecordHeld(this.#held.format);
     const record = renderStores(this.#input(this.#model, []));
@@ -760,18 +761,31 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return { from: "set-aside" };
   }
 
-  #write(bytes: string): void {
+  /** temp, every byte, fsync, rename, the folder synced. A write the disk did not take whole (a short write on a
+   * nearly full disk), a failed fsync or a failed rename throws, and the temp file goes: the record on disk stays as
+   * it was, never replaced by part of a record (HR-V2, vfs-3a mend, 2026-11-27). */
+  #write(text: string): void {
     const path = this.#opts.path;
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     const tmp = `${path}.${process.pid}.tmp`;
-    const fd = openSync(tmp, "w", 0o600);
+    const bytes = Buffer.from(text, "utf8");
     try {
-      writeSync(fd, bytes);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      const fd = openSync(tmp, "w", 0o600);
+      try {
+        writeAll(fd, bytes);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      durableRenameSync(tmp, path);
+    } catch (error) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // never made, or gone already
+      }
+      throw error;
     }
-    durableRenameSync(tmp, path);
     try {
       const dir = openSync(dirname(path), "r");
       try {
@@ -782,6 +796,15 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     } catch {
       // a folder that cannot be synced (not every platform allows it) leaves the rename as durable as the OS makes it
     }
+  }
+}
+
+/** Every byte, or a throw: `write(2)` may take part of what it is given and say so only in its count. */
+function writeAll(fd: number, bytes: Buffer): void {
+  for (let offset = 0; offset < bytes.length; ) {
+    const took = writeSync(fd, bytes, offset, bytes.length - offset);
+    if (took <= 0) throw new Error("the disk took none of the enrollment record's remaining bytes");
+    offset += took;
   }
 }
 
