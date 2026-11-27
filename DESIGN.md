@@ -5218,7 +5218,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         while it reads (below, while an agent is brought in), then its figures and **Clear…**.
       - A kind whose figures History has not measured yet says "Measuring…" in place of them
         (*Waiting on a ruling (Q7)*).
+      - A kind History cannot read just now (its state unavailable, or one this build does not know) keeps its row
+        under the agent's name; its facts say
+        "Not available right now."
+        and no act stands on that row (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at
+        its lean*).
       - When History cannot say its kinds, the section says "History isn't available right now." in their place.
+      - With no agent on this Mac at all, none that ran here and none with sessions to bring in, the section says
+        the sentence today's page says, in place of the blocks, with **Look again** beside its title as ever:
+        "No past sessions on this Mac yet. New ones appear in History as you work."
+        (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
     - **Agent Profiles** (HR-D2, HR-D25), its line "A profile's sessions are kept while the profile exists." One row
       per profile: the `folder` glyph at 18, its name, its agents and figures under it
       ("Claude Code and Codex · 88 sessions · 420 MB"), and **Clear…**. Its question, at the section's edge:
@@ -5226,7 +5235,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       "History's copy of 88 sessions (420 MB) is removed. A session comes back the next time it runs."
       "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations."
       with **Clear** and **Cancel**. A deleted profile whose history was kept (below) stays listed, its name
-      "Work · deleted", with **Clear…** as any (*Waiting on a ruling (Q7)*).
+      "Work · deleted", with **Clear…** as any (*Waiting on a ruling (Q7)*). With no profile to list, the section
+      is not drawn (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
     - **A profile's delete asks about its history** (track HR; HR-D4, HR-D26 ruled by James 2026-11-26): on the
       profile's own page (Settings → Agent Profiles), **Delete this agent profile** over
       "Deletes Work’s folder and the 2 sign-ins in it."
@@ -5245,6 +5255,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       the tick's box (§8 "The Setup Assistant's agent chapter", the tick), 18 in a column of 18, 10 from its label
       (12.5/18), its detail at 11.5 in the tertiary ink, the row padded 8 10 with corners 10 on the foreground at
       3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
+      When History holds none of the profile's sessions, the box that asks about them is not drawn, and the question
+      is today's (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
       With its box ticked the delete has one refusal: while History is still sorting what it kept before into its
       kinds, it deletes nothing and says, where the profile's page says its refusals,
       "History is still reading this. You can delete ‹profile› when it's done."
@@ -5253,10 +5265,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       passage):* a clear refused (below) said its three sentences answered this delete too; they are the clear's
       alone.
     - **Sparks** (HR-D17, HR-D19), its line "Their conversations are kept apart. Nothing on this page clears them."
-      One row and no act of clearing: a spark's face at 24 (§2.10), "14 sparks' conversations" over
+      One row and no act of clearing: no face, the `sparkle` glyph at 16, as on the row for the sparks you deleted
+      (§8 "Settings → Sparks"), then "14 sparks' conversations" over
       "212 conversations · 640 MB", and **Sparks settings** with `chevron` 12 after the word (the small quiet pill),
       which opens Settings → Sparks. History's room still lists the sparks' conversations and its search finds them
-      (HR-D19); only their clearing lives on that page.
+      (HR-D19); only their clearing lives on that page. *Amended 2026-11-26 (track HR; Q33, ruled at its lean):*
+      this said a spark's face at 24, which the page drew as a stand-in.
     - *Retires with HR-V4 (marked 2026-11-26; HR-D8, HR-D15):* the entry under this line is today's switch. The code
       says its line until each row has its own act; delete the entry with it.
       **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
@@ -5324,6 +5338,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
 - **Settings → Sparks** (track HR; HR-D17, HR-D18 and HR-D27 ruled by James 2026-11-26 on the page One Road for
   History; new): the sparks' own page, one page in the Workspace group after History, its rail glyph `sparkle`
   (§13). Its line: "Your sparks, and the conversations VibeField keeps for them."
+  No tag stands beside it in the rail: the page drew a "New" one, and the kit has none (*amended 2026-11-26, track
+  HR: a state the page did not draw; Q33, ruled at its lean*).
   Sparks have a history of their own, kept apart from the rest of History and cleared only here, and only whole
   (HR-D17); Settings had no page for sparks or Chat before it. The page says three things: what is kept, for which
   sparks, and the one act. It also says the fact that would otherwise surprise: a spark you deleted leaves its
@@ -5343,7 +5359,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - a note at 12/18 in the secondary ink, 10 under the rows: "They also show in History, under each spark's folder."
     A spark's size stands only where History can say it without reading every file again; where it cannot, the row
     says its count and its last activity alone (*Waiting on a ruling (Q12)*). The last activity is "now", "today",
-    "yesterday" or the day, "Nov 20", as Settings says a last use (*Waiting on a ruling (Q7)*). While the figures are
+    "yesterday" or the day, "Nov 20", as Settings says a last use (*Waiting on a ruling (Q7)*). It is "now" while
+    the spark is at work, or within a minute of its last line; after that, "today" (*amended 2026-11-26, track HR:
+    a cut the page did not draw; Q33, ruled at its lean*). While the figures are
     still being read, the total says "Measuring…" (*Waiting on a ruling (Q7)*).
   - **Clear spark history…** asks once, in the page, at the section's edge, in Settings → History's question box:
     "Clear every spark's conversations?"
@@ -5358,9 +5376,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     are, as every clear leaves them. *Amended 2026-11-26 (track HR; the review of this passage):* this said
     VibeField's own lines in each spark's record, one sentence before the record the clear keeps. A clear refused
     says why under the section in the attention ink, in Settings → History's words (§8 "Settings → History", a
-    clear refused; *Waiting on a ruling (Q7)*).
+    clear refused; *Waiting on a ruling (Q7)*). Refused because a spark would not stop, it says its own words, and
+    nothing was removed:
+    "Couldn't stop ‹N› sparks. Nothing was removed."
+    and for one,
+    "Couldn't stop 1 spark. Nothing was removed."
+    (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
-    **Clear spark history…** is off.
+    **Clear spark history…** is off. Before any spark, the page says the same line, its act off. When the page
+    cannot be read, the section says, in place of the total and the rows,
+    "Couldn't read spark history."
+    (*amended 2026-11-26, track HR: two states the page did not draw; Q33, ruled at its lean*).
   - **No act of History's touches it**: not a kind's clear, not a profile's delete, not Clear all of History…
     (HR-D17). History's room still lists the sparks' conversations under each spark's folder and its search finds
     them (HR-D19); only their clearing lives here.
@@ -9095,6 +9121,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       rate and the time it has taken. The bar is colourless: 8 tall, corners 4, on the foreground at 6%, the parts the
       foreground at **70, 45, 28 and 16%** (the record darkest), the archive's share in memory a 2px hatch at 135° of
       its own 45%.
+      *Amended 2026-11-26 (track HR; a state the page One Road for History draws and its words table does not name;
+      Q33, ruled at its lean):* in **Agents** the ones done stand one row each, in the section's own grid: the mark,
+      the name, and under the name
+      "‹N› sessions · ran in VibeField"
+      with `check` 14 at the row's end, for an agent whose sessions ran here, or
+      "‹N› sessions"
+      for an agent you brought in.
+      *Retires with HR-V4 (marked 2026-11-26):* in the panel above, the one line for the agents done, with their
+      marks, "Ready to browse", is today's panel. The code says it until the rows land; delete those words with it.
     - **The column card retires** (IM-D3): with the sign up the projects column draws no import card. The cold start's
       hold before the first project stays (HG-W1).
     - **The space is rosetta's own measure** (IM-D4): rosetta says its files and its memory on `/api/status` (`storage`,
@@ -13881,6 +13916,10 @@ and the update
 over "Sessions from outside VibeField still wait until you bring them in." (§8 "The moments"). The words for states
 the page did not draw wait on a ruling (Q6, Q7, Q8) and are marked so where they stand (§8 "Settings → History",
 "Settings → Sparks", "The status line").
+*Amended 2026-11-26 (track HR; Q33, ruled at its lean):* the states Q33 lists have their words where they stand,
+each marked with it (§8 "Settings → History", "Settings → Sparks", "The moments" and the import's sign), among them
+"Not available right now." for a kind History cannot read just now and "Couldn't read spark history." for a page
+that cannot be read.
 
 **The desk's at-work words** (item 550, 2026-11-18; where each stands is §8 "At work on the mat"). They are the agents'
 words above: ‹name› is the agent's catalog label (R23b; never a literal), or the agent's id itself for one this build
