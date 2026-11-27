@@ -24,6 +24,7 @@ import { inHand } from "../desk-anchor";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { deskLook } from "../desk-layer";
 import type { ObjectWords } from "../desk-object-words";
+import { homesFor, subscribeHomes } from "../homes/homes";
 import {
   type BarActId,
   COMMENT_PAD_TYPE,
@@ -327,7 +328,21 @@ function readSelection(
       widget?.openable === true && widget.container === undefined && typeWords[0]?.state === null,
     downloadable: downloadable(desk, entities),
     commentable: pad !== undefined && words(COMMENT_PAD_TYPE).state === null,
+    elsewhere: livesElsewhere(desk, entities),
   };
+}
+
+/** WO-4 (2026-11-27): whether a selected object lives on another desktop, as the mounted desk's homes say (none run:
+ * every object lives here). A home can change under a selection that stands (a late claim's merge), so it is read again
+ * each publish, as a print's picture is. */
+function livesElsewhere(desk: MountedDesk, entities: readonly Entity[]): boolean {
+  const homes = homesFor(desk.engine);
+  const store = desk.engine.docs.current()?.store;
+  if (homes === null || store === undefined) return false;
+  return entities.some((e) => {
+    const key = store.keyOf(e) as string | undefined;
+    return key !== undefined && homes.stateOf(key) === "elsewhere";
+  });
 }
 
 /** The facts as of this anchor — `prev` itself when nothing the bar SAYS has changed (the anchor merely moved). */
@@ -356,7 +371,8 @@ function readFacts(anchor: SelectionAnchor, desk: MountedDesk, prev: BarFacts | 
   const savable =
     prev === null ||
     anchor.count === 0 ||
-    prev.selection.downloadable === downloadable(desk, entities);
+    (prev.selection.downloadable === downloadable(desk, entities) &&
+      prev.selection.elsewhere === livesElsewhere(desk, entities));
   if (
     prev !== null &&
     prev.key === key &&
@@ -549,9 +565,13 @@ function SelectionBarOn({
     const offAtWork = atWorkStore.subscribe(() => {
       if (atWorkClearOf(desk) !== clear) read(false);
     });
+    // WO-4: where a selected object lives can change while the selection stands (its acts go or come), and the desk
+    // may sleep through it
+    const offHomes = subscribeHomes(() => read(false));
     return () => {
       offAnchor();
       offAtWork();
+      offHomes();
     };
   }, [source, desk, fold]);
 

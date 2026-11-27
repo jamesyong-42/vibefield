@@ -963,7 +963,7 @@ export const SERVED_TOOLS = [
     "audience": "agent",
     "scope": "device",
     "slice": "OB-3",
-    "description": "List the objects on the user's desk: each one's ref, kind, title and place, which agents are working on it, and whether it is yours to work (you placed it, or the user handed it to you). The contents of objects that are not yours stay closed.",
+    "description": "List the objects on the user's desk: each one's ref, kind, title and place, which agents are working on it, and whether it is yours to work (you placed it, or the user handed it to you). The contents of objects that are not yours stay closed. If livesOn names another desktop, tools refuse it here.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1055,6 +1055,30 @@ export const SERVED_TOOLS = [
                   "placed",
                   "handed"
                 ]
+              },
+              "livesOn": {
+                "type": "object",
+                "properties": {
+                  "device": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "online": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "device",
+                  "name",
+                  "online"
+                ],
+                "additionalProperties": true
               }
             },
             "required": [

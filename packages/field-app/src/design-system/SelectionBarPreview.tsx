@@ -129,6 +129,7 @@ const facts = (over: Partial<SelectionFacts>): SelectionFacts => ({
   openable: false,
   downloadable: false,
   commentable: true,
+  elsewhere: false,
   ...over,
 });
 
@@ -148,6 +149,8 @@ export const BAR_STATES = [
   "Mixed — two panes on two devices",
   "Disabled now, and a swatch",
   "A swatch choice — the simulator's Finish",
+  "Lives on another desktop — the board's acts",
+  "Lives on another desktop, grown — no Open",
 ] as const;
 export type BarState = (typeof BAR_STATES)[number];
 
@@ -287,6 +290,20 @@ const PLATES: Record<BarState, Plate> = {
     height: 400,
     box: { x0: 225, y0: 156, x1: 335, y1: 392 },
     open: false,
+  },
+  // WO-4 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop"): a pane that lives on another desktop
+  // carries the board's acts alone, never its own (Device, Mute), and More drops the kind's group and Open
+  "Lives on another desktop — the board's acts": {
+    facts: facts({ words: [PANE], menu: paneActs("laptop"), openable: true, elsewhere: true }),
+    height: 400,
+    box: { x0: 120, y0: 200, x1: 440, y1: 380 },
+    open: false,
+  },
+  "Lives on another desktop, grown — no Open": {
+    facts: facts({ words: [PANE], menu: paneActs("laptop"), openable: true, elsewhere: true }),
+    height: 640,
+    box: { x0: 120, y0: 470, x1: 440, y1: 560 },
+    open: true,
   },
 };
 

@@ -8,6 +8,7 @@ import {
   OBJECT_LIMITS,
   type ObjectActInput,
   type ObjectGrant,
+  type ObjectLivesOn,
   type ObjectManual,
   type ObjectOnlyInput,
   type ObjectOpenInput,
@@ -283,12 +284,24 @@ const heldToOwnDevice = (
 const NOT_TOOLS_YET = (ref: string): RpcCallError =>
   refuse("no-tool", `Open ${ref} with object_open first: its tools come in that answer.`);
 
+/** WO-4 (2026-11-27) — an object of a kind that lives where it is made is worked only on the desktop it lives on. The
+ * window that holds the board names that desktop (`livesOn`); the refusal says it, and what the agent can do here. */
+const livesElsewhere = (ref: string, livesOn: ObjectLivesOn): RpcCallError =>
+  refuse(
+    "elsewhere",
+    `${ref} lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
+    { livesOn: { device: livesOn.device, name: livesOn.name, online: livesOn.online } },
+  );
+
 const declaredTool = (
   objects: DeskObjects,
   record: ObjectRecord,
   tool: string,
   acting: boolean,
+  livesOn: ObjectLivesOn | undefined,
 ): DeskKindTool => {
+  // WO-4: it lives on another desktop, as the window last said: refused before anything else is asked of it
+  if (livesOn !== undefined) throw livesElsewhere(record.ref, livesOn);
   if (record.kind === undefined) throw NOT_TOOLS_YET(record.ref);
   const kind = objects.kind(record.kind);
   const elsewhere = roomsOwn(kind, acting ? "object_act" : "object_read");
@@ -319,6 +332,14 @@ const declaredTool = (
 export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
   const { objects } = deps;
   const { registry, intents, presence } = objects;
+  /** WO-4 (2026-11-27) — the objects the window last named as living on another desktop (its list's or its open's
+   * `livesOn`), by ref: their tools are refused here before the window is asked. Kept for this process alone; after a
+   * restart the window's next list or open says it again. */
+  const livesOnBy = new Map<ObjectRef, ObjectLivesOn>();
+  const learnWhere = (ref: ObjectRef, livesOn: ObjectLivesOn | undefined): void => {
+    if (livesOn === undefined) livesOnBy.delete(ref);
+    else livesOnBy.set(ref, livesOn);
+  };
 
   /** MT-L4: what the caller holds of this object, and where it is. */
   const held = (ref: ObjectRef, run: string): { record: ObjectRecord; grant: ObjectGrant } => {
@@ -394,6 +415,7 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
         objects: shown.map((object) => {
           const ref = registry.refFor(docId, object.key, object.kind);
           const grant = objects.grantOf(ref, run);
+          learnWhere(ref, object.livesOn);
           return {
             ref,
             kind: object.kind,
@@ -401,6 +423,8 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
             ...(object.place !== undefined ? { place: object.place } : {}),
             agents: presence.agentsOn(ref),
             ...(grant !== undefined ? { yours: grant.how } : {}),
+            // WO-4: where it lives, when that is another desktop; it is listed, and worked only there
+            ...(object.livesOn !== undefined ? { livesOn: object.livesOn } : {}),
           };
         }),
         // the window caps a list of its own, and says so: either cut, the agent is told it is not the whole desk
@@ -531,6 +555,9 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
         key: record.key,
       });
       const value = parseValue(IntentOpenValue, answered.value);
+      // WO-4: it lives on another desktop: refused before anything of it is learned here or shown at work
+      learnWhere(input.ref, value.livesOn);
+      if (value.livesOn !== undefined) throw livesElsewhere(input.ref, value.livesOn);
       registry.setKind(input.ref, value.kind);
       // the person may have taken it back while the window answered: what it holds is not this agent's now
       if (objects.grantOf(input.ref, run) === undefined) throw notHanded(input.ref);
@@ -555,7 +582,7 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
     async object_read(caller, input) {
       const run = caller.runtimeRunId;
       const { record } = held(input.ref, run);
-      const tool = declaredTool(objects, record, input.tool, false);
+      const tool = declaredTool(objects, record, input.tool, false, livesOnBy.get(input.ref));
       const toolInput = input.input ?? {};
       checkToolInput(tool, toolInput);
       const agent = objects.who(run);
@@ -579,7 +606,7 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
     async object_act(caller, input) {
       const run = caller.runtimeRunId;
       const { record } = held(input.ref, run);
-      const tool = declaredTool(objects, record, input.tool, true);
+      const tool = declaredTool(objects, record, input.tool, true, livesOnBy.get(input.ref));
       const toolInput = input.input ?? {};
       checkToolInput(tool, toolInput);
       // OB-L5: the person's hand wins at once, and the act is answered, never replayed

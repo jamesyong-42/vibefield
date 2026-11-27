@@ -31,7 +31,7 @@ import {
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
-import { DeviceService } from "../src/device-service";
+import { DeviceService, localDeviceIdAt } from "../src/device-service";
 import { bootstrap, DocumentService } from "../src/index";
 import { systemAccount, systemDocId } from "../src/library-doc";
 import type { MeshClient } from "../src/mesh-client";
@@ -1138,6 +1138,104 @@ describe("AU-3a — the app version a desktop says", () => {
           Array.isArray(n.params.payload) &&
           (n.params.payload as DeviceInfo[]).some(
             (d) => d.deviceId === "dev-new" && d.appVersion === NEXT,
+          ),
+      ),
+    );
+  });
+});
+
+// WO-4 (2026-11-27) — a desktop names itself by its STABLE id too. A where-made object's home names the desktop it
+// lives on by fieldd's `localDeviceId`, which no link, unlink or relink moves; the roster's key is the mesh's id, which
+// does. So each desktop publishes its stable id on its slice and the roster copies it into the row, for a window to
+// map a home to that desktop's name and whether it is online. The roster is a NARROW writer at intake: a field it does
+// not name is a field every peer's row loses.
+describe("WO-4 — the stable id a desktop says", () => {
+  it("publishes its stable id on its slice and its self row, beside the roster's id", async () => {
+    const dataDir = makeDataDir();
+    const mock = await startMock(dataDir);
+    linkTo(dataDir);
+    const daemon = await bootstrap({ dataDir, controlPort: 0, dataPort: 0 });
+    cleanup.push(() => daemon.stop());
+    const rpc = await openRpc(daemon.controlPort);
+    await helloAs(rpc, daemon.shellToken, "shell-main");
+    const self = (await pollDevices(rpc, (d) => d.some((x) => x.self))).find(
+      (x) => x.self,
+    ) as DeviceInfo;
+    await until(() => mock.storeWrites.length > 0, 8000);
+    const published = mock.storeWrites.at(-1) as Record<string, unknown>;
+    const stable = localDeviceIdAt(dataDir);
+    expect(stable).toMatch(/^local-/);
+    expect(self.localDeviceId).toBe(stable);
+    expect(published["localDeviceId"]).toBe(stable);
+  });
+
+  it("copies a peer's stable id into its row at intake; an older peer's says none, a malformed one drops alone", async () => {
+    const dataDir = makeDataDir();
+    const mock = await startMock(dataDir);
+    linkTo(dataDir);
+    mock.meshPeers = [
+      tailnetPeer({ id: "node-new", deviceId: "dev-new", login: ACCOUNT, name: "new" }),
+      tailnetPeer({ id: "node-old", deviceId: "dev-old", login: ACCOUNT, name: "old" }),
+      tailnetPeer({ id: "node-bad", deviceId: "dev-bad", login: ACCOUNT, name: "bad" }),
+    ];
+    mock.storeSlices.set("dev-new", { ...desktopSlice("dev-new"), localDeviceId: "local-new" });
+    mock.storeSlices.set("dev-old", desktopSlice("dev-old"));
+    mock.storeSlices.set("dev-bad", { ...desktopSlice("dev-bad"), localDeviceId: 7 });
+    const daemon = await bootstrap({ dataDir, controlPort: 0, dataPort: 0 });
+    cleanup.push(() => daemon.stop());
+    const rpc = await openRpc(daemon.controlPort);
+    await helloAs(rpc, daemon.shellToken, "shell-main");
+    const described = ["dev-new", "dev-old", "dev-bad"];
+    const roster = await pollDevices(
+      rpc,
+      (d) => described.every((id) => d.find((x) => x.deviceId === id)?.bootId !== undefined),
+      8000,
+    );
+    const row = (id: string) => roster.find((d) => d.deviceId === id) as DeviceInfo;
+    expect(row("dev-new").localDeviceId).toBe("local-new");
+    expect(row("dev-old").localDeviceId).toBeUndefined();
+    // the bad id went alone: the slice was adopted, so the device is still described
+    expect(row("dev-bad").localDeviceId).toBeUndefined();
+    expect(row("dev-bad").bootId).toBe("slice-boot-dev-bad");
+  });
+
+  // A peer that updates from a build before WO-4 says its stable id for the first time with nothing else moving: the
+  // row's new fact must wake a subscriber, or a window would name that desktop "Another desktop" until something else
+  // moved.
+  it("a peer's stable id arriving alone wakes device.subscribe", async () => {
+    const dataDir = makeDataDir();
+    const mock = await startMock(dataDir);
+    linkTo(dataDir);
+    mock.meshPeers = [
+      tailnetPeer({ id: "node-new", deviceId: "dev-new", login: ACCOUNT, name: "new" }),
+    ];
+    const before = desktopSlice("dev-new");
+    mock.storeSlices.set("dev-new", before);
+    const daemon = await bootstrap({ dataDir, controlPort: 0, dataPort: 0 });
+    cleanup.push(() => daemon.stop());
+    const rpc = await openRpc(daemon.controlPort);
+    await helloAs(rpc, daemon.shellToken, "shell-main");
+    await pollDevices(
+      rpc,
+      (d) => d.find((x) => x.deviceId === "dev-new")?.bootId !== undefined,
+      8000,
+    );
+
+    const sub = (await rpc.call("device.subscribe", {})) as { subId: string };
+    mock.pushStoreDelta({
+      kind: "peerUpdated",
+      deviceId: "dev-new",
+      data: { ...before, localDeviceId: "local-new" },
+      version: 2,
+    });
+    await until(() =>
+      rpc.notifications.some(
+        (n) =>
+          n.method === "device.delta" &&
+          n.params.subId === sub.subId &&
+          Array.isArray(n.params.payload) &&
+          (n.params.payload as DeviceInfo[]).some(
+            (d) => d.deviceId === "dev-new" && d.localDeviceId === "local-new",
           ),
       ),
     );

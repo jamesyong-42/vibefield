@@ -595,6 +595,42 @@ export interface DeskHold {
 /** The key the host lends the desk's hold under (`KindHost.use(DESK_HOLD)`). */
 export const DESK_HOLD = serviceKey<DeskHold>("vibefield.desk.hold");
 
+// docs:begin desk-homes
+/**
+ * WHERE AN OBJECT LIVES (track WO, WO-4, 2026-11-27), lent to kinds. A kind whose row says `lives: "where-made"` runs each
+ * of its objects only on the desktop that made it. It asks here, by the object's durable key (`KindHost.keyOf`), whether
+ * this desktop runs the object, and where it lives when not, so another desktop draws it without its page or its device.
+ * The props its `travels` does not name stay on that desktop, in that desktop's own store, never on the board: they are
+ * read and written here, on the desktop the object lives on alone.
+ */
+export interface DeskHomeDesktop {
+  /** The desktop's stable id, as the object's home names it. */
+  readonly device: string;
+  /** Its name as the roster gives it, read live (a rename shows); "Another desktop" for one this desktop cannot name. */
+  readonly name: string;
+  /** False while the roster says that desktop is offline. */
+  readonly online: boolean;
+}
+
+/** What the host lends under `DESK_HOMES`. */
+export interface DeskHomes {
+  /** True when this desktop runs the object: its kind lives everywhere, or its home is this desktop, settled. */
+  livesHere(key: string): boolean;
+  /** The desktop the object lives on, or null: its kind lives everywhere, or no home is written for it yet. */
+  homeOf(key: string): DeskHomeDesktop | null;
+  /** The props the object keeps on this desktop (`{}` while it keeps none), or undefined: it does not live here, or this
+   * desktop's store has not answered yet. A copy: changing it changes nothing. */
+  homeProps(key: string): Readonly<Record<string, unknown>> | undefined;
+  /** Merge `patch` into them (null takes a prop out). Rejects where the object does not live: nothing is written. */
+  setHomeProps(key: string, patch: Readonly<Record<string, unknown>>): Promise<void>;
+  /** Told when an object's home, its desktop's name or state, or its kept props change. Returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+}
+
+/** The key the host lends where objects live under (`KindHost.use(DESK_HOMES)`). */
+export const DESK_HOMES = serviceKey<DeskHomes>("vibefield.desk.homes");
+// docs:end desk-homes
+
 // docs:begin agent-half
 /** What a kind's agent handler reads an object through. A host-built view: no `world`, no entity, and no write of any kind,
  * so a read handler has nothing to write with (§5.3). The same words run wherever the object's document is. */

@@ -71,6 +71,15 @@ describe("generated docs quote the shipped object code", () => {
     }
   });
 
+  // WO-4 (2026-11-27): the door a kind that lives where it is made asks where its objects live, quoted where the page
+  // teaches `lives`
+  it("objects.md teaches where an object lives with the SDK's DESK_HOMES, verbatim, in the section on `lives`", () => {
+    const quoted = quotedRegion("packages/plugin-sdk/src/desk.ts", "desk-homes");
+    expect(quoted).toContain("export const DESK_HOMES");
+    const section = objects.slice(objects.indexOf("## Where it lives"));
+    expect(section.slice(0, section.indexOf("\n## ", 3))).toContain(quoted);
+  });
+
   it("the README's renderer module and objects.md's are the example plugin's renderer.ts, whole", () => {
     const renderer = read(`${EXAMPLE_PLUGIN_DIR}/src/renderer.ts`).trimEnd();
     expect(readme).toContain(renderer);

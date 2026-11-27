@@ -38,7 +38,12 @@ export interface AtWorkBoard {
 export interface AtWorkStore {
   /** A snapshot of the applier's feed, for the board `docId` (the store keeps that board's objects alone). */
   publish(docId: string, snapshot: ObjectsPresenceSnapshot): void;
-  /** No feed: nothing claims work. The next publish lands its runs. */
+  /** WO-4 (2026-11-27): the rows the person's other desktops sent for objects of the board `docId` that live there
+   * (homes/at-work-share.ts), already in the neutral ink: drawn beside the feed's own, never over them (an object the
+   * feed names keeps its own rows). They stand through the feed's clear; an empty list takes them away. Rows for a board
+   * the feed does not hold are kept, never shown over it. */
+  elsewhere(docId: string, objects: readonly AtWorkObject[]): void;
+  /** No feed: nothing claims work. The next publish lands its runs (another desktop's rows stand, landed). */
   clear(): void;
   subscribe(listener: () => void): () => void;
   /** The board `docId` as the store holds it now: the same object until the next change. */
@@ -77,53 +82,80 @@ export function createAtWorkStore(clock: () => number = () => performance.now())
   const listeners = new Set<() => void>();
   /** by object key, when (by `clock`) the object's last at-work row stopped: what a made pane's door waits on */
   const stopped = new Map<string, number>();
+  /** WO-4 (2026-11-27): the feed's own objects, and the other desktops' (`elsewhere`), each with its board */
+  let own: { readonly docId: string; readonly objects: readonly AtWorkObject[] } | null = null;
+  let far: { readonly docId: string; readonly objects: readonly AtWorkObject[] } | null = null;
   const emit = (): void => {
     for (const listener of [...listeners]) listener();
   };
 
+  /** The board `docId` as both say it now: the feed's objects in its order, then the other desktops' for objects the feed
+   * does not name (WO-4). `byFeed`: the feed's own publish, the one that ends a clear's landing (another desktop's rows
+   * shown meanwhile land too, and leave the feed's first publish its landing). */
+  const compose = (docId: string, byFeed: boolean): void => {
+    const mine = own !== null && own.docId === docId ? own.objects : [];
+    const theirs =
+      far !== null && far.docId === docId
+        ? far.objects.filter((object) => !mine.some((m) => m.key === object.key))
+        : [];
+    const objects = [...mine, ...theirs];
+    const spelling = JSON.stringify([docId, objects]);
+    if (spelling === spelled && !(fresh && byFeed)) return;
+    const landed = new Map<string, ReadonlySet<string>>();
+    for (const object of objects) {
+      const before = fresh ? undefined : board.landed.get(object.key);
+      const runs = new Set<string>();
+      for (const row of object.agents) {
+        if (fresh || before?.has(row.run) === true) runs.add(row.run);
+      }
+      if (runs.size > 0) landed.set(object.key, runs);
+    }
+    const next = new Map(objects.map((object) => [object.key, object] as const));
+    // a made pane's door: when each object's last at-work row stopped (released, or gone from the feed)
+    const now = clock();
+    for (const [key, at] of stopped) {
+      if (now - at >= AT_WORK_LEAVE_MS) stopped.delete(key);
+    }
+    for (const [key, was] of board.objects) {
+      if (atWork(was) && !atWork(next.get(key))) stopped.set(key, now);
+    }
+    for (const [key, object] of next) {
+      if (atWork(object)) stopped.delete(key);
+    }
+    spelled = spelling;
+    if (byFeed) fresh = false;
+    board = {
+      docId,
+      objects: next,
+      landed: landed.size > 0 ? landed : NO_LANDED,
+      epoch: board.epoch,
+    };
+    emit();
+  };
+
   return {
     publish(docId, snapshot) {
-      const objects = readAtWorkObjects(snapshot, docId);
-      const spelling = JSON.stringify([docId, objects]);
-      if (!fresh && spelling === spelled) return;
-      const landed = new Map<string, ReadonlySet<string>>();
-      for (const object of objects) {
-        const before = fresh ? undefined : board.landed.get(object.key);
-        const runs = new Set<string>();
-        for (const row of object.agents) {
-          if (fresh || before?.has(row.run) === true) runs.add(row.run);
-        }
-        if (runs.size > 0) landed.set(object.key, runs);
-      }
-      const next = new Map(objects.map((object) => [object.key, object] as const));
-      // a made pane's door: when each object's last at-work row stopped (released, or gone from the feed)
-      const now = clock();
-      for (const [key, at] of stopped) {
-        if (now - at >= AT_WORK_LEAVE_MS) stopped.delete(key);
-      }
-      for (const [key, was] of board.objects) {
-        if (atWork(was) && !atWork(next.get(key))) stopped.set(key, now);
-      }
-      for (const [key, object] of next) {
-        if (atWork(object)) stopped.delete(key);
-      }
-      spelled = spelling;
-      fresh = false;
-      board = {
-        docId,
-        objects: next,
-        landed: landed.size > 0 ? landed : NO_LANDED,
-        epoch: board.epoch,
-      };
-      emit();
+      own = { docId, objects: readAtWorkObjects(snapshot, docId) };
+      compose(docId, true);
+    },
+    elsewhere(docId, objects) {
+      const was = far;
+      far = objects.length === 0 ? null : { docId, objects };
+      // shown on the board the feed holds (or on none held yet); rows for another board wait, never shown over it
+      if (own !== null && own.docId !== docId) return;
+      if (far === null && (was === null || was.docId !== docId)) return;
+      compose(docId, false);
     },
     clear() {
       stopped.clear();
       fresh = true;
       spelled = null;
+      own = null;
       if (board.docId === null) return;
       board = emptyBoard(board.epoch + 1);
-      emit();
+      // WO-4: the other desktops' rows stand through the feed's end: shown again at once, landed
+      if (far !== null) compose(far.docId, false);
+      else emit();
     },
     subscribe(listener) {
       listeners.add(listener);

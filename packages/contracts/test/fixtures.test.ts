@@ -296,6 +296,7 @@ import {
   TerminalRoutesStreamPayload,
 } from "../src/mgmt";
 import {
+  IntentListValue,
   ObjectGrantsFile,
   ObjectIntent,
   ObjectIntentAnswer,
@@ -659,6 +660,10 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // EY-1 (1f) — the window's answer to an intent: a refusal names its fact (the desk room's OBJECT_FACTS), as the
   // desk refuses a made page it has no room for. Its own rows: objects.test.ts.
   "object-intent-answer": ObjectIntentAnswer,
+  // WO-4 (2026-11-27) — the window's list (objects.ts; TS-only): an object that lives on another desktop names it
+  // (`livesOn`), one that lives here does not. Its own rows: object-lives-on.test.ts, and both sides' (fieldd
+  // desk-room's canvas_list reads it as the window's answer; field-app desk-agent-applier answers its shape).
+  "intent-list-value": IntentListValue,
   // DS-1 — the egress facade (mgmt.ts). The table has TWO fixtures on purpose:
   // a bound table (a MagicDNS target and a bracketed IPv6 one) and the EMPTY
   // snapshot a node teardown pushes, which is the facade's reset.

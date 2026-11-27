@@ -63,6 +63,10 @@ export interface SelectionFacts {
   readonly downloadable: boolean;
   /** The comment pad's kind is drawn here: the Comment row can lay one (DK-8's pad, DK-D24). */
   readonly commentable: boolean;
+  /** WO-4 (2026-11-27): a selected object lives on another desktop (the desk's homes), so this one runs none of its kind's
+   * acts: the bar carries the board's acts alone, and More drops the kind's group and Open (DESIGN.md §8 "An object that
+   * lives on another desktop"). */
+  readonly elsewhere: boolean;
 }
 
 /** The desk's own four acts on the bar. */
@@ -173,7 +177,8 @@ export const missingOf = (f: SelectionFacts): ObjectWords | undefined =>
  * The bar's cells, in the canon's order: Make a card · rule · the kind's acts · Duplicate · Tape it down · More · rule
  * · Delete. Taped (every selected object taped): no Duplicate, and the tape act becomes "Lift the tape", wearing
  * `lift` — an act whose name changes, never a toggle (R10). A missing face selected: its name and word where the
- * kind's acts would stand, and Duplicate still offered (it duplicates the data — R11).
+ * kind's acts would stand, and Duplicate still offered (it duplicates the data — R11). One that lives on another desktop
+ * selected (WO-4): the board's acts alone, none of the kind's.
  */
 export function barCells(f: SelectionFacts, keys: DeskKeys): BarCell[] {
   const k = KEYS[keys];
@@ -183,7 +188,7 @@ export function barCells(f: SelectionFacts, keys: DeskKeys): BarCell[] {
   ];
   const missing = missingOf(f);
   if (missing !== undefined) cells.push({ kind: "words", label: missing.label });
-  else for (const act of f.menu) cells.push(actCell(act));
+  else if (!f.elsewhere) for (const act of f.menu) cells.push(actCell(act));
   if (!f.locked) {
     cells.push({
       kind: "desk",
@@ -244,12 +249,13 @@ export interface MenuRow {
  * Download… (one print whose picture the desk holds; no key — item 578) ·
  * Comment (a pad laid at the selection's edge — the C key's wrap, DK-D24) · Make a card (⌘C — a card, not the
  * engine's, which has no copy op) | Duplicate (not while taped) · Bring to front · Send to back · Clean up (two or
- * more — DK-D29) | Tape it down, or Lift the tape | Delete.
+ * more — DK-D29) | Tape it down, or Lift the tape | Delete. One that lives on another desktop selected (WO-4): no kind's
+ * acts and no Open.
  */
 export function menuGroups(f: SelectionFacts, keys: DeskKeys): MenuRow[][] {
   const k = KEYS[keys];
   const near: MenuRow[] = [];
-  if (missingOf(f) === undefined)
+  if (missingOf(f) === undefined && !f.elsewhere)
     for (const act of f.menu) {
       // its kind says it is disabled now (ICE I61): drawn, never taken — the kind says no why, so none is printed
       if (act.enabled === false) {
@@ -266,7 +272,7 @@ export function menuGroups(f: SelectionFacts, keys: DeskKeys): MenuRow[][] {
         });
       else near.push({ id: `act:${act.id}`, label: act.label });
     }
-  if (f.openable) near.push({ id: "open", label: "Open", key: k.open });
+  if (f.openable && !f.elsewhere) near.push({ id: "open", label: "Open", key: k.open });
   if (f.downloadable) near.push({ id: "download", label: DOWNLOAD_LABEL });
   if (f.commentable) near.push({ id: "comment", label: "Comment" });
   near.push({ id: "copy", label: MAKE_CARD_LABEL, key: k.copy });

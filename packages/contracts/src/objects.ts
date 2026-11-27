@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SparkId } from "./agent-session";
+import { DEVICE_LIMITS } from "./devices";
 import { LiveSurfaceIdV1 } from "./live-surfaces";
 
 // Objects at Work (track OB; `draft/thinking-objects-at-work.md`). The wire truth of the desk's room: what a chip can be
@@ -52,7 +53,9 @@ export const OBJECT_LIMITS = {
 
 /** The refusals only the desk room gives (§5.2's facts, errors as results, MT §8). The plane's own (`bad-input`,
  * `unavailable`, `forbidden`) are its own. `desk-full` (EY-1 1f, 2026-11-19): the desk has no room to place a page
- * an agent's run made; the same word main's make refusal says, never `busy`, which is an object at work. */
+ * an agent's run made; the same word main's make refusal says, never `busy`, which is an object at work.
+ * `elsewhere` (WO-4, 2026-11-27): the object lives on another of the user's desktops (`ObjectLivesOn`), and only that
+ * desktop works it; an agent here can place one of its own, which lives here. */
 export const OBJECT_FACTS = [
   "not-handed",
   "held",
@@ -62,6 +65,7 @@ export const OBJECT_FACTS = [
   "needs-you",
   "conflict",
   "desk-full",
+  "elsewhere",
 ] as const;
 export type ObjectFact = (typeof OBJECT_FACTS)[number];
 
@@ -101,6 +105,20 @@ const ObjectPlace = z
   .object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })
   .passthrough();
 
+/** WO-4 (2026-11-27) — the desktop an object of a kind that lives where it is made lives on (`ObjectContribution.lives`),
+ * as this desktop names it: the desktop its home names, by its STABLE id (fieldd's `localDeviceId`, `ObjectHome.device`);
+ * its name as the roster gives it, "Another desktop" for one the roster does not name (DESIGN.md §9); and `online`,
+ * false only while the roster says that desktop is offline (§8: a desktop nothing says is offline is not said to be).
+ * Carried for an object that lives on ANOTHER desktop, never for one that lives here or a kind that lives everywhere. */
+export const ObjectLivesOn = z
+  .object({
+    device: z.string().min(1).max(DEVICE_LIMITS.LOCAL_ID_CHARS),
+    name: z.string().min(1).max(DEVICE_LIMITS.NAME_CHARS),
+    online: z.boolean(),
+  })
+  .passthrough();
+export type ObjectLivesOn = z.infer<typeof ObjectLivesOn>;
+
 // ── The eight desk tools (§5.2) ────────────────────────────────────────────────────────────────
 
 export const CanvasKindsInput = z.object({}).passthrough();
@@ -137,6 +155,10 @@ export const CanvasListOutput = z
           agents: z.array(AgentOnObject),
           /** absent: not yours, so it is listed and its contents stay closed */
           yours: ObjectYours.optional(),
+          /** WO-4 (2026-11-27) — present: it lives on another of the user's desktops, named here, and only that desktop
+           * works it. It is listed, and object_open and its tools refuse it here (`elsewhere`). Place your own instead:
+           * it lives on this desktop. */
+          livesOn: ObjectLivesOn.optional(),
         })
         .passthrough(),
     ),
@@ -329,7 +351,14 @@ export const IntentListValue = z
   .object({
     objects: z.array(
       z
-        .object({ key: DeskObjectKey, kind: KindId, title: Title, place: ObjectPlace.optional() })
+        .object({
+          key: DeskObjectKey,
+          kind: KindId,
+          title: Title,
+          place: ObjectPlace.optional(),
+          /** WO-4 (2026-11-27) — it lives on another desktop, as the window names it (CanvasListOutput's) */
+          livesOn: ObjectLivesOn.optional(),
+        })
         .passthrough(),
     ),
   })
@@ -344,6 +373,8 @@ export const IntentOpenValue = z
     now: z.unknown(),
     heldByUser: z.boolean(),
     onScreen: z.boolean(),
+    /** WO-4 (2026-11-27) — it lives on another desktop: fieldd refuses the open with `elsewhere`, naming it */
+    livesOn: ObjectLivesOn.optional(),
   })
   .passthrough();
 export type IntentOpenValue = z.infer<typeof IntentOpenValue>;

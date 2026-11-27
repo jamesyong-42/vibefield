@@ -258,13 +258,57 @@ elsewhere: "own",
 travels: ["model", "finish"],
 ```
 
+**Asking where an object lives.** The host lends the answer under `DESK_HOMES`, asked by
+the object's durable key (`KindHost.keyOf`). The props a kind keeps there are this
+desktop's alone, read and written only on the desktop the object lives on:
+
+```ts
+/**
+ * WHERE AN OBJECT LIVES (track WO, WO-4, 2026-11-27), lent to kinds. A kind whose row says `lives: "where-made"` runs each
+ * of its objects only on the desktop that made it. It asks here, by the object's durable key (`KindHost.keyOf`), whether
+ * this desktop runs the object, and where it lives when not, so another desktop draws it without its page or its device.
+ * The props its `travels` does not name stay on that desktop, in that desktop's own store, never on the board: they are
+ * read and written here, on the desktop the object lives on alone.
+ */
+export interface DeskHomeDesktop {
+  /** The desktop's stable id, as the object's home names it. */
+  readonly device: string;
+  /** Its name as the roster gives it, read live (a rename shows); "Another desktop" for one this desktop cannot name. */
+  readonly name: string;
+  /** False while the roster says that desktop is offline. */
+  readonly online: boolean;
+}
+
+/** What the host lends under `DESK_HOMES`. */
+export interface DeskHomes {
+  /** True when this desktop runs the object: its kind lives everywhere, or its home is this desktop, settled. */
+  livesHere(key: string): boolean;
+  /** The desktop the object lives on, or null: its kind lives everywhere, or no home is written for it yet. */
+  homeOf(key: string): DeskHomeDesktop | null;
+  /** The props the object keeps on this desktop (`{}` while it keeps none), or undefined: it does not live here, or this
+   * desktop's store has not answered yet. A copy: changing it changes nothing. */
+  homeProps(key: string): Readonly<Record<string, unknown>> | undefined;
+  /** Merge `patch` into them (null takes a prop out). Rejects where the object does not live: nothing is written. */
+  setHomeProps(key: string, patch: Readonly<Record<string, unknown>>): Promise<void>;
+  /** Told when an object's home, its desktop's name or state, or its kept props change. Returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+}
+
+/** The key the host lends where objects live under (`KindHost.use(DESK_HOMES)`). */
+export const DESK_HOMES = serviceKey<DeskHomes>("vibefield.desk.homes");
+```
+
 **What this build does with them.** The law above is checked, and the window and fieldd
-each read the three facts onto the kind; nothing draws or refuses by them yet. Every
-desktop still runs every object, and every prop still goes with the board. The host's
-side arrives in later slices, from WO-4: a desktop where an object does not live mounts
-no live face for it and draws what `elsewhere` says, and only what `travels` names goes
-with the board. A build older than these fields keeps them in the manifest and acts on
-none of them: it runs every object from whatever the board carries.
+each read the three facts onto the kind. Each object of a `where-made` kind is written a
+home where it is made. A desktop where one does not live mounts no live face for it; its
+bar carries the board's acts alone, the desk's hold does not pick it up, and an agent's
+tools there say where it lives and refuse to work it. An agent at work on it shows on the
+person's other desktops. What a kind draws for it elsewhere is still the kind's own (the
+kit's placeholder arrives in a later slice). A prop a new object's kind writes to the
+board goes with the board until the kind keeps it with `setHomeProps`; an object made
+before homes has the props `travels` does not name moved off the board once, by the
+desktop that keeps it. A build older than these fields keeps them in the manifest and
+acts on none of them: it runs every object from whatever the board carries.
 
 ## The tray entry
 

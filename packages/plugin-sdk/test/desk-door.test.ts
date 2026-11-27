@@ -152,6 +152,35 @@ describe("the SDK's /desk door", () => {
     expectTypeOf<keyof door.DeskHold>().toEqualTypeOf<"pickUp">();
   });
 
+  it("WO-4: keys where objects live beside them — its own name, never another service's — asked by an object's durable key", () => {
+    // a kind that lives where it is made asks whether this desktop runs an object, and where it lives when not
+    expect(door.DESK_HOMES.name).toBe("vibefield.desk.homes");
+    for (const other of [
+      door.LIVE,
+      door.BROWSER_NAVIGATION,
+      door.SIMULATOR_DEVICES,
+      door.DESK_HOLD,
+    ]) {
+      expect(door.DESK_HOMES).not.toBe(other);
+      expect(door.DESK_HOMES.name).not.toBe(other.name);
+    }
+    expectTypeOf(door.DESK_HOMES).toEqualTypeOf<iceKit.ServiceKey<door.DeskHomes>>();
+    expectTypeOf<keyof door.DeskHomes>().toEqualTypeOf<
+      "livesHere" | "homeOf" | "homeProps" | "setHomeProps" | "subscribe"
+    >();
+    expectTypeOf<door.DeskHomes["livesHere"]>().toEqualTypeOf<(key: string) => boolean>();
+    expectTypeOf<door.DeskHomes["homeOf"]>().toEqualTypeOf<
+      (key: string) => door.DeskHomeDesktop | null
+    >();
+    expectTypeOf<keyof door.DeskHomeDesktop>().toEqualTypeOf<"device" | "name" | "online">();
+    expectTypeOf<door.DeskHomes["homeProps"]>().toEqualTypeOf<
+      (key: string) => Readonly<Record<string, unknown>> | undefined
+    >();
+    expectTypeOf<door.DeskHomes["setHomeProps"]>().toEqualTypeOf<
+      (key: string, patch: Readonly<Record<string, unknown>>) => Promise<void>
+    >();
+  });
+
   it("hands over the kind contract, the placement keys and the service keys", () => {
     expect(door.defineObject).toBe(iceDesk.defineObject);
     expect(door.isObjectKind).toBe(iceDesk.isObjectKind);

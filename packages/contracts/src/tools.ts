@@ -383,7 +383,7 @@ export const TOOLS: readonly ToolDef[] = [
     readOnly: true,
     slice: "OB-3",
     description:
-      "List the objects on the user's desk: each one's ref, kind, title and place, which agents are working on it, and whether it is yours to work (you placed it, or the user handed it to you). The contents of objects that are not yours stay closed.",
+      "List the objects on the user's desk: each one's ref, kind, title and place, which agents are working on it, and whether it is yours to work (you placed it, or the user handed it to you). The contents of objects that are not yours stay closed. If livesOn names another desktop, tools refuse it here.",
   },
   {
     name: "canvas_place",

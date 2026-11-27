@@ -936,8 +936,8 @@ function atWorkGlRefused(): boolean {
 /** A fixture object's address as the feed spells one (`vf:obj/` and eight lowercase letters or digits). */
 const fixtureRef = (i: number): string => `vf:obj/fixt${String(i).padStart(4, "0")}`;
 
-/** The window's at-work store's own two writes. */
-type AtWorkStoreWrites = Pick<AtWorkStore, "publish" | "clear">;
+/** The window's at-work store's own writes (WO-4, 2026-11-27: another desktop's rows, `elsewhere`, among them). */
+type AtWorkStoreWrites = Pick<AtWorkStore, "publish" | "clear" | "elsewhere">;
 
 /** The store's own writes while a smoke's fixture holds it (null: none holds it), and the applier's writes held
  * back meanwhile, window-wide. */
@@ -951,12 +951,17 @@ let atWorkHeld = 0;
  * own writes. */
 function holdAtWorkStore(): AtWorkStoreWrites {
   if (atWorkHold !== null) return atWorkHold;
-  const own: AtWorkStoreWrites = { publish: atWorkStore.publish, clear: atWorkStore.clear };
+  const own: AtWorkStoreWrites = {
+    publish: atWorkStore.publish,
+    clear: atWorkStore.clear,
+    elsewhere: atWorkStore.elsewhere,
+  };
   const held = (): void => {
     atWorkHeld += 1;
   };
   atWorkStore.publish = held;
   atWorkStore.clear = held;
+  atWorkStore.elsewhere = held;
   atWorkHold = own;
   return own;
 }
@@ -966,6 +971,7 @@ function letGoAtWorkStore(): void {
   if (atWorkHold === null) return;
   atWorkStore.publish = atWorkHold.publish;
   atWorkStore.clear = atWorkHold.clear;
+  atWorkStore.elsewhere = atWorkHold.elsewhere;
   atWorkHold = null;
 }
 

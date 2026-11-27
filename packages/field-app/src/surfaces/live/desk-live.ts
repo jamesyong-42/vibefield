@@ -237,6 +237,8 @@ export interface DeskLiveStats {
   readonly evictions: number;
   /** PT-S2: a bound Simulator's acts RUN — each a device verb sent down its lane (or its lost lane minted again). */
   readonly acts: number;
+  /** WO-4 (2026-11-27): faces handed over, each closed by its key because its object lives on another desktop now. */
+  readonly handedOver: number;
 }
 
 /** PT-S2 — a bound Simulator's face as a smoke reads it (a row carries no function: its act by name). */
@@ -356,6 +358,14 @@ export interface DeskLiveSources extends LiveSources {
    * ends. The applier's remove asks it of a pane a room placed for a run, instead of destroying the object at once.
    * False: this mount has no such path, or is going, and the caller removes the object itself. */
   leaveMade(key: string): boolean;
+  /**
+   * WO-4 (2026-11-27) — the face open for `key` HANDED OVER: its object lives on another desktop now (a claim that stood
+   * offline and lost at a later merge, WO-2's late loser). What it showed is let go at once (a page's lane or a device's,
+   * its writer, its slot in the cap), this device's still of it is forgotten, and the face says `why` as a face the gate
+   * refused at its open does, until its kind closes it; nothing more is sent down its lane. False: no face is open for
+   * the key, or it was handed over already.
+   */
+  handOver(key: string, why: string): boolean;
   /** Every face closed (the mount is going). */
   dispose(): void;
 }
@@ -1083,6 +1093,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     stillsForgotten: 0,
     evictions: 0,
     acts: 0,
+    handedOver: 0,
   };
   /** The open pages' lanes by key (a failed face has none): what `navigate` and `respec` reach, and what a page is called. */
   const lanes = new Map<string, Lane>();
@@ -1641,6 +1652,22 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       void track(stills.forget(docId, key).catch(() => undefined));
     }, graceMs());
     forgetting.set(key, entry);
+  };
+
+  /** WO-4 (2026-11-27): this device's still of `key`, forgotten NOW: its face was handed over, so the object's page or
+   * device is another desktop's, and a picture of it is nothing this device keeps (a still never leaves the device it
+   * was taken on, and here it would show what another desktop runs). A forgetting already owed is the same one. */
+  const forgetNow = (key: string): void => {
+    const owed = forgetting.get(key);
+    if (owed !== undefined) {
+      owed.timers.clear(owed.handle);
+      forgetting.delete(key);
+    }
+    const stills = deps.stills;
+    const docId = deps.docId?.();
+    if (stills === undefined || docId === undefined) return;
+    counts.stillsForgotten += 1;
+    void track(stills.forget(docId, key).catch(() => undefined));
   };
 
   /** A lane's TICKETS: its mint rides the WINDOW's product connection, as the plugin door's does (surface-door.tsx) — made
@@ -2219,7 +2246,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     return face;
   };
 
-  const open = (
+  const openFace = (
     key: string,
     spec: Readonly<Record<string, unknown>>,
     arrived: () => void,
@@ -3014,9 +3041,62 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     return face;
   };
 
+  /** WO-4 (2026-11-27): how each face the kinds hold is handed over, by its key (`handOver`). */
+  const handing = new Map<string, (why: string) => boolean>();
+
+  /**
+   * THE FACE A KIND HOLDS: the one its open made (a page's, a bound Simulator's, or one the gate refused), which WO-4
+   * (2026-11-27) lets the host HAND OVER by its key. Handed over, what it showed is let go at once (`openFace`'s own close:
+   * its lane, its writer, its slot) and the kind holds a face the gate refused from then, in the words it was given, so
+   * it draws what it draws for any face refused here; its kind is woken once to take it. It stays the one object the kind
+   * holds, so the kind's own close still closes it, and nothing more is sent down the lane it held.
+   * The open face is read THROUGH, never copied: a bound Simulator's `input` comes and goes with its device's input lane,
+   * and its absence is ICE's word for a view-only source (`"input" in face` false), so only `close` and `take` are this
+   * object's own until it is handed over, and then everything is the refused face's, with no input at all.
+   */
+  const open = (
+    key: string,
+    spec: Readonly<Record<string, unknown>>,
+    arrived: () => void,
+  ): LiveFace => {
+    const inner = openFace(key, spec, arrived);
+    let over: LiveFace | undefined;
+    let owed = false;
+    const handOver = (why: string): boolean => {
+      if (over !== undefined) return false;
+      inner.close();
+      over = refuse(key, why, spec.source === "ios-simulator" ? "ios-simulator" : "browser");
+      owed = true;
+      counts.handedOver += 1;
+      forgetNow(key);
+      arrived();
+      return true;
+    };
+    const close = (): void => {
+      if (handing.get(key) === handOver) handing.delete(key);
+      (over ?? inner).close();
+    };
+    // handed over, the refusal's words are new: taken once
+    const take = (): boolean => {
+      if (over === undefined) return inner.take();
+      const told = owed;
+      owed = false;
+      return over.take() || told;
+    };
+    // a refused face takes no input (ICE: absent), so from the hand-over on none is offered or said to exist
+    const face = new Proxy<LiveFace>(inner, {
+      get: (target, prop) =>
+        prop === "close" ? close : prop === "take" ? take : Reflect.get(over ?? target, prop),
+      has: (target, prop) => Reflect.has(over ?? target, prop),
+    });
+    handing.set(key, handOver);
+    return face;
+  };
+
   tellRoom();
   return {
     open,
+    handOver: (key, why) => (disposed ? false : (handing.get(key)?.(why) ?? false)),
     agentRoom: roomNow,
     adoptMade(key, made) {
       if (disposed) return;
@@ -3088,6 +3168,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       disposed = true;
       for (const { face } of [...faces.values()]) face.close();
       faces.clear();
+      handing.clear();
       // PT-5b2 (ruling 2) — a deleted pane's grace is the UNDO's, not the mount's: its timer stands past this mount (a
       // plugin toggled, a device healed — the document is there to say, when it lapses, that the pane is still gone);
       // where no document is open to say (the board closed, the window going) the next open's sweep forgets it

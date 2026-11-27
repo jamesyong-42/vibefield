@@ -51,6 +51,7 @@ import { useDeskLight } from "./desk/desk-light-live";
 import { announceMissing } from "./desk/desk-notices";
 import { objectWords, stagedTitles } from "./desk/desk-object-words";
 import { type DeskUnavailableWords, degradedNotice, unavailableWords } from "./desk/desk-words";
+import { deskHomesService, livesHereOf } from "./desk/homes/home-service";
 import { homesFor } from "./desk/homes/homes";
 import { PeersOnTheMat } from "./desk/peers/PeersOnTheMat";
 import { bindDeskZoomFeedback } from "./desk/zoom-feedback";
@@ -268,6 +269,7 @@ export function CanvasStage({
             setup: peekHost()?.simulatorSetup,
             wanted: simulatorObjectsStand({ engine: ce, registry }),
           });
+    const homes = deskHomesService(ce);
     const factory = fieldDeskLayer({
       engine: ce,
       theme: dressed,
@@ -281,8 +283,11 @@ export function CanvasStage({
       ...(live === undefined ? {} : { live }),
       ...(devices === undefined ? {} : { devices }),
       // track OM, OM-2 (2026-11-25) — THE DESK'S HOLD over this engine's ops: a kind's act picks one of the selected up
-      // (the simulator's Simulator settings… its phone, its sheet opening on the glass)
-      deskHold: deskHold(ce),
+      // (the simulator's Simulator settings… its phone, its sheet opening on the glass); WO-4: never one that lives on
+      // another desktop
+      deskHold: deskHold(ce, { livesHere: livesHereOf(ce, homes) }),
+      // WO-4 (2026-11-27) — WHERE THE DESK'S OBJECTS LIVE, lent to kinds (the mounted desk's homes, the window's roster)
+      deskHomes: homes,
     });
     // the kinds of what is ON (DK-9): a plugin that is off has its types left out of the catalog the
     // layer is mounted with — read once, at the mount, as ICE reads it

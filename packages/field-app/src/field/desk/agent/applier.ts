@@ -30,6 +30,7 @@ import {
   type ObjectFact,
   ObjectIntent,
   type ObjectIntentAnswer,
+  type ObjectLivesOn,
   ObjectsPresenceSnapshot,
   PAGES_PANE_ADDRESS_PROP,
   simulatorBindingOf,
@@ -49,6 +50,7 @@ import { askAgain } from "../../../reconnect";
 import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
+import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
 
@@ -163,6 +165,8 @@ export interface ApplierDeps {
   readonly onCanvas?: () => boolean;
   /** the clock an intent's deadline is read against (undefined: the window's) */
   readonly now?: () => number;
+  /** the desktops a home names (undefined: the window's roster; WO-4) */
+  readonly roster?: HomeRoster;
 }
 
 type Fact = ObjectFact | "bad-input" | "failed";
@@ -192,6 +196,9 @@ const WORDS = {
   noLive: "This window cannot show live pages right now.",
   roomPlaces: (name: string, room: string): string =>
     `${name} is placed by the ${room} room's own tools, with the page they open, never with canvas_place.`,
+  // WO-4 (2026-11-27): an object that lives on another of the user's desktops is worked there alone (DESIGN.md §8)
+  elsewhere: (livesOn: ObjectLivesOn): string =>
+    `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
 } as const;
 
 const refused = (intent: ObjectIntent, fact: Fact, text: string): ObjectIntentAnswer => ({
@@ -391,7 +398,17 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
   const words = desk.words ?? plainWords;
   const onCanvas = deps.onCanvas ?? (() => getActiveView() === "canvas");
   const now = deps.now ?? Date.now;
+  const roster = deps.roster ?? windowRoster;
   let placed = 0;
+
+  /** WO-4 (2026-11-27): where the object `key` lives, when that is another of the user's desktops (the desk's homes say
+   * it lives elsewhere), as the roster names it; undefined for one that lives here, or where no homes run. */
+  const livesOnOf = (key: string): ObjectLivesOn | undefined => {
+    const homes = homesFor(engine);
+    if (homes?.stateOf(key) !== "elsewhere") return undefined;
+    const home = homes.homeOf(key);
+    return home === undefined ? undefined : desktopOf(roster, home.device);
+  };
 
   const typeOf = (e: Entity): string | undefined => {
     const id = world.get(e, PrefabId)?.id;
@@ -410,12 +427,18 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     return bytesOf(now) > OBJECT_LIMITS.NOW_BYTES ? { note: WORDS.summaryTooBig } : now;
   };
 
-  const opened = (type: string, e: Entity): IntentOpenValue => ({
+  const opened = (
+    type: string,
+    e: Entity,
+    livesOn: ObjectLivesOn | undefined,
+  ): IntentOpenValue => ({
     kind: type,
     title: words(type).title,
     now: summaryOf(type, e),
     heldByUser: handOn(e),
     onScreen: isOnScreen(engine, e, onCanvas),
+    // WO-4: said so fieldd refuses the open here, with the desktop it lives on
+    ...(livesOn === undefined ? {} : { livesOn }),
   });
 
   const list = (intent: ObjectIntent): ObjectIntentAnswer => {
@@ -434,6 +457,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         }
         const at = world.get(e, Position);
         const size = world.get(e, Size);
+        const livesOn = livesOnOf(key);
         rows.push({
           key,
           kind: type,
@@ -443,6 +467,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
           ...(at !== undefined && size !== undefined && world.hasTag(e, Active)
             ? { place: { x: at.x, y: at.y, width: size.w, height: size.h } }
             : {}),
+          // WO-4: one that lives on another of the user's desktops says which
+          ...(livesOn === undefined ? {} : { livesOn }),
         });
       }
     });
@@ -548,7 +574,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     if (made !== undefined) live?.adoptMade(key, made);
     const value: IntentPlaceValue = {
       key,
-      ...opened(intent.kind, e),
+      // placed by this desktop's window, it lives here (WO-4)
+      ...opened(intent.kind, e, undefined),
       ...(intent.title === undefined ? {} : { title: intent.title }),
     };
     return answered(intent, value, {
@@ -741,10 +768,14 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     const e = resolve(intent.key);
     if (e === undefined) return refused(intent, "gone", WORDS.gone);
     const type = typeOf(e);
+    const livesOn = livesOnOf(intent.key);
     if (intent.op === "open")
       return type === undefined
         ? refused(intent, "gone", WORDS.gone)
-        : answered(intent, opened(type, e));
+        : answered(intent, opened(type, e, livesOn));
+    // WO-4: its own tools run only on the desktop it lives on; the board's acts (remove) stay anyone's
+    if (livesOn !== undefined && (intent.op === "read" || intent.op === "act"))
+      return refused(intent, "elsewhere", WORDS.elsewhere(livesOn));
     if (intent.op === "read") return read(intent, e);
     // your hand wins (OB-L5): an object in the person's hand is read as it stands, and changed by nobody else
     if (handOn(e)) return refused(intent, "held", WORDS.held);

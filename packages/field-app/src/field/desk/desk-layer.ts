@@ -1,4 +1,4 @@
-import { type CanvasEngine, selectedEntities } from "@vibecook/ice";
+import { type CanvasEngine, type Entity, selectedEntities } from "@vibecook/ice";
 import {
   DEFAULT_MAT_CONFIG,
   type DeskLayerFactory,
@@ -14,7 +14,9 @@ import {
   BROWSER_NAVIGATION,
   type BrowserNavigation,
   DESK_HOLD as DESK_HOLD_KEY,
+  DESK_HOMES,
   type DeskHold,
+  type DeskHomes,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
@@ -112,6 +114,10 @@ export interface FieldDeskLayerOptions {
   /** Track OM, OM-2 (2026-11-25) — the desk's hold (`deskHold` below), lent beside them under the SDK's `DESK_HOLD`: a
    * kind's act picks one of the selected up (the simulator's Simulator settings… its phone, to open its sheet there). */
   readonly deskHold?: DeskHold;
+  /** WO-4 (2026-11-27) — where the desk's objects live (`homes/home-service.ts`), lent beside them under the SDK's
+   * `DESK_HOMES`: a kind that lives where it is made asks whether this desktop runs an object, where it lives when not,
+   * and reads and writes the props it keeps on its own desktop. */
+  readonly deskHomes?: DeskHomes;
 }
 
 /**
@@ -119,11 +125,17 @@ export interface FieldDeskLayerOptions {
  * selected objects up — ICE's own pick-up (`ops.open`), the one a double-click makes — and the selection becomes it alone.
  * Refused, nothing changed: an object that is not among the selected, and what core refuses itself (its type does not open,
  * or another object is in hand — `open` throws before it writes, as the bar's Open is refused, bar-acts.ts).
+ * WO-4 (2026-11-27): and an object that does not live on this desktop (`livesHere`, the mounted desk's homes: DESIGN.md
+ * §8, "A double-click does not pick it up"), before core is asked.
  */
-export function deskHold(engine: CanvasEngine): DeskHold {
+export function deskHold(
+  engine: CanvasEngine,
+  opts: { readonly livesHere?: (entity: Entity) => boolean } = {},
+): DeskHold {
   return {
     pickUp(entity) {
       if (!selectedEntities(engine.world).includes(entity)) return false;
+      if (opts.livesHere?.(entity) === false) return false;
       try {
         engine.ops.open(entity);
       } catch {
@@ -156,6 +168,7 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
       : [service(BROWSER_NAVIGATION, opts.live.navigation)]),
     ...(opts.devices === undefined ? [] : [service(SIMULATOR_DEVICES, opts.devices)]),
     ...(opts.deskHold === undefined ? [] : [service(DESK_HOLD_KEY, opts.deskHold)]),
+    ...(opts.deskHomes === undefined ? [] : [service(DESK_HOMES, opts.deskHomes)]),
   ];
   return deskLayer({
     ...deskLook(opts.theme),

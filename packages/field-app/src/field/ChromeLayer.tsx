@@ -58,6 +58,7 @@ import { deskAgentDoorOver, followDeskAgent } from "./desk/agent/applier";
 import { SelectionBar } from "./desk/bar/SelectionBar";
 import { followDeskHomes } from "./desk/homes/follow-homes";
 import { homeDoorOver } from "./desk/homes/home-door";
+import { followRoster } from "./desk/homes/home-roster";
 import { useBoardFacts } from "./desk/pegboard/board-door";
 import { Pegboard } from "./desk/pegboard/Pegboard";
 import { useSettingsChord } from "./me-menu-wiring";
@@ -169,6 +170,9 @@ export function ChromeLayer({
   // Where each object of a kind that lives where it is made lives (WO-2): its home stamped where it is made, the
   // one-time claim of one made before homes, over this desktop's own fieldd (`objects.home.*`)
   useEffect(() => followDeskHomes(homeDoorOver(fieldd)), [fieldd]);
+  // and the desktops those homes name (WO-4): the roster, read by each desktop's stable id, so a home says its desktop's
+  // name and whether it is offline (`desk/homes/home-roster.ts`)
+  useEffect(() => followRoster(fieldd), [fieldd]);
   // The hand's doors to the desk's objects (OB-L1): the grant, a card's ref, and finding an object again
   useEffect(() => installObjectsDoor(fieldd), [fieldd]);
   // Chat's create (SP-1c): the New spark sheet asks fieldd through the same client — and so do @'s rows in Chat's

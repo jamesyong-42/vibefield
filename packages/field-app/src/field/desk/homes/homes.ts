@@ -90,9 +90,19 @@ export interface DeskHomes {
   device(): string | undefined;
   /** What this desktop keeps for the object `key`, as its fieldd last said it. */
   kept(key: string): ObjectHomeEntry | undefined;
+  /** WO-4 (2026-11-27): the object `key`'s home as its board cell holds it, or undefined: no home, or no such object. */
+  homeOf(key: string): ObjectHome | undefined;
+  /** WO-4: merge `patch` into what this desktop keeps for `key` (null takes a prop out), through its fieldd. Rejected,
+   * nothing written, unless the object lives here. */
+  keep(key: string, patch: Readonly<Record<string, unknown>>): Promise<void>;
+  /** Told when where an object lives changes, and (WO-4) when what this desktop keeps changes. */
   subscribe(fn: () => void): () => void;
   dispose(): void;
 }
+
+/** WO-4 (2026-11-27): why a write of what stays is refused on a desktop where the object does not live. */
+export const NOT_KEPT_HERE =
+  "WO-4: the object does not live on this desktop: nothing is kept for it here";
 
 const objectsQ = defineQuery([Position, Size, PrefabId, Not(Specimen)]);
 const META = { label: "vibefield.home" };
@@ -308,6 +318,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     offs.push(session.subscribeRemote(() => queue("other")));
   }
   let offFrames: (() => void) | undefined;
+  /** WO-4: what fieldd last said this desktop keeps, by key and version: a frame that moved it is told to listeners */
+  let keptSaid = "";
   door
     .subscribe(docId, (frame) => {
       device = frame.device;
@@ -315,6 +327,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       for (const entry of frame.entries) kept.set(entry.key, entry);
       keptKnown = true;
       queue("other");
+      const said = JSON.stringify([frame.device, frame.entries.map((e) => [e.key, e.version])]);
+      if (said !== keptSaid) {
+        keptSaid = said;
+        for (const fn of [...listeners]) fn();
+      }
     })
     .then(
       (off) => {
@@ -370,6 +387,15 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     },
     device: () => device,
     kept: (key) => kept.get(key),
+    homeOf: (key) => {
+      const s = live();
+      const e = s?.store.resolve(key as never) as Entity | undefined;
+      return e === undefined || !world.isAlive(e) ? undefined : homeOf(world, e);
+    },
+    keep: async (key, patch) => {
+      if (stateOf(key) !== "here") throw new Error(NOT_KEPT_HERE);
+      await door.set({ docId, key, patch: { ...patch } });
+    },
     subscribe: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -386,16 +412,38 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
 // ── the mounted desk's homes, as the live gate and the host's makers read them ──────────────────────────────────────
 
 let current: DeskHomes | null = null;
+/** WO-4 (2026-11-27): the held homes' own changes, followed while they are held */
+let offCurrent: (() => void) | null = null;
+const watchers = new Set<() => void>();
+const tellWatchers = (): void => {
+  for (const fn of [...watchers]) fn();
+};
 
 /** Hold `homes` as the mounted desk's; the returned undo lets it go (only if it is still the one held). */
 export function publishHomes(homes: DeskHomes): () => void {
+  offCurrent?.();
   current = homes;
+  offCurrent = homes.subscribe(tellWatchers);
+  tellWatchers();
   return () => {
-    if (current === homes) current = null;
+    if (current !== homes) return;
+    offCurrent?.();
+    offCurrent = null;
+    current = null;
+    tellWatchers();
   };
 }
 
 /** The homes of the desk `engine` draws, or null: none started for it. */
 export function homesFor(engine: CanvasEngine): DeskHomes | null {
   return current !== null && current.engine === engine ? current : null;
+}
+
+/** WO-4 (2026-11-27): told when the mounted desk's homes start or go, and at each change of theirs (where an object
+ * lives, what this desktop keeps): the bar's facts, the kinds' `DESK_HOMES`. Returns the unsubscribe. */
+export function subscribeHomes(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => {
+    watchers.delete(fn);
+  };
 }

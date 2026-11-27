@@ -1,0 +1,276 @@
+// @vitest-environment node
+// WO-4 (2026-11-27; WO-D3 A, "your own Macs") — AN AGENT AT WORK ON AN OBJECT THAT LIVES ELSEWHERE, shown on your other
+// desktops. The window where the object lives publishes the at-work rows of its where-made objects into the board's
+// presence room (which fieldd keeps for this account's own desktops alone); another window of the same person admits a
+// row only for an object whose home on the board names the desktop that sent it, a desktop its roster names, and feeds
+// its own at-work store with it in the neutral ink, so 550b's layer draws it as its own. Nothing of it is written to the
+// board. Real engines, documents and ICE presence sessions; the room a pump of their bytes, as a lane hands them.
+import { attachPresence, createWorld, type PresenceSession } from "@vibecook/ice";
+import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
+import type { ObjectsPresenceSnapshot } from "@vibefield/contracts";
+import { afterEach, describe, expect, it } from "vitest";
+import { type AtWorkInk, atWorkInk } from "../src/field/desk/at-work/at-work-ink";
+import type { AtWorkObject } from "../src/field/desk/at-work/at-work-rows";
+import { type AtWorkStore, createAtWorkStore } from "../src/field/desk/at-work/at-work-store";
+import {
+  AtWorkHere,
+  readAtWorkElsewhere,
+  shareAtWork,
+} from "../src/field/desk/homes/at-work-share";
+import { createHomeRoster } from "../src/field/desk/homes/home-roster";
+import {
+  type Desktop,
+  DOC,
+  desktop,
+  iceMakes,
+  keysOf,
+  link,
+  microtasks,
+  PANE,
+} from "./desk-homes-fixture";
+
+const SPARK = "sp-abc123";
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+const opened: Desktop[] = [];
+const offs: (() => void)[] = [];
+afterEach(() => {
+  for (const off of offs.splice(0).reverse()) off();
+  for (const d of opened.splice(0)) d.dispose();
+});
+
+/** One agent's row as the feed carries it: its project and its spark as this desktop deals them. */
+const agentRow = (run: string) => ({
+  run,
+  handle: `agent·${run}`,
+  agent: "an-agent",
+  state: "acting" as const,
+  since: 1,
+  project: { name: "vibe-field", seq: 3, ink: 2 },
+  spark: SPARK,
+  startedBy: SPARK,
+});
+const feed = (key: string, run = "run-1", docId = DOC): ObjectsPresenceSnapshot => ({
+  objects: [{ ref: "vf:obj/aaaaaaaa", docId, key, agents: [agentRow(run)] }],
+});
+const object = (key: string, ...runs: string[]): AtWorkObject => ({
+  ref: "",
+  key,
+  agents: runs.map((run) => ({
+    run,
+    handle: `agent·${run}`,
+    agent: "an-agent",
+    state: "acting",
+    since: 1,
+  })),
+});
+
+describe("the at-work store: rows from another desktop beside the feed's own (WO-4)", () => {
+  it("draws them beside the feed's rows, and an object's own rows win", () => {
+    const store = createAtWorkStore(() => 0);
+    store.publish(DOC, feed("k1", "r1"));
+    store.elsewhere(DOC, [object("k2", "r2"), object("k1", "r3")]);
+    const board = store.current(DOC);
+    expect([...board.objects.keys()]).toEqual(["k1", "k2"]);
+    expect(board.objects.get("k1")?.agents.map((a) => a.run)).toEqual(["r1"]);
+    expect(board.objects.get("k2")?.agents.map((a) => a.run)).toEqual(["r2"]);
+  });
+
+  it("keeps them through the feed's clear, landed, and lets them go with an empty list", () => {
+    const store = createAtWorkStore(() => 0);
+    store.publish(DOC, feed("k1", "r1"));
+    store.elsewhere(DOC, [object("k2", "r2")]);
+    const epoch = store.current(DOC).epoch;
+    store.clear();
+    const after = store.current(DOC);
+    expect(after.epoch).toBe(epoch + 1);
+    expect([...after.objects.keys()]).toEqual(["k2"]);
+    expect(after.landed.get("k2")).toEqual(new Set(["r2"]));
+    store.elsewhere(DOC, []);
+    expect(store.current(DOC).objects.size).toBe(0);
+  });
+
+  it("never lets another board's rows take the board the feed holds", () => {
+    const store = createAtWorkStore(() => 0);
+    store.publish(DOC, feed("k1", "r1"));
+    store.elsewhere("doc-other", [object("k2", "r2")]);
+    store.elsewhere("doc-other", []);
+    expect([...store.current(DOC).objects.keys()]).toEqual(["k1"]);
+  });
+});
+
+describe("an agent at work on an object that lives elsewhere, on your other desktops (WO-4, WO-D3 A)", () => {
+  /** A made A's pane (it lives on A) and B shows the board; each window's presence is attached, B's roster names both. */
+  async function pair() {
+    const a = desktop("a");
+    const b = desktop("b", a.session.exportEnvelope(1));
+    opened.push(a, b);
+    const net = link([a, b]);
+    a.start();
+    b.start();
+    await net.settleDown();
+    iceMakes(a, PANE);
+    iceMakes(b, PANE, {}, { x: 900, y: 40 });
+    iceMakes(a, NOTE_TYPE, {}, { x: 40, y: 900 });
+    await net.settleDown();
+    const panes = keysOf(a, PANE);
+    const pane = panes.find((key) => a.homeOf(key)?.device === "local-a");
+    const bPane = panes.find((key) => a.homeOf(key)?.device === "local-b");
+    const [note] = keysOf(a, NOTE_TYPE);
+    if (pane === undefined || bPane === undefined || note === undefined)
+      throw new Error("the board is not laid");
+    const presence = (d: Desktop, name: string): PresenceSession => {
+      d.ce.docs.attachPresence({ name, color: "#68686b" });
+      const session = d.ce.docs.presence();
+      if (session === undefined) throw new Error("no presence");
+      return session;
+    };
+    const rosterB = createHomeRoster();
+    const desk = (localDeviceId: string, name: string) => ({
+      deviceId: `node-${name}`,
+      localDeviceId,
+      name,
+      self: localDeviceId === "local-b",
+      online: true,
+      lastSeenAt: 1,
+    });
+    rosterB.take([desk("local-a", "Studio Mac"), desk("local-b", "Mac mini")]);
+    return {
+      a,
+      b,
+      net,
+      pane,
+      bPane,
+      note,
+      presenceA: presence(a, "🐙 A"),
+      presenceB: presence(b, "🐙 B"),
+      storeA: createAtWorkStore(),
+      storeB: createAtWorkStore(),
+      rosterB,
+    };
+  }
+
+  let clock = 0;
+  /** Pump each sender's presence bytes into `to`'s wire and step it, until `done` holds (or 3 s pass). */
+  async function converge(
+    senders: readonly PresenceSession[],
+    to: Desktop,
+    done: () => boolean,
+    within = 3_000,
+  ): Promise<boolean> {
+    const wire = to.ce.docs.presence()?.wire;
+    if (wire === undefined) throw new Error("no presence on the reader");
+    const outs = senders.map((session) => {
+      const bytes: Uint8Array[] = [];
+      offs.push(session.onOutbound((b) => bytes.push(b)));
+      return bytes;
+    });
+    const t0 = Date.now();
+    while (Date.now() - t0 < within) {
+      for (const bytes of outs) for (const b of bytes.splice(0)) wire.apply(b);
+      clock += 16;
+      to.ce.step(clock);
+      await microtasks();
+      if (done()) return true;
+      await sleep(5);
+    }
+    return false;
+  }
+
+  /** The reader's store, read as B's window would read it. */
+  const start = (
+    t: Awaited<ReturnType<typeof pair>>,
+    over: { readonly storeB?: AtWorkStore } = {},
+  ): void => {
+    offs.push(shareAtWork({ engine: t.a.ce, docId: DOC, homes: t.a.homes, store: t.storeA }));
+    offs.push(
+      readAtWorkElsewhere({
+        engine: t.b.ce,
+        docId: DOC,
+        homes: t.b.homes,
+        roster: t.rosterB,
+        store: over.storeB ?? t.storeB,
+      }),
+    );
+  };
+
+  it("a mark from the home reaches another desktop of the same person", async () => {
+    const t = await pair();
+    t.storeA.publish(DOC, feed(t.pane));
+    start(t);
+    expect(
+      await converge([t.presenceA], t.b, () => t.storeB.current(DOC).objects.has(t.pane)),
+    ).toBe(true);
+    const got = t.storeB.current(DOC).objects.get(t.pane);
+    expect(got?.agents.map((row) => [row.run, row.handle, row.state])).toEqual([
+      ["run-1", "agent·run-1", "acting"],
+    ]);
+    // and it goes when the home's agent goes
+    t.storeA.publish(DOC, { objects: [] });
+    expect(
+      await converge([t.presenceA], t.b, () => !t.storeB.current(DOC).objects.has(t.pane)),
+    ).toBe(true);
+  });
+
+  it("is drawn there in the neutral ink: no project colour and no spark of the home's deal", async () => {
+    const t = await pair();
+    t.storeA.publish(DOC, feed(t.pane));
+    start(t);
+    await converge([t.presenceA], t.b, () => t.storeB.current(DOC).objects.has(t.pane));
+    const [row] = t.storeB.current(DOC).objects.get(t.pane)?.agents ?? [];
+    if (row === undefined) throw new Error("no row reached b");
+    // it says what it says there (its project's name), in no colour the home dealt
+    expect(row.project).toEqual({ name: "vibe-field" });
+    expect(row.spark).toBeUndefined();
+    expect(row.startedBy).toBeUndefined();
+    const NEUTRAL = { id: "neutral" } as unknown as AtWorkInk;
+    expect(atWorkInk(row.project?.seq, NEUTRAL)).toBe(NEUTRAL);
+  });
+
+  it("never admits a row from a desktop the roster does not name, nor one for an object that does not live on its sender", async () => {
+    const t = await pair();
+    // c is a desktop b's roster does not name (no desktop of this account's, as b reads it); its pane lives on c
+    const c = desktop("c", t.a.session.exportEnvelope(1));
+    opened.push(c);
+    const net = link([t.a, t.b, c]);
+    c.start();
+    await net.settleDown();
+    iceMakes(c, PANE, {}, { x: 40, y: 1400 });
+    await net.settleDown();
+    const cPane = keysOf(t.b, PANE).find((key) => t.b.homeOf(key)?.device === "local-c");
+    if (cPane === undefined) throw new Error("c's pane did not reach b");
+    start(t);
+    const strangers = createWorld();
+    const stranger = attachPresence(strangers, { name: "🦊 X", color: "#68686b" });
+    offs.push(() => stranger.detach());
+    const rows = (keys: readonly string[]): string =>
+      JSON.stringify(keys.map((key) => ({ key, agents: [agentRow("run-x")] })));
+    const says = async (device: string, keys: readonly string[]): Promise<number> => {
+      if (strangers.get(stranger.localPeer, AtWorkHere) === undefined)
+        stranger.eph.addComponent(stranger.localPeer, AtWorkHere, { device, rows: rows(keys) });
+      else stranger.eph.edit(stranger.localPeer).set(AtWorkHere, { device, rows: rows(keys) });
+      await converge([stranger], t.b, () => false, 400);
+      return t.storeB.current(DOC).objects.size;
+    };
+    // a desktop no roster row names, even for its own object
+    expect(await says("local-c", [cPane])).toBe(0);
+    expect(await says("local-x", [t.pane])).toBe(0);
+    // a desktop the roster names, for objects that do not live on it: c's pane, b's own pane, a note that lives everywhere
+    expect(await says("local-a", [cPane, t.bPane, t.note])).toBe(0);
+  });
+
+  it("writes nothing of it to the board, on either desktop", async () => {
+    const t = await pair();
+    const sentA = t.a.sent.length;
+    const sentB = t.b.sent.length;
+    t.storeA.publish(DOC, feed(t.pane));
+    start(t);
+    await converge([t.presenceA], t.b, () => t.storeB.current(DOC).objects.has(t.pane));
+    await t.net.settleDown();
+    expect(t.a.sent.length).toBe(sentA);
+    expect(t.b.sent.length).toBe(sentB);
+    const saved = new TextDecoder("latin1").decode(t.a.session.exportEnvelope(2));
+    expect(saved).not.toContain("atWorkHere");
+    expect(saved).not.toContain("agent·run-1");
+  });
+});

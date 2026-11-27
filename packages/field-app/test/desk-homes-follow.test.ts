@@ -1,7 +1,8 @@
 // @vitest-environment node
 // WO-2, WO-3 (2026-11-27) — the window's homes follow the desk mounted now, and run the move when a claim stands.
+import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
 import { SAMPLE_URL } from "@vibefield/plugin-browser-pane";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type MountedDesk, publishDesk } from "../src/field/desk/desk-door";
 import { followDeskHomes } from "../src/field/desk/homes/follow-homes";
 import { homesFor } from "../src/field/desk/homes/homes";
@@ -10,7 +11,9 @@ import {
   type Desktop,
   DOC,
   desktop,
+  iceMakes,
   keysOf,
+  link,
   microtasks,
   PANE,
   WHERE_MADE,
@@ -76,5 +79,46 @@ describe("the window's homes (WO-2, WO-3)", () => {
     expect(homesFor(a.ce)).not.toBeNull();
     unpublish();
     expect(homesFor(a.ce)).toBeNull();
+  });
+
+  it("hand a late loser's open face over at once, in the gate's words (WO-4)", async () => {
+    const a = desktop("a", undefined, {
+      // the winner's own start once its claim stood: the move of the staying props (WO-3)
+      onStood: (d, key) =>
+        void d.store.door.set({ docId: DOC, key, patch: { url: SECRET }, moved: true }),
+    });
+    opened.push(a);
+    iceMakes(a, PANE);
+    await microtasks();
+    const b = desktop("b", a.session.exportEnvelope(1));
+    opened.push(b);
+    b.clock += 60_000;
+    const net = link([a, b]);
+    const [key] = keysOf(a, PANE);
+    if (key === undefined) throw new Error("no pane");
+    net.disconnect();
+    // b's window: its mounted desk's live service, and its homes followed as ChromeLayer follows them
+    const handOver = vi.fn((_key: string, _why: string) => true);
+    offs.push(publishDesk({ ...mountOf(b), live: { handOver } as never }));
+    offs.push(followDeskHomes(b.store.door, { settle: b.settles.settle, whereMade: WHERE_MADE }));
+    await microtasks();
+    // a does more on its own board first, so its claim is the later write: b's claim loses at the merge
+    iceMakes(a, NOTE_TYPE, {}, { x: 900, y: 40 });
+    iceMakes(a, NOTE_TYPE, {}, { x: 900, y: 400 });
+    a.start();
+    await microtasks();
+    // offline, each claim stood: b opened the pane's face
+    a.settles.standAll();
+    b.settles.standAll();
+    await microtasks();
+    await microtasks();
+    expect(homesFor(b.ce)?.stateOf(key)).toBe("here");
+    expect(handOver).not.toHaveBeenCalled();
+    net.connect();
+    await net.settleDown();
+    expect(b.homeOf(key)?.device).toBe("local-a");
+    expect(homesFor(b.ce)?.stateOf(key)).toBe("elsewhere");
+    expect(handOver).toHaveBeenCalledTimes(1);
+    expect(handOver).toHaveBeenCalledWith(key, "WO-2: the object lives on another desktop");
   });
 });

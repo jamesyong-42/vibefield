@@ -610,6 +610,8 @@ export class DeviceService extends EventEmitter {
   private selfSlice(): DeviceSlice {
     return {
       deviceId: this.deviceId,
+      // WO-4 (2026-11-27) — the stable id a where-made object's home names this desktop by, beside the mesh's
+      localDeviceId: this.localId,
       // TS-3b (P9) — the person's own name when they gave one, else the
       // computer's (D30's fallback), and which of the two it is
       name: this.ownName ?? hostname(),
@@ -1046,6 +1048,8 @@ export class DeviceService extends EventEmitter {
       const url = self ? endpoint?.url : (derived ?? endpoint?.url);
       out.push({
         deviceId: slice.deviceId,
+        // WO-4 — absent when the device has not said it (an older build)
+        ...(slice.localDeviceId !== undefined ? { localDeviceId: slice.localDeviceId } : {}),
         name: slice.name,
         ...(slice.nameSource !== undefined ? { nameSource: slice.nameSource } : {}),
         platform: slice.platform,
@@ -1220,6 +1224,9 @@ export class DeviceService extends EventEmitter {
         // AU-3a — the app version a desktop says: Settings → Updates' "Your devices" reads it
         // live, and a peer that updated in place moves nothing else in this signature
         d.appVersion ?? null,
+        // WO-4 — the stable id a peer says once it runs a build that says it: a window names a
+        // where-made object's desktop by it, and it moves nothing else in this signature
+        d.localDeviceId ?? null,
         // item 406 — a phone remembered moves nothing else in it either, and Remove is
         // offered on this fact alone
         d.phone ?? null,
@@ -1312,6 +1319,8 @@ export function localDeviceIdAt(dataDir: string): string {
 function narrowDeviceSlice(slice: DeviceSlice): DeviceSlice {
   return {
     deviceId: slice.deviceId,
+    // WO-4 — copied here or lost at intake, as AU-3a's version is (below)
+    ...(slice.localDeviceId !== undefined ? { localDeviceId: slice.localDeviceId } : {}),
     name: slice.name,
     platform: slice.platform,
     headless: slice.headless,

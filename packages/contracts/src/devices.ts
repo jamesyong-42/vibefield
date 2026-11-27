@@ -15,6 +15,9 @@ export const DEVICE_LIMITS = {
   REMOTE_ORIGINS: MESH_CONTROL_LIMITS.REMOTE_ORIGINS,
   SLICE_BYTES: MESH_CONTROL_LIMITS.DEVICE_SLICE_BYTES,
   DEVICE_ID_CHARS: MESH_CONTROL_LIMITS.OWNER_CHARS,
+  /** WO-4 (2026-11-27) — a desktop's STABLE id (fieldd's `localDeviceId`): the bound a where-made object's home names
+   * it by (`OBJECT_HOME_LIMITS.DEVICE_CHARS`), so whatever a home can name, a row can carry. */
+  LOCAL_ID_CHARS: 128,
   NAME_CHARS: 128,
   PLATFORM_CHARS: 64,
   VERSION_CHARS: 64,
@@ -133,6 +136,10 @@ export function restartHolds(restart: RestartScheduled | undefined, now: number)
 export const DeviceSlice = z
   .object({
     deviceId: z.string().min(1).max(DEVICE_LIMITS.DEVICE_ID_CHARS),
+    /** WO-4 (2026-11-27) — the publisher's STABLE id (fieldd's `localDeviceId`, which no link, unlink or relink
+     * moves): the id a where-made object's home names its desktop by, beside `deviceId`, the mesh's, which moves at a
+     * relink. Optional and tolerant: an older peer does not say it, and a malformed one drops ALONE, never the slice. */
+    localDeviceId: z.string().min(1).max(DEVICE_LIMITS.LOCAL_ID_CHARS).optional().catch(undefined),
     name: z.string().min(1).max(DEVICE_LIMITS.NAME_CHARS),
     nameSource: DeviceNameSource.optional(),
     platform: z.string().min(1).max(DEVICE_LIMITS.PLATFORM_CHARS),
@@ -233,6 +240,10 @@ export type PhoneFact = z.infer<typeof PhoneFact>;
 export const DeviceInfo = z
   .object({
     deviceId: z.string().min(1).max(DEVICE_LIMITS.DEVICE_ID_CHARS),
+    /** WO-4 (2026-11-27) — the device's STABLE id, as its slice says it (`DeviceSlice.localDeviceId`): what a window
+     * maps a where-made object's home to, for the desktop's name and whether it is online. Absent while the device has
+     * not said it (an older build, a peer row whose slice has not arrived); a malformed one drops alone. */
+    localDeviceId: z.string().min(1).max(DEVICE_LIMITS.LOCAL_ID_CHARS).optional().catch(undefined),
     name: z.string().min(1).max(DEVICE_LIMITS.NAME_CHARS),
     /** TS-3b — whether the person named this device (so "Use the computer's
      * name" is offered), as its own slice says. */

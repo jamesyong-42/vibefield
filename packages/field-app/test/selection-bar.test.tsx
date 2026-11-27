@@ -34,6 +34,7 @@ import {
   publishDesk,
 } from "../src/field/desk/desk-door";
 import type { ObjectWords } from "../src/field/desk/desk-object-words";
+import { type DeskHomes, publishHomes } from "../src/field/desk/homes/homes";
 import { buildRegistry, createFieldEngine, seedField } from "../src/field-engine";
 import { cardsStore } from "../src/frame/cards/cards-store";
 import type { FrameSurface } from "../src/frame/frame-surface";
@@ -603,6 +604,38 @@ describe("a kind's act now, and a choice (track OM; ICE I61, I62)", () => {
     expect(bar().querySelector(".vf-bar-list")?.getAttribute("data-choices")).toBe("device");
     act(() => pill.click());
     expect(surfaceNow).toBeNull();
+  });
+
+  // WO-4 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop"): the bar reads where a selected object
+  // lives from the desk's homes, and again when they move under a selection that stands
+  it("over an object that lives on another desktop the kind's acts are not drawn, and come back when it lives here", () => {
+    const key = ce.docs.current()?.store.keyOf(note) as string;
+    const listeners = new Set<() => void>();
+    let lives: "here" | "elsewhere" = "elsewhere";
+    const off = publishHomes({
+      engine: ce,
+      stateOf: (k: string) => (k === key ? lives : undefined),
+      subscribe: (fn: () => void) => {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    } as unknown as DeskHomes);
+    try {
+      withActs([DEVICE, SOUND]);
+      expect(cellActs()).toEqual(["copy", "|", "duplicate", "tape", "more", "|", "delete"]);
+      act(() => cell("more").click());
+      expect(rows()).not.toContain("act:device");
+      expect(rows()).not.toContain("open");
+      act(() => cell("more").click());
+      lives = "here";
+      act(() => {
+        for (const fn of [...listeners]) fn();
+      });
+      expect(cellActs()).toContain("act:device");
+      expect(cellActs()).toContain("act:sound");
+    } finally {
+      off();
+    }
   });
 
   it("a choice taken runs the act WITH it through the engine's op, and the list folds", () => {

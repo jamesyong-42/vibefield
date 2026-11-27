@@ -856,3 +856,117 @@ describe("no window (§5.5 step 6)", () => {
     void waiting;
   });
 });
+
+// WO-4 (2026-11-27) — an object of a kind that lives where it is made lives on one desktop, and only that desktop works
+// it. The window that holds the board knows where each object lives (its home, the roster's name for that desktop); an
+// agent's list says it (`livesOn`), and the room refuses to work it here with the fact `elsewhere`, naming the desktop.
+describe("an object that lives on another desktop (WO-4)", () => {
+  /** The window's list as its fixture says it (EL9: the shape the window answers, read here as fieldd reads it). */
+  const LISTED = JSON.parse(
+    readFileSync(
+      join(import.meta.dirname, "../../contracts/fixtures/intent-list-value.elsewhere.json"),
+      "utf8",
+    ),
+  ) as { objects: { key: string; livesOn?: unknown }[] };
+  const STUDIO = { device: "local-5d0a3c1e-8f2b-4c6d-9e7a-1b2c3d4e5f60", name: "Studio Mac" };
+
+  it("lists it with the desktop the window names, and an object that lives here with none", async () => {
+    const h = world();
+    const { verbs } = room(h, (intent) =>
+      intent.op === "list" ? { ok: true, value: LISTED } : undefined,
+    );
+    const out = (await verbs.canvas_list(A, {})) as {
+      objects: { ref: string; livesOn?: unknown }[];
+    };
+    expect(out.objects[0]?.livesOn).toEqual(LISTED.objects[0]?.livesOn);
+    expect(out.objects[1]?.livesOn).toBeUndefined();
+    expect(TOOL_SCHEMAS.canvas_list.output.safeParse(out).success).toBe(true);
+  });
+
+  it("refuses object_open with elsewhere, naming the desktop, and keeps no kind or presence for it", async () => {
+    const h = world();
+    const livesOn = { ...STUDIO, online: true };
+    const { verbs } = room(h, (intent) =>
+      intent.op === "open"
+        ? {
+            ok: true,
+            value: {
+              kind: "vibefield.browser-pane",
+              title: "Browser pane",
+              now: null,
+              heldByUser: false,
+              onScreen: true,
+              livesOn,
+            },
+          }
+        : undefined,
+    );
+    const ref = h.refOf("k1");
+    h.desk.hand(ref, "run-a");
+    const refused = await verbs.object_open(A, { ref }).catch((err: unknown) => err);
+    expect(refused).toMatchObject({ details: { fact: "elsewhere", livesOn }, retryable: false });
+    expect((refused as Error).message).toContain("Studio Mac");
+    // nothing of it is worked here: its kind is not learned, and no agent is shown at work on it
+    expect(h.desk.registry.get(ref)?.kind).toBeUndefined();
+    expect(h.desk.presence.agentsOn(ref)).toEqual([]);
+  });
+
+  it("refuses object_read and object_act on it before the window, once the window said where it lives", async () => {
+    const h = world();
+    const livesOn = { ...STUDIO, online: false };
+    const { verbs, win } = room(h, (intent) =>
+      intent.op === "list"
+        ? {
+            ok: true,
+            value: { objects: [{ key: "k1", kind: "desk.note", title: "Note", livesOn }] },
+          }
+        : ordinaryWindow(intent),
+    );
+    const ref = handed(h);
+    await verbs.canvas_list(A, {});
+    const calls = [
+      () => verbs.object_read(A, { ref, tool: "read_text" }),
+      () =>
+        verbs.object_act(A, { doing: "Change it", ref, tool: "write_text", input: { text: "x" } }),
+    ];
+    for (const call of calls) {
+      const refused = await call().catch((err: unknown) => err);
+      expect(refused).toMatchObject({ details: { fact: "elsewhere", livesOn } });
+      expect((refused as Error).message).toContain("Studio Mac");
+    }
+    expect(win.seen.map((i) => i.op)).toEqual(["list"]);
+  });
+
+  it("works it again once the window lists it as living here", async () => {
+    const h = world();
+    let elsewhere = true;
+    const { verbs, win } = room(h, (intent) =>
+      intent.op === "list"
+        ? {
+            ok: true,
+            value: {
+              objects: [
+                {
+                  key: "k1",
+                  kind: "desk.note",
+                  title: "Note",
+                  ...(elsewhere ? { livesOn: { ...STUDIO, online: true } } : {}),
+                },
+              ],
+            },
+          }
+        : ordinaryWindow(intent),
+    );
+    const ref = handed(h);
+    await verbs.canvas_list(A, {});
+    await expect(verbs.object_read(A, { ref, tool: "read_text" })).rejects.toMatchObject({
+      details: { fact: "elsewhere" },
+    });
+    elsewhere = false;
+    await verbs.canvas_list(A, {});
+    await expect(verbs.object_read(A, { ref, tool: "read_text" })).resolves.toMatchObject({
+      result: { text: "eggs" },
+    });
+    expect(win.seen.map((i) => i.op)).toEqual(["list", "list", "read"]);
+  });
+});

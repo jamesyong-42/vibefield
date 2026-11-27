@@ -2,10 +2,14 @@ import { getBoardStatus, subscribeBoardStatus } from "../../../board-status";
 import { getDocSyncStatuses, subscribeDocSync } from "../../../doc-sync-store";
 import { getRendererLogger } from "../../../logging";
 import { currentDesk, type MountedDesk, subscribeDesk } from "../desk-door";
+import { readAtWorkElsewhere, shareAtWork } from "./at-work-share";
 import type { HomeDoor } from "./home-door";
 import { moveStays } from "./home-move";
 import { type Settle, type SettleSources, settleOver } from "./home-settle";
 import { type DeskHomesDeps, publishHomes, startDeskHomes } from "./homes";
+
+/** The gate's words for an object living elsewhere (homes.ts `refusal`), said where none is read. */
+const LIVES_ELSEWHERE = "WO-2: the object lives on another desktop";
 
 // WO-2 (2026-11-27) — the window's homes follow the desk mounted now: one per mount and board, started on its fieldd's
 // doors, its claims settled on the window's own words for the board (the persistence controller's save state, fieldd's
@@ -39,6 +43,8 @@ export function followDeskHomes(
     live?.stop();
     live = null;
     if (mounted === null || docId === undefined) return;
+    // WO-4 (2026-11-27): a late loser's face is handed over at once, by its key, in the gate's words (desk-live.ts)
+    let refusal: (key: string) => string | undefined = () => undefined;
     const homes = startDeskHomes({
       engine: mounted.engine,
       docId,
@@ -62,12 +68,23 @@ export function followDeskHomes(
             });
         });
       },
-      ...(deps.onLost !== undefined ? { onLost: deps.onLost } : {}),
+      // the object lives on another desktop now: what this desktop showed of it goes at once (WO-4), then the caller's
+      onLost: (key) => {
+        mounted.live?.handOver(key, refusal(key) ?? LIVES_ELSEWHERE);
+        deps.onLost?.(key);
+      },
     });
+    refusal = (key) => homes.refusal(key);
     const unpublish = publishHomes(homes);
+    // WO-4 (WO-D3 A): an agent at work on an object that lives here shows on the person's other desktops, and one at work
+    // on an object that lives on another of them shows here (at-work-share.ts)
+    const stopShare = shareAtWork({ engine: mounted.engine, docId, homes });
+    const stopReading = readAtWorkElsewhere({ engine: mounted.engine, docId, homes });
     live = {
       desk: mounted,
       stop: () => {
+        stopReading();
+        stopShare();
         unpublish();
         homes.dispose();
       },

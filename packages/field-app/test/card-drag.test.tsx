@@ -1788,6 +1788,8 @@ describe("the desk plays the chosen face (OB-1b, §4.4)", () => {
     const unpublish = publishHomes({
       engine: desk.engine,
       madeHere: (e: unknown) => made.push(e),
+      // WO-4: the held homes are followed while they are held
+      subscribe: () => () => {},
     } as unknown as DeskHomes);
     try {
       await expect(

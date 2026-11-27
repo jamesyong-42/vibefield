@@ -1,0 +1,139 @@
+import { DeviceInfo, type ObjectLivesOn } from "@vibefield/contracts";
+import type { FielddClient } from "@vibefield/fieldd-client";
+
+// WO-4 (2026-11-27) — THE DESKTOPS A HOME NAMES. A where-made object's home names the desktop it lives on by that desktop's
+// STABLE id (fieldd's `localDeviceId`), and each desktop's slice says its stable id beside the roster's own key
+// (`DeviceInfo.localDeviceId`). So the window reads the roster (`device.subscribe`, fieldd's whole lists) by stable id
+// and says where an object lives: that desktop's name as the roster gives it, read live (a rename shows), and whether the
+// roster says it is offline. The roster holds this account's own desktops alone (a row exists only for a device the
+// tailnet's registry lists for the account), so a desktop it names is one of the person's.
+// A desktop the roster does not name (its slice has not arrived, or an older build that says no stable id) is
+// "Another desktop" (DESIGN.md §9), and is not said to be offline: nothing says it is (§8, "Offline").
+
+/** DESIGN.md §9: the words for a desktop this one has no name for. */
+export const ANOTHER_DESKTOP = "Another desktop";
+
+export interface HomeRoster {
+  /** The desktop the roster names by the stable id `device`, or undefined: it names none by it (yet). */
+  named(device: string): { readonly name: string; readonly online: boolean } | undefined;
+  /** Whether the roster has answered at all. */
+  ready(): boolean;
+  /** Told at each change of what it names. Returns the unsubscribe. */
+  subscribe(fn: () => void): () => void;
+}
+
+/** A roster the window feeds: fieldd's whole lists, each row read as the contract says (a row that does not parse is no
+ * row, never a guess), keyed by the stable id its slice says. */
+export interface FedHomeRoster extends HomeRoster {
+  /** One of fieldd's whole lists. */
+  take(devices: readonly unknown[]): void;
+  /** fieldd away: nothing is named. */
+  clear(): void;
+}
+
+export function createHomeRoster(): FedHomeRoster {
+  let byId = new Map<string, { readonly name: string; readonly online: boolean }>();
+  let answered = false;
+  let spelled = "";
+  const listeners = new Set<() => void>();
+  const tell = (): void => {
+    for (const fn of [...listeners]) fn();
+  };
+  return {
+    named: (device) => byId.get(device),
+    ready: () => answered,
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
+    take(devices) {
+      const next = new Map<string, { readonly name: string; readonly online: boolean }>();
+      for (const raw of devices) {
+        const row = DeviceInfo.safeParse(raw);
+        if (!row.success || row.data.localDeviceId === undefined) continue;
+        next.set(row.data.localDeviceId, { name: row.data.name, online: row.data.online });
+      }
+      const spelling = JSON.stringify([...next]);
+      const changed = !answered || spelling !== spelled;
+      byId = next;
+      answered = true;
+      spelled = spelling;
+      if (changed) tell();
+    },
+    clear() {
+      if (!answered && byId.size === 0) return;
+      byId = new Map();
+      answered = false;
+      spelled = "";
+      tell();
+    },
+  };
+}
+
+/** The window's roster: what the desk names a home's desktop by (the applier's list, the kinds' `DESK_HOMES`, the
+ * at-work rows another desktop sends). Fed by `followRoster`, which ChromeLayer runs over the window's fieldd. */
+export const windowRoster: FedHomeRoster = createHomeRoster();
+
+/** Where an object lives, as this window says it: the desktop `device` names, its name as the roster gives it, and
+ * whether it is online (false only while the roster says it is offline); "Another desktop" for one it does not name. */
+export function desktopOf(roster: HomeRoster | null, device: string): ObjectLivesOn {
+  const named = roster?.named(device);
+  return named === undefined
+    ? { device, name: ANOTHER_DESKTOP, online: true }
+    : { device, name: named.name, online: named.online };
+}
+
+type RosterClient = Pick<FielddClient, "subscribe">;
+
+/** Follow fieldd's roster into `roster`: the snapshot first, then each whole list (a frame that arrives before the
+ * snapshot is answered is held behind it, never overwritten by it). Returns the stop; fieldd away names nothing. */
+export function followRoster(
+  client: RosterClient,
+  roster: FedHomeRoster = windowRoster,
+): () => void {
+  let stopped = false;
+  let off: (() => void) | undefined;
+  const list = (payload: unknown): readonly unknown[] | undefined =>
+    Array.isArray(payload) ? payload : undefined;
+  let ready = false;
+  const early: unknown[] = [];
+  client
+    .subscribe(
+      "device.subscribe",
+      {},
+      (payload, kind) => {
+        if (kind === "snapshot") return;
+        if (!ready) {
+          early.push(payload);
+          return;
+        }
+        const rows = list(payload);
+        if (rows !== undefined && !stopped) roster.take(rows);
+      },
+      { onEnded: () => roster.clear() },
+    )
+    .then(
+      (subscription) => {
+        if (stopped) {
+          subscription.unsubscribe();
+          return;
+        }
+        off = () => subscription.unsubscribe();
+        const first = list(subscription.snapshot);
+        if (first !== undefined) roster.take(first);
+        ready = true;
+        for (const payload of early.splice(0)) {
+          const rows = list(payload);
+          if (rows !== undefined) roster.take(rows);
+        }
+      },
+      () => roster.clear(), // fieldd away: nothing is named, and every home reads as "Another desktop"
+    );
+  return () => {
+    stopped = true;
+    off?.();
+    roster.clear();
+  };
+}

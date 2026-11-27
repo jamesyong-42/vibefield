@@ -46,6 +46,7 @@ const facts = (over: Partial<SelectionFacts> = {}): SelectionFacts => ({
   openable: false,
   downloadable: false,
   commentable: true,
+  elsewhere: false,
   ...over,
 });
 
@@ -270,6 +271,61 @@ describe("the bar grown — its rows, nearest first", () => {
     expect(menuEyebrow(facts())).toBe("NOTE");
     expect(menuEyebrow(facts({ count: 2, words: [note, clockOff] }))).toBe("2 OBJECTS");
     expect(menuEyebrow(facts({ words: [clockOff] }))).toBe("CLOCK · PLUGIN OFF");
+  });
+});
+
+// WO-4 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop"): the bar on one carries the board's acts
+// alone, none of the kind's, even those whose values travel (Device, Finish); More drops the kind's group and Open.
+describe("an object that lives on another desktop (WO-4)", () => {
+  const browser = {
+    type: "vibefield.browser-pane",
+    title: "Browser",
+    state: null,
+    label: "Browser",
+  };
+  const kinds = [
+    { id: "reload", label: "Reload", glyph: { path: "M0 0" } },
+    { id: "finish", label: "Finish", choices: [{ id: "black", label: "Black", current: true }] },
+  ];
+  const ids = (f: SelectionFacts) => menuGroups(f, "mac").map((g) => g.map((row) => row.id));
+
+  it("the bar carries the board's acts alone: Make a card · Duplicate · Tape it down · More · Delete", () => {
+    const cells = barCells(facts({ words: [browser], menu: kinds, elsewhere: true }), "mac");
+    expect(said(cells)).toEqual([
+      "copy:Make a card",
+      "|",
+      "duplicate:duplicate",
+      "tape:tape",
+      "more:ellipsis",
+      "|",
+      "delete:trash",
+    ]);
+    // taped there as here: Lift the tape, no Duplicate, and still none of the kind's
+    expect(said(barCells(facts({ menu: kinds, elsewhere: true, locked: true }), "mac"))).toEqual([
+      "copy:Make a card",
+      "|",
+      "tape:lift",
+      "more:ellipsis",
+      "|",
+      "delete:trash",
+    ]);
+  });
+
+  it("More drops the kind's group and Open, and keeps the board's rows", () => {
+    expect(ids(facts({ words: [browser], menu: kinds, openable: true, elsewhere: true }))).toEqual([
+      ["comment", "copy"],
+      ["duplicate", "front", "back"],
+      ["tape"],
+      ["delete"],
+    ]);
+    // the same selection where it lives: the kind's acts and Open
+    expect(ids(facts({ words: [browser], menu: kinds, openable: true }))[0]).toEqual([
+      "act:reload",
+      "act:finish",
+      "open",
+      "comment",
+      "copy",
+    ]);
   });
 });
 
