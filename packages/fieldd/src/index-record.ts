@@ -126,6 +126,19 @@ export class RecordHeld extends Error {
   }
 }
 
+/** The record was lost (absent, or set aside) and rosetta's list of stores was not read yet: nothing that names a
+ * bulk's generation is published until `seedFromStores` took that list (HR-V2, vfs-3a mend, 2026-11-27). A lost record
+ * whose last clear left no tomb standing would name a deleted generation again, and leave the live store out of both
+ * `stores` and `delete`, for rosetta to retire by omission. */
+export class RecordUnseeded extends Error {
+  constructor() {
+    super(
+      "the enrollment record was lost and rosetta's list of stores was not read yet: nothing is published before the seed",
+    );
+    this.name = "RecordUnseeded";
+  }
+}
+
 /** A bulk the record holds no store for: nothing to clear. */
 export class BulkUnknown extends Error {
   readonly bulk: string;
@@ -205,6 +218,11 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   #held: { readonly format: unknown } | null = null;
   /** a format-1 file was read, and no publish has written format 2 over it yet */
   #moving: { readonly historyKeptOwed: boolean } | null = null;
+  /** the record was lost (no file, or set aside) and no list of rosetta's stores was taken yet */
+  #unseeded = false;
+  /** every store name rosetta listed to `seedFromStores`, applied again at every render: a bulk the model learns
+   * after the seed (a profile's set enrolled later, a kind brought in later) is held to the same list */
+  #seedNames: readonly string[] | null = null;
 
   constructor(opts: IndexRecordOptions) {
     this.#opts = opts;
@@ -219,6 +237,8 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       this.#accepted = loaded.bytes;
     } else if (loaded.from === "held") {
       this.#held = { format: loaded.format };
+    } else if (loaded.from === "none" || loaded.from === "set-aside") {
+      this.#unseeded = true;
     }
   }
 
@@ -229,6 +249,14 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   /** Set when a newer build's record is on disk: nothing is published over it, and the daemon is not started. */
   held(): { readonly format: unknown } | null {
     return this.#held;
+  }
+
+  /** True while the record was lost (no file at boot, or one set aside) and `seedFromStores` has not taken rosetta's
+   * list of stores: `publish()` refuses (`RecordUnseeded`) until it has. A format-2 record read from disk and a
+   * format-1 migration need no seed. A fresh user root is a lost record too: its seed is rosetta's list, empty or
+   * not. */
+  needsSeed(): boolean {
+    return this.#unseeded;
   }
 
   /** The record last written or read, a deep copy; null before the first publish of a fresh or migrated record. */
@@ -407,14 +435,121 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return true;
   }
 
-  /** I3's reach, the caller's half (vfs-2's note, 2026-11-27): when the record was lost and rosetta's data root
-   * already holds stores, seed the model from rosetta's own list of store folders (`GET /api/stores`, every row, named
-   * or not) BEFORE the first publish: for each bulk the model can name, its generation is the highest the list holds
-   * and every generation below it is deleted. Names are composed and compared, never parsed. Answers whether the
-   * model changed. */
+  /** I3's reach (HR-V2, vfs-3a, 2026-11-27): when the record was lost and rosetta's data root may already hold
+   * stores, the model is seeded from rosetta's own list of store folders (`GET /api/stores`, every row, live, retired
+   * or deleting) BEFORE its first publish: for each bulk the model can name, its generation is the highest the list
+   * holds and every generation below it is deleted. Names are composed and compared, never parsed. The seed ends
+   * `needsSeed()`, an empty list included (a fresh user root's), and the list is kept: every later render applies it
+   * again, so a bulk the model learns after the seed (a profile enrolled later) is held to it too. Answers whether
+   * the model changed. */
   seedFromStores(names: readonly string[]): boolean {
+    this.#seedNames = [...new Set([...(this.#seedNames ?? []), ...names])];
+    this.#unseeded = false;
+    return this.#seed(this.#model);
+  }
+
+  // ── the file ──
+
+  /** The record this model would publish now, rendered on a copy and written nowhere (S15.3: refused rather than
+   * partial; throws `SetsRefusal`). `clear` and `tombs` let a clear try its record first, with the tombs it is about
+   * to write, before it writes any (S15.7 as amended, 2026-11-27). */
+  preview(
+    opts: {
+      readonly clear?: BulkId;
+      readonly tombs?: readonly SessionTombFacts[];
+      readonly at?: string;
+    } = {},
+  ): IndexEnrollmentRecordV2 {
+    const model = structuredClone(this.#model);
+    this.#seed(model);
+    if (opts.clear !== undefined)
+      clearIn(model, this.#written, opts.clear, opts.at ?? this.#now().toISOString());
+    return renderStores(this.#input(model, opts.tombs ?? []));
+  }
+
+  /** S15.7 as amended (2026-11-27), step 3's try, before any tomb: the record this clear would publish (the bulk's
+   * store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as tombs of
+   * that store, each with the bulk's id), rendered and validated on a copy. Changes nothing. Answers undefined when
+   * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
+   * store of that bulk. */
+  wouldPublish(
+    bulk: BulkId,
+    rows: readonly { agent: string; session: string; set?: string }[],
+    at: string,
+  ): { readonly rule: string; readonly message: string } | undefined {
+    // the publish this tries would be refused: say so, as the publish would
+    if (this.#unseeded) return { rule: "unseeded", message: new RecordUnseeded().message };
+    const store = storeOfBulk(this.#written, bulk);
+    if (store === undefined)
+      return { rule: "bulk-unknown", message: new BulkUnknown(bulk).message };
+    const tombs: SessionTombFacts[] = rows.map((row) => ({
+      agent: row.agent,
+      session: row.session,
+      ...(row.set !== undefined ? { set: row.set } : {}),
+      bulk,
+      store,
+      at,
+    }));
+    try {
+      this.preview({ clear: bulk, tombs, at });
+      return undefined;
+    } catch (error) {
+      if (error instanceof SetsRefusal) return { rule: error.rule, message: error.message };
+      throw error;
+    }
+  }
+
+  /** render → validate → a durable write (temp, fsync, rename, the folder synced), 0600 in a 0700 folder. Writes
+   * nothing when the bytes are the file's already, and nothing at all when the render is refused (it throws
+   * `SetsRefusal`), the record is held (`RecordHeld`) or it was lost and is not seeded yet (`RecordUnseeded`). A
+   * write the disk does not take whole throws, and the file stays as it was. After every render the model takes the
+   * record's `generations` and `delete` as its own. */
+  publish(): PublishResult {
+    if (this.#held !== null) throw new RecordHeld(this.#held.format);
+    if (this.#unseeded) throw new RecordUnseeded();
+    this.#seed(this.#model);
+    const record = renderStores(this.#input(this.#model, []));
+    this.#model.generations = { ...(record.generations ?? {}) };
+    this.#model.deleted = [...(record.delete ?? [])];
+    const bytes = textOf(record);
+    const moved = this.#moving;
+    if (bytes === this.#writtenBytes) return { changed: false, record, moved: null };
+    this.#write(bytes);
+    this.#written = record;
+    this.#writtenBytes = bytes;
+    this.#moving = null;
+    if (moved !== null)
+      this.#logger.info("fieldd.index.enrollment_migrated", "Enrollment record moved to format 2", {
+        historyKeptOwed: moved.historyKeptOwed,
+      });
+    return { changed: true, record, moved };
+  }
+
+  /** rosetta took what is on disk (a reload answered 200, or a daemon started on it): these bytes are what a later
+   * refusal rolls back to. */
+  accept(): void {
+    if (this.#writtenBytes !== null) this.#accepted = this.#writtenBytes;
+  }
+
+  /** rosetta refused what is on disk (a reload answered 400, S15.6): the last accepted bytes go back, and the next
+   * render carries from them. The model keeps its facts. Answers whether the file changed. */
+  rollback(): boolean {
+    const accepted = this.#accepted;
+    if (accepted === null || accepted === this.#writtenBytes) return false;
+    this.#write(accepted);
+    this.#written = IndexEnrollmentRecordV2.parse(JSON.parse(accepted));
+    this.#writtenBytes = accepted;
+    return true;
+  }
+
+  // ── inside ──
+
+  /** Applies the kept seed list to a model (this one, or a preview's copy). Monotone: a generation only rises, and a
+   * name only joins `deleted`, so applying it again changes nothing it already did. */
+  #seed(model: Model): boolean {
+    const names = this.#seedNames;
+    if (names === null || names.length === 0) return false;
     const env = this.#opts.env();
-    const model = this.#model;
     const kinds = new Set<string>([...env.ownRoots.keys(), ...model.broughtIn.keys()]);
     for (const mark of this.#opts.marks.live()) {
       const kind = env.kindOf(mark.agent);
@@ -456,96 +591,6 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     model.deleted = [...deleted].sort(compare);
     return changed;
   }
-
-  // ── the file ──
-
-  /** The record this model would publish now, rendered on a copy and written nowhere (S15.3: refused rather than
-   * partial; throws `SetsRefusal`). `clear` and `tombs` let a clear try its record first, with the tombs it is about
-   * to write, before it writes any (S15.7 as amended, 2026-11-27). */
-  preview(
-    opts: {
-      readonly clear?: BulkId;
-      readonly tombs?: readonly SessionTombFacts[];
-      readonly at?: string;
-    } = {},
-  ): IndexEnrollmentRecordV2 {
-    const model = structuredClone(this.#model);
-    if (opts.clear !== undefined)
-      clearIn(model, this.#written, opts.clear, opts.at ?? this.#now().toISOString());
-    return renderStores(this.#input(model, opts.tombs ?? []));
-  }
-
-  /** S15.7 as amended (2026-11-27), step 3's try, before any tomb: the record this clear would publish (the bulk's
-   * store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as tombs of
-   * that store, each with the bulk's id), rendered and validated on a copy. Changes nothing. Answers undefined when
-   * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
-   * store of that bulk. */
-  wouldPublish(
-    bulk: BulkId,
-    rows: readonly { agent: string; session: string; set?: string }[],
-    at: string,
-  ): { readonly rule: string; readonly message: string } | undefined {
-    const store = storeOfBulk(this.#written, bulk);
-    if (store === undefined)
-      return { rule: "bulk-unknown", message: new BulkUnknown(bulk).message };
-    const tombs: SessionTombFacts[] = rows.map((row) => ({
-      agent: row.agent,
-      session: row.session,
-      ...(row.set !== undefined ? { set: row.set } : {}),
-      bulk,
-      store,
-      at,
-    }));
-    try {
-      this.preview({ clear: bulk, tombs, at });
-      return undefined;
-    } catch (error) {
-      if (error instanceof SetsRefusal) return { rule: error.rule, message: error.message };
-      throw error;
-    }
-  }
-
-  /** render → validate → a durable write (temp, fsync, rename, the folder synced), 0600 in a 0700 folder. Writes
-   * nothing when the bytes are the file's already, and nothing at all when the render is refused (it throws
-   * `SetsRefusal`) or the record is held (`RecordHeld`). A write the disk does not take whole throws, and the file
-   * stays as it was. After every render the model takes the record's `generations` and `delete` as its own. */
-  publish(): PublishResult {
-    if (this.#held !== null) throw new RecordHeld(this.#held.format);
-    const record = renderStores(this.#input(this.#model, []));
-    this.#model.generations = { ...(record.generations ?? {}) };
-    this.#model.deleted = [...(record.delete ?? [])];
-    const bytes = textOf(record);
-    const moved = this.#moving;
-    if (bytes === this.#writtenBytes) return { changed: false, record, moved: null };
-    this.#write(bytes);
-    this.#written = record;
-    this.#writtenBytes = bytes;
-    this.#moving = null;
-    if (moved !== null)
-      this.#logger.info("fieldd.index.enrollment_migrated", "Enrollment record moved to format 2", {
-        historyKeptOwed: moved.historyKeptOwed,
-      });
-    return { changed: true, record, moved };
-  }
-
-  /** rosetta took what is on disk (a reload answered 200, or a daemon started on it): these bytes are what a later
-   * refusal rolls back to. */
-  accept(): void {
-    if (this.#writtenBytes !== null) this.#accepted = this.#writtenBytes;
-  }
-
-  /** rosetta refused what is on disk (a reload answered 400, S15.6): the last accepted bytes go back, and the next
-   * render carries from them. The model keeps its facts. Answers whether the file changed. */
-  rollback(): boolean {
-    const accepted = this.#accepted;
-    if (accepted === null || accepted === this.#writtenBytes) return false;
-    this.#write(accepted);
-    this.#written = IndexEnrollmentRecordV2.parse(JSON.parse(accepted));
-    this.#writtenBytes = accepted;
-    return true;
-  }
-
-  // ── inside ──
 
   #input(model: Model, extraTombs: readonly SessionTombFacts[]): SetsInput {
     const env = this.#opts.env();

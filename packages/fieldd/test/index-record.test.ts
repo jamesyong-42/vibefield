@@ -20,7 +20,13 @@ import {
 import type { LogFields, Logger } from "@vibefield/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BulkRecordPort } from "../src/history-ports";
-import { BulkUnknown, IndexRecord, type IndexRecordEnv, RecordHeld } from "../src/index-record";
+import {
+  BulkUnknown,
+  IndexRecord,
+  type IndexRecordEnv,
+  RecordHeld,
+  RecordUnseeded,
+} from "../src/index-record";
 import { SetsRefusal, storeName } from "../src/index-sets";
 import { SCRIPTED_CATALOG } from "./agent-catalog-fixture";
 
@@ -133,6 +139,12 @@ function world() {
         now: () => w.clock,
         logger: w.logger(),
       });
+    },
+    /** a fresh user root: no record yet, and rosetta's list of stores read and empty (S15.5 as amended) */
+    fresh(): IndexRecord {
+      const record = w.make();
+      record.seedFromStores([]);
+      return record;
     },
     write(record: unknown): string {
       mkdirSync(dirname(w.path), { recursive: true, mode: 0o700 });
@@ -372,7 +384,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
   it("F: format 2 round-trips byte for byte, 0600 in a 0700 folder; a publish that changes nothing writes nothing", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1"), mark(CODEX, "c1", { spark: "sp-vela00000000", cwd: w.homes[0] })];
-    const record = w.make();
+    const record = w.fresh();
     record.bringIn([CX], AT);
     const first = record.publish();
     expect(first.changed).toBe(true);
@@ -416,15 +428,90 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
       expect(record.roots()).toEqual([]);
       expect([...record.broughtIn()]).toEqual([]);
       expect(w.logged.map((row) => row.event)).toContain("fieldd.index.enrollment_unreadable");
-      // a set-aside record owes nothing: it is not a move from format 1
+      // a set-aside record is a lost one: nothing is published before rosetta's list is read (S15.5 as amended)
+      expect(record.needsSeed()).toBe(true);
+      expect(() => record.publish()).toThrow(RecordUnseeded);
+      expect(existsSync(w.path)).toBe(false);
+      record.seedFromStores([]);
+      // and it owes nothing: it is not a move from format 1
       expect(record.publish().moved).toBeNull();
     }
+  });
+
+  it("F: a lost record — no file, or one set aside — publishes nothing until rosetta's list was read; then it publishes the seeded generation", () => {
+    for (const lost of ["none", "set-aside"] as const) {
+      const w = world();
+      if (lost === "set-aside") {
+        mkdirSync(dirname(w.path), { recursive: true });
+        writeFileSync(w.path, "{not json");
+      }
+      // the lead's case: every session of the last clear ran here again, so no tomb stands
+      w.live = [mark(CLAUDE, "a1")];
+      const record = w.make();
+      expect(record.needsSeed()).toBe(true);
+      expect(() => record.publish()).toThrow(RecordUnseeded);
+      expect(record.wouldPublish(`ran:${CC}`, [], AT)?.rule).toBe("unseeded");
+      expect(existsSync(w.path)).toBe(false);
+      expect(record.record()).toBeNull();
+      // what the model learns meanwhile waits for the seed; it is not lost
+      record.bringIn([CX], AT);
+      expect(() => record.publish()).toThrow(RecordUnseeded);
+      // rosetta's list: the live store is g2, the first generation is still being deleted
+      expect(record.seedFromStores(["here-claude-code", "here-claude-code-g2", "_legacy"])).toBe(
+        true,
+      );
+      expect(record.needsSeed()).toBe(false);
+      const out = record.publish().record;
+      expect(namesOf(out)).toEqual(["here-claude-code-g2", "out-codex"]);
+      expect(out.delete).toEqual(["here-claude-code"]);
+      // read back, it is a record: no seed is asked again
+      expect(w.make().needsSeed()).toBe(false);
+    }
+    // a fresh user root: rosetta's list is empty, and the seed still ends the wait
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    expect(record.seedFromStores([])).toBe(false);
+    expect(record.needsSeed()).toBe(false);
+    expect(namesOf(record.publish().record)).toEqual(["here-claude-code"]);
+  });
+
+  it("F: a format-2 record read from disk and a format-1 migration need no seed", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1")];
+    w.fresh().publish();
+    const reread = w.make();
+    expect(reread.needsSeed()).toBe(false);
+    expect(reread.publish().changed).toBe(false);
+    const w1 = world();
+    w1.write({ format: 1, enabled_kinds: [CC], runtimes: [], updated_at: AT });
+    const migrated = w1.make();
+    expect(migrated.needsSeed()).toBe(false);
+    expect(migrated.publish().moved).toEqual({ historyKeptOwed: false });
+    // a held record is not a lost one: it stays held
+    const w3 = world();
+    w3.write({ format: 3, stores: [] });
+    expect(w3.make().needsSeed()).toBe(false);
+  });
+
+  it("F: a seed holds a bulk the model learns after it — a profile enrolled after the list was read is named at the generation the list holds", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "claude-1a2b3c4d");
+    const record = w.make();
+    // seeded before the profiles' reconcile: the model knew no set "work" yet
+    record.seedFromStores(["profile-work-g3", "profile-work-g2"]);
+    record.enrollRoot({ kind: CC, dataRoot: work, set: "work", label: "Work" });
+    const tried = record.preview();
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["profile-work-g3"]);
+    expect(out.delete).toEqual(["profile-work", "profile-work-g2"]);
+    expect(tried.stores).toEqual(out.stores);
   });
 
   it("F: a write the disk takes in parts is finished; one it refuses part way throws, and the record on disk stays as it was, byte for byte", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     const before = w.text();
     // write(2) takes half of what it is given, each time: every byte still lands
@@ -447,6 +534,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(readdirSync(dirname(w.path))).toEqual(["enrollment.json"]);
     // the next boot reads the record whole, and the next publish writes what the failed one could not
     const booted = w.make();
+    expect(booted.needsSeed()).toBe(false);
     expect(booted.roots()).toEqual([]);
     expect(namesOf(booted.record())).toEqual(["here-claude-code"]);
     expect(storeOf(record.publish().record, "here-claude-code")).toBeDefined();
@@ -456,7 +544,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
   it("F: publish never writes what the validator refuses — the file and the model's names stay as they were", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     const before = w.text();
     // a session id the grammar refuses, and then no sparks' homes folder
@@ -472,7 +560,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
   it("F: a refusal rolls the file back to the last bytes rosetta took, and the next render carries from them", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     record.accept();
     const accepted = w.text();
@@ -523,7 +611,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
       mark(CLAUDE, "a1"),
       mark(CODEX, "s1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
     ];
-    const record = w.make();
+    const record = w.fresh();
     expect(record.bulks()).toEqual([]);
     record.enrollRoot({ kind: CC, dataRoot: work, set: "work", label: "Work" });
     record.bringIn([CX], AT);
@@ -539,7 +627,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
   it("B: clear(ran) — the store goes to delete, the next generation takes its place, cleared_at is set", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     expect(record.clear(`ran:${CC}`, AT)).toEqual({
       deleting: "here-claude-code",
@@ -559,7 +647,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
 
   it("B: clear(out) — the kind leaves brought_in, its store goes to delete, nothing takes its place; a second bring-in names a new store", () => {
     const w = world();
-    const record = w.make();
+    const record = w.fresh();
     record.bringIn([CX], AT);
     record.publish();
     expect(record.clear(`out:${CX}`, AT)).toEqual({ deleting: "out-codex", next: null });
@@ -575,7 +663,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     const w = world();
     const work = profileRoot(w, "work", "claude-1a2b3c4d");
     w.live = [mark(CLAUDE, "s1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` })];
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
     record.publish();
     expect(record.clear("sparks", AT)).toEqual({ deleting: "sparks", next: "sparks-g2" });
@@ -592,7 +680,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
 
   it("B: clear of a bulk the record holds no store of throws, and changes nothing", () => {
     const w = world();
-    const record = w.make();
+    const record = w.fresh();
     expect(() => record.clear(`ran:${CC}`, AT)).toThrow(BulkUnknown);
     record.publish();
     const before = w.text();
@@ -622,7 +710,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
   it("B: wouldPublish — the record a clear would publish, with its rows as tombs of the bulk's store, tried on a copy: undefined when it stands, the refusal when not, and nothing changes", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.bringIn([CC], AT);
     record.publish();
     const before = w.text();
@@ -657,7 +745,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     const before = w.text();
     const seen = record.preview({
@@ -682,7 +770,7 @@ describe("I3, I9: a deleted name stays in delete for good, and the model takes t
   it("I3: a deleted name stays in delete through every later clear, publish and reload, and is never named again", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    const record = w.make();
+    const record = w.fresh();
     record.publish();
     record.clear(`ran:${CC}`, AT);
     w.live = [mark(CLAUDE, "a2")];
@@ -708,6 +796,10 @@ describe("I3, I9: a deleted name stays in delete for good, and the model takes t
     w.tombs = [tomb(CLAUDE, "a0", `ran:${CC}`, "here-claude-code")];
     w.live = [mark(CLAUDE, "a1")];
     const record = w.make();
+    // a lost record publishes only after rosetta's list was read: here it lists no store of the kind, so the standing
+    // tomb alone steps the render past the cleared name
+    expect(() => record.publish()).toThrow(RecordUnseeded);
+    record.seedFromStores([]);
     const out = record.publish().record;
     expect(namesOf(out)).toEqual(["here-claude-code-g2"]);
     expect(out.generations).toEqual({ "here-claude-code": 2 });
@@ -722,9 +814,11 @@ describe("I3, I9: a deleted name stays in delete for good, and the model takes t
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
     const record = w.make();
+    expect(record.needsSeed()).toBe(true);
     expect(
       record.seedFromStores(["here-claude-code-g3", "here-claude-code-g2", "_legacy", "nope"]),
     ).toBe(true);
+    expect(record.needsSeed()).toBe(false);
     expect(record.seedFromStores(["here-claude-code-g3"])).toBe(false);
     const out = record.publish().record;
     expect(namesOf(out)).toEqual(["here-claude-code-g3"]);
@@ -735,7 +829,7 @@ describe("I3, I9: a deleted name stays in delete for good, and the model takes t
   it("I9: a root the daemon refused leaves its store, the store stays with no source, and the row keeps the daemon's line", () => {
     const w = world();
     const work = profileRoot(w, "work", "codex-1a2b3c4d");
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
     record.publish();
     expect(
@@ -763,7 +857,7 @@ describe("I7: an ended profile — kept, its roots retired and read; cleared, it
   it("I7: endProfile(keep) keeps every root a retired source, deletes nothing, and the bulk reads retired", () => {
     const w = world();
     const work = profileRoot(w, "work", "claude-1a2b3c4d");
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CC, dataRoot: work, set: "work", label: "Work" });
     const before = record.publish().record;
     expect(record.endProfile("work", "keep", AT)).toEqual({ deleting: null });
@@ -782,7 +876,7 @@ describe("I7: an ended profile — kept, its roots retired and read; cleared, it
     w.live = [
       mark(CLAUDE, "w-spark", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
     ];
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
     const before = record.publish().record;
     const sparksBefore = storeOf(before, "sparks");
@@ -805,7 +899,7 @@ describe("I8: a clear that began is found, from the record as it was read", () =
   it("I8: a tomb of the bulk naming a store the loaded record still lists is unfinished, before any publish of the boot", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
-    w.make().publish();
+    w.fresh().publish();
     // the clear wrote its tombs and died before its record changed
     w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
     const booted = w.make();
@@ -825,7 +919,7 @@ describe("R: one spelling per sign-in root", () => {
     w.live = [
       mark(CLAUDE, "w-spark", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
     ];
-    const record = w.make();
+    const record = w.fresh();
     expect(record.enrollRoot({ kind: CC, dataRoot: `${work}/`, set: "work" })).toBe(true);
     record.publish();
     expect(record.enrollRoot({ kind: CC, dataRoot: work, set: "work" })).toBe(false);
@@ -861,7 +955,7 @@ describe("R: one spelling per sign-in root", () => {
   it("R: a retired root keeps its source; enrolling it again ends its retirement", () => {
     const w = world();
     const work = profileRoot(w, "work", "claude-1a2b3c4d");
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CC, dataRoot: work, set: "work" });
     expect(record.retireRoot({ kind: CC, dataRoot: `${work}/` })).toBe(true);
     expect(record.retireRoot({ kind: CC, dataRoot: work })).toBe(false);
@@ -876,7 +970,7 @@ describe("R: one spelling per sign-in root", () => {
     const w = world();
     const work = profileRoot(w, "work", "codex-1a2b3c4d");
     w.live = [mark(CODEX, "c1")];
-    const record = w.make();
+    const record = w.fresh();
     record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
     record.bringIn([CX], AT);
     const before = record.publish().record;
