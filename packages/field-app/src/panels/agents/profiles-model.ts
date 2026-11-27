@@ -11,8 +11,10 @@ import type {
   AgentSignInRoute,
   AgentSignInService,
   AgentsProfileSetsListResult,
+  IndexBulksResult,
 } from "@vibefield/contracts";
 import { planTitle, serviceProduct } from "@vibefield/puppeteer-views";
+import { formatBytes } from "../../format/bytes";
 
 // Agent Profiles' one model (the design record's R1, pass 16: "Agent Profiles
 // are places"). A profile is puppeteer's profile set as fieldd projects it —
@@ -586,6 +588,64 @@ export function deleteWords(page: ProfilePageModel): {
       names.length > 0 ? `, with the sign-ins for ${listWords(names)}` : ""
     }. Sessions running under ${name} stop first. Your subscriptions themselves aren’t touched.`,
   };
+}
+
+// ── a profile's delete asks about its history (track HR, HR-V4; HR-D4, HR-D26 ruled 2026-11-26; DESIGN.md §8
+// "Settings → History", "A profile's delete asks about its history") ──
+
+/** What History holds of one profile, as `index.bulks` says it: nothing (the box is not drawn, the question is
+ * today's), or its sessions and bytes, each `null` where History cannot say it yet. */
+export type ProfileHistoryHeld =
+  | { readonly held: false }
+  | { readonly held: true; readonly sessions: number | null; readonly bytes: number | null };
+
+/** The profile's bulk (`profile:‹set›`) in `index.bulks`' answer. Not listed, or listed with no session, is nothing
+ * held. A bulk that is still being read, or that History cannot read just now, holds what it cannot say: its figures
+ * are null and the box asks without them. */
+export function profileHistoryOf(bulks: IndexBulksResult, set: string): ProfileHistoryHeld {
+  const bulk = bulks.bulks.find(
+    (row) => row.kind === "profile" && (row.profileSet === set || row.id === `profile:${set}`),
+  );
+  if (bulk === undefined) return { held: false };
+  const measured = bulk.state === "kept" || bulk.state === "clearing";
+  if (measured && bulk.sessions === 0) return { held: false };
+  return measured
+    ? { held: true, sessions: bulk.sessions, bytes: bulk.bytes }
+    : { held: true, sessions: null, bytes: null };
+}
+
+/** The box's words (DESIGN.md §8, a profile's delete): its label, its detail (the figures and the second sentence,
+ * or the second sentence alone where History cannot say them: the lead, after Q33), and the line under the box. */
+export function deleteHistoryWords(
+  label: string,
+  held: Extract<ProfileHistoryHeld, { held: true }>,
+): { label: string; detail: string; after: string } {
+  const second = "Unticked, they stay in History, which then holds their only copy.";
+  const figures =
+    held.sessions === null
+      ? null
+      : held.bytes === null
+        ? `${held.sessions.toLocaleString("en-US")} ${held.sessions === 1 ? "session" : "sessions"}`
+        : `${held.sessions.toLocaleString("en-US")} ${held.sessions === 1 ? "session" : "sessions"} · ${formatBytes(held.bytes)}`;
+  return {
+    label: `Also clear ${label}'s sessions from History`,
+    detail: figures === null ? second : `${figures}. ${second}`,
+    after: `The sparks that worked under ${label} keep their conversations.`,
+  };
+}
+
+/** The one refusal the ticked box adds (S16 item 5): History is still sorting what it kept before into its kinds
+ * (UNAVAILABLE `{service: "index", state: "splitting"}`), and nothing was deleted. Its own sentence, said where the
+ * profile's page says its refusals; any other refusal is today's (null). Read structurally, as every refusal fieldd
+ * throws is. */
+export function deleteRefusalWords(label: string, cause: unknown): string | null {
+  const error = cause as {
+    kind?: unknown;
+    details?: { service?: unknown; state?: unknown };
+  } | null;
+  if (error?.kind !== "UNAVAILABLE") return null;
+  if (error.details?.service !== "index" || error.details.state !== "splitting") return null;
+  return `History is still reading this. You can delete ${label} when it's done.`;
 }
 
 export function listWords(items: readonly string[]): string {

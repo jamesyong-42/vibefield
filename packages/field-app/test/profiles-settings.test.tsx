@@ -31,8 +31,11 @@ import { type ProfilesRoute, ProfilesSection } from "../src/panels/agents/Profil
 import { UsageTimeline } from "../src/panels/agents/ProfilesView";
 import {
   accountWords,
+  deleteHistoryWords,
+  deleteRefusalWords,
   deleteWords,
   emptyProfilesContext,
+  profileHistoryOf,
   profilePage,
   resetWords,
   signedInUnder,
@@ -2562,3 +2565,250 @@ function ticket(sessionId: string) {
     ...(terminal.session !== undefined ? { session: { ...terminal.session, id: sessionId } } : {}),
   };
 }
+
+// HR-V4 (track HR; HR-D4, HR-D26 ruled by James 2026-11-26; DESIGN.md §8 "A profile's delete asks about its history";
+// SEAMS S16 item 5): the delete's question gains one ticked row, "Also clear Work's sessions from History", with what
+// History holds of the profile under it, and one line, the sparks that worked under it keep their conversations. The
+// box starts ticked; ticked sends `history: "clear"`, unticked `"keep"`. Holding nothing, or a History that cannot
+// answer, leaves today's question and sends no `history` (absent is keep).
+describe("a profile's delete asks about its history (HR-V4)", () => {
+  const bulks = (profile: Record<string, unknown> | null) => ({
+    bulks: [
+      {
+        id: "ran:claude-code",
+        kind: "ran-here",
+        agent: "claude",
+        agentKind: "claude-code",
+        root: "~/.claude",
+        state: "kept",
+        sessions: 312,
+        bytes: 1_288_490_188,
+        readBytes: null,
+      },
+      ...(profile === null
+        ? []
+        : [
+            {
+              id: "profile:work",
+              kind: "profile",
+              profileSet: "work",
+              label: "Work",
+              deleted: false,
+              agents: ["claude"],
+              ...profile,
+            },
+          ]),
+      {
+        id: "sparks",
+        kind: "sparks",
+        state: "kept",
+        sessions: 212,
+        bytes: 671_088_640,
+        sparks: 14,
+      },
+    ],
+    keptBytes: null,
+  });
+  const HELD = { state: "kept", sessions: 88, bytes: 440_401_920 };
+  const BOX = "Also clear Work's sessions from History";
+
+  it("reads what History holds of the profile, and says it in the box's words", () => {
+    const parse = (body: unknown) => body as never;
+    expect(profileHistoryOf(parse(bulks(HELD)), "work")).toEqual({
+      held: true,
+      sessions: 88,
+      bytes: 440_401_920,
+    });
+    // none of its sessions, or no bulk at all: nothing held, no box
+    expect(profileHistoryOf(parse(bulks({ ...HELD, sessions: 0, bytes: 0 })), "work")).toEqual({
+      held: false,
+    });
+    expect(profileHistoryOf(parse(bulks(null)), "work")).toEqual({ held: false });
+    // still being read, or not readable now: held, its figures unsaid
+    for (const state of ["reading", "unavailable", "unknown"])
+      expect(profileHistoryOf(parse(bulks({ ...HELD, state })), "work")).toEqual({
+        held: true,
+        sessions: null,
+        bytes: null,
+      });
+    expect(deleteHistoryWords("Work", { held: true, sessions: 88, bytes: 440_401_920 })).toEqual({
+      label: BOX,
+      detail:
+        "88 sessions · 440.4 MB. Unticked, they stay in History, which then holds their only copy.",
+      after: "The sparks that worked under Work keep their conversations.",
+    });
+    // the lead, after Q33: where History cannot say the figures, the second sentence alone
+    expect(deleteHistoryWords("Work", { held: true, sessions: null, bytes: null }).detail).toBe(
+      "Unticked, they stay in History, which then holds their only copy.",
+    );
+  });
+
+  it("says the box's refusal in its own sentence, and leaves every other refusal to today's words", () => {
+    const refused = (details: Record<string, unknown>, kind = "UNAVAILABLE") =>
+      Object.assign(new Error("refused"), { kind, details });
+    expect(deleteRefusalWords("Work", refused({ service: "index", state: "splitting" }))).toBe(
+      "History is still reading this. You can delete Work when it's done.",
+    );
+    expect(
+      deleteRefusalWords("Work", refused({ service: "agents", state: "sessions-running" })),
+    ).toBeNull();
+    expect(
+      deleteRefusalWords("Work", refused({ service: "index", state: "splitting" }, "NOT_FOUND")),
+    ).toBeNull();
+    expect(deleteRefusalWords("Work", new Error("plain"))).toBeNull();
+  });
+
+  const tick = (): HTMLButtonElement | null =>
+    container?.querySelector<HTMLButtonElement>('.vf-profiles-confirm-option [role="checkbox"]') ??
+    null;
+
+  it("starts ticked with the profile's figures, and ticked clears its history with it", async () => {
+    const f = fake(
+      doors({
+        "index.bulks": () => bulks(HELD),
+        "agents.profileSets.delete": () => ({
+          deleted: true,
+          stopped: 0,
+          history: { state: "cleared", sessions: 88, bytes: 440_401_920 },
+        }),
+      }),
+    );
+    const section = await mountSection(f.client, {
+      feed: feed([NATIVE, WORK]),
+      route: { kind: "profile", set: "work" },
+    });
+    await click(button("Delete…"));
+    expect(f.calls("index.bulks")).toHaveLength(1);
+    expect(tick()?.getAttribute("data-shape")).toBe("box");
+    expect(tick()?.getAttribute("aria-checked")).toBe("true");
+    expect(tick()?.getAttribute("aria-label")).toBe(BOX);
+    expect(text()).toContain(
+      "88 sessions · 440.4 MB. Unticked, they stay in History, which then holds their only copy.",
+    );
+    expect(text()).toContain("The sparks that worked under Work keep their conversations.");
+    // in order: the question, what goes, the box, the line, the acts
+    const box = container?.querySelector(".vf-profiles-confirm-box");
+    expect(Array.from(box?.children ?? [], (part) => part.className.split(" ")[0])).toEqual([
+      "vf-profiles-confirm-question",
+      "vf-profiles-confirm-what",
+      "vf-profiles-confirm-option",
+      "vf-profiles-confirm-after",
+      "vf-profiles-confirm-acts",
+    ]);
+    await click(button("Delete Work"));
+    expect(f.calls("agents.profileSets.delete")).toEqual([{ set: "work", history: "clear" }]);
+    expect(section.onLeave).toHaveBeenCalled();
+  });
+
+  it("unticked keeps its history, and the box starts ticked again the next time the question opens", async () => {
+    const f = fake(
+      doors({
+        "index.bulks": () => bulks(HELD),
+        "agents.profileSets.delete": () => ({ deleted: true, stopped: 0 }),
+      }),
+    );
+    await mountSection(f.client, {
+      feed: feed([NATIVE, WORK]),
+      route: { kind: "profile", set: "work" },
+    });
+    await click(button("Delete…"));
+    await click(button(BOX));
+    expect(tick()?.getAttribute("aria-checked")).toBe("false");
+    await click(button("Cancel"));
+    await click(button("Delete…"));
+    expect(tick()?.getAttribute("aria-checked")).toBe("true");
+    await click(button(BOX));
+    await click(button("Delete Work"));
+    expect(f.calls("agents.profileSets.delete")).toEqual([{ set: "work", history: "keep" }]);
+  });
+
+  it("asks without figures while History cannot say them, and still sends what the box chose", async () => {
+    const f = fake(
+      doors({
+        "index.bulks": () =>
+          bulks({ state: "reading", sessions: null, bytes: null, readBytes: 1_000 }),
+        "agents.profileSets.delete": () => ({ deleted: true, stopped: 0 }),
+      }),
+    );
+    await mountSection(f.client, {
+      feed: feed([NATIVE, WORK]),
+      route: { kind: "profile", set: "work" },
+    });
+    await click(button("Delete…"));
+    expect(container?.querySelector(".vf-profiles-confirm-option-detail")?.textContent).toBe(
+      "Unticked, they stay in History, which then holds their only copy.",
+    );
+    await click(button("Delete Work"));
+    expect(f.calls("agents.profileSets.delete")).toEqual([{ set: "work", history: "clear" }]);
+  });
+
+  it("draws no box when History holds none of its sessions, or cannot answer: the question is today's", async () => {
+    for (const answer of [
+      () => bulks(null),
+      () => bulks({ ...HELD, sessions: 0, bytes: 0 }),
+      () => {
+        throw Object.assign(new Error("index.bulks is not a method"), { kind: "METHOD_NOT_FOUND" });
+      },
+    ]) {
+      const f = fake(
+        doors({
+          "index.bulks": answer,
+          "agents.profileSets.delete": () => ({ deleted: true, stopped: 0 }),
+        }),
+      );
+      await mountSection(f.client, {
+        feed: feed([NATIVE, WORK]),
+        route: { kind: "profile", set: "work" },
+      });
+      await click(button("Delete…"));
+      expect(text()).toContain("Delete Work?");
+      expect(container?.querySelector(".vf-profiles-confirm-option")).toBeNull();
+      expect(text()).not.toContain("keep their conversations");
+      await click(button("Delete Work"));
+      expect(f.calls("agents.profileSets.delete")).toEqual([{ set: "work" }]);
+      await act(async () => root?.unmount());
+      container?.remove();
+    }
+  });
+
+  it("refused while History sorts what it kept, says so where the page says its refusals, and deletes nothing", async () => {
+    const f = fake(
+      doors({
+        "index.bulks": () => bulks(HELD),
+        "agents.profileSets.delete": () => {
+          throw Object.assign(new Error("History is splitting"), {
+            kind: "UNAVAILABLE",
+            retryable: true,
+            details: { service: "index", state: "splitting" },
+          });
+        },
+      }),
+    );
+    const section = await mountSection(f.client, {
+      feed: feed([NATIVE, WORK]),
+      route: { kind: "profile", set: "work" },
+    });
+    await click(button("Delete…"));
+    await click(button("Delete Work"));
+    expect(container?.querySelector('[role="alert"]')?.textContent).toContain(
+      "History is still reading this. You can delete Work when it's done.",
+    );
+    expect(text()).not.toContain("History is splitting");
+    expect(section.onLeave).not.toHaveBeenCalled();
+  });
+
+  it("says only DESIGN.md's words (S21)", () => {
+    const design = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../DESIGN.md"),
+      "utf8",
+    );
+    const words = deleteHistoryWords("Work", { held: true, sessions: 88, bytes: 1 });
+    for (const sentence of [
+      words.label,
+      "Unticked, they stay in History, which then holds their only copy.",
+      words.after,
+      "History is still reading this. You can delete ‹profile› when it's done.",
+    ])
+      expect(design, sentence).toContain(sentence);
+  });
+});

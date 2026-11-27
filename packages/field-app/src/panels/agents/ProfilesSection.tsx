@@ -12,6 +12,7 @@ import {
   AgentsProfileSetsSetResult,
   AgentsProfilesCreateResult,
   AgentsProfilesDeleteResult,
+  IndexBulksResult,
   type ShellPlatform,
 } from "@vibefield/contracts";
 import { useFielddClient, useSubscription } from "@vibefield/fieldd-client/react";
@@ -47,7 +48,16 @@ import {
   profileAgentSubpage,
   SignInCard,
 } from "./ProfilesView";
-import { agentRow, inOnWords, plural, profilePage, signInNote } from "./profiles-model";
+import {
+  agentRow,
+  deleteRefusalWords,
+  inOnWords,
+  type ProfileHistoryHeld,
+  plural,
+  profileHistoryOf,
+  profilePage,
+  signInNote,
+} from "./profiles-model";
 import { SignInTerminal } from "./SignInTerminal";
 import { signInEndNotice, useProfileSignIn } from "./use-profile-sign-in";
 
@@ -548,12 +558,14 @@ export function ProfilesSection({
     providers.find((p) => p.id === provider)?.label ?? provider;
   const revealLabel = platform === "darwin" ? "Show in Finder" : "Show in folder";
 
-  /** Run one act; a refusal is said in the act's own words. The busy mark is
-   * the act's own: another act finishing never clears it. */
+  /** Run one act; a refusal is said in the act's own words, or in its own
+   * sentence where `words` has one for it. The busy mark is the act's own:
+   * another act finishing never clears it. */
   const act = async <T,>(
     key: string,
     failure: string,
     run: () => Promise<T>,
+    words?: (cause: unknown) => string | null,
   ): Promise<T | null> => {
     if (inFlight.current.has(key)) return null;
     inFlight.current.add(key);
@@ -562,7 +574,11 @@ export function ProfilesSection({
     try {
       return await run();
     } catch (cause) {
-      if (mounted.current) setNotice({ tone: "error", text: refusalSentence(failure, cause) });
+      if (mounted.current)
+        setNotice({
+          tone: "error",
+          text: words?.(cause) ?? refusalSentence(failure, cause),
+        });
       return null;
     } finally {
       inFlight.current.delete(key);
@@ -635,13 +651,44 @@ export function ProfilesSection({
     return done !== null;
   };
 
-  const remove = async (): Promise<void> => {
+  // HR-V4 (HR-D4, HR-D26; DESIGN.md §8 "A profile's delete asks about its history") — what History holds of the
+  // profile, read when its delete's question opens (`index.bulks`): the box is drawn only while it holds some, and a
+  // History that cannot answer (an older fieldd, or none running) leaves the question as it was, nothing asked
+  const [deleteHistory, setDeleteHistory] = useState<{
+    readonly set: string;
+    readonly held: ProfileHistoryHeld;
+  } | null>(null);
+  const readDeleteHistory = (): void => {
+    if (set === undefined) return;
+    const asked = set.id;
+    setDeleteHistory(null);
+    client
+      .request("index.bulks", {})
+      .then((answer) => profileHistoryOf(IndexBulksResult.parse(answer), asked))
+      .then(
+        (held) => {
+          if (mounted.current) setDeleteHistory({ set: asked, held });
+        },
+        () => undefined,
+      );
+  };
+
+  /** The delete, with what its box chose (absent where no box stood: today's delete, which keeps). Ticked, the one
+   * refusal the box adds, `splitting`, is said in its own sentence; every other refusal is today's. */
+  const remove = async (history?: "clear" | "keep"): Promise<void> => {
     if (set === undefined) return;
     const label = set.label;
-    const done = await act("delete", `Couldn't delete ${label}`, async () =>
-      AgentsProfileSetsDeleteResult.parse(
-        await client.request("agents.profileSets.delete", { set: set.id }),
-      ),
+    const done = await act(
+      "delete",
+      `Couldn't delete ${label}`,
+      async () =>
+        AgentsProfileSetsDeleteResult.parse(
+          await client.request("agents.profileSets.delete", {
+            set: set.id,
+            ...(history === undefined ? {} : { history }),
+          }),
+        ),
+      (cause) => deleteRefusalWords(label, cause),
     );
     if (done !== null && mounted.current) onLeave();
   };
@@ -942,7 +989,9 @@ export function ProfilesSection({
         onGlyph={(glyph) => void update("glyph", { glyph })}
         onMakeDefault={() => void update("default", { default: true })}
         onReveal={() => void reveal()}
-        onDelete={() => void remove()}
+        onDelete={(history) => void remove(history)}
+        deleteHistory={deleteHistory?.set === page.set.id ? deleteHistory.held : null}
+        onDeleteArmed={readDeleteHistory}
         onNewProfile={
           // AO-5 — This Mac explains itself while it is the only profile
           page.set.kind === "native" && context.sets.every((other) => other.kind === "native")

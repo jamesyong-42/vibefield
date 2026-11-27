@@ -612,6 +612,46 @@
   line-height: 1.45;
 }
 
+/* HR-V4 (HR-D4, HR-D26; DESIGN.md §8 "A profile's delete asks about its history"): the question's one choice — the
+   tick's box, 18 in a column of 18, 10 from its label (12.5/18), its detail at 11.5 in the tertiary ink, the row
+   padded 8 10 with corners 10 on the foreground at 3.5% — and the line under it, as the question's own lines */
+.vf-profiles-confirm-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  max-width: 62ch;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--vf-foreground) 3.5%, transparent);
+}
+
+.vf-profiles-confirm-option-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vf-profiles-confirm-option-label {
+  color: var(--vf-text-primary);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.vf-profiles-confirm-option-detail {
+  color: var(--vf-text-tertiary);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+.vf-profiles-confirm-after {
+  max-width: 62ch;
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+
 .vf-profiles-confirm-acts {
   display: flex;
   gap: 8px;

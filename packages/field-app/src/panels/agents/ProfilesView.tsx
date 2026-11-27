@@ -1,6 +1,12 @@
 import type { AgentProfileSet, AgentSignInRoute, AgentSignInService } from "@vibefield/contracts";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
-import { EmptyState, InlineNotice, UiButton, UiSwitch } from "@vibefield/design-kit/primitives";
+import {
+  EmptyState,
+  InlineNotice,
+  UiButton,
+  UiSwitch,
+  UiTick,
+} from "@vibefield/design-kit/primitives";
 import { AgentIcon, ProfileGlyph } from "@vibefield/puppeteer-view-sdk/react";
 import { PROFILE_GLYPHS, profileGlyphName } from "@vibefield/puppeteer-view-sdk/toolkit";
 import { ServiceMark, suggestProfileGlyph } from "@vibefield/puppeteer-views";
@@ -23,12 +29,14 @@ import { PlanTierMark } from "./PlanTierMark";
 import { spokenPlanName, type TierMark, tierMarks } from "./plan-tier";
 import {
   defaultSwitchWords,
+  deleteHistoryWords,
   deleteWords,
   emptyProfileWords,
   inOnWords,
   type PlanBadge,
   type PlanCard,
   type ProfileAgentRow,
+  type ProfileHistoryHeld,
   type ProfilePageModel,
   signInLines,
   signOutWords,
@@ -985,7 +993,10 @@ export function GlyphPopUp({
 /* ── the two-step confirm (P7) ────────────────────────────────────────────── */
 
 /** A row with an explanation and one act; the act asks first, in place: the
- * question, exactly what goes, the act again, Cancel. Red is text only. */
+ * question, exactly what goes, the act again, Cancel. Red is text only.
+ * HR-V4 (HR-D4, HR-D26, 2026-11-26): a question may carry one choice, a box
+ * tick with its label and detail (`option`), and a line under it (`after`):
+ * a profile's delete asks whether its sessions leave History with it. */
 export function ConfirmRow({
   title,
   description,
@@ -996,6 +1007,9 @@ export function ConfirmRow({
   danger = false,
   disabled = false,
   busy = false,
+  option,
+  after,
+  onArm,
   onConfirm,
 }: {
   title: string;
@@ -1009,6 +1023,19 @@ export function ConfirmRow({
   danger?: boolean;
   disabled?: boolean;
   busy?: boolean;
+  /** one choice inside the question: the tick's box, 18, its label and its detail under it */
+  option?:
+    | {
+        readonly label: string;
+        readonly detail: string;
+        readonly checked: boolean;
+        readonly onChange: (checked: boolean) => void;
+      }
+    | undefined;
+  /** a line under the choice, before the acts */
+  after?: string | undefined;
+  /** told each time the row arms (a question that reads what it asks about) */
+  onArm?: (() => void) | undefined;
   onConfirm: () => void;
 }): ReactElement {
   const [armed, setArmed] = useState(false);
@@ -1033,7 +1060,10 @@ export function ConfirmRow({
             ref={arm}
             variant={danger ? "danger" : "quiet"}
             disabled={disabled || busy}
-            onClick={() => setArmed(true)}
+            onClick={() => {
+              setArmed(true);
+              onArm?.();
+            }}
           >
             {action}
           </UiButton>
@@ -1055,6 +1085,24 @@ export function ConfirmRow({
             {question}
           </p>
           <p className={`vf-profiles-confirm-what ${labelCls}`}>{what}</p>
+          {option !== undefined && (
+            <div className="vf-profiles-confirm-option">
+              <UiTick
+                shape="box"
+                label={option.label}
+                checked={option.checked}
+                disabled={busy}
+                onChange={option.onChange}
+              />
+              <span className="vf-profiles-confirm-option-words">
+                <span className="vf-profiles-confirm-option-label">{option.label}</span>
+                <span className="vf-profiles-confirm-option-detail">{option.detail}</span>
+              </span>
+            </div>
+          )}
+          {after !== undefined && (
+            <p className={`vf-profiles-confirm-after ${labelCls}`}>{after}</p>
+          )}
           <div className="vf-profiles-confirm-acts">
             <UiButton
               ref={act}
@@ -1101,7 +1149,13 @@ export interface ProfilePageViewProps {
   onGlyph: (glyph: string) => void;
   onMakeDefault: () => void;
   onReveal: () => void;
-  onDelete: () => void;
+  /** HR-V4 (HR-D4) — the delete, with what the box chose: `clear` (ticked) or `keep`; absent where no box stood */
+  onDelete: (history?: "clear" | "keep") => void;
+  /** HR-V4 (HR-D26) — what History holds of this profile, read when the delete arms: absent or null, nothing to
+   * ask about (none held, or History could not answer), and the question is today's */
+  deleteHistory?: ProfileHistoryHeld | null | undefined;
+  /** told when the delete's question opens, so the host reads what History holds */
+  onDeleteArmed?: (() => void) | undefined;
   /** a plan card's act: sign its account's agent in again, or a borrower in with its own login */
   onPlanAct?: ((card: PlanCard) => void) | undefined;
   /** AO-5 — This Mac explains itself while it is the only profile: given, its
@@ -1128,10 +1182,18 @@ export function ProfilePageView({
   onMakeDefault,
   onReveal,
   onDelete,
+  deleteHistory = null,
+  onDeleteArmed,
   onPlanAct,
   onNewProfile,
 }: ProfilePageViewProps): ReactElement {
   const { set, rows } = page;
+  // HR-D4 — the box starts ticked, each time the question opens: the history goes with the profile unless you say so
+  const [clearHistory, setClearHistory] = useState(true);
+  const historyBox =
+    deleteHistory !== null && deleteHistory.held
+      ? deleteHistoryWords(set.label, deleteHistory)
+      : null;
   const managed = set.kind === "managed";
   const [lit, setLit] = useState<string | null>(null);
   const light: PlanLight = { lit, onLight: setLit };
@@ -1346,7 +1408,24 @@ export function ProfilePageView({
             danger
             disabled={removal.blocked}
             busy={busy === "delete"}
-            onConfirm={onDelete}
+            option={
+              historyBox === null
+                ? undefined
+                : {
+                    label: historyBox.label,
+                    detail: historyBox.detail,
+                    checked: clearHistory,
+                    onChange: setClearHistory,
+                  }
+            }
+            after={historyBox?.after}
+            onArm={() => {
+              setClearHistory(true);
+              onDeleteArmed?.();
+            }}
+            onConfirm={() =>
+              historyBox === null ? onDelete() : onDelete(clearHistory ? "clear" : "keep")
+            }
           />
         </section>
       )}
