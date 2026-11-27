@@ -458,16 +458,19 @@ export class HistoryBulks {
     const at = this.#opts.now().toISOString();
     const finished: { bulk: BulkId; store: string }[] = [];
     for (const { bulk, store } of left) {
-      // only the bulk's CURRENT store is a clear to finish: the record still lists it, under that bulk
       const def = this.#record.bulks().find((each) => each.id === bulk);
-      if (def === undefined || def.store !== store) {
+      if (def === undefined) {
         this.#logger.warn(
           "fieldd.history.unfinished_skipped",
-          "An unfinished clear names no current store of its bulk",
-          {
-            store,
-          },
+          "An unfinished clear names a bulk the record's model does not hold",
+          { store },
         );
+        continue;
+      }
+      // the model already moved this bulk past that store (its clear reached the model and not rosetta: a record
+      // rosetta refused, or one that could not be written): only the publish is left to do
+      if (def.store !== store) {
+        finished.push({ bulk, store });
         continue;
       }
       this.#clearing.add(bulk);

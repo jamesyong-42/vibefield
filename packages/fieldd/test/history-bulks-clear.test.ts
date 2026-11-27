@@ -683,6 +683,44 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     }
   });
 
+  it("a clear the model already holds and rosetta never applied is finished by the publish alone, never cleared twice", async () => {
+    const log: string[] = [];
+    const record: BulkRecordPort = {
+      // the model moved the bulk on to its next generation; the last record rosetta took still lists the old store
+      bulks: () => [{ id: `ran:${CC}`, store: `${HERE}-g2`, kind: CC }],
+      unfinished: () => [{ bulk: `ran:${CC}`, store: HERE }],
+      clear: () => {
+        throw new Error("cleared twice");
+      },
+      apply: async () => {
+        log.push("apply");
+        return { state: "deferred" };
+      },
+      bringIn: () => false,
+      endProfile: () => ({ deleting: null }),
+      members: () => [],
+      wouldPublish: () => undefined,
+      written: () => true,
+    };
+    const w = world();
+    const bulks = new HistoryBulks({
+      record,
+      client: { ...({} as StoreClientPort) },
+      census: async () => [],
+      sparks: () => [],
+      homes: HOMES,
+      marks: w.marks,
+      runs: {
+        settled: () => true,
+        liveIn: () => [],
+        stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+      },
+      now: () => new Date(AT),
+    });
+    expect(await bulks.finishInterrupted()).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
+    expect(log).toEqual(["apply"]);
+  });
+
   it("nothing unfinished: finishInterrupted() does nothing", async () => {
     const w = world();
     w.log.length = 0;
