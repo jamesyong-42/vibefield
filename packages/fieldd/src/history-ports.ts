@@ -48,6 +48,14 @@ export interface BulkRecordPort {
   bulks(): readonly BulkDef[];
   /** adds; never withdraws */
   bringIn(kinds: readonly string[], at: string): boolean;
+  /** Tries the record this clear would publish, and changes nothing (2026-11-27; step 3's try, before any tomb): the
+   * bulk's store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as
+   * tombs of that store. Answers undefined when that record renders and validates, else the refusal. */
+  wouldPublish(
+    bulk: BulkId,
+    rows: readonly { agent: string; session: string; set?: string }[],
+    at: string,
+  ): { readonly rule: string; readonly message: string } | undefined;
   clear(bulk: BulkId, at: string): { deleting: string; next: string | null };
   endProfile(set: string, mode: "clear" | "keep", at: string): { deleting: string | null };
   /** publish, then S3; resolves with its answer */

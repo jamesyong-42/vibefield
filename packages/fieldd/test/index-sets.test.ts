@@ -309,6 +309,11 @@ describe("the ports the clears build to (S15.7)", () => {
     const record = {
       bulks: () => [def],
       bringIn: (kinds: readonly string[], _at: string) => kinds.length > 0,
+      wouldPublish: (
+        _bulk: BulkId,
+        _rows: readonly { agent: string; session: string; set?: string }[],
+        _at: string,
+      ) => undefined,
       clear: (_bulk: BulkId, _at: string) => ({ deleting: def.store, next: `${def.store}-g2` }),
       endProfile: (_set: string, mode: "clear" | "keep", _at: string) => ({
         deleting: mode === "clear" ? "profile-work" : null,
