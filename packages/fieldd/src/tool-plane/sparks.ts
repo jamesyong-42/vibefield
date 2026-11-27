@@ -119,6 +119,18 @@ export class SparkStore {
     durableRenameSync(temp, path);
   }
 
+  /** HR-V4 (2026-11-26, S16 items 8 and 9; vh-5) — spark history cleared, on this spark: its record re-read as it
+   * stands on disk, its `session` dropped (its next message starts a new conversation, never a resume of the cleared
+   * one) and `historyClearedAt` set, in one signed write. Nothing else of the record changes, `updatedAt` included.
+   * False when the spark is gone; throws the store's refusal when the disk does not answer. */
+  clearHistory(id: SparkId, at: string): boolean {
+    const current = this.get(id);
+    if (current === undefined) return false;
+    const { session: _session, ...kept } = current;
+    this.write({ ...kept, historyClearedAt: at });
+    return true;
+  }
+
   #read(path: string): SparkRecord | undefined {
     const read = this.#signer.read(path);
     if ("why" in read) return this.#setAside(path, read.why);
