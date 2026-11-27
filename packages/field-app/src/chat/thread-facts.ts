@@ -36,7 +36,7 @@ import type { TranscriptReading } from "./transcript-port";
 // - A turn's prompt is VibeField's when its words equal a say's (a paste's wrapper taken off, every run of whitespace
 //   one space, trimmed) and it began within two minutes of the say's delivery, else of the say's own time. Pairs are
 //   taken nearest first, a tie going to the older prompt; a say matches one prompt, a prompt one say. No prompt id is
-//   used: the record holds none (PLAN Q29).
+//   used: the record holds none (build question 29, ruled 2026-11-26).
 // - A say not matched, and an act, stand as items by their time (S10.3's placement). The record's failed line is
 //   drawn after the turn whose span holds its time, only while that turn reads `unknown` (an agent whose ends History's
 //   service does not record); when the service says the turn failed, its outcome draws the line once.

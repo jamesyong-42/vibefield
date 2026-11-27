@@ -6,7 +6,7 @@ import type { TranscriptReading } from "./transcript-port";
 // conversation is a fresh run and the runs that resume it, as the fold groups them. Its chain is the ids its runs'
 // `session` lines name, ordered by each line's `at` (the time of the move), then its `seq`, then its run's place, the
 // LAST occurrence of an id kept: the session a conversation is in now is always its chain's last, and a run that went
-// A, B, A reads [B, A]. The phone folds its reading the same way (`SparkTranscriptReading.spine`, vfp-3) and is held
+// A, B, A reads [B, A]. The phone folds its reading the same way (`SparkTranscriptReading.spine`, HR-V7) and is held
 // to this fold through the thread's goldens (`test/chat-thread-goldens.test.ts`).
 //
 // The record never holds an agent's own id (AR-L1): a `session` line names rosetta's. A run whose lines name no

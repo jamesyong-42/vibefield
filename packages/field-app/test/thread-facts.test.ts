@@ -1,7 +1,7 @@
 /**
  * HR-V5 (2026-11-27; S20.1, S20.2) — the thread's facts and the two rules the phone is held to. Says, acts and a
  * failed turn come from the record; reply, tool, gap, a turn's start and end and words typed in the terminal never
- * do. A prompt is VibeField's by its words and its time, pairs nearest first, each matched once (PLAN Q29). The
+ * do. A prompt is VibeField's by its words and its time, pairs nearest first, each matched once (build question 29, ruled 2026-11-26). The
  * record's failed line is drawn after the turn whose span holds it, only while that turn reads `unknown`.
  */
 
@@ -224,7 +224,7 @@ const sayFact = (
 const prompt = (key: string, text: string, at: number | null): PromptFacts => ({ key, text, at });
 const T0 = Date.parse(AT);
 
-describe("the prompt rule (S20.1; PLAN Q29): words and time, nearest first, each once", () => {
+describe("the prompt rule (S20.1; build question 29, ruled 2026-11-26): words and time, nearest first, each once", () => {
   it("compares words with a paste's wrapper taken off and every run of whitespace one space", () => {
     expect(
       promptWords('<pasted_content id="d2c1">\nRead  the\ttest\n</pasted_content id="d2c1">'),

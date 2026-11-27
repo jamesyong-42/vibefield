@@ -5,7 +5,7 @@
  * spine (`spine`), out. The writer holds no rule of its own: it composes the product's pure functions
  * (`threadSpineOf`, `threadFactsOf`, `ownPromptOf`, `usedToolsWords`, the rows' words, through `threadFlowOf`) with
  * the shared view's own placement (`conversationRowsOf`, `conversationLeads`). The phone's port of the two rules (the
- * kit's `ChatThreadRules`, vfp-4) is held to the same files, copied into its fixtures and pinned byte for byte by
+ * kit's `ChatThreadRules`, HR-V7) is held to the same files, copied into its fixtures and pinned byte for byte by
  * `pnpm check:ios-fixtures`; a case added here is a required kit mirror at once.
  *
  * `VF_WRITE_GOLDENS=1` writes the files; without it, each must equal what the product says now, byte for byte. The day
@@ -985,7 +985,7 @@ const CASES: readonly ThreadCase[] = [
   {
     name: "same-words",
     about:
-      "The same short words typed in the terminal and sent from Chat within two minutes: the nearer prompt is the say and wears its receipt, the other is the view's own bubble (PLAN Q29)",
+      "The same short words typed in the terminal and sent from Chat within two minutes: the nearer prompt is the say and wears its receipt, the other is the view's own bubble (build question 29, ruled 2026-11-26)",
     spark: sparkInput(),
     runs: [ONLY],
     raw: {

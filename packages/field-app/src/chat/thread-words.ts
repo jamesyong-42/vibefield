@@ -1,5 +1,6 @@
 import { type ComposeSayChip, composeSayStateOf, VIBEFIELD_MCP_SERVER } from "@vibefield/contracts";
 import type { TimelineEntry, ToolAction } from "@vibefield/rosetta-protocol";
+import type { ConversationViewWords } from "@vibefield/rosetta-room/conversation";
 import type { SparkEntry } from "./spark-status";
 
 // THE THREAD'S WORDS (TH-1; HR-V5, 2026-11-27; DESIGN.md §9 "Chat's words", §8 "Chat's thread"). Pure: every sentence
@@ -134,8 +135,8 @@ export const THREAD_WORDS = {
 /** The shared view's seven drawn strings in VibeField's words (HR-V5, 2026-11-27, the lead's words for the view's
  * `words` slot): a stretch's rows while they are read, when they can't be (the whole line: why is not said), the row
  * that reads older ones, a turn whose oldest parts were not sent, a picture that can't be had and its retry, and a
- * video's play button. Shaped as the view's `ConversationViewWords`: a slot is the whole line. */
-export const THREAD_VIEW_WORDS = Object.freeze({
+ * video's play button. The compiler holds them to the view's `ConversationViewWords`: a slot is the whole line. */
+export const THREAD_VIEW_WORDS: ConversationViewWords = Object.freeze({
   runReading: "Reading…",
   runFailed: (_reason: string): string => "Couldn't read these steps.",
   runEarlier: "Earlier steps",
@@ -163,7 +164,7 @@ export function usedToolsWords(run: {
   return count > 0 ? FLOW_WORDS.tools(count) : null;
 }
 
-/** The line after a turn: a failed turn alone says it couldn't finish (LEAD-DECISIONS-3 B2 as DESIGN.md writes it);
+/** The line after a turn: a failed turn alone says it couldn't finish (DESIGN.md §8 "Chat's thread", a turn's other parts);
  * finished, stopped, cut off, open, unknown and a state this build does not know say nothing. */
 export function threadOutcomeWords(
   outcome: { readonly state: string },
