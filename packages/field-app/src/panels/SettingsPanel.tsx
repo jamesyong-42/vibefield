@@ -45,6 +45,7 @@ import {
   type SettingsProfilesNav,
   type SettingsSubpage,
 } from "./SettingsDialog";
+import { SparksSettings } from "./SparksSettings";
 import { SystemSection } from "./SystemSection";
 import {
   buttonCls,
@@ -630,6 +631,9 @@ export function SettingsPanel({
     );
   } else if (activePage === "history") {
     pageContent = <HistorySettings />;
+  } else if (activePage === "sparks") {
+    // HR-V4 (HR-D17) — the sparks' own page: their conversations, and the one clear that reaches them
+    pageContent = <SparksSettings />;
   } else if (activePage === "plugins") {
     // N18: Plugins… holds every switch, so this page lists no plugin and sends nothing
     pageContent = <PluginsSection />;

@@ -21,6 +21,7 @@ export type SettingsPage =
   | "agents"
   | "profiles"
   | "history"
+  | "sparks"
   | "plugins"
   | "devices"
   | "terminal"
@@ -41,6 +42,7 @@ interface PageMeta {
     | "agents"
     | "profiles"
     | "history"
+    | "sparkle"
     | "plugin"
     | "mesh"
     | "terminal"
@@ -96,11 +98,20 @@ const PAGES: readonly PageMeta[] = [
     icon: "profiles",
   },
   {
-    // AO-D9 — the home of whose history is read (DESIGN.md §8 "Settings → History").
+    // AO-D9 — the home of whose history is read (DESIGN.md §8 "Settings → History"); HR-V3, HR-V4 (2026-11-26):
+    // what History keeps, each kind listed, measured and cleared on its own
     id: "history",
     label: "History",
-    description: "Whose past sessions History reads on this Mac.",
+    description: "What History keeps on this Mac, and what it brings in.",
     icon: "history",
+  },
+  {
+    // HR-V4 (HR-D17, HR-D18, HR-D27; DESIGN.md §8 "Settings → Sparks") — the sparks' own page, after History, where
+    // their conversations are counted and cleared, only here and only whole. No tag beside it in the rail (Q33).
+    id: "sparks",
+    label: "Sparks",
+    description: "Your sparks, and the conversations VibeField keeps for them.",
+    icon: "sparkle",
   },
   {
     id: "plugins",
@@ -154,7 +165,11 @@ interface NavGroup {
 const NAV_GROUPS: ReadonlyArray<NavGroup> = [
   { id: "account", label: "Account", pages: ["account", "devices"] },
   { id: "preferences", label: "Preferences", pages: ["general", "appearance", "sound", "canvas"] },
-  { id: "workspace", label: "Workspace", pages: ["agents", "history", "plugins", "terminal"] },
+  {
+    id: "workspace",
+    label: "Workspace",
+    pages: ["agents", "history", "sparks", "plugins", "terminal"],
+  },
   { id: "support", label: "Support", pages: ["updates", "diagnostics", "advanced"] },
 ];
 
@@ -407,6 +422,7 @@ const PAGE_GLYPH: Record<PageMeta["icon"], GlyphName> = {
   agents: "agents",
   profiles: "profiles",
   history: "history",
+  sparkle: "sparkle",
   plugin: "plugin",
   mesh: "mesh",
   terminal: "terminal",

@@ -1,0 +1,33 @@
+/* A clear asked once, in the page (track HR, HR-V4; DESIGN.md §8 "Settings → History", each Clear…; "Settings →
+   Sparks"): a box ringed by the strong hairline, corners 12, padded 10 12, 8 between its lines, at 12.5/18 in the
+   primary ink, its first line the question at 600, its acts 6 apart. Under a kind's row it stands 40 in, under the
+   agent's label; under a section's own row, at the section's edge. Tokens only. */
+.vf-settings-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--vf-hairline-strong);
+  color: var(--vf-text-primary);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.vf-settings-ask[data-inset] {
+  margin-left: 40px;
+}
+
+.vf-settings-ask > p {
+  margin: 0;
+}
+
+.vf-settings-ask > .vf-settings-ask-question {
+  font-weight: 600;
+}
+
+.vf-settings-ask-acts {
+  display: flex;
+  gap: 6px;
+}

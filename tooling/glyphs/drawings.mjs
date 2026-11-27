@@ -853,7 +853,7 @@ export const DRAWINGS = {
   sparkle: {
     label: "Sparkle",
     group: "actions",
-    role: "New spark, Chat's create on the line (⌘N, SP-1c); the catalog's callout",
+    role: "New spark, Chat's create on the line (⌘N, SP-1c); the catalog's callout; Settings → Sparks' rail at 18, and the row of the sparks you deleted at 16",
     instrument: {
       s: `${P(SPARK)}${P("M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z")}`,
     },

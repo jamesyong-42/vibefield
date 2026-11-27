@@ -661,9 +661,11 @@ describe("SettingsDialog — Agents, and a page below it", () => {
     );
     expect(nav.indexOf("Agents settings")).toBeGreaterThanOrEqual(0);
     // AO-D9 (DESIGN.md §8 "Settings → History") — History's page follows Agents
-    // and its profiles (none here), and Plugins follows History
+    // and its profiles (none here); HR-V4 (DESIGN.md §8 "Settings → Sparks") — the
+    // sparks' own page follows History, and Plugins follows Sparks
     expect(nav.indexOf("History settings")).toBe(nav.indexOf("Agents settings") + 1);
-    expect(nav.indexOf("Plugins settings")).toBe(nav.indexOf("History settings") + 1);
+    expect(nav.indexOf("Sparks settings")).toBe(nav.indexOf("History settings") + 1);
+    expect(nav.indexOf("Plugins settings")).toBe(nav.indexOf("Sparks settings") + 1);
     expect(
       container.querySelector('[aria-label="Agents settings"]')?.getAttribute("aria-current"),
     ).toBe("page");

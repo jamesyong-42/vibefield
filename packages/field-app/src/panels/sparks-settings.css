@@ -1,0 +1,101 @@
+/* Settings → Sparks (track HR, HR-V4; HR-D17, HR-D18, HR-D27; DESIGN.md §8 "Settings → Sparks"). The total at 12/18 in
+   the secondary ink, 6 over the rows. A row is at least 44 tall, padded 5 0, in three columns (28, the words, the
+   size) 12 apart, a hairline between rows; the name at 13/18 and 500, the line under it at 11.5/16 in the secondary
+   ink, the size at 11.5 in the tertiary ink with tabular figures. The fold's row: its name in the secondary ink after
+   `chevron` 14 in the tertiary ink. The deleted sparks' row: `sparkle` 16 in the tertiary ink, its name in the
+   secondary ink. The note at 12/18 in the secondary ink, 10 under the rows. A refusal under the section in the
+   attention ink (12/18). Tokens only. */
+.vf-sparks-settings-total {
+  margin: 0 0 6px;
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.vf-sparks-settings-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-sparks-settings-row {
+  display: grid;
+  min-height: 44px;
+  box-sizing: border-box;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.vf-sparks-settings-row + .vf-sparks-settings-row {
+  box-shadow: inset 0 1px 0 var(--vf-hairline);
+}
+
+.vf-sparks-settings-mark {
+  display: flex;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  color: var(--vf-text-tertiary);
+}
+
+.vf-sparks-settings-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.vf-sparks-settings-name {
+  overflow: hidden;
+  color: var(--vf-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-sparks-settings-line {
+  overflow: hidden;
+  color: var(--vf-text-secondary);
+  font-size: 11.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-sparks-settings-size {
+  color: var(--vf-text-tertiary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the fold and the deleted sparks speak in the secondary ink */
+.vf-sparks-settings-row[data-row] .vf-sparks-settings-name {
+  color: var(--vf-text-secondary);
+}
+
+.vf-sparks-settings-more {
+  display: contents;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.vf-sparks-settings-note {
+  margin: 10px 0 0;
+  color: var(--vf-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.vf-sparks-settings-error {
+  margin: 8px 0 0;
+  color: var(--vf-ink-attention);
+  font-size: 12px;
+  line-height: 18px;
+}
