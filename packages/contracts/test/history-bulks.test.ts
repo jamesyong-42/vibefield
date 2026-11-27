@@ -23,7 +23,9 @@ import {
   IndexBulksClearResult,
   IndexBulksResult,
 } from "../src/history-bulks";
-import { METHODS } from "../src/methods";
+import { METHODS, reachableFromTailnet } from "../src/methods";
+import { PLUGIN_CAPABILITY_ELIGIBILITY } from "../src/plugins";
+import { PEER_FIELDD_SCOPES, TAILNET_SCOPES } from "../src/registries";
 import { HISTORY_KEPT_MOMENT, SetupMomentKey, SetupMomentParams } from "../src/setup";
 
 // HR-V3, HR-V4 (2026-11-26) — History's bulks at the doors (S16): the read, the clear of one bulk, the sparks' own bulk
@@ -56,17 +58,30 @@ describe("the doors (S16)", () => {
     });
   });
 
-  it("reads and clears the sparks' own bulk on sparks.use, local; only the read is idempotent", () => {
+  // HR (mend, 2026-11-26): this case said sparks.use. That scope is in the phone's preset, so a phone's principal
+  // passed the scope check of a door that deletes and only the handler refused it. Both doors moved to index.manage.
+  it("reads and clears the sparks' own bulk on index.manage, the window's own, local; only the read is idempotent", () => {
     expect(row("compose.sparks.history")).toEqual({
-      scope: "sparks.use",
+      scope: "index.manage",
       idempotent: true,
       locality: "local",
     });
     expect(row("compose.sparks.history.clear")).toEqual({
-      scope: "sparks.use",
+      scope: "index.manage",
       idempotent: false,
       locality: "local",
     });
+  });
+
+  it("puts neither spark-history door's scope in TAILNET_SCOPES: a phone fails the scope check before any handler", () => {
+    for (const method of ["compose.sparks.history", "compose.sparks.history.clear"]) {
+      const def = METHODS.find((m) => m.method === method);
+      if (def === undefined || def.scope === null) throw new Error(`${method} has no scope`);
+      expect(TAILNET_SCOPES, method).not.toContain(def.scope);
+      expect(PEER_FIELDD_SCOPES, method).not.toContain(def.scope);
+      expect(reachableFromTailnet(def), method).toBe(false);
+      expect(PLUGIN_CAPABILITY_ELIGIBILITY[def.scope], method).toBeUndefined();
+    }
   });
 
   it("are one-shot calls, never subscriptions", () => {
@@ -153,6 +168,28 @@ describe("index.bulks (S16 item 1)", () => {
     expect([last?.id, last?.kind, last?.state]).toEqual(["team:x", "unknown", "unknown"]);
   });
 
+  it("reads the kept bytes as null while a bulk is still unmeasured, and refuses an answer without them", () => {
+    const raw = fixture("history-bulks.measuring");
+    const answer = IndexBulksResult.parse(raw);
+    expect(answer.keptBytes).toBeNull();
+    const reading = answer.bulks.find((bulk) => bulk.state === "reading");
+    expect([reading?.id, reading?.sessions, reading?.bytes, reading?.readBytes]).toEqual([
+      "out:claude-code",
+      null,
+      null,
+      2147483648,
+    ]);
+    expect(roundTrip(answer)).toEqual(raw);
+    // the door always writes the key: a missing one is not "unmeasured"
+    const { keptBytes, ...missing } = fixture("history-bulks.valid");
+    expect(keptBytes).toBe(7408779264);
+    expect(IndexBulksResult.safeParse(missing).success).toBe(false);
+    for (const wrong of [-1, 1.5, "7408779264", true])
+      expect(IndexBulksResult.safeParse({ ...raw, keptBytes: wrong }).success, String(wrong)).toBe(
+        false,
+      );
+  });
+
   it("reads the remnant when the split left one, and an answer with none", () => {
     const raw = fixture("history-bulks.valid");
     const kept = IndexBulksResult.parse({ ...raw, legacy: { state: "kept", bytes: 734003200 } });
@@ -185,6 +222,27 @@ describe("index.bulks.clear and index.clear (S16 items 2, 3)", () => {
       IndexClearResult.parse({ status, cleared: { sessions: 2154, bytes: 5690831666 } }).cleared,
     ).toEqual({ sessions: 2154, bytes: 5690831666 });
     expect(IndexClearResult.parse({ status }).cleared).toBeUndefined();
+  });
+
+  // HR (mend, 2026-11-26): the answers above are `.passthrough()`, so a read of `cleared` passes with or without the
+  // key in the schema. A refusal only the key can cause holds it.
+  it("refuses a clear's figures that are not counts: a negative session count or byte count", () => {
+    for (const cleared of [
+      { sessions: -1, bytes: 0 },
+      { sessions: 1, bytes: -1 },
+      { sessions: 1, bytes: "5" },
+    ]) {
+      const name = JSON.stringify(cleared);
+      expect(IndexClearResult.safeParse({ status, cleared }).success, name).toBe(false);
+      expect(IndexBulksClearResult.safeParse({ status, cleared }).success, name).toBe(false);
+    }
+    expect(
+      ComposeSparksHistoryClearResult.safeParse({
+        cleared: { conversations: 212, bytes: -1 },
+        sparks: 14,
+        stopped: 1,
+      }).success,
+    ).toBe(false);
   });
 
   it("names the refusals' words, and their details parse as UNAVAILABLE's and PRECONDITION_FAILED's", () => {
@@ -287,6 +345,28 @@ describe("the date a clear leaves (S16 items 6, 9)", () => {
     });
     expect(record.historyClearedAt).toBeNull();
   });
+
+  // HR (mend, 2026-11-26): a spark's summary and record are `.passthrough()`, so the read above holds even without the
+  // key. A refusal only the key can cause holds it: a historyClearedAt that is not an ISO string is refused.
+  it("refuses a historyClearedAt that is not a date's string: a boolean, an object, a number", () => {
+    const list = fixture("compose-sparks-list.cleared");
+    const spark = fixture("compose-sparks-list.valid").sparks[1];
+    for (const wrong of [true, { at: "2026-11-26T06:30:00.000Z" }, 1795674600000]) {
+      const name = JSON.stringify(wrong);
+      const [first, ...rest] = list.sparks;
+      expect(
+        ComposeSparksListResult.safeParse({
+          ...list,
+          sparks: [{ ...first, historyClearedAt: wrong }, ...rest],
+        }).success,
+        name,
+      ).toBe(false);
+      expect(
+        SparkRecord.safeParse({ format: 1, ...spark, historyClearedAt: wrong }).success,
+        name,
+      ).toBe(false);
+    }
+  });
 });
 
 describe("the sparks' own bulk (S16 items 7, 8)", () => {
@@ -306,15 +386,25 @@ describe("the sparks' own bulk (S16 items 7, 8)", () => {
     expect(roundTrip(history)).toEqual(raw);
   });
 
-  it("reads a clear's date as ISO or as epoch ms, and a state it does not know as unknown", () => {
+  it("reads a clear's date as epoch ms, as the door writes it, an ISO one tolerantly, and a state it does not know as unknown", () => {
     const raw = fixture("spark-history.valid");
-    expect(
-      ComposeSparksHistoryResult.parse({ ...raw, clearedAt: "2026-11-26T09:12:00.000Z" }).clearedAt,
-    ).toBe("2026-11-26T09:12:00.000Z");
     expect(ComposeSparksHistoryResult.parse({ ...raw, clearedAt: 1795674600000 }).clearedAt).toBe(
       1795674600000,
     );
+    expect(
+      ComposeSparksHistoryResult.parse({ ...raw, clearedAt: "2026-11-26T09:12:00.000Z" }).clearedAt,
+    ).toBe("2026-11-26T09:12:00.000Z");
     expect(ComposeSparksHistoryResult.parse({ ...raw, state: "trimming" }).state).toBe("unknown");
+  });
+
+  // HR (mend, 2026-11-26): the answer is `.passthrough()`; a refusal only the key can cause holds it.
+  it("refuses a clear's date that is neither: a boolean, an object, a negative number", () => {
+    const raw = fixture("spark-history.valid");
+    for (const wrong of [false, { ms: 1795674600000 }, -1, ""])
+      expect(
+        ComposeSparksHistoryResult.safeParse({ ...raw, clearedAt: wrong }).success,
+        JSON.stringify(wrong),
+      ).toBe(false);
   });
 
   it("answers its clear: the conversations and bytes, the sparks, the runs it stopped", () => {

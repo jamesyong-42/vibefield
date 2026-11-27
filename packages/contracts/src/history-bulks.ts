@@ -130,8 +130,12 @@ export type IndexBulksParams = z.infer<typeof IndexBulksParams>;
 export const IndexBulksResult = z
   .object({
     bulks: z.array(IndexBulk),
-    /** every bulk's bytes on this machine, the sparks' included */
-    keptBytes: z.number().int().nonnegative(),
+    /** HR (mend, 2026-11-26): everything History keeps on this machine, the sum of every bulk's `bytes`, the sparks'
+     * and the remnant's included; `null` while any of them is unmeasured (the page says it is measuring). A bulk
+     * `waiting` to be brought in keeps nothing. The door always writes the key: a missing one does not parse.
+     * "Nothing to clear" is never read from a 0 here, and the figure Clear all of History asks about is this less the
+     * sparks' bulk, which that clear keeps. */
+    keptBytes: z.number().int().nonnegative().nullable(),
     legacy: IndexBulksLegacy.nullable().optional(),
   })
   .passthrough();
@@ -205,7 +209,9 @@ export const ComposeSparkHistoryCount = z
   .passthrough();
 export type ComposeSparkHistoryCount = z.infer<typeof ComposeSparkHistoryCount>;
 
-/** `compose.sparks.history {}` (S16 item 7): `sparks.use`, local, idempotent; a desktop window's alone. `sparks` are the
+/** `compose.sparks.history {}` (S16 item 7): `index.manage`, local, idempotent; a desktop window's alone. (HR, mend of
+ * 2026-11-26: it rode `sparks.use`, which the phone's preset holds; `index.manage` is in no tailnet preset and no
+ * plugin table, so a phone fails the scope check before the handler, whose own refusal stays.) `sparks` are the
  * sparks that exist, `deleted` what sparks you deleted left in the bulk (kept until the bulk is cleared, HR-D18), and
  * `total` the whole. Names and faces come from `compose.sparks.list`. `clearedAt`: when spark history was last
  * cleared, `null` when never. */
@@ -218,6 +224,8 @@ export const ComposeSparksHistoryResult = z
     sparks: z.array(ComposeSparkHistoryRow),
     deleted: ComposeSparkHistoryCount,
     total: ComposeSparkHistoryCount,
+    /** HR (mend, 2026-11-26): epoch milliseconds, as `lastActiveAt` is; the reader still takes an ISO string. A
+     * spark's own `historyClearedAt` (ISO, `compose.ts`) is another field. */
     clearedAt: z
       .union([z.string().min(1), z.number().int().nonnegative()])
       .nullable()
@@ -226,8 +234,9 @@ export const ComposeSparksHistoryResult = z
   .passthrough();
 export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResult>;
 
-/** `compose.sparks.history.clear {}` (S16 item 8): `sparks.use`, local, NOT idempotent; a desktop window's alone,
- * audited. It stops every live run of the sparks, tombstones what the sparks store holds with the sparks' live marks,
+/** `compose.sparks.history.clear {}` (S16 item 8): `index.manage`, local, NOT idempotent; a desktop window's alone,
+ * audited. (HR, mend of 2026-11-26: it rode `sparks.use`, the phone's; a door that deletes is held by the window's own
+ * scope, and the handler's refusals stay as the second wall.) It stops every live run of the sparks, tombstones what the sparks store holds with the sparks' live marks,
  * clears and applies, removes each spark's run files (keeping `kept.json`), and for each spark drops its `session` and
  * sets `historyClearedAt` in one signed write. A spark's record, home and kept record are never touched. Refused,
  * changing nothing: `splitting`, `reading`, and `sparks-running` with `remaining` (HISTORY_CLEAR_REFUSALS). */

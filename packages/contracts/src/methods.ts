@@ -3453,20 +3453,24 @@ export const METHODS: MethodDef[] = [
     locality: "federate",
   }),
   // HR-V4 (2026-11-26, S16 items 7 and 8; HR-D17, HR-D27; history-bulks.ts) — the sparks' own bulk in Settings →
-  // Sparks: what it keeps, spark by spark, and its one clear. The family's `sparks.use`, but `local`: a desktop
-  // window's alone (the handler refuses the phone, a plugin, an MCP agent and a peer). The read is idempotent; the clear
-  // stops the sparks' runs and deletes, so it is not.
+  // Sparks: what it keeps, spark by spark, and its one clear. A desktop window's alone, `local`. The read is
+  // idempotent; the clear stops the sparks' runs and deletes, so it is not.
+  // HR (mend, 2026-11-26): both ride `index.manage`, not the family's `sparks.use`. `sparks.use` is in the phone's
+  // preset (TAILNET_SCOPES), so a phone's principal passed the scope check of a door that deletes and only the
+  // handler's refusal stood. `index.manage` is local-only for good, in no tailnet preset and no plugin eligibility
+  // table, and the window holds it for Settings → History. The handler's own refusals of the phone, a plugin, an MCP
+  // agent and a peer stay, as the second wall.
   defineMethod({
     surface: "product",
     method: "compose.sparks.history",
-    scope: "sparks.use",
+    scope: "index.manage",
     idempotent: true,
     locality: "local",
   }),
   defineMethod({
     surface: "product",
     method: "compose.sparks.history.clear",
-    scope: "sparks.use",
+    scope: "index.manage",
     idempotent: false,
     locality: "local",
   }),

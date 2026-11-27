@@ -1,0 +1,48 @@
+{
+  "bulks": [
+    {
+      "id": "ran:claude-code",
+      "kind": "ran-here",
+      "agent": "claude",
+      "agentKind": "claude-code",
+      "root": "~/.claude",
+      "state": "kept",
+      "sessions": 312,
+      "bytes": 1288490188,
+      "readBytes": null
+    },
+    {
+      "id": "out:claude-code",
+      "kind": "outside",
+      "agent": "claude",
+      "agentKind": "claude-code",
+      "root": "~/.claude",
+      "state": "reading",
+      "sessions": null,
+      "bytes": null,
+      "readBytes": 2147483648,
+      "broughtInAt": "2026-11-26T05:31:00Z"
+    },
+    {
+      "id": "profile:work",
+      "kind": "profile",
+      "profileSet": "work",
+      "label": "Work",
+      "deleted": false,
+      "agents": ["claude", "codex"],
+      "state": "kept",
+      "sessions": 88,
+      "bytes": 440401920
+    },
+    {
+      "id": "sparks",
+      "kind": "sparks",
+      "state": "kept",
+      "sessions": 212,
+      "bytes": 671088640,
+      "sparks": 14
+    }
+  ],
+  "keptBytes": null,
+  "legacy": null
+}
