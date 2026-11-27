@@ -2108,12 +2108,19 @@
               HR-V2), and the thread's own port over History's lease (<code>packages/field-app/src/chat/thread-ports.ts</code>
               over <code>history/session-port.ts</code>, HR-V5): one lease per session per port, so History and Chat
               reading one session hold two grants. The thread's chain and facts are read from the record by
-              <code>chat/thread-spine.ts</code> and <code>chat/thread-facts.ts</code> (HR-V5).
-              <span class="badge tone-designed">Designed</span> fieldd writing the <code>session</code> lines, the
-              shared conversation view mounted in a lazy chunk of its own, and Chat's switch to it; then fieldd stops
-              recording replies, tools, a turn's start and end, gaps and words typed in the terminal (HR-V6). Until the
-              switch, nothing mounts the port and Chat draws the record as the paragraph above says
-              (<code>chat/ChatView.tsx</code>).</p>
+              <code>chat/thread-spine.ts</code> and <code>chat/thread-facts.ts</code> (HR-V5). Chat's switch
+              (HR-V5): <code>chat/ChatView.tsx</code> reads the record for VibeField's facts and the spine alone, and
+              mounts the shared conversation view over the port in a lazy chunk of its own
+              (<code>chat/thread-chunk.tsx</code>, whose one dynamic import reaches
+              <code>chat/ThreadConversation.tsx</code>, the one module that imports the view), with VibeField's facts
+              in the view's slots (<code>chat/thread-slots.tsx</code>). The record's replies and tools are no longer
+              drawn. <span class="badge tone-designed">Designed</span> fieldd writing the <code>session</code> lines;
+              then fieldd stops recording replies, tools, a turn's start and end, gaps and words typed in the terminal
+              (HR-V6). Until fieldd writes them, a record names no session, so the thread has no chain to read from
+              History: it draws VibeField's own facts alone, and a spark that worked before says its earlier
+              conversation is not in History. <em>(Corrected 2026-11-27, HR: this said the lazy chunk and Chat's
+              switch were designed, and that until the switch nothing mounts the port and Chat draws the record. The
+              switch landed the same day.)</em></p>
             <p>The read is ticketed (EL2): <code>compose.sparks.transcript.openTicket</code> mints a single-use
               credential for a renderer window of this desktop; the window dials a mille-free transcript worker of
               fieldd's own (TH0-Q5 (b), in the files worker's pattern, so a thread never waits on mille's engine),
