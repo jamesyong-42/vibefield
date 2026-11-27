@@ -2,11 +2,12 @@ import { UiButton } from "@vibefield/design-kit/primitives";
 import { useFielddClient } from "@vibefield/fieldd-client/react";
 import type { ReactElement } from "react";
 import { HistoryConsentPane, type HistoryPaneParts } from "../setup/HistoryConsentPane";
+import { rowsToAsk } from "../setup/history-consent";
 import { HISTORY_WORDS } from "../setup/history-words";
 import { useHistoryCensus } from "../setup/use-history-census";
-import "./history-consent-slot.css";
+import "./history-card.css";
 
-// History's consent slot (track AO, AO-3; AO-D9; DESIGN.md §8 "History is
+// History's card before its past (was History's consent slot; track AO, AO-3; AO-D9; DESIGN.md §8 "History is
 // rosetta's room" — its honest states, amended): while the index waits for
 // consent, the room shows the History pane itself — the same rows and the same
 // act as the Setup Assistant's — on every visit until answered. It is the
@@ -31,11 +32,17 @@ import "./history-consent-slot.css";
 // act says the room behind is a sample; a census with nothing to bring in says
 // "Your history starts here." with Look again, never a dead end; and inside
 // History a census that could not answer says its first sentence alone.
+//
+// *2026-11-26 (track HR, HR-V3; HR-D9, HR-D22; §8 "History" — before its past, as amended):* there is no gate any
+// more. The card stands while no session is listed (the view's `before`), never because the room waits for consent,
+// and it is the pane as amended: a tick on each row of the agents not brought in, every tick on, the third sentence
+// under the rows, and Bring in history off with nothing ticked (History has nowhere to continue to). Once a session
+// is listed the card does not return: what waits outside is offered by a row at the room's head (`HistoryOffer.tsx`).
 
 /** The card behind glass: the History pane's parts, laid out. Controller-free,
  * so the catalog mounts the shipping face over a fixture census. `empty`: the
  * census answered with nothing to bring in. */
-export function HistoryConsentCard({
+export function HistoryBeforeCard({
   parts,
   empty,
   onLookAgain,
@@ -81,7 +88,7 @@ export function HistoryConsentCard({
   );
 }
 
-export function HistoryConsent({
+export function HistoryCard({
   onGranted,
 }: {
   /** the act landed (the record is the set, the service restarted with it) */
@@ -89,7 +96,7 @@ export function HistoryConsent({
 }): ReactElement {
   const client = useFielddClient();
   const { census, lookAgain } = useHistoryCensus(client);
-  const empty = census.kind === "found" && census.rows.length === 0;
+  const empty = census.kind === "found" && rowsToAsk(census.rows).length === 0;
   return (
     <HistoryConsentPane
       census={census}
@@ -97,7 +104,7 @@ export function HistoryConsent({
       onDone={(end) => {
         if (end === "answered") onGranted?.();
       }}
-      frame={(parts) => <HistoryConsentCard parts={parts} empty={empty} onLookAgain={lookAgain} />}
+      frame={(parts) => <HistoryBeforeCard parts={parts} empty={empty} onLookAgain={lookAgain} />}
     />
   );
 }

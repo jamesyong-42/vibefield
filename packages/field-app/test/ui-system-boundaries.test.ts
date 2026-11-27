@@ -707,7 +707,9 @@ describe("UI system ownership boundaries", () => {
     expect(sample).not.toMatch(/className="(?:ah-|tr-)/);
     expect(fixtures).toContain('from "../history/history-sample"');
     expect(fixtures).not.toContain("function historyProjectsClient");
-    expect(preview).toMatch(/<HistoryConsentCard\s/u);
+    expect(preview).toMatch(/<HistoryBeforeCard\s/u);
+    // HR-V3 — the offer plate mounts the shipping row over the fixture agent
+    expect(preview).toMatch(/<HistoryOfferCard\s/u);
   });
 
   it("keeps the import sign's plates an ADAPTER — the room's own reading over the package's simulated cold import, drawn by the shipping circle beside the shipping search button, never its markup (IM-1)", () => {
@@ -1817,7 +1819,9 @@ describe("UI system ownership boundaries", () => {
       "boot/onboarding/wizard-ui.css",
       "setup/setup-sheet.css",
       "setup/history-consent.css",
-      "history/history-consent-slot.css",
+      // HR-V3 — History's card before its past (was its consent slot) and History's head, the offer row
+      "history/history-card.css",
+      "history/history-offer.css",
       "hud/CommandPalette.css",
       "frame/cards/cards.css",
       "hud/LoadingVeil.css",

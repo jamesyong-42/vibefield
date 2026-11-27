@@ -51,17 +51,33 @@ export interface HistoryHoldFacts {
   readonly projects: number | null;
   /** this desktop's sessions in that listing; null before the first */
   readonly sessions: number | null;
-  /** this view saw the first reading begin: the index waiting for consent, or reading with no project listed */
+  /** this view saw the first reading begin: the room before its past, or the index reading with no project listed */
   readonly armed: boolean;
   /** how long the index has been live in this view's sight; null while it is not */
   readonly liveForMs: number | null;
 }
 
+/** Whether the room is before its past (HR-V3, HR-D9; DESIGN.md §8 "History", before its past, as amended
+ * 2026-11-26): no session is listed, and the service is live or still waits for an answer. The glass and its card
+ * stand on this, never on the phase alone: one session run in VibeField, or one profile's session, and the room opens
+ * by itself. An older daemon's `awaiting_consent` is read as an empty that waits, as a live one is. A listing not
+ * answered yet is not before anything. */
+export function historyBeforeItsPast(phase: IndexPhase | null, sessions: number | null): boolean {
+  return sessions === 0 && (phase === "live" || phase === "awaiting_consent");
+}
+
 /** Whether what the view sees arms the hold: the room is before its past, or the index reads and the listing says
  * no project yet. A reading with no listing yet arms nothing: an index that catches up at an ordinary start reads
  * too, and its projects are only not listed YET. */
-export function historyHoldArms(phase: IndexPhase | null, projects: number | null): boolean {
-  return phase === "awaiting_consent" || (phase !== null && READING.has(phase) && projects === 0);
+export function historyHoldArms(
+  phase: IndexPhase | null,
+  projects: number | null,
+  sessions: number | null,
+): boolean {
+  return (
+    historyBeforeItsPast(phase, sessions) ||
+    (phase !== null && READING.has(phase) && projects === 0)
+  );
 }
 
 /** Whether the view holds: see the module's head, and DESIGN.md's "When it holds". */
@@ -78,7 +94,7 @@ export function historyHolds(facts: HistoryHoldFacts): boolean {
       liveForMs !== null &&
       liveForMs < HISTORY_PLACING_BOUND_MS
     );
-  // waiting for consent is the card's; failed, stopped, unconfigured and unknown are the room's own words
+  // before its past is the card's; failed, stopped, unconfigured and unknown are the room's own words
   return false;
 }
 
@@ -109,8 +125,16 @@ export interface HistoryHolding {
   readonly phase: IndexPhase | null;
 }
 
-/** Whether the view holds now: the controller's reading of its catalog port. */
-export function useHistoryHolding(catalog: HistoryCatalogPort): HistoryHolding | null {
+/** What the controller reads of its catalog port (HR-V3): whether the first reading holds, and whether the room is
+ * before its past, which stands the glass with its card. */
+export interface HistoryReading {
+  readonly holding: HistoryHolding | null;
+  readonly before: boolean;
+}
+
+/** Whether the view holds now, and whether the room is before its past: the controller's reading of its catalog
+ * port. */
+export function useHistoryHolding(catalog: HistoryCatalogPort): HistoryReading {
   const phase = useSyncExternalStore(
     useCallback((listener: () => void) => catalog.onWordsChange(listener), [catalog]),
     () => catalog.indexPhase(),
@@ -121,13 +145,14 @@ export function useHistoryHolding(catalog: HistoryCatalogPort): HistoryHolding |
   );
   const projects = listing === null ? null : listing.projects.length;
   const sessions = listing === null ? null : listing.sessions.length;
+  const before = historyBeforeItsPast(phase, sessions);
 
   // The latch and the clock are this view's own sight, kept across renders. A project listed ends the reading for
   // good; the bound's lapse ends it too (below).
   const armed = useRef(false);
   const liveSince = useRef<number | null>(null);
   if (projects !== null && projects > 0) armed.current = false;
-  else if (historyHoldArms(phase, projects)) armed.current = true;
+  else if (historyHoldArms(phase, projects, sessions)) armed.current = true;
   if (phase !== "live") liveSince.current = null;
   else if (liveSince.current === null) liveSince.current = performance.now();
   const holds = historyHolds({
@@ -150,7 +175,8 @@ export function useHistoryHolding(catalog: HistoryCatalogPort): HistoryHolding |
     return () => clearTimeout(timer);
   }, [holds]);
 
-  return useMemo(() => (holds ? { phase } : null), [holds, phase]);
+  const holding = useMemo(() => (holds ? { phase } : null), [holds, phase]);
+  return useMemo(() => ({ holding, before }), [holding, before]);
 }
 
 /** How long the hold may outlast the listing while the room draws it (DESIGN.md §8 "When it lets go"). */

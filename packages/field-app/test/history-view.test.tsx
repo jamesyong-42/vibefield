@@ -1284,8 +1284,8 @@ describe("PJ-6 — New agent's pages turn in place, over the real room", () => {
   }, 30_000);
 });
 
-describe("History's consent slot over the room (rosetta 0.1.3, ux:X7)", () => {
-  it("a grant that lands asks the room's status at once, not at the consent pause's next poll", async () => {
+describe("History's card over the room before its past (rosetta 0.1.3, ux:X7; HR-V3)", () => {
+  it("a grant that lands asks the room's status at once, not at the consent pause's next poll, and the card goes once a session is listed", async () => {
     const CATALOG = fixture("agent-catalog.valid.json");
     let granted = false;
     let landEnroll: (() => void) | null = null;
@@ -1296,6 +1296,13 @@ describe("History's consent slot over the room (rosetta 0.1.3, ux:X7)", () => {
         switch (method) {
           case "agent.catalog":
             return CATALOG;
+          // HR-V3 (HR-D9): before its past is no session listed; once granted, the listing's own answer
+          case "project.list":
+            return granted
+              ? undefined
+              : { rows: [], sources: PROJECTS.sources, groupingVersion: 2 };
+          case "index.sessions":
+            return granted ? undefined : { rows: [], sources: SESSIONS.sources };
           case "index.discoveries":
             return {
               discoveries: [
@@ -1370,10 +1377,12 @@ describe("History's consent slot over the room (rosetta 0.1.3, ux:X7)", () => {
       "the room's status asked again once the grant landed",
       500,
     );
+    // the card stands until a session is listed (HR-D9), never on the phase: the listing is read again
+    await act(async () => client.ping({}));
     await until(
       () => (historySlot()?.querySelector("#vf-history-consent-title") ? null : true),
-      "the room past its consent slot",
-      1_000,
+      "the room past its card",
+      2_000,
     );
   }, 20_000);
 });

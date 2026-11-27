@@ -21,7 +21,7 @@ import {
 } from "react";
 import { COVER_RESERVE_PX, HEAD_BAND_PX } from "../frame/frame-geometry";
 import { type ViewKeys, viewKeysOf } from "../frame/views";
-// HG-2: History before its past — the view's own layer over the room while it waits for consent
+// HG-2: History before its past — the view's own layer over the room while no session is listed (HR-D9)
 import { HistoryConsentMarker, HistoryGlass } from "./HistoryGlass";
 import { type HistoryHolding, useHeldUntilDrawn } from "./history-hold";
 // HG-W1, HG-W4: the room's waits in VibeField's mark
@@ -139,17 +139,22 @@ export interface HistoryRoomViewProps {
    * calls them as it renders. */
   inputs?: RoomHostInputs;
   /** fix7 — the frame's own acts over the room: the index's restart under it
-   * while it has failed (`index-restart.tsx`), and AO-6b's new agent with a past
-   * at its head (`NewAgentPast.tsx`). VibeField's, not the room's. */
+   * while it has failed (`index-restart.tsx`), and History's head, the update
+   * row or the offer of earlier sessions (`HistoryOffer.tsx`, HR-V3).
+   * VibeField's, not the room's. */
   act?: ReactNode;
-  /** AO-3 (AO-D9) — what the room shows while the index waits for consent to
-   * read anything: the History pane itself, "Bring in your past sessions.",
-   * from the controller. It replaces a dead end that pointed at a Settings page
-   * with no such control. Absent (a catalog with no daemon), the room's own
-   * words. *HG-2 (2026-11-08; DESIGN.md §8 "History" — before its past):* it
-   * is a card now, and the view stands it in its own layer over the sample
-   * room (`HistoryGlass.tsx`) while the room's slot holds a marker. */
-  consent?: ReactNode;
+  /** HG-2 (2026-11-08; DESIGN.md §8 "History" — before its past): the card the
+   * view stands in its own layer over the sample room (`HistoryGlass.tsx`),
+   * the History pane itself, "Bring in your past sessions.", from the
+   * controller. While it is given, the room's consent slot holds a marker, so
+   * an older daemon's wait never draws the room's own words. Absent (a catalog
+   * with no daemon), the room's own words. *HR-V3 (HR-D9, 2026-11-26):* it was
+   * `consent`, stood while the room waited for consent; it stands on `before`. */
+  card?: ReactNode;
+  /** HR-V3 (HR-D9; `historyBeforeItsPast`) — the room is before its past: no
+   * session listed, the service live or still waiting. The glass stands the
+   * card only while this holds. Absent: false. */
+  before?: boolean | undefined;
   /** HG-2 — History is the view shown, so the room behind glass develops each
    * time it shows (DESIGN.md §6); shown when absent, as the catalog's plates are. */
   shown?: boolean;
@@ -180,7 +185,8 @@ export function HistoryRoomView({
   roomRef,
   inputs,
   act = null,
-  consent,
+  card: given,
+  before = false,
   shown = true,
   opening,
   importSign,
@@ -193,10 +199,10 @@ export function HistoryRoomView({
     historyWaitMark(carriesOpening(opening?.current ?? null, performance.now())),
   );
   // HG-2: the room's consent slot holds a marker, and the view draws the card
-  // behind glass in its own layer while the marker stands (`HistoryGlass.tsx`).
-  const card = consent === undefined || consent === null || consent === false ? null : consent;
-  const [waiting, setWaiting] = useState(false);
-  const [marker] = useState(() => <HistoryConsentMarker onWaiting={setWaiting} />);
+  // behind glass in its own layer while the room is before its past (HR-D9:
+  // keyed on the listing, `before`, never on the marker; `HistoryGlass.tsx`).
+  const card = given === undefined || given === null || given === false ? null : given;
+  const [marker] = useState(() => <HistoryConsentMarker />);
   // An object ref, not a ref callback: the room's handle type is declared in
   // the package's own React types, and an object ref is the one form both
   // installs agree on structurally. The host's, when it keeps one.
@@ -238,7 +244,7 @@ export function HistoryRoomView({
           unavailable={unavailable}
           unavailableTitle={HISTORY_UNAVAILABLE_TITLE}
           connectingTitle={HISTORY_CONNECTING_TITLE}
-          consent={card === null ? consent : marker}
+          consent={card === null ? undefined : marker}
           emptyPrompt={emptyPrompt}
           onSelect={onSelect}
           {...inputs}
@@ -247,7 +253,7 @@ export function HistoryRoomView({
         />
       </div>
       {(card !== null || held !== null) && (
-        <HistoryGlass waiting={card !== null && waiting} hold={held} shown={shown}>
+        <HistoryGlass before={card !== null && before} hold={held} shown={shown}>
           {card}
         </HistoryGlass>
       )}

@@ -26,7 +26,7 @@ export type GlyphName = (typeof GLYPH_NAMES)[number];
 export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
   plus: {"label":"Plus","group":"actions","role":"Objects — the line's create on Canvas, and the add at the foot of Godview's profiles column: the bare pluses, one to a screen; New profile inside its sheet, + Filter in search"},
   close: {"label":"Close","group":"actions","role":"Close settings, stop loading; the line's plus turned 135°"},
-  check: {"label":"Check","group":"actions","role":"An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line"},
+  check: {"label":"Check","group":"actions","role":"An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line; the tick's mark, 13 round and 12 in the box (the History pane, History's card, a profile's delete)"},
   search: {"label":"Search","group":"actions","role":"The command palette's field"},
   pencil: {"label":"Rename","group":"actions","role":"Rename this field, beside the doc name in the pill"},
   undo: {"label":"Undo","group":"actions","role":"A plugin's settings history; redo is the same drawing flipped"},

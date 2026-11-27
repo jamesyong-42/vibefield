@@ -84,6 +84,7 @@ export function HistorySettingsView({
       ) : (
         <>
           <HistoryConsentRows
+            control="switch"
             rows={rows}
             chosen={consented}
             locked={consented}

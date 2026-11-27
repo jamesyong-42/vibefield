@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { HistorySample } from "./HistorySample";
 import { type HistoryHolding, useHistoryHoldWords } from "./history-hold";
 import { HISTORY_MARK_WIDTH, HistoryMark } from "./history-mark";
@@ -6,24 +6,31 @@ import "./history-glass.css";
 
 // HISTORY BEFORE ITS PAST (track HG, HG-2; HG-D1…HG-D6 ruled by James
 // 2026-11-08; DESIGN.md §8 "History" — before its past, the room behind glass;
-// §6 History's motions). While the index waits for consent the view stands, in
+// §6 History's motions). While the room is before its past the view stands, in
 // its own layer over the room, the sample — the room itself, frosted
 // (`HistorySample.tsx`) — and the card the controller hands it, centred in the
-// room's box. The room's own consent slot holds only a marker: the room
-// unmounts its slot the moment it stops waiting, so the layer is the view's and
-// the card and the sample leave in their own time — the card in 240ms, the
-// sample over 480ms (one 120ms fade each under reduced motion) — uncovering the
-// room's own import, which never waits for them. It develops each time History
-// shows, never on a render of its own: `data-showing` turns between two names
-// for one motion, so each showing restarts it (`history-glass.css`).
+// room's box. The layer is the view's, so the card and the sample leave in
+// their own time — the card in 240ms, the sample over 480ms (one 120ms fade
+// each under reduced motion) — uncovering the room's own import, which never
+// waits for them. It develops each time History shows, never on a render of
+// its own: `data-showing` turns between two names for one motion, so each
+// showing restarts it (`history-glass.css`).
+//
+// HISTORY WITHOUT THE GATE (track HR, HR-V3; HR-D9, 2026-11-26; DESIGN.md §8
+// "History" — before its past, as amended that day): the layer stands while
+// NO SESSION IS LISTED and the service is live or still waits for an answer
+// (`historyBeforeItsPast`, the controller's `before`), never on the room's
+// consent slot. That slot still holds a marker, so an older daemon's wait
+// never draws the room's own "Waiting for consent", but the marker no longer
+// stands anything.
 //
 // THE FIRST READING HOLDS BEHIND THE GLASS (History QA, 2026-11-24; DESIGN.md §8
-// "History" — before its past, as amended that day). The layer no longer leaves
-// when the room stops waiting. While the controller says the first reading
-// holds (`history-hold.ts`), the sample stays, the card goes, and the hold
-// stands in the card's place: the living mark and the import's own line. The
-// room under it is not shown (`data-held`, the view's). The layer leaves when
-// the hold ends, which is when the first projects are listed.
+// "History" — before its past, as amended that day). The layer does not leave
+// when the room stops being before its past. While the controller says the
+// first reading holds (`history-hold.ts`), the sample stays, the card goes, and
+// the hold stands in the card's place: the living mark and the import's own
+// line. The room under it is not shown (`data-held`, the view's). The layer
+// leaves when the hold ends, which is when the first projects are listed.
 
 /** The leave's length: the sample's fade (§6, HG-D6). */
 export const HISTORY_GLASS_LEAVE_MS = 480;
@@ -34,17 +41,9 @@ const reducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** What the room's consent slot holds: nothing to see, and the room's word
- * that it waits, from the slot's first commit to its last. */
-export function HistoryConsentMarker({
-  onWaiting,
-}: {
-  onWaiting: (waiting: boolean) => void;
-}): ReactElement {
-  useLayoutEffect(() => {
-    onWaiting(true);
-    return () => onWaiting(false);
-  }, [onWaiting]);
+/** What the room's consent slot holds: nothing to see. An older daemon that waits for consent would otherwise draw
+ * the room's own "Waiting for consent"; the glass is keyed on the listing (HR-D9), never on this. */
+export function HistoryConsentMarker(): ReactElement {
   return <span className="vf-history-consent-marker" hidden />;
 }
 
@@ -67,13 +66,13 @@ function HistoryGlassHold({ holding }: { holding: HistoryHolding }): ReactElemen
 }
 
 export function HistoryGlass({
-  waiting,
+  before,
   hold = null,
   shown,
   children,
 }: {
-  /** the room shows its consent slot (the marker stands) */
-  waiting: boolean;
+  /** the room is before its past and has a card to stand (HR-D9) */
+  before: boolean;
   /** the first reading holds (and in which phase), or null */
   hold?: HistoryHolding | null | undefined;
   /** History is the view shown */
@@ -81,22 +80,22 @@ export function HistoryGlass({
   /** the card */
   children: ReactNode;
 }): ReactElement | null {
-  // The layer stands while the room waits for consent or the first reading holds. The leave: from the moment it
+  // The layer stands while the room is before its past or the first reading holds. The leave: from the moment it
   // stops standing until the sample's fade has run; a stand that comes back before then keeps the layer.
-  const standing = waiting || hold !== null;
+  const standing = before || hold !== null;
   const [was, setWas] = useState(standing);
   const [leaving, setLeaving] = useState(false);
   if (was !== standing) {
     setWas(standing);
     setLeaving(!standing);
   }
-  // What stands in the room's box: the card while the room waits, the hold after it. Kept through the leave, so
-  // what was there is what goes.
+  // What stands in the room's box: the card while the room is before its past, the hold after it. Kept through the
+  // leave, so what was there is what goes.
   const [last, setLast] = useState<HistoryHolding | null>(hold);
-  if (waiting) {
+  if (before) {
     if (last !== null) setLast(null);
   } else if (hold !== null && hold !== last) setLast(hold);
-  const face = waiting ? null : (hold ?? last);
+  const face = before ? null : (hold ?? last);
   useEffect(() => {
     if (!leaving) return undefined;
     const timer = setTimeout(

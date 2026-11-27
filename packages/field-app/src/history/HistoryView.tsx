@@ -51,7 +51,8 @@ import {
   type SessionTarget,
   thrownReason,
 } from "./acts";
-import { HistoryConsent } from "./HistoryConsent";
+import { HistoryCard } from "./HistoryCard";
+import { HistoryHead } from "./HistoryOffer";
 import { useHistoryHolding } from "./history-hold";
 import {
   type HistoryHostActs,
@@ -65,7 +66,6 @@ import { deviceOf, EMPTY_HOST_MODEL, type HistoryHostModel, hostModelOf } from "
 import { HistoryIndexRestart } from "./index-restart";
 import { readLiveRun } from "./jump";
 import { launchActs } from "./launch-acts";
-import { HistoryNewAgentPast } from "./NewAgentPast";
 import { useHistoryOpenAt } from "./open-at";
 import { type ResumeReading, readResume } from "./resume";
 import { HistoryRoomMount } from "./room-chunk";
@@ -137,8 +137,9 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
     useCallback((listener: () => void) => ports.catalog.onWordsChange(listener), [ports]),
     () => ports.catalog.indexPhase(),
   );
-  // History QA (2026-11-24) — the first reading holds behind the glass until fieldd's first projects are listed
-  const hold = useHistoryHolding(ports.catalog);
+  // History QA (2026-11-24) — the first reading holds behind the glass until fieldd's first projects are listed;
+  // HR-V3 (HR-D9) — and the card stands only while the room is before its past: no session listed
+  const { holding: hold, before } = useHistoryHolding(ports.catalog);
 
   /* ── the host model (PJ-4): one per listing, gathered while History shows ── */
 
@@ -482,7 +483,7 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
     [ports],
   );
   const [keys] = useState(() => viewKeysOf(getHost().platform));
-  // The room's handle, kept here so the consent slot's grant can ask the
+  // The room's handle, kept here so the card's grant can ask the
   // room's status at once (rosetta 0.1.3's `refreshStatus`, ux:X7) rather
   // than at the consent pause's next poll.
   const room = useRef<HistoryRoomHandle | null>(null);
@@ -499,13 +500,14 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
       act={
         <>
           {indexPhase === "failed" ? <HistoryIndexRestart client={fieldd} /> : null}
-          {/* AO-6b — a new agent with a past, once per agent, at History's head. HD-1: not while the room
-              asks for consent, whose card lists that agent with every other (after a clear the two stood
-              one over the other) */}
-          {indexPhase === "awaiting_consent" ? null : <HistoryNewAgentPast />}
+          {/* HR-V3 (HR-D23, HR-D31) — History's head, once the room is open: the update row while it is owed,
+              then the offer of earlier sessions. Not while the room is before its past, whose card lists every
+              agent (after a clear the two stood one over the other), nor while the first reading holds */}
+          {before || hold !== null ? null : <HistoryHead />}
         </>
       }
-      consent={<HistoryConsent onGranted={onGranted} />}
+      card={<HistoryCard onGranted={onGranted} />}
+      before={before}
       shown={active}
       onSelect={setSelection}
       openAt={openAt}

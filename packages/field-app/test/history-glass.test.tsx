@@ -25,11 +25,12 @@ import {
 } from "../src/history/history-hold";
 
 // HG-2 (track HG; HG-D1…HG-D6 ruled by James 2026-11-08; DESIGN.md §8 "History" — before its past, the room behind
-// glass; §5 History's sample; §6 History's motions): while the index waits for consent, the view stands the room
+// glass; §5 History's sample; §6 History's motions): while the room is before its past, the view stands the room
 // itself behind the History pane — the package's demo through the shipping by-project adapter, frosted, inert and
 // hidden, keeping nothing and asking fieldd nothing — and the pane in the Setup Assistant's glass, centred in the
-// room's box. The room's own consent slot holds only a marker: the room unmounts its slot the moment it stops
-// waiting, so the view draws the sample and the card in its own layer, and both leave in their own time.
+// room's box. The room's own consent slot holds only a marker, and the view draws the sample and the card in its own
+// layer, and both leave in their own time. HR-V3 (HR-D9, 2026-11-26): the layer stands while the controller says the
+// room is before its past (`before`: no session listed), never on the marker.
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,11 +107,19 @@ function consentPorts(): { ports: RoomPorts; grant: () => void } {
   };
 }
 
-/** What the controller hands the view as its consent: any node; the card's own rows are history-consent's. */
+/** What the controller hands the view as its card: any node; the card's own rows are history-consent's. */
 const CARD = createElement("div", { className: "hg-card-probe" }, "the card");
 
+/** The view as the controller hands it: the card, and the room before its past unless `before` says otherwise. */
 const view = (ports: RoomPorts, extra: Record<string, unknown> = {}): ReactElement =>
-  createElement(HistoryRoomView, { ports, storage: null, keys: "mac", consent: CARD, ...extra });
+  createElement(HistoryRoomView, {
+    ports,
+    storage: null,
+    keys: "mac",
+    card: CARD,
+    before: true,
+    ...extra,
+  });
 
 const glass = (): Element | null => host?.querySelector(".vf-history > .vf-history-glass") ?? null;
 const sample = (): Element | null => glass()?.querySelector(".vf-history-sample") ?? null;
@@ -169,7 +178,7 @@ async function sampleDrawn(): Promise<Element> {
 }
 
 describe("History before its past — the room behind glass (HG-2; HG-D1, HG-D2)", () => {
-  it("stands the sample and the card in the view's own layer while the index waits, the room's slot holding only a marker", async () => {
+  it("stands the sample and the card in the view's own layer while the room is before its past, the room's slot holding only a marker", async () => {
     const { ports } = consentPorts();
     await mount(view(ports));
     const layer = await until(glass, "the view's layer over the room");
@@ -231,8 +240,9 @@ describe("History before its past — the room behind glass (HG-2; HG-D1, HG-D2)
     expect(setItem.mock.calls.filter(([key]) => String(key).startsWith("vf.history."))).toEqual([]);
   }, 30_000);
 
-  it("draws no layer while the index reads, and none for a host that hands no consent", async () => {
-    await mount(view(historyFixturePorts("room")));
+  it("draws no layer while the index reads, and none for a host that hands no card", async () => {
+    // sessions are listed: the controller says the room is not before its past
+    await mount(view(historyFixturePorts("room"), { before: false }));
     await until(
       () =>
         (host?.querySelectorAll(".vf-history > .vf-history-room .ah-project-list-item").length ??
@@ -245,7 +255,7 @@ describe("History before its past — the room behind glass (HG-2; HG-D1, HG-D2)
     expect(host?.querySelector(".vf-history-sample")).toBeNull();
     await act(async () => root?.unmount());
     host?.remove();
-    // the catalog's consent plate without a card: the room's own words, no sample
+    // the catalog's consent plate without a card: the room's own words, no sample (nothing is before its past)
     await mount(
       createElement(HistoryRoomView, {
         ports: historyFixturePorts("consent"),
@@ -256,6 +266,24 @@ describe("History before its past — the room behind glass (HG-2; HG-D1, HG-D2)
     await until(() => host?.querySelector('[data-face="consent"]'), "the room's own consent words");
     expect(glass()).toBeNull();
   }, 30_000);
+
+  it("stands nothing once a session is listed, though an older daemon still waits: the glass is keyed on the listing, never the marker (HR-D9)", async () => {
+    const { ports } = consentPorts();
+    await mount(view(ports, { before: false }));
+    const room = await until(
+      () => host?.querySelector(".vf-history > .vf-history-room .ah-frame"),
+      "the room's frame",
+    );
+    // the room's slot holds the marker, so its own "Waiting for consent" is never drawn, and no layer stands
+    await until(
+      () => room.querySelector(".vf-history-consent-marker"),
+      "the room's consent marker",
+    );
+    expect(room.querySelector('[data-face="consent"]')).toBeNull();
+    await wait(100);
+    expect(glass()).toBeNull();
+    expect(host?.querySelector(".hg-card-probe")).toBeNull();
+  }, 20_000);
 
   it("requests no animation frames at rest", async () => {
     const { ports } = consentPorts();
@@ -297,13 +325,15 @@ describe("History's motions before its past (HG-2; HG-D5, HG-D6; DESIGN.md §6)"
     expect(glass()?.getAttribute("data-showing")).toBe("a");
   }, 20_000);
 
-  it("leaves at once when the room stops waiting: the card and the sample go in their own time, the card's words whole", async () => {
+  it("leaves at once when a session is listed: the card and the sample go in their own time, the card's words whole", async () => {
     const { ports, grant } = consentPorts();
     const room = createRef<HistoryRoomHandle>();
     await mount(view(ports, { roomRef: room }));
     await until(glass, "the layer");
     const length = leaveLength();
     grant();
+    // a session is listed: the controller says the room is no longer before its past
+    await rerender(view(ports, { roomRef: room, before: false }));
     await act(async () => room.current?.refreshStatus());
     // the act committed the leave and armed its 480ms timer: the runner is busy before the row looks (item 267)
     busy(LOAD_MS);
@@ -339,6 +369,7 @@ describe("History's motions before its past (HG-2; HG-D5, HG-D6; DESIGN.md §6)"
     await until(glass, "the layer");
     const length = leaveLength();
     grant();
+    await rerender(view(ports, { roomRef: room, before: false }));
     await act(async () => room.current?.refreshStatus());
     await until(
       () => host?.querySelector('.vf-history-glass[data-phase="leave"]'),
@@ -363,7 +394,7 @@ describe("the first reading holds behind the glass (History QA, 2026-11-24)", ()
 
   it("stands the sample and the hold, never the card, and marks the view held so the room is not shown", async () => {
     const ports = historyFixturePorts("room");
-    await mount(view(ports, { hold: HOLD }));
+    await mount(view(ports, { hold: HOLD, before: false }));
     await act(async () => signed("Discovering conversations", "1,333 files checked"));
     const layer = await until(glass, "the view's layer");
     expect(layer.getAttribute("data-face")).toBe("hold");
@@ -389,7 +420,7 @@ describe("the first reading holds behind the glass (History QA, 2026-11-24)", ()
     expect(layer.getAttribute("data-face")).toBe("card");
     // the grant lands and the controller says the reading holds
     grant();
-    await rerender(view(ports, { roomRef: room, hold: HOLD }));
+    await rerender(view(ports, { roomRef: room, hold: HOLD, before: false }));
     await act(async () => room.current?.refreshStatus());
     await until(
       () => host?.querySelector('.vf-history-glass[data-face="hold"]'),
@@ -400,7 +431,7 @@ describe("the first reading holds behind the glass (History QA, 2026-11-24)", ()
     expect(glass()?.getAttribute("data-phase")).toBe("rest");
     expect(host?.querySelector(".hg-card-probe")).toBeNull();
     // a new line of the same hold is the same layer still
-    await rerender(view(ports, { roomRef: room, hold: { phase: "live" } }));
+    await rerender(view(ports, { roomRef: room, hold: { phase: "live" }, before: false }));
     expect(glass()?.getAttribute("data-phase")).toBe("rest");
     expect(glass()?.querySelector(".vf-history-hold-line")?.textContent).toBe(
       "Gathering your projects…",
@@ -409,11 +440,11 @@ describe("the first reading holds behind the glass (History QA, 2026-11-24)", ()
 
   it("leaves when the hold ends, the hold's words whole through the leave, and the room is shown again at once", async () => {
     const ports = historyFixturePorts("room");
-    await mount(view(ports, { hold: HOLD }));
+    await mount(view(ports, { hold: HOLD, before: false }));
     await act(async () => signed("Discovering conversations", "1,333 files checked"));
     await until(glass, "the layer");
     const length = leaveLength();
-    await rerender(view(ports, { hold: null }));
+    await rerender(view(ports, { hold: null, before: false }));
     const leaving = await until(
       () => host?.querySelector('.vf-history-glass[data-phase="leave"]'),
       "the leave",
@@ -456,7 +487,7 @@ describe("the glass's sheets (HG-2; DESIGN.md §5 History's sample, §6, §8; vi
     }
   };
   const layer = sheet("../src/history/history-glass.css");
-  const card = sheet("../src/history/history-consent-slot.css");
+  const card = sheet("../src/history/history-card.css");
 
   it("frosts the sample with ONE filter on its own layer — never a backdrop filter — and lets no pointer reach it", () => {
     const body = rule(layer, ".vf-history-sample");

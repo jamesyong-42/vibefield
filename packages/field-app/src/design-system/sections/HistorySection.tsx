@@ -126,8 +126,8 @@ export function HistorySection(): ReactElement {
         </div>
       </Specimen>
       <Specimen
-        title="A new agent with a past — one row at History's head, once per agent (AO-6b)"
-        source="history/NewAgentPast.tsx"
+        title="Earlier sessions, offered once — one row at History's head naming every agent waiting (HR-D23)"
+        source="history/HistoryOffer.tsx"
         bleed
       >
         <div className="vf-ds-history-plate" data-state="new-agent">

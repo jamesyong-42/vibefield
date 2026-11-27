@@ -274,7 +274,8 @@ describe("the glyph set", () => {
   // done, both among the 64; each one's tooltip says so, after where else the chrome draws it.
   it("says the needs-you card's answered line wears check and exclaim (CP-3)", () => {
     expect([GLYPH_META.check.role, GLYPH_META.exclaim.role]).toEqual([
-      "An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line",
+      // HR-V3 (2026-11-27): and the tick's mark, which the History pane, History's card and a profile's delete draw
+      "An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line; the tick's mark, 13 round and 12 in the box (the History pane, History's card, a profile's delete)",
       "The swarm's failed mark; the needs-you card's answered line when the act was not done",
     ]);
   });

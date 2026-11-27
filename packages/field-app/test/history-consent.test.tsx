@@ -9,7 +9,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WizardShellView, type WizardSize } from "../src/boot/onboarding/wizard-ui";
-import { HistoryConsent } from "../src/history/HistoryConsent";
+import { HistoryCard } from "../src/history/HistoryCard";
 import { type FieldHost, setHost } from "../src/host";
 import { enrollmentFor } from "../src/setup/consent-act";
 import { lastUsedWords } from "../src/setup/HistoryConsentView";
@@ -247,16 +247,18 @@ const button = (label: string): HTMLButtonElement => {
   if (found === undefined) throw new Error(`no button "${label}" in ${container?.textContent}`);
   return found;
 };
-const switches = (): HTMLButtonElement[] =>
-  Array.from(container?.querySelectorAll<HTMLButtonElement>('[role="switch"]') ?? []);
+/** HR-V3 (HR-D22): a pane that only asks chooses with the kit's round tick, never a switch. */
+const ticks = (): HTMLButtonElement[] =>
+  Array.from(container?.querySelectorAll<HTMLButtonElement>('[role="checkbox"]') ?? []);
 
 describe("the History pane (AO-3)", () => {
-  it("opens with every switch on, says the time and where it stays, and brings the complete set in", async () => {
+  it("opens with every tick on, says the time, where it stays and what is kept either way, and brings the complete set in", async () => {
     const client = fieldd();
     const onDone = await mountPane(client);
     expect(container?.textContent).toContain("Bring in your past sessions.");
+    expect(container?.querySelector('[role="switch"]')).toBeNull();
     expect(
-      switches().map((s) => [s.getAttribute("aria-label"), s.getAttribute("aria-checked")]),
+      ticks().map((s) => [s.getAttribute("aria-label"), s.getAttribute("aria-checked")]),
     ).toEqual([
       ["Bring in Claude Code's history", "true"],
       ["Bring in Codex's history", "true"],
@@ -265,6 +267,10 @@ describe("the History pane (AO-3)", () => {
     expect(container?.textContent).toContain("1.1 GB · last used yesterday");
     expect(container?.textContent).toContain("About a minute on a quiet Mac");
     expect(container?.textContent).toContain("Nothing is uploaded.");
+    // HR-D22 — the third sentence under the rows
+    expect(container?.textContent).toContain(
+      "What you run in VibeField is kept in History either way.",
+    );
     // nothing is read before the button
     expect(client.request).not.toHaveBeenCalledWith("index.enroll", expect.anything());
 
@@ -286,12 +292,18 @@ describe("the History pane (AO-3)", () => {
     expect(onDone).toHaveBeenCalledWith("answered");
   });
 
-  it("turns into Continue without history with every switch off — a no is an answer", async () => {
+  it("turns into Continue with nothing ticked — a no is an answer (HR-D22)", async () => {
     const client = fieldd();
     const onDone = await mountPane(client);
-    for (const toggle of switches()) await act(async () => toggle.click());
+    for (const toggle of ticks()) await act(async () => toggle.click());
+    expect(ticks().map((tick) => tick.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    // nothing to read, so no reading's time; the two other sentences stand
     expect(container?.textContent).not.toContain("About a minute");
-    await act(async () => button("Continue without history").click());
+    expect(container?.textContent).toContain(
+      "What you run in VibeField is kept in History either way.",
+    );
+    expect(container?.textContent).not.toContain("Continue without history");
+    await act(async () => button("Continue").click());
     expect(client.request).toHaveBeenCalledWith("index.enroll", { kinds: [] });
     // asked, whatever its switch said (AO-6b)
     expect(client.request).toHaveBeenCalledWith("setup.moment", {
@@ -299,6 +311,24 @@ describe("the History pane (AO-3)", () => {
       state: "retired",
     });
     expect(onDone).toHaveBeenCalledWith("answered");
+  });
+
+  it("lists only the agents not brought in: bringing in stands, and nothing on the pane turns it off (HR-D8)", async () => {
+    const client = fieldd({
+      discoveries: [
+        discovery("codex", "codex", 1_100_000_000, { consented: true }),
+        discovery("claude-code", "claude", 6_200_000_000),
+      ],
+    });
+    await mountPane(client);
+    expect(ticks().map((tick) => tick.getAttribute("aria-label"))).toEqual([
+      "Bring in Claude Code's history",
+    ]);
+    // the act still sends the complete set: the kind brought in stays, whatever the pane lists
+    await act(async () => button("Bring in history").click());
+    expect(client.request).toHaveBeenCalledWith("index.enroll", {
+      kinds: ["claude-code", "codex"],
+    });
   });
 
   it("puts it off with Not now: nothing read, the step later, its home named", async () => {
@@ -335,6 +365,7 @@ describe("the History pane (AO-3)", () => {
     };
     const glassRows = '.vf-wizard-shell[data-size="glass"] .vf-history-consent-rows';
     await mountPane(fieldd(every), vi.fn(), "glass");
+    // HR-D8 — an agent already brought in has nothing to ask: every row here waits
     const rows = container?.querySelector(".vf-history-consent-rows");
     expect(rows?.querySelectorAll(".vf-history-consent-row")).toHaveLength(HISTORY_KINDS.length);
     expect(rows?.matches(glassRows)).toBe(true);
@@ -365,7 +396,7 @@ describe("History's consent slot (AO-3, AO-D9)", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
-      root?.render(createElement(FielddProvider, { client }, createElement(HistoryConsent)));
+      root?.render(createElement(FielddProvider, { client }, createElement(HistoryCard)));
     });
     await act(async () => {
       await Promise.resolve();
@@ -376,7 +407,8 @@ describe("History's consent slot (AO-3, AO-D9)", () => {
     expect(
       Array.from(container?.querySelectorAll("button") ?? []).map((b) => b.textContent),
     ).not.toContain("Not now");
-    for (const toggle of switches()) await act(async () => toggle.click());
+    // with nothing ticked the card's one act is off: History has nowhere to continue to (HR-D22)
+    for (const toggle of ticks()) await act(async () => toggle.click());
     expect(button("Bring in history").disabled).toBe(true);
   });
   it("rosetta 0.1.3 (ux:X7): tells its host once the grant has landed — the room asks its status then — and not when it was refused", async () => {
@@ -386,7 +418,7 @@ describe("History's consent slot (AO-3, AO-D9)", () => {
       root = createRoot(container);
       await act(async () => {
         root?.render(
-          createElement(FielddProvider, { client }, createElement(HistoryConsent, { onGranted })),
+          createElement(FielddProvider, { client }, createElement(HistoryCard, { onGranted })),
         );
       });
       await answered();
@@ -446,7 +478,7 @@ describe("History's card behind glass (HG-2)", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
-      root?.render(createElement(FielddProvider, { client }, createElement(HistoryConsent)));
+      root?.render(createElement(FielddProvider, { client }, createElement(HistoryCard)));
     });
     await answered();
   };
@@ -471,8 +503,8 @@ describe("History's card behind glass (HG-2)", () => {
     expect(pressed.getAttribute("data-variant")).toBe("primary");
     expect(pressed.disabled).toBe(true);
     expect(pressed.hasAttribute("data-running")).toBe(true);
-    // the switches rest while it runs
-    for (const toggle of switches()) expect(toggle.disabled).toBe(true);
+    // the ticks rest while it runs
+    for (const toggle of ticks()) expect(toggle.disabled).toBe(true);
     await act(async () => pressed.click());
     expect(request.mock.calls.filter(([method]) => method === "index.enroll")).toHaveLength(1);
     await act(async () => {

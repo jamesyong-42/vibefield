@@ -1,0 +1,105 @@
+/* History's head (track HR, HR-V3; HR-D23, HR-D31; DESIGN.md §8 "The moments" — earlier sessions, offered once, and
+   History keeps what you run; "Its look" is the page's): one row at History's head — under the head band, 12 below
+   it, centred over the room, 440 wide and never wider than the room less 32 — in the frame's own line material
+   (MC-D2: the solid chrome at 88%, 94% by night, a 24px blur, the hairline ring, the island shadow, by night the
+   strong hairline and a 6% top light), corners 18 as a menu's, padded 12 14. Two columns: the marks in a column of
+   28, 10 from the words, each mark at 20 and a second overlapping the first by 6; the words at 13/18 in the secondary
+   ink, 4 below the row's top, the lead sentence at 500 in the primary ink; the acts in the words' column, 8 below
+   them, the kit's small buttons (`UiButton` at 28 tall, corners 14, 12.5, set here as Chat's plate sets its own:
+   no kit size), 8 apart. It enters with a 4px settle over 240ms on the island curve and leaves at once. Tokens
+   only; the room's reduced-motion floor (history-room-view.css) covers its entrance. It replaces AO-6b's row
+   (`history-new-agent.css`, retired with it). */
+.vf-history-offer {
+  position: absolute;
+  top: calc(var(--vf-history-head) + 12px);
+  left: 50%;
+  display: grid;
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 10px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--vf-chrome-solid) 88%, transparent);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 0 0 1px var(--vf-hairline),
+    var(--vf-shadow-island);
+  transform: translateX(-50%);
+  animation: vf-history-offer-in 240ms var(--vf-ease-island) both;
+}
+
+.dark .vf-history-offer {
+  background: color-mix(in srgb, var(--vf-chrome-solid) 94%, transparent);
+  box-shadow:
+    0 0 0 1px var(--vf-hairline-strong),
+    var(--vf-shadow-island),
+    inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+@keyframes vf-history-offer-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+.vf-history-offer-marks {
+  display: flex;
+  width: 28px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  color: var(--vf-text-secondary);
+}
+
+.vf-history-offer-mark {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* a second mark overlaps the first by 6 */
+.vf-history-offer-mark + .vf-history-offer-mark {
+  margin-left: -6px;
+}
+
+.vf-history-offer-mark > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.vf-history-offer-words {
+  margin: 4px 0 0;
+  color: var(--vf-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vf-history-offer-words > strong {
+  color: var(--vf-text-primary);
+  font-weight: 500;
+}
+
+.vf-history-offer-error {
+  grid-column: 2;
+  margin: 0;
+  color: var(--vf-red);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+.vf-history-offer-acts {
+  display: flex;
+  grid-column: 2;
+  gap: 8px;
+}
+
+.vf-history-offer-acts .vf-ui-button.vf-history-offer-act {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+}

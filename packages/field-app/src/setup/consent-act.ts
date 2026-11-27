@@ -9,6 +9,10 @@ import { agentPastMoment, answerSetupStep, retireSetupMoment } from "./ledger";
 // and nothing already consented is revoked by omission. The ledger records the
 // answer: "answered" whether the set grew or stayed empty (a no is an answer);
 // "later" only for Not now, which sends nothing.
+//
+// HR-V3 (2026-11-26; HR-D8, SEAMS S16 item 4): `index.enroll` is ADDITIVE now: it brings in each kind it names, and a
+// kind already brought in stays whether named or not, so nothing is withdrawn by omission any more. The act still
+// sends the complete set, which an older fieldd needs and a newer one reads the same.
 
 export interface ConsentChoice {
   /** every kind the record consents to now, listed or not */
@@ -29,7 +33,7 @@ export function enrollmentFor(choice: ConsentChoice): string[] {
   return [...new Set([...kept, ...choice.listed.filter((kind) => choice.chosen.has(kind))])].sort();
 }
 
-/** Bring in history (or Continue without it, every switch off): the set, then
+/** Bring in history (or Continue, nothing ticked): the set, then
  * the ledger's answer. A refused enroll throws to the pane, which says it. */
 export async function bringInHistory(client: FielddClient, choice: ConsentChoice): Promise<void> {
   await client.request("index.enroll", { kinds: enrollmentFor(choice) });
@@ -43,19 +47,28 @@ export async function bringInHistory(client: FielddClient, choice: ConsentChoice
   );
 }
 
-/** AO-6b — Bring it in, for the one agent History's head offers: the complete
+/** One agent brought in (the circle's Bring in, Settings → History's): the complete
  * set read afresh (another door — Settings → History — may have changed it since
  * the census), plus its kind; then its moment is retired. */
 export async function bringInAgent(
   client: FielddClient,
   row: Pick<HistoryAgentRow, "kind" | "agent">,
 ): Promise<void> {
+  await bringInAgents(client, [row]);
+}
+
+/** HR-V3 (HR-D23) — Bring them in, for every agent History's offer names: one `index.enroll` with the complete set
+ * read afresh plus their kinds, then each named agent's moment retired. */
+export async function bringInAgents(
+  client: FielddClient,
+  rows: readonly Pick<HistoryAgentRow, "kind" | "agent">[],
+): Promise<void> {
   const now = IndexDiscoveriesResult.parse(await client.request("index.discoveries", {}));
   await bringInHistory(client, {
     consented: now.discoveries.filter((found) => found.consented).map((found) => found.kind),
-    listed: [row.kind],
-    chosen: new Set([row.kind]),
-    asked: row.agent === null ? [] : [row.agent],
+    listed: rows.map((row) => row.kind),
+    chosen: new Set(rows.map((row) => row.kind)),
+    asked: rows.flatMap((row) => (row.agent === null ? [] : [row.agent])),
   });
 }
 

@@ -3,7 +3,7 @@ import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { peekHost } from "../host";
 import { bringInHistory, bringInLater } from "./consent-act";
 import { HistoryConsentBody } from "./HistoryConsentView";
-import type { HistoryAgentRow } from "./history-consent";
+import { type HistoryAgentRow, rowsToAsk } from "./history-consent";
 import { HISTORY_WORDS } from "./history-words";
 import type { HistoryCensus } from "./use-history-census";
 
@@ -12,6 +12,10 @@ import type { HistoryCensus } from "./use-history-census";
 // consent and nothing read before the button — and its acts. Each host frames
 // it: the Setup Assistant's glass, History's consent slot, Finish setting up's
 // sheet. `frame` receives the parts and lays them out.
+//
+// HR-V3 (2026-11-26; HR-D22): the rows choose with ticks, every tick on at first (AO-D3, carried over), and list the
+// agents not brought in (HR-D8: what is brought in only grows). With nothing ticked the primary reads "Continue",
+// recorded as no: there is no setup without History any more.
 
 /** How the pane ended: an answer recorded ("answered" — yes or no — or "later",
  * Not now), or the person moved on before the census could ask anything
@@ -21,8 +25,8 @@ export type HistoryPaneEnd = "answered" | "later" | "skipped";
 export interface HistoryPaneParts {
   /** the rows and their switches, or the census's state in words */
   readonly body: ReactNode;
-  /** "Bring in history"; "Continue without history" with every switch off;
-   * "Continue" while there is nothing to choose yet */
+  /** "Bring in history"; "Continue" with nothing ticked (HR-D22), and while
+   * there is nothing to choose yet */
   readonly primaryLabel: string;
   readonly primaryBusy: boolean;
   /** the census has rows to choose from */
@@ -54,24 +58,21 @@ export function HistoryConsentPane({
   unavailable?: string | undefined;
 }): ReactElement {
   const client = useFielddClient();
-  const rows = census.kind === "found" ? census.rows : NO_ROWS;
+  const rows = census.kind === "found" ? rowsToAsk(census.rows) : NO_ROWS;
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(rows.map((row) => row.kind)),
   );
-  // Every switch starts on (AO-D3) — again whenever the census answers anew
+  // Every tick starts on (AO-D3) — again whenever the census answers anew
   // (Look again), never on an ordinary render.
   useEffect(() => {
-    if (census.kind === "found") setChosen(new Set(census.rows.map((row) => row.kind)));
+    if (census.kind === "found") setChosen(new Set(rowsToAsk(census.rows).map((row) => row.kind)));
   }, [census]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const choosing = census.kind === "found" && rows.length > 0;
-  const primaryLabel = !choosing
-    ? "Continue"
-    : chosen.size === 0
-      ? HISTORY_WORDS.without
-      : HISTORY_WORDS.bringIn;
+  const primaryLabel =
+    !choosing || chosen.size === 0 ? HISTORY_WORDS.continueOn : HISTORY_WORDS.bringIn;
 
   const body: ReactNode = (
     <HistoryConsentBody

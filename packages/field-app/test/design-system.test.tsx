@@ -634,13 +634,13 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
         "New terminal in vibe-field  ⌘T",
       );
     }
-    // AO-6b — a new agent with a past: the shipping row at the room's head
-    const head = history("new-agent")?.querySelector(".vf-history .vf-history-new-agent");
-    expect(head?.querySelector(".vf-history-new-agent-words")?.textContent).toMatch(
-      /^.+ has history on this Mac\. 240 MB, last used in August\.$/u,
+    // HR-V3 (HR-D23) — earlier sessions, offered once: the shipping offer row at the room's head
+    const head = history("new-agent")?.querySelector(".vf-history .vf-history-offer");
+    expect(head?.querySelector(".vf-history-offer-words")?.textContent).toMatch(
+      /^.+ has earlier sessions on this Mac\. 240 MB from outside VibeField, last used in August\.$/u,
     );
     expect([...(head?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "Bring it in",
+      "Bring them in",
       "Not now",
     ]);
     expect(
@@ -1250,13 +1250,18 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(said("setting-up")[0]).toBe("Welcome to your field, James.");
     expect(frame("setting-up").textContent).not.toContain("Start now");
 
-    // AO-3 — the History pane: its rows with every switch on, then a no.
-    expect(frame("history").querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(
-      3,
-    );
+    // AO-3 — the History pane: its rows with every tick on (HR-D22: a tick, never a switch), then a no.
+    expect(
+      frame("history").querySelectorAll('[role="checkbox"][aria-checked="true"]'),
+    ).toHaveLength(3);
+    expect(frame("history").querySelector('[role="switch"]')).toBeNull();
     expect(frame("history").textContent).toContain("Bring in history");
-    await choose("history", "all off");
-    expect(frame("history").textContent).toContain("Continue without history");
+    expect(frame("history").textContent).toContain(
+      "What you run in VibeField is kept in History either way.",
+    );
+    await choose("history", "none ticked");
+    expect(frame("history").textContent).toContain("Continue");
+    expect(frame("history").textContent).not.toContain("Continue without history");
     await choose("history", "looking");
     expect(frame("history").textContent).toContain("Looking for past sessions…");
 

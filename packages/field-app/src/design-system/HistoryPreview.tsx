@@ -6,8 +6,10 @@ import { chosenSessionWaits, type HistoryLineDoor } from "../frame/line-door";
 import { ViewsTrackView } from "../frame/ViewsTrack";
 import type { ViewKeys } from "../frame/views";
 import { projectIntent } from "../history/acts";
-import { HistoryConsentCard } from "../history/HistoryConsent";
+import { HistoryBeforeCard } from "../history/HistoryCard";
+import { HistoryOfferCard } from "../history/HistoryOffer";
 import { HistoryRoomView } from "../history/HistoryRoomView";
+import { offerFor } from "../history/history-offer";
 import { historySample } from "../history/history-sample";
 import {
   type HistoryHostActs,
@@ -17,7 +19,6 @@ import {
 } from "../history/host-inputs";
 import { EMPTY_HOST_MODEL, hostModelOf } from "../history/host-model";
 import { launchActs } from "../history/launch-acts";
-import { NewAgentPastCard } from "../history/NewAgentPast";
 import { HistoryConsentBody } from "../setup/HistoryConsentView";
 import { HISTORY_WORDS } from "../setup/history-words";
 import {
@@ -55,6 +56,10 @@ function HistoryStatePreview({ state }: { state: HistoryState }): ReactElement {
   const [openAt] = useState<RoomTarget | null>(() =>
     state === "chosen" || state === "projects" ? { sessionId: FIXTURE_CHOSEN_SESSION } : null,
   );
+  const offer =
+    FIXTURE_NEW_AGENT_PAST === null
+      ? null
+      : offerFor([FIXTURE_NEW_AGENT_PAST], FIXTURE_HISTORY_NOW);
   return (
     <HistoryRoomView
       ports={ports}
@@ -63,28 +68,24 @@ function HistoryStatePreview({ state }: { state: HistoryState }): ReactElement {
       storage={null}
       keys="mac"
       act={
-        // AO-6b — the shipping row at the room's head; a catalog acts on no one
-        state === "new-agent" && FIXTURE_NEW_AGENT_PAST !== null ? (
-          <NewAgentPastCard
-            row={FIXTURE_NEW_AGENT_PAST}
-            now={FIXTURE_HISTORY_NOW}
-            onBringIn={() => undefined}
-            onNotNow={() => undefined}
-          />
+        // HR-V3 (HR-D23) — the shipping offer row at the room's head, over the fixture agent; a catalog acts on no one
+        state === "new-agent" && offer !== null ? (
+          <HistoryOfferCard offer={offer} onBringIn={() => undefined} onNotNow={() => undefined} />
         ) : null
       }
-      consent={state === "consent" ? <HistoryBeforeItsPastCard /> : undefined}
+      card={state === "consent" ? <HistoryBeforeItsPastCard /> : undefined}
+      before={state === "consent"}
     />
   );
 }
 
 /** HG-2 — History before its past: the shipping card over the census's
- * fixture (its agents with history on this Mac, every switch on), which the
+ * fixture (its agents with history on this Mac, every tick on), which the
  * view stands in its own layer over the sample. A catalog acts on no one. */
 function HistoryBeforeItsPastCard(): ReactElement {
   const chosen = new Set(FIXTURE_HISTORY_CENSUS.rows.map((row) => row.kind));
   return (
-    <HistoryConsentCard
+    <HistoryBeforeCard
       empty={false}
       onLookAgain={() => undefined}
       parts={{

@@ -43,6 +43,12 @@ export function historyAgentRows(
     .sort((a, b) => order.indexOf(a.agent ?? "") - order.indexOf(b.agent ?? ""));
 }
 
+/** HR-V3 (HR-D8, 2026-11-26) — the rows a pane that asks lists: the agents not brought in. Bringing in is one
+ * decision that stands, and nothing on a pane turns it off, so an agent already brought in has nothing to ask. */
+export function rowsToAsk(rows: readonly HistoryAgentRow[]): readonly HistoryAgentRow[] {
+  return rows.filter((row) => !row.consented);
+}
+
 /** "today", "yesterday", "in August", "in 2025": when an agent was last used,
  * as a person says it (the census knows the newest file, nothing finer). */
 export function lastUsedWords(newestModifiedMs: number, now: number): string {

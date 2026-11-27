@@ -161,7 +161,7 @@ export const DRAWINGS = {
   check: {
     label: "Check",
     group: "actions",
-    role: "An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line",
+    role: "An agent row's done mark; the row paints it green (§2.5); the needs-you card's answered line; the tick's mark, 13 round and 12 in the box (the History pane, History's card, a profile's delete)",
     instrument: { s: P("M5 12.5l4.5 4.5L19 7.5") },
     hardware: { d: "M3.2 12.6l2.4-2.4 3.6 3.6 9.2-9.2 2.4 2.4L9.2 18.6Z" },
   },

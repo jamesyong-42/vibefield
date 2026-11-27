@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   HISTORY_PLACING_BOUND_MS,
   type HistoryHoldFacts,
+  historyBeforeItsPast,
   historyHoldArms,
   historyHolds,
   historyHoldWords,
@@ -80,14 +81,36 @@ describe("the first reading's hold: when it holds", () => {
 });
 
 describe("the first reading's hold: what arms it", () => {
-  it("the index waiting for consent, or reading with a listing that says no project", () => {
-    expect(historyHoldArms("awaiting_consent", null)).toBe(true);
-    expect(historyHoldArms("backfilling", 0)).toBe(true);
-    expect(historyHoldArms("backfilling", null)).toBe(false);
-    expect(historyHoldArms("backfilling", 12)).toBe(false);
-    expect(historyHoldArms("live", 0)).toBe(false);
-    expect(historyHoldArms("restarting", 0)).toBe(false);
-    expect(historyHoldArms(null, 0)).toBe(false);
+  it("the room before its past, or the index reading with a listing that says no project", () => {
+    // HR-V3 (HR-D9): before its past is keyed on the listing, no session listed, never on the phase alone
+    expect(historyHoldArms("live", 0, 0)).toBe(true);
+    expect(historyHoldArms("awaiting_consent", 0, 0)).toBe(true);
+    expect(historyHoldArms("awaiting_consent", null, null)).toBe(false);
+    expect(historyHoldArms("live", 0, 3)).toBe(false);
+    expect(historyHoldArms("backfilling", 0, null)).toBe(true);
+    expect(historyHoldArms("backfilling", null, null)).toBe(false);
+    expect(historyHoldArms("backfilling", 12, 40)).toBe(false);
+    expect(historyHoldArms("restarting", 0, 3)).toBe(false);
+    expect(historyHoldArms(null, 0, 0)).toBe(false);
+  });
+});
+
+describe('before its past (HR-V3; HR-D9, DESIGN.md §8 "History", before its past, as amended 2026-11-26)', () => {
+  it("is no session listed while the service is live, or an older daemon still waits for an answer", () => {
+    expect(historyBeforeItsPast("live", 0)).toBe(true);
+    expect(historyBeforeItsPast("awaiting_consent", 0)).toBe(true);
+  });
+
+  it("is never so once one session is listed, a session run in VibeField or a profile's, whatever the phase", () => {
+    expect(historyBeforeItsPast("live", 1)).toBe(false);
+    expect(historyBeforeItsPast("awaiting_consent", 1)).toBe(false);
+  });
+
+  it("is not read from a listing that has not answered, nor from a reading, failed or stopped service", () => {
+    expect(historyBeforeItsPast("live", null)).toBe(false);
+    for (const phase of ["backfilling", "restarting", "failed", "stopped", "unconfigured"] as const)
+      expect(historyBeforeItsPast(phase, 0), phase).toBe(false);
+    expect(historyBeforeItsPast(null, 0)).toBe(false);
   });
 });
 

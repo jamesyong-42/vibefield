@@ -1,13 +1,25 @@
 // The History pane's words (track AO, AO-3; DESIGN.md §8 "The Setup Assistant's
 // agent chapter" — History; §9 "The agents' words"). Apart from the pane's
 // code, so the Setup Assistant can say them while the pane itself loads.
+//
+// HR-V3 (2026-11-26; HR-D1, HR-D8, HR-D22, HR-D23, HR-D24, HR-D31): the pane chooses with ticks and says its third
+// sentence; with nothing ticked its primary reads "Continue"; the offer of earlier sessions names every agent at once
+// at History's head; the update row says once that History keeps what you run; and the two kinds of an agent's
+// history are named (DESIGN.md §8 "The moments", "Settings → History").
+
+/** "A", "A and B", "A, B and C": agents named as a list (Q33, ruled at its lean). */
+export function listWords(labels: readonly string[]): string {
+  if (labels.length <= 1) return labels[0] ?? "";
+  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
 
 export const HISTORY_WORDS = {
   eyebrow: "History",
   title: "Bring in your past sessions.",
   voice: "Find your agents' past conversations on this Mac and pick up where you left off.",
   bringIn: "Bring in history",
-  without: "Continue without history",
+  /** HR-D22 — with nothing ticked (recorded as no): there is no setup without History any more */
+  continueOn: "Continue",
   notNow: "Not now",
   /** W3 — where the question went */
   later: "Bring it in anytime from History.",
@@ -30,9 +42,31 @@ export const HISTORY_WORDS = {
     "When you work with an agent on this Mac, its sessions appear here, by project, ready to pick up again.",
   lookAgain: "Look again",
   privacy: "Your history stays on your devices. Nothing is uploaded.",
-  /** AO-6b — a new agent with a past, at History's head, once per agent */
-  newAgent: (label: string) => `${label} has history on this Mac.`,
-  bringItIn: "Bring it in",
+  /** HR-D22 — the third sentence under the rows */
+  kept: "What you run in VibeField is kept in History either way.",
+  /** HR-D22 — a row's tick, named by what it chooses */
+  tick: (label: string) => `Bring in ${label}'s history`,
+  /** HR-D23 — the offer's lead sentence, every waiting agent at once */
+  offerTitle: (labels: readonly string[]) =>
+    `${listWords(labels)} ${labels.length === 1 ? "has" : "have"} earlier sessions on this Mac.`,
+  /** HR-D23 — the offer's facts: their sizes together, as the census counts them; with one agent, when it was last
+   * used (`history-offer.ts` says the size and the day) */
+  offerFacts: (size: string, lastUsed: string | null) =>
+    lastUsed === null
+      ? `${size} from outside VibeField.`
+      : `${size} from outside VibeField, last used ${lastUsed}.`,
+  bringThemIn: "Bring them in",
+  /** HR-D31 — the update row, once */
+  updateTitle: "History now keeps what you run in VibeField.",
+  updateVoice: "Sessions from outside VibeField still wait until you bring them in.",
+  ok: "OK",
+  historySettings: "History Settings…",
+  /** HR-D24 — the two kinds of an agent's history */
+  ranHere: "Ran in VibeField",
+  outside: "From outside VibeField",
+  outsideNotIn: "From outside VibeField, not brought in",
+  /** HR-D8 — one agent's one act */
+  bringInOne: "Bring in",
 } as const;
 
 /** The face of the pane's look on the Setup Assistant's glass (FG-4b): the hold

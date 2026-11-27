@@ -193,8 +193,8 @@ function profilesFixture(state: ProfilesState): {
   return { model, step, signIn };
 }
 
-/** AO-3 — the History pane's census states, and every switch off (a no). */
-const HISTORY_STATES = ["found", "all off", "looking", "unavailable"] as const;
+/** AO-3 — the History pane's census states, and nothing ticked (a no; HR-D22). */
+const HISTORY_STATES = ["found", "none ticked", "looking", "unavailable"] as const;
 type HistoryState = (typeof HISTORY_STATES)[number];
 type ChooserState = (typeof CHOOSER_STATES)[number];
 
@@ -508,7 +508,7 @@ function HistoryPreview(): ReactElement {
     <OnboardingFrame
       index="05"
       label="History"
-      note="Every switch on · nothing read before the button"
+      note="Every tick on · nothing read before the button"
       state="history"
       controls={
         <SegmentedControl
@@ -529,11 +529,8 @@ function HistoryPreview(): ReactElement {
               onToggle={noop}
             />
           ),
-          primaryLabel: !choosing
-            ? "Continue"
-            : chosen.size === 0
-              ? HISTORY_WORDS.without
-              : HISTORY_WORDS.bringIn,
+          primaryLabel:
+            !choosing || chosen.size === 0 ? HISTORY_WORDS.continueOn : HISTORY_WORDS.bringIn,
           primaryBusy: false,
           choosing,
           looking: census.kind === "looking",
