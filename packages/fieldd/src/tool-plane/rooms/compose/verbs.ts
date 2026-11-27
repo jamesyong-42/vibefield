@@ -208,14 +208,19 @@ export function createComposeVerbs(deps: VerbDeps): ComposeVerbs {
   /** A page of a conversation as turns: what was asked and what was answered, oldest first, each bounded. */
   const turnsOf = (page: IndexTimelineResult, keep: number): ComposeReadOutput => {
     const turns: ComposeTurn[] = page.entries
-      .filter((e) => (e.kind === "user" || e.kind === "agent") && (e.text ?? "").trim().length > 0)
+      // HR-V2 (2026-11-26, S6) — a turn's end with text (a failed turn's reason) is the agent's, as its error reply was
+      .filter(
+        (e) =>
+          (e.kind === "user" || e.kind === "agent" || e.notice === "turn_ended") &&
+          (e.text ?? "").trim().length > 0,
+      )
       .sort((a, b) => a.ordinal - b.ordinal)
       .slice(-keep)
       .map((e) => {
         const text = e.text ?? "";
         const cut = text.length > TURN_TEXT_MAX || e.textClipped === true;
         return {
-          who: e.kind,
+          who: e.notice === "turn_ended" ? "agent" : e.kind,
           text: text.slice(0, TURN_TEXT_MAX),
           ...(e.at !== undefined ? { at: e.at } : {}),
           ...(cut ? { cut: true } : {}),

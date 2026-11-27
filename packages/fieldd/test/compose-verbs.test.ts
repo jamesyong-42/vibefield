@@ -378,3 +378,72 @@ describe("the read verbs place a session by the one rule (TU-1, Q3)", () => {
     });
   });
 });
+
+// HR-V2 (2026-11-26, S6) — a failed turn's end says why, as the error reply did before: rosetta's adapter projects a
+// failed Claude turn as a `turn_ended` notice with its reason and no reply row, and fieldd's projection makes that
+// reason the row's text. A stopped or finished end has no text and is no turn.
+describe("a turn's end reaches a spark's reads (HR-V2)", () => {
+  const pageWith =
+    (end: { text?: string }) =>
+    async (sessionId: string): Promise<IndexTimelineResult> => ({
+      sessionId,
+      nextCursor: null,
+      clipped: false,
+      watermark: "w",
+      entries: [
+        {
+          timelineId: "t1",
+          sessionId,
+          ordinal: 1,
+          kind: "user",
+          text: "Summarize the notes.",
+          at: 10,
+          group: { id: "g1", kind: "human_turn" },
+        },
+        {
+          timelineId: "t2",
+          sessionId,
+          ordinal: 2,
+          kind: "agent",
+          text: "Here are the notes.",
+          at: 20,
+          group: { id: "g1", kind: "human_turn" },
+        },
+        {
+          timelineId: "t3",
+          sessionId,
+          ordinal: 3,
+          kind: "notice",
+          notice: "turn_ended",
+          ...end,
+          at: 30,
+          group: { id: "g2", kind: "system_cycle" },
+        },
+      ],
+    });
+
+  it("a failed end with its reason is the agent's third turn; a stopped end, with no text, is none", async () => {
+    const failed = deps({ timeline: pageWith({ text: "API Error: 529 Overloaded" }) }).verbs;
+    for (const read of [
+      await failed.agent_read(SPARK, { session: "run-work" }),
+      await failed.history_read(SPARK, { session: "ix-work-1" }),
+    ]) {
+      expect(read.turns).toHaveLength(3);
+      expect(read.turns.at(-1)).toEqual({
+        who: "agent",
+        text: "API Error: 529 Overloaded",
+        at: 30,
+      });
+    }
+    const stopped = deps({ timeline: pageWith({}) }).verbs;
+    for (const read of [
+      await stopped.agent_read(SPARK, { session: "run-work" }),
+      await stopped.history_read(SPARK, { session: "ix-work-1" }),
+    ]) {
+      expect(read.turns.map((t) => [t.who, t.text])).toEqual([
+        ["user", "Summarize the notes."],
+        ["agent", "Here are the notes."],
+      ]);
+    }
+  });
+});

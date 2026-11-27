@@ -30,6 +30,7 @@ import {
   type IndexSessionsResult,
   IndexSessionTailDelta,
   IndexSessionTailSnapshot,
+  IndexTimelineEntryRow,
   IndexTimelineResult,
   PRODUCT_API_LIMITS,
   ROWS,
@@ -39,6 +40,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { bootstrap, type FielddDaemon } from "../src/index";
+import { projectTimelineRow } from "../src/index-timeline";
 import { MockMgmtServer } from "../src/testing/mock-mgmt";
 import { productDoorPath, TEST_LOGIN, writeLinkFixture } from "./link-fixture";
 import { nativeEndpoint } from "./native-harness";
@@ -927,6 +929,218 @@ describe("index.session.subscribe — the live tail as rows (SP-6)", () => {
       "PRECONDITION_FAILED",
     );
   }, 60_000);
+});
+
+// HR-V2 (2026-11-26, S6 item 1) — rosetta's `turn_ended` notice, read. A failed Claude turn's API error lives only
+// in the end's `reason` once the adapter projects it (no reply row), so the projection says a `failed` end's reason
+// as the row's text; a `stopped` or `finished` end, an outcome this build does not know, or a reason that is not a
+// non-empty string says nothing. The row's `notice` stays the notice's type whatever the outcome: the door's row
+// gains no field, and a reader that needs a turn's outcome reads rosetta's turn read.
+
+const TURN_ENDED_FIXTURE = join(
+  HERE,
+  "..",
+  "..",
+  "contracts",
+  "fixtures",
+  "index-timeline-row.turn-ended.json",
+);
+const turnEndedFixture = () =>
+  JSON.parse(readFileSync(TURN_ENDED_FIXTURE, "utf8")) as Record<string, unknown>;
+
+/** rosetta's own row, pasted value for value: the wire golden's `turn_ended_notice`
+ * (`crates/protocol/tests/golden/wire.json`). A turn-end row is a `system_cycle` row with rosetta's whole usage
+ * object; the contracts' fixture differs in fields the projection does not read for this arm. */
+const GOLDEN_TURN_ENDED = {
+  at: 3900000,
+  block_index: null,
+  body: {
+    notice: {
+      outcome: "failed",
+      reason: "API Error: 529 Overloaded",
+      type: "turn_ended",
+    },
+    type: "notice",
+  },
+  effort: null,
+  group: {
+    derivation: "native",
+    id: "turn-end-1",
+    kind: "system_cycle",
+  },
+  model: null,
+  native_id: "api-error-1",
+  ordinal: 10,
+  parent_native_id: "u1",
+  parent_tool_native_id: null,
+  provenance: {
+    agent_version: "2.1.240",
+    src_cursor: 4,
+    src_offset: 4096,
+  },
+  response: null,
+  session_id: "s1",
+  timeline_id: "t-turn-end",
+  usage: {
+    billed_pico_usd: null,
+    cache_read: null,
+    cache_write: null,
+    cache_write_1h: null,
+    input: null,
+    output: null,
+    requests: null,
+    route: null,
+    scope: "request",
+    service_tier: null,
+    thinking: null,
+    web_searches: null,
+  },
+};
+
+/** a row with its notice body replaced: the same row, another end */
+const withNotice = (row: Record<string, unknown>, notice: Record<string, unknown>) => ({
+  ...row,
+  body: { type: "notice", notice },
+});
+
+const projected = (row: unknown) => projectTimelineRow(IndexTimelineEntryRow.parse(row));
+
+describe("a turn's end (rosetta's turn_ended notice, HR-V2)", () => {
+  it("the contracts' fixture row: a failed end says its reason, the notice its type", () => {
+    const row = projected(turnEndedFixture());
+    expect(row).toMatchObject({
+      kind: "notice",
+      notice: "turn_ended",
+      text: "API Error: 529 Overloaded",
+    });
+    expect(row).not.toHaveProperty("textClipped");
+  });
+
+  it("rosetta's own row (the wire golden's turn_ended_notice) parses and projects to the same notice and text", () => {
+    const golden = IndexTimelineEntryRow.safeParse(GOLDEN_TURN_ENDED);
+    expect(golden.success).toBe(true);
+    const row = projected(GOLDEN_TURN_ENDED);
+    expect(row).toMatchObject({
+      kind: "notice",
+      notice: "turn_ended",
+      text: "API Error: 529 Overloaded",
+    });
+    const fixture = projected(turnEndedFixture());
+    expect({ notice: row.notice, text: row.text }).toEqual({
+      notice: fixture.notice,
+      text: fixture.text,
+    });
+  });
+
+  it("a stopped or finished end, a failed one with no reason, and an outcome this build does not know say nothing", () => {
+    const base = turnEndedFixture();
+    const silent: Array<[string, Record<string, unknown>]> = [
+      ["stopped", { type: "turn_ended", outcome: "stopped", reason: null }],
+      ["finished", { type: "turn_ended", outcome: "finished", reason: null }],
+      // a stopped end that carries words is still silent: only a failure says why
+      ["stopped, with words", { type: "turn_ended", outcome: "stopped", reason: "Interrupted" }],
+      ["failed, reason null", { type: "turn_ended", outcome: "failed", reason: null }],
+      ["failed, no reason", { type: "turn_ended", outcome: "failed" }],
+      ["failed, empty reason", { type: "turn_ended", outcome: "failed", reason: "" }],
+      ["failed, a reason not a string", { type: "turn_ended", outcome: "failed", reason: 529 }],
+      ["failed, a reason an object", { type: "turn_ended", outcome: "failed", reason: { a: 1 } }],
+      ["an unknown outcome", { type: "turn_ended", outcome: "cut_off", reason: "stream ended" }],
+      ["no outcome", { type: "turn_ended", reason: "API Error: 529 Overloaded" }],
+      ["an outcome not a string", { type: "turn_ended", outcome: 3, reason: "API Error" }],
+    ];
+    for (const [what, notice] of silent) {
+      const row = projected(withNotice(base, notice));
+      expect(row.kind, what).toBe("notice");
+      expect(row.notice, what).toBe("turn_ended");
+      expect(row, what).not.toHaveProperty("text");
+      expect(row, what).not.toHaveProperty("textClipped");
+    }
+  });
+
+  it("unknown fields beside the end change nothing; a reason past the text bound is cut and says so", () => {
+    const base = turnEndedFixture();
+    const plain = projected(base);
+    const widened = projected({
+      ...base,
+      body: {
+        type: "notice",
+        later: { kept: true },
+        notice: {
+          type: "turn_ended",
+          outcome: "failed",
+          reason: "API Error: 529 Overloaded",
+          code: 529,
+          retry: { after_ms: 2000 },
+        },
+      },
+    });
+    expect(widened).toEqual(plain);
+    const long = projected(
+      withNotice(base, {
+        type: "turn_ended",
+        outcome: "failed",
+        reason: "e".repeat(INDEX_TIMELINE.TEXT_CHARS + 10),
+      }),
+    );
+    expect(long.text).toHaveLength(INDEX_TIMELINE.TEXT_CHARS);
+    expect(long.textClipped).toBe(true);
+  });
+
+  it("the door: index.timeline answers a new session's failed end with its reason and its stopped end with none; the tail's snapshot carries the same rows", async () => {
+    const fixture = turnEndedFixture();
+    // a session where the agent failed one turn and the person stopped the next: the fixture's row whole, moved
+    // into this session, with a prompt before it and a stopped end after; a failed Claude turn has no reply row.
+    // The fixture's own ordinal, id and reason are read, so the row holds whatever values the fixture carries.
+    const at = fixture["ordinal"] as number;
+    const id = fixture["timeline_id"] as string;
+    const reason = (fixture["body"] as { notice: { reason: string } }).notice.reason;
+    const S4 = [
+      entry("s4", at - 1, "user"),
+      { ...fixture, session_id: "s4" },
+      entry("s4", at + 1, "user"),
+      withNotice(
+        {
+          ...fixture,
+          session_id: "s4",
+          timeline_id: `${id}-stopped`,
+          native_id: "turn-end-stopped",
+          ordinal: at + 2,
+        },
+        { type: "turn_ended", outcome: "stopped", reason: null },
+      ),
+    ];
+    const world = await setup({ timeline: [...S1, ...S4], sessions: ["s1", "s4"] });
+    await ready(world.daemon);
+    const win = await windowOf(world.daemon);
+    const answer = await page(win, { sessionId: "s4" });
+    expect(answer.entries.map((row) => [row.ordinal, row.kind, row.notice ?? null])).toEqual([
+      [at - 1, "user", null],
+      [at, "notice", "turn_ended"],
+      [at + 1, "user", null],
+      [at + 2, "notice", "turn_ended"],
+    ]);
+    const failed = answer.entries.find((row) => row.ordinal === at);
+    const stopped = answer.entries.find((row) => row.ordinal === at + 2);
+    expect(failed).toMatchObject({
+      timelineId: id,
+      sessionId: "s4",
+      kind: "notice",
+      notice: "turn_ended",
+      text: reason,
+    });
+    expect(failed?.text).toBe("API Error: 529 Overloaded");
+    expect(stopped).toMatchObject({
+      timelineId: `${id}-stopped`,
+      kind: "notice",
+      notice: "turn_ended",
+    });
+    expect(stopped).not.toHaveProperty("text");
+    // the tail projects the same rows the same way
+    const sub = await tail(win, { sessionId: "s4" });
+    expect(sub.snapshot.rows.map((row) => row.ordinal)).toEqual([at - 1, at, at + 1, at + 2]);
+    expect(sub.snapshot.rows.find((row) => row.ordinal === at)).toEqual(failed);
+    expect(sub.snapshot.rows.find((row) => row.ordinal === at + 2)).toEqual(stopped);
+  }, 30_000);
 });
 
 // ── the REAL rosettad (`pnpm siblings:build`; FIELDD_ROSETTAD_BIN) over

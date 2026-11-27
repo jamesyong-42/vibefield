@@ -329,8 +329,16 @@ function projectUsage(row: IndexTimelineEntryRow["usage"]): IndexTimelineUsage |
 
 /** The words of a body, by its kind: a prompt's or reply's text, a thought, a
  * summary, a notice's own text (a command's output, a runtime error's
- * summary, an async task's summary, a compaction's reason), a collaboration's
- * summary or body. Undefined when the kind carries none — a tool row. */
+ * summary, an async task's summary, a compaction's reason, a failed turn's
+ * reason), a collaboration's summary or body. Undefined when the kind carries
+ * none — a tool row.
+ *
+ * HR-V2 (2026-11-26, S6 item 1) — rosetta's `turn_ended` notice: a `failed`
+ * end says its `reason` (a failed Claude turn's API error lives only there
+ * once the adapter projects it, with no reply row); a `stopped` or `finished`
+ * end, an outcome this build does not know, and a reason that is null, absent,
+ * empty or not a string say nothing. The row's `notice` stays `turn_ended`
+ * whatever the outcome: the door's row gains no field. */
 function bodyText(body: Dict): { text: string; byteLen?: number } | undefined {
   switch (body["type"]) {
     case "user":
@@ -350,6 +358,11 @@ function bodyText(body: Dict): { text: string; byteLen?: number } | undefined {
           return summary === undefined ? undefined : { text: summary };
         }
         case "compaction": {
+          const reason = str(notice["reason"]);
+          return reason === undefined ? undefined : { text: reason };
+        }
+        case "turn_ended": {
+          if (notice["outcome"] !== "failed") return undefined;
           const reason = str(notice["reason"]);
           return reason === undefined ? undefined : { text: reason };
         }
