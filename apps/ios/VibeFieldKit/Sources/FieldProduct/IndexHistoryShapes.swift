@@ -422,6 +422,11 @@ public struct IndexStatusResult: Sendable, Equatable, Decodable {
   public let searchDetail: String?
   public let runtimeCount: Int
   public let enabledKinds: [String]
+  /// HR-V7 (2026-11-27, S16 item 6) — when History on this desktop last cleared anything, the Sparks' history
+  /// included: epoch ms, sent to every caller, the phone's too. A phone that sees it move drops the kept sessions that
+  /// answer NOT_FOUND. Nil: nothing was cleared, a desktop before HR-V4, or a value that is not a whole number at or
+  /// above 0 (`z.number().int().nonnegative().optional()`, read tolerant as the rest of this reader is).
+  public let clearedAt: Int64?
   public let unknownFields: [String]
 
   public init(json: JSONValue) throws {
@@ -447,6 +452,7 @@ public struct IndexStatusResult: Sendable, Equatable, Decodable {
     _ = enrollment.array("runtimes")
     _ = enrollment.array("retired")
     _ = enrollment.string("updatedAt")
+    clearedAt = object.int("clearedAt").flatMap { $0 >= 0 ? $0 : nil }
     unknownFields = object.unknownFields
   }
 

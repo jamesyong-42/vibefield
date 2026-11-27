@@ -18,6 +18,11 @@ import Foundation
 ///    stamp moved is read again, and an older entry is just an older entry
 ///    until the sweep takes it.
 ///
+/// HR-V7 (2026-11-27) — and a third, small one: the last clear on a desktop
+/// this phone swept for (`<device>/cleared.json`). A session cleared from
+/// History on its desktop leaves this cache at the phone's next contact
+/// (`dropDocuments`), so a clear does not live on in a kept copy.
+///
 /// The bound is `limitBytes` over every file, swept least-recently-READ first
 /// (a read touches the file's modification date — the LRU's clock is the
 /// file system's, so a cache that survives a relaunch keeps its order).
@@ -129,6 +134,54 @@ public final class HistoryCache: @unchecked Sendable {
     return candidates.compactMap { read(KeptDocument.self, from: dir.appendingPathComponent($0)) }
       .max { $0.readAt < $1.readAt }
   }
+
+  // MARK: A clear on the desktop (HR-V7)
+
+  /// HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — the sessions this cache keeps a document of for a
+  /// desktop, read from the documents themselves (a file's name is a hash). Reading them is not a use: the LRU's
+  /// order stands. A document that will not decode is passed over here, and goes at its next read.
+  public func keptSessions(device: String) -> Set<String> {
+    lock.withLock {
+      let dir = deviceURL(device)
+      guard let names = try? files.contentsOfDirectory(atPath: dir.path) else { return [] }
+      var sessions = Set<String>()
+      for name in names where name.hasSuffix(".json") && name != "ledger.json" && name != Self.clearedName {
+        guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)),
+          let kept = try? JSONDecoder().decode(KeptDocument.self, from: data)
+        else { continue }
+        sessions.insert(kept.document.id)
+      }
+      return sessions
+    }
+  }
+
+  /// HR-V7 — every kept document of one session of a desktop, whatever its stamp: the session was cleared there.
+  public func dropDocuments(device: String, session: String) {
+    lock.withLock {
+      let prefix = "\(hash(session))."
+      let dir = deviceURL(device)
+      guard let names = try? files.contentsOfDirectory(atPath: dir.path) else { return }
+      for name in names where name.hasPrefix(prefix) && name.hasSuffix(".json") {
+        try? files.removeItem(at: dir.appendingPathComponent(name))
+      }
+    }
+  }
+
+  /// HR-V7 — the last clear of a desktop this phone has swept for (`IndexStatus.clearedAt`, epoch ms); nil before
+  /// its first sweep. A mark the sweep let go, or a cache the OS purged, only makes the next contact sweep again.
+  public func clearedMark(device: String) -> Int64? {
+    read(ClearedMark.self, from: deviceURL(device).appendingPathComponent(Self.clearedName))?.clearedAt
+  }
+
+  public func keepClearedMark(_ clearedAt: Int64, device: String) {
+    write(ClearedMark(clearedAt: clearedAt), to: deviceURL(device).appendingPathComponent(Self.clearedName))
+  }
+
+  private struct ClearedMark: Codable {
+    var clearedAt: Int64
+  }
+
+  private static let clearedName = "cleared.json"
 
   /// Every byte this cache holds.
   public func bytes() -> Int {

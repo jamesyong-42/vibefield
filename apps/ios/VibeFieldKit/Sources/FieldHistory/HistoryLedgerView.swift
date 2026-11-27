@@ -136,7 +136,8 @@ public struct HistoryLedgerView: View {
         HistorySessionView(
           document: document, corpus: reader.corpus, ledger: projects.corpus, standing: reader.standing,
           router: router, arrivals: reader.arrivals[id] ?? 0, readingEarlier: reader.readingEarlier.contains(id),
-          opens: reader.toolDetails[id] ?? [:], pictures: reader.pictures[id] ?? [:], onNeed: onNeed)
+          opens: reader.toolDetails[id] ?? [:], pictures: reader.pictures[id] ?? [:],
+          cleared: reader.cleared.contains(id), onNeed: onNeed)
       } else if let reader = reader(device), reader.standing.isAwake {
         // Item 417 — a session being read is the hold's, which stands over this place once it is late
         // (`historyOpening`, on the destination). Under it the place is the page's paper alone. A note stood here

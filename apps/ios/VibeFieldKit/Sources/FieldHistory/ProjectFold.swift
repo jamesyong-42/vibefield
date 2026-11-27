@@ -202,6 +202,12 @@ extension FieldHistoryModel {
     ("This project has not been read here", "Nothing was read for it on \(device.this).")
   }
 
+  /// HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — a kept session its desktop cleared from History,
+  /// opened before the phone heard: said under the session's head, in its note's place.
+  public static func sessionCleared(desktop: String) -> String {
+    "This session was cleared from History on \(desktop). It leaves this phone now."
+  }
+
   /// A session whose desktop does not answer and whose document was never read here.
   public static func sessionNotRead(device: DeviceWord) -> (title: String, text: String) {
     (

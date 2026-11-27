@@ -322,6 +322,13 @@ public enum HistoryProjection {
       return str(notice["summary"]).map { Words(text: $0) }
     case "compaction":
       return str(notice["reason"]).map { Words(text: $0) }
+    // HR-V7 (2026-11-27, S6 item 1) — rosetta's `turn_ended` notice, as fieldd reads it (`index-timeline.ts`): a
+    // `failed` end says its `reason`, where a failed turn's error lives once the adapter projects it with no reply
+    // row. A `stopped` or `finished` end, an outcome this build does not know, and a reason that is null, absent,
+    // empty or not a string say nothing. The row's `notice` stays `turn_ended` whatever the outcome.
+    case "turn_ended":
+      guard notice["outcome"]?.stringValue == "failed" else { return nil }
+      return str(notice["reason"]).map { Words(text: $0) }
     default:
       return nil
     }

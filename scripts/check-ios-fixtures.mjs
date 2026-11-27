@@ -293,10 +293,12 @@ const historyFixtures = [
 // golden kept is red here, not unseen.
 const searchFixtures = ["index-search-result.valid.json", "index-search-result.everything.json"];
 // fix7 — the ledger reads its door's index beside it: ready, failed, rebuilding.
+// HR-V7 (2026-11-27, S16 item 6) — and the status that says when History last cleared, which the phone's sweep reads
 const indexFixtures = [
   "index-status.valid.json",
   "index-status.failed.json",
   "index-status.rebuilding.json",
+  "index-status.cleared.json",
 ];
 // The launch sheet reads these (its tests, and the DEBUG fixture door the first two).
 const sheetFixtures = [
@@ -430,6 +432,8 @@ const requiredMirrors = [
   ["project", projectFixtures, ["Tests/FieldProductTests"]],
   ["project", historyFixtures, ["Tests/FieldHistoryTests", "Sources/FieldHistory"]],
   ["index", indexFixtures, ["Tests/FieldHistoryTests"]],
+  // HR-V7 (2026-11-27, S6) — rosetta's row for a turn's end, which the phone's projection reads as fieldd's does
+  ["index", ["index-timeline-row.turn-ended.json"], ["Tests/FieldHistoryTests"]],
   // item 367 — the project index: the History door answers `index.projects` from it (`HistoryFixtureDoor`) and both
   // suites read it. Held to its golden, so a copy that drifts is red here, not equal by hand alone
   [

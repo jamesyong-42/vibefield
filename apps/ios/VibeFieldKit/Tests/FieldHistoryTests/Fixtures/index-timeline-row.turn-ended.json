@@ -1,0 +1,45 @@
+{
+  "at": 3900000,
+  "block_index": null,
+  "body": {
+    "notice": {
+      "outcome": "failed",
+      "reason": "API Error: 529 Overloaded",
+      "type": "turn_ended"
+    },
+    "type": "notice"
+  },
+  "effort": null,
+  "group": {
+    "derivation": "native",
+    "id": "turn-end-1",
+    "kind": "system_cycle"
+  },
+  "model": null,
+  "native_id": "api-error-1",
+  "ordinal": 10,
+  "parent_native_id": "u1",
+  "parent_tool_native_id": null,
+  "provenance": {
+    "agent_version": "2.1.240",
+    "src_cursor": 4,
+    "src_offset": 4096
+  },
+  "response": null,
+  "session_id": "s1",
+  "timeline_id": "t-turn-end",
+  "usage": {
+    "billed_pico_usd": null,
+    "cache_read": null,
+    "cache_write": null,
+    "cache_write_1h": null,
+    "input": null,
+    "output": null,
+    "requests": null,
+    "route": null,
+    "scope": "request",
+    "service_tier": null,
+    "thinking": null,
+    "web_searches": null
+  }
+}

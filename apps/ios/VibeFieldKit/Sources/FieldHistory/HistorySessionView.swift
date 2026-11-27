@@ -52,6 +52,9 @@ struct HistorySessionView: View {
   /// Item 362g — this session's pictures as its reader holds them, by `HistoryPictureLayout.key` (an attachment's
   /// id and the size asked); empty through the home desktop, where every attachment is its placeholder.
   var pictures: [String: HistoryPictureFace] = [:]
+  /// HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — the desktop cleared this session from History: the
+  /// line under the head says so, and the copy drawn here leaves this phone with the page.
+  var cleared = false
   var onNeed: (HistoryNeed) -> Void = { _ in }
 
   @Environment(\.colorScheme) private var scheme
@@ -87,7 +90,8 @@ struct HistorySessionView: View {
     document: HistoryDocument, corpus: HistoryCorpus, ledger: HistoryCorpus? = nil,
     standing: FieldHistoryModel.DesktopStanding, router: HistoryRouter, arrivals: Int = 0,
     readingEarlier: Bool = false, opens: [String: HistoryToolDetail] = [:],
-    pictures: [String: HistoryPictureFace] = [:], onNeed: @escaping (HistoryNeed) -> Void = { _ in }
+    pictures: [String: HistoryPictureFace] = [:], cleared: Bool = false,
+    onNeed: @escaping (HistoryNeed) -> Void = { _ in }
   ) {
     self.document = document
     self.corpus = corpus
@@ -98,6 +102,7 @@ struct HistorySessionView: View {
     self.readingEarlier = readingEarlier
     self.opens = opens
     self.pictures = pictures
+    self.cleared = cleared
     self.onNeed = onNeed
     let landed = router.landed.map { $0.sessionId == document.id && $0.device == corpus.deviceId } ?? false
     let follow = HistoryFollow(landed: landed)
@@ -138,13 +143,19 @@ struct HistorySessionView: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 0) {
           head
-          // Item 418 — the rule under the head says where the rows above stand, and takes a press where a pull
-          // would read (`HistoryOlderLine`)
-          HistoryOlderLine(
-            sight: older, hasEarlier: document.nextCursor != nil, awake: awake, desktop: corpus.desktop,
-            startDay: document.startDay
-          ) {
-            pressEarlier()
+          if cleared {
+            // HR-V7 — in the note's place under the head: the session was cleared on its desktop, and nothing above
+            // it is read in any more
+            clearedNote
+          } else {
+            // Item 418 — the rule under the head says where the rows above stand, and takes a press where a pull
+            // would read (`HistoryOlderLine`)
+            HistoryOlderLine(
+              sight: older, hasEarlier: document.nextCursor != nil, awake: awake, desktop: corpus.desktop,
+              startDay: document.startDay
+            ) {
+              pressEarlier()
+            }
           }
           // Item 381 — a row is one part of a turn, never a whole turn (`HistoryRow.of`)
           ForEach(HistoryRow.of(document.turns, desktop: corpus.desktop)) { row in
@@ -341,6 +352,16 @@ struct HistorySessionView: View {
       .foregroundStyle(ChromePalette.inkTertiary)
       .padding(.top, 6)
     }
+  }
+
+  /// HR-V7 — "This session was cleared from History on ‹desktop›. It leaves this phone now." in a quiet note's words.
+  private var clearedNote: some View {
+    Text(FieldHistoryModel.sessionCleared(desktop: corpus.desktop))
+      .font(ChromeType.sans(13.5))
+      .foregroundStyle(ChromePalette.inkTertiary)
+      .lineSpacing(3)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 18)
   }
 
   /// Item 381 — the end's row is put at the screen's foot when the page is found past its end at rest

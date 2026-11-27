@@ -106,6 +106,9 @@ public enum HistoryReads {
   /// encodes a rendition nobody has asked for yet behind four permits (rosetta `crates/server/src/http/images.rs`),
   /// so one phone's asks never hold them all, and a phone's link carries the answers.
   public static let pictureAsks = 3
+  /// HR-V7 (2026-11-27) — how many kept sessions are asked of their desktop at once when it says History cleared
+  /// something since this phone last looked (`IndexStatus.clearedAt`): one `index.session` each, a cheap read.
+  public static let clearedAsks = 4
 
   static let logger = Logger(subsystem: "com.jamesyong.vibefield.kit", category: "history")
 
@@ -220,6 +223,10 @@ public final class HistoryDesktopReader: Identifiable {
   /// SE-P1 (SE-D4 A) — Live now's last answer from this desktop's index: the words asked over its live runs' own
   /// conversations. Never cached (a live run's lines are the moment's) and never Everything's (`corpus.hits`).
   public private(set) var live: HistoryLiveAnswer?
+  /// HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — sessions this phone kept a copy of that their desktop
+  /// cleared from History, found open (or last opened): the page says so under its head, and the copy leaves this phone
+  /// (the cache's at once, the one on screen with the page). A session read again from its desktop leaves the set.
+  public private(set) var cleared: Set<String> = []
   /// SE-2j — the kind Everything's last answer was asked with (`corpus.searchedQuery`'s), this launch's only: a
   /// corpus replayed from the cache answers no kind until it is asked again.
   private var searchedKind: FieldHistoryModel.SearchKind?
@@ -274,6 +281,9 @@ public final class HistoryDesktopReader: Identifiable {
   /// Item 362f — per session and row id, what the direct read's entries carry beyond their rows. A detail speaks
   /// only while the row it was made beside is the row held (`HistoryLineDetail`); `rows` stays the door's rows.
   @ObservationIgnored private var details: [String: [String: HistoryLineDetail]] = [:]
+  /// HR-V7 — the clear being swept for (`IndexStatus.clearedAt`), while its sweep runs
+  @ObservationIgnored private var sweepingMark: Int64?
+  @ObservationIgnored private var sweepTask: Task<Void, Never>?
   /// Item 362g — the bytes behind the held faces, under its bound; a face goes when its bytes do
   @ObservationIgnored private var pictureStore = HistoryPictureStore()
   /// the picture asks being read now, at most `HistoryReads.pictureAsks`
@@ -340,6 +350,7 @@ public final class HistoryDesktopReader: Identifiable {
   public func close() {
     closed = true
     ledgerTask?.cancel()
+    sweepTask?.cancel()
     for task in tasks.values { task.cancel() }
     tasks.removeAll()
     // item 362g — a closed reader asks for no picture, and one on its way lands nothing
@@ -502,6 +513,11 @@ public final class HistoryDesktopReader: Identifiable {
     corpus.readAt = FieldHistoryModel.clock(Int64(kept.readAt.timeIntervalSince1970 * 1000))
   }
 
+  /// HR-V7 — whether this phone keeps a copy of the session from this desktop.
+  private func kept(_ sessionId: String) -> Bool {
+    cache?.latestDocument(device: deviceId, session: sessionId) != nil
+  }
+
   /// A cached document for a session this reader cannot read right now.
   public func replayDocument(_ sessionId: String) {
     guard corpus.documents[sessionId] == nil, let cache,
@@ -532,10 +548,96 @@ public final class HistoryDesktopReader: Identifiable {
         let status = try await door.call("index.status", params: nil).decode(IndexStatusResult.self)
         guard !Task.isCancelled else { return }
         standing = FieldHistoryModel.standing(status: status)
+        if let mark = status.clearedAt { sweepCleared(mark) }
       } catch {
         refused(error)
       }
     }
+  }
+
+  // MARK: A clear on the desktop (HR-V7)
+
+  /// HR-V7 (2026-11-27, S4.2, S16 item 6; DESIGN.md §9 "History on the phone") — the desktop says History cleared
+  /// something at `mark` (epoch ms), and this phone has not swept for it: every session it keeps a copy of from this
+  /// desktop is asked of the desktop (`index.session`, `HistoryReads.clearedAsks` at a time), and each that answers
+  /// NOT_FOUND leaves the phone (`leave`). Once every ask was answered the mark is kept, so a mark is swept once; an ask
+  /// the desktop did not answer leaves the mark unkept, and the next contact sweeps again. A session that answers is
+  /// kept whatever the clear was: too little leaves a cleared session here until the next mark, too much would lose a
+  /// copy a person reads offline.
+  private func sweepCleared(_ mark: Int64) {
+    guard let cache, door != nil, !closed, sweepingMark != mark else { return }
+    if let swept = cache.clearedMark(device: deviceId), swept >= mark { return }
+    sweepingMark = mark
+    let device = deviceId
+    sweepTask?.cancel()
+    sweepTask = Task { [weak self] in
+      let kept = await Task.detached(priority: .utility) { cache.keptSessions(device: device) }.value
+      guard let self, !Task.isCancelled, !self.closed else { return }
+      let ids = kept.union(self.corpus.documents.keys).sorted()
+      var answered = true
+      var dropped = 0
+      for start in stride(from: 0, to: ids.count, by: HistoryReads.clearedAsks) {
+        let batch = Array(ids[start..<min(start + HistoryReads.clearedAsks, ids.count)])
+        let asks = batch.map { id in Task { [weak self] in await self?.askKept(id) ?? .unanswered } }
+        for (id, ask) in zip(batch, asks) {
+          switch await ask.value {
+          case .gone:
+            self.leave(id)
+            dropped += 1
+          case .kept: break
+          case .unanswered: answered = false
+          }
+        }
+        guard !Task.isCancelled, !self.closed else {
+          self.sweepingMark = nil
+          return
+        }
+      }
+      if answered { cache.keepClearedMark(mark, device: device) }
+      self.sweepingMark = nil
+      self.log(
+        "history[\(device)] a clear at \(mark): \(ids.count) kept, \(dropped) left"
+          + (answered ? "" : ", not every ask answered (swept again at the next contact)"))
+    }
+  }
+
+  private enum KeptAnswer {
+    case kept, gone, unanswered
+  }
+
+  /// One kept session asked of its desktop: still held, cleared (NOT_FOUND), or no answer.
+  private func askKept(_ sessionId: String) async -> KeptAnswer {
+    guard let door, !closed else { return .unanswered }
+    do {
+      _ = try await door.call("index.session", params: .object(["sessionId": .string(sessionId)]))
+      return .kept
+    } catch {
+      return Self.isNotFound(error) ? .gone : .unanswered
+    }
+  }
+
+  private static func isNotFound(_ error: any Error) -> Bool {
+    (error as? FieldProductError)?.kind == "NOT_FOUND"
+  }
+
+  /// HR-V7 — a session its desktop no longer holds leaves this phone: every kept copy at once. The one open (or last
+  /// opened) stays on screen with the cleared line under its head, and goes with the page; any other goes now.
+  private func leave(_ sessionId: String) {
+    cache?.dropDocuments(device: deviceId, session: sessionId)
+    if tailWanted == sessionId {
+      cleared.insert(sessionId)
+      return
+    }
+    corpus.documents[sessionId] = nil
+    headers[sessionId] = nil
+    rows[sessionId] = nil
+    cursors[sessionId] = nil
+    watermarks[sessionId] = nil
+    carried[sessionId] = nil
+    details[sessionId] = nil
+    toolDetails[sessionId] = nil
+    arrivals[sessionId] = nil
+    dropPictures(session: sessionId)
   }
 
   // MARK: A session
@@ -560,9 +662,24 @@ public final class HistoryDesktopReader: Identifiable {
         tasks["session/\(sessionId)"] = nil
         reading.remove(sessionId)
       }
+      let header: IndexSessionRow
       do {
-        let header = try await door.call("index.session", params: .object(["sessionId": .string(sessionId)]))
+        header = try await door.call("index.session", params: .object(["sessionId": .string(sessionId)]))
           .decode(IndexSessionResult.self).session
+      } catch {
+        // HR-V7 — a kept session its desktop no longer holds was cleared there: the kept copy is drawn with the
+        // cleared line under its head, and leaves this phone
+        if Self.isNotFound(error), !Task.isCancelled, corpus.documents[sessionId] != nil || kept(sessionId) {
+          replayDocument(sessionId)
+          leave(sessionId)
+          return
+        }
+        replayDocument(sessionId)
+        refused(error)
+        return
+      }
+      if cleared.contains(sessionId) { cleared.remove(sessionId) }
+      do {
         // SP-7b's 7b-2b — the direct read fills the rows; only if it declines does the door read a page
         headers[sessionId] = header
         if await openDirect(sessionId) { return }
