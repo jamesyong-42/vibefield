@@ -13,7 +13,7 @@ import Testing
 struct SparkTranscriptWireTests {
   static let lineGoldens = [
     "run", "you", "you-terminal", "outcome", "outcome-uncertain", "reply", "forged", "tool", "tool-ours", "act",
-    "act-crew", "turn", "gap", "unknown-kind",
+    "act-crew", "turn", "gap", "session", "unknown-kind",
   ]
 
   static func line(_ name: String) throws -> SparkTranscriptLine {
@@ -31,7 +31,8 @@ struct SparkTranscriptWireTests {
   func everyKind() {
     let known = Self.lineGoldens.filter { $0 != "unknown-kind" }
     let kinds = known.map { name in (try? Self.line(name))?.body?.kind }
-    #expect(Set(kinds.compactMap { $0 }) == ["run", "you", "outcome", "reply", "tool", "act", "turn", "gap"])
+    #expect(
+      Set(kinds.compactMap { $0 }) == ["run", "you", "outcome", "reply", "tool", "act", "turn", "gap", "session"])
     let unread = kinds.filter { $0 == nil }.count
     #expect(unread == 0, "every known golden reads with its body")
     #expect(SparkTranscriptLimits.format == 1)
@@ -244,6 +245,53 @@ struct SparkTranscriptWireTests {
     // a frame of a type this build does not know does not read: the reader passes it over
     let pause = JSONValue.object(["type": .string("pause")])
     #expect(throws: WireDecodeError.self) { try SparkTranscriptFrame(json: pause) }
+  }
+
+  @Test("HR-V7 (S17) — the spine's line: rosetta's session id, read as the contracts read it")
+  func sessionLine() throws {
+    let line = try? Self.line("session")
+    let id = "c41e9b07d2a35f8e1c6b0a4d7e92f31c5b8a06d4e7f2193c8a5b0d6e1f4a7c29"
+    #expect(line?.body == .session(id: id))
+    #expect(line?.seq == 7 && line?.at == "2026-11-27T10:00:00.000Z")
+    #expect(line?.known?.kind == "session")
+    #expect(line?.unknownFields == [])
+    // an unknown field is kept beside the body, as zod's passthrough keeps it
+    let more = try Self.edited("session", ["store": .string("ran-here")])
+    let kept = try? SparkTranscriptLine(json: more)
+    #expect(kept?.body == .session(id: id))
+    #expect(kept?.unknownFields == ["store"])
+    // a session line whose `session` does not read keeps its head and no body (`z.string().min(1).max(128)`)
+    let fields = try Fixture.json("spark-transcript-line.session").objectValue ?? [:]
+    let bare = try? SparkTranscriptLine(json: .object(fields.filter { $0.key != "session" }))
+    #expect(bare != nil && bare?.kind == "session" && bare?.body == nil)
+    #expect(bare?.unknownFields == [])
+    for session: JSONValue in [.string(""), .string(String(repeating: "a", count: 129)), .int(7), .null] {
+      let edited = try Self.edited("session", ["session": session])
+      let refused = try? SparkTranscriptLine(json: edited)
+      #expect(refused != nil && refused?.body == nil, "session \(session)")
+    }
+    let longest = try Self.edited("session", ["session": .string(String(repeating: "a", count: 128))])
+    let read = try? SparkTranscriptLine(json: longest)
+    #expect(read?.body == .session(id: String(repeating: "a", count: 128)))
+  }
+
+  @Test("HR-V7 (S17 item 2) — the ticket says this desktop writes the spine; absent is a desktop that does not")
+  func spineTicket() throws {
+    let golden = try Fixture.json("spark-transcript-ticket.spine")
+    let spine = try? SparkTranscriptTicket(json: golden)
+    #expect(spine?.spine == true)
+    #expect(spine?.unknownFields == [])
+    #expect(spine?.runs.count == 2)
+    let older = try? SparkTranscriptTicket(json: try Fixture.json("spark-transcript-ticket.valid"))
+    #expect(older != nil && older?.spine == false)
+    let remote = try? SparkTranscriptTicket(json: try Fixture.json("spark-transcript-ticket.remote"))
+    #expect(remote != nil && remote?.spine == false)
+    // `z.literal(true).optional()`: false, null and any other type are refused
+    let fields = golden.objectValue ?? [:]
+    for value: JSONValue in [.bool(false), .null, .string("true"), .int(1)] {
+      let refused = try? SparkTranscriptTicket(json: .object(fields.merging(["spine": value]) { $1 }))
+      #expect(refused == nil, "spine \(value)")
+    }
   }
 
   static func typeName(_ frame: SparkTranscriptFrame) -> String {

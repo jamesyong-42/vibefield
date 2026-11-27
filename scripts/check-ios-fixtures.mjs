@@ -387,6 +387,8 @@ const transcriptFixtures = [
   "spark-transcript-line.outcome.json",
   "spark-transcript-line.reply.json",
   "spark-transcript-line.run.json",
+  // HR-V7 (2026-11-27, S17) — the thread's spine: the record's session line and the ticket that says it is written
+  "spark-transcript-line.session.json",
   "spark-transcript-line.tool-ours.json",
   "spark-transcript-line.tool.json",
   "spark-transcript-line.turn.json",
@@ -397,6 +399,7 @@ const transcriptFixtures = [
   "spark-transcript-ticket-params.device.json",
   "spark-transcript-ticket-params.valid.json",
   "spark-transcript-ticket.remote.json",
+  "spark-transcript-ticket.spine.json",
   "spark-transcript-ticket.valid.json",
 ];
 // IOS-12c (M-c1) — the say door's params and its three receipts, which the kit's SparkSay encodes and reads

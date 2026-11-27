@@ -5,6 +5,8 @@ import Foundation
 // `{spark, run, line}`. A worker of fieldd's own serves it on a socket of its own, by a single-use ticket
 // (`compose.sparks.transcript.openTicket`), and never over the door (EL2). This file reads that wire: the lines, the
 // worker's frames, the window's one `open`, and the ticket's answer. `SparkTranscriptReader.swift` walks it.
+// HR-V7 (2026-11-27, S17): the record is the thread's spine. Its `session` lines name the sessions of History the
+// thread reads, and the ticket's `spine` says this desktop writes them.
 //
 // THE POSTURE is the remote cut's (`AgentRemoteShapes.swift`): the phone refuses where zod refuses, and keeps an OPEN
 // word as it came. A line has two layers, as the contract does:
@@ -46,6 +48,8 @@ enum TranscriptWire {
   /// `SparkTranscriptRefused.reason`.
   static let reason = 1...64
   static let anyText = 1...Int.max
+  /// A `session` line's `session` (rosetta's session id): `z.string().min(1).max(128)`.
+  static let sessionId = 1...128
 
   /// `SparkTranscriptMac`: `/^[0-9a-f]{64}$/`.
   static func isMac(_ text: String) -> Bool {
@@ -179,6 +183,9 @@ public enum SparkTranscriptBody: Sendable, Equatable {
   case turn(edge: String, turn: String?)
   /// fieldd was not listening from `since`.
   case gap(since: String)
+  /// HR-V7 (2026-11-27, S17) — the thread's spine: rosetta came to hold a session of this run. `id` is rosetta's own
+  /// session id, never the agent's native id (AR-L1). Nothing of it is drawn: it names a session of the thread.
+  case session(id: String)
 
   public var kind: String {
     switch self {
@@ -190,6 +197,7 @@ public enum SparkTranscriptBody: Sendable, Equatable {
     case .act: "act"
     case .turn: "turn"
     case .gap: "gap"
+    case .session: "session"
     }
   }
 
@@ -224,6 +232,8 @@ public enum SparkTranscriptBody: Sendable, Equatable {
       return .turn(edge: edge, turn: try object.typedString("turn", 1...256))
     case "gap":
       return .gap(since: try object.text("since", TranscriptWire.anyText))
+    case "session":
+      return .session(id: try object.text("session", TranscriptWire.sessionId))
     default:
       return nil
     }
@@ -404,6 +414,10 @@ public struct SparkTranscriptTicket: Sendable, Equatable {
   public let expiresAt: Int64
   public let generation: Int64
   public let runs: [SparkTranscriptRun]
+  /// HR-V7 (2026-11-27, S17) — this desktop writes the thread's spine (`session` lines), so the thread reads its
+  /// conversation from History by them. False when the answer has no `spine`: a desktop before HR-V2, which the thread
+  /// says honestly it cannot show the conversation of, and never reads another road for (HR-D16).
+  public let spine: Bool
   public let unknownFields: [String]
 
   public init(json: JSONValue) throws {
@@ -430,6 +444,12 @@ public struct SparkTranscriptTicket: Sendable, Equatable {
       throw WireDecodeError(shape: shape, reason: "`runs` holds \(runs.count), over \(SparkTranscriptLimits.runsMax)")
     }
     self.runs = try runs.map(SparkTranscriptRun.init(json:))
+    // `z.literal(true).optional()`: absent is no spine, and `false` is refused
+    switch try object.typedBool("spine") {
+    case nil: spine = false
+    case true?: spine = true
+    case false?: throw WireDecodeError(shape: shape, reason: "`spine` is false; it is true or absent")
+    }
     unknownFields = object.unknownFields
   }
 

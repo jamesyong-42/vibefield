@@ -462,6 +462,114 @@ struct SparkTranscriptReaderTests {
     #expect(dropped == 2 && !whole)
   }
 
+  // MARK: HR-V7 — the spine (S17)
+
+  private static func run(_ id: String, _ day: Int, fresh: Bool) -> SparkTranscriptRun {
+    SparkTranscriptRun(runtimeRunId: id, startedAt: "2026-11-\(10 + day)T09:00:00.000Z", fresh: fresh)
+  }
+
+  /// A `session` line, as the reader holds it: `minute` past nine on the run's own day 10 + `day`.
+  private static func moved(_ seq: Int64, day: Int, minute: Int, _ id: String) -> SparkTranscriptKnownLine {
+    let at = "2026-11-\(10 + day)T09:\(minute < 10 ? "0" : "")\(minute):00.000Z"
+    return SparkTranscriptKnownLine(seq: seq, at: at, body: .session(id: id))
+  }
+
+  private static func said(_ seq: Int64, day: Int) -> SparkTranscriptKnownLine {
+    SparkTranscriptKnownLine(
+      seq: seq, at: "2026-11-\(10 + day)T09:00:00.000Z", body: .act(what: "wake", text: "woke", crew: nil))
+  }
+
+  @Test("HR-V7 (S17 item 3) — a /clear moves a run to a second session: both, in the order of the moves")
+  func spineClear() {
+    let runs = [Self.run("a", 1, fresh: true)]
+    let lines = [
+      "a": [Self.said(1, day: 1), Self.moved(2, day: 1, minute: 1, "s1"), Self.moved(3, day: 1, minute: 9, "s2")]
+    ]
+    let spine = SparkTranscriptReading.spine(of: runs, lines: lines)
+    #expect(
+      spine == [ChatSpineConversation(runs: ["a"], sessions: ["s1", "s2"], startedAt: runs[0].startedAt, unbound: [])])
+  }
+
+  @Test("HR-V7 (S17 item 3) — a resume keeps its session once, and a run that goes back reads the LAST occurrence")
+  func spineResumeAndBack() {
+    let runs = [Self.run("a", 1, fresh: true), Self.run("b", 2, fresh: false)]
+    // a resume: the same session in two runs of one conversation
+    let resumed = ["a": [Self.moved(2, day: 1, minute: 1, "s1")], "b": [Self.moved(2, day: 2, minute: 1, "s1")]]
+    let once = SparkTranscriptReading.spine(of: runs, lines: resumed).map(\.sessions)
+    #expect(once == [["s1"]])
+    // A, B, A reads [B, A]: the session the conversation is in now is its chain's last
+    let back = [
+      "a": [Self.moved(2, day: 1, minute: 1, "A"), Self.moved(3, day: 1, minute: 5, "B")],
+      "b": [Self.moved(2, day: 2, minute: 1, "A")],
+    ]
+    let chain = SparkTranscriptReading.spine(of: runs, lines: back).map(\.sessions)
+    #expect(chain == [["B", "A"]])
+  }
+
+  @Test("HR-V7 (S17 items 3, 5) — the chain follows each line's time, then its seq, never the order lines were held")
+  func spineByTime() {
+    let runs = [Self.run("a", 1, fresh: true), Self.run("b", 2, fresh: false)]
+    // a session that joined later (S17 item 5) is written into the earliest run with its own first time; the later
+    // run's line, held first, still stands after it
+    let lines = [
+      "b": [Self.moved(2, day: 2, minute: 1, "late")],
+      "a": [Self.moved(2, day: 1, minute: 30, "now"), Self.moved(3, day: 1, minute: 2, "first")],
+    ]
+    let chain = SparkTranscriptReading.spine(of: runs, lines: lines).map(\.sessions)
+    #expect(chain == [["first", "now", "late"]])
+    // one time: the seq decides, then the run's place
+    let tied = [
+      "a": [Self.moved(4, day: 1, minute: 1, "x"), Self.moved(3, day: 1, minute: 1, "w")],
+      "b": [Self.moved(3, day: 1, minute: 1, "y")],
+    ]
+    let order = SparkTranscriptReading.spine(of: runs, lines: tied).map(\.sessions)
+    #expect(order == [["w", "y", "x"]])
+  }
+
+  @Test("HR-V7 (S17 item 3) — two conversations each keep their own chain, and a run with no session is unbound")
+  func spineConversations() {
+    let runs = [
+      Self.run("a", 1, fresh: false), Self.run("b", 2, fresh: false), Self.run("c", 3, fresh: true),
+      Self.run("d", 4, fresh: false),
+    ]
+    let lines = [
+      "a": [Self.said(1, day: 1), Self.moved(2, day: 1, minute: 1, "s1")],
+      "b": [Self.said(1, day: 2)],
+      "c": [Self.moved(2, day: 3, minute: 1, "s2")],
+    ]
+    let spine = SparkTranscriptReading.spine(of: runs, lines: lines)
+    #expect(
+      spine == [
+        ChatSpineConversation(runs: ["a", "b"], sessions: ["s1"], startedAt: runs[0].startedAt, unbound: ["b"]),
+        ChatSpineConversation(runs: ["c", "d"], sessions: ["s2"], startedAt: runs[2].startedAt, unbound: ["d"]),
+      ])
+    #expect(SparkTranscriptReading.spine(of: [], lines: [:]).isEmpty)
+    let none = SparkTranscriptReading.spine(of: [Self.run("a", 1, fresh: true)], lines: [:])
+    #expect(none == [ChatSpineConversation(runs: ["a"], sessions: [], startedAt: runs[0].startedAt, unbound: ["a"])])
+    #expect(SparkTranscriptReading.reading.spine.isEmpty)
+  }
+
+  @Test("HR-V7 (S17) — the reader holds the record's session lines and says whether the desktop writes the spine")
+  func readsTheSpine() async throws {
+    let spined = try Fixture.json("spark-transcript-ticket.spine")
+    let transport = TranscriptTransport()
+    let door = TranscriptDoor([.value(spined), .value(try Fixture.json("spark-transcript-ticket.valid"))])
+    let reader = make(door, transport)
+    #expect(reader.writesSpine == nil, "nothing said before a ticket")
+    reader.start()
+    let socket = try await caughtUp(transport, [(Golden.latest, "run"), (Golden.latest, "session")])
+    await waitFor("caught up") { seqs(reader.reading, Golden.latest) == [1, 7] }
+    #expect(reader.writesSpine == true)
+    let chain = reader.reading.spine.map(\.sessions)
+    #expect(chain == [["c41e9b07d2a35f8e1c6b0a4d7e92f31c5b8a06d4e7f2193c8a5b0d6e1f4a7c29"]])
+    #expect(reader.skipped == 0, "a session line is a line this build reads")
+    // a later ticket from a desktop that does not write it says so
+    await socket.drop()
+    await waitFor("the second ask") { door.asked.count == 2 }
+    await waitFor("the spine no longer said") { reader.writesSpine == false }
+    reader.cancel()
+  }
+
   @Test("the control: the real transport's request names no Origin (the worker refuses a foreign one; W1 proves the handshake)")
   func noOrigin() throws {
     let url = try #require(URL(string: "ws://127.0.0.1:9/transcripts"))

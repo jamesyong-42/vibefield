@@ -495,7 +495,7 @@ public enum ChatFlows {
             key: "failed:\(key):\(line.seq)", which: .failed, words: ChatFlowWords.failed(name))
           rows.append(Row(at: at, item: .item(item)))
         }
-      case .run, .outcome:
+      case .run, .outcome, .session:
         break
       case .reply(let messageId, _, let text):
         closeTools()
