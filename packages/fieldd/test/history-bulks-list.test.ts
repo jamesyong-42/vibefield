@@ -135,6 +135,18 @@ function harness(world: World) {
       return world.sparks ?? [];
     },
     homes: HOMES,
+    marks: {
+      live: () => [],
+      tombs: () => [],
+      tombstone: refuse("tombstone"),
+      isMarked: () => false,
+    },
+    runs: {
+      settled: () => true,
+      liveIn: () => [],
+      stopIn: refuse("stopIn"),
+    },
+    now: () => new Date("2026-11-27T06:30:00.000Z"),
     ...(world.reading !== undefined
       ? { readingOf: (name: string) => world.reading?.[name] ?? null }
       : {}),

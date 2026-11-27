@@ -11,14 +11,25 @@ import {
   type IndexBulk,
   type IndexBulkState,
   type IndexBulksResult,
+  type IndexClearedFigures,
   type IndexDiscovery,
+  NATIVE_PROFILE_SET_ID,
+  ROSETTA_STORE_NAMES,
   type SparkRecord,
   type StoreRow,
   type StoreSessionRow,
   type StoresResponse,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
-import type { BulkDef, BulkRecordPort, StoreClientPort } from "./history-ports";
+import type {
+  BulkDef,
+  BulkRecordPort,
+  LiveRunsPort,
+  MarksPort,
+  ReloadOutcome,
+  StoreClientPort,
+} from "./history-ports";
+import { placeOf } from "./index-sets";
 import { RpcCallError } from "./native-link";
 
 // HR-V4 (2026-11-26; S16 items 1 and 7, S15.7): HISTORY'S BULKS, READ. A bulk is one unit of History the person keeps
@@ -53,6 +64,40 @@ export interface HistoryBulksOptions {
   /** the catalog (default: THE table's readers): a row's kind mapped to its agent, the agent's own root */
   readonly catalog?: AgentCatalogReaders;
   readonly logger?: Logger;
+
+  // ── the clears (vh-4b) ──
+
+  /** the marks record (S14): a clear's tombs, written durably before the record changes */
+  readonly marks: MarksPort;
+  /** the runs live now, by the bulk their current session belongs to (vh-6 wires it over the runtime) */
+  readonly runs: LiveRunsPort;
+  now(): Date;
+}
+
+/** One tomb a clear is about to write, with the bulk and the store it names (S14.1, S15.3 I8). */
+export interface ClearTomb {
+  readonly agent: string;
+  readonly session: string;
+  readonly set?: string;
+  readonly bulk: BulkId;
+  readonly store: string;
+}
+
+/** What became of a profile's history when the profile was deleted (S16 item 5). */
+export interface ProfileHistoryEnd {
+  readonly state: "cleared" | "kept" | "none";
+  readonly sessions?: number;
+  readonly bytes?: number | null;
+}
+
+/** The Sparks bulk's clear, as `spark-history-clear.ts` runs it (S16 item 8): it refuses as step 2 does, stops the
+ * sparks' runs itself, then commits steps 3 to 7. Handed to its work under the clears' one lock. */
+export interface SparksBulkSteps {
+  /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
+   * ready). Changes nothing. */
+  refuseUnready(): Promise<void>;
+  /** steps 3 to 7 for the Sparks bulk, at `at`; with no sparks store yet, nothing to clear in History */
+  commit(at: string): Promise<IndexClearedFigures>;
 }
 
 /** The bulk a clear works on right now, said `clearing` by the reads. */
@@ -63,6 +108,14 @@ interface StoresView {
   readonly byName: ReadonlyMap<string, StoreRow>;
   readonly splitting: boolean;
   readonly legacy: StoresResponse["legacy"];
+}
+
+/** One bulk's clear, as step 3 found it: what its store holds, its folder's size, and the tombs step 4 writes. */
+interface ClearPlan {
+  readonly def: BulkDef;
+  readonly rows: readonly StoreSessionRow[];
+  readonly storeBytes: number | null;
+  readonly tombs: readonly ClearTomb[];
 }
 
 /** A bulk's state and figures, from its store's row (S16 item 1). */
@@ -81,6 +134,10 @@ export class HistoryBulks {
   readonly #opts: HistoryBulksOptions;
   /** the bulks a clear is working on now */
   readonly #clearing = new Set<BulkId>();
+  /** one bulk's clear under way, which a second ask for that bulk joins */
+  readonly #joins = new Map<BulkId, Promise<IndexClearedFigures>>();
+  /** the clears' one lock: the last one asked */
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(opts: HistoryBulksOptions) {
     this.#opts = opts;
@@ -215,6 +272,491 @@ export class HistoryBulks {
       }
     }
     return sparkHistoryOf(existing, rows, standing, this.#opts.homes);
+  }
+
+  // ── the clears (vh-4b; S15.7's order, exactly) ──
+  //
+  // One clear at a time: every clear, "clear all", a profile's end, the finish of an unfinished clear and the Sparks
+  // bulk's clear run on one lock, so no two of them interleave their tombs, record changes and reloads. An ask for a
+  // bulk whose clear is under way joins that clear.
+
+  /** `index.bulks.clear {bulk}` (S16 item 2): clear one bulk. The Sparks bulk is refused here: it has its own door. */
+  clear(bulk: BulkId): Promise<IndexClearedFigures> {
+    if (bulkIdParts(bulk)?.of === "sparks")
+      return Promise.reject(
+        new RpcCallError(
+          "PRECONDITION_FAILED",
+          "the sparks' conversations are cleared in Settings → Sparks",
+          false,
+          { reason: HISTORY_CLEAR_REFUSALS.REASON_SPARKS_BULK },
+        ),
+      );
+    const under = this.#joins.get(bulk);
+    if (under !== undefined) return under;
+    const work = this.#serial(() => this.#clearOne(bulk)).finally(() => this.#joins.delete(bulk));
+    this.#joins.set(bulk, work);
+    return work;
+  }
+
+  /** `index.clear {}` (S16 item 3): every bulk but the sparks', the split's remnant, and every bring-in ends. The
+   * same refusals as one bulk's clear, for the whole. */
+  clearAll(): Promise<IndexClearedFigures> {
+    return this.#serial(() => this.#clearEvery());
+  }
+
+  /** A profile's delete asks what becomes of its history (S16 item 5): `keep` keeps its store and its sessions;
+   * `clear` deletes its store (no tomb: its root is gone with the profile), refused `splitting` while today's index
+   * is being split. `none` when the profile kept no bulk. */
+  endProfile(set: string, mode: "clear" | "keep"): Promise<ProfileHistoryEnd> {
+    return this.#serial(() => this.#endProfile(set, mode));
+  }
+
+  /** I8 (S15.3): a clear that began is finished. Every clear whose tombs name a store the record still lists gets
+   * steps 5 to 7 now, once. vh-6 calls it before a boot's first publish and at every ready. Answers what it finished
+   * (each bulk with the store it deleted). */
+  finishInterrupted(): Promise<readonly { bulk: BulkId; store: string }[]> {
+    return this.#serial(() => this.#finish());
+  }
+
+  /** The Sparks bulk's own clear (`spark-history-clear.ts`, S16 item 8): `work` runs under the clears' one lock with
+   * the Sparks bulk said `clearing`, and is handed its two steps. Nothing else calls this. */
+  sparksClear<T>(work: (steps: SparksBulkSteps) => Promise<T>): Promise<T> {
+    return this.#serial(async () => {
+      this.#clearing.add("sparks");
+      try {
+        let ready: { stores: StoresResponse; def: BulkDef | undefined } | undefined;
+        return await work({
+          refuseUnready: async () => {
+            const def = this.#record.bulks().find((bulk) => bulk.id === "sparks");
+            ready = { stores: await this.#refuseUnready(def ? [def] : [], false), def };
+          },
+          commit: async (at) => {
+            if (ready === undefined)
+              throw new Error("the Sparks bulk's clear committed before its refusals");
+            const { stores, def } = ready;
+            if (def === undefined) return { sessions: 0, bytes: 0 };
+            const plan = await this.#plan(def, stores);
+            this.#tryRecord([plan], at);
+            this.#tombstone([plan]);
+            return (await this.#commit([plan], at))[0] ?? { sessions: 0, bytes: 0 };
+          },
+        });
+      } finally {
+        this.#clearing.delete("sparks");
+      }
+    });
+  }
+
+  async #clearOne(bulk: BulkId): Promise<IndexClearedFigures> {
+    const def = this.#record.bulks().find((each) => each.id === bulk);
+    if (def === undefined || bulkIdParts(bulk) === undefined)
+      throw new RpcCallError("NOT_FOUND", "History keeps no such bulk", false, { bulk });
+    this.#clearing.add(bulk);
+    try {
+      const at = this.#opts.now().toISOString();
+      // step 2: refuse, changing nothing
+      const stores = await this.#refuseUnready([def], true);
+      // step 3, then the record tried with the tombs step 4 would write
+      const plan = await this.#plan(def, stores);
+      this.#tryRecord([plan], at);
+      // step 4: the tombs, durable before the record changes
+      this.#tombstone([plan]);
+      // steps 5 to 7
+      const [figures] = await this.#commit([plan], at);
+      return figures ?? { sessions: 0, bytes: null };
+    } finally {
+      this.#clearing.delete(bulk);
+    }
+  }
+
+  async #clearEvery(): Promise<IndexClearedFigures> {
+    const defs = this.#record
+      .bulks()
+      .filter((def) => def.id !== "sparks" && bulkIdParts(def.id) !== undefined);
+    for (const def of defs) this.#clearing.add(def.id);
+    try {
+      const at = this.#opts.now().toISOString();
+      const stores = await this.#refuseUnready(defs, true);
+      const plans: ClearPlan[] = [];
+      for (const def of defs) plans.push(await this.#plan(def, stores));
+      this.#tryRecord(plans, at);
+      this.#tombstone(plans);
+      const figures = plans.length > 0 ? await this.#commit(plans, at) : [];
+      // the split's remnant goes only with "clear all" (S15.6), once the record no longer serves anything from it
+      const legacy = stores.legacy ? await this.#deleteLegacy() : undefined;
+      return sumFigures(legacy === undefined ? figures : [...figures, legacy]);
+    } finally {
+      for (const def of defs) this.#clearing.delete(def.id);
+    }
+  }
+
+  async #endProfile(set: string, mode: "clear" | "keep"): Promise<ProfileHistoryEnd> {
+    const id = bulkIdOf({ of: "profile", set });
+    const def = this.#record.bulks().find((bulk) => bulk.id === id);
+    if (def === undefined) return { state: "none" };
+    const at = this.#opts.now().toISOString();
+    if (mode === "keep") {
+      this.#record.endProfile(set, "keep", at);
+      const outcome = await this.#apply("a profile's end, kept");
+      if (outcome.state === "rolled-back")
+        this.#logger.warn(
+          "fieldd.history.profile_keep_refused",
+          "rosetta refused the record a kept profile's end wrote; the last accepted record stands",
+          { reason: outcome.reason },
+        );
+      const row = (await this.#stores())?.byName.get(def.store);
+      return {
+        state: "kept",
+        ...(row !== undefined ? { sessions: row.sessions, bytes: row.bytes } : {}),
+      };
+    }
+    // clear: no tomb, its root is gone with the profile (S15.7 step 4); refused while a split runs (S16 item 5)
+    let stores: StoresResponse;
+    try {
+      stores = await this.#client.stores();
+    } catch (error) {
+      throw this.#failed("rosetta's list of stores could not be read", error);
+    }
+    if (stores.split?.state === "running") throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SPLITTING);
+    const row = stores.stores.find((each) => each.name === def.store);
+    this.#clearing.add(id);
+    try {
+      let deleting: string | null;
+      try {
+        deleting = this.#record.endProfile(set, "clear", at).deleting;
+      } catch (error) {
+        throw this.#failed("the record would not end the profile", error);
+      }
+      const outcome = await this.#apply("a profile's end, cleared");
+      if (outcome.state === "rolled-back")
+        throw this.#failed("rosetta refused the record", new Error(outcome.reason));
+      const figures = figuresOf(outcome, deleting ?? def.store, {
+        sessions: row?.sessions ?? 0,
+        bytes: row?.bytes ?? null,
+      });
+      return { state: "cleared", sessions: figures.sessions, bytes: figures.bytes };
+    } finally {
+      this.#clearing.delete(id);
+    }
+  }
+
+  async #finish(): Promise<readonly { bulk: BulkId; store: string }[]> {
+    let left: readonly { bulk: BulkId; store: string }[];
+    try {
+      left = this.#record.unfinished();
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.unfinished_unread",
+        "The record could not say which clears are unfinished",
+        {
+          reason: reasonOf(error),
+        },
+      );
+      return [];
+    }
+    if (left.length === 0) return [];
+    const at = this.#opts.now().toISOString();
+    const finished: { bulk: BulkId; store: string }[] = [];
+    for (const { bulk, store } of left) {
+      // only the bulk's CURRENT store is a clear to finish: the record still lists it, under that bulk
+      const def = this.#record.bulks().find((each) => each.id === bulk);
+      if (def === undefined || def.store !== store) {
+        this.#logger.warn(
+          "fieldd.history.unfinished_skipped",
+          "An unfinished clear names no current store of its bulk",
+          {
+            store,
+          },
+        );
+        continue;
+      }
+      this.#clearing.add(bulk);
+      try {
+        const { deleting } = this.#record.clear(bulk, at);
+        finished.push({ bulk, store: deleting });
+      } catch (error) {
+        this.#logger.warn(
+          "fieldd.history.unfinished_unmoved",
+          "An unfinished clear could not be finished now",
+          {
+            store,
+            reason: reasonOf(error),
+          },
+        );
+      } finally {
+        this.#clearing.delete(bulk);
+      }
+    }
+    if (finished.length === 0) return [];
+    const outcome = await this.#apply("the unfinished clears finished").catch((error: unknown) => {
+      this.#logger.warn(
+        "fieldd.history.unfinished_unapplied",
+        "The finished clears' record was not applied yet",
+        {
+          reason: reasonOf(error),
+        },
+      );
+      return undefined;
+    });
+    if (outcome?.state === "rolled-back") return [];
+    this.#logger.info(
+      "fieldd.history.unfinished_finished",
+      "Clears a fieldd left unfinished were finished",
+      {
+        stores: finished.map((each) => each.store),
+      },
+    );
+    return finished;
+  }
+
+  /** Step 2 (S15.7): refuse, changing nothing. Answers rosetta's list of stores it decided on. `running` holds the
+   * running rule: for a `ran` bulk and a profile's, never an outside bulk's, never the sparks'. */
+  async #refuseUnready(defs: readonly BulkDef[], running: boolean): Promise<StoresResponse> {
+    let stores: StoresResponse;
+    try {
+      stores = await this.#client.stores();
+    } catch (error) {
+      throw this.#failed("rosetta's list of stores could not be read", error);
+    }
+    if (stores.split?.state === "running") throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SPLITTING);
+    // in the first moments of a boot a run fieldd still holds is not live yet: a clear then could tombstone it
+    if (!this.#opts.runs.settled()) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+    for (const def of defs) {
+      const row = stores.stores.find((each) => each.name === def.store);
+      if (row === undefined || row.state !== "live" || !row.canonical_ready)
+        throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+    }
+    if (running) {
+      let remaining = 0;
+      for (const def of defs) {
+        const of = bulkIdParts(def.id)?.of;
+        if (of === "ran-here" || of === "profile")
+          remaining += this.#opts.runs.liveIn(def.id).length;
+      }
+      if (remaining > 0)
+        throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SESSIONS_RUNNING, { remaining });
+    }
+    return stores;
+  }
+
+  /** Step 3 (S15.7): what the store holds, every page; and the tombs step 4 will write. */
+  async #plan(def: BulkDef, stores: StoresResponse): Promise<ClearPlan> {
+    let rows: readonly StoreSessionRow[];
+    try {
+      rows = await this.#client.storeSessions(def.store);
+    } catch (error) {
+      throw this.#failed("the store's sessions could not be read", error);
+    }
+    const row = stores.stores.find((each) => each.name === def.store);
+    return { def, rows, storeBytes: row?.bytes ?? null, tombs: this.#tombsOf(def, rows) };
+  }
+
+  /** Step 4's rows (S15.7): for a `ran` bulk, a kept profile and the sparks', what rosetta listed together with every
+   * live mark the renderer places in the bulk, less every row the live marks place in ANOTHER bulk. None for an
+   * outside bulk: the decision ends, and its sessions were never marked. */
+  #tombsOf(def: BulkDef, rows: readonly StoreSessionRow[]): ClearTomb[] {
+    const parts = bulkIdParts(def.id);
+    if (parts === undefined || parts.of === "outside") return [];
+    const shown =
+      parts.of === "profile"
+        ? parts.set
+        : parts.of === "ran-here"
+          ? NATIVE_PROFILE_SET_ID
+          : undefined;
+    const kindOf = (agent: string) => this.#catalog.kindFor(agent);
+    const live = new Map(
+      this.#opts.marks.live().map((mark) => [keyOf(mark.agent, mark.session), mark]),
+    );
+    const tombs = new Map<string, ClearTomb>();
+    const add = (agent: string, session: string, set: string | undefined) => {
+      const key = keyOf(agent, session);
+      if (tombs.has(key)) return;
+      const mark = live.get(key);
+      if (mark !== undefined) {
+        const place = placeOf(mark, this.#opts.homes, kindOf);
+        // a session on its way to another bulk's store (the sparks', above all: I7) stays that bulk's
+        if (place !== undefined && place !== def.id) return;
+      }
+      const its = mark?.set ?? set;
+      tombs.set(key, {
+        agent,
+        session,
+        ...(its !== undefined ? { set: its } : {}),
+        bulk: def.id,
+        store: def.store,
+      });
+    };
+    let unmapped = 0;
+    for (const row of rows) {
+      // the row's kind mapped to its catalog agent, never compared to a literal
+      const agent = this.#catalog.idForKind(row.kind);
+      if (agent === undefined) {
+        unmapped += 1;
+        continue;
+      }
+      add(agent, row.native_session_id, shown);
+    }
+    for (const member of this.#record.members(def.id))
+      add(member.agent, member.session, member.set ?? shown);
+    if (unmapped > 0)
+      // the renderer writes no source of a kind the catalog does not map, so the next generation reads none of these
+      this.#logger.warn(
+        "fieldd.history.clear_unmapped",
+        "Sessions of a kind no catalog row maps are cleared untombed",
+        {
+          store: def.store,
+          count: unmapped,
+        },
+      );
+    return [...tombs.values()];
+  }
+
+  /** Between steps 3 and 4 (S15.7 as amended 2026-11-27): each bulk's record tried with the rows step 4 is about to
+   * tombstone (`record.wouldPublish`), changing nothing; a refusal answers `clear-failed` before any tomb. "Clear
+   * all" tries each of its bulks so, one by one: the member takes one bulk. */
+  #tryRecord(plans: readonly ClearPlan[], at: string): void {
+    for (const plan of plans) {
+      let refused: { readonly rule: string; readonly message: string } | undefined;
+      try {
+        refused = this.#record.wouldPublish(
+          plan.def.id,
+          plan.tombs.map(({ agent, session, set }) => ({
+            agent,
+            session,
+            ...(set !== undefined ? { set } : {}),
+          })),
+          at,
+        );
+      } catch (error) {
+        throw this.#failed("the record the clear would publish could not be tried", error);
+      }
+      if (refused !== undefined)
+        throw this.#failed(
+          "the record the clear would publish was refused",
+          new Error(`${refused.rule}: ${refused.message}`),
+        );
+    }
+  }
+
+  /** Step 4: every plan's tombs, durably, each against its own bulk and store. A failure here changed no record. */
+  #tombstone(plans: readonly ClearPlan[]): void {
+    for (const plan of plans) {
+      if (plan.tombs.length === 0) continue;
+      try {
+        this.#opts.marks.tombstone(
+          plan.tombs.map(({ agent, session, set }) => ({
+            agent,
+            session,
+            ...(set !== undefined ? { set } : {}),
+          })),
+          { bulk: plan.def.id, store: plan.def.store },
+        );
+      } catch (error) {
+        throw this.#failed("the clear's tombs could not be written", error);
+      }
+    }
+  }
+
+  /** Steps 5 to 7: the record cleared, applied, and each bulk's figures. From step 4 the clear is committed: a failure
+   * here leaves tombs that name a store the record still lists, and I8 finishes it at the next ready or boot. */
+  async #commit(plans: readonly ClearPlan[], at: string): Promise<IndexClearedFigures[]> {
+    const deleting: string[] = [];
+    try {
+      for (const plan of plans) {
+        const moved = this.#record.clear(plan.def.id, at);
+        if (moved.deleting !== plan.def.store)
+          this.#logger.warn(
+            "fieldd.history.clear_store_moved",
+            "The record deleted another store than the clear read",
+            {
+              read: plan.def.store,
+              deleting: moved.deleting,
+            },
+          );
+        deleting.push(moved.deleting);
+      }
+    } catch (error) {
+      throw this.#committed("the record could not be cleared", error);
+    }
+    let outcome: ReloadOutcome;
+    try {
+      outcome = await this.#apply("a clear");
+    } catch (error) {
+      throw this.#committed("the cleared record could not be published", error);
+    }
+    if (outcome.state === "rolled-back")
+      throw this.#committed("rosetta refused the cleared record", new Error(outcome.reason));
+    return plans.map((plan, at) =>
+      figuresOf(outcome, deleting[at] ?? plan.def.store, {
+        sessions: plan.rows.length,
+        bytes: plan.storeBytes,
+      }),
+    );
+  }
+
+  async #apply(what: string): Promise<ReloadOutcome> {
+    const outcome = await this.#record.apply();
+    if (outcome.state !== "applied")
+      this.#logger.info(
+        "fieldd.history.reload_not_applied",
+        "The record was published; rosetta has not applied it yet",
+        {
+          what,
+          state: outcome.state,
+        },
+      );
+    return outcome;
+  }
+
+  /** The split's remnant, deleted with "clear all" (S15.6); a failure leaves it, counted, for the next one. */
+  async #deleteLegacy(): Promise<IndexClearedFigures | undefined> {
+    try {
+      const gone = await this.#client.deleteStore(ROSETTA_STORE_NAMES.LEGACY);
+      return { sessions: gone.sessions, bytes: gone.bytes };
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.legacy_kept",
+        "The split's remnant could not be deleted; it stays, counted",
+        {
+          reason: reasonOf(error),
+        },
+      );
+      return undefined;
+    }
+  }
+
+  /** A clear that changed nothing: UNAVAILABLE `clear-failed` (S16 item 2), and why in the log. */
+  #failed(why: string, error: unknown): RpcCallError {
+    this.#logger.warn(
+      "fieldd.history.clear_failed",
+      "A clear failed before the record changed; nothing was removed",
+      {
+        why,
+        reason: reasonOf(error),
+      },
+    );
+    return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
+  }
+
+  /** A clear whose tombs are durable and whose record did not reach rosetta: nothing was removed from History yet,
+   * and I8 finishes it at the next ready or boot. Said `clear-failed`, as nothing left the person's History. */
+  #committed(why: string, error: unknown): RpcCallError {
+    this.#logger.warn(
+      "fieldd.history.clear_unfinished",
+      "A clear's tombs are written and its record is not applied; it is finished at the next ready",
+      {
+        why,
+        reason: reasonOf(error),
+      },
+    );
+    return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
+  }
+
+  /** Every clear on one lock, in the order asked. */
+  #serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.#queue.then(work, work);
+    this.#queue = run.catch(() => undefined);
+    return run;
   }
 
   // ── what the reads share ──
@@ -536,6 +1078,39 @@ export function sparkHistoryOf(
     return Number.isFinite(at) && (latest === null || at > latest) ? at : latest;
   }, null);
   return { state: standing.state, sparks, deleted, total, clearedAt: cleared };
+}
+
+const keyOf = (agent: string, session: string): string => JSON.stringify([agent, session]);
+
+/** A clear refused, changing nothing: UNAVAILABLE `{service: "index", state}`, retryable (S16 item 2, S15.7 step 2). */
+function refusal(state: string, more: { readonly remaining?: number } = {}): RpcCallError {
+  return new RpcCallError("UNAVAILABLE", `History was not cleared: ${state}`, true, {
+    service: HISTORY_CLEAR_REFUSALS.SERVICE_INDEX,
+    state,
+    ...more,
+  });
+}
+
+/** Step 7: a bulk's figures from the reload's `deleted` row for its store, else from what step 3 read. */
+function figuresOf(
+  outcome: ReloadOutcome,
+  store: string,
+  read: IndexClearedFigures,
+): IndexClearedFigures {
+  const row =
+    outcome.state === "applied"
+      ? outcome.response.stores.find((each) => each.name === store && each.change === "deleted")
+      : undefined;
+  if (row === undefined) return read;
+  return { sessions: row.sessions ?? read.sessions, bytes: row.bytes ?? read.bytes ?? null };
+}
+
+/** Several clears' figures as one: bytes `null` when any part is unsaid. */
+function sumFigures(parts: readonly IndexClearedFigures[]): IndexClearedFigures {
+  return {
+    sessions: parts.reduce((sum, part) => sum + part.sessions, 0),
+    bytes: sumOf(parts.map((part) => part.bytes)),
+  };
 }
 
 function reasonOf(error: unknown): string {

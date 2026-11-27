@@ -1,0 +1,857 @@
+import {
+  AGENT_CATALOG_READERS,
+  type BulkId,
+  bulkIdParts,
+  type IndexEnrollmentRecordV2,
+  type IndexStoreSpec,
+  type ReloadResponse,
+  type SessionMarkFacts,
+  type SessionTombFacts,
+  type StoreRow,
+  type StoreSessionRow,
+} from "@vibefield/contracts";
+import { describe, expect, it } from "vitest";
+import { HistoryBulks, type HistoryBulksOptions } from "../src/history-bulks";
+import type {
+  BulkDef,
+  BulkRecordPort,
+  LiveRunsPort,
+  MarksPort,
+  ReloadOutcome,
+  StoreClientPort,
+} from "../src/history-ports";
+import {
+  type ProfileRoot,
+  placeOf,
+  renderStores,
+  type SetsInput,
+  storeName,
+  unfinishedClears,
+} from "../src/index-sets";
+import { RpcCallError } from "../src/native-link";
+
+// HR-V4 (2026-11-26; S15.7, S15.3 I8, S16 items 2, 3, 5) — clearing a bulk (vh-4b), over fakes that record the ORDER
+// of every call. The record's model here is a small one over the REAL renderer (`renderStores`, `placeOf`,
+// `unfinishedClears` of `index-sets.ts`), so what a clear leaves in the next record is the renderer's own answer: a
+// cleared session is in no store's include, and the sparks' store is as it was. The marks fold as S14.1 says: a tomb
+// outranks the mark before it. The kinds and agent ids are the catalog's rows, read through its readers.
+
+const CATALOG = AGENT_CATALOG_READERS;
+const kindOf = (agent: string): string | undefined => CATALOG.kindFor(agent);
+const agentOf = (kind: string): string => {
+  const id = CATALOG.idForKind(kind);
+  if (id === undefined) throw new Error(`the catalog has no row for the kind ${kind}`);
+  return id;
+};
+const CC = "claude-code";
+const CX = "codex";
+const CLAUDE = agentOf(CC);
+const HOME = "/home/u";
+const ownRoots = new Map(
+  CATALOG.table.flatMap((row) =>
+    row.seams.rosetta !== null && row.layoutRoot !== null
+      ? [[row.seams.rosetta.kind, row.layoutRoot.replace(/^~/, HOME)] as const]
+      : [],
+  ),
+);
+const DATA = "/data/users/f1";
+const HOMES = [`${DATA}/sparks`];
+const VELA = `${HOMES[0]}/vela`;
+const AT = "2026-11-27T06:30:00.000Z";
+const WORK: ProfileRoot = {
+  kind: CC,
+  root: `${DATA}/agents/profiles/work/claude-1a2b3c4d`,
+  set: "work",
+  label: "Work",
+};
+
+const mark = (
+  agent: string,
+  session: string,
+  over: Partial<SessionMarkFacts> = {},
+): SessionMarkFacts => ({
+  agent,
+  session,
+  set: "native",
+  cwd: "/w/app",
+  at: "2026-11-26T06:00:00.000Z",
+  learned: "spawn",
+  ...over,
+});
+const row = (
+  kind: string,
+  session: string,
+  over: Partial<StoreSessionRow> = {},
+): StoreSessionRow => ({
+  kind,
+  root: null,
+  runtime_id: `rt-${kind}`,
+  native_session_id: session,
+  session_id: `r-${session}`,
+  cwd: "/w/app",
+  first_at: null,
+  last_at: null,
+  bytes: null,
+  ...over,
+});
+const keyOf = (agent: string, session: string) => JSON.stringify([agent, session]);
+
+/** The marks record as S14 folds it: a tomb outranks the mark before it. `tombstone` throws when told to. */
+class Marks implements MarksPort {
+  liveMarks: SessionMarkFacts[];
+  tombList: SessionTombFacts[] = [];
+  failTombs = false;
+  constructor(
+    private readonly log: string[],
+    marks: SessionMarkFacts[],
+  ) {
+    this.liveMarks = marks;
+  }
+  live() {
+    return this.liveMarks;
+  }
+  tombs() {
+    return this.tombList;
+  }
+  isMarked(agent: string, session: string) {
+    return this.liveMarks.some((m) => m.agent === agent && m.session === session);
+  }
+  tombstone(
+    rows: readonly { agent: string; session: string; set?: string }[],
+    of: { bulk: string; store: string },
+  ) {
+    this.log.push(`tombstone ${of.bulk} ${of.store} ${rows.length}`);
+    if (this.failTombs) throw new Error("ENOSPC: the marks record could not be made durable");
+    for (const each of rows) {
+      this.tombList = this.tombList.filter(
+        (t) => keyOf(t.agent, t.session) !== keyOf(each.agent, each.session),
+      );
+      this.tombList.push({ ...each, bulk: of.bulk, store: of.store, at: AT });
+    }
+    const gone = new Set(rows.map((each) => keyOf(each.agent, each.session)));
+    this.liveMarks = this.liveMarks.filter((m) => !gone.has(keyOf(m.agent, m.session)));
+    return rows.length;
+  }
+}
+
+const prefixOf = (
+  store: IndexStoreSpec,
+): ["sparks" | "profile" | "here" | "out", string | null] => {
+  const bulk = store.bulk;
+  if (bulk?.of === "sparks") return ["sparks", null];
+  if (bulk?.of === "profile") return ["profile", bulk.set ?? ""];
+  if (bulk?.of === "ran-here") return ["here", bulk.kind ?? ""];
+  return ["out", bulk?.kind ?? ""];
+};
+const idOf = (store: IndexStoreSpec): BulkId => {
+  const [prefix, key] = prefixOf(store);
+  if (prefix === "sparks") return "sparks";
+  if (prefix === "profile") return `profile:${key}`;
+  return prefix === "here" ? `ran:${key}` : `out:${key}`;
+};
+
+/** The record's model, as small as the port asks, over the real renderer (vfs-2's note: the caller's half). */
+class Model implements BulkRecordPort {
+  record: IndexEnrollmentRecordV2;
+  generations: Record<string, number> = {};
+  deleted: string[] = [];
+  broughtIn = new Map<string, string>([[CX, "2026-11-24T10:00:00Z"]]);
+  profileRoots: ProfileRoot[] = [WORK];
+  clearedAt: string | undefined;
+  /** names deleted since the last apply, answered in the reload's `deleted` rows */
+  pending: string[] = [];
+  /** what apply answers: applied (default), or a state, or a throw */
+  answer: "applied" | ReloadOutcome["state"] | "throw" = "applied";
+  failClear = false;
+  constructor(
+    private readonly log: string[],
+    readonly marks: Marks,
+    private readonly held: () => Record<string, number>,
+  ) {
+    this.record = renderStores(this.input());
+    this.#take(this.record);
+  }
+  input(over: Partial<SetsInput> = {}): SetsInput {
+    return {
+      ownRoots,
+      kindOf,
+      homes: HOMES,
+      profileRoots: this.profileRoots,
+      broughtIn: this.broughtIn,
+      marks: this.marks.live(),
+      tombs: this.marks.tombs(),
+      previous: this.record ?? null,
+      generations: this.generations,
+      deleted: this.deleted,
+      retired: [],
+      ...(this.clearedAt !== undefined ? { clearedAt: this.clearedAt } : {}),
+      updatedAt: AT,
+      ...over,
+    };
+  }
+  #take(record: IndexEnrollmentRecordV2) {
+    this.generations = { ...(record.generations ?? {}) };
+    this.deleted = [...(record.delete ?? [])];
+  }
+  bulks(): BulkDef[] {
+    return this.record.stores.map((store) => {
+      const id = idOf(store);
+      const parts = bulkIdParts(id);
+      return {
+        id,
+        store: store.name,
+        ...(parts?.of === "ran-here" || parts?.of === "outside" ? { kind: parts.kind } : {}),
+        ...(parts?.of === "outside" ? { broughtInAt: this.broughtIn.get(parts.kind) ?? "" } : {}),
+        ...(parts?.of === "profile" ? { profileSet: parts.set, label: "Work" } : {}),
+      };
+    });
+  }
+  bringIn(): boolean {
+    throw new Error("a clear brought something in");
+  }
+  /** S15.4 by vfs-2's note: the bulk's store read from the record, its name into `deleted`, the record's generation
+   * plus one; an outside bulk's kind leaves `broughtIn`. The next render names the next generation. */
+  clear(bulk: BulkId, at: string) {
+    this.log.push(`clear ${bulk}`);
+    if (this.failClear) throw new Error("fieldd died here");
+    const store = this.record.stores.find((each) => idOf(each) === bulk);
+    if (store === undefined) throw new Error(`no store for ${bulk}`);
+    this.#clearIn(this, store, at);
+    this.pending.push(store.name);
+    const parts = bulkIdParts(bulk);
+    const [prefix, key] = prefixOf(store);
+    const base = storeName(prefix, key, 1);
+    return {
+      deleting: store.name,
+      next: parts?.of === "outside" ? null : storeName(prefix, key, this.generations[base] ?? 2),
+    };
+  }
+  #clearIn(
+    into: {
+      generations: Record<string, number>;
+      deleted: string[];
+      broughtIn: Map<string, string>;
+      clearedAt?: string | undefined;
+    },
+    store: IndexStoreSpec,
+    at: string,
+  ) {
+    const [prefix, key] = prefixOf(store);
+    const base = storeName(prefix, key, 1);
+    into.deleted = [...into.deleted, store.name];
+    into.generations = { ...into.generations, [base]: (this.record.generations?.[base] ?? 1) + 1 };
+    if (prefix === "out" && key !== null) {
+      into.broughtIn = new Map(into.broughtIn);
+      into.broughtIn.delete(key);
+    }
+    into.clearedAt = at;
+  }
+  endProfile(set: string, mode: "clear" | "keep", at: string) {
+    this.log.push(`endProfile ${set} ${mode}`);
+    const store = this.record.stores.find((each) => idOf(each) === `profile:${set}`);
+    if (mode === "keep" || store === undefined) return { deleting: null };
+    this.profileRoots = this.profileRoots.filter((root) => root.set !== set);
+    this.#clearIn(this, store, at);
+    this.pending.push(store.name);
+    return { deleting: store.name };
+  }
+  async apply(): Promise<ReloadOutcome> {
+    this.log.push("apply");
+    if (this.answer === "throw") throw new Error("the record could not be written");
+    if (this.answer === "rolled-back") {
+      this.pending = [];
+      return { state: "rolled-back", reason: "rosetta refused the record" };
+    }
+    const next = renderStores(this.input());
+    this.record = next;
+    this.#take(next);
+    const held = this.held();
+    const response: ReloadResponse = {
+      format: 2,
+      stores: this.pending.map((name) => ({
+        name,
+        change: "deleted",
+        sessions: held[name] ?? 0,
+        bytes: (held[name] ?? 0) * 1000,
+        removed: true,
+      })),
+      selected: [],
+      removed_sessions: 0,
+    };
+    this.pending = [];
+    if (this.answer === "applied") return { state: "applied", response };
+    return this.answer === "restarting" ? { state: "restarting" } : { state: "deferred" };
+  }
+  members(bulk: BulkId) {
+    return this.marks
+      .live()
+      .filter((m) => placeOf(m, HOMES, kindOf) === bulk)
+      .map(({ agent, session, set }) => ({
+        agent,
+        session,
+        ...(set !== undefined ? { set } : {}),
+      }));
+  }
+  unfinished() {
+    return unfinishedClears(this.record, this.marks.tombs());
+  }
+  /** the model renders its record when it starts, so it holds one it wrote (2026-11-28); a lost record not yet
+   * written again is the rows' own fakes */
+  written(): boolean {
+    return true;
+  }
+  /** S15.7's try (2026-11-27): the bulk cleared and `rows` standing as tombs of its store, on a copy, rendered with
+   * the real renderer; the refusal answered, nothing changed */
+  refuseTry = false;
+  wouldPublish(
+    bulk: BulkId,
+    rows: readonly { agent: string; session: string; set?: string }[],
+    at: string,
+  ) {
+    this.log.push(`wouldPublish ${bulk} ${rows.length}`);
+    if (this.refuseTry)
+      return { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" };
+    const copy = {
+      generations: this.generations,
+      deleted: this.deleted,
+      broughtIn: this.broughtIn,
+    } as {
+      generations: Record<string, number>;
+      deleted: string[];
+      broughtIn: Map<string, string>;
+      clearedAt?: string | undefined;
+    };
+    const store = this.record.stores.find((each) => idOf(each) === bulk);
+    if (store !== undefined) this.#clearIn(copy, store, at);
+    const tombed = new Set(rows.map((t) => keyOf(t.agent, t.session)));
+    try {
+      renderStores(
+        this.input({
+          ...copy,
+          marks: this.marks.live().filter((m) => !tombed.has(keyOf(m.agent, m.session))),
+          tombs: [
+            ...this.marks.tombs(),
+            ...rows.map((t) => ({ ...t, bulk, store: store?.name ?? "", at })),
+          ],
+        }),
+      );
+      return undefined;
+    } catch (error) {
+      return { rule: "render", message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+}
+
+interface Setup {
+  marks?: SessionMarkFacts[];
+  /** rosetta's listing of each store, by the store's name */
+  listed?: Record<string, StoreSessionRow[]>;
+  store?: (name: string) => Partial<StoreRow>;
+  split?: boolean;
+  legacy?: { state: "kept" | "serving"; bytes: number | null };
+}
+
+/** A clear's world: This Mac's claude ran here (r1, r2), a spark's run (s1), Work's session (w1), codex brought in. */
+function world(setup: Setup = {}) {
+  const log: string[] = [];
+  const marks = new Marks(
+    log,
+    setup.marks ?? [
+      mark(CLAUDE, "r1"),
+      mark(CLAUDE, "r2"),
+      mark(CLAUDE, "s1", { cwd: VELA, spark: "sp-vela0000000000aa" }),
+      mark(CLAUDE, "w1", { set: "work" }),
+    ],
+  );
+  const listed = setup.listed ?? {};
+  const model = new Model(log, marks, () =>
+    Object.fromEntries(Object.entries(listed).map(([name, rows]) => [name, rows.length])),
+  );
+  let settled = true;
+  const live: Partial<Record<BulkId, string[]>> = {};
+  const runs: LiveRunsPort = {
+    settled: () => settled,
+    liveIn: (bulk) => (live[bulk] ?? []).map((runtimeRunId) => ({ runtimeRunId })),
+    stopIn: async () => {
+      throw new Error("History's clears never stop a run");
+    },
+  };
+  let legacy = setup.legacy ?? null;
+  const client: StoreClientPort = {
+    stores: async () => {
+      log.push("stores");
+      return {
+        format: 2,
+        stores: model.record.stores.map((store) => ({
+          name: store.name,
+          state: "live" as const,
+          named: true,
+          sources: [],
+          sessions: listed[store.name]?.length ?? 0,
+          bytes: (listed[store.name]?.length ?? 0) * 1000,
+          canonical_ready: true,
+          ...setup.store?.(store.name),
+        })),
+        legacy,
+        split: setup.split ? { state: "running" } : null,
+      };
+    },
+    storeSessions: async (name) => {
+      log.push(`storeSessions ${name}`);
+      return listed[name] ?? [];
+    },
+    reloadEnrollment: async () => {
+      throw new Error("the clears reload through the record's apply");
+    },
+    deleteStore: async (name) => {
+      log.push(`deleteStore ${name}`);
+      const bytes = legacy?.bytes ?? null;
+      legacy = null;
+      return { deleted: name, sessions: 7, bytes, removed: true };
+    },
+  };
+  const options: HistoryBulksOptions = {
+    record: model,
+    client,
+    census: async () => [],
+    sparks: () => [],
+    homes: HOMES,
+    marks,
+    runs,
+    now: () => new Date(AT),
+  };
+  return {
+    bulks: new HistoryBulks(options),
+    log,
+    marks,
+    model,
+    listed,
+    setSettled: (value: boolean) => {
+      settled = value;
+    },
+    setLive: (bulk: BulkId, ids: string[]) => {
+      live[bulk] = ids;
+    },
+    refuseTry: () => {
+      model.refuseTry = true;
+    },
+  };
+}
+
+const HERE = "here-claude-code";
+const sourcesOf = (record: IndexEnrollmentRecordV2, name: string) =>
+  record.stores.find((store) => store.name === name)?.sources;
+const includes = (record: IndexEnrollmentRecordV2): string[] =>
+  record.stores.flatMap((store) =>
+    store.sources.flatMap((source) => source.include?.sessions ?? []),
+  );
+const refusedWith = async (work: Promise<unknown>) => {
+  const error = await work.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  expect(error).toBeInstanceOf(RpcCallError);
+  const { kind, retryable, details } = error as RpcCallError;
+  return { kind, retryable, details };
+};
+
+describe("clearing a bulk: S15.7's order (vh-4b)", () => {
+  it("reads the stores, the store's sessions, tries the record, tombstones, clears, applies: in that order, and nothing else", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2")] } });
+    w.log.length = 0;
+    const cleared = await w.bulks.clear(`ran:${CC}`);
+    expect(w.log).toEqual([
+      "stores",
+      `storeSessions ${HERE}`,
+      `wouldPublish ran:${CC} 2`,
+      `tombstone ran:${CC} ${HERE} 2`,
+      `clear ran:${CC}`,
+      "apply",
+    ]);
+    // step 7: the reload's deleted row
+    expect(cleared).toEqual({ sessions: 2, bytes: 2000 });
+  });
+
+  it("a ran clear tombstones every listed row and every member, each with its store, and mints the next generation, which names neither", async () => {
+    // r2 is marked and not yet listed by rosetta: a member, tombstoned all the same
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+    await w.bulks.clear(`ran:${CC}`);
+    expect(w.marks.tombs().map((t) => [t.agent, t.session, t.set, t.bulk, t.store])).toEqual([
+      [CLAUDE, "r1", "native", `ran:${CC}`, HERE],
+      [CLAUDE, "r2", "native", `ran:${CC}`, HERE],
+    ]);
+    expect(w.model.record.delete).toContain(HERE);
+    expect(w.model.record.stores.map((store) => store.name)).not.toContain(HERE);
+    expect(includes(w.model.record)).not.toContain("r1");
+    expect(includes(w.model.record)).not.toContain("r2");
+    // nothing is unfinished: the record no longer lists the store the tombs name
+    expect(w.model.unfinished()).toEqual([]);
+  });
+
+  it("a row's kind is mapped to its catalog agent; a row no catalog row maps is cleared with no tomb", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1"), row("no-such-kind", "z9")] } });
+    await w.bulks.clear(`ran:${CC}`);
+    expect(w.marks.tombs().map((t) => [t.agent, t.session])).toEqual([
+      [CLAUDE, "r1"],
+      [CLAUDE, "r2"],
+    ]);
+  });
+
+  it("never tombstones a row the live marks place in another bulk: a spark's session still listed by This Mac's store stays the sparks' (I7)", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "s1", { cwd: VELA })] } });
+    const sparksBefore = sourcesOf(w.model.record, "sparks");
+    await w.bulks.clear(`ran:${CC}`);
+    expect(w.marks.tombs().map((t) => t.session)).toEqual(["r1", "r2"]);
+    expect(w.marks.isMarked(CLAUDE, "s1")).toBe(true);
+    expect(sourcesOf(w.model.record, "sparks")).toEqual(sparksBefore);
+  });
+
+  it("an outside clear writes no tomb, ends the bring-in, and answers what its store held", async () => {
+    const w = world({ listed: { "out-codex": [row(CX, "o1"), row(CX, "o2"), row(CX, "o3")] } });
+    // an outside bulk has no running rule: its sessions were never marked
+    w.setLive("out:codex", ["r-9"]);
+    w.log.length = 0;
+    expect(await w.bulks.clear("out:codex")).toEqual({ sessions: 3, bytes: 3000 });
+    expect(w.log).toEqual([
+      "stores",
+      "storeSessions out-codex",
+      "wouldPublish out:codex 0",
+      "clear out:codex",
+      "apply",
+    ]);
+    expect(w.marks.tombs()).toEqual([]);
+    expect(w.model.broughtIn.has(CX)).toBe(false);
+    expect(w.model.record.stores.map((store) => store.name)).not.toContain("out-codex");
+    expect(w.model.record.delete).toContain("out-codex");
+  });
+
+  it("a kept profile's clear tombstones what its store holds and its members, under its set, and the profile reads its root again from the next generation", async () => {
+    const w = world({
+      listed: {
+        "profile-work": [row(CC, "w1", { root: WORK.root }), row(CC, "w0", { root: WORK.root })],
+      },
+    });
+    await w.bulks.clear("profile:work");
+    expect(w.marks.tombs().map((t) => [t.session, t.set, t.bulk, t.store])).toEqual([
+      ["w1", "work", "profile:work", "profile-work"],
+      ["w0", "work", "profile:work", "profile-work"],
+    ]);
+    const next = w.model.record.stores.find((store) => store.bulk?.of === "profile");
+    expect(next?.name).toBe("profile-work-g2");
+    expect(next?.sources[0]?.exclude?.sessions).toEqual(expect.arrayContaining(["w0", "w1"]));
+  });
+
+  it("refuses the Sparks bulk at History's door, PRECONDITION_FAILED sparks-bulk, and an unknown bulk NOT_FOUND; neither reads anything", async () => {
+    const w = world();
+    w.log.length = 0;
+    expect(await refusedWith(w.bulks.clear("sparks"))).toEqual({
+      kind: "PRECONDITION_FAILED",
+      retryable: false,
+      details: { reason: "sparks-bulk" },
+    });
+    expect((await refusedWith(w.bulks.clear("ran:codex"))).kind).toBe("NOT_FOUND");
+    expect(w.log).toEqual([]);
+  });
+});
+
+describe("a clear refused changes nothing (S15.7 step 2)", () => {
+  const changedNothing = (w: ReturnType<typeof world>, tombs = 0) => {
+    expect(
+      w.log.filter((call) => /^(tombstone|clear|apply|endProfile|deleteStore)/.test(call)),
+    ).toEqual([]);
+    expect(w.marks.tombs()).toHaveLength(tombs);
+    expect(w.model.record.stores.map((store) => store.name)).toContain(HERE);
+  };
+
+  it("while the store is reading: building, live not ready, or not listed at all", async () => {
+    for (const over of [
+      { state: "building" as const, canonical_ready: false },
+      { state: "live" as const, canonical_ready: false },
+    ]) {
+      const w = world({
+        listed: { [HERE]: [row(CC, "r1")] },
+        store: (name) => (name === HERE ? over : {}),
+      });
+      expect(await refusedWith(w.bulks.clear(`ran:${CC}`))).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "reading" },
+      });
+      changedNothing(w);
+    }
+  });
+
+  it("while today's index is being split into stores", async () => {
+    const w = world({ split: true });
+    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
+      service: "index",
+      state: "splitting",
+    });
+    changedNothing(w);
+  });
+
+  it("`reading` while the runs are not settled: a held run is not live yet and would be tombstoned under it", async () => {
+    const w = world();
+    w.setSettled(false);
+    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
+      service: "index",
+      state: "reading",
+    });
+    changedNothing(w);
+  });
+
+  it("`sessions-running` with remaining while a run of the bulk is live", async () => {
+    const w = world();
+    w.setLive(`ran:${CC}`, ["r-1", "r-2"]);
+    expect(await refusedWith(w.bulks.clear(`ran:${CC}`))).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "sessions-running", remaining: 2 },
+    });
+    changedNothing(w);
+  });
+
+  it("`clear-failed` when the record it would publish is refused: no tomb is written (the ceiling, S15.7 as amended)", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+    w.refuseTry();
+    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
+      service: "index",
+      state: "clear-failed",
+    });
+    expect(w.log.some((call) => call.startsWith("wouldPublish"))).toBe(true);
+    changedNothing(w);
+  });
+
+  it("`clear-failed` when the tombs cannot be made durable: the record does not change", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+    w.marks.failTombs = true;
+    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
+      service: "index",
+      state: "clear-failed",
+    });
+    expect(w.log.filter((call) => /^(clear|apply)/.test(call))).toEqual([]);
+    expect(w.model.record.stores.map((store) => store.name)).toContain(HERE);
+  });
+});
+
+describe("a clear that began is finished (S15.3 I8)", () => {
+  it("dies after step 4: the tombs stand, finishInterrupted() finishes it once, and is not run twice", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+    w.model.failClear = true;
+    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
+      service: "index",
+      state: "clear-failed",
+    });
+    // committed: the tombs name a store the record still lists
+    expect(w.model.unfinished()).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
+    expect((await w.bulks.list()).bulks.find((bulk) => bulk.id === `ran:${CC}`)?.state).toBe(
+      "clearing",
+    );
+    w.model.failClear = false;
+    w.log.length = 0;
+    expect(await w.bulks.finishInterrupted()).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
+    expect(w.log).toEqual([`clear ran:${CC}`, "apply"]);
+    expect(w.model.record.stores.map((store) => store.name)).not.toContain(HERE);
+    expect(includes(w.model.record)).not.toContain("r1");
+    w.log.length = 0;
+    expect(await w.bulks.finishInterrupted()).toEqual([]);
+    expect(w.log).toEqual([]);
+  });
+
+  it("a record rosetta refused, or one that could not be written, leaves the clear to I8, said clear-failed", async () => {
+    for (const answer of ["rolled-back", "throw"] as const) {
+      const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+      w.model.answer = answer;
+      expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details, answer).toEqual({
+        service: "index",
+        state: "clear-failed",
+      });
+      expect(
+        w.marks.tombs().map((t) => t.store),
+        answer,
+      ).toEqual([HERE, HERE]);
+    }
+  });
+
+  it("a record published and not yet applied (deferred, restarting) answers from what step 3 read", async () => {
+    for (const answer of ["deferred", "restarting"] as const) {
+      const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2"), row(CC, "r3")] } });
+      w.model.answer = answer;
+      expect(await w.bulks.clear(`ran:${CC}`), answer).toEqual({ sessions: 3, bytes: 3000 });
+    }
+  });
+
+  it("nothing unfinished: finishInterrupted() does nothing", async () => {
+    const w = world();
+    w.log.length = 0;
+    expect(await w.bulks.finishInterrupted()).toEqual([]);
+    expect(w.log).toEqual([]);
+  });
+});
+
+describe("one clear at a time", () => {
+  it("two asks for one bulk join one clear; a clear of another bulk waits for it, never interleaved", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1")], "out-codex": [row(CX, "o1")] } });
+    w.log.length = 0;
+    const [a, b, c] = await Promise.all([
+      w.bulks.clear(`ran:${CC}`),
+      w.bulks.clear(`ran:${CC}`),
+      w.bulks.clear("out:codex"),
+    ]);
+    expect(a).toEqual(b);
+    expect(c).toEqual({ sessions: 1, bytes: 1000 });
+    expect(w.log.filter((call) => call.startsWith("tombstone"))).toHaveLength(1);
+    expect(w.log.filter((call) => call === "apply")).toHaveLength(2);
+    // the first clear's calls all come before the second's
+    expect(w.log.indexOf("apply")).toBeLessThan(w.log.indexOf("storeSessions out-codex"));
+  });
+});
+
+describe("no clear of History touches the sparks' store (S15.3 I7)", () => {
+  it("a ran, an outside and a kept profile's clear, a profile ended either way, and all at once: its sources and ids stay, and no tomb is the sparks'", async () => {
+    const acts: [string, (w: ReturnType<typeof world>) => Promise<unknown>][] = [
+      ["ran", (w) => w.bulks.clear(`ran:${CC}`)],
+      ["out", (w) => w.bulks.clear("out:codex")],
+      ["profile", (w) => w.bulks.clear("profile:work")],
+      ["end, clear", (w) => w.bulks.endProfile("work", "clear")],
+      ["end, keep", (w) => w.bulks.endProfile("work", "keep")],
+      ["all", (w) => w.bulks.clearAll()],
+    ];
+    for (const [name, act] of acts) {
+      const sparkRow = row(CC, "s1", { cwd: VELA });
+      const w = world({
+        listed: {
+          [HERE]: [row(CC, "r1"), sparkRow],
+          "profile-work": [row(CC, "w1", { root: WORK.root }), { ...sparkRow, root: WORK.root }],
+          "out-codex": [row(CX, "o1")],
+          sparks: [sparkRow],
+        },
+      });
+      const before = w.model.record.stores.find((store) => store.name === "sparks");
+      await act(w);
+      expect(
+        w.model.record.stores.find((store) => store.name === "sparks"),
+        name,
+      ).toEqual(before);
+      expect(
+        w.marks.tombs().filter((t) => t.bulk === "sparks" || t.session === "s1"),
+        name,
+      ).toEqual([]);
+      expect(
+        w.log.some((call) => /^(clear|storeSessions|tombstone).*sparks/.test(call)),
+        name,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
+  it("clears ran, outside and profile bulks in one record and one reload, each tomb its own bulk's, the sparks' store as it was, then the remnant", async () => {
+    const w = world({
+      listed: {
+        [HERE]: [row(CC, "r1"), row(CC, "s1", { cwd: VELA })],
+        "out-codex": [row(CX, "o1")],
+        "profile-work": [row(CC, "w1", { root: WORK.root })],
+        sparks: [row(CC, "s1", { cwd: VELA })],
+      },
+      legacy: { state: "kept", bytes: 5000 },
+    });
+    const sparksBefore = sourcesOf(w.model.record, "sparks");
+    w.log.length = 0;
+    const cleared = await w.bulks.clearAll();
+    expect(
+      w.log.filter((call) => /^(wouldPublish|tombstone|clear|apply|deleteStore)/.test(call)),
+    ).toEqual([
+      "wouldPublish profile:work 1",
+      `wouldPublish ran:${CC} 2`,
+      "wouldPublish out:codex 0",
+      "tombstone profile:work profile-work 1",
+      `tombstone ran:${CC} ${HERE} 2`,
+      "clear profile:work",
+      `clear ran:${CC}`,
+      "clear out:codex",
+      "apply",
+      "deleteStore _legacy",
+    ]);
+    expect(w.log.some((call) => call.includes("sparks"))).toBe(false);
+    expect(w.marks.tombs().map((t) => [t.session, t.bulk])).toEqual([
+      ["w1", "profile:work"],
+      ["r1", `ran:${CC}`],
+      ["r2", `ran:${CC}`],
+    ]);
+    expect(w.marks.isMarked(CLAUDE, "s1")).toBe(true);
+    expect(sourcesOf(w.model.record, "sparks")).toEqual(sparksBefore);
+    expect(w.model.broughtIn.size).toBe(0);
+    // profile 1 + ran 2 + outside 1, the remnant's 7, and their bytes
+    expect(cleared).toEqual({ sessions: 11, bytes: 1000 + 2000 + 1000 + 5000 });
+  });
+
+  it("is refused whole: a store reading, a split, the runs unsettled, a run live in any ran or profile bulk", async () => {
+    const reading = world({ store: (name) => (name === "out-codex" ? { state: "building" } : {}) });
+    expect((await refusedWith(reading.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "reading",
+    });
+    const splitting = world({ split: true });
+    expect((await refusedWith(splitting.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "splitting",
+    });
+    const unsettled = world();
+    unsettled.setSettled(false);
+    expect((await refusedWith(unsettled.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "reading",
+    });
+    const running = world();
+    running.setLive(`ran:${CC}`, ["a"]);
+    running.setLive("profile:work", ["b", "c"]);
+    running.setLive("sparks", ["d"]);
+    expect((await refusedWith(running.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "sessions-running",
+      remaining: 3,
+    });
+    for (const w of [reading, splitting, unsettled, running])
+      expect(w.log.filter((call) => /^(tombstone|clear|apply|deleteStore)/.test(call))).toEqual([]);
+  });
+});
+
+describe("a profile's delete asks about its history (S16 item 5)", () => {
+  it("with its history: its store is deleted, no tomb is written, the sparks' store is as it was", async () => {
+    const w = world({ listed: { "profile-work": [row(CC, "w1", { root: WORK.root })] } });
+    const sparksBefore = sourcesOf(w.model.record, "sparks");
+    w.log.length = 0;
+    expect(await w.bulks.endProfile("work", "clear")).toEqual({
+      state: "cleared",
+      sessions: 1,
+      bytes: 1000,
+    });
+    expect(w.log).toEqual(["stores", "endProfile work clear", "apply"]);
+    expect(w.marks.tombs()).toEqual([]);
+    expect(w.model.record.stores.map((store) => store.name)).not.toContain("profile-work");
+    expect(w.model.record.delete).toContain("profile-work");
+    expect(sourcesOf(w.model.record, "sparks")).toEqual(sparksBefore);
+  });
+
+  it("with its history while a split runs: refused splitting, nothing deleted", async () => {
+    const w = world({ split: true });
+    expect((await refusedWith(w.bulks.endProfile("work", "clear"))).details).toEqual({
+      service: "index",
+      state: "splitting",
+    });
+    expect(w.log.filter((call) => /^(endProfile|apply)/.test(call))).toEqual([]);
+  });
+
+  it("keeping its history keeps its store and says what it holds; a set with no bulk answers none", async () => {
+    const w = world({ listed: { "profile-work": [row(CC, "w1", { root: WORK.root })] } });
+    expect(await w.bulks.endProfile("work", "keep")).toEqual({
+      state: "kept",
+      sessions: 1,
+      bytes: 1000,
+    });
+    expect(w.model.record.stores.map((store) => store.name)).toContain("profile-work");
+    expect(w.marks.tombs()).toEqual([]);
+    expect(await w.bulks.endProfile("side", "clear")).toEqual({ state: "none" });
+  });
+});
