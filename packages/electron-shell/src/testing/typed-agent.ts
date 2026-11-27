@@ -77,8 +77,8 @@ import {
  * observe (`TYPED_AGENT_REFUSED_ARGUMENT`). */
 export const TYPED_AGENT_ID = "claude";
 
-/** What 11m's sent line carries, and the only line the stub answers (item 227): a turn the stub ended for every line
- * would move every rung that gives it one, so an answer stays on 11m's own path. */
+/** What 11m's sent line carries (item 227). The only lines the stub answers carry this or `TYPED_AGENT_MEDIA`: a turn
+ * the stub ended for every line would move every rung that gives it one, so an answer stays on the lines that ask. */
 export const TYPED_AGENT_ANSWERED = "sp1d";
 
 /** The words the stub ends an answered line's turn with, as its Stop hook's `last_assistant_message`. */
@@ -367,9 +367,18 @@ export function typedAgentStubSource(
           ? join(home, ${JSON.stringify(transcripts.layout)})
           : undefined;
     if (root === undefined) return undefined;
-    const within = real(${JSON.stringify(transcripts.within)});
-    const at = real(root);
-    return at === within || at.startsWith(within + sep) ? root : undefined;
+    // HR-V5 (2026-11-26) — the fence decides on the root as it is written
+    // before it reads a link. A root that is not the run's own folder or under
+    // it, that folder named as given or as the OS names it, keeps nothing at
+    // once, and no part of its path is looked at: a run handed the owner's HOME
+    // touches nothing under it. Only a root inside is resolved, and it is kept
+    // only when its resolved place is still inside.
+    const inside = (at, folder) => at === folder || at.startsWith(folder + sep);
+    const named = resolve(${JSON.stringify(transcripts.within)});
+    const within = real(named);
+    const written = resolve(root);
+    if (!inside(written, named) && !inside(written, within)) return undefined;
+    return inside(real(root), within) ? root : undefined;
   })();
   // The id of a file's last record, which a resumed session's next one follows.
   const lastOf = (file) => {
@@ -728,8 +737,8 @@ export interface TypedAgentLine {
   /** the line as submitted, its ends trimmed */
   line: string;
   /** item 185: each UserPromptSubmit http hook the session's settings name, as it answered the line before the
-   * line was recorded: its status, or the code it failed on. Absent for a line that is no prompt (empty, or
-   * `exit`) and for settings that name no such hook. Never the hook's URL, a header or a token (EL7). */
+   * line was recorded: its status, or the code it failed on. Absent for a line that is no prompt (empty, `exit`, or
+   * `/clear`) and for settings that name no such hook. Never the hook's URL, a header or a token (EL7). */
   hooks?: (number | string)[];
   /** the code the session's `--settings` could not be read on (e.g. `ENOENT`), when they could not: no hook was
    * told the line */

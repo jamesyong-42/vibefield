@@ -2,12 +2,14 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer, type IncomingHttpHeaders } from "node:http";
@@ -228,6 +230,21 @@ function settingsWith(staged: StagedTypedAgent, hooks: Record<string, unknown[]>
     }),
   );
   return settings;
+}
+
+/** One managed session of the stub, run as `personSession` runs it with `env` over the person's own: given `line`,
+ * then `exit`. It answers the session's id, once the stub has left at 0. */
+async function typedOnce(
+  staged: StagedTypedAgent,
+  env: Record<string, string>,
+  line: string,
+): Promise<string> {
+  const sessionId = randomUUID();
+  const session = await personSession(staged, ["--session-id", sessionId], env);
+  session.type(line);
+  session.type("exit");
+  expect(await session.left, session.errors()).toBe(0);
+  return sessionId;
 }
 
 describe("stageTypedAgent — the run's own root, before the pair boots", () => {
@@ -1187,6 +1204,89 @@ appendFileSync(${JSON.stringify(starts)}, readFileSync(0, "utf8") + "\\n");
     expect(await outside.left, outside.errors()).toBe(0);
     expect(readdirSync(elsewhere)).toEqual([]);
     expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([]);
+  });
+
+  // HR-V5 (2026-11-26) — the fence decides on a root as it is written before it reads a link: a root outside the
+  // run's own root is never looked at, so a run handed the owner's HOME touches no path under it. Every place below
+  // is under this test's own root.
+  it("keeps nothing for a HOME outside the run's own root whose agent folder links INTO it: a root outside is never followed", {
+    timeout: 20_000,
+  }, async () => {
+    const top = root();
+    const vibefieldRoot = join(top, "run");
+    const staged = stageTypedAgent({ vibefieldRoot, source: {}, ownerHome: "/Users/owner" });
+    // a HOME beside the run's root, its agent folder a link to a folder inside that root: a fence that followed the
+    // link first would find the place inside, and keep the transcript there
+    const home = join(top, "beside");
+    const reached = join(vibefieldRoot, "reached");
+    mkdirSync(reached, { recursive: true });
+    const linked = agentRootUnder(home);
+    mkdirSync(dirname(linked), { recursive: true });
+    symlinkSync(reached, linked);
+    await typedOnce(staged, { HOME: home }, "kept nowhere");
+    expect(readdirSync(reached)).toEqual([]);
+    expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([]);
+  });
+
+  it("keeps nothing for a root inside the run's own root that links out of it: the root itself a link, or a folder above it", {
+    timeout: 20_000,
+  }, async () => {
+    const top = root();
+    const vibefieldRoot = join(top, "run");
+    const staged = stageTypedAgent({ vibefieldRoot, source: {}, ownerHome: "/Users/owner" });
+    // a profile root that is a link to a folder beside the run's root
+    const away = join(top, "away");
+    mkdirSync(away);
+    const profileRoot = join(vibefieldRoot, "profiles", "p1", "agent");
+    mkdirSync(dirname(profileRoot), { recursive: true });
+    symlinkSync(away, profileRoot);
+    await typedOnce(staged, { [TYPED_AGENT_PROFILE_ROOT]: profileRoot }, "kept nowhere");
+    // a profile root not made yet, under a folder of the run's root that links out
+    const farther = join(top, "farther");
+    mkdirSync(farther);
+    const profiles = join(vibefieldRoot, "linked-profiles");
+    symlinkSync(farther, profiles);
+    await typedOnce(
+      staged,
+      { [TYPED_AGENT_PROFILE_ROOT]: join(profiles, "p2", "agent") },
+      "kept nowhere either",
+    );
+    expect(readdirSync(away)).toEqual([]);
+    expect(readdirSync(farther)).toEqual([]);
+    expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([]);
+  });
+
+  it("keeps it for a run's root reached through a linked folder above it (the OS temp folder is one here), its HOME named as given or as the OS names it", {
+    timeout: 20_000,
+  }, async () => {
+    const top = root();
+    const actual = join(top, "actual");
+    mkdirSync(actual);
+    const through = join(top, "through");
+    symlinkSync(actual, through);
+    const staged = stageTypedAgent({
+      vibefieldRoot: join(through, "run"),
+      source: {},
+      ownerHome: "/Users/owner",
+    });
+    const asGiven = await typedOnce(staged, { HOME: staged.person }, "kept as given");
+    const asTheOsNamesIt = await typedOnce(
+      staged,
+      { HOME: realpathSync(staged.person) },
+      "kept as the OS names it",
+    );
+    const folder = join(
+      agentRootUnder(staged.person),
+      "projects",
+      projectFolder(realpathSync(staged.work)),
+    );
+    const files = [join(folder, `${asGiven}.jsonl`), join(folder, `${asTheOsNamesIt}.jsonl`)];
+    expect(stubTranscripts(agentRootUnder(staged.person), staged)).toEqual([...files].sort());
+    expect(
+      files.map((file) => recordsOf(file).map((record) => messageOf(record)["content"])),
+    ).toEqual([["kept as given"], ["kept as the OS names it"]]);
+    // both in the one folder the link names, inside the run's root as the OS names it
+    expect(realpathSync(folder).startsWith(`${realpathSync(actual)}/`)).toBe(true);
   });
 });
 
