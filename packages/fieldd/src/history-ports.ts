@@ -73,8 +73,15 @@ export interface LiveRunsPort {
   settled(): boolean;
   /** live runs whose CURRENT session `placeOf` puts in that bulk */
   liveIn(bulk: BulkId): readonly { runtimeRunId: string }[];
-  /** stop them (the Sparks clear only); resolves with how many would not stop */
-  stopIn(bulk: BulkId): Promise<{ stopped: number; remaining: number }>;
+  /** Stops them (the Sparks clear only), and resolves with how many stopped, how many would not, and which
+   * (2026-11-27): `left` has one entry per run that would not stop (`left.length === remaining`), with the spark the
+   * run belongs to (its mark's `spark`, else the spark whose own folder under the homes holds the run's working
+   * folder). */
+  stopIn(bulk: BulkId): Promise<{
+    stopped: number;
+    remaining: number;
+    left: readonly { runtimeRunId: string; spark?: string }[];
+  }>;
 }
 
 /** on IndexService: rosetta's four store routes (S2 to S4), reached with fieldd's own bearer fetch */

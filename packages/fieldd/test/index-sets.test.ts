@@ -325,7 +325,7 @@ describe("the ports the clears build to (S15.7)", () => {
     const runs = {
       settled: () => false,
       liveIn: (_bulk: BulkId) => [{ runtimeRunId: "r-1" }],
-      stopIn: async (_bulk: BulkId) => ({ stopped: 1, remaining: 0 }),
+      stopIn: async (_bulk: BulkId) => ({ stopped: 1, remaining: 0, left: [] }),
     } satisfies LiveRunsPort;
     const stores: StoresResponse = { format: 2, stores: [] };
     const deleted: DeleteStoreResponse = { deleted: "x", sessions: 0, bytes: null, removed: true };
