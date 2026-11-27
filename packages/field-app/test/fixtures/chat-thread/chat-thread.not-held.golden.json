@@ -69,7 +69,10 @@
           }
         ]
       },
-      "dropped": 0
+      "dropped": 0,
+      "folded": [
+        "run-n1"
+      ]
     },
     "ticket": {
       "spine": true

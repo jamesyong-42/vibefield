@@ -119,7 +119,10 @@
           }
         ]
       },
-      "dropped": 2
+      "dropped": 2,
+      "folded": [
+        "run-01JC4MA2K3"
+      ]
     },
     "ticket": {
       "spine": true

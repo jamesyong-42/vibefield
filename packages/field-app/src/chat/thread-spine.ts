@@ -23,8 +23,12 @@ export interface ThreadConversation {
   readonly sessions: readonly string[];
   /** its first run's time (ISO) */
   readonly startedAt: string;
-  /** its runs whose lines name no session, oldest first */
+  /** its runs whose lines name no session, oldest first; every run of it while its lines are not read */
   readonly unbound: readonly string[];
+  /** the reading holds its runs' lines: every conversation once the earlier ones were asked for, else the latest
+   * (and any whose lines a reading kept from before). A conversation not read names nothing yet: what it holds is not
+   * known, so neither its sessions nor its unbound runs say anything of it. */
+  readonly read: boolean;
 }
 
 /** What the thread reads, by the spine. */
@@ -41,8 +45,10 @@ export interface ThreadSpine {
     string,
     { readonly index: number; readonly startedAt: string }
   >;
-  /** the earlier conversations not shown that hold a session History's service may draw; one that names none draws
-   * nothing, so it is not counted (S17 item 5: what History does not hold stays out of the thread) */
+  /** the earlier conversations not shown: each one not read (the reader asks for the latest conversation's lines
+   * alone until the earlier ones are asked for, so what an earlier one holds is not known), and of those read each
+   * that holds a session History's service may draw; a read one that names none draws nothing, so it is not counted
+   * (S17 item 5: what History does not hold stays out of the thread) */
   readonly hidden: number;
   /** the live run is shown and its lines name no session yet: History's service has not come to hold it */
   readonly pending: boolean;
@@ -77,11 +83,12 @@ export function conversationRunsOf(
   return out;
 }
 
-/** One conversation's chain and its unbound runs (S17 item 3). */
+/** One conversation's chain and its unbound runs (S17 item 3). `whole`: the reading asked for every run. */
 function conversationOf(
   index: number,
   members: readonly SparkTranscriptRun[],
   lines: ReadonlyMap<string, readonly SparkTranscriptKnownLine[]>,
+  whole: boolean,
 ): ThreadConversation {
   const moves: { at: number; seq: number; place: number; id: string }[] = [];
   const unbound: string[] = [];
@@ -112,6 +119,7 @@ function conversationOf(
     sessions: chain,
     startedAt: members[0]?.startedAt ?? "",
     unbound,
+    read: whole || members.some((run) => lines.has(run.runtimeRunId)),
   };
 }
 
@@ -124,7 +132,7 @@ export function threadSpineOf(
 ): ThreadSpine {
   if (reading.state !== "ready") return EMPTY_SPINE;
   const conversations = conversationRunsOf(reading.runs).map((members, index) =>
-    conversationOf(index, members, reading.lines),
+    conversationOf(index, members, reading.lines, reading.whole),
   );
   // a session two conversations name stands in the later one alone (the last occurrence, across conversations too)
   const owner = new Map<string, number>();
@@ -141,10 +149,14 @@ export function threadSpineOf(
         chain.push(session);
         of.set(session, { index: conversation.index, startedAt: conversation.startedAt });
       }
+  // folded, the reader asked for the latest conversation's lines alone: an earlier one not read is counted as the fold
+  // counts it, and only one whose lines are held and name no session is left out
   const hidden = conversations
     .slice(0, shownFrom)
-    .filter((conversation) =>
-      conversation.sessions.some((session) => owner.get(session) === conversation.index),
+    .filter(
+      (conversation) =>
+        !conversation.read ||
+        conversation.sessions.some((session) => owner.get(session) === conversation.index),
     ).length;
   const runs = shown.flatMap((conversation) => conversation.runs);
   const pending =

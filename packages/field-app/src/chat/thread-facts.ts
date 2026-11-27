@@ -611,9 +611,12 @@ export function threadFlowOf(
     });
   const isNew = sparkIsNew(entry);
   const live = entry.run?.alive === true ? entry.run.runtimeRunId : null;
+  // only a conversation whose lines are read says what History holds of it: folded, an earlier one is not read
   const lost =
     reading.runs.length === 0 ||
-    spine.conversations.some((conversation) => conversation.unbound.some((run) => run !== live));
+    spine.conversations.some(
+      (conversation) => conversation.read && conversation.unbound.some((run) => run !== live),
+    );
   if (
     !isNew &&
     clearedAt === null &&

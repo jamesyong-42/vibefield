@@ -8,7 +8,11 @@
 import type { SparkTranscriptRun } from "@vibefield/contracts";
 import { describe, expect, it } from "vitest";
 import { EMPTY_SPINE, threadSpineOf } from "../src/chat/thread-spine";
-import { type TranscriptReading, transcriptReadingOf } from "../src/chat/transcript-port";
+import {
+  latestConversationOf,
+  type TranscriptReading,
+  transcriptReadingOf,
+} from "../src/chat/transcript-port";
 
 const MAC = "a".repeat(64);
 const run = (runtimeRunId: string, startedAt: string, fresh: boolean): SparkTranscriptRun => ({
@@ -34,8 +38,18 @@ const session = (seq: number, at: string, id: string) => ({
   session: id,
 });
 
-function reading(runs: SparkTranscriptRun[], raw: Record<string, unknown[]>): TranscriptReading {
-  return transcriptReadingOf(runs, new Map(Object.entries(raw)));
+function reading(
+  runs: SparkTranscriptRun[],
+  raw: Record<string, unknown[]>,
+  whole = false,
+): TranscriptReading {
+  return transcriptReadingOf(runs, new Map(Object.entries(raw)), { whole });
+}
+
+/** The reading the reader holds folded: the latest conversation's lines alone (`readTranscript`). */
+function folded(runs: SparkTranscriptRun[], raw: Record<string, unknown[]>): TranscriptReading {
+  const asked = new Set(latestConversationOf(runs).map((each) => each.runtimeRunId));
+  return reading(runs, Object.fromEntries(Object.entries(raw).filter(([each]) => asked.has(each))));
 }
 
 const A = run("run-a", "2026-11-27T09:00:00.000Z", true);
@@ -118,24 +132,43 @@ describe("the thread's spine (S17 item 3)", () => {
     expect(spine.runs).toEqual(["run-a", "run-b"]);
   });
 
+  // vf-chat.1's review, finding 1: this case built its folded reading from every run's lines, a reading the product
+  // never holds (the reader asks for the latest conversation's lines alone until the earlier ones are asked for). It
+  // reads as the reader reads now.
   it("shows the latest conversation and hides the earlier ones behind one row, then opens them", () => {
     const raw = {
       "run-a": [runLine(A), session(2, "2026-11-27T09:00:01.000Z", "s1")],
       "run-b": [runLine(B), session(2, "2026-11-27T10:00:01.000Z", "s2")],
       "run-c": [runLine(C), session(2, "2026-11-27T11:00:01.000Z", "s3")],
     };
-    const folded = threadSpineOf(reading([A, B, C], raw), false);
-    expect(folded.chain).toEqual(["s3"]);
-    expect(folded.hidden).toBe(1);
-    expect(folded.runs).toEqual(["run-c"]);
-    const opened = threadSpineOf(reading([A, B, C], raw), true);
+    const shut = threadSpineOf(folded([A, B, C], raw), false);
+    expect(shut.chain).toEqual(["s3"]);
+    expect(shut.hidden).toBe(1);
+    expect(shut.runs).toEqual(["run-c"]);
+    expect(shut.conversations.map((each) => each.read)).toEqual([false, true]);
+    const opened = threadSpineOf(reading([A, B, C], raw, true), true);
     expect(opened.chain).toEqual(["s1", "s2", "s3"]);
     expect(opened.hidden).toBe(0);
     expect(opened.conversationOf.get("s2")).toEqual({ index: 0, startedAt: A.startedAt });
     expect(opened.conversationOf.get("s3")).toEqual({ index: 1, startedAt: C.startedAt });
   });
 
-  it("counts no earlier conversation that names no session: History's service holds nothing of it to draw", () => {
+  it("counts every earlier conversation it has not read: what one holds is not known until it is asked for", () => {
+    const D = run("run-d", "2026-11-27T12:00:00.000Z", true);
+    const raw = {
+      "run-a": [runLine(A), session(2, "2026-11-27T09:00:01.000Z", "s1")],
+      "run-c": [runLine(C)],
+      "run-d": [runLine(D), session(2, "2026-11-27T12:00:01.000Z", "s4")],
+    };
+    const shut = threadSpineOf(folded([A, C, D], raw), false, "run-d");
+    expect(shut.hidden).toBe(2);
+    expect(shut.chain).toEqual(["s4"]);
+    // asked for, the one that names no session draws nothing and leaves the count
+    const opened = threadSpineOf(reading([A, C, D], raw, true), false, "run-d");
+    expect(opened.hidden).toBe(1);
+  });
+
+  it("counts no earlier conversation whose lines are held and name no session: History's service holds nothing of it to draw", () => {
     const spine = threadSpineOf(
       reading([A, C], {
         "run-a": [runLine(A)],

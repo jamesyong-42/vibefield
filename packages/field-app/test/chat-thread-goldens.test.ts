@@ -51,7 +51,7 @@ import {
   usedToolsWords,
 } from "../src/chat/thread-words";
 import type { PendingSay } from "../src/chat/transcript-items";
-import { transcriptReadingOf } from "../src/chat/transcript-port";
+import { latestConversationOf, transcriptReadingOf } from "../src/chat/transcript-port";
 
 const ZONE = process.env.TZ;
 process.env.TZ = "UTC";
@@ -1130,6 +1130,56 @@ const CASES: readonly ThreadCase[] = [
     },
     turns: {},
   },
+  {
+    name: "fresh",
+    about:
+      "A new conversation just begun beside an earlier one, the spark at work: folded, the reader holds the latest conversation's lines alone, so the earlier one is not read and is counted behind Earlier conversations (1); no line says a conversation isn't in History, though no reply has landed yet. Opened, the earlier one's session is read",
+    spark: sparkInput({ row: { status: "working" } }),
+    runs: [
+      run("run-f1", "2026-11-26T09:00:00.000Z", true),
+      run(RUN, "2026-11-27T11:58:00.000Z", true),
+    ],
+    raw: {
+      "run-f1": [
+        runLine(run("run-f1", "2026-11-26T09:00:00.000Z", true)),
+        moved(2, "2026-11-26T09:00:01.000Z", "s-f1"),
+        said(3, "2026-11-26T09:00:30.000Z", {
+          text: "Sketch the release notes",
+          input: "in-f1",
+          state: "delivered",
+        }),
+        outcome(4, "2026-11-26T09:00:31.000Z", "in-f1"),
+      ],
+      [RUN]: [
+        runLine(run(RUN, "2026-11-27T11:58:00.000Z", true)),
+        moved(2, "2026-11-27T11:58:01.000Z", "s-f2"),
+        said(3, "2026-11-27T11:59:00.000Z", {
+          text: "Now the changelog",
+          input: "in-f2",
+          state: "delivered",
+        }),
+        outcome(4, "2026-11-27T11:59:01.000Z", "in-f2"),
+      ],
+    },
+    turns: {
+      "s-f1": turnsOf("s-f1", [
+        {
+          key: "t-f1",
+          prompt: "Sketch the release notes",
+          at: "2026-11-26T09:00:31.000Z",
+          parts: [{ reply: "Sketched.", at: "2026-11-26T09:02:00.000Z" }],
+        },
+      ]),
+      "s-f2": turnsOf("s-f2", [
+        {
+          key: "t-f2",
+          prompt: "Now the changelog",
+          at: "2026-11-27T11:59:01.000Z",
+          state: "open",
+        },
+      ]),
+    },
+  },
 ];
 
 /** `receipts`' spark, read four ways: idle, at work, waiting on you in its pane, and holding an item. */
@@ -1170,13 +1220,24 @@ function receiptsOf() {
   };
 }
 
-/** One way of the thread: folded (`whole` false) or with the earlier conversations asked for. */
+/** The runs whose lines the reader asks for: folded, the latest conversation's alone (`readTranscript`), opened,
+ * every run's. */
+function askedOf(threadCase: ThreadCase, whole: boolean): readonly string[] {
+  return (whole ? threadCase.runs : latestConversationOf(threadCase.runs)).map(
+    (each) => each.runtimeRunId,
+  );
+}
+
+/** One way of the thread: folded (`whole` false) or with the earlier conversations asked for. The reading holds the
+ * lines the reader holds that way: folded, only the latest conversation's (vf-chat.1's review, finding 1). */
 function wayOf(threadCase: ThreadCase, whole: boolean) {
   const entry = entryOf(threadCase.spark);
-  const reading = transcriptReadingOf(threadCase.runs, new Map(Object.entries(threadCase.raw)), {
-    dropped: threadCase.dropped ?? 0,
-    whole,
-  });
+  const asked = new Set(askedOf(threadCase, whole));
+  const reading = transcriptReadingOf(
+    threadCase.runs,
+    new Map(Object.entries(threadCase.raw).filter(([each]) => asked.has(each))),
+    { dropped: threadCase.dropped ?? 0, whole },
+  );
   const live = entry.run?.alive === true ? entry.run.runtimeRunId : null;
   const spine = threadSpineOf(reading, whole, live);
   const facts = threadFactsOf({ entry, reading, spine, pending: threadCase.pending ?? [] });
@@ -1208,7 +1269,14 @@ function goldenOf(threadCase: ThreadCase) {
       locale: "en-US",
       timeZone: "UTC",
       ...threadCase.spark,
-      reading: { runs: threadCase.runs, raw: threadCase.raw, dropped: threadCase.dropped ?? 0 },
+      reading: {
+        runs: threadCase.runs,
+        raw: threadCase.raw,
+        dropped: threadCase.dropped ?? 0,
+        // the runs whose lines `flow` reads: the reader asks for the latest conversation's alone until the earlier
+        // ones are asked for; `opened` reads every run's
+        folded: askedOf(threadCase, false),
+      },
       ticket: { spine: true },
       turns: threadCase.turns,
       pending: threadCase.pending ?? [],
