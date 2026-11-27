@@ -5381,6 +5381,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     "Couldn't stop ‹N› sparks. Nothing was removed."
     and for one,
     "Couldn't stop 1 spark. Nothing was removed."
+    ‹N› counts the sparks with a run that would not stop; the refusal's `remaining` counts runs, a crew's among them
+    (*Waiting on the lead*).
     (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
     **Clear spark history…** is off. Before any spark, the page says the same line, its act off. When the page
