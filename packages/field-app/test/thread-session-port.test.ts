@@ -263,10 +263,13 @@ describe("the session port reads by turns (S19.1; the view's ConversationSession
     socket?.serve({ frame: "hello", protocol_version: PROTOCOL_VERSION, stamp: null });
     socket?.serve(snapshot);
     expect(handlers.onSnapshot).toHaveBeenCalledTimes(1);
+    // the frame's `withheld` reaches the view as the client says it: a session behind History's cold barrier is
+    // drawn as still being read, never as an empty conversation (S9 as amended 2026-11-27)
     expect(handlers.onSnapshot.mock.calls[0]?.[0]).toMatchObject({
       turns: [],
       watermark: "3.9.120",
       moreBefore: false,
+      withheld: true,
     });
     port.dispose();
   });
