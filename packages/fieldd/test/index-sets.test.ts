@@ -347,8 +347,21 @@ describe("the ports the clears build to (S15.7)", () => {
       isMarked: (_agent: string, _session: string) => false,
     } satisfies MarksPort;
 
-    // the three members of LiveRunsPort, `settled` first: a clear asks it before it reads who is live
-    expect(Object.keys(runs)).toEqual(["settled", "liveIn", "stopIn"]);
+    // Each port's members are read from the port file's own text, comments taken out, never from the fakes above
+    // (2026-11-27): an interface's members in their order, and the shape of the two the clears gained (S15.7).
+    const ports = source("history-ports.ts")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    const port = (name: string): string =>
+      ports.match(new RegExp(`^export interface ${name} \\{\\n[\\s\\S]*?^\\}`, "m"))?.[0] ?? "";
+    const members = (name: string): string[] =>
+      [...port(name).matchAll(/^ {2}(\w+)\??[(:]/gm)].map((match) => match[1] ?? "");
+    // the three members of LiveRunsPort, `settled` first: a clear asks it before it reads who is live; and `stopIn`
+    // answers which runs would not stop, each with the spark it belongs to
+    expect(members("LiveRunsPort")).toEqual(["settled", "liveIn", "stopIn"]);
+    expect(port("LiveRunsPort")).toMatch(
+      /stopIn\(bulk: BulkId\): Promise<\{\s*stopped: number;\s*remaining: number;\s*left: readonly \{ runtimeRunId: string; spark\?: string \}\[\];?\s*\}>;/,
+    );
     expect(runs.settled()).toBe(false);
     expect(record.clear(bulk, AT)).toEqual({
       deleting: "here-some-kind",
@@ -358,16 +371,21 @@ describe("the ports the clears build to (S15.7)", () => {
     expect((await record.apply()).state).toBe("applied");
     expect(await client.storeSessions("here-some-kind")).toEqual([]);
     expect(marks.tombstone([{ agent: "a", session: "s" }], { bulk, store: def.store })).toBe(1);
-    // there is no `forget`: a deleted name stays in the record for good
-    expect(Object.keys(record)).toEqual([
+    // a clear tries its record before it tombstones (`wouldPublish`), and there is no `forget`: a deleted name stays
+    // in the record for good
+    expect(members("BulkRecordPort")).toEqual([
       "bulks",
       "bringIn",
+      "wouldPublish",
       "clear",
       "endProfile",
       "apply",
       "members",
       "unfinished",
     ]);
+    expect(port("BulkRecordPort")).toMatch(
+      /wouldPublish\(\s*bulk: BulkId,\s*rows: readonly \{ agent: string; session: string; set\?: string \}\[\],\s*at: string,?\s*\): \{ readonly rule: string; readonly message: string \} \| undefined;/,
+    );
   });
 
   it("P3: the marks store satisfies MarksPort (S14.3): the compiler holds it, and nothing of the store runs here", () => {
