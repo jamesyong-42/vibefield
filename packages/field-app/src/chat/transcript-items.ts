@@ -1,14 +1,35 @@
-import {
-  type ComposeSayChip,
-  type CrewId,
-  composeSayStateOf,
-  type SparkTranscriptKnownLine,
-  type SparkTranscriptRun,
+import type {
+  ComposeSayChip,
+  CrewId,
+  SparkTranscriptKnownLine,
+  SparkTranscriptRun,
 } from "@vibefield/contracts";
 import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import type { SparkEntry } from "./spark-status";
 import { helloWords, STARTERS, type Starter, sparkIsNew } from "./thread-items";
+import {
+  actWords,
+  dateWords,
+  dayWords,
+  FLOW_WORDS,
+  type Receipt,
+  receiptOf,
+  toolWords,
+} from "./thread-words";
 import type { TranscriptReading } from "./transcript-port";
+
+// HR-V5 (2026-11-27): the fold's words moved to `thread-words.ts`, which the thread read from History's service says
+// them from too. They are re-exported here, for the fold's readers, until HR-V6 retires the fold.
+export {
+  actWords,
+  chipWordsOf,
+  dayWords,
+  FLOW_WORDS,
+  type Receipt,
+  receiptOf,
+  TOOL_WORDS,
+  toolWords,
+} from "./thread-words";
 
 // THE FLOW, AS DATA (TH-1; DESIGN.md §8 "Chat's thread", §9 "Chat's words"). Pure: the spark's record as the reader
 // holds it, Chat's reading of the spark, and this window's own sends the record does not show yet, in; the flow's rows,
@@ -27,12 +48,6 @@ export interface PendingSay {
   /** when it was pressed (ISO) */
   readonly at: string;
   readonly state?: string | undefined;
-}
-
-/** A receipt under your bubble, in the phone's words (§9 "Chat on the phone"). */
-export interface Receipt {
-  readonly words: string;
-  readonly tone?: "attention";
 }
 
 /** One tool of a turn's folded line: its kind's words and what it touched. */
@@ -103,104 +118,6 @@ export interface FlowInputs {
    * words alone: whether this Mac is still reading them is the window's (`ThreadFlowView`'s `startersHeld`), never
    * the fold's, which the phone's port is held to byte for byte (IOS-12c's goldens) */
   readonly starters?: readonly Starter[] | undefined;
-}
-
-// ── the words (§9 "Chat's words") ──
-
-export const FLOW_WORDS = {
-  reading: (name: string) => `Reading ${name}'s conversation…`,
-  unreadable: (name: string, reason: string) => `Couldn't read ${name}'s conversation: ${reason}`,
-  earlier: (count: number) => `Earlier conversations (${count})`,
-  conversation: (date: string) => `A new conversation · ${date}`,
-  thinking: "Thinking…",
-  tools: (count: number) => `Used ${count} ${count === 1 ? "tool" : "tools"}`,
-  before: (name: string) => `Earlier messages are in ${name}'s terminal`,
-  gap: (name: string) =>
-    `Part of this conversation happened while VibeField restarted — it's in ${name}'s terminal`,
-  failed: (name: string) => `${name} couldn't finish — what happened is in ${name}'s terminal`,
-  dropped: "Part of this conversation couldn't be checked, so it isn't shown",
-} as const;
-
-/** Each of the agent runtime's seven tool kinds in VibeField's words, never a tool's own name (AR-L1). */
-export const TOOL_WORDS: Readonly<Record<string, string>> = Object.freeze({
-  command: "Ran a command",
-  "web-search": "Searched the web",
-  "file-read": "Read a file",
-  "file-edit": "Edited a file",
-  browser: "Used the browser",
-  mcp: "Used a tool",
-  other: "Used a tool",
-});
-
-/** A tool's kind in VibeField's words; a kind this build does not know is a tool. */
-export function toolWords(kind: string): string {
-  return TOOL_WORDS[kind] ?? "Used a tool";
-}
-
-/** VibeField's own act, in its words (TH-Q12 (a), CO-Q1 (b)); one this build does not know, in its own. */
-export function actWords(what: string, text: string, name: string): string {
-  switch (what) {
-    case "wake":
-      return `VibeField told ${name}: ${text}`;
-    case "answer":
-      return `You answered ${name}: ${text}`;
-    case "notify":
-      return `${name} told you: ${text}`;
-    default:
-      return text;
-  }
-}
-
-/** Your bubble's receipt (TH-Q4 (a); PC-L1, the phone's words with Chat's straight apostrophes): the state fieldd
- * last said, read with the spark as Chat reads it now — busy, or waiting on you. "Delivered" is said under your last
- * bubble alone. A state this build does not know, or none yet, says nothing. */
-export function receiptOf(
-  state: string | undefined,
-  entry: SparkEntry,
-  last: boolean,
-): Receipt | null {
-  const name = entry.spark.name;
-  switch (state === undefined ? undefined : composeSayStateOf({ state })) {
-    case "waking":
-      return { words: `Waking ${name}…` };
-    case "queued":
-    case "waiting":
-      if (entry.blocked || entry.items.length > 0)
-        return { words: `Queued · it lands after you answer ${name}` };
-      if (entry.run?.alive === true && entry.run.status === "working")
-        return { words: `Queued · ${name} is busy; it lands when it's done` };
-      return { words: "Queued" };
-    case "delivered":
-      return last ? { words: "Delivered" } : null;
-    case "dropped":
-      return { words: `Not delivered: ${name}'s session ended` };
-    case "uncertain":
-      return { words: `${name} may not have it: look in its pane`, tone: "attention" };
-    default:
-      return null;
-  }
-}
-
-/** A chip's words in your bubble: its span of your words, and for a session the words before the run id it carries
- * for the spark's tools, which is never drawn ("Claude Code in vibe-field"). */
-export function chipWordsOf(text: string, chip: ComposeSayChip): string {
-  const words = text.slice(chip.start, chip.start + chip.length);
-  return chip.kind === "session" ? words.replace(/\s*\(session [^)]*\)$/u, "") : words;
-}
-
-/** A day line's words: "Today", "Yesterday", else the weekday and the date ("Mon, Nov 2"), by the window's clock. */
-export function dayWords(at: number, now: number, locale?: string): string {
-  const day = new Date(at);
-  const today = new Date(now);
-  if (day.toDateString() === today.toDateString()) return "Today";
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return day.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
-}
-
-/** A conversation's date, as its opening line says it ("Nov 3"). */
-function dateWords(at: number, locale?: string): string {
-  return new Date(at).toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
 // ── the projection ──
