@@ -2031,7 +2031,7 @@
               failed state and offers no act (P2).
               <span class="badge tone-built">Built</span>
             </p>
-            <h3>Consent by construction</h3>
+            <h3>The record by construction</h3>
             <p class="section-note">
               <code>users/&lt;fuid&gt;/index/enrollment.json</code> is both VibeField's truth about what
               this user consented to and, byte for byte, rosettad's <code>--enroll FILE</code> input. One
@@ -2047,6 +2047,36 @@
               rosettad and consented per user. fieldd validates every managed root the way rosetta does
               before writing, because a refusal at start is a non-zero exit before the daemon binds — and
               the supervisor would retry that into a permanent failure.
+            </p>
+            <p class="section-note">
+              <em>Corrected 2026-11-27 (track HR; HR-D1, HR-D8, HR-D9, HR-D14, HR-D21,
+              <code>draft/thinking-history-refactor.md</code> §3.2 to §3.4):</em> this section was headed
+              "Consent by construction", and the record is no longer a consent. History has no gate (HR-V3,
+              <code>e1c23a2d9</code>, 2026-11-26): the room opens without a question, its glass stands only while no
+              session is listed, and the one question is an offer inside the room, to bring in an agent's sessions
+              from outside VibeField. Its act is one <code>index.enroll</code> for every agent it names
+              (<code>bringInAgents</code>, <code>packages/field-app/src/setup/consent-act.ts</code>). AR-D17 stands:
+              this file is still VibeField's truth and, byte for byte, the daemon's <code>--enroll</code> input,
+              written before every spawn.
+              <span class="badge tone-built">Built</span>
+            </p>
+            <p class="section-note">
+              <em>Corrected 2026-11-27 (track HR), continued:</em> bringing in is one decision per agent, standing,
+              never a switch: once brought in, an agent's sessions stay until the person clears that agent's bulk
+              (<code>index.bulks.clear</code>, in the contracts and not yet served). A session that ran in VibeField
+              needs no decision, wherever its file is (AR-D18 amended): fieldd marks it in a second signed record beside
+              this one, <code>users/&lt;fuid&gt;/index/marks.jsonl</code> (<code>LAYOUT.INDEX_MARKS_FILE</code>; its
+              store is <code>packages/fieldd/src/session-marks.ts</code>, HR-V1), and rosetta never sees a mark. So the
+              record becomes format 2 (<code>IndexEnrollmentRecordV2</code>,
+              <code>packages/contracts/src/index-stores.ts</code>): rosetta's stores, one per bulk, each a named set of
+              sources with project and session filters, and VibeField's own keys beside them (<code>bulk</code>,
+              <code>brought_in</code>, <code>retired</code>, <code>generations</code>, <code>cleared_at</code>), which
+              rosetta ignores. fieldd renders the stores from the marks, the profiles' roots and what was brought in
+              (<code>packages/fieldd/src/index-sets.ts</code>). Neither that renderer nor the marks store is wired yet:
+              fieldd still writes format 1 (<code>packages/fieldd/src/agent-index.ts</code>), because rosettad 0.1.11,
+              the pin, refuses format 2 at start (rosetta <code>crates/rosettad/src/enroll.rs</code>, "unsupported
+              enrollment format"). Format 2 is written from the EL8 to the rosetta that reads it.
+              <span class="badge tone-designed">Designed</span>
             </p>
             <p class="section-note">
               <strong>Update 2026-09-22 (AC-3 and its review, LANDED §AC).</strong> The kind a managed root is
