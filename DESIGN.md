@@ -890,6 +890,9 @@ and per-room deals (D-i13, AR5-D3; the History room's own 333° wheel and puppet
     L 0.74, C 0.02, at the starlight's own 85°), in both themes, its gloss and its leans kept — the starlight's leans
     and deep tone (§2.10) — so it is never your hand's matte grey. It reads **3.37:1** by day and **4.92:1** and
     **7.08:1** by night.
+    *Amended 2026-11-27 (WO-D3 A, ruled by James on the page *Where Objects Live*, 04:22:34Z):* so does **a mark drawn
+    from another desktop's rows**, round an object that lives there (§8 "An object that lives on another desktop"): its
+    project's colour is that desktop's deal, which a peer never reads, so here it could mean another project.
   - **In code:** the ink is `oklchToHex(l, c, projectHue(seq))` at `DEFAULT_PROJECT_TINT.dark` (the chip's folder mark
     at `.light` by day), from puppeteer-view-sdk's toolkit, the function Godview's colours come from; at PJ-5 it is
     `projectInkHex(ink, "dark")` (below). The leans and the deep tone are made the same way from the walked hues. The
@@ -1174,8 +1177,9 @@ outside `tokens.css` is allowed, the way an emoji's bitmap is a user's face's (�
 colour is one point of light; the set below, its numbers and its order ‹draft› for James's eye):* **A browser profile
 wears one light.** A pane names a browser profile (BP-D10 A; §8 "A pane's browser profile"), and every profile but Default
 carries one of the four lights below. It is drawn in one place: the point of light in the profile's badge, beside its
-name, wherever the badge stands (a pane's glass, the badge's list, the Browser's page in Plugins…). It is never a stroke,
-a fill, a ring, a tint or a mark on the mat, and never without its name.
+name, wherever the badge stands (a pane's glass, the Browser's rows on its page in Plugins…). The badge's list names
+the profiles in words alone, as the page drew it. The light is never a stroke, a fill, a ring, a tint or a mark on the
+mat, and never without its name.
 
 **Why a colour at all.** §2.8 took colour off people (UA-D17) because an accent on a user collided with the project inks
 and with §2.5, and a profile's colour meets the same collisions. Two things let it stand: BP-D20 A keeps it to one
@@ -5766,6 +5770,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   stands only where a pane is.
   *Amended 2026-11-19 (James; DECISIONS "FL", as amended):* this said the browser pane ships in no packaged app
   (it left `BUNDLED_PLUGINS`), so what this file says of it held for a dev run until it returned.
+  *Corrected 2026-11-27, at its source (BP-D21 A, ruled by James on the page *Profiles on a Pane*, 05:13:52Z):* the
+  Browser's settings are its plugin's own, on its page in Plugins… (MK-D10's place), so Settings › General's "Browsing
+  data" card (BP-D4, 2026-10-26, never described here until now) leaves Settings: its clear becomes the Browser's rows,
+  per profile and for all (BP-D19 A), and its honest state (BP-1c) moves with it (§8 "Plugins — the frame's second
+  popup", "Its settings", the Browser's rows). This said that the card's Clear browsing data stands only where a pane
+  is. *Ruled, to be built (BP-S6): until then the card stands as it is.*
 - **The pegboard — Objects, behind the line** (Chrome on the Mat §3.4–§3.5; MC-D7 ⊕ Objects, B,
   ruled through One Frame's lock; MC-D3 ruled 2026-10-01: segmented; One Frame §7; ICE I21; R14,
   R19, R21; DK-13): **the door is the line's create on Canvas** (§8, the line): Objects, B, calling
@@ -6150,6 +6160,124 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   **Its witnesses:** `atWorkDraws()` and `atWorkStageFrames()`. A smoke row draws a fixture snapshot on a change, draws
   nothing at rest and under a cover, and counts no stage frame 8 s after the last touch. The catalog mounts the shipping
   `AtWorkView` over fixture rows on a stand-in mat through a fixture camera, as the peers are (`docs/UI_SYSTEM.md`).
+- **An object that lives on another desktop** (track WO, WO-0; WO-D1 A, WO-D2 A and WO-D3 A, ruled by James 2026-11-27
+  on the page *Where Objects Live* at 04:21:15Z, 04:21:20Z and 04:22:34Z, each at the lean; from his ruling of ~01:38Z
+  that day, typed about *Profiles on a Pane*: "for canvas objects like browser pane and ios simulator … they should
+  just show a placeholder and some ui indicating what are they and which desktop machine they actually lives and that's
+  it, user can still see which agent is working on it via the object at works frame and mark, but they are not going to
+  show real browser content or simulator content that can be interact with"): **a browser pane and an iOS Simulator
+  live on the desktop that made them.** A kind says so in its contribution (`lives: "where-made"`); every other kind
+  lives everywhere, as before. Only its own desktop runs it: its page or its simulator, and its input. Every other
+  desktop that shows the board draws it without them. *Status 2026-11-27: ruled, to be built (WO-1…WO-5).*
+  **Its look elsewhere** (WO-D1 A): **its own body, its screen covered**, so a board reads the same on every Mac. A pane
+  keeps its glass, its finish and its device's cut; an iOS Simulator its band, its cover glass and its finish (§5.1).
+  Its screen is covered by light over black, in the readout's figure (§8 "A session another device is driving", item
+  42, whose look James ruled 2026-10-19): **‹Mac›**, the name of the desktop it lives on, full, and **runs this** at
+  40%, at 800 and −0.04em, over one caption line at 600 and 72%: **Browser · open it on ‹Mac›** on a pane, **iOS
+  Simulator** on a phone. A pane's words are its notice's light (`#e6e8ea`, PT-5b) over the film's black (`#08090b`);
+  a phone's, the same light over its dark panel, as its honest faces are (§9). **Sized to the object**, not item 42's
+  64 and 11 px: on a pane the words are a sixteenth of the page's width (80 CSS px on a laptop's 1280), shrunk to fit,
+  and the caption 0.4 of them, centred at 42% of the page's height, the notice's anchor; on a phone they take 64 of the
+  screen's points, onto two lines where one overflows, shrunk to fit no smaller than 24, the caption at the phone's own
+  small size (17 on a 17 Pro), the block's middle at 44% of the screen. No halo and no veil: those are a terminal's,
+  and here the words are light over a dark film. (The page's drawing, the desk kit's port of the two kinds' shaders.)
+  A pane's head keeps its size readout, since its device travels, and carries no address. Its capsule says nothing in
+  the address's place ‹draft›: the page drew the blank pane's prompt there ("Search or enter website name"), which asks
+  for typing a covered pane does not take. **Offline** ‹draft›: while the roster says that desktop is offline (Settings
+  → Devices' list), the verb says so, **‹Mac› is offline**, the caption unchanged, as item 42's verb carries its state
+  ("let go"). The name is read live from the roster, so a rename shows; a desktop this one has no name for is
+  **Another desktop** ‹draft›.
+  **Nothing of it runs here, and nothing takes input:** the kind's live face is never mounted (no page, no simulator,
+  and nothing that carries a press or a key to either), and the desk refuses to open one for it. **The bar** on it
+  carries the board's acts alone, **Make a card**, **Duplicate**, **Tape it down**, **More** and **Delete** (§8 "The
+  selection bar", Order), and none of the kind's, even those whose values travel (Device, Finish); More drops the
+  kind's group and Open. **A double-click does not pick it up**, and ⏎ does not either. Make a card makes the card of
+  what it shows, the covered face. **A copy made here lives here** and starts as a new one does here: a pane on its
+  sample page, a phone unbound (the page: "A copy made on another Mac lives on that Mac and starts blank"). It moves,
+  resizes, tapes and goes from any desktop, as any object.
+  **An agent at work on it** (WO-D3 A, "your own Macs") shows on your other desktops as on its own: the stroke and the
+  stickers of "At work on the mat" (above), drawn there from the rows of the desktop where it lives, moving and saying
+  what they say there, in **the neutral pearl** (`--vf-atwork-neutral`, §2.9) whatever its project. A project's
+  colour is dealt by each desktop, and a peer reads no colour sequence (LANDED "TL fix — item 100"), so the home's
+  colour could mean another project here. **People a board is shared with see none of it**, only the covered face.
+  *Said:* no board is shared with another person in code yet. doc-sync admits only this account's own desktops
+  (UA-P-0f's account gate, `packages/fieldd/src/doc-sync.ts`), and the at-work rows ride the document's presence rooms,
+  which admit the same (`packages/fieldd/src/presence-room.ts`), so the rule holds by construction when sharing comes.
+  **What travels with the board** (WO-D2 A, "its shape travels, its page stays"): its place and its size; on a pane its
+  device, the device's scale, its finish and its page's scheme; on a phone its model and its finish. **What stays on its
+  desktop:** a pane's address, its run's address, its run, its browser profile (§8 "A pane's browser profile"), its mute
+  and the Custom device's own settings (its user agent and its input); a phone's simulator binding. ‹draft›: that mute
+  and the Custom device's settings stay is a lean, not his ruling (they are behaviour, not shape). What stays is kept in
+  that desktop's own store, never on the board, so no address reaches a desktop it does not live on, and the board's ⌘Z
+  cannot reach it (BP-D17 B follows). Where it lives is written into the board once, by the desktop that makes it, never
+  by a plugin or an agent. **Objects made before this carry no desktop:** the first desktop that shows one after the
+  update keeps it, once. It can be the wrong Mac, as the page said.
+  **An older VibeField** knows none of this and draws the face from what travels: the pane's sample page, never your
+  page or your account (it finds no address), and an unbound phone, which opens nothing.
+  **Agents:** an agent on another desktop sees it in the board's list as living on ‹Mac›, and its tools refuse to work
+  it there. It can open its own, which lives on its own desktop, as the pages room's panes already do.
+  **The kit's placeholder** ‹draft›: a kind that lives where it is made but draws no face of its own for elsewhere wears
+  ICE's missing face in its box (§8 "The missing face") with the kind's title and **On ‹Mac›** in it. Neither shipping
+  kind wears it: both draw their own body, covered. Its words are §9's ("An object that lives on another desktop").
+  *Owed (WO-6):* the two covered faces' stills, and a check on two desktops.
+- **A pane's browser profile** (track BP, BP-S0; ruled by James on the page *Profiles on a Pane*: BP-D10 A, BP-D13 A,
+  BP-D16 A with his note "I want both A and B, so user can select in both", BP-D17 B, BP-D18 A and BP-D20 A; BP-D11
+  settled by his ruling of 2026-11-27 ~01:38Z and BP-D12 moved to WO-D2 A; their stamps in DECISIONS' BP row): **a
+  pane opens its pages in one of this Mac's browser profiles**, each with its own sign-ins and site data (BP-D10 A).
+  Today's shared profile stays, as **Default**. A pane runs only on its own Mac (above), so a profile is used only on
+  the Mac it is on and each Mac keeps its own list (BP-D11). The word is **Browser profile** (BP-D13 A). *Status
+  2026-11-27: ruled, to be built (BP-S1b…BP-S8).*
+  **The badge** (BP-D20 A, the lit capsule): **a small display laminated under the pane's slab**, at the page film's
+  depth. Off, it is the film's own black (`#08090b`), and the slab's tint, its mirror of the sky and its glint lie over
+  it as over the page. Lit, the name is near-white (`#f2f5f7`) with a soft bloom in the glass (about 0.5 mm, at 30%),
+  and the profile's light (§2.11) is one point 1.5 mm across, 1.2 mm before the name. It is the address capsule's own
+  height, 2·capH = **6.2 mm**, fully round (capH is 3.1 mm, `plugins/browser-pane/src/law.ts`); the name at the
+  address's at-rest size, **2.5 mm**, weight 600, as it was named (no change of case), padded 1.9 mm (1.6 mm on the
+  light's side). On a laptop's pane "Work" is 12.9 mm wide with its light. **Where:** it leads the head's centred
+  address group at rest, 1.15 mm before the lock (after the rest mark on a still), the host cut with … to make room; in
+  hand it stands outside the capsule's left end; on a phone-width head it leads the field. **By night it keeps its
+  brightness:** it is a light, and the desk dims round it. Its bloom widens a little (0.8 mm), and it lays a faint pool
+  of its light on the mat through the clear border, a fifth of the page's. A name longer than 28 mm is cut with ….
+  **In the chrome** (the Browser's rows, below) it is drawn in CSS, 20 tall and fully round, padded 0 8 0 7: the film's
+  black, the name at 11/600 in the near-white with a soft glow, the light a 6 dot with its own glow, 5 before the name,
+  ringed inside in white at 10% and outside in black at 20% (the page's drawing). **When:** Default wears no badge, and
+  no pane wears one until a second profile exists, so today's panes look as they do now. A pane on another desktop
+  (above) and a run's pane, whose pages never use your profiles, wear none. The numbers are the page's drawing, a WebGL2
+  port of `browser.wgsl`.
+  **Its list** (BP-D16 A): **a click on the badge opens a solid menu grown from it** (§5 "Menus are solid"). Its
+  eyebrow says **Open this page in**, where a choice's list's eyebrow names its act (§8 "The bar grown"); then this
+  Mac's profiles, the current one checked (`check` 14 at the row's start in primary ink, as a choice's list checks); a
+  hairline; **New browser profile…**; and **Browser settings…**, which opens the Browser's page in Plugins… (§8 "Plugins
+  — the frame's second popup", "Its settings", the Browser's rows). It grows down from the badge's foot, 6 under it with
+  its start 6 before the badge's (the page's drawing), or up where it would cross 8 above the line, clamped as the bar
+  grown is, over the stage and never over the frame, and it closes as a choice's list does. *Said:* the page drew the
+  check at the row's end in the selection's blue; a choice's list checks at the row's start in primary ink, and
+  `--vf-select` is the selection's alone (§2.5). **At rest a pane takes no press on a part** (its parts are named only
+  in hand, `plugins/browser-pane/src/kind.ts` `hit`), so until the desk can take one, the first click selects the pane
+  and the next opens the list ‹draft›, as the page's cost line says. ICE may answer otherwise (to be read on 0.23.0).
+  **The bar's cell** (BP-D16 B): **Browser profile** is a choice (§8 "The selection bar", "An act that is a choice")
+  **before Device**, on the pane's bar and in the tools in hand: the current profile's name in a choice pill, its
+  tooltip "Browser profile: Work". Its list is the badge's under the eyebrow BROWSER PROFILE ‹draft›: the page drew the
+  cell, not its list, and said the bar opens the Browser's page too. It stands on every pane but a run's and one on
+  another desktop, Default's included, so the first profile can be made from it (the page's cost line). Panes in
+  different profiles say **Mixed**, and a profile taken opens each of them in it. Its glyph is `person`, as the page
+  drew it ‹draft›: `person` is a user's glyph elsewhere (the Me menu's New user…), and §13 has none for a browser
+  profile yet.
+  **Its one difference from every other choice:** taking one is never an undo step (below).
+  **A switch** opens the same address fresh in the other profile. A page cannot change profile in place, so what was
+  half-typed on it and its back and forward history are lost (the page's BP-D16). **⌘Z never undoes it** (BP-D17 B):
+  the profile is kept on the pane's own Mac, off the board (WO-D2 A), and to go back you switch back. **Only the person
+  switches:** an agent never does, and the store that keeps it refuses an agent.
+  **New browser profile…** asks for its name in place, its field opening under its row as a choice that asks for values
+  does (§8 "The bar grown"), with **Create** at its end ‹draft›. The profile takes the next free light (§2.11), and from
+  a pane's list the page then opens in it ‹draft›.
+  **A new pane's profile** (BP-D18 A): **the one you used last on this Mac.** Nothing is asked; the badge says where you
+  are. A pane made before profiles existed is in Default. A duplicate keeps its pane's profile (the page's BP-D18),
+  unless it is made on another desktop, where it starts as a new pane does there ‹draft›. **An agent's own pages never
+  use your profiles:** they start signed out and are forgotten when the run ends.
+  **When its profile is gone** ‹draft›, the pane's notice says so (PT-5b's failed-page notice; its words in §9): a
+  profile deleted (BP-D19 A's Delete…), one this Mac does not list, or a list this Mac can't read. Nothing opens in it
+  meanwhile, and the badge's list offers the others.
 - **When the desk can't draw** (DK-D32 ruled 2026-10-02; Chrome on the Mat §3.7; R18; DK-3, DK-16):
   the layer's status (`onStatus`) is said in VibeField's words — never ICE's black monospace screen,
   never a blank. **`failed`** — WebGPU absent (a remote desktop has none, Windows is unverified) or
@@ -9871,6 +9999,50 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           *Changed 2026-11-17 (N18):* Settings → Plugins has no **Reset** now; these acts alone send it.
         - The page learns only whether a secret is kept, before the act and after it; no value of it reaches the
           window.
+      - **Two more kinds of row** (BP-D21 A, ruled by James 2026-11-27 05:13:52Z on the page *Profiles on a Pane*: the
+        Browser's settings go on its page here, MK-D10's place, and the form gains two kinds of row for every plugin;
+        *added 2026-11-27, BP-S0; ‹draft› for James's eye where the page drew nothing*). Until now a row is a value the
+        plugin stores (a yes-or-no, a choice, words, a number, a secret), and an array says "This setting can't be
+        changed here.". The two:
+        - **A list** the plugin keeps: its title and its line as any row's, then its items in a list ringed in the
+          strong hairline, corners 14, each item a row at least 48 tall with its badge or its name, one line under it at
+          12/400 in tertiary ink and its acts at its end in the page's quiet button; and under the list, the list's own
+          act, in the same button (the page's drawing).
+        - **An act that asks first:** its title and its line as any row's, and its act at the row's end on the ready
+          fill. Pressed, it asks in place, in RemoveQuestion's pattern (§8 "The destructive uninstall affordance";
+          "Its way back", above): its line says what it does; **Cancel** leads and holds the keyboard; the act trails,
+          in the danger ink when it destroys (§2.5). **Cancel** asks nothing of anyone. An item's act in a list asks the
+          same way, under its item.
+        - **What serves a row is declared with it:** a service the plugin runs, or the host, for a power the plugin
+          holds (the Browser's `surface.browser`: the profiles and their clearing are main's). The page reads which
+          service or power a row names, and never which plugin it is drawing.
+        - Under way, Refused, While it is off and Away are a setting's (above). An outcome is said under its row, in
+          §9's words, never the error's own text.
+      - **The Browser's rows** (BP-D19 A, ruled by James 2026-11-27 05:14:13Z: Clear data… per profile, Delete… per
+        profile but Default's, and Clear all data…; BP-D21 A; the page's words, the rest ‹draft›):
+        - **Browser profiles**, its line "Each keeps its own sign-ins and site data, on this Mac.": a list of this Mac's
+          profiles, each with its badge (§8 "A pane's browser profile", the chrome's badge), its line counting its panes
+          and its sites ("2 panes · signed in to 4 sites", the page's words), and **Clear data…** and **Delete…**, the
+          second in the danger ink. Default's name stands in an unlit capsule ringed in the strong hairline, its words
+          in tertiary ink and no light, and it carries **Clear data…** alone. Under the list, **New browser profile…**.
+          *Said, ‹draft›:* a site is counted when it keeps data in the profile, which is not always a sign-in; and
+          Default's line counts as the others' do, where the page wrote "Panes made before your first profile", which
+          BP-D18 A makes untrue once a new pane opens in Default.
+        - **A profile's name and light** ‹draft› change on its row: a press on its badge opens, under the row, its name
+          and the four lights, the current one ringed, with **Done**. The page drew no act for it.
+        - **Clear all browsing data**, its line "Signs every profile out of every site, open or not.", and **Clear all
+          data…**.
+        - Each act asks first (above). **Clear data…** signs that profile out of every site, empties what its sites
+          stored and reloads its open pages. **Delete…** takes the profile off the list and clears it at once, and a
+          profile made later under its name is a new one, signed out; its panes stay and say their profile is gone
+          (§8 "A pane's browser profile"). **Clear all data…** does every profile on the list, open or not (the page's
+          BP-D19).
+        - **The foot** says "These settings stay on this desktop." (§9).
+        - **Where this Mac's browser can't keep sign-ins** (BP-1c, BP-D9 (a)), the page says so over the rows, in the
+          words Settings › General's card says it in today (§9): the state moves here with the card's clear.
+        - *Changed 2026-11-27 (BP-D21 A):* **Settings › General's "Browsing data" card goes.** Its clear is these rows,
+          and its honest state moves with it (§8 "The pegboard": the comment pad and the browser pane, corrected
+          there). *Ruled, to be built (BP-S6).*
   - **After install: Show them on the pegboard** (MK-D8 ruled A, B ships; MK-E2). As it ships, the act folds the popup
     and the board rises on the set's first category with its first object in the keyboard's focus — the pegboard's
     own category and focus doors (§8 "The pegboard"), and nothing of ICE's insides; over a covered view the frame
@@ -13586,6 +13758,16 @@ speaker struck through; with several panes selected, Mute mutes them all while a
 every one is muted. The settings form these replace, which also set a pixel ratio, an input and a user agent, is gone
 (James, 2026-11-25: "let's remove pixel ratio, input and ua selection"). A pane saved with one of those keeps it
 until a device is chosen.
+*Added 2026-11-27 (track BP, BP-S0; BP-D13 A and BP-D16 A + B: the page's words, the rest ‹draft›):* **Browser
+profile** stands before **Device** (§8 "A pane's browser profile"). Its pill says the current profile's name, "Work" or
+"Default", and its tooltip "Browser profile: Work". The badge's list says **Open this page in** over the profiles by
+name, then **New browser profile…** and **Browser settings…**; the bar's list says the same under BROWSER PROFILE
+‹draft›. A profile's name is the person's, as typed and never re-cased, at most 40 characters ‹draft›, and no two of a
+Mac's profiles share one ‹draft›; on a pane it is cut with … past 28 mm. New browser profile… asks for a **Name** and
+says **Create** ‹draft›. **When a pane's profile is gone** ‹draft›, its notice says what happened, then what to do:
+"This page's browser profile was deleted" over "Open it in another from its badge."; "This page's browser profile
+isn't on this Mac" over the same; and "VibeField can't read this Mac's browser profiles" over "This page opens again
+when it can. The desktop's log says why (Settings › Diagnostics)."
 
 **The simulator's acts** (track OM, OM-2, 2026-11-25; James's picks on the page *Pane and Phone Menus*: the settings
 picked up, A, and the finish a choice, A) are **Simulator settings…** and **Finish**, on the selection bar and in the
@@ -13635,6 +13817,15 @@ to a Simulator device of this Mac's own: its model's booted device, else the fir
 the newest installed iOS. **Finish** turned it to its model's next launch colour, and there was no Model act.
 **Simulator settings…** replaces Attach: setup gives each simulator a device of its own, of the model and iOS it is
 set to. The superseded text is in git (`git log -p -- DESIGN.md`, at `a8be46dd208c`).
+
+**An object that lives on another desktop** (track WO, WO-0; WO-D1 A, ruled by James 2026-11-27 on the page *Where
+Objects Live*, 04:21:15Z: the page's words, the rest ‹draft›; where each stands is §8 "An object that lives on another
+desktop"). Its covered screen says the desktop's name as the roster gives it and **runs this**, "Mac mini runs this",
+over one caption: **Browser · open it on ‹Mac›** on a pane, **iOS Simulator** on a phone. While that desktop is offline
+the verb is **is offline** ‹draft›, "Mac mini is offline", over the same caption. A desktop this one has no name for is
+**Another desktop** ‹draft›. The kit's placeholder says the kind's title over **On ‹Mac›** ‹draft›. No word on it says
+how VibeField keeps it (a placeholder, a replica, remote, elsewhere): it says where it runs (§9, VibeField's insides)
+‹draft›.
 
 **The update's words** (track AU, AU-L2, AU-L3, AU-L6; ruled 2026-10-29). **A version is said two ways:** exactly
 where it can be copied — `0.1.0-nightly.20261027` in mono on Settings → Updates' head — and in friendly words in a
@@ -14075,6 +14266,38 @@ plugins a new VibeField would leave incompatible); and "consent" is never on scr
     sentence, "Device and secret settings stay on this device and are not part of settings history.", which stays
     Settings → Plugins' own until MK-5.
     *Since 2026-11-17 (N18), no page says it: Settings → Plugins shows no form.*
+  - *Added 2026-11-27 (track BP, BP-S0; BP-D19 A and BP-D21 A, ruled by James on the page *Profiles on a Pane*: the
+    page's words, the rest ‹draft›):* **the two more kinds of row** (§8 "Its settings"). An act that asks first asks
+    with its line over **Cancel** and its act, the act's word without its ellipsis, as Remove… asks with **Remove**.
+  - **The Browser's rows**, the page's words: "Browser profiles" · "Each keeps its own sign-ins and site data, on this
+    Mac." · an item's line, "2 panes · signed in to 4 sites" ("1 pane", "1 site"; with neither, "No panes · nothing
+    stored yet" ‹draft›) · **Clear data…** · **Delete…** · **New browser profile…** · "Clear all browsing data" ·
+    "Signs every profile out of every site, open or not." · **Clear all data…** · and the form's foot, "These settings
+    stay on this desktop." (above).
+  - Their questions ‹draft›: **Clear data…** "This signs Work out of every site and deletes what its sites stored on
+    this Mac. Its open pages reload." over **Cancel** and **Clear data** · **Delete…** "This deletes Work and what its
+    sites stored on this Mac. Its panes stay on your desk and ask for another profile." over **Cancel** and **Delete**
+    · **Clear all data…** "This signs every browser profile out of every site and deletes what their sites stored on
+    this Mac, open or not. Open pages reload." over **Cancel** and **Clear all data**.
+  - Their outcomes ‹draft›, main's counts and never more: "Cleared: Work is signed out of every site · 1 open page
+    reloaded." · "Cleared: every browser profile is signed out of every site · 3 open pages reloaded." · "Nothing to
+    clear: Work holds no site data yet." · and a refusal, "Couldn't clear that. Try again." or "Couldn't delete it.
+    Try again.", the form's way, never the error's own text.
+  - A profile's name and light ‹draft›: its field says **Name**, its lights are named **Violet**, **Aqua**, **Rose**
+    and **Lime** (§2.11), and its act **Done**; a name already on the list says "There's already a profile named
+    Work."
+  - **BP-1c's honest state moves here word for word** (`panels/BrowserDataSection.tsx`, `SIGN_INS_UNTIL_QUIT`, never
+    in this file until now): "The desk browser can't keep sign-ins here" over "Sites on your desk stay signed in only
+    until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins
+    to disk only inside it. To keep them, start VibeField with its data inside that folder; the log in Settings ›
+    Diagnostics names both." ‹draft›: it says "the desk browser" and "Sites on your desk" where the rows say "browser
+    profile".
+  - *Going with the card (BP-D21 A; ruled, to be built, BP-S6):* Settings › General's "Browsing data", "The pages on
+    your desk share one browser. Its cookies, site storage and cache stay on this Mac.", "Clear browsing data", "Signs
+    you out of every site on your desk, and reloads the pages that are open.", **Clear browsing data…**, **Clear and
+    sign out**, "Clearing…", "Nothing to clear: no page on your desk has stored anything yet.", "Cleared: every site on
+    your desk is signed out · ‹n› open pages reloaded.", and its failure, which printed the error's own text
+    ("Browsing data was not cleared: ‹error›. …"). None was in this file; they are the card's as built.
   - *Kept, dated 2026-11-11 (VF-PM 19:40:52Z):* Settings → Plugins keeps its own form and words until MK-5: its
     "user", "device", "secret" and "default" marks, **Reset**, "Unsupported schema", "•••• set", "This plugin
     has no settings.", "Synced user settings can be undone from the window toolbar." and an error's own text
