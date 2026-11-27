@@ -2978,8 +2978,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - **Vela's words** stand beside its face, 28, framed and still (§2.10, a message's lead), then 12. The face leads
       once per run of Vela's rows: a reply, a quiet line or Thinking… after another of Vela's rows does not repeat it.
       The words are 14 regular at 1.55 in primary ink, padded 4 at their top.
-      - Each reply is drawn whole when it lands, never streamed (TH-Q2 (a)), and whole however long (TH-Q10 (a);
+      - Each reply is drawn as it arrives (below, "A reply as it arrives"), and whole however long (TH-Q10 (a);
         TH0-Q9: no reading bound and no Show the rest). A reply the agent rewrites is drawn again in its place.
+        *Amended 2026-11-26 (track HR, HR-D11 (a) ruled by James; slice HR-V5b):* this said each reply is drawn whole
+        when it lands, never streamed (TH-Q2 (a)).
       - They are its text, escaped first, then drawn in a named subset (TH-Q35 (a)): paragraphs and line breaks,
         **bold** and *italic*, `code` (padded 1 5, corners 5, 12.5/500 mono, on `--vf-fill`), fenced code (the same
         mono at 1.45 on `--vf-fill`, corners 8, padded 8 10, scrolling within itself), lists, and quotes (a 2-wide
@@ -3019,7 +3021,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         opens to its rows. Today's thread drew nothing there.
     - **Thinking…** stands at the flow's foot while Vela's own run works (its board row, TH-Q2 (a)): three dots, 5
       round and 4 apart, in tertiary ink, then "Thinking…" in the quiet lines' words, in the lead's place. It carries
-      no text: a reply is drawn once it is whole. The dots are a breath (§6).
+      no text of its own: a reply that arrives as it is written takes its place (below). The dots are a breath (§6).
+      *Amended 2026-11-26 (track HR, HR-D11 (a); slice HR-V5b):* this said a reply is drawn once it is whole.
+    - **A reply as it arrives** (track HR, 2026-11-26; HR-D11 (a), ruled by James; slice HR-V5b). While Vela writes a
+      reply, it stands at the flow's foot as it grows, drawn as Vela's words are, beside its face, with a caret at its
+      end: 2 wide and 15 tall, corners 1, in tertiary ink, 1 after the last word, its foot 2 under the line's
+      baseline. Thinking… gives way to the words. When the reply lands from History's service it takes the growing
+      one's place in the same moment, so nothing jumps, and the two are never both drawn. A growing reply whose turn
+      ends before its reply lands leaves 2 s after the end. Nothing of it is kept. Six agents report a reply as it
+      grows: Claude Code, Codex, Grok, Hermes, Kimi Code and OpenCode. GitHub Copilot, Pi and Antigravity give it
+      whole, so theirs stays Thinking… until it lands. The phone draws the same reply as it arrives (§8 "The phone's
+      Chat").
   - **The honest lines** (TH0-Q7 (a), James's; each a defect state, never a choice), in the quiet lines' look with
     no glyph:
     - *Retires with HR-V6 (marked 2026-11-26; HR-D6):* the two items under this line. The code says them until the
@@ -14253,6 +14265,8 @@ field gives them, and “q” what was typed.
   "Vela's conversation isn't available right now." over "VibeField is restarting it." with **Try again** ·
   "Vela's earlier conversations were cleared on Nov 26." The first read's two lines, the earlier conversations' row,
   the new conversation's day line and Thinking… stay as they are, above.
+- A reply as it arrives (track HR, HR-D11 (a), slice HR-V5b; §8 "Chat's thread") has no words of its own: "Thinking…"
+  gives way to the reply's words as Vela writes them.
 - Its quiet lines (TH-1): the tools' line, "Used 3 tools" ("Used 1 tool"), and its rows, one word for each of the
   agent runtime's seven kinds, never a tool's own name: "Ran a command" · "Searched the web" · "Read a file" · "Edited
   a file" · "Used the browser" · "Used a tool" (an MCP tool, any other, and a kind this build does not know), each then
