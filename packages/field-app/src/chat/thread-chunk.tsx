@@ -1,0 +1,140 @@
+import {
+  Component,
+  type ComponentType,
+  type LazyExoticComponent,
+  lazy,
+  type ReactElement,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useState,
+} from "react";
+import { getRendererLogger } from "../logging";
+import type { ThreadConversationProps } from "./ThreadConversation";
+import { FLOW_WORDS } from "./thread-words";
+
+// CHAT'S THREAD'S CHUNK (HR-V5, 2026-11-27; S19.3). The shared conversation view, its sheet and `ThreadConversation`
+// are one lazy chunk, `ThreadConversation`, reached by the ONE dynamic import below and by nothing static
+// (`ui-system-boundaries` holds the source to that, `pnpm bundle:assert` the build): the view is the window's only
+// when Chat shows a thread. It is fetched when the window is next idle after the chrome has mounted (ChromeLayer's,
+// as History's room is), so the first thread finds it here; it mounts on the first thread shown. While it arrives the
+// flow says it reads the conversation, and a chunk that will not load, or a thread that fails as it draws, is said in
+// the flow's place in the unreadable line's words: it never takes the window down with it.
+
+type ThreadModule = typeof import("./ThreadConversation");
+type LazyThread = LazyExoticComponent<ComponentType<ThreadConversationProps>>;
+
+/** The idle prefetch's ceiling, as History's room's. */
+export const THREAD_PREFETCH_TIMEOUT_MS = 2_000;
+
+export interface ThreadLoader {
+  /** The thread's module: one import shared by every caller; a refusal is not kept, so the next call asks again. */
+  load(): Promise<ThreadModule>;
+  /** Fetch the thread's chunk when the window is next idle; answers the cancel. */
+  prefetchWhenIdle(timeoutMs?: number): () => void;
+}
+
+interface IdleScope {
+  requestIdleCallback?: (task: () => void, options?: { timeout: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+/** A loader over `importThread`: the product's is the thread's one dynamic import; a test hands its own. */
+export function threadLoader(importThread: () => Promise<ThreadModule>): ThreadLoader {
+  let pending: Promise<ThreadModule> | null = null;
+  const load = (): Promise<ThreadModule> => {
+    pending ??= importThread().catch((error: unknown) => {
+      pending = null;
+      throw error;
+    });
+    return pending;
+  };
+  return {
+    load,
+    prefetchWhenIdle(timeoutMs = THREAD_PREFETCH_TIMEOUT_MS) {
+      const scope = globalThis as IdleScope;
+      if (typeof scope.requestIdleCallback !== "function") return () => undefined;
+      const handle = scope.requestIdleCallback(
+        () => {
+          // a refusal here is said by the first thread shown, in the flow's place
+          load().catch(() => undefined);
+        },
+        { timeout: timeoutMs },
+      );
+      return () => scope.cancelIdleCallback?.(handle);
+    },
+  };
+}
+
+/** The product's loader: the thread's one dynamic import. */
+const THREAD = threadLoader(() => import("./ThreadConversation"));
+
+/** Fetch the thread's chunk when the window is next idle (ChromeLayer's); answers the cancel. */
+export function prefetchThreadWhenIdle(timeoutMs?: number): () => void {
+  return THREAD.prefetchWhenIdle(timeoutMs);
+}
+
+/** A fresh lazy thread over `loader`: one per attempt, since a lazy component keeps its refusal for life. */
+function lazyThread(loader: ThreadLoader): LazyThread {
+  return lazy(async () => ({ default: (await loader.load()).ThreadConversation }));
+}
+
+/** Holds what failed (the chunk refused, or the thread as it drew) in the flow's place. */
+class ThreadBoundary extends Component<
+  { name: string; onRetry: () => void; children: ReactNode },
+  { reason: string | null }
+> {
+  override state: { reason: string | null } = { reason: null };
+  static getDerivedStateFromError(error: unknown): { reason: string } {
+    return { reason: error instanceof Error ? error.message : String(error) };
+  }
+  override componentDidCatch(error: unknown): void {
+    getRendererLogger()
+      .child({ component: "chat" })
+      .error("renderer.chat.thread_failed", "Chat's thread could not draw", error);
+  }
+  override componentDidUpdate(previous: { name: string }): void {
+    // another spark's thread is drawn anew
+    if (previous.name !== this.props.name && this.state.reason !== null) this.props.onRetry();
+  }
+  override render(): ReactNode {
+    if (this.state.reason === null) return this.props.children;
+    return (
+      <div className="vf-chat-flow" data-flow-state="unreadable">
+        <p className="vf-chat-flow-words" role="status">
+          {FLOW_WORDS.unreadable(this.props.name, this.state.reason)}
+        </p>
+      </div>
+    );
+  }
+}
+
+/** Chat's thread through its chunk: the reading line while it arrives, the thread once it is here, and what failed in
+ * the unreadable line's words if it cannot draw. `loader` is the product's unless a test hands its own. */
+export function ThreadConversationMount({
+  loader = THREAD,
+  ...thread
+}: ThreadConversationProps & { loader?: ThreadLoader }): ReactElement {
+  const [Thread, setThread] = useState<LazyThread>(() => lazyThread(loader));
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setThread(() => lazyThread(loader));
+    setAttempt((count) => count + 1);
+  }, [loader]);
+  const name = thread.entry.spark.name;
+  return (
+    <ThreadBoundary key={attempt} name={name} onRetry={retry}>
+      <Suspense
+        fallback={
+          <div className="vf-chat-flow" data-flow-state="reading">
+            <p className="vf-chat-flow-words" role="status">
+              {FLOW_WORDS.reading(name)}
+            </p>
+          </div>
+        }
+      >
+        <Thread {...thread} />
+      </Suspense>
+    </ThreadBoundary>
+  );
+}

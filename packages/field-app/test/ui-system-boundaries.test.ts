@@ -95,6 +95,12 @@ const contrastOver = (ink: string, ground: string): number => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
+/** HR-V5 (S19.3): what Chat's thread's one module may import of `@vibefield/rosetta-room`. */
+const THREAD_CHUNK_IMPORTS: ReadonlySet<string> = new Set([
+  "@vibefield/rosetta-room/conversation",
+  "@vibefield/rosetta-room/styles/conversation.css",
+]);
+
 describe("UI system ownership boundaries", () => {
   it("keeps the app and catalog stylesheets as manifests", () => {
     const appManifest = source("styles.css");
@@ -181,6 +187,9 @@ describe("UI system ownership boundaries", () => {
       "history/HistorySample.tsx",
       "history/history-sample.ts",
     ]);
+    // HR-V5 (S19.3, 2026-11-27): the second chunk set, Chat's thread. Its one module may import the shared
+    // conversation view's entry and its sheet, and nothing else of the package (its own test, below).
+    const threadChunk = new Set(["chat/ThreadConversation.tsx"]);
     const offenders: string[] = [];
     const walk = (relativeDir: string): void => {
       for (const entry of readdirSync(join(PACKAGE_ROOT, "src", relativeDir), {
@@ -198,10 +207,14 @@ describe("UI system ownership boundaries", () => {
           ) {
             offenders.push(`${relativePath}: imports the room's chunk statically`);
           }
-          if (
-            /^import\s+(?!type\s)[^;]*?from\s+"@vibefield\/rosetta-room(?:\/[^"]*)?"/m.test(text) ||
-            /^import\s+"@vibefield\/rosetta-room/m.test(text)
-          ) {
+          const reached = [
+            ...text.matchAll(
+              /^import\s+(?!type\s)[^;]*?from\s+"(@vibefield\/rosetta-room(?:\/[^"]*)?)"/gm,
+            ),
+            ...text.matchAll(/^import\s+"(@vibefield\/rosetta-room[^"]*)"/gm),
+          ].map((found) => found[1]);
+          const allowed = threadChunk.has(relativePath) ? THREAD_CHUNK_IMPORTS : new Set<string>();
+          if (reached.some((specifier) => specifier === undefined || !allowed.has(specifier))) {
             offenders.push(`${relativePath}: imports @vibefield/rosetta-room's code or sheet`);
           }
         }
@@ -224,6 +237,38 @@ describe("UI system ownership boundaries", () => {
     expect(source("history/history-sample.ts")).toContain(
       'from "@vibefield/rosetta-room/fixtures"',
     );
+  });
+
+  it("keeps Chat's thread behind its chunk's one dynamic import — the shared view's entry and sheet, and nothing else of the package (HR-V5, S19.3)", () => {
+    // The thread's chunk (`chat/thread-chunk.tsx`) reaches `ThreadConversation` by ONE dynamic import; that module is
+    // the product's only importer of `@vibefield/rosetta-room/conversation` and its sheet. A static import of it
+    // anywhere pulls the view onto the window's first load; `import type` is erased and costs nothing.
+    const offenders: string[] = [];
+    const walk = (relativeDir: string): void => {
+      for (const entry of readdirSync(join(PACKAGE_ROOT, "src", relativeDir), {
+        withFileTypes: true,
+      })) {
+        const relativePath = relativeDir === "" ? entry.name : `${relativeDir}/${entry.name}`;
+        if (entry.isDirectory()) {
+          if (relativePath !== "design-system") walk(relativePath);
+        } else if (/\.tsx?$/.test(entry.name) && relativePath !== "chat/ThreadConversation.tsx") {
+          if (
+            /^(?:import|export)\s+(?!type\s)[^;]*?from\s+"[^"]*\/ThreadConversation"/m.test(
+              source(relativePath),
+            )
+          ) {
+            offenders.push(`${relativePath}: reaches Chat's thread statically`);
+          }
+        }
+      }
+    };
+    walk("");
+    expect(offenders).toEqual([]);
+    const thread = source("chat/ThreadConversation.tsx");
+    expect(thread).toContain('from "@vibefield/rosetta-room/conversation";');
+    expect(thread).toContain('import "@vibefield/rosetta-room/styles/conversation.css";');
+    expect(source("chat/thread-chunk.tsx")).toContain('import("./ThreadConversation")');
+    expect(source("field/ChromeLayer.tsx")).toContain("prefetchThreadWhenIdle()");
   });
 
   it("does not let catalog CSS own production component selectors", () => {
@@ -1784,6 +1829,10 @@ describe("UI system ownership boundaries", () => {
       "chat/ThreadItemsView.tsx",
       // TH-1 — the thread's flow
       "chat/ThreadFlowView.tsx",
+      // HR-V5 — the thread in the shared view, and what VibeField draws in its places
+      "chat/ThreadConversation.tsx",
+      "chat/thread-slots.tsx",
+      "chat/thread-chunk.tsx",
       // CP-3 — the needs-you card
       "chat/NeedsCardView.tsx",
       // track ES — the night, and the one starter it shares with the hello
@@ -1851,6 +1900,9 @@ describe("UI system ownership boundaries", () => {
       "chat/chat-empty.css",
       "chat/chat-starter.css",
       "chat/thread-flow.css",
+      // HR-V5: the thread in the shared view, its slots' state and the view's tokens
+      "chat/thread-slots.css",
+      "chat/thread-conversation.css",
       "chat/chat-composer.css",
       "chat/new-spark-sheet.css",
       "chat/needs-card.css",

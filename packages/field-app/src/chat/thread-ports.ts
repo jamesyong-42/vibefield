@@ -1,4 +1,6 @@
 import type { AssetRef } from "@vibefield/rosetta-protocol";
+import type { AssetSource } from "@vibefield/rosetta-room";
+import type { ConversationSessionPort } from "@vibefield/rosetta-room/conversation";
 import {
   type AssetMediaDoor,
   assetSourceOver,
@@ -31,6 +33,13 @@ export interface ThreadPorts {
   readonly sessionPort: HistorySessionPort;
   readonly assets: HistoryAssetSource;
   dispose(): void;
+}
+
+/** What the thread's view reads through: a session port and an asset source (a catalog's or a test's fixture, or the
+ * window's own ports). */
+export interface ThreadPortsLike {
+  readonly sessionPort: ConversationSessionPort;
+  readonly assets: AssetSource;
 }
 
 /** A video's address on History's service's own origin, from whichever of the thread's leases is open: every grant

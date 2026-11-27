@@ -23,6 +23,7 @@ import { useFirstJob } from "../chat/first-job";
 import { NewSparkSheet } from "../chat/NewSparkSheet";
 import { newSparkPortOver } from "../chat/new-spark";
 import { sparksPortOver, startSparksFeed } from "../chat/sparks-feed";
+import { prefetchThreadWhenIdle } from "../chat/thread-chunk";
 import { transcriptDoorOver } from "../chat/transcript-port";
 import type { DocManager, DocManagerState } from "../doc-manager";
 import type { LineActs } from "../frame/Composer";
@@ -196,6 +197,8 @@ export function ChromeLayer({
   // never on its path — so the first ⌘3 finds it here. Code only: the room
   // still mounts on History's first open.
   useEffect(() => prefetchHistoryRoomWhenIdle(), []);
+  // HR-V5 — Chat's thread is its own chunk too (`chat/thread-chunk.tsx`), fetched at the same idle moment
+  useEffect(() => prefetchThreadWhenIdle(), []);
 
   /** Settings, on the page asked for — the Me menu's Settings… and ⌘, open
    * General; its name row and its Link… open Account (UA-D19); the limit

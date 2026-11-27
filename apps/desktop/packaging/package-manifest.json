@@ -8,10 +8,10 @@
       "files": {
         "dist/renderer.js": {
           "count": 1,
-          "bytes": [3721]
+          "bytes": [3633]
         }
       },
-      "bytes": 3721,
+      "bytes": 3633,
       "installedBytes": 4096
     },
     "examples/plugins/desk-clock": {
@@ -45,7 +45,7 @@
       "files": {
         "dist/main/index.cjs": {
           "count": 1,
-          "bytes": [3654333]
+          "bytes": [3745924]
         },
         "dist/main/sound-worker.cjs": {
           "count": 1,
@@ -53,11 +53,11 @@
         },
         "dist/preload/index.cjs": {
           "count": 1,
-          "bytes": [1181636]
+          "bytes": [1238016]
         },
         "dist/preload/vitals.cjs": {
           "count": 1,
-          "bytes": [55402]
+          "bytes": [56454]
         },
         "dist/renderer/assets/AgentsWizardPane-[hash].css": {
           "count": 1,
@@ -74,6 +74,22 @@
         "dist/renderer/assets/Caveat-600-[hash].ttf": {
           "count": 1,
           "bytes": [251816]
+        },
+        "dist/renderer/assets/Compaction-[hash].css": {
+          "count": 1,
+          "bytes": [5164]
+        },
+        "dist/renderer/assets/Compaction-[hash].js": {
+          "count": 1,
+          "bytes": [66424]
+        },
+        "dist/renderer/assets/ConversationGallery-[hash].css": {
+          "count": 1,
+          "bytes": [49590]
+        },
+        "dist/renderer/assets/ConversationGallery-[hash].js": {
+          "count": 1,
+          "bytes": [512]
         },
         "dist/renderer/assets/CopyButton-[hash].js": {
           "count": 1,
@@ -97,11 +113,11 @@
         },
         "dist/renderer/assets/HistoryRoomView-[hash].css": {
           "count": 1,
-          "bytes": [200595]
+          "bytes": [192820]
         },
         "dist/renderer/assets/HistoryRoomView-[hash].js": {
           "count": 1,
-          "bytes": [807490]
+          "bytes": [618080]
         },
         "dist/renderer/assets/HistoryWizardPane-[hash].js": {
           "count": 1,
@@ -121,15 +137,51 @@
         },
         "dist/renderer/assets/SettingsPanel-[hash].css": {
           "count": 1,
-          "bytes": [4361]
+          "bytes": [6214]
         },
         "dist/renderer/assets/SettingsPanel-[hash].js": {
           "count": 1,
-          "bytes": [346409]
+          "bytes": [362262]
+        },
+        "dist/renderer/assets/SparkFace-[hash].css": {
+          "count": 1,
+          "bytes": [1831]
+        },
+        "dist/renderer/assets/SparkFace-[hash].js": {
+          "count": 1,
+          "bytes": [9369]
+        },
+        "dist/renderer/assets/ThreadConversation-[hash].css": {
+          "count": 1,
+          "bytes": [11023]
+        },
+        "dist/renderer/assets/ThreadConversation-[hash].js": {
+          "count": 1,
+          "bytes": [56206]
+        },
+        "dist/renderer/assets/ThreadFlowView-[hash].css": {
+          "count": 1,
+          "bytes": [9745]
+        },
+        "dist/renderer/assets/ThreadFlowView-[hash].js": {
+          "count": 1,
+          "bytes": [33955]
         },
         "dist/renderer/assets/agents-words-[hash].js": {
           "count": 1,
           "bytes": [712]
+        },
+        "dist/renderer/assets/attachment-file-source-[hash].js": {
+          "count": 1,
+          "bytes": [64193]
+        },
+        "dist/renderer/assets/attachment-gallery-[hash].css": {
+          "count": 1,
+          "bytes": [2812]
+        },
+        "dist/renderer/assets/attachment-gallery-[hash].js": {
+          "count": 1,
+          "bytes": [80735]
         },
         "dist/renderer/assets/base64-[hash].js": {
           "count": 1,
@@ -165,7 +217,7 @@
         },
         "dist/renderer/assets/desk-[hash].js": {
           "count": 2,
-          "bytes": [7403, 111]
+          "bytes": [7576, 111]
         },
         "dist/renderer/assets/desk-bytes-[hash].js": {
           "count": 1,
@@ -245,11 +297,11 @@
         },
         "dist/renderer/assets/history-room-view-[hash].js": {
           "count": 1,
-          "bytes": [103035]
+          "bytes": [111197]
         },
         "dist/renderer/assets/history-words-[hash].js": {
           "count": 1,
-          "bytes": [1004]
+          "bytes": [1665]
         },
         "dist/renderer/assets/jsx-runtime-[hash].js": {
           "count": 1,
@@ -285,11 +337,11 @@
         },
         "dist/renderer/assets/main-[hash].css": {
           "count": 1,
-          "bytes": [238419]
+          "bytes": [241018]
         },
         "dist/renderer/assets/main-[hash].js": {
           "count": 1,
-          "bytes": [62781]
+          "bytes": [63302]
         },
         "dist/renderer/assets/mark-white-[hash].webp": {
           "count": 1,
@@ -309,7 +361,7 @@
         },
         "dist/renderer/assets/pool-[hash].js": {
           "count": 1,
-          "bytes": [476970]
+          "bytes": [478776]
         },
         "dist/renderer/assets/preload-helper-[hash].js": {
           "count": 1,
@@ -321,11 +373,11 @@
         },
         "dist/renderer/assets/primitives-[hash].css": {
           "count": 1,
-          "bytes": [8829]
+          "bytes": [9288]
         },
         "dist/renderer/assets/primitives-[hash].js": {
           "count": 1,
-          "bytes": [4753]
+          "bytes": [5133]
         },
         "dist/renderer/assets/profiles-words-[hash].js": {
           "count": 1,
@@ -341,7 +393,7 @@
         },
         "dist/renderer/assets/registries-[hash].js": {
           "count": 1,
-          "bytes": [69790]
+          "bytes": [69957]
         },
         "dist/renderer/assets/renderer-[hash].css": {
           "count": 1,
@@ -393,7 +445,7 @@
         },
         "dist/renderer/assets/singleton-vibefield-plugin-sdk-behavior.js": {
           "count": 1,
-          "bytes": [587]
+          "bytes": [793]
         },
         "dist/renderer/assets/singleton-vibefield-plugin-sdk-canvas.js": {
           "count": 1,
@@ -401,7 +453,7 @@
         },
         "dist/renderer/assets/singleton-vibefield-plugin-sdk-desk.js": {
           "count": 1,
-          "bytes": [6849]
+          "bytes": [6931]
         },
         "dist/renderer/assets/singleton-vibefield-plugin-sdk-ui-dom.js": {
           "count": 1,
@@ -429,7 +481,7 @@
         },
         "dist/renderer/assets/src-[hash].js": {
           "count": 2,
-          "bytes": [312071, 1530]
+          "bytes": [331375, 1530]
         },
         "dist/renderer/assets/star-spark-[hash].js": {
           "count": 1,
@@ -461,7 +513,7 @@
         },
         "dist/renderer/assets/update-flow-[hash].js": {
           "count": 1,
-          "bytes": [505876]
+          "bytes": [523559]
         },
         "dist/renderer/assets/use-account-[hash].js": {
           "count": 1,
@@ -473,7 +525,7 @@
         },
         "dist/renderer/assets/use-history-census-[hash].js": {
           "count": 1,
-          "bytes": [5525]
+          "bytes": [5644]
         },
         "dist/renderer/assets/use-profile-sign-in-[hash].js": {
           "count": 1,
@@ -489,7 +541,7 @@
         },
         "dist/renderer/assets/vitals-[hash].css": {
           "count": 1,
-          "bytes": [23923]
+          "bytes": [24159]
         },
         "dist/renderer/assets/vitals-[hash].js": {
           "count": 1,
@@ -505,15 +557,15 @@
         },
         "dist/renderer/assets/worker-[hash].js": {
           "count": 1,
-          "bytes": [380598]
+          "bytes": [398391]
         },
         "dist/renderer/assets/workspace-[hash].css": {
           "count": 1,
-          "bytes": [231185]
+          "bytes": [224499]
         },
         "dist/renderer/assets/workspace-[hash].js": {
           "count": 1,
-          "bytes": [1288871]
+          "bytes": [1317125]
         },
         "dist/renderer/index.html": {
           "count": 1,
@@ -521,35 +573,35 @@
         },
         "dist/renderer/vitals.html": {
           "count": 1,
-          "bytes": [2640]
+          "bytes": [2798]
         },
         "dist/testing/smoke.cjs": {
           "count": 1,
-          "bytes": [3495462],
+          "bytes": [3560376],
           "neverShip": ["testing-tree", "smoke-or-spike-entry"]
         }
       },
-      "bytes": 31278783,
-      "installedBytes": 31588352
+      "bytes": 31796877,
+      "installedBytes": 32124928
     },
     "packages/fieldd": {
       "name": "@vibefield/fieldd",
       "files": {
         "dist/agent-forwarder.cjs": {
           "count": 1,
-          "bytes": [4106]
+          "bytes": [6392]
         },
         "dist/agent-shim.cjs": {
           "count": 1,
-          "bytes": [892035]
+          "bytes": [893083]
         },
         "dist/bin.cjs": {
           "count": 1,
-          "bytes": [10116931]
+          "bytes": [10521890]
         },
         "dist/files-host.cjs": {
           "count": 1,
-          "bytes": [1666647]
+          "bytes": [1724425]
         },
         "dist/flows-host.cjs": {
           "count": 1,
@@ -565,26 +617,26 @@
         },
         "dist/service-harness.mjs": {
           "count": 1,
-          "bytes": [1354408]
+          "bytes": [1412185]
         },
         "dist/transcript-host.cjs": {
           "count": 1,
-          "bytes": [1243588]
+          "bytes": [1294472]
         }
       },
-      "bytes": 28053152,
-      "installedBytes": 28069888
+      "bytes": 28627884,
+      "installedBytes": 28651520
     },
     "plugins/browser-pane": {
       "name": "@vibefield/plugin-browser-pane",
       "files": {
         "dist/renderer.js": {
           "count": 1,
-          "bytes": [238743]
+          "bytes": [400572]
         }
       },
-      "bytes": 238743,
-      "installedBytes": 241664
+      "bytes": 400572,
+      "installedBytes": 401408
     },
     "plugins/comment-pad": {
       "name": "@vibefield/plugin-comment-pad",
@@ -602,16 +654,16 @@
       "files": {
         "dist/renderer.js": {
           "count": 1,
-          "bytes": [1582323]
+          "bytes": [1736484]
         }
       },
-      "bytes": 1582323,
-      "installedBytes": 1585152
+      "bytes": 1736484,
+      "installedBytes": 1736704
     }
   },
   "totals": {
-    "files": 148,
-    "bytes": 61262167,
-    "installedBytes": 61599744
+    "files": 161,
+    "bytes": 62670895,
+    "installedBytes": 63029248
   }
 }

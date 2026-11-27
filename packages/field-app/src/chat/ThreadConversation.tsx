@@ -1,0 +1,325 @@
+import type { SparkStatus } from "@vibefield/design-kit/spark-face";
+import type { TurnOutcome, TurnRun } from "@vibefield/rosetta-protocol";
+import {
+  type ConversationLatest,
+  type ConversationPrompt,
+  type ConversationSessionPort,
+  type ConversationTurnFacts,
+  type ConversationUnavailable,
+  ConversationView,
+  type ConversationViewProps,
+} from "@vibefield/rosetta-room/conversation";
+import "@vibefield/rosetta-room/styles/conversation.css";
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { CrewCard } from "./crew-card";
+import type { SparkEntry } from "./spark-status";
+import { ownPromptOf, saysOf, type ThreadFact, threadItemsOf } from "./thread-facts";
+import { ThreadBook, type ThreadHostItem, threadTopOf } from "./thread-host";
+import type { Starter } from "./thread-items";
+import {
+  ThreadAct,
+  ThreadCatchingUp,
+  ThreadFailed,
+  ThreadLead,
+  ThreadNotAvailable,
+  ThreadRunLead,
+  ThreadThinking,
+  ThreadTop,
+  ThreadWords,
+  ThreadYou,
+} from "./thread-slots";
+import { lineTime, type ThreadSpine } from "./thread-spine";
+import {
+  dateWords,
+  dayWords,
+  FLOW_WORDS,
+  THREAD_VIEW_WORDS,
+  THREAD_WORDS,
+  threadOutcomeWords,
+  threadRequestWords,
+  threadRowWords,
+  usedToolsWords,
+} from "./thread-words";
+import type { TranscriptReading } from "./transcript-port";
+import "./thread-conversation.css";
+
+// CHAT'S THREAD, DRAWN BY THE SHARED VIEW (HR-V5, 2026-11-27; S10, S19.3, S20; DESIGN.md §8 "Chat's thread"). The ONE
+// module of the product that imports the shared conversation view and its sheet; it is reached by the one dynamic
+// import of `thread-chunk.tsx` (chunk `ThreadConversation`), never statically. The view reads the spark's conversation
+// from History's service through the thread's own ports (`thread-ports.ts`), over the chain the record's spine names
+// (`thread-spine.ts`), and draws every prompt, reply and stretch of tools. VibeField draws in its places what no agent's
+// file holds (`thread-slots.tsx`): your bubble's chips and receipt on a prompt Chat sent (S20.1, judged over the
+// prompts the view has drawn), a say still queued, a wake, an answer, a notify and a crew's start with its card, the
+// record's failed line after a turn History's service says nothing of (S20.2), the lines at the thread's top, the
+// hello, Thinking…, Catching up… and Not available. A link in a reply is inert (EL7).
+
+export interface ThreadConversationProps {
+  /** the thread's own ports: a session port over History's lease, and the asset source over it (S19.1, S19.2) */
+  readonly sessionPort: ConversationSessionPort;
+  readonly assets: ConversationViewProps["assets"];
+  readonly entry: SparkEntry;
+  /** the spark's record, read (`ready`) */
+  readonly reading: TranscriptReading;
+  readonly spine: ThreadSpine;
+  readonly facts: readonly ThreadFact[];
+  /** the window's clock, for the day lines */
+  readonly now: number;
+  readonly locale?: string | undefined;
+  readonly face: { readonly seed: number; readonly status: SparkStatus };
+  readonly starters?: readonly Starter[] | undefined;
+  readonly startersHeld?: boolean | undefined;
+  readonly sending?: boolean | undefined;
+  readonly onStarter?: ((words: string) => void) | undefined;
+  readonly onEarlier?: (() => void) | undefined;
+  /** the spark's own run works: Thinking… stands at the foot */
+  readonly working: boolean;
+  readonly crews?: ReadonlyMap<string, CrewCard> | undefined;
+  readonly onCrewRow?: ((runtimeRunId: string) => void) | undefined;
+  readonly onOpenGodview?: (() => void) | undefined;
+  readonly onPauseAll?: ((card: CrewCard) => void) | undefined;
+  readonly onStopAll?: ((card: CrewCard) => void) | undefined;
+  readonly revealing?: ReadonlySet<string> | undefined;
+}
+
+export function ThreadConversation(props: ThreadConversationProps): ReactElement {
+  // Try again reads the conversation again: a fresh view, its leases opened anew
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  return <ThreadConversationOnce key={attempt} {...props} onRetry={retry} />;
+}
+
+function ThreadConversationOnce({
+  sessionPort,
+  assets,
+  entry,
+  reading,
+  spine,
+  facts,
+  now,
+  locale,
+  face,
+  starters,
+  startersHeld,
+  sending,
+  onStarter,
+  onEarlier,
+  working,
+  crews,
+  onCrewRow,
+  onOpenGodview,
+  onPauseAll,
+  onStopAll,
+  revealing,
+  onRetry,
+}: ThreadConversationProps & { readonly onRetry: () => void }): ReactElement {
+  const name = entry.spark.name;
+  // the prompts and turns the view has drawn (S20.1, S20.2): a note that teaches the book something draws again
+  const book = useRef(new ThreadBook());
+  const learned = useRef(false);
+  const [version, setVersion] = useState(0);
+  useLayoutEffect(() => {
+    if (!learned.current) return;
+    learned.current = false;
+    setVersion((count) => count + 1);
+  });
+  const [latest, setLatest] = useState<ConversationLatest | null>(null);
+
+  const says = useMemo(() => saysOf(facts), [facts]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
+  const matched = useMemo(
+    () => ownPromptOf(book.current.promptsIn(spine.chain), says),
+    [says, spine.chain, version],
+  );
+  const items = useMemo<readonly ThreadHostItem[]>(
+    () => [
+      ...threadTopOf({ entry, reading, spine, facts, latest, starters, locale }),
+      ...threadItemsOf(facts, matched),
+    ],
+    [entry, reading, spine, facts, latest, starters, locale, matched],
+  );
+
+  const renderPrompt = useCallback(
+    (prompt: ConversationPrompt, drawn: ReactNode): ReactNode => {
+      if (book.current.notePrompt(prompt)) learned.current = true;
+      const say = matched.get(`t:${prompt.sessionId}:${prompt.turnKey}`);
+      // a prompt Chat did not send, words typed into the terminal, is the view's own bubble
+      if (say === undefined) return drawn;
+      return <ThreadYou text={prompt.text} chips={say.chips} receipt={say.receipt} />;
+    },
+    [matched],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
+  const renderAfterTurn = useCallback(
+    (turn: ConversationTurnFacts): ReactNode => {
+      if (book.current.noteTurn(turn)) learned.current = true;
+      const failed = book.current.failedAfter(turn, facts);
+      return failed.length === 0 ? null : (
+        <>
+          {failed.map((fact) => (
+            <ThreadFailed key={fact.key} words={fact.words} />
+          ))}
+        </>
+      );
+    },
+    [facts, version],
+  );
+  const renderItem = useCallback(
+    (item: ThreadHostItem, place: { lead: boolean }): ReactNode => {
+      switch (item.kind) {
+        case "top":
+          return (
+            <ThreadTop
+              item={item}
+              face={face}
+              onEarlier={onEarlier}
+              onStarter={onStarter}
+              sending={sending}
+              startersHeld={startersHeld}
+            />
+          );
+        case "say":
+          return <ThreadYou text={item.text} chips={item.chips} receipt={item.receipt} />;
+        case "act":
+          return (
+            <ThreadAct
+              item={item}
+              lead={place.lead}
+              face={face}
+              card={item.crew === null ? undefined : crews?.get(item.crew)}
+              onCrewRow={onCrewRow}
+              onOpenGodview={onOpenGodview}
+              onPauseAll={onPauseAll}
+              onStopAll={onStopAll}
+              revealing={revealing}
+            />
+          );
+      }
+    },
+    [
+      face,
+      onEarlier,
+      onStarter,
+      sending,
+      startersHeld,
+      crews,
+      onCrewRow,
+      onOpenGodview,
+      onPauseAll,
+      onStopAll,
+      revealing,
+    ],
+  );
+  // a conversation's opening line between two conversations, and at the top once the earlier ones are open; two
+  // sessions of one conversation stand with no line between them
+  const many =
+    new Set(spine.chain.map((session) => spine.conversationOf.get(session)?.index)).size > 1;
+  const renderBoundary = useCallback(
+    ({ before, after }: { before: string | null; after: string }): ReactNode => {
+      const opens = spine.conversationOf.get(after);
+      const was = before === null ? undefined : spine.conversationOf.get(before);
+      if (opens === undefined || (was === undefined ? !many : was.index === opens.index))
+        return <></>;
+      return (
+        <div className="vf-chat-day" data-row="conversation">
+          {FLOW_WORDS.conversation(dateWords(lineTime(opens.startedAt), locale))}
+        </div>
+      );
+    },
+    [spine, many, locale],
+  );
+  const runWords = useCallback((run: TurnRun) => usedToolsWords(run), []);
+  const runLead = useCallback(() => <ThreadRunLead />, []);
+  const outcomeWords = useCallback(
+    (outcome: TurnOutcome) => threadOutcomeWords(outcome, name),
+    [name],
+  );
+  const dayOf = useCallback((at: number) => dayWords(at, now, locale), [now, locale]);
+  const unavailable = useCallback(
+    (reason: ConversationUnavailable): ReactNode =>
+      reason.kind === "refused" ? (
+        <ThreadWords>{FLOW_WORDS.unreadable(name, reason.message)}</ThreadWords>
+      ) : (
+        <ThreadNotAvailable name={name} onRetry={onRetry} />
+      ),
+    [name, onRetry],
+  );
+  // Thinking… leads with the face unless the newest turn already ended on the spark's own row
+  const tail = useMemo(
+    () =>
+      working
+        ? (newest: ConversationLatest | null) => (
+            <ThreadThinking lead={newest === null || newest.replies === 0} face={face} />
+          )
+        : undefined,
+    [working, face],
+  );
+  const agentLead = useMemo(() => <ThreadLead face={face} />, [face]);
+
+  // no session of the spark is held yet (a new spark, a run History holds nothing of): there is nothing to read from
+  // History's service, and the view never leaves its first read over an empty chain, so the thread draws its own items
+  // in the flow's column, by their time, the face leading once per run of the spark's rows
+  if (spine.chain.length === 0) {
+    const placed = [...items].sort((a, b) => a.at - b.at);
+    let side: string = "none";
+    return (
+      <div className="vf-chat-flow" data-flow-state="ready">
+        <div className="vf-chat-flow-col">
+          {placed.map((item) => {
+            const lead = item.side === "agent" && side !== "agent";
+            side = item.side;
+            return (
+              <div key={item.key} data-conv-row="item" data-key={`i:${item.key}`}>
+                {renderItem(item, { lead })}
+              </div>
+            );
+          })}
+          {working ? (
+            <div data-conv-row="tail" data-key="tail">
+              <ThreadThinking lead={side !== "agent"} face={face} />
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="vf-chat-flow vf-chat-conv" data-flow-state="ready">
+      <ConversationView<ThreadHostItem>
+        sessionPort={sessionPort}
+        assets={assets}
+        chain={spine.chain}
+        items={items}
+        renderItem={renderItem}
+        renderPrompt={renderPrompt}
+        renderAfterTurn={renderAfterTurn}
+        renderBoundary={renderBoundary}
+        agentLead={agentLead}
+        runWords={runWords}
+        runLead={runLead}
+        runRowWords={threadRowWords}
+        requestWords={threadRequestWords}
+        outcomeWords={outcomeWords}
+        compactionWords={THREAD_WORDS.compaction(name)}
+        dayWords={dayOf}
+        words={THREAD_VIEW_WORDS}
+        links="inert"
+        {...(tail === undefined ? {} : { tail })}
+        empty={<></>}
+        reading={<ThreadWords>{FLOW_WORDS.reading(name)}</ThreadWords>}
+        catchingUp={<ThreadCatchingUp />}
+        unavailable={unavailable}
+        onLatest={setLatest}
+        label={`${name}'s conversation`}
+      />
+    </div>
+  );
+}

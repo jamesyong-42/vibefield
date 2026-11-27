@@ -64,6 +64,22 @@ const HISTORY_SHEET = /\.ah-frame\b[^{}]*\{/;
 // keeps). It finds the panel's code; a sheet its modules import moves with them.
 const SETTINGS_CHUNK = "SettingsPanel";
 const SETTINGS_CODE = /Settings history limit reached/;
+// Chat's thread (HR-V5, S19.3, 2026-11-27): the shared conversation view is its OWN
+// lazy chunk, named for the module the product imports it through, and carries its
+// sheet with it. The view's scroller's class finds its code; its root's rules its
+// sheet. History's markers are never in it.
+const THREAD_CHUNK = "ThreadConversation";
+const THREAD_CODE = /tr-conv__scroll/;
+const THREAD_SHEET = /\.tr-conv\b[^{}]*\{/;
+// The room's gallery (HR-Q10, S19.3 as amended 2026-11-28): a press on a picture opens it, by
+// the view's own dynamic import, from History's room and from Chat's thread alike. Its module
+// imports the room's whole sheet, so the chunk Vite gives it carries History's SHEET marker.
+// That one chunk is admitted while it stays lazy (never initial, never imported statically by
+// an initial chunk or the thread's), carries none of History's code, and its sheet stays under
+// GALLERY_SHEET_MAX raw. The admission goes when a rosetta release gives the gallery a sheet
+// of its own (the EL8 to it drops these lines).
+const GALLERY_CHUNK = "ConversationGallery";
+const GALLERY_SHEET_MAX = 53_248;
 for (const name of readdirSync(assetsDir)) {
   const path = join(assetsDir, name);
   if (!statSync(path).isFile()) continue;
@@ -78,6 +94,10 @@ for (const name of readdirSync(assetsDir)) {
     : HISTORY_CODE.test(text);
   if (history) markers.push("history-room");
   if (SETTINGS_CODE.test(text)) markers.push("settings-panel");
+  const thread = name.endsWith(".css")
+    ? THREAD_SHEET.test(buf.toString("utf8"))
+    : THREAD_CODE.test(text);
+  if (thread) markers.push("chat-thread");
   chunks.set(name, {
     raw: buf.length,
     gzip: gzipSync(buf).length,
@@ -184,11 +204,52 @@ if (args.includes("--assert")) {
   // dynamic import only: a static import of it from any chunk would load it
   // with that chunk.
   const isHistory = (name) => name.startsWith(`${HISTORY_CHUNK}-`);
+  const isGallery = (name) => name.startsWith(`${GALLERY_CHUNK}-`);
+  const isThreadChunk = (name) => name.startsWith(`${THREAD_CHUNK}-`);
+  // the gallery's admission (S19.3 as amended 2026-11-28): its sheet alone, lazy, under its cap
+  const galleryAdmitted = (name, c) => {
+    if (!name.endsWith(".css")) {
+      problems.push(
+        `${name}: History's room code rides the gallery's chunk (its sheet alone is admitted)`,
+      );
+      return false;
+    }
+    let breached = false;
+    if (HISTORY_CODE.test(readFileSync(join(assetsDir, name), "utf8"))) {
+      problems.push(
+        `${name}: History's room code rides the gallery's sheet (its sheet alone is admitted)`,
+      );
+      breached = true;
+    }
+    if (c.raw > GALLERY_SHEET_MAX) {
+      problems.push(
+        `${name}: the gallery's sheet is ${kb(c.raw)} raw, over its ${kb(GALLERY_SHEET_MAX)} cap`,
+      );
+      breached = true;
+    }
+    return !breached;
+  };
+  const gallerySheets = [];
+  const galleryCarries = [...chunks].some(
+    ([name, c]) => isGallery(name) && c.markers.includes("history-room"),
+  );
   for (const [name, c] of chunks) {
     if (c.markers.includes("history-room")) {
       if (initial.has(name)) problems.push(`${name}: History's room in the initial graph`);
-      else if (!isHistory(name)) {
+      else if (isGallery(name)) {
+        if (galleryAdmitted(name, c)) gallerySheets.push([name, c]);
+      } else if (!isHistory(name)) {
         problems.push(`${name}: History's room rides another chunk (${HISTORY_CHUNK}'s alone)`);
+      }
+    }
+    // the gallery carries History's sheet only while nothing loads it with the first paint or the thread
+    if (galleryCarries && (initial.has(name) || isThreadChunk(name))) {
+      for (const dep of c.staticImports) {
+        if (isGallery(dep)) {
+          problems.push(
+            `${name}: imports ${dep} statically — the gallery (History's sheet) not lazy`,
+          );
+        }
       }
     }
     for (const dep of c.staticImports) {
@@ -242,6 +303,46 @@ if (args.includes("--assert")) {
   if (settingsCode === undefined) {
     problems.push(`no lazy ${SETTINGS_CHUNK} chunk carries the panel — the split did not happen`);
   }
+  // Chat's thread (HR-V5, S19.3): the shared view's code and its sheet in ONE lazy
+  // chunk named for its module, never in the initial graph, never riding another
+  // chunk, reached only by a dynamic import, and History's room never in it.
+  const isThread = (name) => name.startsWith(`${THREAD_CHUNK}-`);
+  for (const [name, c] of chunks) {
+    if (c.markers.includes("chat-thread")) {
+      if (initial.has(name)) problems.push(`${name}: Chat's thread in the initial graph`);
+      else if (!isThread(name)) {
+        problems.push(`${name}: Chat's thread rides another chunk (${THREAD_CHUNK}'s alone)`);
+      }
+    }
+    if (isThread(name) && c.markers.includes("history-room")) {
+      problems.push(`${name}: History's room rides Chat's thread`);
+    }
+    for (const dep of c.staticImports) {
+      if (isThread(dep)) problems.push(`${name}: imports ${dep} statically — the thread not lazy`);
+    }
+  }
+  const threadCode = [...chunks].find(
+    ([name, c]) =>
+      isThread(name) &&
+      !name.endsWith(".css") &&
+      !initial.has(name) &&
+      c.markers.includes("chat-thread"),
+  );
+  const threadSheet = [...chunks].find(
+    ([name, c]) =>
+      isThread(name) &&
+      name.endsWith(".css") &&
+      !initial.has(name) &&
+      c.markers.includes("chat-thread"),
+  );
+  if (threadCode === undefined) {
+    problems.push(`no lazy ${THREAD_CHUNK} chunk carries the thread — the split did not happen`);
+  }
+  if (threadSheet === undefined) {
+    problems.push(
+      `no lazy ${THREAD_CHUNK} sheet carries the view's rules — its sheet rides elsewhere`,
+    );
+  }
   for (const rel of [
     "main/index.cjs",
     "main/sound-worker.cjs",
@@ -279,8 +380,13 @@ if (args.includes("--assert")) {
   const [codeName, code] = historyCode;
   const [sheetName, sheet] = historySheet;
   const [settingsName, settings] = settingsCode;
+  const [threadName, threadChunk] = threadCode;
+  const gallery =
+    gallerySheets.length === 0
+      ? ""
+      : `, the gallery's sheet admitted (${gallerySheets.map(([name, c]) => `${name} ${kb(c.raw)} raw / ${kb(c.gzip)} gz`).join(", ")})`;
   console.log(
-    `\nbundle assert OK — initial ${kb(initRaw)} raw / ${kb(initGzip)} gz, world lazy, History lazy (${codeName} ${kb(code.raw)} raw / ${kb(code.gzip)} gz + ${sheetName} ${kb(sheet.raw)} raw / ${kb(sheet.gzip)} gz), Settings lazy (${settingsName} ${kb(settings.raw)} raw / ${kb(settings.gzip)} gz)`,
+    `\nbundle assert OK — initial ${kb(initRaw)} raw / ${kb(initGzip)} gz, world lazy, History lazy (${codeName} ${kb(code.raw)} raw / ${kb(code.gzip)} gz + ${sheetName} ${kb(sheet.raw)} raw / ${kb(sheet.gzip)} gz), Settings lazy (${settingsName} ${kb(settings.raw)} raw / ${kb(settings.gzip)} gz), Chat's thread lazy (${threadName} ${kb(threadChunk.raw)} raw / ${kb(threadChunk.gzip)} gz)${gallery}`,
   );
 }
 

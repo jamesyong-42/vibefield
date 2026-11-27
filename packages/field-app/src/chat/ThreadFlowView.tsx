@@ -281,7 +281,7 @@ export function ThreadFlowView({
 }
 
 /** Your words, their chips drawn as chips from the record's spans. */
-function bubbleOf(text: string, chips: readonly ComposeSayChip[]): ReactNode[] {
+export function bubbleOf(text: string, chips: readonly ComposeSayChip[]): ReactNode[] {
   const out: ReactNode[] = [];
   let at = 0;
   for (const chip of chips) {

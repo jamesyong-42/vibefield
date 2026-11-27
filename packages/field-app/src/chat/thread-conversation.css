@@ -1,0 +1,40 @@
+/* Chat's thread is the shared conversation view (HR-V5, 2026-11-27; S10.5; DESIGN.md §8 "Chat's thread", "The thread
+   view's tokens"): VibeField sets the view's own size tokens on the thread from DESIGN.md's table, and the view reads
+   its colours and fonts from the `--vf-*` names it already reads. No new `--vf-*` name. */
+
+.vf-chat-flow.vf-chat-conv {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  --tr-conv-column: 640px;
+  --tr-conv-gap: 14px;
+  --tr-conv-pad: 6px 28px 26px;
+  --tr-conv-text: 14px;
+  --tr-conv-quiet: 12.5px;
+  --tr-conv-bubble-max: 76%;
+  --tr-conv-bubble-pad: 9px 14px;
+  --tr-conv-bubble-radius: 18px;
+  --tr-conv-lead: 28px;
+  --tr-conv-lead-gap: 12px;
+  --tr-conv-media-max: 420px;
+  --tr-conv-media-radius: 16px;
+}
+
+/* the view's scroller scrolls with no bar, as the list's rows do */
+.vf-chat-conv .tr-conv__scroll {
+  scrollbar-width: none;
+}
+
+.vf-chat-conv .tr-conv__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* VibeField's day line on the view's day row: 11/500 in tertiary ink, padded 14 at its top */
+.vf-chat-conv .tr-conv__day {
+  padding: 14px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--vf-text-tertiary);
+}

@@ -1,0 +1,27 @@
+/* Chat's thread in the shared view: what VibeField draws in the view's places (HR-V5, 2026-11-27; DESIGN.md §8
+   "Chat's thread", "The thread's states"). Its rows wear `thread-flow.css`, the thread's drawing before the view;
+   this sheet holds only the state the view gave the thread. Tokens only. */
+
+/* Not available (HR-D5): centred in the flow, 13 regular in secondary ink over 12.5 regular in tertiary ink, then 10,
+   Try again */
+.vf-chat-unavailable {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.vf-chat-unavailable-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vf-text-secondary);
+}
+
+.vf-chat-unavailable-sub {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--vf-text-tertiary);
+}
