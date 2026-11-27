@@ -10,7 +10,10 @@
 > §8, after its land and its push (LANDED M570, the landing fill). Nothing else was read again, so a line
 > that a milestone after M431 made stale may stand. The rewrite before it: 2026-11-30, on `2c2362752b`, after M578:
 > track WO's lines alone (its block in §2, its lines in §5, §6, §7 and §9, its row in §8), made from WO's own ledger
-> entries. Before that: 2026-11-18, at main `bf205b7c7`, after M431: the
+> entries. Before that: 2026-11-27, for track HR (one road for agent history), on the lane that builds it, before its
+> land: §1's live program, §2's HR block, one dated line in HG's block, and §8's HR row. Nothing else was read again:
+> §1's heads and every other track's lines are the 2026-11-18 rewrite's, and the land fills HR's commits and the
+> ledger's numbers. The rewrite before it: 2026-11-18, at main `bf205b7c7`, after M431: the
 > heads, each track's Next and Owed cells that M341
 > to M431 made stale, EY's block (EY-0's own lines), §7's truffle, puppeteer and mille rows, upstream's state, and
 > the dated corrections they owed. It was made from the ledger's entries and a search by milestone, item number and
@@ -62,6 +65,7 @@
   tool plane, re-entered 10-28)**, **EY (the pages room: AGENT'S EYES' browser half, the tool plane's MT-3; EY-0
   landed 2026-11-18)**, **MK (the plugin market, ruled 11-11 and 11-12; landed on James's word but for MK-7: MK-1 in
   M303 on 11-14, the rest in M308 on 11-15, and its follow-ups in M309, M314, M315, M317, M323, M324 and M326)**,
+  **HR (one road for agent history, ruled 11-26; built on its lane with rosetta and puppeteer, landing as one)**,
   the release rails, the EL8 watch, the fixer, upstream.
   The first-beta blockers are §3 item 7. Everything valid but unscheduled is §4.
 
@@ -1335,6 +1339,66 @@ agent is using"
 - Owed: James's eye on the built room and on the hold (the opening, the handover, the mark at rest, by day and by
   night); the Electron witnesses (`smoke:godview`'s History rung, and the catalog walk for N1 and N2 with James's
   stills) and gate:landing, landing-only, on James's Mac mini at his unlock (j-table-next).
+- *Amended 2026-11-27 (track HR, the block below; HR-D8, HR-D9, HR-D15, HR-D25):* on HR's lane History has no consent
+  gate (the glass keys on "no session listed"), bringing in is one decision per agent, the import sign's panel brings
+  in with one pill, and Settings → History clears each kind on its own beside Clear all of History…. The lines above
+  stand for main until HR lands.
+
+**HR — one road for agent history** · the history-refactor session (lane `hr`, one fan-out over VibeField, rosetta
+and puppeteer) · law `thinking-history-refactor.md` and its seams (`draft/history-refactor/seams.md`), both filed under
+`draft/` at the land; DESIGN.md §8 (History's room, Settings → History, Settings → Sparks, Chat's thread, the phone's
+thread) and §9; DECISIONS HR
+- Ruled 11-26 (James, in the history-refactor session and on the page *One Road for History*): HR-D1…HR-D31, every
+  one at the lean but **HR-D28 (b)**, a turn's line stays a count ("Used 9 tools"); HR-Q1…HR-Q34 at the leans
+  (DECISIONS' HR row, with dated lines on AR-D7, AR-D17…D19, TH0-Q1 (reversed) and HG-D1, D3, D4, D6, W1). The law: all
+  transcript ingestion goes through rosetta; a session that ever ran in VibeField is always taken in; bringing in is
+  asked only for sessions from outside VibeField, once; a bulk is a set of folders with filters, each in its own
+  store and deletable alone; Chat's thread reads rosetta through a conversation view in rosetta's room package; the
+  phone moves with it.
+- Built on the lane, not on main (the land carries it as one, with the EL8s below; its commits and ledger entries
+  are the land's):
+  - **HR-V1, the marks record:** its contract, the runtime saying when a run holds a session, and fieldd's marks
+    store (a signed record of the sessions that ran here, a cleared one as a tomb). fieldd does not open the store
+    yet.
+  - **HR-V2, the sets:** the record in format 2 and rosetta's stores mirrored in the contracts; the sets' renderer and
+    validator; the clears' ports, as types; a turn's end read into fieldd's timeline rows; the scripted rosettad
+    speaking format 2. Not yet: fieldd publishing the sets into the record and reloading the daemon, the seeding of a
+    lost record, and the record's `session` lines (the spine's writer).
+  - **HR-V3, History without the gate:** the card stands while no session is listed, the offer row names every agent
+    waiting, the update row says once what History keeps, and the kit's tick.
+  - **HR-V4, the clears' faces:** Settings → History lists, measures and clears each kind, and the circle's panel
+    brings in with one pill; a profile's delete asks about its history; Settings → Sparks. The doors they call
+    (`index.bulks`, `index.bulks.clear`, `compose.sparks.history`, `compose.sparks.history.clear`) are in the
+    contracts and not yet served.
+  - **HR-V5, Chat's thread:** its spine, facts, words, port and asset source, its lazy chunk and slots, and the
+    switch: the thread reads the agent's conversation from History's service, never from the record. Until the
+    spine's writer lands, a spark's earlier conversation reads as not in History.
+  - **HR-V7, the phone:** the spine read from the record and the ticket, History's new words, a cleared bulk leaving
+    the phone's cache.
+  - **HR-V8, the paper:** DECISIONS' HR row; AGENT_PLANE.md's rosetta row; the umbrella, system and doors pages; this
+    block. DESIGN.md first for V3, V4, V5, V5b and V7.
+- Next, in order: fieldd's half (the sets published, the marks written, the `session` lines); the bulks' and the
+  sparks' clears and their doors; History's windows' rest and Chat's thread in the catalog (the catalog still mounts
+  `ThreadFlowView`, which the product no longer does, so `docs/UI_SYSTEM.md`'s rule is not met for that plate until
+  then), pictures and video in the thread, the living mark beside "Catching up…"; **HR-V5b** (a reply as it
+  arrives: fieldd's previews down the record's stream, the thread's tail, the phone's frame); the phone's thread from
+  History and the Swift fold's retirement (HR-V7's rest), DESIGN.md's last sweep; the proofs; the paper on the whole line (`docs/UI_SYSTEM.md`'s
+  plates, `docs/desk-gates.md` rows 23, 32 and 36, this block again); rosetta 0.1.12 and puppeteer 0.4.16 released
+  and their EL8s (the rosetta-room `conversation` entry is not in 0.1.11, so field-app builds only overlaid until
+  then); the land. Then **HR-V6**: the record shrinks to VibeField's own facts and the Mac's fold retires, once the
+  phone's new build is the one in use.
+- Next after the land: **the ceiling** (ruled 11-26 at the lean: land with it). A list of the record holds at most
+  100,000 session ids; past an agent's 100,000 sessions that ran here, or 100,000 cleared, History takes in nothing
+  new for any agent and applies no bring-in, clear or profile change. At 100 new sessions a day one agent reaches it
+  in under three years; at 1,000 a day, in about three months. A clear that would cross it is refused before it
+  removes anything. The follow-ups: tombs narrowed to the roots that can hold them, and a ran-here list with no
+  ceiling (the record's structure changes on both sides).
+- Owed: the sidebar's "New" tag, drawn on the design page and not built (Q33); if the record of what History keeps
+  is lost, an agent brought in is offered again (seeding restores no decision, a landing finding); `smoke:godview`'s
+  Chat step reads a reply under `.vf-chat-flow`, which the switch no longer draws (read, not run); at the land, the
+  design doc and its seams filed under `draft/`, so the `S<n>` citations in comments resolve.
+- Crosses HG and History (AR-8) (the room and its gate), IM (the import's sign), AO (its Setup pane), IOS-12 (the
+  phone's Chat) and CO (Chat): each builds on HR's model from its land.
 
 **IS — VibeField's insides are never a person's to read (items 280, 281 and 282)** · ow-design (lane `lanes/i280`) ·
 law DESIGN.md §9 "VibeField's insides are never a person's to read" (item 280), the page *Insides on Screen*
@@ -2503,6 +2567,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | EL8 — pins | ACTIVE (watch) | DECISIONS TB; the manifests | ghosttea 0.16.0 (published 2026-11-18) LANDED 11-19 as M434, TL-4b (item 529) next on it; then puppeteer 0.4.3 and the release after it (the plan's tier), rosetta's next release (#42, #58), truffle 0.7.29 and ICE 0.18.0, each when it is published; none is published at this read but ghosttea's. · Swift rejoin |
 | AR — agent runtime | PARKED; AR-3…AR-5b, AR-7, AR-7j, AR-S1…S4e2, AR-S5 landed | `thinking-ar-agent-plane.md`, `thinking-ar-data-topology.md`, `thinking-ar7-typed-agents.md`, `thinking-ar-agents-settings.md` | AR-6 on AR6-D; AR-7j LANDED (M128 `45c3680a3`) |
 | MV — monitor views | PARKED; landed 10-08 | `draft/monitor-view-sdk/design-mv.md`; DESIGN.md §8 | puppeteer 0.3.0 pinned 10-28 (`1469639a6`); item 39 and the tuck wait on a later release; QL ratifications |
+| HR — one road for agent history | ACTIVE since 11-26 (HR-D1…D31 and HR-Q1…Q34 ruled, all at the lean but HR-D28 (b)); HR-V1…V5, V7 and V8 built on its lane in part, not on main (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed at the land); DESIGN.md §8/§9; DECISIONS HR | fieldd's half, the clears' doors, the catalog's thread, the phone's thread, the proofs, the paper; rosetta 0.1.12 and puppeteer 0.4.16 with their EL8s; HR-V5b; the land; then HR-V6 and the ceiling's follow-ups |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |
