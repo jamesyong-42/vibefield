@@ -38,8 +38,8 @@ import type { BulkId } from "./history-ports";
 // A list over a bound is a refusal, never a cut, and a render never returns part of a record.
 
 /** What the renderer and the validator answer instead of a record. `rule` is an S1 case name (`roots-nest`,
- * `source-root-own`, …), `bounds`, `shape` (not the record's shape), `homes` (no sparks' homes folder), or one of
- * S15.3's invariants: `I1`, `I2`, `I3`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and the store, and
+ * `source-root-own`, …), `bounds`, `shape` (not the record's shape), `homes` (no sparks' homes folder), `own-roots`
+ * (no agent's own root is known), or one of S15.3's invariants: `I1`, `I2`, `I3`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and the store, and
  * never a session id or a path. */
 export class SetsRefusal extends Error {
   readonly rule: string;
@@ -89,8 +89,9 @@ export interface SetsInput extends SetsEnv {
   readonly retired: readonly IndexRetiredRuntime[];
   readonly clearedAt?: string | undefined;
   readonly updatedAt: string;
-  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended): rosetta kinds the running daemon refused `source-kind-unknown`.
-   * No source of such a kind is written, nor of a kind with no own root in `ownRoots`; a store that held one stays,
+  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended): rosetta kinds the running daemon refused as an unknown agent kind
+   * (rosetta's refusal line ends `unknown agent kind`; the kind is read from where it points). No source of such a
+   * kind is written, nor of a kind with no own root in `ownRoots`; a store that held one stays,
    * without it, and the validator excuses exactly those sources from I5 and I7. They come back when the kind is known
    * again. Nothing is purged: rosetta keeps what a store holds when a source leaves it (S3 step 3). Absent: none. */
   readonly refusedKinds?: ReadonlySet<string> | undefined;
@@ -104,6 +105,12 @@ export const excusedIn =
     input.refusedKinds?.has(kind) === true || !input.ownRoots.has(kind);
 
 const refuse = (rule: string, detail: string): SetsRefusal => new SetsRefusal(rule, detail);
+/** HR-V2 (vfs-3a, 2026-11-27): an empty map of own roots is refused, as an empty homes is. It would read as
+ * every kind excused: every source of every store left out, and every source only the previous record held (the
+ * sparks' source over a cleared profile's root among them) lost for good when the map is back. Such a map is a build
+ * or wiring fault (an env read before the catalog or the home folder), never a person's state. */
+const OWN_ROOTS = "own-roots";
+const OWN_ROOTS_DETAIL = "no agent's own root is known: every source would be left out";
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** without doubles, in code-unit order: one input, one output */
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort(compare);
@@ -436,6 +443,7 @@ function signInRoots(roots: readonly ProfileRoot[]): ProfileRoot[] {
 export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   if (input.homes.length === 0)
     throw refuse("homes", "no sparks' homes folder: nothing separates the sparks from the rest");
+  if (input.ownRoots.size === 0) throw refuse(OWN_ROOTS, OWN_ROOTS_DETAIL);
   const homes = sorted(input.homes);
   const facts = foldFacts(input, SPARKS_BULK);
   const roots = signInRoots(input.profileRoots);
@@ -830,6 +838,7 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
   if (refused !== undefined) throw refused;
   if (input.homes.length === 0)
     throw refuse("homes", "no sparks' homes folder: nothing separates the sparks from the rest");
+  if (input.ownRoots.size === 0) throw refuse(OWN_ROOTS, OWN_ROOTS_DETAIL);
   const shape = IndexEnrollmentRecordV2.safeParse(record);
   if (!shape.success)
     throw refuse(

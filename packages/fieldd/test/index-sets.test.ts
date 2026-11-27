@@ -1051,6 +1051,26 @@ describe("I1: only a profile's or an outside store's source omits include", () =
       ruleOf(() => validateStores(good, base({ homes: [], profileRoots: [WORK, SIDE] }))),
     ).toBe("homes");
   });
+
+  // HR-V2 (vfs-3a, 2026-11-27): an empty map of own roots read as every kind excused, and the
+  // renderer wrote every store with no source at all, which the validator accepted
+  it("I1: an empty map of own roots is refused, by the renderer and by the validator: every source would be left out", () => {
+    const input = TABLE["profiles only"]();
+    const good = renderStores(input);
+    expect(good.stores.some((store) => store.sources.length > 0)).toBe(true);
+    expect(ruleOf(() => renderStores({ ...input, ownRoots: new Map() }))).toBe("own-roots");
+    expect(ruleOf(() => renderStores(base({ ownRoots: new Map() })))).toBe("own-roots");
+    // what the renderer wrote before the guard: every store, no source in any (each kind excused)
+    const bare = renderStores({ ...input, refusedKinds: new Set(ownRoots.keys()) });
+    expect(bare.stores.length).toBe(good.stores.length);
+    for (const store of bare.stores) expect(store.sources).toEqual([]);
+    expect(
+      ruleOf(() => validateStores(bare, { ...input, previous: good, ownRoots: new Map() })),
+    ).toBe("own-roots");
+    // one kind with no own root is that kind excused, as before, never a refusal
+    const fewer = new Map([...ownRoots].filter(([kind]) => kind !== CX));
+    expect(ruleOf(() => renderStores({ ...input, ownRoots: fewer }))).toBe("accepted");
+  });
 });
 
 // ── I2: the decision ──

@@ -557,6 +557,40 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(w.text()).toBe(before);
   });
 
+  // HR-V2 (vfs-3a, 2026-11-27): with an empty map of own roots every kind read as excused, the
+  // publish wrote every store with no source, and the sparks' source over a cleared profile's root never came back
+  it("F: an env with no own root at all is refused — nothing is written, and the sparks' source over a cleared profile's root stays", () => {
+    const w = world();
+    const work = w.data("agents", "profiles", "work", "codex-1a2b3c4d");
+    w.live = [
+      mark(CODEX, "x1", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+      mark(CLAUDE, "a1"),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work", label: "Work" });
+    record.publish();
+    record.endProfile("work", "clear", AT);
+    const before = record.publish().record;
+    const overWork = before.stores
+      .find((store) => store.bulk?.of === "sparks")
+      ?.sources.find((held) => held.root === work);
+    expect(overWork?.include?.sessions).toEqual(["x1"]);
+    const text = w.text();
+    const full = w.env;
+    w.env = () => ({ ...full(), ownRoots: new Map() });
+    let rule: string | undefined;
+    try {
+      record.publish();
+    } catch (error) {
+      if (error instanceof SetsRefusal) rule = error.rule;
+    }
+    expect(rule).toBe("own-roots");
+    expect(record.wouldPublish("sparks", [], AT)?.rule).toBe("own-roots");
+    expect(w.text()).toBe(text);
+    w.env = full;
+    expect(record.publish()).toMatchObject({ changed: false, record: before });
+  });
+
   it("F: a refusal rolls the file back to the last bytes rosetta took, and the next render carries from them", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];
