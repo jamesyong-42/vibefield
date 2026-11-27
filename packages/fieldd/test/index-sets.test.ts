@@ -1181,6 +1181,41 @@ describe("I4: over a bound is a refusal, never a cut", () => {
     ).toBeUndefined();
   });
 
+  it("I4: 100,001 tombs of one agent are refused under bounds on its outside source and on each of its profile sources, and nothing is cut", () => {
+    // Today's letter (S15.2 copies T(kind) into every profile and outside source of the kind; I4 refuses the whole
+    // record), pinned so the ceiling stays in sight. S15.3 does not yet say where it lies or what a clear that would
+    // cross it does: that is the lead's to settle (2026-11-27), and this row changes with it.
+    const tombs = many(100_001).map((id) => tomb(CODEX, id, `ran:${CX}`, "here-codex"));
+    const cleared = { tombs, deleted: ["here-codex"], generations: { "here-codex": 2 } };
+    const refusal = (input: SetsInput): string => {
+      try {
+        renderStores(input);
+      } catch (error) {
+        if (error instanceof SetsRefusal) return `${error.rule} ${error.message}`;
+        throw error;
+      }
+      return "accepted";
+    };
+    const brought = new Map([[CX, "2026-11-24T10:00:00Z"]]);
+    expect(refusal(base({ ...cleared, broughtIn: brought }))).toMatch(
+      /^bounds .*store "out-codex" source #1: exclude\.sessions holds 100001, over 100000$/,
+    );
+    // none of those sessions lived in the profile's root, and its source is over the bound all the same
+    expect(refusal(base({ ...cleared, profileRoots: [WORK_CODEX] }))).toMatch(
+      /^bounds .*store "profile-work" source #1: exclude\.sessions holds 100001, over 100000$/,
+    );
+    // with no source that reads Codex's roots whole, the record is written
+    expect(namesOf(renderStores(base(cleared)))).toEqual(["here-codex-g2"]);
+    // at the bound itself every list is written whole
+    const full = renderStores(
+      base({ ...cleared, tombs: tombs.slice(1), broughtIn: brought, profileRoots: [WORK_CODEX] }),
+    );
+    expect(sourceIn(full, "out-codex", CX).exclude?.sessions).toHaveLength(100_000);
+    expect(sourceIn(full, "profile-work", CX, WORK_CODEX.root).exclude?.sessions).toHaveLength(
+      100_000,
+    );
+  });
+
   it("I4: 4,097 projects are refused under bounds, and nothing is cut", () => {
     expect(INDEX_SETS.PROJECTS_MAX).toBe(4096);
     const homes = Array.from({ length: 4097 }, (_, i) => `/homes/${i}/sparks`);
@@ -2083,6 +2118,30 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
     expect(ruleOf(() => renderStores(base({ homes: ["sparks"], profileRoots: [WORK] })))).toBe(
       "filter-project-relative",
     );
+  });
+
+  it("S1: a kind that leaves the registry while the previous record holds a store of it is refused source-kind-unknown, naming the store, and nothing of it is dropped", () => {
+    // Today's letter (I9 keeps the store, I5 its carried list), pinned so the gap stays in sight: S15 has no word yet
+    // for a kind the running daemon does not register (format 1 subtracts its root into `retired.refused`). That is
+    // the lead's to settle (2026-11-27), and this row changes with it.
+    const marks = [mark(CLAUDE, "a1"), mark(CODEX, "c1")];
+    const before = renderStores(base({ marks }));
+    expect(namesOf(before)).toEqual(["here-claude-code", "here-codex"]);
+    const gone = base({
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
+      kindOf: (agent) => (agent === CODEX ? undefined : kindOf(agent)),
+      marks,
+      previous: before,
+    });
+    let refusal: unknown;
+    try {
+      renderStores(gone);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(SetsRefusal);
+    expect((refusal as SetsRefusal).rule).toBe("source-kind-unknown");
+    expect((refusal as SetsRefusal).message).toContain('store "here-codex" source #1');
   });
 });
 
