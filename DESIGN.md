@@ -3023,6 +3023,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         service; the count is the stretch's tools less its calls to VibeField's own tool server. The words stay a
         count. *Amended 2026-11-27 (track HR; the lead, after the post-join review):* this said the line and its rows
         are the turn's, and the count the turn's tools.
+        *Amended 2026-11-27 (track HR; the lead, after the post-join review):* the line keeps its glyph. The shared
+        view draws the line, and before its words it draws the lead VibeField gives it, `code` at 13, then 7. The
+        line ends with `chevron` at 12, turned down while it is open.
       - **VibeField's own acts** (CO-Q1 (b), James; TH-Q12 (a)): a wake that told it something (`resume`), an answer
         you gave (`check`), a notify (`message`), and a crew's start (`agents`; since SP-1e2's renderer half, its card
         under it, §8 "Chat's crew card"). They are typed lines in the record, never words read for a prefix, so nothing
