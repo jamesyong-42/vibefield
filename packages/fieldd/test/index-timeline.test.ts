@@ -950,7 +950,7 @@ const turnEndedFixture = () =>
 
 /** rosetta's own row, pasted value for value: the wire golden's `turn_ended_notice`
  * (`crates/protocol/tests/golden/wire.json`). A turn-end row is a `system_cycle` row with rosetta's whole usage
- * object; the contracts' fixture differs in fields the projection does not read for this arm. */
+ * object; the contracts' fixture (`index-timeline-row.turn-ended.json`) is this same row since HR-V2 (2026-11-26). */
 const GOLDEN_TURN_ENDED = {
   at: 3900000,
   block_index: null,

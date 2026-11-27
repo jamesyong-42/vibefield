@@ -419,6 +419,18 @@ describe("a turn's end reaches a spark's reads (HR-V2)", () => {
           at: 30,
           group: { id: "g2", kind: "system_cycle" },
         },
+        // a notice of another type, with text, is still no turn (HR-V2, mend of 2026-11-27): the filter keeps an end
+        // alone, never every notice
+        {
+          timelineId: "t4",
+          sessionId,
+          ordinal: 4,
+          kind: "notice",
+          notice: "runtime_error",
+          text: "the socket closed",
+          at: 40,
+          group: { id: "g2", kind: "system_cycle" },
+        },
       ],
     });
 
