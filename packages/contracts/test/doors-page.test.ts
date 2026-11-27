@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { METHODS } from "../src/methods";
+
+// HR (2026-11-27, S16 items 1, 2, 7, 8; S17; S18) — the doors page (`docs/agent-plane/api.html`) names History's
+// four new doors, each in a catalogue row that says the scope, the idempotence and the locality METHODS gives it, and
+// the transcript wire's spine and streamed reply. The doors were in the registry before the page named them, and a
+// read-back of the page found it; these rows hold the page to the registry for the doors this track added.
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const PAGE = readFileSync(join(REPO, "docs", "agent-plane", "api.html"), "utf8");
+
+/** The catalogue row whose route cell is `method`, from its `<tr>` to its `</tr>`. */
+function rowOf(method: string): string | undefined {
+  const cell = `<span class="route">${method}</span>`;
+  const at = PAGE.indexOf(cell);
+  if (at < 0 || PAGE.indexOf(cell, at + cell.length) >= 0) return undefined;
+  const start = PAGE.lastIndexOf("<tr>", at);
+  const end = PAGE.indexOf("</tr>", at);
+  return start < 0 || end < 0 ? undefined : PAGE.slice(start, end);
+}
+
+const HISTORY_DOORS = [
+  "index.bulks",
+  "index.bulks.clear",
+  "compose.sparks.history",
+  "compose.sparks.history.clear",
+] as const;
+
+describe("the doors page names History's doors as the registry declares them", () => {
+  for (const method of HISTORY_DOORS) {
+    it(method, () => {
+      const def = METHODS.find((m) => m.method === method);
+      expect(def, `${method} is not in METHODS`).toBeDefined();
+      const row = rowOf(method);
+      expect(row, `api.html has no single catalogue row for ${method}`).toBeDefined();
+      expect(row).toContain(`<code>${def?.scope}</code>`);
+      expect(row).toContain(`<code>${def?.locality}</code>`);
+      expect(row).toContain(def?.idempotent ? "<p>yes</p>" : "<strong>no</strong>");
+    });
+  }
+});
+
+describe("the doors page describes the spine and the streamed reply on the transcript wire", () => {
+  const wire = PAGE.slice(PAGE.indexOf('<section id="spark-transcript">'));
+  const section = wire.slice(0, wire.indexOf("</section>"));
+
+  it("names the session line and the ticket's spine (S17)", () => {
+    expect(section).toContain('kind: "session"');
+    expect(section).toContain("spine: true");
+  });
+
+  it("lists both frames of a streamed reply (S18)", () => {
+    expect(section).toContain("<tr><td><code>partial</code></td>");
+    expect(section).toContain("<tr><td><code>partial-clear</code></td>");
+    expect(section).toContain("PARTIAL_FLOOR_MS");
+  });
+});
