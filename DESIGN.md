@@ -2907,12 +2907,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     thread reads the agent's own conversation from History's service, through a lease of its own: Chat's thread and
     History's room reading one session each hold their own. It is drawn by the thread view that History's room shares
     its parts with (below, "What the thread draws"). VibeField keeps, as its own record, the facts no agent's file
-    holds: your words as you sent them, with their chips and their receipt, a wake, an answer, a notify, and a turn
-    that failed where History's service does not say how it ended. And it keeps the thread's spine: the sessions a
-    spark's runs held, in order, each named as History's service comes to hold it, so the Mac and the phone read one
-    chain. fieldd writes the record one file per run, in VibeField's app data under the spark's custody. Each line is
-    checked under fieldd's own key, and a line that fails is never served. The window reads it through a ticket, never
-    through fieldd's own wire (EL2).
+    holds: your words as you sent them, with their chips and their receipt, a wake, an answer, a notify, and every
+    turn that failed (drawn only where History's service records no ends, below). And it keeps the thread's spine: the
+    sessions a spark's runs held, in order, each named as History's service comes to hold it, so the Mac and the phone
+    read one chain. fieldd writes the record one file per run, in VibeField's app data under the spark's custody. Each
+    line is checked under fieldd's own key, and a line that fails is never served. The window reads it through a
+    ticket, never through fieldd's own wire (EL2). *Amended 2026-11-27 (track HR; the lead, after the post-join
+    review):* this said the record keeps a failed turn where History's service does not say how it ended; fieldd
+    cannot know that when it writes, so it keeps every failed turn and the thread chooses which to draw.
     *Reversed 2026-11-26 (track HR; HR-D6, HR-D7 and HR-D10, ruled by James 2026-11-26):* this said VibeField keeps
     the spark's conversation as its own record, never the agent's own file and never History's, written from the
     agent runtime's events (a reply, a turn's start and end, a tool asked for, by its kind) beside VibeField's own
@@ -2925,9 +2927,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - While it is first read, the flow says "Reading Vela's conversation…". When it can't be read, the flow says
       "Couldn't read Vela's conversation: ‹fieldd's words›". Each is 13 regular in secondary ink, centred in the flow,
       as Chat's other honest lines are, and the window asks again when its client is connected again. Never a blank.
-      *Amended 2026-11-26 (track HR; HR-D5, HR-D16):* what is read is the conversation, from History's service. The
-      first line stands while it is first read. The second stands for a refusal with words of its own. While History's
-      service restarts, the thread says that instead (below, "The thread's states").
+      *Amended 2026-11-26 (track HR; HR-D5; the page One Road for History, its screen 8):* what is read is the
+      conversation, from History's service. The first line stands while it is first read. The second stands for a
+      refusal with words of its own. While History's service restarts, the thread says that instead (below, "The
+      thread's states").
     - *Amended 2026-11-05 (TH-1, the fold onto item 172):* the record is kept by §9's "What VibeField keeps, when it
       cannot read it", line by line. A run's file open to other users, or a folder in its place, is set aside. One the
       disk does not hand over (three tries) is left where it is and never written to, and fieldd's words are
@@ -2956,11 +2959,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     queued, a wake, an answer, a notify, the failed turn's line (below, "The honest lines"), the hello, Thinking…, the
     needs-you card and the crew card, and the head and the foot.
     - **Your prompt, found** (no prompt id: the record holds none). A prompt is VibeField's when its words equal the
-      words of a say Chat sent (a paste's wrapper taken off, each run of spaces one space, trimmed) and it began
+      words of a say Chat sent (a paste's wrapper taken off, each run of whitespace one space, trimmed) and it began
       within two minutes of when that say was delivered, or of when it was sent while no delivery is known. The
       nearest pair is matched first, a tie going to the older prompt, and each is matched once. It is drawn as your
       bubble, with its chips and its receipt. A prompt Chat did not send, words typed into Vela's terminal, is the
       view's own bubble in the same look, with no receipt. A say not yet matched stands at its time as your bubble.
+      *Amended 2026-11-27 (track HR; the lead, after the post-join review):* this said each run of spaces; every run
+      of whitespace, newlines and tabs too, is one space.
     - **A stretch's line stays a count** (HR-D28 (b)): "Used 9 tools", hidden at 0. VibeField's own tools leave the
       count by the name of VibeField's own tool server, since what they did stands as its own line. Nothing is said
       by kind.
@@ -3066,24 +3071,29 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - *Amended 2026-11-26 (track HR; HR-D6, HR-D7):* the line for a line that failed its check (the third above) is
       said for VibeField's own lines alone: your words, a wake, an answer, a notify. The failed turn's line (the
       fourth above) is drawn once, after its turn: from History's service when it says the turn failed, else from the
-      record's own line for that turn while History's service says nothing of how it ended. A turn you stopped reads
-      as a finished turn, as before: the thread says nothing of it. After a rewind in the terminal both tellings stand
-      in order, unmarked, as before. *Amended 2026-11-27 (track HR; the lead, after the post-join review):* this gave
-      as the reason that neither says it; History's service does say a turn was stopped, and the thread draws no line
-      for it ("What the thread draws", a turn's other parts).
-  - **The thread's states** (track HR, 2026-11-26; HR-D5, HR-D16 and HR-D30, ruled by James). Never a blank.
+      record's own line for that turn, for an agent whose turns' ends History's service does not record. A turn you
+      stopped reads as a finished turn, as before: the thread says nothing of it. After a rewind in the terminal both
+      tellings stand in order, unmarked, as before. *Amended 2026-11-27 (track HR; the lead, after the post-join
+      review):* this gave as the reason that neither says it; History's service does say a turn was stopped, and the
+      thread draws no line for it ("What the thread draws", a turn's other parts). It also drew the record's line
+      while History's service said nothing of how the turn ended, which a turn still open or cut off does too.
+  - **The thread's states** (track HR, 2026-11-26; HR-D5 and HR-D30, ruled by James; the page One Road for History,
+    its screen 8). Never a blank.
     - **Catching up** (HR-D5): while History's service restarts or catches up, the thread keeps what it holds and says
       so at its foot: the living mark at 36, then 10, then "Catching up…", 12.5 regular in tertiary ink. The mark is
       worn as History's holds wear it (§6, HG-L1). The composer stays live. When the service is back, what it read is
       placed where it belongs and the line leaves.
-    - **Not available** (HR-D16): with nothing held and History's service restarting, the flow says so, centred: the
-      living mark at 60, then 10, "Vela's conversation isn't available right now." in 13 regular in secondary ink
-      over "VibeField is restarting it." in 12.5 regular in tertiary ink, then 10, **Try again**, a quiet pill at the
+    - **Not available** (HR-D5; the page One Road for History, its screen 8, "Nothing held and the service down"):
+      with nothing held and History's service restarting, the flow says so, centred: the living mark at 60, then 10,
+      "Vela's conversation isn't available right now." in 13 regular in secondary ink over
+      "VibeField is restarting it." in 12.5 regular in tertiary ink, then 10, **Try again**, a quiet pill at the
       head's act size, which reads it again. A refusal of another kind says the second line of the first read
       (above, "The spark's transcript"). A History service too old to read a conversation by its turns draws this
       same state, word for word, both lines and **Try again**, and has no sentence of its own: VibeField ships its
       History service and replaces an old one, so the state passes. *Amended 2026-11-27 (track HR; the lead, after
-      the post-join review):* this said such a service had no words of its own yet.
+      the post-join review):* this said such a service had no words of its own yet. This state, the thread's states
+      above and the first read's amendment cited HR-D16, which rules the phone's thread when its direct read fails;
+      the Mac's rests on HR-D5 and the page's screen 8.
     - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
       at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
       cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not
@@ -3121,6 +3131,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     | `--tr-conv-lead-gap` | 12px | between the face and its rows |
     | `--tr-conv-media-max` | 420px | a picture, or a video, at most this wide |
     | `--tr-conv-media-radius` | 16px | a picture's and a video's corners |
+
+    *Amended 2026-11-27 (track HR; the lead, after the post-join review):* the view also reads `--tr-conv-quiet` for
+    its own day row and states; VibeField's day line keeps 11/500 in tertiary ink, padded 14 at its top (above), set
+    on the view's day row.
 
   - **Your bubble's receipt** (TH-Q4 (a); PC-L1, one Chat: §9 "Chat on the phone"'s words): 11.5 regular in tertiary
     ink, 6 under the bubble at its right. Your words are queued to the spark's input (Send, §8 "Chat's composer"),
@@ -12480,7 +12494,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       History can't be read and the phone holds nothing of the conversation, the thread's place holds as the
       phone's History does (§8 "The phone's History waits in the hold"), with the mark at rest, since no work moves,
       over one line and what stands under it:
-      - "‹desktop› isn't answering" over "‹name›'s conversation opens when it answers." while the desktop does not answer;
+      - "‹desktop› isn't answering" over "‹name›'s conversation opens when it answers."
+        while the desktop does not answer;
       - "‹desktop› is asleep" over "‹name›'s conversation opens when it wakes." while it sleeps;
       - "‹desktop› can't show this conversation yet" over "Update VibeField on ‹desktop›." for a desktop on a
         VibeField from before this change, which has no spine to give. Send keeps working there (ruled at its lean
@@ -14344,8 +14359,10 @@ field gives them, and “q” what was typed.
 - The thread (TH-1): "Reading Vela's conversation…" · "Couldn't read Vela's conversation: …" · "Earlier
   conversations (3)" · "A new conversation · Nov 3" · its day lines, "Today" · "Yesterday" · "Mon, Nov 2" · and
   "Thinking…".
-- The thread, read from History's service (track HR, 2026-11-26; HR-D5, HR-D7, HR-D16 and HR-D30, ruled by James; §8
-  "Chat's thread"), its new lines: "Vela summarized the conversation so far" · "Catching up…" ·
+- The thread, read from History's service (track HR, 2026-11-26; HR-D5, HR-D7 and HR-D30, ruled by James; the page
+  One Road for History, its screen 8; §8 "Chat's thread"; *amended 2026-11-27, track HR, the lead, after the
+  post-join review: this cited HR-D16, the phone's*), its new lines: "Vela summarized the conversation so far" ·
+  "Catching up…" ·
   "Vela's conversation isn't available right now." over "VibeField is restarting it." with **Try again** ·
   "Vela's earlier conversations were cleared on Nov 26." The first read's two lines, the earlier conversations' row,
   the new conversation's day line and Thinking… stay as they are, above.
