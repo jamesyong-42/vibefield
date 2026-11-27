@@ -161,7 +161,7 @@ describe("index.bulks (S16 item 1)", () => {
     expect(roundTrip(answer)).toEqual(raw);
   });
 
-  // HR-V4 (2026-11-27, the lead's settle of S16 item 1): the fixture said 7,408,779,264, which is no sum of its rows.
+  // HR-V4 (2026-11-27, S16 item 1 as amended): the fixture said 7,408,779,264, which is no sum of its rows.
   // The kept bytes are every bulk's bytes, the sparks' included, and the remnant's; a bulk waiting to be brought in
   // keeps nothing.
   it("holds the fixture's kept bytes to the sum of its bulks' bytes and the remnant's; a waiting bulk adds nothing", () => {
@@ -290,7 +290,7 @@ describe("index.bulks.clear and index.clear (S16 items 2, 3)", () => {
     ).toBe(false);
   });
 
-  // HR-V4 (2026-11-27, the lead's settle of S16 item 8): "Couldn't stop ‹N› sparks." counts sparks, and `remaining`
+  // HR-V4 (2026-11-27, S16 item 8 as amended): "Couldn't stop ‹N› sparks." counts sparks, and `remaining`
   // counts runs. The Sparks clear's refusal carries both; an older fieldd's carries `remaining` alone.
   it("reads the Sparks clear's refusal with the sparks that would not stop beside the runs, and one without them", () => {
     const refused = ErrorData.parse({

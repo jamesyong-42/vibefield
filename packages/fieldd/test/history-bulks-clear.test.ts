@@ -10,6 +10,7 @@ import {
   type StoreRow,
   type StoreSessionRow,
 } from "@vibefield/contracts";
+import type { Logger } from "@vibefield/logging";
 import { describe, expect, it } from "vitest";
 import { HistoryBulks, type HistoryBulksOptions } from "../src/history-bulks";
 import type {
@@ -101,6 +102,9 @@ class Marks implements MarksPort {
   liveMarks: SessionMarkFacts[];
   tombList: SessionTombFacts[] = [];
   failTombs = false;
+  /** the one call of `tombstone` (counted from 1) that throws (HR-V4, 2026-11-27) */
+  failTombsOn: number | undefined;
+  #calls = 0;
   constructor(
     private readonly log: string[],
     marks: SessionMarkFacts[],
@@ -121,7 +125,9 @@ class Marks implements MarksPort {
     of: { bulk: string; store: string },
   ) {
     this.log.push(`tombstone ${of.bulk} ${of.store} ${rows.length}`);
-    if (this.failTombs) throw new Error("ENOSPC: the marks record could not be made durable");
+    this.#calls += 1;
+    if (this.failTombs || this.#calls === this.failTombsOn)
+      throw new Error("ENOSPC: the marks record could not be made durable");
     for (const each of rows) {
       this.tombList = this.tombList.filter(
         (t) => keyOf(t.agent, t.session) !== keyOf(each.agent, each.session),
@@ -163,6 +169,9 @@ class Model implements BulkRecordPort {
   /** what apply answers: applied (default), or a state, or a throw */
   answer: "applied" | ReloadOutcome["state"] | "throw" = "applied";
   failClear = false;
+  /** sessions the reload's `deleted` row answers beyond what was listed, each 1000 bytes and one more, so its figures
+   * are not step 3's (HR-V4, 2026-11-27) */
+  reloadAdds = 0;
   constructor(
     private readonly log: string[],
     readonly marks: Marks,
@@ -271,8 +280,8 @@ class Model implements BulkRecordPort {
       stores: this.pending.map((name) => ({
         name,
         change: "deleted",
-        sessions: held[name] ?? 0,
-        bytes: (held[name] ?? 0) * 1000,
+        sessions: (held[name] ?? 0) + this.reloadAdds,
+        bytes: ((held[name] ?? 0) + this.reloadAdds) * 1000 + this.reloadAdds,
         removed: true,
       })),
       selected: [],
@@ -303,7 +312,7 @@ class Model implements BulkRecordPort {
   /** S15.7's try (2026-11-27): the bulk cleared and `rows` standing as tombs of its store, on a copy, rendered with
    * the real renderer; the refusal answered, nothing changed */
   refuseTry = false;
-  /** S1's bound, made small (2026-11-27, the mend of vf-clear.1): the try refuses a record in which a kind's standing
+  /** S1's bound, made small (HR-V4, 2026-11-27): the try refuses a record in which a kind's standing
    * tombs and the rows tried together pass it, as `T(kind)` stands on every source of the kind whichever bulk names
    * a tomb */
   tombBound: number | undefined;
@@ -370,7 +379,24 @@ interface Setup {
   legacy?: { state: "kept" | "serving"; bytes: number | null };
   /** a store's sessions are answered once this settles */
   hold?: Promise<void>;
+  /** where History's bulks log */
+  logger?: Logger;
 }
+
+/** Every event History's bulks log, by name: a refusal's log line is part of what it says. */
+const logged = (events: string[]): Logger => {
+  const logger: Logger = {
+    child: () => logger,
+    trace: (event) => void events.push(event),
+    debug: (event) => void events.push(event),
+    info: (event) => void events.push(event),
+    warn: (event) => void events.push(event),
+    error: (event) => void events.push(event),
+    fatal: (event) => void events.push(event),
+    isLevelEnabled: () => true,
+  };
+  return logger;
+};
 
 /** A clear's world: This Mac's claude ran here (r1, r2), a spark's run (s1), Work's session (w1), codex brought in. */
 function world(setup: Setup = {}) {
@@ -441,6 +467,7 @@ function world(setup: Setup = {}) {
     marks,
     runs,
     now: () => new Date(AT),
+    ...(setup.logger !== undefined ? { logger: setup.logger } : {}),
   };
   return {
     bulks: new HistoryBulks(options),
@@ -492,6 +519,14 @@ describe("clearing a bulk: S15.7's order (vh-4b)", () => {
     ]);
     // step 7: the reload's deleted row
     expect(cleared).toEqual({ sessions: 2, bytes: 2000 });
+  });
+
+  // HR-V4 (2026-11-27): in every other row the reload's deleted row says what step 3 listed, so an answer read from
+  // step 3 alone passed; here the two differ
+  it("step 7 answers the reload's deleted row, not what step 3 listed", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2")] } });
+    w.model.reloadAdds = 1;
+    expect(await w.bulks.clear(`ran:${CC}`)).toEqual({ sessions: 3, bytes: 3001 });
   });
 
   it("a ran clear tombstones every listed row and every member, each with its store, and mints the next generation, which names neither", async () => {
@@ -697,6 +732,33 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     }
   });
 
+  // HR-V4 (2026-11-27): the road a record that rolls back with the file takes. Its model still names the old store,
+  // so I8 clears the bulk a second time, and that second clear adds nothing to the first.
+  it("a clear whose record rosetta refused, or that could not be written, is finished by I8 over the same model: one generation on, the old name in `delete` once", async () => {
+    for (const answer of ["rolled-back", "throw"] as const) {
+      const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+      w.model.answer = answer;
+      await refusedWith(w.bulks.clear(`ran:${CC}`));
+      expect(w.model.unfinished(), answer).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
+      w.model.answer = "applied";
+      w.log.length = 0;
+      expect(await w.bulks.finishInterrupted(), answer).toEqual([
+        { bulk: `ran:${CC}`, store: HERE },
+      ]);
+      expect(w.log, answer).toEqual([`clear ran:${CC}`, "apply"]);
+      const names = w.model.record.stores.map((store) => store.name);
+      expect(names, answer).toContain(`${HERE}-g2`);
+      expect(names, answer).not.toContain(HERE);
+      expect(names, answer).not.toContain(`${HERE}-g3`);
+      expect(
+        (w.model.record.delete ?? []).filter((name) => name === HERE),
+        answer,
+      ).toEqual([HERE]);
+      expect(includes(w.model.record), answer).not.toContain("r1");
+      expect(await w.bulks.finishInterrupted(), answer).toEqual([]);
+    }
+  });
+
   it("a record published and not yet applied (deferred, restarting) answers from what step 3 read", async () => {
     for (const answer of ["deferred", "restarting"] as const) {
       const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2"), row(CC, "r3")] } });
@@ -879,6 +941,29 @@ describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
       expect(w.log.filter((call) => /^(tombstone|clear|apply|deleteStore)/.test(call))).toEqual([]);
   });
 
+  // HR-V4 (2026-11-27): the first bulk's tombs are durable when the second's fail, so the clear is committed and I8
+  // finishes that bulk; it was logged as a clear that changed nothing
+  it("a later bulk's tombs that fail after an earlier bulk's are durable: clear-failed, logged as committed, and I8 finishes the earlier bulk", async () => {
+    const events: string[] = [];
+    const w = world({
+      listed: { [HERE]: [row(CC, "r1")], "profile-work": [row(CC, "w1", { root: WORK.root })] },
+      logger: logged(events),
+    });
+    w.marks.failTombsOn = 2;
+    expect(await refusedWith(w.bulks.clearAll())).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(w.marks.tombs().map((t) => [t.session, t.bulk])).toEqual([["w1", "profile:work"]]);
+    expect(events).toContain("fieldd.history.clear_unfinished");
+    expect(events).not.toContain("fieldd.history.clear_failed");
+    expect(w.model.unfinished()).toEqual([{ bulk: "profile:work", store: "profile-work" }]);
+    expect(await w.bulks.finishInterrupted()).toEqual([
+      { bulk: "profile:work", store: "profile-work" },
+    ]);
+  });
+
   it("is tried with every bulk's rows together: two bulks whose tombs pass the bound alone and not together refuse clear-failed, with no tomb, clear or apply", async () => {
     const w = world({
       listed: { [HERE]: [row(CC, "r1")], "profile-work": [row(CC, "w1", { root: WORK.root })] },
@@ -972,6 +1057,34 @@ describe("a profile's delete asks about its history (S16 item 5)", () => {
       state: "splitting",
     });
     expect(w.log.filter((call) => /^(endProfile|apply)/.test(call))).toEqual([]);
+  });
+
+  // HR-V4 (2026-11-27): a publish that throws, or that rosetta refuses, after the record's model ended the profile
+  // went out as a raw error, or as a clear that changed nothing
+  it("a publish that fails after the model ended the profile is clear-failed, logged as unpublished, never as nothing changed", async () => {
+    for (const [mode, answer] of [
+      ["clear", "throw"],
+      ["clear", "rolled-back"],
+      ["keep", "throw"],
+    ] as const) {
+      const events: string[] = [];
+      const w = world({
+        listed: { "profile-work": [row(CC, "w1", { root: WORK.root })] },
+        logger: logged(events),
+      });
+      w.model.answer = answer;
+      expect(await refusedWith(w.bulks.endProfile("work", mode)), `${mode} ${answer}`).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "clear-failed" },
+      });
+      expect(w.log.filter((call) => /^(endProfile|apply)/.test(call))).toEqual([
+        `endProfile work ${mode}`,
+        "apply",
+      ]);
+      expect(events, `${mode} ${answer}`).toContain("fieldd.history.profile_end_unpublished");
+      expect(events, `${mode} ${answer}`).not.toContain("fieldd.history.clear_failed");
+    }
   });
 
   it("keeping its history keeps its store and says what it holds; a set with no bulk answers none", async () => {

@@ -99,22 +99,26 @@ export interface SparksBulkSteps {
   /** steps 3 to 7 for the Sparks bulk, at `at`. `afterTombs` runs once the tombs are durable and before the record
    * changes: the clear is committed from there, and the sparks' own half must not wait for the publish, since a
    * spark woken on the session the tombs name would revive it (S14.1) and the next render would read it back
-   * (mend of vf-clear.1, 2026-11-27). It is handed the time the marks record gave the tombs (the latest), which the
+   * (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs (the latest), which the
    * sparks' records take as the clear's date, so I8's finish can tell a spark this clear recorded from one it did
-   * not (`SparksOwnHalf.committed`). With no sparks store and no sparks' live mark, History has nothing to clear and
-   * `afterTombs` runs at once with `at`. */
+   * not (`SparksOwnHalf.committed`). When `afterTombs` throws, a spark may still hold a session the tombs name: the
+   * record is not changed, the clear answers `clear-failed` and stays committed, and I8 finishes it (HR-V4,
+   * 2026-11-27). With no sparks store and no sparks' live mark, History has nothing to clear and `afterTombs` runs at
+   * once with `at`. */
   commit(at: string, afterTombs: (tombedAt: string) => void): Promise<IndexClearedFigures>;
 }
 
 /** The Sparks bulk's own half (S16 item 8), which `spark-history-clear.ts` registers so that I8's finish of a Sparks
- * clear a fieldd left unfinished does it too (mend of vf-clear.1, 2026-11-27). Neither throws: each logs what it
- * could not do, and the next Sparks clear does it again. */
+ * clear a fieldd left unfinished does it too (HR-V4, 2026-11-27). Neither throws: each logs what it could not do,
+ * and the next Sparks clear, or the next I8, does it again. */
 export interface SparksOwnHalf {
   /** the commit point of the Sparks clear whose tombs were written at `at`: every spark born by then whose record
    * does not yet say that clear, and whose session is not live now, gets its run files moved aside and its session
    * dropped; a deleted spark's run files older than `at` are moved aside. A spark whose record already says it, one
-   * hatched after it, and one talking now are never touched (HR-V4, 2026-11-27: I8 stops no run). */
-  committed(at: string): void;
+   * hatched after it, and one talking now are never touched, nor a live run's file (HR-V4, 2026-11-27: I8 stops no
+   * run). False when a spark taken may still hold its session (a record not written, the sparks unread): I8 then
+   * leaves that clear unfinished, unpublished, for the next ready. */
+  committed(at: string): boolean;
   /** once the cleared record is published: every aside folder of the sparks' run files removed */
   published(): void;
 }
@@ -355,7 +359,7 @@ export class HistoryBulks {
             // No sparks store in the record yet (a record not yet first published, a publish refused or rolled back,
             // the coalesce after a spark's first session) while sparks' sessions are marked: a clear now would
             // tombstone nothing, and the next render would make the store with those sessions in it. Refused
-            // `reading`, before the stop, changing nothing (mend of vf-clear.1, 2026-11-27).
+            // `reading`, before the stop, changing nothing (HR-V4, 2026-11-27).
             if (def === undefined) {
               let marked: number;
               try {
@@ -389,7 +393,12 @@ export class HistoryBulks {
                 { reason: reasonOf(error) },
               );
             }
-            this.#afterTombs(() => afterTombs(tombedAt));
+            try {
+              afterTombs(tombedAt);
+            } catch (error) {
+              // a spark may still hold a session the tombs name: the record does not change, and I8 finishes it
+              throw this.#committed("the sparks' own half did not finish", error);
+            }
             return (await this.#commit([plan], at))[0] ?? { sessions: 0, bytes: 0 };
           },
         });
@@ -411,7 +420,7 @@ export class HistoryBulks {
     return this.#busy().has(bulk);
   }
 
-  /** The Sparks clears asked and not yet answered, settled together; undefined when none is (mend of vf-clear.1,
+  /** The Sparks clears asked and not yet answered, settled together; undefined when none is (HR-V4,
    * 2026-11-27). A spark's wake (`SparkService`) waits for it, so no wake resumes a session such a clear drops: the
    * answer is true from the moment the clear is asked, before it holds the lock. */
   sparksClearUnderWay(): Promise<void> | undefined {
@@ -486,8 +495,17 @@ export class HistoryBulks {
     if (def === undefined) return { state: "none" };
     const at = this.#opts.now().toISOString();
     if (mode === "keep") {
-      this.#record.endProfile(set, "keep", at);
-      const outcome = await this.#apply("a profile's end, kept");
+      try {
+        this.#record.endProfile(set, "keep", at);
+      } catch (error) {
+        throw this.#failed("the record would not keep the profile's history", error);
+      }
+      let outcome: ReloadOutcome;
+      try {
+        outcome = await this.#apply("a profile's end, kept");
+      } catch (error) {
+        throw this.#unpublished("a profile's end, kept, could not be published", error);
+      }
       if (outcome.state === "rolled-back")
         this.#logger.warn(
           "fieldd.history.profile_keep_refused",
@@ -517,9 +535,16 @@ export class HistoryBulks {
       } catch (error) {
         throw this.#failed("the record would not end the profile", error);
       }
-      const outcome = await this.#apply("a profile's end, cleared");
+      // From here the record's model has ended the profile: a publish that fails is said as one, never as a clear
+      // that changed nothing (HR-V4, 2026-11-27); the next publish carries it, and the set's delete goes on.
+      let outcome: ReloadOutcome;
+      try {
+        outcome = await this.#apply("a profile's end, cleared");
+      } catch (error) {
+        throw this.#unpublished("a profile's end, cleared, could not be published", error);
+      }
       if (outcome.state === "rolled-back")
-        throw this.#failed("rosetta refused the record", new Error(outcome.reason));
+        throw this.#unpublished("rosetta refused the record", new Error(outcome.reason));
       const figures = figuresOf(outcome, deleting ?? def.store, {
         sessions: row?.sessions ?? 0,
         bytes: row?.bytes ?? null,
@@ -557,10 +582,14 @@ export class HistoryBulks {
         );
         continue;
       }
-      // a Sparks clear: its own half, as at its commit point, before the record changes (mend of vf-clear.1)
-      if (bulk === "sparks") this.#sparksCommitted(store);
+      // a Sparks clear: its own half, as at its commit point, before the record changes. When it cannot run, or a
+      // spark may still hold a session the tombs name, the clear is left unfinished for the next ready (HR-V4,
+      // 2026-11-27): published, the tombs would name a store no longer listed, and no later I8 would see it.
+      if (bulk === "sparks" && !this.#sparksCommitted(store)) continue;
       // the model already moved this bulk past that store (its clear reached the model and not rosetta: a record
-      // rosetta refused, or one that could not be written): only the publish is left to do
+      // rosetta refused, or one that could not be written): only the publish is left to do. A model that reads its
+      // bulks from the record it last wrote, and rolls back with it, never comes here: it still names the old store,
+      // and the second `clear` below adds nothing to the first (S15.4: one name in `delete`, one generation on).
       if (def.store !== store) {
         finished.push({ bulk, store });
         continue;
@@ -608,16 +637,17 @@ export class HistoryBulks {
 
   /** I8's finish of a Sparks clear, before its record changes: the sparks' own half at the time its tombs were
    * written (the latest tomb of that clear's store), so a spark whose record already says a later clear, or a
-   * conversation begun since, is left as it is. */
-  #sparksCommitted(store: string): void {
+   * conversation begun since, is left as it is. False when the clear must wait: no half registered yet, its tombs
+   * unread, or a spark that may still hold its session. */
+  #sparksCommitted(store: string): boolean {
     const half = this.#sparksHalf;
     if (half === undefined) {
       this.#logger.warn(
         "fieldd.history.sparks_half_missing",
-        "A Sparks clear was finished with no one to finish the sparks' own half",
+        "A Sparks clear waits: no one is here yet to finish the sparks' own half",
         { store },
       );
-      return;
+      return false;
     }
     let at: string | undefined;
     try {
@@ -628,11 +658,26 @@ export class HistoryBulks {
         "The Sparks clear's tombs could not be read; the sparks' own half waits",
         { store, reason: reasonOf(error) },
       );
-      return;
+      return false;
     }
-    if (at === undefined) return;
-    const when = at;
-    this.#afterTombs(() => half.committed(when));
+    if (at === undefined) return true;
+    let done = false;
+    try {
+      done = half.committed(at);
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.sparks_half_unfinished",
+        "The sparks' own half of a committed clear did not finish",
+        { reason: reasonOf(error) },
+      );
+    }
+    if (!done)
+      this.#logger.warn(
+        "fieldd.history.sparks_half_waits",
+        "A Sparks clear waits for the next ready: a spark may still hold a session its tombs name",
+        { store },
+      );
+    return done;
   }
 
   /** The time the marks record gave the Sparks clear's tombs of `store`: the latest; undefined when none stands. */
@@ -766,7 +811,7 @@ export class HistoryBulks {
    * tombstone (`record.wouldPublish`), changing nothing; a refusal answers `clear-failed` before any tomb.
    *
    * "Clear all" tries each of its bulks so, one by one (the member takes one bulk), and each with the rows of EVERY
-   * bulk it clears, one row per (agent, session) (mend of vf-clear.1, 2026-11-27). A tomb of a kind lands in that
+   * bulk it clears, one row per (agent, session) (HR-V4, 2026-11-27). A tomb of a kind lands in that
    * kind's `T(kind)` on every source of the kind whichever bulk names it, and S1's bound and I5 read a tomb's agent and
    * session, never its store: two bulks' tombs that pass alone can pass the bound together, and a clear tried bulk
    * by bulk with its own rows would write tombs for a record that is refused at its publish, and at every one after.
@@ -797,6 +842,7 @@ export class HistoryBulks {
 
   /** Step 4: every plan's tombs, durably, each against its own bulk and store. A failure here changed no record. */
   #tombstone(plans: readonly ClearPlan[]): void {
+    let wrote = false;
     for (const plan of plans) {
       if (plan.tombs.length === 0) continue;
       try {
@@ -809,8 +855,12 @@ export class HistoryBulks {
           { bulk: plan.def.id, store: plan.def.store },
         );
       } catch (error) {
-        throw this.#failed("the clear's tombs could not be written", error);
+        // an earlier plan's tombs are durable: the clear is committed, and I8 finishes that bulk (HR-V4, 2026-11-27)
+        throw wrote
+          ? this.#committed("a later bulk's tombs could not be written", error)
+          : this.#failed("the clear's tombs could not be written", error);
       }
+      wrote = true;
     }
   }
 
@@ -901,6 +951,20 @@ export class HistoryBulks {
     this.#logger.warn(
       "fieldd.history.clear_unfinished",
       "A clear's tombs are written and its record is not applied; it is finished at the next ready",
+      {
+        why,
+        reason: reasonOf(error),
+      },
+    );
+    return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
+  }
+
+  /** A profile's end the record's model holds and rosetta did not take: no tomb tracks it, and the next publish of the
+   * record carries it. Said `clear-failed` (S16 item 2), with the honest line in the log (HR-V4, 2026-11-27). */
+  #unpublished(why: string, error: unknown): RpcCallError {
+    this.#logger.warn(
+      "fieldd.history.profile_end_unpublished",
+      "A profile's end is in the record and did not reach rosetta; the next publish carries it",
       {
         why,
         reason: reasonOf(error),
@@ -1229,6 +1293,8 @@ export function sparkHistoryOf(
     conversations: rows.length,
     bytes: standing.bytes,
   };
+  // The last clear, as the sparks that exist say it (each record's `historyClearedAt`): the ports give no time per
+  // bulk. So it is `null` after a clear that found no spark, or once every spark it found was deleted.
   const cleared = existing.reduce<number | null>((latest, spark) => {
     const at =
       typeof spark.historyClearedAt === "string" ? Date.parse(spark.historyClearedAt) : Number.NaN;

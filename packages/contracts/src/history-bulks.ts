@@ -173,7 +173,7 @@ export const HISTORY_CLEAR_REFUSALS = {
 } as const;
 
 /** UNAVAILABLE's details for a clear refused: `remaining` counts the runs still live (`sessions-running`,
- * `sparks-running`). HR (2026-11-27, the lead's settle of S16 item 8): the Sparks clear's `sparks-running` also counts
+ * `sparks-running`). HR-V4 (2026-11-27, S16 item 8 as amended): the Sparks clear's `sparks-running` also counts
  * `sparks`, the sparks with a run that would not stop, each spark once, a crew's run in a spark's folder counted under
  * that spark. Optional on the wire: a reader that gets none says `remaining`. */
 export const HistoryClearUnavailableDetails = UnavailableDetails.extend({

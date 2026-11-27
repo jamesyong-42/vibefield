@@ -216,7 +216,7 @@ export interface SparkServiceOptions {
     /** OB custody — the spark this wake is waking */
     spark?: SparkId,
   ): Promise<{ runtimeRunId: string } | undefined>;
-  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the Sparks clears asked and not yet answered
+  /** HR-V4 (2026-11-27): the Sparks clears asked and not yet answered
    * (`HistoryBulks.sparksClearUnderWay`; vh-6 wires it), undefined when none is. A wake waits for them before it reads
    * the spark's session, so it never resumes the session such a clear drops. */
   sparkHistoryClear?(): Promise<unknown> | undefined;
@@ -264,7 +264,7 @@ export class SparkService {
     if (this.opts.store.named(params.name))
       throw refused("another spark has that name", "name-taken");
     this.opts.requireSupport(params.agent);
-    // HR-V4 (mend of vf-clear.1, 2026-11-27): a spark is born after a Sparks clear under way, never inside it
+    // HR-V4 (2026-11-27): a spark is born after a Sparks clear under way, never inside it
     return this.#afterSparksClear(() => this.#hatchNow(params, principal));
   }
 
@@ -272,6 +272,10 @@ export class SparkService {
     params: ComposeSparksHatchParams,
     principal: GrantPrincipal,
   ): Promise<SparkSummary> {
+    // HR-V4 (2026-11-27): two hatches of one name may both have waited for a Sparks clear; from this look to the
+    // write below nothing awaits, so the second is refused here
+    if (this.opts.store.named(params.name))
+      throw refused("another spark has that name", "name-taken");
     const id = SparkStore.mintId();
     const slug = sparkSlug(params.name, (s) => existsSync(join(this.opts.homes, s)));
     const folder = join(this.opts.homes, slug);
@@ -324,7 +328,7 @@ export class SparkService {
     return wake;
   }
 
-  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the wakes (and hatches) past their wait for a Sparks clear and not yet
+  /** HR-V4 (2026-11-27): the wakes (and hatches) past their wait for a Sparks clear and not yet
    * answered, each. The clear awaits them, within its bound, before it stops the sparks' runs (`SparkHistoryClear`'s
    * `wakes`), so a wake's run is live by then and stopped with the rest; a wake asked later waits for the clear
    * instead. One promise per spark: a wake is joined per spark, and a hatch is a spark of its own. */
