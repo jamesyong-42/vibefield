@@ -31,9 +31,12 @@ import {
 } from "../src/field/desk/agent/applier";
 import { madePaneRemover } from "../src/field/desk/agent/made-panes";
 import { type MountedDesk, publishDesk } from "../src/field/desk/desk-door";
+import { homeOf } from "../src/field/desk/homes/home-cell";
+import { publishHomes, startDeskHomes } from "../src/field/desk/homes/homes";
 import { buildRegistry, createFieldEngine } from "../src/field-engine";
 import { type RendererLogger, setRendererLogger } from "../src/logging";
 import { objectBindingsFrom } from "../src/plugin-host/build-widget";
+import { fakeDoor, heldSettle, microtasks, WHERE_MADE } from "./desk-homes-fixture";
 
 type Ok = Extract<ObjectIntentAnswer, { ok: true }>;
 
@@ -514,12 +517,44 @@ describe("an iOS Simulator an agent places (item 581 overturned, 2026-11-24)", (
         (object) => object.kind === phone.SIMULATOR_TYPE,
       ).length;
     };
-    return { placeWith, phones };
+    return { ce, placeWith, phones };
   }
   const bound = {
     deviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
     runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
   };
+
+  it("stamps the phone it places as made on this desktop at once, keeping the binding it was placed with (WO-2)", async () => {
+    const { ce, placeWith } = phoneBoard();
+    const store = fakeDoor("local-x");
+    const homes = startDeskHomes({
+      engine: ce,
+      docId: "doc-1",
+      door: store.door,
+      settle: heldSettle().settle,
+      whereMade: WHERE_MADE,
+    });
+    const unpublish = publishHomes(homes);
+    try {
+      await microtasks(); // the desktop's fieldd said which desktop it is
+      const answer = placeWith({ binding: { ...bound, dedicated: true } });
+      if (!answer.ok) throw new Error(`refused: ${answer.fact}`);
+      const e = ce.docs.current()?.store.resolve((answer.value as { key: string }).key as never);
+      if (e === undefined) throw new Error("no phone");
+      // at once, in the place's own task: no scan has run
+      expect(homeOf(ce.world, e as Entity)).toMatchObject({ device: "local-x", how: "made" });
+      await microtasks();
+      const cell = ce.world.get(
+        e as Entity,
+        ce.catalog.widget(phone.SIMULATOR_TYPE)?.groups[0]?.component as never,
+      ) as { binding: string };
+      expect(JSON.parse(cell.binding)).toEqual({ ...bound, dedicated: true });
+      expect(homes.stateOf(ce.docs.current()?.store.keyOf(e as Entity) as string)).toBe("here");
+    } finally {
+      unpublish();
+      homes.dispose();
+    }
+  });
 
   it("places one bound to nothing, or to a device of its own", () => {
     const { placeWith, phones } = phoneBoard();

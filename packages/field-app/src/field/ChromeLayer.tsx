@@ -56,6 +56,8 @@ import { PluginSurfaceHost } from "../hud/PluginSurfaceSlot";
 import { SettingsPanelMount } from "../panels";
 import { deskAgentDoorOver, followDeskAgent } from "./desk/agent/applier";
 import { SelectionBar } from "./desk/bar/SelectionBar";
+import { followDeskHomes } from "./desk/homes/follow-homes";
+import { homeDoorOver } from "./desk/homes/home-door";
 import { useBoardFacts } from "./desk/pegboard/board-door";
 import { Pegboard } from "./desk/pegboard/Pegboard";
 import { useSettingsChord } from "./me-menu-wiring";
@@ -164,6 +166,9 @@ export function ChromeLayer({
   useEffect(() => startNeedsNotices(needsNoticesPortOver(fieldd)), [fieldd]);
   // An agent's work on the desk (OB-3c): the window that has the board carries out what fieldd asks of it.
   useEffect(() => followDeskAgent(deskAgentDoorOver(fieldd)), [fieldd]);
+  // Where each object of a kind that lives where it is made lives (WO-2): its home stamped where it is made, the
+  // one-time claim of one made before homes, over this desktop's own fieldd (`objects.home.*`)
+  useEffect(() => followDeskHomes(homeDoorOver(fieldd)), [fieldd]);
   // The hand's doors to the desk's objects (OB-L1): the grant, a card's ref, and finding an object again
   useEffect(() => installObjectsDoor(fieldd), [fieldd]);
   // Chat's create (SP-1c): the New spark sheet asks fieldd through the same client — and so do @'s rows in Chat's

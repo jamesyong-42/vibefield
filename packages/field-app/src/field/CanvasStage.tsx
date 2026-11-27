@@ -51,6 +51,7 @@ import { useDeskLight } from "./desk/desk-light-live";
 import { announceMissing } from "./desk/desk-notices";
 import { objectWords, stagedTitles } from "./desk/desk-object-words";
 import { type DeskUnavailableWords, degradedNotice, unavailableWords } from "./desk/desk-words";
+import { homesFor } from "./desk/homes/homes";
 import { PeersOnTheMat } from "./desk/peers/PeersOnTheMat";
 import { bindDeskZoomFeedback } from "./desk/zoom-feedback";
 
@@ -209,7 +210,8 @@ export function CanvasStage({
               }
             },
             mintClient: currentWindowClient,
-            gate: createLiveGate({ engine: ce, registry }),
+            // WO-2 (2026-11-27): and by where the object lives — the mounted desk's homes, read at each ask
+            gate: createLiveGate({ engine: ce, registry, homes: () => homesFor(ce) }),
             device: () => deviceRef.current ?? undefined,
             writer: createLiveTexture,
             ...(previewBatch !== "0"

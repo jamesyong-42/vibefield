@@ -16,6 +16,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deskCardTarget, followDeskCardTarget } from "../src/field/desk/desk-card-target";
 import { type MountedDesk, publishDesk } from "../src/field/desk/desk-door";
+import { type DeskHomes, publishHomes } from "../src/field/desk/homes/homes";
 import {
   CarriedCardLayer,
   CarriedCardView,
@@ -1773,6 +1774,36 @@ describe("the desk plays the chosen face (OB-1b, §4.4)", () => {
       note: "The desk can't open a page yet",
     });
     expect(spawned).toEqual([]);
+  });
+
+  it("stamps the pane a link's drop makes as made on this desktop, keeping its address (WO-2)", async () => {
+    const { desk, spawned } = deskOf();
+    // this desk holds a browser pane
+    const catalog = (desk.engine as unknown as { catalog: { widget: (type: string) => unknown } })
+      .catalog;
+    const widget = catalog.widget;
+    catalog.widget = (type) =>
+      type === "vibefield.browser-pane" ? { defaultSize: { w: 640, h: 400 } } : widget(type);
+    const made: unknown[] = [];
+    const unpublish = publishHomes({
+      engine: desk.engine,
+      madeHere: (e: unknown) => made.push(e),
+    } as unknown as DeskHomes);
+    try {
+      await expect(
+        deskCardTarget(desk, { host: {} }).play(LINK, "address", { x: 400, y: 300 }),
+      ).resolves.toEqual({ ok: true, note: OUTCOME_WORDS.placedPage });
+      expect(spawned).toEqual([
+        {
+          type: "vibefield.browser-pane",
+          at: expect.objectContaining({ props: { url: "https://a.example/" } }),
+        },
+      ]);
+      // the one it spawned, told to the homes at once
+      expect(made).toEqual([1]);
+    } finally {
+      unpublish();
+    }
   });
 
   it("looks at a ref's object (the camera to it, and it selected), through `objects.resolve`", async () => {

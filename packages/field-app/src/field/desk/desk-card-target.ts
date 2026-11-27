@@ -32,6 +32,7 @@ import { type FieldHost, peekHost } from "../../host";
 import { getRendererLogger } from "../../logging";
 import { deskBlobs } from "./desk-blobs";
 import { currentDesk, type MountedDesk, subscribeDesk } from "./desk-door";
+import { homesFor } from "./homes/homes";
 import { lookAtObject } from "./look-at-object";
 import { trayOf } from "./pegboard/board-door";
 
@@ -217,6 +218,8 @@ function pageOnto(
       h: size.h,
       props: { url: link.url },
     });
+    // WO-2 (2026-11-27): a pane lives on the desktop it is made on: stamped at once, keeping the address it opens
+    homesFor(desk.engine)?.madeHere(pane);
     desk.engine.ops.setSelection([pane]);
     return { ok: true, note: OUTCOME_WORDS.placedPage };
   } catch (cause) {

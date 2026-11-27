@@ -8,6 +8,8 @@
 // the pair that source needs: a bound Simulator's is `surface.attach` and `surface.simulator` (item 569: at its default
 // crop, the device's own display, never another app's window), as fieldd's kind→scope matrix asks of its mint. Still by
 // the OBJECT: a phone's spec grants nothing.
+// WO-2 (2026-11-27): and by WHERE the object lives. An object of a kind that lives where it is made opens a face only on
+// the desktop its home names, once that home has settled (`homes`): a desktop whose claim lost never mints its surface.
 
 import type { CanvasEngine, WidgetType } from "@vibecook/ice";
 import { PrefabId } from "@vibecook/ice";
@@ -46,6 +48,10 @@ export function grantsOf(plugin: RegisteredPlugin<WidgetType>): readonly string[
 export function createLiveGate(deps: {
   readonly engine: CanvasEngine;
   readonly registry: PluginRegistry<WidgetType>;
+  /** WO-2 (2026-11-27): the mounted desk's homes (field/desk/homes/homes.ts). An object of a kind that lives where it is
+   * made opens a face only on the desktop it lives on: elsewhere, or while its home settles, its face is refused. Absent
+   * (or null: no homes started for this desk), nothing is refused for where an object lives. */
+  readonly homes?: () => { refusal(key: string): string | undefined } | null;
 }): (key: string, source?: LiveFaceSource) => LiveGateAnswer {
   return (key, source = "browser") => {
     const store = deps.engine.docs.current()?.store;
@@ -54,6 +60,8 @@ export function createLiveGate(deps: {
       return { refused: "no object on this board holds this face" };
     const type = deps.engine.world.get(entity, PrefabId)?.id;
     if (typeof type !== "string") return { refused: "the object has no type" };
+    const elsewhere = deps.homes?.()?.refusal(key);
+    if (elsewhere !== undefined) return { refused: elsewhere };
     const pluginId = deps.registry.ownerOf(type);
     const plugin = pluginId === undefined ? undefined : deps.registry.plugin(pluginId);
     if (plugin === undefined) return { refused: `${type} is no plugin's: it opens no page` };

@@ -49,6 +49,7 @@ import { askAgain } from "../../../reconnect";
 import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
+import { homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
 
 // THE WINDOW'S APPLIER (OB-3c; thinking-objects-at-work.md §5.5, CP-D13, OB-L4, OB-L5). fieldd records an intent and this
@@ -535,6 +536,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     }
     placed += 1;
     project(e);
+    // WO-2 (2026-11-27): an object of a kind that lives where it is made lives on THIS desktop, the one whose window
+    // placed it (an agent's place, the pages room's pane): stamped at once, keeping the props it was placed with
+    homesFor(engine)?.madeHere(e);
     const key = session.store.keyOf(e) as string | undefined;
     if (key === undefined || typeOf(e) === undefined) {
       if (made !== undefined) live?.declineMade(made);
@@ -699,6 +703,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         return refused(intent, "gone", WORDS.gone);
       }
       project(e);
+      // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once
+      homesFor(engine)?.madeHere(e);
       const key = session.store.keyOf(e) as string | undefined;
       return key === undefined
         ? refused(intent, "failed", "The object did not reach the desk.")
