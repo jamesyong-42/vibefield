@@ -110,9 +110,10 @@ export interface SparksBulkSteps {
  * clear a fieldd left unfinished does it too (mend of vf-clear.1, 2026-11-27). Neither throws: each logs what it
  * could not do, and the next Sparks clear does it again. */
 export interface SparksOwnHalf {
-  /** the commit point of the Sparks clear whose tombs were written at `at`: every spark whose record does not yet
-   * say that clear gets its run files moved aside and its session dropped; a deleted spark's run files are moved
-   * aside. A spark whose record already says it (a conversation begun after the clear) is never touched. */
+  /** the commit point of the Sparks clear whose tombs were written at `at`: every spark born by then whose record
+   * does not yet say that clear, and whose session is not live now, gets its run files moved aside and its session
+   * dropped; a deleted spark's run files older than `at` are moved aside. A spark whose record already says it, one
+   * hatched after it, and one talking now are never touched (HR-V4, 2026-11-27: I8 stops no run). */
   committed(at: string): void;
   /** once the cleared record is published: every aside folder of the sparks' run files removed */
   published(): void;

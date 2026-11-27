@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -47,6 +48,11 @@ const CATALOG = AGENT_CATALOG_READERS;
 const CC = "claude-code";
 const CLAUDE = CATALOG.idForKind(CC) ?? "";
 const AT = "2026-11-27T06:30:00.000Z";
+/** the time the marks record stamps the tombs: its own clock, a little after the clear's (session-marks.ts'
+ * `tombstone`), which the sparks' records take as the clear's date (HR-V4, 2026-11-27) */
+const TOMBS_AT = "2026-11-27T06:30:00.005Z";
+/** a spark hatched after the clear */
+const AFTER = "2026-11-27T07:00:00.000Z";
 const BEFORE = "2026-11-20T10:00:00.000Z";
 const keyOf = (agent: string, session: string) => JSON.stringify([agent, session]);
 
@@ -74,6 +80,8 @@ interface Setup {
   building?: boolean;
   /** the sparks' live marks (v1 in Vela's folder, c1 a crew in Orion's); false leaves This Mac's r1 alone */
   sparkMarks?: boolean;
+  /** the Sparks clear's bound on the wakes under way */
+  wakesWithinMs?: number;
 }
 
 /** What History's half does wrong, when told (2026-11-27, the mend of vf-clear.1). */
@@ -126,8 +134,11 @@ function env(setup: Setup = {}) {
     ["sp-gone0003", ["run-gone"]],
   ] as const) {
     mkdirSync(join(filesDir, id), { recursive: true });
-    for (const run of runs)
+    for (const run of runs) {
       writeFileSync(join(filesDir, id, `${run}.jsonl`), `{"seq":1,"run":"${run}"}\n`);
+      // last written before the clear, as a run's lines are that the clear finds
+      utimesSync(join(filesDir, id, `${run}.jsonl`), new Date(BEFORE), new Date(BEFORE));
+    }
     writeFileSync(kept(id), `{"format":1,"id":"${id}","crews":[]}\n`);
     writeFileSync(join(filesDir, id, "notes.txt"), "not a run's file\n");
   }
@@ -174,7 +185,8 @@ function env(setup: Setup = {}) {
     tombstone: (rows, of) => {
       log.push(`tombstone ${of.bulk} ${of.store} ${rows.map((r) => r.session).join(",")}`);
       if (faults.tombsFail) throw new Error("ENOSPC: the marks record could not be made durable");
-      for (const each of rows) tombs.push({ ...each, bulk: of.bulk, store: of.store, at: AT });
+      for (const each of rows)
+        tombs.push({ ...each, bulk: of.bulk, store: of.store, at: TOMBS_AT });
       return rows.length;
     },
   };
@@ -278,7 +290,7 @@ function env(setup: Setup = {}) {
       throw new Error("deleted outside the record");
     },
   };
-  const hooks: { stopHeld?: Promise<void>; wakes?: () => Promise<unknown> } = {};
+  const hooks: { stopHeld?: Promise<void>; wakes?: () => readonly Promise<unknown>[] } = {};
   let live = [...(setup.live ?? [])];
   const stubborn = new Set(setup.stubborn ?? []);
   const late: string[] = [];
@@ -328,7 +340,8 @@ function env(setup: Setup = {}) {
       },
     },
     filesDir,
-    wakes: () => hooks.wakes?.() ?? Promise.resolve(),
+    wakes: () => hooks.wakes?.() ?? [],
+    ...(setup.wakesWithinMs !== undefined ? { wakesWithinMs: setup.wakesWithinMs } : {}),
     now: () => new Date(AT),
   });
   const files = () =>
@@ -353,6 +366,14 @@ function env(setup: Setup = {}) {
     bulks,
     faults,
     hooks,
+    /** a spark's record written, with its home */
+    addSpark: spark,
+    /** a run file written in a spark folder of fieldd's, last written at `at` */
+    runFile: (id: string, run: string, at: string) => {
+      mkdirSync(join(filesDir, id), { recursive: true });
+      writeFileSync(join(filesDir, id, `${run}.jsonl`), `{"seq":1,"run":"${run}"}\n`);
+      utimesSync(join(filesDir, id, `${run}.jsonl`), new Date(at), new Date(at));
+    },
     /** a run the runtime starts between the stop and the look after it */
     lateRun: (run: string) => {
       late.push(run);
@@ -455,7 +476,7 @@ describe("clearing spark history (S16 item 8)", () => {
       ).toEqual(["v1", "v0", "c1"]);
       for (const spark of [e.vela, e.orion]) {
         expect(e.sparkStore.get(spark.id)?.session, fault).toBeUndefined();
-        expect(e.sparkStore.get(spark.id)?.historyClearedAt, fault).toBe(AT);
+        expect(e.sparkStore.get(spark.id)?.historyClearedAt, fault).toBe(TOMBS_AT);
       }
       expect(runFiles(e), fault).toEqual({
         "sp-gone0003": [],
@@ -478,7 +499,56 @@ describe("clearing spark history (S16 item 8)", () => {
         [e.vela.id]: ["kept.json", "notes.txt", "run-new.jsonl"],
       });
       expect(e.sparkStore.get(e.vela.id)?.session, fault).toEqual({ runtimeRunId: "run-new" });
-      expect(e.sparkStore.get(e.vela.id)?.historyClearedAt, fault).toBe(AT);
+      expect(e.sparkStore.get(e.vela.id)?.historyClearedAt, fault).toBe(TOMBS_AT);
+    }
+  });
+
+  // HR-V4 (2026-11-27): I8 stops no run, so its finish of a Sparks clear leaves a spark hatched after the clear, a
+  // spark talking now, and the run files a deleted spark wrote after the clear. Before, each was taken for a spark the
+  // clear had not recorded: its session dropped, its date set before its birth, its lines moved from under its run.
+  it("I8's finish of a committed Sparks clear leaves a spark hatched since, a spark talking now, and a deleted spark's lines written since", async () => {
+    for (const fault of ["rolled-back", "throw", "clearFails"] as const) {
+      const e = env();
+      if (fault === "clearFails") e.faults.clearFails = true;
+      else e.faults.apply = fault;
+      expect((await refusedWith(e.clearer.clear())).details, fault).toEqual({
+        service: "index",
+        state: "clear-failed",
+      });
+      // the clear has answered: hatches and wakes go on. Nova is hatched and talks
+      const nova = e.addSpark("sp-nova0004", "Nova", {
+        createdAt: AFTER,
+        updatedAt: AFTER,
+        turnedAt: null,
+        session: { runtimeRunId: "run-nova" },
+      });
+      e.runFile(nova.id, "run-nova", AFTER);
+      // Orion's record never said the clear (its write failed), and Orion is woken and talking now
+      const { historyClearedAt: _h, ...orion } = e.sparkStore.get(e.orion.id) as SparkRecord;
+      e.sparkStore.write({ ...orion, session: { runtimeRunId: "run-orion-live" } });
+      e.runFile(e.orion.id, "run-orion-live", AFTER);
+      e.goLive("run-orion-live");
+      // a spark hatched after the clear and deleted since left its lines
+      e.runFile("sp-late0005", "run-late", AFTER);
+      e.faults.apply = "applied";
+      e.faults.clearFails = false;
+      expect(await e.bulks.finishInterrupted(), fault).toEqual([
+        { bulk: "sparks", store: "sparks" },
+      ]);
+      expect(e.sparkStore.get(nova.id)?.session, fault).toEqual({ runtimeRunId: "run-nova" });
+      expect(e.sparkStore.get(nova.id)?.historyClearedAt, fault).toBeUndefined();
+      expect(e.sparkStore.get(e.orion.id)?.session, fault).toEqual({
+        runtimeRunId: "run-orion-live",
+      });
+      expect(e.sparkStore.get(e.orion.id)?.historyClearedAt, fault).toBeUndefined();
+      // the finish ran (the aside folders are gone) and moved none of the lines written since
+      expect(e.files(), fault).toEqual({
+        "sp-gone0003": ["kept.json", "notes.txt"],
+        "sp-late0005": ["run-late.jsonl"],
+        [nova.id]: ["run-nova.jsonl"],
+        [e.orion.id]: ["kept.json", "notes.txt", "run-orion-live.jsonl"],
+        [e.vela.id]: ["kept.json", "notes.txt"],
+      });
     }
   });
 
@@ -515,7 +585,7 @@ describe("clearing spark history (S16 item 8)", () => {
     await e.clearer.clear();
     const after = e.sparkStore.get(e.vela.id);
     expect(after?.session).toBeUndefined();
-    expect(after?.historyClearedAt).toBe(AT);
+    expect(after?.historyClearedAt).toBe(TOMBS_AT);
     const { session: _s, ...was } = before as SparkRecord;
     const { historyClearedAt: _h, ...is } = after as SparkRecord;
     expect(is).toEqual(was);
@@ -646,7 +716,7 @@ describe("clearing spark history (S16 item 8)", () => {
     fail = false;
     await e.clearer.clear();
     expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
-    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(TOMBS_AT);
   });
 });
 
@@ -655,13 +725,32 @@ describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.
   const service = (
     e: ReturnType<typeof env>,
     calls: string[],
-    resumeHeld: Promise<void> = Promise.resolve(),
+    resumeHeld: (run: string) => Promise<void> = () => Promise.resolve(),
   ) =>
     new SparkService({
       store: e.sparkStore,
       homes: e.homes,
       requireSupport: () => {},
-      profileSets: async () => [],
+      // This Mac's set, signed in to the sparks' agent: what a hatch reads
+      profileSets: async () => [
+        {
+          id: "native",
+          kind: "native",
+          label: "This Mac",
+          default: true,
+          createdAt: BEFORE,
+          personas: [
+            {
+              profileId: `${CLAUDE}:native`,
+              provider: CLAUDE,
+              label: CLAUDE,
+              kind: "managed",
+              createdAt: BEFORE,
+              identity: { loggedIn: true, verifiedAt: BEFORE },
+            },
+          ],
+        },
+      ],
       runs: () => [],
       spawn: async () => {
         calls.push("spawn");
@@ -669,7 +758,7 @@ describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.
       },
       resume: async (run) => {
         calls.push(`resume ${run}`);
-        await resumeHeld;
+        await resumeHeld(run);
         return { runtimeRunId: run };
       },
       sparkHistoryClear: () => e.bulks.sparksClearUnderWay(),
@@ -695,7 +784,7 @@ describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.
     await woke;
     expect(calls).toEqual(["spawn"]);
     expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-fresh" });
-    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(TOMBS_AT);
   });
 
   it("a wake under way when the clear is asked is answered before the stop, and its run is stopped and its session dropped", async () => {
@@ -705,7 +794,7 @@ describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.
       release = resolve;
     });
     const calls: string[] = [];
-    const sparks = service(e, calls, resumeHeld);
+    const sparks = service(e, calls, () => resumeHeld);
     e.hooks.wakes = () => sparks.wakesUnderWay();
     const woke = sparks.open(e.vela.id, principal);
     await ticks();
@@ -720,6 +809,69 @@ describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.
     const answer = await clearing;
     expect(answer.stopped).toBe(1);
     expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
-    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(TOMBS_AT);
+  });
+
+  it("a hatch asked while the clear runs waits for it: the new spark's first session is never dropped", async () => {
+    const e = env({ live: ["run-vela"] });
+    let release = () => {};
+    e.hooks.stopHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    const sparks = service(e, calls);
+    e.hooks.wakes = () => sparks.wakesUnderWay();
+    const clearing = e.clearer.clear();
+    while (!e.log.includes("stopIn sparks")) await ticks(1);
+    const hatched = sparks.hatch(
+      {
+        name: "Nova",
+        face: { seed: 3 },
+        agent: CLAUDE,
+        profiles: ["native"],
+        thinksUnder: "native",
+      },
+      principal,
+    );
+    await ticks();
+    expect(calls).toEqual([]);
+    release();
+    await clearing;
+    const nova = await hatched;
+    expect(calls).toEqual(["spawn"]);
+    expect(e.sparkStore.get(nova.id)?.session).toEqual({ runtimeRunId: "run-fresh" });
+    expect(e.sparkStore.get(nova.id)?.historyClearedAt).toBeUndefined();
+  });
+
+  // HR-V4 (2026-11-27): the clear's wait for the wakes under way is bounded. A wake that never answers (a resume or a
+  // spawn that hangs) refuses the clear before anything is stopped or tombed, and lets go of the clears' lock and of
+  // the wakes waiting for the clear.
+  it("a wake that does not answer refuses the clear sparks-running within its bound, changing nothing; I8 and another spark's wake then go ahead", async () => {
+    const e = env({ wakesWithinMs: 50 });
+    const calls: string[] = [];
+    const sparks = service(e, calls, (run) =>
+      run === "run-vela" ? new Promise<void>(() => {}) : Promise.resolve(),
+    );
+    e.hooks.wakes = () => sparks.wakesUnderWay();
+    void sparks.open(e.vela.id, principal);
+    await ticks();
+    expect(calls).toEqual(["resume run-vela"]);
+    const filesBefore = e.files();
+    const clearing = e.clearer.clear();
+    const finishing = e.bulks.finishInterrupted();
+    const orion = sparks.open(e.orion.id, principal);
+    expect(await refusedWith(clearing)).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "compose", state: "sparks-running", remaining: 1, sparks: 1 },
+    });
+    expect(e.log).toEqual(["stores"]);
+    expect(e.tombs).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    expect(await finishing).toEqual([]);
+    await orion;
+    expect(calls).toEqual(["resume run-vela", "resume run-orion"]);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    expect(e.sparkStore.get(e.orion.id)?.session).toEqual({ runtimeRunId: "run-orion" });
   });
 });

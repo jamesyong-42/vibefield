@@ -324,11 +324,12 @@ export class SparkService {
     return wake;
   }
 
-  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the wakes that began before a Sparks clear was asked, settled together.
-   * The clear awaits them before it stops the sparks' runs (`SparkHistoryClear`'s `wakes`), so a wake's run is live
-   * by then and stopped with the rest; a wake asked later waits for the clear instead. */
-  wakesUnderWay(): Promise<void> {
-    return Promise.allSettled([...this.#waking]).then(() => undefined);
+  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the wakes (and hatches) past their wait for a Sparks clear and not yet
+   * answered, each. The clear awaits them, within its bound, before it stops the sparks' runs (`SparkHistoryClear`'s
+   * `wakes`), so a wake's run is live by then and stopped with the rest; a wake asked later waits for the clear
+   * instead. One promise per spark: a wake is joined per spark, and a hatch is a spark of its own. */
+  wakesUnderWay(): readonly Promise<unknown>[] {
+    return [...this.#waking];
   }
 
   #wake(id: SparkId, principal: GrantPrincipal): Promise<SparkSummary> {

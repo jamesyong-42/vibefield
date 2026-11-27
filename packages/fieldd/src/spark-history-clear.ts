@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   type ComposeSparksHistoryClearResult,
@@ -35,11 +35,18 @@ import { isKeptSparkId, runOfFile } from "./spark-transcript-lines";
 // session (S14.1) and the next render would read the cleared conversation back. A clear refused before its tombs
 // (the stop, the try, the tombs themselves) moves nothing and writes no record. A clear a fieldd left committed and
 // unfinished is finished by I8 (`HistoryBulks.finishInterrupted`), which runs steps 4 and 5 for each spark that
-// clear did not record yet, and step 6 once it publishes.
+// clear did not record yet, and step 6 once it publishes. I8 stops no run, so it leaves alone a spark born after the
+// clear and a spark whose session is live now, and in a folder no spark of the list owns it moves only the run files
+// older than the clear (HR-V4, 2026-11-27): a conversation begun after the clear is nobody's clear.
 // A spark's record is touched only by step 5's two fields; its home and its kept record never.
 
 /** The folder a clear moves a spark's run files into before it removes them: a dot-folder no reader takes for a run. */
 export const CLEARED_ASIDE_PREFIX = ".cleared-";
+
+/** How long the Sparks clear waits for the sparks' wakes under way before it stops anything (HR-V4, 2026-11-27). A
+ * wake that has not answered by then refuses the clear `sparks-running`, changing nothing, so one runtime that hangs
+ * holds neither History's clears nor any other spark's wake. A fieldd choice, not a wire figure: room for a spawn. */
+export const SPARK_WAKES_WITHIN_MS = 10_000;
 
 export interface SparkHistoryClearOptions {
   /** History's bulks: the clears' one lock and the Sparks bulk's steps */
@@ -48,15 +55,17 @@ export interface SparkHistoryClearOptions {
   readonly runs: LiveRunsPort;
   /** the sparks' records (`SparkStore`): the sparks that exist, and the one write that clears a spark's history */
   readonly store: {
-    list(): readonly Pick<SparkRecord, "id" | "historyClearedAt">[];
+    list(): readonly Pick<SparkRecord, "id" | "historyClearedAt" | "createdAt" | "session">[];
     clearHistory(id: SparkId, at: string): boolean;
   };
   /** LAYOUT.SPARK_FILES_DIR under the user root, absolute: one folder of fieldd's per spark, named by its id */
   readonly filesDir: string;
-  /** the sparks' wakes under way (`SparkService.wakesUnderWay`; vh-6 wires it): awaited before the stop, so a wake
-   * that began before this clear was asked has its run live, and stopped with the rest. A wake asked after it waits
-   * for the clear (`HistoryBulks.sparksClearUnderWay`). */
-  wakes?(): Promise<unknown>;
+  /** the sparks' wakes under way, each (`SparkService.wakesUnderWay`; vh-6 wires it): awaited before the stop, so a
+   * wake that began before this clear was asked has its run live, and stopped with the rest. A wake asked after it
+   * waits for the clear (`HistoryBulks.sparksClearUnderWay`). Bounded by `wakesWithinMs`. */
+  wakes?(): readonly Promise<unknown>[];
+  /** the bound on that wait (`SPARK_WAKES_WITHIN_MS` by default; a test seam) */
+  readonly wakesWithinMs?: number;
   now(): Date;
   readonly logger?: Logger;
 }
@@ -84,8 +93,29 @@ export class SparkHistoryClear {
     return this.#opts.bulks.sparksClear(async (steps) => {
       // 1. refuse, changing nothing
       await steps.refuseUnready();
-      // a wake under way since before this clear was asked is answered first: its run is then live, and stopped below
-      await this.#opts.wakes?.().catch(() => undefined);
+      // a wake under way since before this clear was asked is answered first: its run is then live, and stopped below.
+      // One that does not answer within the bound refuses the clear before anything is stopped or tombed, so the
+      // clears' lock and the wakes waiting for this clear are let go (HR-V4, 2026-11-27).
+      const unanswered = await this.#wakesUnanswered();
+      if (unanswered > 0) {
+        this.#logger.warn(
+          "fieldd.compose.spark_wakes_unanswered",
+          "A spark's wake did not answer; spark history was not cleared",
+          { wakes: unanswered },
+        );
+        throw new RpcCallError(
+          "UNAVAILABLE",
+          "a spark's wake did not answer; nothing was cleared",
+          true,
+          {
+            service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE,
+            state: HISTORY_CLEAR_REFUSALS.STATE_SPARKS_RUNNING,
+            remaining: unanswered,
+            // one spark per wake: a wake is joined per spark, and a hatch is a spark of its own
+            sparks: unanswered,
+          },
+        );
+      }
       // 2. every spark run stopped first (ruled 2026-11-26, build question 6), or nothing is removed
       const stop = await this.#opts.runs.stopIn("sparks");
       // a run that began after the stop is as live as one that would not stop: it names no spark here
@@ -150,13 +180,16 @@ export class SparkHistoryClear {
   }
 
   /** Steps 4 and 5, at the commit point of the clear whose tombs were written at `at`: the run files moved aside, then
-   * the records written, for every spark (`onlyUnrecorded` false: the clear itself) or for each spark whose record
-   * does not yet say a clear at or after `at` (true: I8's finish, which never touches a conversation begun after the
-   * clear). A deleted spark's folder is always the clear's. Answers the records written and the first failure; what
-   * failed is logged and the rest still runs. */
+   * the records written, for every spark (`onlyUnrecorded` false: the clear itself, every spark run stopped) or, for
+   * I8's finish (true), which stops no run and never touches a conversation begun after the clear, for each spark
+   * that was born by `at`, whose record does not yet say a clear at or after `at`, and whose session is not live now;
+   * in a folder no spark of the list owns (a deleted spark's), I8 moves only the run files older than `at`. Answers
+   * the records written and the first failure; what failed is logged and the rest still runs. */
   #ownHalf(at: string, onlyUnrecorded: boolean): { cleared: number; failed: unknown } {
     let failed: unknown;
-    let sparks: readonly Pick<SparkRecord, "id" | "historyClearedAt">[] | undefined;
+    let sparks:
+      | readonly Pick<SparkRecord, "id" | "historyClearedAt" | "createdAt" | "session">[]
+      | undefined;
     try {
       sparks = this.#opts.store.list();
     } catch (error) {
@@ -167,21 +200,48 @@ export class SparkHistoryClear {
         { reason: reasonOf(error) },
       );
     }
+    // I8's finish stops no run: a spark whose session is live now is talking, and is left as it is
+    let live: ReadonlySet<string> = new Set();
+    if (onlyUnrecorded && sparks !== undefined)
+      try {
+        live = new Set(this.#opts.runs.liveIn("sparks").map((run) => run.runtimeRunId));
+      } catch (error) {
+        failed ??= error;
+        sparks = undefined;
+        this.#logger.warn(
+          "fieldd.compose.spark_runs_unread",
+          "The sparks' live runs could not be read; the sparks' own half of the clear waits",
+          { reason: reasonOf(error) },
+        );
+      }
     const since = Date.parse(at);
     const due = (sparks ?? []).filter(
       (spark) =>
         !onlyUnrecorded ||
-        typeof spark.historyClearedAt !== "string" ||
-        !(Date.parse(spark.historyClearedAt) >= since),
+        ((typeof spark.historyClearedAt !== "string" ||
+          !(Date.parse(spark.historyClearedAt) >= since)) &&
+          // born by the clear: a spark hatched after it has no date of its own, and is no conversation it cleared
+          !(Date.parse(spark.createdAt) > since) &&
+          (spark.session === undefined || !live.has(spark.session.runtimeRunId))),
     );
+    if (onlyUnrecorded)
+      for (const spark of sparks ?? [])
+        if (spark.session !== undefined && live.has(spark.session.runtimeRunId))
+          this.#logger.info(
+            "fieldd.compose.spark_history_live_left",
+            "A spark talking now was left as it is by the finish of a Sparks clear",
+            { spark: spark.id },
+          );
     const dueIds = new Set<string>(due.map((spark) => spark.id));
     const known = new Set<string>((sparks ?? []).map((spark) => spark.id));
     // step 4: the lines; with the sparks unread, I8's finish cannot tell a spark it recorded, and leaves the lines
     try {
-      this.#moveRunFilesAside(
-        at,
-        (id) => !onlyUnrecorded || (sparks !== undefined && (dueIds.has(id) || !known.has(id))),
-      );
+      this.#moveRunFilesAside(at, (id) => {
+        if (!onlyUnrecorded) return "all";
+        if (sparks === undefined) return "none";
+        if (dueIds.has(id)) return "all";
+        return known.has(id) ? "none" : "older";
+      });
     } catch (error) {
       failed ??= error;
       this.#logger.warn(
@@ -207,20 +267,52 @@ export class SparkHistoryClear {
     return { cleared, failed };
   }
 
-  /** The run files of each spark folder `due` names, moved aside together into a dot-folder no reader takes for a
-   * run. Only regular files named as runs move: `kept.json` and anything else stay. */
-  #moveRunFilesAside(at: string, due: (id: string) => boolean): void {
+  /** The run files of each spark folder, as `which` says (every one, only those last written before `at`, or none),
+   * moved aside together into a dot-folder no reader takes for a run. Only regular files named as runs move:
+   * `kept.json` and anything else stay. */
+  #moveRunFilesAside(at: string, which: (id: string) => "all" | "older" | "none"): void {
     const stamp = Date.parse(at);
     for (const folder of this.#sparkFolders()) {
-      if (!due(basename(folder))) continue;
+      const these = which(basename(folder));
+      if (these === "none") continue;
       const runs = entriesOf(folder).filter(
-        (entry) => entry.isFile() && runOfFile(entry.name) !== undefined,
+        (entry) =>
+          entry.isFile() &&
+          runOfFile(entry.name) !== undefined &&
+          (these === "all" || statSync(join(folder, entry.name)).mtimeMs < stamp),
       );
       if (runs.length === 0) continue;
       const aside = asideIn(folder, stamp);
       mkdirSync(aside, { mode: 0o700 });
       for (const entry of runs) renameSync(join(folder, entry.name), join(aside, entry.name));
     }
+  }
+
+  /** The sparks' wakes under way, awaited up to `wakesWithinMs`: answers how many had not answered by then. */
+  async #wakesUnanswered(): Promise<number> {
+    let wakes: readonly Promise<unknown>[];
+    try {
+      wakes = this.#opts.wakes?.() ?? [];
+    } catch {
+      wakes = [];
+    }
+    if (wakes.length === 0) return 0;
+    const pending = new Set(wakes);
+    for (const wake of wakes)
+      void wake.then(
+        () => pending.delete(wake),
+        () => pending.delete(wake),
+      );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.#opts.wakesWithinMs ?? SPARK_WAKES_WITHIN_MS);
+    });
+    try {
+      await Promise.race([Promise.allSettled(wakes), bound]);
+    } finally {
+      clearTimeout(timer);
+    }
+    return pending.size;
   }
 
   /** Step 6: every aside folder of every spark folder removed, an earlier clear's too. */
