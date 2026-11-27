@@ -60,8 +60,12 @@ Stated at `draft/thinking-ar-agent-plane.md` §1. Read the middle column as hard
 | Repo | Owns | Must never know |
 |---|---|---|
 | **puppeteer** (TS, in fieldd) | one `Agent` per managed run: lifecycle, adapter-owned live semantics, guarded control, workspaces, own-action records, one live monitor backend per desktop and its model, the launch recipe | PTYs (it borrows a host) · the desktop · other devices · transcript ingestion and history search |
-| **rosetta** (Rust, `rosettad`) | every agent's on-disk history on this device as a raw ledger plus a disposable canonical projection; full-text search; the live transcript tail; consent over which runtimes enroll | process liveness · control · VibeField · puppeteer |
+| **rosetta** (Rust, `rosettad`) | every agent's on-disk history on this device as a raw ledger plus a disposable canonical projection, held in named stores: each store a set of sources the host names (an agent's root, narrowed by two filters, by project and by session, each taking in or leaving out), each deletable alone; full-text search across the stores; the live transcript tail; a session read by turns | process liveness · control · consent (the host tells it what each store reads) · VibeField and any of its concepts (HR-D20) · puppeteer |
 | **vibe-field** | custody (PTYs + mesh in field-native), composition and policy in fieldd, presentation (Godview, canvas, History, the phone) | any vendor's format, grammar or protocol — **AR-L1: VibeField knows no vendor** |
+
+*Corrected 2026-11-27 (HR): rosetta's row said it owns "consent over which runtimes enroll". Consent is VibeField's
+record (AR-D17, standing); fieldd works each store's sources out from its own records and hands them to rosettad in
+the enrollment record, format 2 (`packages/contracts/src/index-stores.ts`). rosetta knows no consent (HR-D20).*
 
 Enforced by walls R20/R21/R22 in `scripts/check-import-boundaries.mjs`, which `scripts/preflight.mjs`
 runs twice (`--self-test`, then `--enforce`). `pnpm verify` gets them through `pnpm preflight`, its

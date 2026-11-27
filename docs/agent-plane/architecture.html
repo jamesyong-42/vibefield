@@ -1089,13 +1089,22 @@
                     <td>
                       <p>
                         Every agent's on-disk history on this device — including sessions nobody managed — as an
-                        append-only raw ledger plus a disposable canonical projection; full-text search; the live
-                        transcript tail with resumable stamps; consent over which runtimes enroll.
+                        append-only raw ledger plus a disposable canonical projection, held in named stores: each store
+                        a set of sources the host names (an agent's root, narrowed by two filters, by project and by
+                        session, each taking in or leaving out), each deletable alone; full-text search across the
+                        stores; the live transcript tail with resumable stamps; a session read by turns.
+                      </p>
+                      <p>
+                        <em>Corrected 2026-11-27 (HR):</em> this cell said rosetta owns "consent over which runtimes
+                        enroll". Consent is VibeField's record (AR-D17, standing): fieldd works each store's sources
+                        out from its own records and hands them to rosettad in the enrollment record, format 2
+                        (<code>packages/contracts/src/index-stores.ts</code>). rosetta knows no consent (HR-D20).
                       </p>
                     </td>
                     <td>
                       <p>
-                        Process liveness. Control. VibeField. puppeteer.
+                        Process liveness. Control. Consent: the host tells it what each store reads. VibeField and
+                        any of its concepts (HR-D20). puppeteer.
                       </p>
                     </td>
                     <td>
