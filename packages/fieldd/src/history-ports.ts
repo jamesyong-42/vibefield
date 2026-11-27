@@ -13,20 +13,28 @@ import type {
 // compiles before the port's implementer exists: the record's model (`BulkRecordPort`), the index service
 // (`StoreClientPort`), the marks (`MarksPort`) and the runtime (`LiveRunsPort`).
 //
-// The order of a clear, which nothing else is (S15.7):
+// The order of a clear, which nothing else is (S15.7, as amended 2026-11-27):
 //   1. the Sparks bulk is refused at History's doors: it has its own door, which runs steps 2 to 7 itself;
-//   2. refuse, changing nothing: while today's index is still being split into stores; unless the bulk's store reads
-//      live and ready; while `runs.settled()` is false; and, for every bulk but the sparks', while a run of that bulk
-//      is live (the Sparks clear stops its runs instead);
-//   3. read what the store holds: `storeSessions(store)`, every page;
-//   4. tombstone, durably, BEFORE the record changes: step 3's rows together with `members(bulk)`, less every row the
-//      live marks place in another bulk;
+//   2. refuse, changing nothing, with UNAVAILABLE {service: "index", state} and retryable:
+//      - `splitting`, while `stores()` reports today's index still being split into stores;
+//      - `reading`, while `runs.settled()` is false, and unless the bulk's store reads `live` and `canonical_ready`;
+//      - `sessions-running` with `remaining`, for a `ran` bulk, a kept `profile` and "clear all" alone, while
+//        `runs.liveIn(bulk)` is not empty. Never for an `out` bulk, whose sessions were never marked, and never for
+//        the sparks', whose clear stops its runs instead (`runs.stopIn`, S16 item 8);
+//   3. read what the store holds: `storeSessions(store)`, every page; then, before any tomb, try the record:
+//      `wouldPublish(bulk, rows, at)`, with the rows step 4 is about to tombstone (none for an `out` bulk or a
+//      profile deleted with its history). It changes nothing; a refusal answers `clear-failed`;
+//   4. tombstone, durably, BEFORE the record changes, as `tombstone(rows, {bulk, store})`, for a `ran` bulk, a kept
+//      `profile` and the sparks': step 3's rows (each row's kind mapped to its catalog agent, never a literal)
+//      together with `members(bulk)`, less every row the live marks place in ANOTHER bulk (`placeOf`: a session on
+//      its way to the sparks' store stays the sparks', I7). Two exceptions write no tomb at all: an `out` bulk (the
+//      decision ends, and its sessions were never marked) and a profile deleted with its history (its root is gone);
 //   5. `clear(bulk, at)`;
 //   6. `apply()`: the reload starts the next generation and deletes the old store;
 //   7. answer from the reload's `deleted` row, else from step 3's count.
-// A failure before step 4 changed nothing. From step 4 on the clear is committed: a failure, or a fieldd that dies,
-// leaves tombs that name a store the record still lists, and `unfinished()` finds it at the next ready or the next
-// boot.
+// A failure before step 4, the try's refusal among them, answers `clear-failed` and changed nothing. From step 4 on
+// the clear is committed: a failure, or a fieldd that dies, leaves tombs that name a store the record still lists,
+// and `unfinished()` finds it at the next ready or the next boot.
 
 /** A bulk's id (S15.1): the contracts' own type, re-exported here and never declared a second time. */
 export type { BulkId } from "@vibefield/contracts";
@@ -62,7 +70,8 @@ export interface BulkRecordPort {
   apply(): Promise<ReloadOutcome>;
   /** every live mark the renderer places in that bulk (S15.2), listed by rosetta or not */
   members(bulk: BulkId): readonly { agent: string; session: string; set?: string }[];
-  /** I8: tombs whose `store` the record still lists in `stores` */
+  /** I8 (2026-11-27): each store the record still lists in `stores` that a tomb of that store's OWN bulk names as
+   * the store its clear deletes. A tomb of another bulk, or one that names an outside store, never answers. */
   unfinished(): readonly { bulk: BulkId; store: string }[];
 }
 
