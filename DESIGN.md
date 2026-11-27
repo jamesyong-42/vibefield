@@ -10864,6 +10864,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   six sentences; the empty notes for a History that has stopped, keeps none or is stopped, for a desktop that
   speaks another VibeField, and "No projects yet" stand as written. A project's empty session list keeps its note
   only while its desktop does not answer: "Reading the sessions…" over "They arrive as studio answers." is retired.
+  *Amended 2026-11-26 (track HR; HR-D1, HR-D8 and HR-D10, ruled by James; slice HR-V7):* the choice the empty note
+  named is gone. What you run in VibeField is kept in History, and the rest is brought in from History on a
+  desktop, so "No projects yet" now stands over this:
+  "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
+  The note for a desktop whose build runs no History stays as it is. And a kept session cleared from History on its
+  desktop, opened before the phone heard, says in its note's place, under the session's head:
+  "This session was cleared from History on studio. It leaves this phone now."
+  The phone drops its kept copy of the session, and its rows in the ledger, at its next contact with that desktop.
+  It cannot before then, and the desktop's clear question says so (§8 "Settings → History").
+  *Retires with HR-V7 (marked 2026-11-26):* the sentence under "No projects yet" above, "Your desktops have recorded
+  none. Choose whose history they keep on a desktop (Settings → Agents)." The kit says it until its History's words
+  change; delete it with it.
   **The ledger is the door's whole listing** (item 352, 2026-11-12; James, 11:38:00Z: "the history items on the phone
   does not match the items on the desktop, desktop have more items"): a desktop answers a phone a hundred projects a
   page with a cursor to the next, and the phone follows the pages to the listing's end, so it lists what the desktop
@@ -12387,6 +12399,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **The thread** (PC-D2): the spark's transcript drawn as Chat, read through the home. Its rows are the Mac's (§8
     "Chat's thread"), folded by a port of the Mac's own fold and held to goldens that fold writes (IOS-12c), at touch
     pitch.
+    *Amended 2026-11-26 (track HR; HR-D10, HR-D16 and HR-D29 (a), ruled by James; slice HR-V7):* the thread reads the
+    conversation from the keeping desktop's History service by History's own road: a grant from the phone's home for
+    each session, then a direct read of that desktop, as the phone's History reads a session's document. A
+    conversation of several sessions takes a grant for each, asked as you reach it. The record still arrives from the
+    keeping desktop: it is the thread's spine and carries VibeField's own facts, as on the Mac (§8 "Chat's thread",
+    "The spark's transcript"). Turns arrive folded, so the phone folds nothing: its rows are the Mac's, placed by the
+    Mac's rule and held to goldens the Mac writes. Its new rows below are the Mac's too, at touch pitch: the line
+    where the agent summarized its conversation, Catching up…, the two lines for a conversation not available right
+    now, the cleared line (HR-D30), and a reply as it arrives (HR-D11, slice HR-V5b).
+    *Retires with HR-V7 (marked 2026-11-26):* "folded by a port of the Mac's own fold and held to goldens that fold
+    writes (IOS-12c)", above. The kit folds the record until its thread reads History; delete those words with it.
     - **The head:** back, the face at 30 (§2.10; the thread's one live face), then the name 17 semibold over its
       status word 13 tertiary, in the attention ink for Asking you, Needs your OK, Stuck and Rate limited (the row's
       rule). While the spark sleeps, **Wake** (`resume` 14) stands at the head's end, the row menu's wake
@@ -12402,6 +12425,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - Its words sit left, its face at 28 framed leading each run of them, 17 regular at 1.35 in primary ink, in the
       Mac's named subset: `code` 15/500 mono on the fill, fenced code scrolling within itself, and a link drawn as its
       words, inert (EL7).
+    - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a) and HR-D10, ruled by James; slice HR-V7). Pictures
+      come by the read the phone's History has, and video is new on the phone. One picture stands as wide as the
+      reply's column, fitted whole, at most 480 tall. Two or more stand as History's rail. A video stands as wide as
+      the column, its corners 14, showing its first frame, its length and its size, with a play disc of 44 at its
+      centre; a press plays it in place, and leaving its row pauses it.
     - What it did stands as quiet lines in the lead's place, 13 tertiary, the glyph at 14. Its tools are one line a
       turn, "Used 3 tools" (`code`), whose rows open when it is pressed: each tool's kind in VibeField's words, then
       what it touched in mono. VibeField's own acts are one line each: a wake that told it something (`resume`), an
@@ -12416,6 +12444,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       tall (NS-D4 A).
     - While the thread is first read, and when it can't be, the flow says so, 15 secondary, centred: "Reading
       ‹name›'s conversation…", or "Couldn't read ‹name›'s conversation: ‹fieldd's words›". Never a blank.
+    - **No second road** (track HR, 2026-11-26; HR-D16, ruled by James; slice HR-V7). When the keeping desktop's
+      History can't be read and the phone holds nothing of the conversation, the thread's place holds as the
+      phone's History does (§8 "The phone's History waits in the hold"), with the mark at rest, since no work moves,
+      over one line and what stands under it:
+      - "‹desktop› isn't answering" over "‹name›'s conversation opens when it answers." while the desktop does not answer;
+      - "‹desktop› is asleep" over "‹name›'s conversation opens when it wakes." while it sleeps;
+      - "‹desktop› can't show this conversation yet" over "Update VibeField on ‹desktop›." for a desktop on a
+        VibeField from before this change, which has no spine to give. Send keeps working there (ruled at its lean
+        (Q13) by James 2026-11-26).
+      The composer's away lines stand as before (§8, the composer, below). Opened while the phone still holds it,
+      the thread stays as it last read, under the away line (PC-L4). The thread never falls back to another road.
     - New rows that arrive while you read up the page show History's arrival pill, "3 new ↓", 36.
     - Live cards (CH-D2 A: a crew, a review loop, a watch) wait on SP-1e's data; until then the
       thread shows words and acts. *Corrected 2026-11-05 (SP-1e2's renderer half):* this said "as the Mac's do". The
@@ -13884,6 +13923,19 @@ board ask ios12d-chat-words):*
 - **Its home away** (Q5), in the line under the name, with Create disabled: "‹desktop› is asleep · New spark waits
   for it", "‹desktop› isn't answering · New spark waits for it", and "‹desktop› runs a build this phone can't
   read · New spark waits for it".
+*Amended 2026-11-26 (track HR; HR-D10 and HR-D16, ruled by James; slice HR-V7; where each stands is §8 "The phone's
+Chat", its thread, and the phone's History notes):*
+- **The thread's hold** (HR-D16), with nothing of the conversation held:
+  "‹desktop› isn't answering" over "‹name›'s conversation opens when it answers." ·
+  "‹desktop› is asleep" over "‹name›'s conversation opens when it wakes." ·
+  "‹desktop› can't show this conversation yet" over "Update VibeField on ‹desktop›."
+  Send keeps working under the last (ruled at its lean (Q13) by James 2026-11-26).
+- **The thread's new lines** are the Mac's ("Chat's words", below), with ‹name› for the spark: the line where it
+  summarized its conversation, Catching up…, the two lines while History's service restarts, and the cleared line.
+- **History on the phone**: "No projects yet" over
+  "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
+  A kept session cleared on its desktop:
+  "This session was cleared from History on ‹desktop›. It leaves this phone now."
 
 **Apps** (track MA, ruled 2026-11-05 from the page *Apps in a Pocket*: MA-D13 (a), Apps everywhere; the words are
 `draft/thinking-mini-apps.md` §5.8 and §5.9; where each word stands is §8 "The phone's Apps" and "Artifacts — the
