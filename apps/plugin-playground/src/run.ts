@@ -38,6 +38,7 @@ import {
   runKindConformance,
 } from "@vibefield/plugin-sdk/testing";
 import { LIVE_RELATIVE_PATH, type LiveStills, readLiveModule } from "./live-stills";
+import { readServicesModule, SERVICES_RELATIVE_PATH, type StillServices } from "./services-stills";
 import { readStatesModule, STATES_RELATIVE_PATH, type StatesFile } from "./states";
 import { openStills, type StillRun, type StillRunOptions, stillFixtures } from "./still";
 import { messageOf, pointer, type RunResult, type RunSummary, type Verdict } from "./verdict";
@@ -305,6 +306,37 @@ export async function runPlayground(options: RunOptions): Promise<RunResult> {
     live = read.live;
   }
 
+  // --- the services a still lends (BP-S5a): what a state's kind is told by its host, from the plugin's own fixture ---
+  let services: StillServices | undefined;
+  const servicesPath = join(root, SERVICES_RELATIVE_PATH);
+  if (options.still !== undefined && existsSync(servicesPath)) {
+    let read: ReturnType<typeof readServicesModule>;
+    try {
+      read = readServicesModule(await options.loader.load(servicesPath));
+    } catch (error) {
+      read = {
+        ok: false,
+        code: "services-invalid",
+        detail: `${servicesPath}: ${messageOf(error)}`,
+        expected: "a module that imports cleanly and default-exports the services a still lends",
+      };
+    }
+    if (!read.ok)
+      return stopAt(
+        manifest.id,
+        {
+          kind: "plugin",
+          plugin: manifest.id,
+          status: "refused",
+          code: "services-invalid",
+          ...(read.expected !== undefined ? { expected: read.expected } : {}),
+          detail: read.detail,
+        },
+        objects.length,
+      );
+    services = read.services;
+  }
+
   // --- the stills (DK-11, `--still`): each kind's states drawn on Dawn, held to the plugin's golden -------
   const stills: StillRun | undefined =
     options.still === undefined
@@ -312,7 +344,11 @@ export async function runPlayground(options: RunOptions): Promise<RunResult> {
       : openStills(
           root,
           manifest.id,
-          { ...options.still, ...(live === undefined ? {} : { live }) },
+          {
+            ...options.still,
+            ...(live === undefined ? {} : { live }),
+            ...(services === undefined ? {} : { services }),
+          },
           options.only !== undefined,
         );
 

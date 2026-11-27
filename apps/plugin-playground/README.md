@@ -132,6 +132,19 @@ fixture that contradicts the declaration is reported as `state-invalid`, its own
 class, before anything draws it. Unknown prop names refuse too: the engine drops
 them silently, so a typo would otherwise read as the defaults and pass.
 
+**What a state is told by its host** (BP-S5a): some of a kind's look is no prop —
+its host tells it, through a service the host lends (a browser pane is told which
+browser profile's badge it wears; the profile stays on its Mac, off the board). A
+plugin authors what its stills are lent at `<plugin>/playground/services.ts`,
+default-exporting `(state) => [service(KEY, value), …]` — the entries lent while
+that state's stills are drawn, and none for a state it names nothing for, so every
+other state is drawn as it always was. `--still` lends them beside the desk's hand
+(and `playground/live.ts`'s faces); each is counted where a method of it is called,
+and the row names each one read (`lent`). A default export that is no function is
+`services-invalid`; an answer that is no list of `service(key, value)` entries fails
+that state's still, naming the state. Like `states.ts`, the file is authoring-time:
+it never enters a `.vfplugin`.
+
 ## What the rows say
 
 An **object kind** gets its own row — `{ kind: "object", type, binding, states,

@@ -17,8 +17,9 @@
 //
 // A still lends the kinds the DESK'S HAND (DK-17b; ICE I35, `createStill({ services })`): the product's text raster under
 // `TEXT_RASTER` (text-raster.ts — the shipped faces on a Node canvas) — and, for a plugin that authors the faces its stills
-// show (PT-2, live-stills.ts), ICE's `stillLive` over them under `LIVE` — and a kind that READS either is drawn with its desk state,
-// its `local` — its writing, as the product draws it (the comment pad's comments). A kind that reads no lent service is drawn
+// show (PT-2, live-stills.ts), ICE's `stillLive` over them under `LIVE` — and, for a plugin whose kind is told something by its
+// host (BP-S5a, services-stills.ts), the services its `playground/services.ts` lends a state — and a kind that READS any is
+// drawn with its desk state, its `local` — its writing, as the product draws it (the comment pad's comments). A kind that reads no lent service is drawn
 // again without it, as a still always was — ICE's facts and pins alone (a clock shows its shop time): a desk state that reads
 // the wall clock (the desk clock's) would otherwise put the hour the still was taken into its golden. The row says what a kind
 // read (`lent`). No chrome. Whatever is said on the console while a still is drawn is listed under its row (`said`, each line
@@ -47,6 +48,7 @@ import { buildObjectType } from "@vibefield/field-app/object-types";
 import type { ObjectBinding } from "@vibefield/plugin-sdk";
 import { defaultProps, kindOfBinding, productPalette } from "@vibefield/plugin-sdk/testing";
 import type { LiveStills } from "./live-stills";
+import { lendFor, type StillServices } from "./services-stills";
 import {
   messageOf,
   type StillCode,
@@ -577,6 +579,8 @@ export interface StillRunOptions {
   readonly text: TextRaster;
   /** PT-2 — the faces this plugin's stills show (its `playground/live.ts`): lent as `stillLive` under `LIVE` */
   readonly live?: LiveStills;
+  /** BP-S5a — the services this plugin's stills are lent, by state (its `playground/services.ts`) */
+  readonly services?: StillServices;
 }
 
 /** `stillLive` over a plugin's faces, counting the faces a kind opens — whether it READ the `LIVE` lent. */
@@ -634,17 +638,21 @@ export function openStills(
   const hand = countReads(options.text);
   /** the faces a kind opened on the lent `LIVE` since the last reset — a read of the hand as much as a raster asked */
   let opens = 0;
+  /** BP-S5a — the plugin's own lent services a kind used since the last reset, by name */
+  const used = new Set<string>();
   const reads = {
-    count: () => hand.count() + opens,
+    count: () => hand.count() + opens + used.size,
     reset() {
       hand.reset();
       opens = 0;
+      used.clear();
     },
   };
   /** what the kind READ of what was lent, by name — asked right after the lent draw, before another adds to the counts */
   const readNames = (): string[] => [
     ...(hand.count() > 0 ? [TEXT_RASTER.name] : []),
     ...(opens > 0 ? [LIVE.name] : []),
+    ...[...used].sort(),
   ];
 
   const notDrawn = (
@@ -692,6 +700,7 @@ export function openStills(
       }
       const frame = stillFrame(row.size, kind?.reach ?? 0);
       const draw = (
+        state: string,
         props: Readonly<Record<string, unknown>> | undefined,
         theme: ThemeName,
         lent: boolean,
@@ -719,6 +728,8 @@ export function openStills(
                           }),
                         ),
                       ]),
+                  // BP-S5a: what this state's kind is told by its host (none for a state the plugin names none for)
+                  ...lendFor(options.services, state, (name) => used.add(name)),
                 ],
               }
             : {}),
@@ -738,10 +749,13 @@ export function openStills(
       for (const { name: themeName, theme } of STILL_THEMES) {
         for (const [state, props] of Object.entries(fixtures)) {
           const heard = await hearing(async () => {
-            const { still: a, lent } = await drawWhereRead((l) => draw(props, theme, l), reads);
+            const { still: a, lent } = await drawWhereRead(
+              (l) => draw(state, props, theme, l),
+              reads,
+            );
             const read = lent ? readNames() : [];
-            const b = await draw(props, theme, lent);
-            const bare = await draw(undefined, theme, lent);
+            const b = await draw(state, props, theme, lent);
+            const bare = await draw(state, undefined, theme, lent);
             return { a, b, bare, lent, read };
           });
           if ("error" in heard) {
