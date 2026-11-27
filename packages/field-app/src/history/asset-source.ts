@@ -10,14 +10,33 @@ import type { AssetSource } from "@vibefield/rosetta-room";
 // asks again on every mount and every retry, so an evicted image is fetched
 // again, never handed a dead URL; a failure is answered null (the room draws
 // its "could not load" face with Retry) and never kept.
+//
+// HR-V5 (2026-11-27, S19.2): given a media door, the source also answers a
+// recorded video's address (`mediaAssetUrl`, MP4 and QuickTime alone) and says
+// it may be asked before play (`mediaFirstFrame`), so the shared view draws a
+// video's first frame and plays it in place, the player reading its byte
+// ranges from History's service. The address carries no credential: the
+// packaged app's media door adds the grant to the player's requests (S19.5).
+// Without a door nothing changes, and a video is read whole on play.
 
 /** How many object URLs the History room's images may hold at once. A long
  * transcript's images past it are fetched again when they are shown again
  * (AR-D40: a URL-borne grant upstream only if this bound bites). */
 export const HISTORY_ASSET_URL_LIMIT = 192;
 
+/** HR-V5 (S19.2) — a recorded video's address a player can load, or null. */
+export interface AssetMediaDoor {
+  urlOf(asset: AssetRef): string | null;
+}
+
+/** The members whose address a media door is asked for: the two video types
+ * rosetta's client gives an address (`mediaAssetUrl`). */
+const PLAYABLE_MEDIA = new Set(["video/mp4", "video/quicktime"]);
+
 export interface AssetSourceOptions {
   readonly limit?: number;
+  /** HR-V5 (S19.2): absent, no video's address is answered */
+  readonly media?: AssetMediaDoor | undefined;
   /** test seams: the browser's object-URL pair */
   readonly createObjectURL?: (blob: Blob) => string;
   readonly revokeObjectURL?: (url: string) => void;
@@ -96,7 +115,15 @@ export function assetSourceOver(
     }
   };
 
+  const media = options.media;
   return {
+    ...(media === undefined
+      ? {}
+      : {
+          mediaAssetUrl: (asset: AssetRef) =>
+            PLAYABLE_MEDIA.has(asset.media_type) ? media.urlOf(asset) : null,
+          mediaFirstFrame: true,
+        }),
     get size() {
       return urls.size;
     },

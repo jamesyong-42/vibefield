@@ -8,6 +8,10 @@ import {
   UnauthorizedError,
 } from "@vibefield/rosetta-protocol";
 import type { SessionClient, SessionPort } from "@vibefield/rosetta-room";
+import type {
+  ConversationSessionClient,
+  TurnsSubscriptionHandlers,
+} from "@vibefield/rosetta-room/conversation";
 
 // THE ROOM'S SESSION PORT (AR-8c; thinking-ar-history-room.md §2, AR-D37 (a)).
 // One session's BODY — its live transcript, its entries, plans and assets —
@@ -59,6 +63,20 @@ import type { SessionClient, SessionPort } from "@vibefield/rosetta-room";
 // refuses its grant (never for its reach); no timer, nothing left behind. A
 // page is bounded at `ARTIFACT_READ_MAX_BYTES`: a larger one is refused in the
 // room's own words, its body not read past the bound.
+//
+// HR-V5 (2026-11-27, S19.1): the same lease answers Chat's thread, which reads
+// a conversation by turns through rosetta's conversation view. An open hands
+// out ONE client that is both the room's `SessionClient` and the view's
+// `ConversationSessionClient`: the turn reads (`turns`, `turnOutline`,
+// `turnRows`) go through the lease as every read does (renewed once on an
+// expired grant, never for a refusal of the grant's reach), and the turns
+// stream is watched for renewal as the session stream is, its handlers handed
+// on whole, so whatever the client says a snapshot carries reaches the view as
+// the client said it. The port also says the grant each lease holds
+// (`grantOf`) and each new one, at the open and at every renewal (`onGrant`):
+// the packaged app's video door adds it to a player's requests (S19.5). Chat's
+// thread holds a port of its own (`chat/thread-ports.ts`): one lease per
+// session per port, so History and Chat reading one session hold two grants.
 
 /** How long before a grant's `expiresAt` its lease asks for the next one
  * (`INDEX_TICKET.TTL_MS` is ten minutes); a shorter grant renews at half its
@@ -121,11 +139,28 @@ export interface SessionPortOptions {
   readonly now?: () => number;
 }
 
-/** The port, and the two things its host asks of it beyond the room. */
+/** HR-V5 (S19.1) — the grant a lease holds now: the origin it was minted for,
+ * the grant itself and when it expires (epoch ms). Never logged. */
+export interface SessionGrant {
+  readonly origin: string;
+  readonly grant: string;
+  readonly expiresAt: number;
+}
+
+/** The port, and the things its host asks of it beyond the room. */
 export interface HistorySessionPort extends SessionPort {
+  /** HR-V5 (S19.1) — one client per open session, the room's and the
+   * conversation view's alike. */
+  open(sessionId: string): Promise<SessionClient & ConversationSessionClient>;
   /** The newest open session's client: every grant opens every asset, so the
    * asset source reads through whichever session is being read. */
   anyClient(): RosettaClient | null;
+  /** HR-V5 (S19.1) — the grant the session's open lease holds now, or null
+   * when no lease is open on it. */
+  grantOf(sessionId: string): SessionGrant | null;
+  /** HR-V5 (S19.1) — hears each grant a lease is given: at its open and at
+   * every renewal. The answer stops it. */
+  onGrant(listener: (sessionId: string, grant: SessionGrant) => void): () => void;
   /** MA-4b — one presentation's bytes, for the room's library: through the
    * session's open lease when there is one, else a one-shot ticket outside
    * the leases; at most `ARTIFACT_READ_MAX_BYTES`. */
@@ -139,6 +174,8 @@ interface Lease {
   /** DS-7 — the desktop that holds it, when it is not this one */
   readonly home: SessionHome | null;
   client: RosettaClient | null;
+  /** HR-V5 — the grant its client presents now */
+  grant: SessionGrant | null;
   timer: ReturnType<typeof setTimeout> | null;
   renewing: Promise<void> | null;
   closed: boolean;
@@ -217,7 +254,7 @@ export function ticketRefusalWords(cause: unknown, name?: string | null): string
     : String(cause);
 }
 
-function grantOf(ticket: IndexOpenTicket): RosettaCredential {
+function credentialOf(ticket: IndexOpenTicket): RosettaCredential {
   return { kind: "grant", grant: ticket.grant };
 }
 
@@ -299,6 +336,8 @@ export function sessionPortOver(
 ): HistorySessionPort {
   const now = options.now ?? (() => Date.now());
   const leases = new Map<string, Lease>();
+  /** HR-V5 — who hears each grant a lease is given */
+  const grantListeners = new Set<(sessionId: string, grant: SessionGrant) => void>();
   /** MA-4b — the one-shot page reads in flight (never leases): what
    * `dispose` stops asking. */
   const oneShots = new Set<Lease>();
@@ -344,15 +383,27 @@ export function sessionPortOver(
     }, delay);
   }
 
+  /** HR-V5 — the lease holds `ticket`'s grant now: said to every listener. */
+  function hold(lease: Lease, ticket: IndexOpenTicket): void {
+    const grant: SessionGrant = {
+      origin: originOf(ticket),
+      grant: ticket.grant,
+      expiresAt: ticket.expiresAt,
+    };
+    lease.grant = grant;
+    for (const listener of [...grantListeners]) listener(lease.sessionId, grant);
+  }
+
   /** Apply a fresh ticket to the lease's one client: the grant first, so the
    * restart a moved origin causes presents it. */
   function apply(lease: Lease, ticket: IndexOpenTicket): void {
     const current = lease.client;
     if (current === null || lease.closed) return;
     const origin = originOf(ticket);
-    current.setCredential(grantOf(ticket));
+    current.setCredential(credentialOf(ticket));
     if (origin !== current.baseUrl) current.setBaseUrl(origin);
     schedule(lease, ticket);
+    hold(lease, ticket);
   }
 
   /** Renew the lease's grant — coalesced: every caller waits for the one ask
@@ -423,12 +474,32 @@ export function sessionPortOver(
     }
   }
 
-  function facade(lease: Lease): SessionClient {
+  function facade(lease: Lease): SessionClient & ConversationSessionClient {
     const current = (): RosettaClient => {
       if (lease.client === null) throw new Error("This session is not open");
       return lease.client;
     };
     return {
+      // HR-V5 (S19.1): the conversation view's reads by turns, through the
+      // lease. The view's handlers are handed on whole (only `onStatus` is
+      // wrapped, to hear a drop): a field the client adds to what it says
+      // reaches the view as the client said it.
+      subscribeTurns(
+        sessionId: string,
+        handlers: TurnsSubscriptionHandlers,
+        o?: { limit?: number; outline?: boolean },
+      ) {
+        const watched = watch(lease, handlers);
+        const stream = current().subscribeTurns(sessionId, watched.handlers, o);
+        watched.adopt(stream);
+        return stream;
+      },
+      turns: (sessionId, o, signal) =>
+        read(lease, (session) => session.turns(sessionId, o, signal)),
+      turnOutline: (sessionId, signal) =>
+        read(lease, (session) => session.turnOutline(sessionId, signal)),
+      turnRows: (sessionId, key, o, signal) =>
+        read(lease, (session) => session.turnRows(sessionId, key, o, signal)),
       subscribeSession(sessionId: string, handlers: SessionSubscriptionHandlers) {
         const watched = watch(lease, handlers);
         const stream = current().subscribeSession(sessionId, watched.handlers);
@@ -465,6 +536,7 @@ export function sessionPortOver(
 
   function release(lease: Lease): void {
     lease.closed = true;
+    lease.grant = null;
     if (lease.timer !== null) clearTimeout(lease.timer);
     lease.timer = null;
     lease.streams.clear();
@@ -487,6 +559,7 @@ export function sessionPortOver(
       sessionId,
       home: homeOf(sessionId),
       client: null,
+      grant: null,
       timer: null,
       renewing: null,
       closed: false,
@@ -513,7 +586,7 @@ export function sessionPortOver(
       const first = await ask();
       const session = new RosettaClient({
         baseUrl: originOf(first),
-        credential: grantOf(first),
+        credential: credentialOf(first),
         ...transport,
       });
       try {
@@ -522,7 +595,7 @@ export function sessionPortOver(
         if (!(cause instanceof UnauthorizedError) || once.closed || reachRefused(cause))
           throw cause;
         const next = await ask();
-        session.setCredential(grantOf(next));
+        session.setCredential(credentialOf(next));
         const origin = originOf(next);
         if (origin !== session.baseUrl) session.setBaseUrl(origin);
         return await run(session);
@@ -542,6 +615,7 @@ export function sessionPortOver(
         sessionId,
         home: homeOf(sessionId),
         client: null,
+        grant: null,
         timer: null,
         renewing: null,
         closed: false,
@@ -562,10 +636,11 @@ export function sessionPortOver(
       if (lease.closed) throw new Error("This session was closed before it opened");
       lease.client = new RosettaClient({
         baseUrl: originOf(ticket),
-        credential: grantOf(ticket),
+        credential: credentialOf(ticket),
         ...transport,
       });
       schedule(lease, ticket);
+      hold(lease, ticket);
       return facade(lease);
     },
     close(sessionId) {
@@ -575,6 +650,16 @@ export function sessionPortOver(
     anyClient() {
       const open = [...leases.values()].filter((lease) => !lease.closed && lease.client !== null);
       return open[open.length - 1]?.client ?? null;
+    },
+    grantOf(sessionId) {
+      const lease = leases.get(sessionId);
+      return lease === undefined || lease.closed ? null : lease.grant;
+    },
+    onGrant(listener) {
+      grantListeners.add(listener);
+      return () => {
+        grantListeners.delete(listener);
+      };
     },
     async readArtifact(sessionId, publicationId, signal) {
       const page = (session: RosettaClient) =>
@@ -588,6 +673,7 @@ export function sessionPortOver(
       for (const lease of [...leases.values()]) release(lease);
       for (const once of [...oneShots]) once.closed = true;
       oneShots.clear();
+      grantListeners.clear();
     },
   };
 }
