@@ -117,7 +117,7 @@
         },
         "dist/renderer/assets/HistoryRoomView-[hash].js": {
           "count": 1,
-          "bytes": [618080]
+          "bytes": [618142]
         },
         "dist/renderer/assets/HistoryWizardPane-[hash].js": {
           "count": 1,
@@ -153,11 +153,11 @@
         },
         "dist/renderer/assets/ThreadConversation-[hash].css": {
           "count": 1,
-          "bytes": [11023]
+          "bytes": [19702]
         },
         "dist/renderer/assets/ThreadConversation-[hash].js": {
           "count": 1,
-          "bytes": [56206]
+          "bytes": [58543]
         },
         "dist/renderer/assets/agents-words-[hash].js": {
           "count": 1,
@@ -283,13 +283,17 @@
           "count": 1,
           "bytes": [981643]
         },
+        "dist/renderer/assets/history-mark-[hash].js": {
+          "count": 1,
+          "bytes": [11380]
+        },
         "dist/renderer/assets/history-room-view-[hash].css": {
           "count": 1,
           "bytes": [1910]
         },
         "dist/renderer/assets/history-room-view-[hash].js": {
           "count": 1,
-          "bytes": [111197]
+          "bytes": [100120]
         },
         "dist/renderer/assets/history-words-[hash].js": {
           "count": 1,
@@ -329,11 +333,11 @@
         },
         "dist/renderer/assets/main-[hash].css": {
           "count": 1,
-          "bytes": [241018]
+          "bytes": [240981]
         },
         "dist/renderer/assets/main-[hash].js": {
           "count": 1,
-          "bytes": [63302]
+          "bytes": [63338]
         },
         "dist/renderer/assets/mark-white-[hash].webp": {
           "count": 1,
@@ -565,7 +569,7 @@
         },
         "dist/renderer/assets/workspace-[hash].js": {
           "count": 1,
-          "bytes": [1317125]
+          "bytes": [1319878]
         },
         "dist/renderer/index.html": {
           "count": 1,
@@ -581,8 +585,8 @@
           "neverShip": ["testing-tree", "smoke-or-spike-entry"]
         }
       },
-      "bytes": 31796877,
-      "installedBytes": 32124928
+      "bytes": 31790630,
+      "installedBytes": 32120832
     },
     "packages/fieldd": {
       "name": "@vibefield/fieldd",
@@ -662,8 +666,8 @@
     }
   },
   "totals": {
-    "files": 161,
-    "bytes": 62670895,
-    "installedBytes": 63029248
+    "files": 162,
+    "bytes": 62664648,
+    "installedBytes": 63025152
   }
 }

@@ -3,6 +3,7 @@ import { FieldGlyph, type GlyphName } from "@vibefield/design-kit/glyphs";
 import { UiButton } from "@vibefield/design-kit/primitives";
 import { SparkFace, type SparkStatus } from "@vibefield/design-kit/spark-face";
 import type { ReactElement, ReactNode } from "react";
+import { HistoryMark } from "../history/history-mark";
 import { ChatStarter } from "./ChatStarter";
 import { CrewCardView } from "./CrewCardView";
 import type { CrewCard } from "./crew-card";
@@ -17,6 +18,8 @@ import "./thread-slots.css";
 // a crew's start with its card, the record's failed line, the hello, Thinking…, the lines at the thread's top, and the
 // thread's Not available state. Each is drawn as the thread drew it before the view (`ThreadFlowView`'s markup and
 // `thread-flow.css`, the drawing of DESIGN.md's rows), so nothing changes look where the thread moved to the view.
+// Catching up… and Not available wear the living mark as History's holds wear it (`history/history-mark.tsx`; §6,
+// HG-L1: it moves only while its work does).
 
 /** The spark's face as the thread's lead: 28, still (§2.10, a message's lead). */
 export function ThreadLead({
@@ -218,22 +221,39 @@ export function ThreadThinking({
   );
 }
 
-/** Catching up… at the foot: the thread keeps what it holds while History's service reads again (HR-D5). */
+/** The living mark's width beside Catching up… and over Not available (DESIGN.md §8 "The thread's states"). */
+export const THREAD_MARK_WIDTH = { catchingUp: 36, unavailable: 60 } as const;
+
+/** Catching up… at the foot: the thread keeps what it holds while History's service reads again (HR-D5): the living
+ * mark at 36, then 10, then the words. */
 export function ThreadCatchingUp(): ReactElement {
-  return <p className="vf-chat-honest vf-chat-catching-up">{THREAD_WORDS.catchingUp}</p>;
+  return (
+    <p className="vf-chat-honest vf-chat-catching-up">
+      <span className="vf-chat-mark" aria-hidden="true">
+        <HistoryMark width={THREAD_MARK_WIDTH.catchingUp} />
+      </span>
+      <span>{THREAD_WORDS.catchingUp}</span>
+    </p>
+  );
 }
 
 /** Not available (HR-D5): nothing held and History's service restarting, or too old to read a conversation by its
- * turns, centred, with Try again, which reads it again. */
+ * turns, centred under the living mark at 60, with Try again, which reads it again. A service too old to read by
+ * turns has no work moving, so its mark stands at rest (HG-L1). */
 export function ThreadNotAvailable({
   name,
   onRetry,
+  resting = false,
 }: {
   name: string;
   onRetry: () => void;
+  resting?: boolean | undefined;
 }): ReactElement {
   return (
     <div className="vf-chat-unavailable" data-row="unavailable">
+      <span className="vf-chat-mark" aria-hidden="true">
+        <HistoryMark width={THREAD_MARK_WIDTH.unavailable} resting={resting} />
+      </span>
       <p className="vf-chat-unavailable-line">{THREAD_WORDS.unavailable(name)}</p>
       <p className="vf-chat-unavailable-sub">{THREAD_WORDS.restarting}</p>
       <UiButton className="vf-chat-thread-act" data-act="retry" onClick={onRetry}>

@@ -1,17 +1,14 @@
-import type { AssetRef } from "@vibefield/rosetta-protocol";
 import type { AssetSource } from "@vibefield/rosetta-room";
 import type { ConversationSessionPort } from "@vibefield/rosetta-room/conversation";
-import {
-  type AssetMediaDoor,
-  assetSourceOver,
-  type HistoryAssetSource,
-} from "../history/asset-source";
+import { assetSourceOver, type HistoryAssetSource } from "../history/asset-source";
 import {
   type HistorySessionPort,
   type SessionPortOptions,
   sessionPortOver,
   type TicketClient,
 } from "../history/session-port";
+import type { FieldMediaHost } from "../host";
+import { threadMediaOver } from "./thread-media";
 
 // CHAT'S THREAD READS HISTORY THROUGH PORTS OF ITS OWN (HR-V5, 2026-11-27; S19.1, S19.2; HR-R11). The thread view reads
 // a spark's conversation from History's service over the same lease History's room reads with (`history/session-port.ts`:
@@ -22,10 +19,12 @@ import {
 // fieldd client, a module store as `history/window-ports.ts` is.
 
 export interface ThreadPortsOptions extends SessionPortOptions {
-  /** S19.2/S19.5: the window can hand a video's address to its player (the packaged app's media door is installed,
-   * `getHost().media`): the asset source then answers a video's address on History's service's origin, with no
-   * credential in it, and may be asked for it before play. Absent, a video is read whole on play, as History's. */
-  readonly media?: boolean | undefined;
+  /** S19.2/S19.5: the packaged app's video door (`getHost().media`, `thread-media.ts`). Given it, every grant the
+   * thread's leases are given is pushed to it, and the asset source answers a video's address on History's service's
+   * origin, with no credential in it, and may be asked for it before play. Absent, nothing is pushed and a video is
+   * read whole on play, as History's. *Amended 2026-11-27 (vct-5): this was a flag; the door itself is handed now, so
+   * the ports push its grants.* */
+  readonly media?: FieldMediaHost | null | undefined;
 }
 
 /** The thread's ports: its session port, the asset source over it, and the one way to let go of both. */
@@ -42,14 +41,6 @@ export interface ThreadPortsLike {
   readonly assets: AssetSource;
 }
 
-/** A video's address on History's service's own origin, from whichever of the thread's leases is open: every grant
- * opens every asset, and the address carries none (rosetta's `mediaAssetUrl`). */
-export function mediaDoorOver(sessions: Pick<HistorySessionPort, "anyClient">): AssetMediaDoor {
-  return {
-    urlOf: (asset: AssetRef) => sessions.anyClient()?.mediaAssetUrl(asset) ?? null,
-  };
-}
-
 /** The thread's own ports over fieldd's `client`. */
 export function threadPortsOver(
   client: TicketClient,
@@ -57,14 +48,13 @@ export function threadPortsOver(
 ): ThreadPorts {
   const { media, ...transport } = options;
   const sessionPort = sessionPortOver(client, transport, () => null);
-  const assets = assetSourceOver(
-    sessionPort,
-    media === true ? { media: mediaDoorOver(sessionPort) } : {},
-  );
+  const video = threadMediaOver(sessionPort, media ?? null);
+  const assets = assetSourceOver(sessionPort, video.source);
   return {
     sessionPort,
     assets,
     dispose() {
+      video.dispose();
       assets.dispose();
       sessionPort.dispose();
     },

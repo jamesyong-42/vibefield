@@ -19,6 +19,8 @@
   --tr-conv-lead-gap: 12px;
   --tr-conv-media-max: 420px;
   --tr-conv-media-radius: 16px;
+  /* a stretch's line: its glyph at 13, then 7 (DESIGN.md §8 "What it did, as quiet lines"; S10.5 as amended) */
+  --tr-conv-run-lead-gap: 7px;
 }
 
 /* the view's scroller scrolls with no bar, as the list's rows do */

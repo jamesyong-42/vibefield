@@ -286,8 +286,27 @@ export interface FieldUserRoster {
   users: FieldUserProfile[];
 }
 
+/** HR-V5 (2026-11-27, S19.5) — a grant the window holds for History's service, as main adds it to a video's
+ * requests: the loopback origin it was minted for, the grant, and when it expires (epoch ms). Never logged. */
+export interface FieldMediaGrant {
+  readonly origin: string;
+  readonly grant: string;
+  readonly expiresAt: number;
+}
+
+/** HR-V5 (2026-11-27, S19.5) — the packaged app's video door: main adds the window's newest grant to the product
+ * window's media requests for History's asset route, so a video plays in place from its address (which carries no
+ * credential). Main holds one grant; a new one replaces it, and `null` clears it. Validated in the preload: a refusal
+ * throws. Present only where main installed its hook; absent (a browser harness, the catalog, an older shell), a
+ * video is History's tile, which opens whole. */
+export interface FieldMediaHost {
+  setGrant(grant: FieldMediaGrant | null): void;
+}
+
 export interface FieldHost {
   readonly logger: RendererLogger;
+  /** HR-V5 (S19.5) — the packaged app's video door (`FieldMediaHost`); absent where main installed no hook. */
+  readonly media?: FieldMediaHost;
   /** Development renderer capability: reopen setup from its fresh-user pane on
    * every boot without changing the supervisor-owned durable profile. */
   readonly forceOnboarding?: boolean;

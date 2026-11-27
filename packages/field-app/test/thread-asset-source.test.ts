@@ -8,7 +8,7 @@
 
 import type { AssetRef, RosettaClient } from "@vibefield/rosetta-protocol";
 import { describe, expect, it } from "vitest";
-import { mediaDoorOver } from "../src/chat/thread-ports";
+import { mediaDoorOver } from "../src/chat/thread-media";
 import { assetSourceOver } from "../src/history/asset-source";
 
 const member = (media_type: string, extension: string, digest = "c".repeat(64)): AssetRef =>

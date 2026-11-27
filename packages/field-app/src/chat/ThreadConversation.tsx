@@ -247,7 +247,7 @@ function ThreadConversationOnce({
       reason.kind === "refused" ? (
         <ThreadWords>{FLOW_WORDS.unreadable(name, reason.message)}</ThreadWords>
       ) : (
-        <ThreadNotAvailable name={name} onRetry={onRetry} />
+        <ThreadNotAvailable name={name} onRetry={onRetry} resting={reason.kind === "unsupported"} />
       ),
     [name, onRetry],
   );

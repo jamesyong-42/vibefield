@@ -61,6 +61,7 @@ import { startersOf } from "./starters";
 import { ThreadConversationMount, ThreadRecordLine } from "./thread-chunk";
 import { sparkWorking, threadFactsOf } from "./thread-facts";
 import { footItemsOf, type Starter, sparkIsNew } from "./thread-items";
+import { threadMediaDoor } from "./thread-media";
 import { type ThreadPortsLike, windowThreadPorts } from "./thread-ports";
 import {
   handToSpark,
@@ -84,9 +85,10 @@ const HAND_RUN_WAIT_MS = 5_000;
 // CHAT, THE CONTROLLER (SP-1b, SP-1d, TH-1; DESIGN.md §8 "Chat's list", "Chat's thread", "Chat's composer"). It draws
 // the window's one feed (`sparks-feed.ts`, which the frame's host starts for the window's life, so Chat's cell hears a
 // spark that needs you from any view), holds the chosen spark (the newest when Chat first shows one, kept until
-// another is chosen), draws the shown spark's conversation (`ThreadFlowView`) from its transcript, read through the
-// window's own ticket (`useSparkTranscript`; the earlier conversations once asked for) with this window's sends the
-// record does not show yet (`usePendingSays`, let go as the record shows them), mounts its composer (`ChatComposer`),
+// another is chosen), draws the shown spark's conversation (since HR-V5, the amendment below: read from History's
+// service by the shared view, with VibeField's own facts from the spark's record, read through the window's own ticket,
+// `useSparkTranscript`; the earlier conversations once asked for) with this window's sends the record does not show
+// yet (`usePendingSays`, let go as the record shows them), mounts its composer (`ChatComposer`),
 // keeps each thread's draft for the window's life, and runs the thread's two acts that wake a spark — Wake (in the
 // head since TH-2), and Send — through the feed's one wake (`SparkOpener`). Send queues your words through the feed's
 // say (`compose.sparks.say`), and its bubble stands at once (`pending-says.ts`). Since TH-2 it runs the head's other
@@ -473,7 +475,12 @@ export function ChatView({
       shown === undefined ? [] : threadFactsOf({ entry: shown, reading: drawn, spine, pending }),
     [shown, drawn, spine, pending],
   );
-  const ports = useMemo(() => thread ?? windowThreadPorts(runs), [thread, runs]);
+  // the thread's own ports over the window's client, made once; in the packaged app they push their grants to the
+  // video door (S19.5, `thread-media.ts`), elsewhere a video is History's tile
+  const ports = useMemo(
+    () => thread ?? windowThreadPorts(runs, () => ({ media: threadMediaDoor() })),
+    [thread, runs],
+  );
 
   // SP-1e2 — each crew's card under its act line (DESIGN.md §8 "Chat's crew card"): the shown spark's crews, read on
   // their own door while Chat is the view (in another view the thread keeps the cards it last drew, as it keeps its

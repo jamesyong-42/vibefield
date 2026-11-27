@@ -18,6 +18,7 @@ import { type SparkEntry, sparkEntriesOf } from "../src/chat/spark-status";
 import { ThreadConversation } from "../src/chat/ThreadConversation";
 import { type ThreadFact, threadFactsOf } from "../src/chat/thread-facts";
 import { ThreadBook } from "../src/chat/thread-host";
+import { ThreadCatchingUp } from "../src/chat/thread-slots";
 import { threadSpineOf } from "../src/chat/thread-spine";
 import { THREAD_WORDS } from "../src/chat/thread-words";
 import { type TranscriptReading, transcriptReadingOf } from "../src/chat/transcript-port";
@@ -284,6 +285,23 @@ describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spar
     expect(text()).toContain(THREAD_WORDS.unavailable("Vela"));
     expect(text()).toContain(THREAD_WORDS.restarting);
     expect($('[data-act="retry"]')?.textContent).toBe(THREAD_WORDS.tryAgain);
+    // the living mark at 60 over it, at rest: a service too old to read by turns has no work moving (HG-L1)
+    const marks = $$(".vf-chat-unavailable > .vf-chat-mark img");
+    expect(marks.map((mark) => mark.getAttribute("width"))).toEqual(["60", "60"]);
+    expect(
+      $(".vf-chat-unavailable > .vf-chat-mark .vf-history-mark")?.hasAttribute("data-resting"),
+    ).toBe(true);
+  });
+
+  it("says Catching up… beside the living mark at 36, moving while History's service reads again (HR-D5)", async () => {
+    await mount(<ThreadCatchingUp />);
+    const line = $(".vf-chat-catching-up");
+    expect(line?.textContent).toBe(THREAD_WORDS.catchingUp);
+    const marks = $$(".vf-chat-catching-up > .vf-chat-mark img");
+    expect(marks.map((mark) => mark.getAttribute("width"))).toEqual(["36", "36"]);
+    expect(
+      $(".vf-chat-catching-up > .vf-chat-mark .vf-history-mark")?.hasAttribute("data-resting"),
+    ).toBe(false);
   });
 
   it("is never blank: a spark that worked with nothing History holds says so at its top, and a new spark says hello", async () => {
