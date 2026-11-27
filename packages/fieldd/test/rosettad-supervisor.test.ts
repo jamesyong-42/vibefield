@@ -1142,6 +1142,106 @@ describe("RosettadSupervisor — the scripted rosettad reads a record of stores 
   });
 });
 
+// HR-V2 (mend of 2026-11-27) — where the scripted daemon read a record otherwise than rosetta's parser does (rosettad
+// stores/spec.rs): roots are compared with `.` and `..` resolved, a source with no root is spelled by its kind's own
+// layout, and the record's shape is serde's (a `root` of null is absent; a list, a filter, a name or a kind of another
+// type refuses the whole record, with no `<where>`).
+describe("RosettadSupervisor — the scripted rosettad reads a record as rosetta's parser does (HR-V2, S1)", () => {
+  const ONE_TRY: Partial<RosettadTimings> = { ...T, RESTART_MAX: 0 };
+  const recordOf = (sources: unknown[], more: Record<string, unknown> = {}) => ({
+    format: 2,
+    stores: [{ name: "alpha", sources }],
+    ...more,
+  });
+  const claude = (more: Record<string, unknown> = {}) => ({ kind: "claude-code", ...more });
+  const atSource = (n: number, kind: string, root: string) =>
+    `store "alpha" source #${n} (kind "${kind}", root "${root}")`;
+
+  /** case, record, and what the one line says after `--enroll <file>: ` */
+  const REFUSED: Array<[string, unknown, string]> = [
+    [
+      "two spellings of one root nest",
+      recordOf([claude({ root: "/srv/a/r" }), claude({ root: "/srv/a/x/../r" })]),
+      `${atSource(2, "claude-code", "/srv/a/x/../r")}: is nested with store "alpha" source #1; one root is walked by one source`,
+    ],
+    [
+      "a root of null is the kind's own root",
+      recordOf([claude({ root: null }), claude()]),
+      `${atSource(2, "claude-code", "~/.claude")}: shares its kind and root with source #1`,
+    ],
+    [
+      "opencode's own root is spelled as its layout",
+      recordOf([{ kind: "opencode" }, { kind: "opencode" }]),
+      `${atSource(2, "opencode", "~/.local/share/opencode")}: shares its kind and root with source #1`,
+    ],
+    [
+      "antigravity's own root is spelled as its layout",
+      recordOf([{ kind: "antigravity" }, { kind: "antigravity" }]),
+      `${atSource(2, "antigravity", "~/.gemini/antigravity-cli")}: shares its kind and root with source #1`,
+    ],
+    [
+      "a root inside another kind's own root",
+      recordOf([{ kind: "opencode" }, claude({ root: "/home/u/.local/share/opencode/claude" })]),
+      `${atSource(2, "claude-code", "/home/u/.local/share/opencode/claude")}: is nested with store "alpha" source #1; one root is walked by one source`,
+    ],
+  ];
+  const WHOLE: Array<[string, unknown]> = [
+    ["exclude is null", recordOf([claude({ exclude: null })])],
+    ["a store with no sources", { format: 2, stores: [{ name: "alpha" }] }],
+    ["an include that is not a filter", recordOf([claude({ include: "everything" })])],
+    ["a delete that is not a list", recordOf([], { delete: "old" })],
+    ["a delete entry that is not a name", recordOf([], { delete: [5] })],
+    ["a store that is not a store", { format: 2, stores: [5] }],
+    ["a store name that is not a string", { format: 2, stores: [{ name: 7, sources: [] }] }],
+    ["a kind that is not a string", recordOf([{ kind: 7 }])],
+    ["a root that is not a string", recordOf([claude({ root: 5 })])],
+    ["a label that is not a string", recordOf([claude({ label: 5 })])],
+    ["a session id that is not a string", recordOf([claude({ exclude: { sessions: [5] } })])],
+    ["stores that are not a list", { format: 2, stores: { alpha: [] } }],
+  ];
+  const ACCEPTED: Array<[string, unknown]> = [
+    [
+      "a root that climbs back to a sibling",
+      recordOf([claude({ root: "/srv/a/r" }), claude({ root: "/srv/a/r/../s" })]),
+    ],
+    [
+      "a root that climbs out of the kind's own root",
+      recordOf([claude({ root: "/home/u/.claude/../work" })]),
+    ],
+    ["a root of null", recordOf([claude({ root: null, label: null, include: null })])],
+  ];
+
+  async function refusalOf(record: unknown): Promise<string> {
+    const { sup, phases, enrollFile } = recordRig(record, { timings: ONE_TRY });
+    expect(await sup.start()).toBeNull();
+    await until(() => sup.state().phase === "failed", 4_000, "failed");
+    expect(phases()).not.toContain("ready");
+    const lines = sup.state().enrollRefusals;
+    expect(lines).toHaveLength(1);
+    const head = `rosettad: --enroll ${enrollFile}: `;
+    const line = lines[0] ?? "";
+    expect(line.startsWith(head), line).toBe(true);
+    return line.slice(head.length);
+  }
+
+  for (const [name, record, said] of REFUSED)
+    it(`refuses ${name}, as rosetta does`, async () => {
+      expect(await refusalOf(record)).toBe(said);
+    });
+
+  for (const [name, record] of WHOLE)
+    it(`refuses the whole record when ${name}, with no <where>`, async () => {
+      expect(await refusalOf(record)).toMatch(/^not a valid enrollment file: \S/);
+    });
+
+  for (const [name, record] of ACCEPTED)
+    it(`reads ${name} and reaches ready`, async () => {
+      const { sup } = recordRig(record);
+      expect(await sup.start(), sup.state().detail ?? "").toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+      expect(sup.state().enrollRefusals).toEqual([]);
+    });
+});
+
 /** One ask of the scripted daemon over node's own HTTP (it may send an Origin): the status, the body (JSON when it
  * parses) and rosetta's refusal reason. */
 function askDaemon(

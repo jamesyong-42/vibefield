@@ -176,11 +176,18 @@
 // level. A refused record prints ONE stderr line in rosetta's form and exits 2 before the ready line: `rosettad:
 // --enroll <path>: <where>: <reason>`, `<where>` = `store "<name>"`, `store "<name>" source #<n> (kind "<kind>", root
 // "<root>")` (`<n>` 1-based; the kind's `~` form when `root` is absent, `""` for an unknown kind) or `delete #<n>
-// ("<name>")`; a refusal of the whole record (another format, format 1's keys) has no `<where>`. The checks run in
-// rosetta's order (format 1's keys; each store's name, reserved before grammar; duplicates; `delete`'s grammar,
-// then a name both kept and deleted; then each source: its kind, its root's form, the kind's own root, a shared
-// (kind, root), nesting, its filters) and say rosetta's reasons. Kinds: rosetta's nine and `scripted`. The own roots
-// the fake knows are claude-code's `<home>/.claude` and codex's `<home>/.codex` (`--home`, else this process's home).
+// ("<name>")`; a refusal of the whole record (another format, format 1's keys, a value of another shape) has no
+// `<where>`. The checks run in rosetta's order (the record's shape, as serde reads it; format 1's keys; each store's
+// name, reserved before grammar; duplicates; `delete`'s grammar, then a name both kept and deleted; then each source:
+// its kind, its root's form, the kind's own root, a shared (kind, root), nesting, its filters) and say rosetta's
+// reasons. Kinds: rosetta's nine and `scripted`, each with its layout's `~` form, as rosetta's adapters spell it
+// (`~/.claude`, `~/.local/share/opencode`, `~/.gemini/antigravity-cli`, `~/.kimi-code`, …; `scripted` `~/.scripted`),
+// and its own root that form over the home (`--home`, else this process's home). HR-V2 (mend of 2026-11-27): roots
+// are compared with `.` and `..` resolved, as rosetta's `normalize_root` does, never read from the disk, and a root
+// keeps its spelling for its runtime id, for the listing and for "shares its kind and root". The shape is serde's: a
+// `root`, `label` or `include` of null is absent, and a list, a filter, a name, a kind, a root or a label of another
+// type refuses the whole record as `--enroll <path>: not a valid enrollment file: <what>` (the fake's words after
+// the colon are serde's manner without its line and column, never its text to the letter).
 // A root that does not exist, or is not a folder, is a WARNING: `rosettad: warning: --enroll <path>: <where>: root
 // does not exist yet; its source reads missing` (`root is not a directory; …`), a line that never begins `--enroll`,
 // and its source reads `missing`. Nothing waits for consent under format 2: the ingest phase is never
@@ -506,9 +513,23 @@ const KNOWN = new Set([
 // HR-V2 — format 2's reading (the header): rosetta's checks, in its order and its words (rosettad stores/spec.rs)
 const KINDS_2 = new Set([...KNOWN, "antigravity", "hermes"]);
 const home = flag("--home") ?? homedir();
-const OWN_ROOTS = { "claude-code": ".claude", codex: ".codex" };
-/** the `~` form a source with no root prints and lists, as the discovered rows spell it */
-const tildeOf = (kind) => `~/.${kind === "claude-code" ? "claude" : kind}`;
+/** HR-V2 (mend of 2026-11-27) — each kind's own root as rosetta's layouts spell it (each adapter's `spec.rs`,
+ * `doc().data_root`), and the fake's `scripted`: the `~` form a source with no root prints and lists */
+const LAYOUTS = {
+  "claude-code": "~/.claude",
+  codex: "~/.codex",
+  copilot: "~/.copilot",
+  grok: "~/.grok",
+  hermes: "~/.hermes",
+  "kimi-code": "~/.kimi-code",
+  opencode: "~/.local/share/opencode",
+  pi: "~/.pi",
+  antigravity: "~/.gemini/antigravity-cli",
+  scripted: "~/.scripted",
+};
+const tildeOf = (kind) => LAYOUTS[kind];
+/** the folder a source with no root stands at: its layout over the home, as rosetta's `expand_data_root` puts it */
+const ownOf = (kind) => join(home, LAYOUTS[kind].slice("~/".length));
 const STORE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const STORE_NAME_GRAMMAR = "a store name matches ^[a-z0-9][a-z0-9-]{0,62}$";
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -518,11 +539,84 @@ const runtimeIdOf = (kind, root) =>
     : `rt-${kind}-${sha256(`${kind}\0${root}`).slice(0, 12)}`;
 const sessionIdOf = (runtimeId, native) => sha256(`${runtimeId}\0${native}`);
 const listOf = (value) => (Array.isArray(value) ? value : []);
-/** one path is the other or lies inside it, as spelled, on component boundaries */
+/** HR-V2 (mend of 2026-11-27) — a path's components as rosetta's `normalize_root` reads them, lexically (nothing is
+ * read from the disk): `\` is `/`, empty and `.` parts drop, and `..` takes the part before it (at an absolute path's
+ * top it drops; a relative path keeps it) */
+const partsOf = (path) => {
+  const portable = path.replaceAll("\\", "/");
+  const absolute = portable.startsWith("/");
+  const parts = [];
+  for (const part of portable.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+      else if (!absolute) parts.push(part);
+      continue;
+    }
+    parts.push(part);
+  }
+  return parts;
+};
+/** one path is the other or lies inside it, on component boundaries, compared with `.` and `..` resolved (rosetta's
+ * `nests`); a root keeps its spelling everywhere else */
 const nests = (a, b) => {
-  const [x, y] = [a, b].map((p) => p.split("/").filter((part) => part !== ""));
+  const [x, y] = [a, b].map(partsOf);
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   return short.every((part, i) => part === long[i]);
+};
+/** serde's name for a value of the wrong type (its `Unexpected`) */
+const unexpected = (value) => {
+  if (value === null) return "null";
+  if (typeof value === "boolean") return `boolean \`${value}\``;
+  if (typeof value === "number")
+    return Number.isInteger(value) ? `integer \`${value}\`` : `floating point \`${value}\``;
+  if (typeof value === "string") return `string ${JSON.stringify(value)}`;
+  return Array.isArray(value) ? "sequence" : "map";
+};
+/** HR-V2 (mend of 2026-11-27) — the record read in the shapes rosetta's serde reads it in (spec.rs `RecordFile`,
+ * `StoreFile`, `SourceFile`, `FilterFile`), before any check: the first value of another shape, in serde's manner
+ * without its line and column, or null. Unknown fields are ignored; a `root`, `label` or `include` of null is absent;
+ * `exclude`, `delete` and a filter's lists may be absent but never null. */
+const shapeOf = (parsed) => {
+  const invalid = (value, expected) => `invalid type: ${unexpected(value)}, expected ${expected}`;
+  const isMap = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const strings = (value) => {
+    if (!Array.isArray(value)) return invalid(value, "a sequence");
+    const at = value.findIndex((entry) => typeof entry !== "string");
+    return at === -1 ? null : invalid(value[at], "a string");
+  };
+  const filter = (value) => {
+    if (!isMap(value)) return invalid(value, "struct FilterFile");
+    for (const list of ["projects", "sessions"]) {
+      const wrong = list in value ? strings(value[list]) : null;
+      if (wrong !== null) return wrong;
+    }
+    return null;
+  };
+  if (!("stores" in parsed)) return "missing field `stores`";
+  if (!Array.isArray(parsed.stores)) return invalid(parsed.stores, "a sequence");
+  const deleted = "delete" in parsed ? strings(parsed.delete) : null;
+  if (deleted !== null) return deleted;
+  for (const store of parsed.stores) {
+    if (!isMap(store)) return invalid(store, "struct StoreFile");
+    if (!("name" in store)) return "missing field `name`";
+    if (typeof store.name !== "string") return invalid(store.name, "a string");
+    if (!("sources" in store)) return "missing field `sources`";
+    if (!Array.isArray(store.sources)) return invalid(store.sources, "a sequence");
+    for (const source of store.sources) {
+      if (!isMap(source)) return invalid(source, "struct SourceFile");
+      if (!("kind" in source)) return "missing field `kind`";
+      if (typeof source.kind !== "string") return invalid(source.kind, "a string");
+      for (const key of ["root", "label"])
+        if (source[key] != null && typeof source[key] !== "string")
+          return invalid(source[key], "a string");
+      const include = source.include == null ? null : filter(source.include);
+      if (include !== null) return include;
+      const exclude = "exclude" in source ? filter(source.exclude) : null;
+      if (exclude !== null) return exclude;
+    }
+  }
+  return null;
 };
 /** one filter `{projects, sessions}`, or the reason it is refused (`clause` is `include` or `exclude`) */
 const filterOf = (filter, clause) => {
@@ -554,10 +648,11 @@ const readRecord = (parsed, path) => {
     refusal: `--enroll ${path}: ${where === null ? "" : `${where}: `}${reason}`,
   });
   const storeAt = (name) => `store ${JSON.stringify(name)}`;
+  // serde reads the whole record before any check (HR-V2, mend of 2026-11-27)
+  const shape = shapeOf(parsed);
+  if (shape !== null) return refuse(null, `not a valid enrollment file: ${shape}`);
   if (["enabled_kinds", "runtimes", "exclude_cwds"].some((key) => key in parsed))
     return refuse(null, "enabled_kinds, runtimes and exclude_cwds are format 1's");
-  if (!Array.isArray(parsed.stores))
-    return refuse(null, "not a valid enrollment file: missing field `stores`");
   for (const store of parsed.stores) {
     const name = store?.name;
     if (typeof name === "string" && name.startsWith("_"))
@@ -580,15 +675,17 @@ const readRecord = (parsed, path) => {
   for (const store of parsed.stores) {
     const sources = [];
     for (const [i, file] of listOf(store.sources).entries()) {
-      const { kind, root } = file ?? {};
-      const known = typeof kind === "string" && KINDS_2.has(kind);
+      // a root of null is absent, as serde reads an `Option` (HR-V2, mend of 2026-11-27)
+      const { kind } = file;
+      const root = file.root ?? undefined;
+      const known = KINDS_2.has(kind);
       const shown = root ?? (known ? tildeOf(kind) : "");
       const where = `${storeAt(store.name)} source #${i + 1} (kind ${JSON.stringify(kind)}, root ${JSON.stringify(shown)})`;
       if (!known) return refuse(where, "unknown agent kind");
-      if (root !== undefined && (typeof root !== "string" || !root.startsWith("/")))
+      if (root !== undefined && !root.startsWith("/"))
         return refuse(where, "root must be an absolute path (`~` forms are refused)");
-      const own = OWN_ROOTS[kind] === undefined ? undefined : join(home, OWN_ROOTS[kind]);
-      if (root !== undefined && own !== undefined && nests(root, own))
+      const own = ownOf(kind);
+      if (root !== undefined && nests(root, own))
         return refuse(where, "is the kind's own root or inside it; leave `root` out");
       const same = (earlier) => earlier.kind === kind && earlier.root === root;
       const shared = sources.findIndex(same);
