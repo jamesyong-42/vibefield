@@ -597,6 +597,15 @@ describe("placeOf (S15.2)", () => {
     expect(placeOf({ agent: CLAUDE, set: "native", cwd: "/work/app" }, homes)).toBe(`ran:${CC}`);
     expect(placeOf({ agent: KINDLESS, set: "native" }, homes)).toBeUndefined();
   });
+
+  it("P1: placeOf — with no homes folder it refuses as the renderer does, and never places a crew run in a spark's folder with This Mac", () => {
+    // harm review 1, finding 5 (vfs-3a, 2026-11-27): with `homes: []` this run read as `ran:<kind>`
+    const crew = { agent: CLAUDE, set: "native", cwd: "/x/sparks/vela" };
+    expect(placeOf(crew, homes, kindOf)).toBe("sparks");
+    expect(ruleOf(() => placeOf(crew, [], kindOf))).toBe("homes");
+    expect(ruleOf(() => placeOf({ agent: CLAUDE, spark: SPARK }, [], kindOf))).toBe("homes");
+    expect(ruleOf(() => renderStores(base({ homes: [] })))).toBe("homes");
+  });
 });
 
 // ── S15.2: the table ──
@@ -1465,6 +1474,32 @@ describe("I5: no id leaves a here include or an exclude.sessions but by a line o
     expect(sourceIn(after, "here-claude-code", CC).include?.sessions).toEqual(["a1", "a2"]);
   });
 
+  it("I5: a sparks' source keeps an exclude id when its Sparks tomb is lost, and lets it go only when a live mark names it", () => {
+    // contract review 1, finding 1 (vfs-3a, 2026-11-27): no row carried a sparks' source's exclude
+    const opening = base({
+      marks: [sparkMark(CODEX, "sp-b")],
+      tombs: [tomb(CODEX, "sp-x", "sparks", "sparks-old")],
+    });
+    const a = renderStores(opening);
+    expect(sourceIn(a, "sparks", CX).exclude?.sessions).toEqual(["sp-x"]);
+    // the tomb lost: the carried exclude stands, and the record is as it was
+    expect(renderStores({ ...opening, tombs: [], previous: a })).toEqual(a);
+    // a live mark names it again: the exclude lets it go
+    const c = renderStores({
+      ...opening,
+      tombs: [],
+      marks: [...opening.marks, mark(CODEX, "sp-x")],
+      previous: a,
+    });
+    expect(sourceIn(c, "sparks", CX).exclude?.sessions).toEqual([]);
+    // and the validator refuses a render that let it go with no live mark naming it
+    const dropped = renderStores({ ...opening, tombs: [], previous: a });
+    sourceIn(dropped, "sparks", CX).exclude = { sessions: [] };
+    expect(ruleOf(() => validateStores(dropped, { ...opening, tombs: [], previous: a }))).toBe(
+      "I5",
+    );
+  });
+
   it("I5: the validator refuses a record that dropped an id the marks did not take out, and its words name no session", () => {
     const input = first();
     const before = renderStores(input);
@@ -2129,6 +2164,27 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
     );
   });
 
+  it("S1: a sign-in root respelled after the sparks' store carried it is refused roots-nest on the sparks' store, while the new spelling stands", () => {
+    // harm review 1, finding 4 (vfs-3a, 2026-11-27): pinned so the cause stays in sight. I7 keeps the sparks' source
+    // as first spelled, so the record holds two spellings of one folder. The record's model keeps ONE spelling per
+    // sign-in root, the first it published (index-record.ts), so it never hands the renderer the second.
+    const slashed: ProfileRoot = { ...WORK, root: `${WORK.root}/` };
+    const marks = [sparkMark(CLAUDE, "w-spark", { set: "work" })];
+    const first = renderStores(base({ profileRoots: [slashed], marks }));
+    expect(sourceIn(first, "sparks", CC, slashed.root).include?.sessions).toEqual(["w-spark"]);
+    let refusal: unknown;
+    try {
+      renderStores(base({ profileRoots: [WORK], marks, previous: first }));
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(SetsRefusal);
+    expect((refusal as SetsRefusal).rule).toBe("roots-nest");
+    expect((refusal as SetsRefusal).message).toContain('store "sparks" source #');
+    // the first spelling again renders as before
+    expect(renderStores(base({ profileRoots: [slashed], marks, previous: first }))).toEqual(first);
+  });
+
   it("S1: two roots of different kinds that nest are roots-nest, and a rootless source stands at its kind's own root", () => {
     expect(said(stores([{ kind: CC, root: "/a/r" }], [{ kind: CX, root: "/a/r/inner" }]))).toBe(
       "roots-nest",
@@ -2191,11 +2247,16 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
     expect(said(one({ root: null, label: null, include: null }))).toBe("accepted");
   });
 
-  it("S1: the renderer refuses what the daemon would — a kind that is not registered, a sign-in root that nests with another, one filed twice, and a label the contract cannot read back", () => {
+  it("S1: the renderer refuses what the daemon would — a sign-in root that nests with another, one filed twice, and a label the contract cannot read back; a kind that is not registered is not written", () => {
+    // Changed in the open (vfs-3a, 2026-11-27; S15.3 as amended): a kind with no own root was refused here, and so
+    // stopped every render. Now its source is not written, the profile's store stands without it, and the record is
+    // one rosetta reads.
     const stranger: ProfileRoot = { kind: "no-such-kind", root: `${DATA}/agents/x`, set: "work" };
-    expect(ruleOf(() => renderStores(base({ profileRoots: [stranger] })))).toBe(
-      "source-kind-unknown",
-    );
+    const unregistered = renderStores(base({ profileRoots: [stranger] }));
+    expect(unregistered.stores).toEqual([
+      { name: "profile-work", bulk: { of: "profile", set: "work" }, sources: [] },
+    ]);
+    expect(refusalOf(unregistered, { ownRoots })).toBeUndefined();
     const inner: ProfileRoot = { kind: CX, root: `${WORK.root}/inner`, set: "side" };
     expect(ruleOf(() => renderStores(base({ profileRoots: [WORK, inner] })))).toBe("roots-nest");
     const own: ProfileRoot = { kind: CC, root: `${HOME}/.claude`, set: "work" };
@@ -2218,10 +2279,11 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
     );
   });
 
-  it("S1: a kind that leaves the registry while the previous record holds a store of it is refused source-kind-unknown, naming the store, and nothing of it is dropped", () => {
-    // Today's letter (I9 keeps the store, I5 its carried list), pinned so the gap stays in sight: S15 has no word yet
-    // for a kind the running daemon does not register (format 1 subtracts its root into `retired.refused`). That is
-    // the lead's to settle (2026-11-27), and this row changes with it.
+  it("S1: a kind that leaves the registry while the previous record holds a store of it — its source is not written, its store stays, and it comes back when the kind is known again", () => {
+    // Changed in the open (vfs-3a, 2026-11-27; S15.3 as amended, LEAD-DECISIONS-2 §11.3). This row pinned the old
+    // letter: such a render was refused `source-kind-unknown`, so one kind a version apart stopped every render and
+    // History with it. Now the source is left out, the store stays (I9), the validator excuses the lost source from
+    // I5, and nothing is purged: rosetta keeps what the store holds.
     const marks = [mark(CLAUDE, "a1"), mark(CODEX, "c1")];
     const before = renderStores(base({ marks }));
     expect(namesOf(before)).toEqual(["here-claude-code", "here-codex"]);
@@ -2231,15 +2293,90 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
       marks,
       previous: before,
     });
+    const without = renderStores(gone);
+    expect(namesOf(without)).toEqual(["here-claude-code", "here-codex"]);
+    expect(storeOf(without, "here-codex").sources).toEqual([]);
+    expect(storeOf(without, "here-claude-code")).toEqual(storeOf(before, "here-claude-code"));
+    // the kind known again: its source is back, from the marks
+    const back = renderStores(base({ marks, previous: without }));
+    expect(back).toEqual(before);
+  });
+});
+
+describe("a kind the daemon refuses (S15.3 as amended, 2026-11-27)", () => {
+  const brought = new Map([
+    [CC, "2026-11-24T10:00:00Z"],
+    [CX, "2026-11-24T10:00:00Z"],
+  ]);
+  const opening = (): SetsInput =>
+    base({
+      profileRoots: [WORK, WORK_CODEX],
+      broughtIn: brought,
+      marks: [
+        mark(CLAUDE, "a1"),
+        mark(CODEX, "c1"),
+        sparkMark(CODEX, "sp-c", { set: "work" }),
+        sparkMark(CLAUDE, "sp-a"),
+      ],
+      tombs: [tomb(CODEX, "c0", `ran:${CX}`, "here-codex-old")],
+    });
+
+  it("refusedKinds: no source of a refused kind is written, in any store; every store stays; the record is one the daemon reads", () => {
+    const before = renderStores(opening());
+    const refused = renderStores({
+      ...opening(),
+      refusedKinds: new Set([CX]),
+      previous: before,
+    });
+    expect(namesOf(refused)).toEqual(namesOf(before));
+    for (const store of refused.stores)
+      expect(store.sources.map((held) => held.kind)).not.toContain(CX);
+    expect(storeOf(refused, "here-codex").sources).toEqual([]);
+    expect(storeOf(refused, "out-codex").sources).toEqual([]);
+    expect(storeOf(refused, "profile-work").sources.map((held) => held.root)).toEqual([WORK.root]);
+    // every other kind's source is as it was
+    expect(storeOf(refused, "here-claude-code")).toEqual(storeOf(before, "here-claude-code"));
+    expect(storeOf(refused, "out-claude-code")).toEqual(storeOf(before, "out-claude-code"));
+    expect(storeOf(refused, "sparks").sources).toEqual(
+      storeOf(before, "sparks").sources.filter((held) => held.kind !== CX),
+    );
+    expect(refusalOf(refused, { ownRoots })).toBeUndefined();
+    // and with no record before it, a refused kind starts no here store of its own
+    const fresh = renderStores({ ...opening(), refusedKinds: new Set([CX]) });
+    expect(namesOf(fresh)).not.toContain("here-codex");
+    expect(namesOf(fresh)).toContain("out-codex");
+  });
+
+  it("refusedKinds: the kind known again, every source comes back from the marks and the roots", () => {
+    const before = renderStores(opening());
+    const refused = renderStores({ ...opening(), refusedKinds: new Set([CX]), previous: before });
+    const back = renderStores({ ...opening(), previous: refused });
+    expect(back).toEqual(before);
+  });
+
+  it("refusedKinds: the validator excuses exactly the lost sources of a refused kind from I5 and I7, and refuses a record that still writes one", () => {
+    const before = renderStores(opening());
+    const input = { ...opening(), refusedKinds: new Set([CX]), previous: before };
+    // the record the daemon refused, written again: refused, naming the store and never a session
     let refusal: unknown;
     try {
-      renderStores(gone);
+      validateStores(before, input);
     } catch (error) {
       refusal = error;
     }
     expect(refusal).toBeInstanceOf(SetsRefusal);
     expect((refusal as SetsRefusal).rule).toBe("source-kind-unknown");
-    expect((refusal as SetsRefusal).message).toContain('store "here-codex" source #1');
+    expect((refusal as SetsRefusal).message).not.toContain("c1");
+    // the render is accepted: its lost Codex sources (here, sparks) are excused
+    const refused = renderStores(input);
+    expect(() => validateStores(refused, input)).not.toThrow();
+    // a lost Claude Code id is not excused: I7 on the sparks' store, I5 on the here include
+    const sparksLost = renderStores(input);
+    sourceIn(sparksLost, "sparks", CC).include = { projects: HOMES, sessions: [] };
+    expect(ruleOf(() => validateStores(sparksLost, input))).toBe("I7");
+    const hereLost = renderStores(input);
+    sourceIn(hereLost, "here-claude-code", CC).include = { sessions: ["a0"] };
+    expect(ruleOf(() => validateStores(hereLost, input))).toBe("I5");
   });
 });
 
@@ -2327,17 +2464,33 @@ describe("P2: pure, stable under reordering, and a render over its own output ch
   it("P2: a render over its own output is equal to it, byte for byte, for every case of the table", () => {
     for (const input of [...Object.values(TABLE).map((make) => make()), story(), rich()]) {
       const once = renderStores(input);
+      // and the render never touches what it was given, a previous record included (vfs-3a, 2026-11-27)
+      const frozenOnce = JSON.stringify(once);
       const twice = renderStores({ ...input, previous: once });
-      expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
+      expect(JSON.stringify(once)).toBe(frozenOnce);
+      expect(JSON.stringify(twice)).toBe(frozenOnce);
+      const frozenTwice = JSON.stringify(twice);
       const thrice = renderStores({ ...input, previous: twice });
-      expect(JSON.stringify(thrice)).toBe(JSON.stringify(once));
-      // and the render never touches what it was given
+      expect(JSON.stringify(twice)).toBe(frozenTwice);
+      expect(JSON.stringify(thrice)).toBe(frozenOnce);
       expect(JSON.stringify(input.previous)).toBe("null");
     }
     const input = rich();
     const frozen = JSON.stringify({ ...input, broughtIn: [...input.broughtIn], ownRoots: 0 });
     renderStores(input);
     expect(JSON.stringify({ ...input, broughtIn: [...input.broughtIn], ownRoots: 0 })).toBe(frozen);
+    // a previous record a render takes ids out of is left as it was
+    const before = renderStores(input);
+    const frozenBefore = JSON.stringify(before);
+    const after = renderStores({
+      ...input,
+      marks: input.marks.filter((held) => held.session !== "a2"),
+      tombs: [...input.tombs, tomb(CLAUDE, "a2", `ran:${CC}`, "here-claude-code-g2")],
+      previous: before,
+    });
+    expect(sourceIn(after, "here-claude-code-g2", CC).include?.sessions).not.toContain("a2");
+    expect(sourceIn(before, "here-claude-code-g2", CC).include?.sessions).toContain("a2");
+    expect(JSON.stringify(before)).toBe(frozenBefore);
   });
 
   it("P2: index-sets.ts imports the contracts, node:crypto and the port types alone, and reads no clock, file or environment", () => {

@@ -89,7 +89,18 @@ export interface SetsInput extends SetsEnv {
   readonly retired: readonly IndexRetiredRuntime[];
   readonly clearedAt?: string | undefined;
   readonly updatedAt: string;
+  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended): rosetta kinds the running daemon refused `source-kind-unknown`.
+   * No source of such a kind is written, nor of a kind with no own root in `ownRoots`; a store that held one stays,
+   * without it, and the validator excuses exactly those sources from I5 and I7. They come back when the kind is known
+   * again. Nothing is purged: rosetta keeps what a store holds when a source leaves it (S3 step 3). Absent: none. */
+  readonly refusedKinds?: ReadonlySet<string> | undefined;
 }
+
+/** A kind whose sources are not written: refused by the running daemon, or with no own root this build knows. */
+const excusedIn =
+  (input: Pick<SetsInput, "ownRoots" | "refusedKinds">) =>
+  (kind: string): boolean =>
+    input.refusedKinds?.has(kind) === true || !input.ownRoots.has(kind);
 
 const refuse = (rule: string, detail: string): SetsRefusal => new SetsRefusal(rule, detail);
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -248,12 +259,16 @@ function isSparks(
  * it, and the clears and the live runs ask it the same question. `sparks`; else `ran:<kind>` for This Mac's set;
  * else `profile:<set>`; else `undefined`: an agent with no kind is in no set at all, and a mark whose set was not
  * filed and that is not the sparks' is in no bulk (its profile's store reads that root whole). `kindOf` defaults to
- * the catalog's reader. */
+ * the catalog's reader. With no homes folder it refuses (`homes`), as the renderer and the validator do (HR-V2, vfs-3a,
+ * 2026-11-27): without it a crew run in a spark's folder would read as This Mac's, a This Mac clear would tombstone
+ * a spark's session, and the Sparks clear would not see that run live. */
 export function placeOf(
   facts: Pick<SessionMarkFacts, "agent" | "cwd" | "set" | "spark">,
   homes: readonly string[],
   kindOf: (agent: string) => string | undefined = kindForCatalogId,
 ): BulkId | undefined {
+  if (homes.length === 0)
+    throw refuse("homes", "no sparks' homes folder: nothing separates the sparks from the rest");
   const kind = kindOf(facts.agent);
   if (kind === undefined) return undefined;
   if (isSparks(facts, homes)) return "sparks";
@@ -468,10 +483,14 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   /** The previous record's stores that stand: a name that left through `delete` is not one (it is never reused). */
   const standing = [...previous.values()].filter((store) => !deleted.has(store.name));
 
+  /** a kind whose sources are not written (S15.3 as amended, 2026-11-27): its stores stay, with none of its sources */
+  const excused = excusedIn(input);
+
   // This Mac, ran in VibeField: one store per agent, by session (S15.2). It exists once it has a session, and
-  // while the previous record or the generations name it.
+  // while the previous record or the generations name it. A kind whose sources are not written starts no store.
   const hereKinds = new Set<string>();
-  for (const [kind, sessions] of facts.ranHere) if (sessions.size > 0) hereKinds.add(kind);
+  for (const [kind, sessions] of facts.ranHere)
+    if (sessions.size > 0 && !excused(kind)) hereKinds.add(kind);
   for (const kind of input.ownRoots.keys()) if (named("here", kind)) hereKinds.add(kind);
   for (const store of standing) {
     const bulk = bulkOf(store);
@@ -482,10 +501,12 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   for (const kind of hereKinds) {
     const name = claim("here", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
-    const sessions = sorted([
-      ...(facts.ranHere.get(kind) ?? NONE),
-      ...carried(before?.include?.sessions, facts.tombs.get(kind)),
-    ]);
+    const sessions = excused(kind)
+      ? []
+      : sorted([
+          ...(facts.ranHere.get(kind) ?? NONE),
+          ...carried(before?.include?.sessions, facts.tombs.get(kind)),
+        ]);
     here.push({
       name,
       bulk: { of: "ran-here", kind },
@@ -498,11 +519,15 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   }
 
   // This Mac, from outside VibeField: exactly the kinds brought in, their whole root less what ran here and what
-  // was cleared.
+  // was cleared. A kind whose sources are not written keeps its store (I2), with no source.
   const out: IndexStoreSpec[] = [];
   for (const kind of input.broughtIn.keys()) {
     const name = claim("out", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
+    if (excused(kind)) {
+      out.push({ name, bulk: { of: "outside", kind }, sources: [] });
+      continue;
+    }
     out.push({
       name,
       bulk: { of: "outside", kind },
@@ -537,7 +562,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
       name,
       bulk: { of: "profile", set },
       sources: roots
-        .filter((root) => root.set === set)
+        .filter((root) => root.set === set && !excused(root.kind))
         .map((root) => ({
           kind: root.kind,
           root: root.root,
@@ -564,7 +589,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   const sparksBefore = previous.get(sparksName);
   const stores: IndexStoreSpec[] = [];
   if (
-    facts.sparks.length > 0 ||
+    facts.sparks.some((mark) => !excused(mark.kind)) ||
     (sparksBefore !== undefined && !deleted.has(sparksName)) ||
     named("sparks", null)
   ) {
@@ -613,14 +638,17 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
     stores.push({
       name: sparksName,
       bulk: { of: "sparks" },
-      sources: [...sources.values()].sort(bySource).map((held) => ({
-        kind: held.kind,
-        ...(held.root !== undefined ? { root: held.root } : {}),
-        ...(held.set !== undefined ? { set: held.set } : {}),
-        // always both lists, always the homes: a sparks' source is never written without its include
-        include: { projects: homes, sessions: sorted(held.sessions) },
-        exclude: { sessions: sorted(held.excluded) },
-      })),
+      sources: [...sources.values()]
+        .filter((held) => !excused(held.kind))
+        .sort(bySource)
+        .map((held) => ({
+          kind: held.kind,
+          ...(held.root !== undefined ? { root: held.root } : {}),
+          ...(held.set !== undefined ? { set: held.set } : {}),
+          // always both lists, always the homes: a sparks' source is never written without its include
+          include: { projects: homes, sessions: sorted(held.sessions) },
+          exclude: { sessions: sorted(held.excluded) },
+        })),
     });
   }
   const byName = (a: IndexStoreSpec, b: IndexStoreSpec): number => compare(a.name, b.name);
@@ -783,7 +811,9 @@ const GROUP_ORDER = { sparks: 0, profile: 1, "ran-here": 2, outside: 3 } as cons
  *   I6  no source of a tombstone's kind can select its session (but a sparks' source, of another bulk's tombstone);
  *   I7  against `previous`: the sparks' store, while it keeps its name, lost no source, and no id but by a tombstone
  *       of that very store;
- *   I9  against `previous`: every store it listed is still listed or is in `delete`, and `delete` lost no name. */
+ *   I9  against `previous`: every store it listed is still listed or is in `delete`, and `delete` lost no name.
+ * And (S15.3 as amended, vfs-3a, 2026-11-27): no source is of a kind the daemon refused or this build has no own root
+ * for (`source-kind-unknown`); a previous source of such a kind is excused from I5 and I7. */
 export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput): void {
   const refused = refusalOf(record, input);
   if (refused !== undefined) throw refused;
@@ -796,7 +826,35 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
       `the record is not the contract's: ${shape.error.issues[0]?.path.join(".") ?? "?"}`,
     );
 
-  const facts = foldFacts(input, SPARKS_BULK);
+  // The facts the checks are judged on, read here from the marks and the tombs through `kindOf`, apart from the
+  // renderer's own fold, so one slip cannot hide in both (vfs-3a, 2026-11-27).
+  /** every live mark of a kind, whatever its place */
+  const liveOf = new Map<string, Set<string>>();
+  for (const held of input.marks) {
+    const kind = input.kindOf(held.agent);
+    if (kind !== undefined) put(liveOf, kind, held.session);
+  }
+  /** `T(kind)`: every standing tombstone of a kind, whatever its set */
+  const tombedOf = new Map<string, Set<string>>();
+  /** the standing tombstones by the store their clear deletes, then by kind */
+  const tombedIn = new Map<string, Map<string, Set<string>>>();
+  for (const held of input.tombs) {
+    const kind = input.kindOf(held.agent);
+    if (kind === undefined) continue;
+    put(tombedOf, kind, held.session);
+    const ofStore = tombedIn.get(held.store) ?? new Map<string, Set<string>>();
+    tombedIn.set(held.store, ofStore);
+    put(ofStore, kind, held.session);
+  }
+  /** S15.3 as amended: a kind whose sources are not written; such a source is excused from I5 and I7 */
+  const excused = excusedIn(input);
+  for (const store of record.stores)
+    for (const [index, source] of store.sources.entries())
+      if (excused(source.kind))
+        throw refuse(
+          "source-kind-unknown",
+          `store "${store.name}" source #${index + 1}: "${source.kind}" is a kind the daemon does not read`,
+        );
   const homes = new Set(input.homes);
   const signIns = new Set(
     input.profileRoots.map((root) => JSON.stringify([root.set, root.kind, root.root])),
@@ -925,8 +983,9 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
 
     // I7, the sparks' store shrinks only by its own clear
     if (bulk?.of === "sparks") {
-      const cleared = facts.tombsOfStore.get(store.name);
+      const cleared = tombedIn.get(store.name);
       for (const source of before.sources) {
+        if (excused(source.kind)) continue;
         const kept = sourcesNow.get(sourceKey(source.kind, source.root));
         if (kept === undefined)
           throw refuse("I7", `store "${store.name}" lost a source of "${source.kind}"`);
@@ -942,7 +1001,8 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     if (bulk?.of === "ran-here") {
       const taken = new Set(store.sources.flatMap((source) => source.include?.sessions ?? []));
       for (const source of before.sources) {
-        const tombed = facts.tombs.get(source.kind);
+        if (excused(source.kind)) continue;
+        const tombed = tombedOf.get(source.kind);
         for (const id of source.include?.sessions ?? [])
           if (!taken.has(id) && tombed?.has(id) !== true)
             throw refuse(
@@ -957,7 +1017,7 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
       const kept = sourcesNow.get(sourceKey(source.kind, source.root));
       if (kept === undefined) continue;
       const left = new Set(kept.exclude?.sessions ?? []);
-      const live = facts.live.get(source.kind);
+      const live = liveOf.get(source.kind);
       for (const id of source.exclude?.sessions ?? [])
         if (!left.has(id) && live?.has(id) !== true)
           throw refuse(
