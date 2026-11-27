@@ -1054,6 +1054,105 @@ describe("I2: an outside store exists exactly when its kind is brought in", () =
   });
 });
 
+// ── I3: a deleted name is never reused ──
+
+describe("I3: a name that was deleted is never named again", () => {
+  it("I3: a generation behind delete steps past every deleted name", () => {
+    const first = base({ marks: [mark(CLAUDE, "a1")] });
+    const before = renderStores(first);
+    // This Mac's Claude Code cleared once: a1 tombstoned, the name deleted, the generation bumped
+    const clear: SetsInput = {
+      ...first,
+      marks: [mark(CLAUDE, "a2")],
+      tombs: [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")],
+      previous: before,
+      deleted: ["here-claude-code"],
+      generations: { "here-claude-code": 2 },
+    };
+    const after = renderStores(clear);
+    expect(namesOf(after)).toEqual(["here-claude-code-g2"]);
+    // the generations lost and the rest of the record standing: the store keeps the name after the deleted one, its
+    // lists are carried, and the record says that generation again
+    const behind = renderStores({ ...clear, previous: after, generations: {} });
+    expect(behind).toEqual(after);
+    // with the tomb lost too, the delete alone holds the name
+    expect(renderStores({ ...clear, previous: after, generations: {}, tombs: [] }).stores).toEqual(
+      after.stores,
+    );
+    // past every deleted generation, not only the first one
+    const far: SetsInput = {
+      ...clear,
+      previous: null,
+      deleted: ["here-claude-code", "here-claude-code-g2", "here-claude-code-g3"],
+    };
+    const farRecord = renderStores(far);
+    expect(namesOf(farRecord)).toEqual(["here-claude-code-g4"]);
+    expect(farRecord.generations).toEqual({ "here-claude-code": 4 });
+    expect(farRecord.delete).toEqual([
+      "here-claude-code",
+      "here-claude-code-g2",
+      "here-claude-code-g3",
+    ]);
+    // and a render over its own output changes nothing
+    expect(renderStores({ ...far, previous: farRecord })).toEqual(farRecord);
+  });
+
+  it("I3: a tomb holds a name for good only when the name is its own bulk's: another bulk's, an outside store's and a name no generation gives are left alone", () => {
+    const input = base({
+      broughtIn: new Map([[CX, "2026-11-24T10:00:00Z"]]),
+      marks: [mark(CLAUDE, "a1"), mark(CODEX, "c1")],
+      tombs: [
+        // another bulk's store: This Mac's Codex bulk never names Claude Code's
+        tomb(CLAUDE, "x1", `ran:${CX}`, "here-claude-code"),
+        // an outside store: its clear writes no tomb
+        tomb(CODEX, "x2", `out:${CX}`, "out-codex"),
+        // no generation of its own bulk gives these names
+        tomb(CLAUDE, "x3", `ran:${CC}`, "here-claude-code-old"),
+        tomb(CLAUDE, "x4", `ran:${CC}`, "here-claude-code-g1"),
+        // a bulk that is not one, and a tomb that names no store
+        tomb(CLAUDE, "x5", "a-bulk-that-is-not-one", "here-claude-code"),
+        tomb(CLAUDE, "x6", `ran:${CC}`, ""),
+      ],
+    });
+    const record = renderStores(input);
+    expect(namesOf(record)).toEqual(["here-claude-code", "here-codex", "out-codex"]);
+    expect(record.delete).toEqual([]);
+    // a tomb of its own bulk's third generation: no generation up to it is named again, and the one name the tomb
+    // holds is written into delete
+    const third = renderStores({
+      ...input,
+      tombs: [tomb(CLAUDE, "x7", `ran:${CC}`, "here-claude-code-g3")],
+    });
+    expect(namesOf(third)).toEqual(["here-claude-code-g4", "here-codex", "out-codex"]);
+    expect(third.delete).toEqual(["here-claude-code-g3"]);
+    expect(third.generations).toEqual({ "here-claude-code": 4 });
+  });
+
+  it("I3: the validator refuses a record that keeps a name a tomb holds, or leaves it out of delete; a store the previous record lists is the clear I8 finishes", () => {
+    const input = base({
+      marks: [mark(CLAUDE, "a2")],
+      tombs: [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")],
+    });
+    const good = renderStores(input);
+    expect(namesOf(good)).toEqual(["here-claude-code-g2"]);
+    const reused = structuredClone(good);
+    (reused.stores[0] as IndexStoreSpec).name = "here-claude-code";
+    reused.delete = [];
+    expect(ruleOf(() => validateStores(reused, input))).toBe("I3");
+    const undeleted = structuredClone(good);
+    undeleted.delete = [];
+    expect(ruleOf(() => validateStores(undeleted, input))).toBe("I3");
+    // the tombs written and the record not changed yet: the previous record lists the store, and it stays for I8
+    const before = renderStores(base({ marks: [mark(CLAUDE, "a1"), mark(CLAUDE, "a2")] }));
+    const midway = renderStores({ ...input, previous: before });
+    expect(namesOf(midway)).toEqual(["here-claude-code"]);
+    expect(midway.delete).toEqual([]);
+    expect(unfinishedClears(midway, input.tombs)).toEqual([
+      { bulk: `ran:${CC}`, store: "here-claude-code" },
+    ]);
+  });
+});
+
 // ── I4: bounds and order ──
 
 describe("I4: over a bound is a refusal, never a cut", () => {
@@ -1567,22 +1666,90 @@ describe("I7: the sparks' store loses a source or an id only by its own clear", 
 // ── I8: a clear that began ──
 
 describe("I8: a clear that began is found", () => {
-  it("I8: a tombstone whose store the record still lists is answered, with the bulk read from the store's own key", () => {
+  it("I8: a tombstone whose store the record still lists is answered when the tomb is of that store's own bulk, with the bulk read from the store's own key", () => {
     const record = renderStores(TABLE["the order of the stores"]());
     expect(
       unfinishedClears(record, [
         tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code"),
         tomb(CLAUDE, "a0", `ran:${CC}`, "here-claude-code"),
         tomb(CLAUDE, "p1", "profile:work", "profile-work"),
-        // the bulk a tomb says is not what is answered: the store's own key is
-        tomb(CODEX, "c9", "a-bulk-that-is-not-one", "out-codex"),
       ]),
     ).toEqual([
       { bulk: "profile:work", store: "profile-work" },
       { bulk: `ran:${CC}`, store: "here-claude-code" },
-      { bulk: `out:${CX}`, store: "out-codex" },
     ]);
     expect(unfinishedClears(record, [])).toEqual([]);
+  });
+
+  it("I8: a tomb whose bulk is not its store's, or that names an outside store, is not answered", () => {
+    const record = renderStores(TABLE["the order of the stores"]());
+    expect(
+      unfinishedClears(record, [
+        // a bulk that is not one
+        tomb(CODEX, "c9", "a-bulk-that-is-not-one", "out-codex"),
+        // an outside store: its clear writes no tomb (S15.7 step 4), so a tomb naming one is a fault, never a clear
+        tomb(CODEX, "c8", `out:${CX}`, "out-codex"),
+        // another bulk's store
+        tomb(CLAUDE, "a9", `ran:${CX}`, "here-claude-code"),
+        tomb(CLAUDE, "p9", "profile:side", "profile-work"),
+        tomb(CLAUDE, "s9", `ran:${CC}`, "sparks"),
+      ]),
+    ).toEqual([]);
+    // beside them a tomb of the store's own bulk: that store alone is answered
+    expect(
+      unfinishedClears(record, [
+        tomb(CODEX, "c9", "a-bulk-that-is-not-one", "out-codex"),
+        tomb(CLAUDE, "a9", `ran:${CX}`, "here-claude-code"),
+        tomb(CODEX, "c1", `ran:${CX}`, "here-codex"),
+      ]),
+    ).toEqual([{ bulk: `ran:${CX}`, store: "here-codex" }]);
+  });
+
+  it("I8: a record set aside while the marks stand reuses no name a tomb holds, and nothing is answered unfinished", () => {
+    const life = base({ marks: [mark(CLAUDE, "a1"), sparkMark(CLAUDE, "sp-1")] });
+    const r1 = renderStores(life);
+    expect(namesOf(r1)).toEqual(["sparks", "here-claude-code"]);
+    // This Mac's Claude Code cleared (a1 tombstoned against the store the clear deletes), then a2 ran
+    const ranTomb = tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code");
+    const later = { at: "2026-11-26T07:00:00.000Z" };
+    const marks = [sparkMark(CLAUDE, "sp-1"), mark(CLAUDE, "a2", later)];
+    const r2 = renderStores({
+      ...life,
+      marks,
+      tombs: [ranTomb],
+      previous: r1,
+      deleted: ["here-claude-code"],
+      generations: { "here-claude-code": 2 },
+    });
+    expect(namesOf(r2)).toEqual(["sparks", "here-claude-code-g2"]);
+    expect(unfinishedClears(r2, [ranTomb])).toEqual([]);
+    // the record set aside as unreadable, or gone: the model starts from an empty one, and the marks file, which no
+    // clear moves, still holds the tomb. The cleared name is not named again, and nothing is answered unfinished: a
+    // clear answered so would delete the store the render just rebuilt, with all rosetta held of it
+    const r3 = renderStores({ ...life, marks, tombs: [ranTomb] });
+    expect(r3.stores).toEqual(r2.stores);
+    expect(r3.delete).toEqual(["here-claude-code"]);
+    expect(r3.generations).toEqual({ "here-claude-code": 2 });
+    expect(unfinishedClears(r3, [ranTomb])).toEqual([]);
+    // the same for the sparks' store: its own clear, then the record lost again
+    const sparksTomb = tomb(CLAUDE, "sp-1", "sparks", "sparks");
+    const after = [sparkMark(CLAUDE, "sp-2", later), mark(CLAUDE, "a2", later)];
+    const r4 = renderStores({
+      ...life,
+      marks: after,
+      tombs: [ranTomb, sparksTomb],
+      previous: r2,
+      deleted: ["here-claude-code", "sparks"],
+      generations: { "here-claude-code": 2, sparks: 2 },
+    });
+    expect(namesOf(r4)).toEqual(["sparks-g2", "here-claude-code-g2"]);
+    const r5 = renderStores({ ...life, marks: after, tombs: [ranTomb, sparksTomb] });
+    expect(r5.stores).toEqual(r4.stores);
+    expect(r5.delete).toEqual(["here-claude-code", "sparks"]);
+    expect(r5.generations).toEqual({ "here-claude-code": 2, sparks: 2 });
+    expect(unfinishedClears(r5, [ranTomb, sparksTomb])).toEqual([]);
+    // a clear the record lost midway (its tombs durable, the record not changed yet) is the same render: the name the
+    // person cleared goes to delete, which rosetta applies, so that clear is finished and none is left to answer
   });
 
   it("I8: a tombstone whose store is in delete is not answered, nor one that names no store", () => {
@@ -1648,10 +1815,14 @@ describe("I9: a store leaves stores only through delete", () => {
       base({ profileRoots: [WORK], deleted: ["c-gone"], previous: before }),
     );
     expect(after.delete).toEqual(["a-gone", "b-gone", "c-gone"]);
-    // a name both kept and deleted is S1's refusal, never a name pruned to pass
-    expect(
-      ruleOf(() => renderStores(base({ profileRoots: [WORK], deleted: ["profile-work"] }))),
-    ).toBe("store-in-delete");
+    // a deleted name is never pruned to pass, and never reused: the render steps past it (I3); a record that both
+    // keeps and deletes one name is S1's refusal
+    const stepped = renderStores(base({ profileRoots: [WORK], deleted: ["profile-work"] }));
+    expect(namesOf(stepped)).toEqual(["profile-work-g2"]);
+    expect(stepped.delete).toEqual(["profile-work"]);
+    const both = structuredClone(stepped);
+    (both.stores[0] as IndexStoreSpec).name = "profile-work";
+    expect(refusalOf(both, { ownRoots })?.rule).toBe("store-in-delete");
   });
 
   it("I9: a store of a bulk this build does not know is neither dropped nor rewritten: the render refuses", () => {
@@ -1983,11 +2154,12 @@ describe("P2: pure, stable under reordering, and a render over its own output ch
     );
     for (const list of [...lists, record.delete])
       if (list !== undefined) expect(list).toEqual([...new Set(list)].sort());
+    // t1's tomb holds here-claude-code, so the store takes the next name (I3); here-codex is past both deleted names
     expect(namesOf(record)).toEqual([
       "sparks",
       "profile-side-g2",
       "profile-work",
-      "here-claude-code",
+      "here-claude-code-g2",
       "here-codex-g3",
       "out-claude-code",
       "out-codex",

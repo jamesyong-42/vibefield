@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   bulkIdOf,
+  bulkIdParts,
   INDEX_ENROLLMENT_FORMAT_1_KEYS,
   INDEX_ENROLLMENT_FORMAT_2,
   INDEX_SETS,
@@ -38,8 +39,8 @@ import type { BulkId } from "./history-ports";
 
 /** What the renderer and the validator answer instead of a record. `rule` is an S1 case name (`roots-nest`,
  * `source-root-own`, …), `bounds`, `shape` (not the record's shape), `homes` (no sparks' homes folder), or one of
- * S15.3's invariants: `I1`, `I2`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and the store, and never a
- * session id or a path. */
+ * S15.3's invariants: `I1`, `I2`, `I3`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and the store, and
+ * never a session id or a path. */
 export class SetsRefusal extends Error {
   readonly rule: string;
   constructor(rule: string, detail: string) {
@@ -133,6 +134,11 @@ const NAME_MAX = 63;
  * generation a bulk can reach in practice; past it the key is fitted again and the name stays in the grammar. */
 const GENERATION_ROOM = 7;
 const KEY_PLAIN = /^[a-z0-9-]+$/;
+
+function assertGeneration(generation: number): void {
+  if (!Number.isSafeInteger(generation) || generation < 1)
+    throw refuse("store-name-grammar", "a store's generation is a whole number from 1");
+}
 const GENERATION_TAIL = /(?:^|-)g[0-9]+$/;
 const HASH_TAIL = /(?:^|-)[0-9a-f]{8}$/;
 
@@ -149,8 +155,7 @@ export function storeName(
   key: string | null,
   generation: number,
 ): string {
-  if (!Number.isSafeInteger(generation) || generation < 1)
-    throw refuse("store-name-grammar", "a store's generation is a whole number from 1");
+  assertGeneration(generation);
   const tail = generation > 1 ? `-g${generation}` : "";
   if (prefix === "sparks") {
     if (key !== null) throw refuse("store-name-grammar", "the sparks' store is named by no key");
@@ -173,6 +178,53 @@ export function storeName(
     .slice(0, room - 9)
     .replace(/^-+|-+$/g, "");
   return `${head}${fitted === "" ? "" : `${fitted}-`}${hash}${tail}`;
+}
+
+type NamePrefix = "sparks" | "profile" | "here" | "out";
+
+/** The generation at which `storeName(prefix, key, n)` is `name`, or 0 when no generation gives it. The candidate is
+ * read off the name's tail and then composed and compared, so nothing is believed that `storeName` does not give
+ * back. Below generation 100,000 a name is its first generation's with `-g<n>` appended (`GENERATION_ROOM`); a
+ * generation past that is not found here, which the caller's own step past `delete` covers. */
+function generationIn(name: string, prefix: NamePrefix, key: string | null): number {
+  const first = storeName(prefix, key, 1);
+  if (name === first) return 1;
+  if (!name.startsWith(`${first}-g`)) return 0;
+  const digits = name.slice(first.length + 2);
+  if (!/^[1-9][0-9]*$/.test(digits)) return 0;
+  const generation = Number(digits);
+  return Number.isSafeInteger(generation) && storeName(prefix, key, generation) === name
+    ? generation
+    : 0;
+}
+
+/** The name prefix and key of a bulk's own store, or undefined for an id that is not a bulk and for an outside bulk:
+ * an outside clear writes no tomb (S15.7 step 4), so a tomb of one vouches for no name. */
+function ownStoreOf(bulk: string): { prefix: NamePrefix; key: string | null } | undefined {
+  const parts = bulkIdParts(bulk);
+  if (parts === undefined || parts.of === "outside") return undefined;
+  if (parts.of === "sparks") return { prefix: "sparks", key: null };
+  if (parts.of === "profile") return { prefix: "profile", key: parts.set };
+  return { prefix: "here", key: parts.kind };
+}
+
+/** I3, I8 (2026-11-27): the names standing tombs hold. A tomb names the store its clear deletes, and the marks file
+ * outlives the record: when the record is set aside or absent, the tombs alone keep a cleared store's name from being
+ * named again. A tomb holds a name only when that name is its own bulk's store at some generation, and only when the
+ * previous record does not list it (a store the record still lists is a clear that did not finish, I8's to finish). */
+function namesHeldByTombs(
+  tombs: readonly SessionTombFacts[],
+  listed: ReadonlySet<string>,
+): Set<string> {
+  const held = new Set<string>();
+  for (const tomb of tombs) {
+    if (held.has(tomb.store) || listed.has(tomb.store)) continue;
+    if (!STORE_NAME_PATTERN.test(tomb.store)) continue;
+    const own = ownStoreOf(tomb.bulk);
+    if (own !== undefined && generationIn(tomb.store, own.prefix, own.key) > 0)
+      held.add(tomb.store);
+  }
+  return held;
 }
 
 // ── S15.2: where a session belongs ──
@@ -358,12 +410,47 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   const facts = foldFacts(input, SPARKS_BULK);
   const roots = signInRoots(input.profileRoots);
   const previous = new Map((input.previous?.stores ?? []).map((store) => [store.name, store]));
-  const deleted = new Set([...input.deleted, ...(input.previous?.delete ?? [])]);
-  const generationOf = (base: string): number =>
+  // Every name ever deleted: the model's, the previous record's, and the names standing tombs hold (I3). Writing a
+  // held name into `delete` again is idempotent (S1 rule 10), and where the record was lost while that clear was
+  // unfinished it finishes the clear the person began.
+  const deleted = new Set([
+    ...input.deleted,
+    ...(input.previous?.delete ?? []),
+    ...namesHeldByTombs(input.tombs, new Set(previous.keys())),
+  ]);
+  const declared = (base: string): number =>
     Object.hasOwn(input.generations, base) ? (input.generations[base] ?? 1) : 1;
-  const nameOf = (prefix: "sparks" | "profile" | "here" | "out", key: string | null): string =>
-    storeName(prefix, key, generationOf(storeName(prefix, key, 1)));
-  const named = (prefix: "sparks" | "profile" | "here" | "out", key: string | null): boolean =>
+  /** I3: the generation a bulk's store is named at. The model's own, unless a deleted name of that bulk stands at or
+   * past it: then the one after the highest such name (a generation is bumped only by a clear, so every one below a
+   * deleted one was deleted too), and never a name in `delete` whatever is found. So a record whose generations
+   * were lost, or are behind its `delete`, names its stores as before and refuses nothing. */
+  const chosen = new Map<string, number>();
+  const generationOf = (prefix: NamePrefix, key: string | null): number => {
+    const base = storeName(prefix, key, 1);
+    const known = chosen.get(base);
+    if (known !== undefined) return known;
+    let generation = declared(base);
+    assertGeneration(generation);
+    for (const name of deleted) {
+      const gone = generationIn(name, prefix, key);
+      if (gone >= generation) generation = gone + 1;
+    }
+    while (deleted.has(storeName(prefix, key, generation))) generation += 1;
+    chosen.set(base, generation);
+    return generation;
+  };
+  const nameOf = (prefix: NamePrefix, key: string | null): string =>
+    storeName(prefix, key, generationOf(prefix, key));
+  /** The generations the record says: the model's, and each one a store this render writes was stepped to. */
+  const generations = new Map(Object.entries(input.generations));
+  /** The name of a store this render writes. */
+  const claim = (prefix: NamePrefix, key: string | null): string => {
+    const generation = generationOf(prefix, key);
+    const base = storeName(prefix, key, 1);
+    if (generation !== declared(base)) generations.set(base, generation);
+    return storeName(prefix, key, generation);
+  };
+  const named = (prefix: NamePrefix, key: string | null): boolean =>
     Object.hasOwn(input.generations, storeName(prefix, key, 1));
   /** A carried list (I5): the previous record's list of the same store and source, less what the marks took out. */
   const carried = (
@@ -387,7 +474,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   }
   const here: IndexStoreSpec[] = [];
   for (const kind of hereKinds) {
-    const name = nameOf("here", kind);
+    const name = claim("here", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
     const sessions = sorted([
       ...(facts.ranHere.get(kind) ?? NONE),
@@ -408,7 +495,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   // was cleared.
   const out: IndexStoreSpec[] = [];
   for (const kind of input.broughtIn.keys()) {
-    const name = nameOf("out", kind);
+    const name = claim("out", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
     out.push({
       name,
@@ -438,7 +525,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   }
   const profiles: IndexStoreSpec[] = [];
   for (const set of sets) {
-    const name = nameOf("profile", set);
+    const name = claim("profile", set);
     const before = previous.get(name);
     profiles.push({
       name,
@@ -475,6 +562,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
     (sparksBefore !== undefined && !deleted.has(sparksName)) ||
     named("sparks", null)
   ) {
+    claim("sparks", null);
     const sources = new Map<string, SparksSource>();
     const source = (kind: string, root: string | undefined, set: string | undefined) => {
       const key = sourceKey(kind, root);
@@ -546,9 +634,7 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
         compare(a.retired_at, b.retired_at) ||
         compare(JSON.stringify(a), JSON.stringify(b)),
     ),
-    generations: Object.fromEntries(
-      Object.entries(input.generations).sort(([a], [b]) => compare(a, b)),
-    ),
+    generations: Object.fromEntries([...generations].sort(([a], [b]) => compare(a, b))),
     ...(input.clearedAt !== undefined ? { cleared_at: input.clearedAt } : {}),
     updated_at: input.updatedAt,
   };
@@ -683,7 +769,8 @@ const GROUP_ORDER = { sparks: 0, profile: 1, "ran-here": 2, outside: 3 } as cons
  *       in that kind's outside store; no `include` names nothing, and none takes in a folder that is not the
  *       sparks' homes; every store has a bulk this build knows, and no two share one;
  *   I2  one outside store per kind brought in, and none for any other kind;
- *   I3  by `refusalOf` (names unique, in the grammar, none both kept and deleted);
+ *   I3  by `refusalOf` (names unique, in the grammar, none both kept and deleted), and a name a standing tomb holds
+ *       that the previous record does not list is not kept and is in `delete`;
  *   I4  by `refusalOf` (S1's root rules and bounds), and the stores stand in precedence order;
  *   I5  against `previous`: no id left a `here` include but by a tombstone, and none left an `exclude.sessions` but
  *       by a live mark;
@@ -799,6 +886,16 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     }
   }
 
+  // I3, a name a clear deleted is never named again, with the record or without it
+  const kept = new Set(record.stores.map((store) => store.name));
+  const deletes = new Set(record.delete ?? []);
+  const listed = new Set((input.previous?.stores ?? []).map((store) => store.name));
+  for (const name of namesHeldByTombs(input.tombs, listed)) {
+    if (kept.has(name)) throw refuse("I3", `store "${name}" holds a name a clear deleted`);
+    if (!deletes.has(name))
+      throw refuse("I3", `"${name}", a name a clear deleted, is not in delete`);
+  }
+
   const previous = input.previous;
   if (previous === null) return;
   const now = new Map(record.stores.map((store) => [store.name, store]));
@@ -864,19 +961,24 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
   }
 }
 
-/** I8's pure half: one row per store of the record that a tombstone names as the store its clear deletes, with the
- * bulk read from that store's own `bulk` key. Such a store is a clear that began and did not finish. A tomb that
- * names no store (`""`) is never one, and neither is a store whose name moved to `delete`. */
+/** I8's pure half: one row per store of the record that a tombstone OF THAT STORE'S OWN BULK names as the store its
+ * clear deletes, with the bulk read from the store's own `bulk` key. Such a store is a clear that began and did not
+ * finish, and the answer is a destructive act, so nothing weaker than that answers it (2026-11-27): a tomb whose bulk
+ * is another's, or is not a bulk, is a fault and never a clear; an outside store is never answered, since its clear
+ * writes no tomb (S15.7 step 4); a tomb that names no store (`""`) is never one, and neither is a store whose name
+ * moved to `delete`. A name the record lost is not answered either: `renderStores` never names it again (I3). */
 export function unfinishedClears(
   record: IndexEnrollmentRecordV2,
   tombs: readonly SessionTombFacts[],
 ): readonly { bulk: BulkId; store: string }[] {
-  const named = new Set(tombs.map((tomb) => tomb.store));
+  const bulksNaming = new Map<string, Set<string>>();
+  for (const tomb of tombs) put(bulksNaming, tomb.store, tomb.bulk);
   const rows: { bulk: BulkId; store: string }[] = [];
   for (const store of record.stores) {
-    if (!named.has(store.name)) continue;
     const bulk = bulkOf(store);
-    if (bulk !== undefined) rows.push({ bulk: bulk.id, store: store.name });
+    if (bulk === undefined || bulk.of === "outside") continue;
+    if (bulksNaming.get(store.name)?.has(bulk.id) === true)
+      rows.push({ bulk: bulk.id, store: store.name });
   }
   return rows;
 }
