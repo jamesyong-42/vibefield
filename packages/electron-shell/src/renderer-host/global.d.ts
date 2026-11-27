@@ -168,7 +168,8 @@ declare global {
         check(): Promise<SimulatorSetupStatus>;
         open(target: SimulatorSetupTarget): Promise<void>;
       };
-      /** BP-D4 — Settings' Clear browsing data (counts only; main owns the profiles). */
+      /** BP-D4 — Settings' Clear browsing data (counts only; main owns the profiles). BP-S6 (2026-11-27): the card went,
+       * and the Browser's rows ask `browserProfiles.clear`. */
       browserData: {
         clear(): Promise<BrowserDataClearResult>;
       };

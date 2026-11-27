@@ -771,6 +771,22 @@ describe("UI system ownership boundaries", () => {
     }
   });
 
+  it("keeps the Browser's page plates an ADAPTER — the shipping host rows over a fixture main, never a copy of their words or markup (BP-S6)", () => {
+    // The catalog stands in for main's door (`host.browserProfiles`) with an in-memory one, and hands it to the same
+    // `hostRows` the frame hands the product's: the rows' words, their outcomes and their badges are the shipping
+    // adapter's and view's, never retyped beside them.
+    const preview = source("design-system/PluginsPreview.tsx");
+    const fixtures = source("design-system/plugins-fixtures.ts");
+    expect(preview).toContain("hostRows(");
+    expect(preview).toContain("browserProfilesFixtureHost(");
+    for (const file of [preview, fixtures]) {
+      expect(file).not.toContain("BROWSER_ROW_WORDS");
+      expect(file).not.toMatch(/Cleared: |Couldn't clear|There's already a profile/u);
+      expect(file).not.toContain("vf-plugins-badge");
+      expect(file).not.toContain("getHost");
+    }
+  });
+
   it("opens Plugins only through ChromeLayer's openPlugins — every door calls it, and no door holds a surface call (MK-4b)", () => {
     // VF-PM 2026-11-11 11:40:58Z, ruling 6 (MK-4a: no door) and 13:12:35Z, 3 (MK-4b: its doors). A call that hands
     // the frame's owner the `plugins` surface, or a state that starts on it, outside frame/plugins/ and the catalog

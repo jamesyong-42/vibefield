@@ -1030,7 +1030,15 @@ describe("a plugin's settings (MK-4c2b; §8 'Its settings', corrected for James'
       null,
     ]);
     // no Undo and no Redo on the page (James's MK-O6), and no "Reset": Back to default (MK-4c2c)
-    expect(Object.keys(settings ?? {}).sort()).toEqual(["foot", "live", "offLine", "rows"]);
+    // BP-S6: and the rows that keep no value beside the values (none on Brass & Glass)
+    expect(Object.keys(settings ?? {}).sort()).toEqual([
+      "foot",
+      "live",
+      "offLine",
+      "rows",
+      "served",
+    ]);
+    expect(settings?.served).toEqual([]);
     expect(Object.values(words.SETTINGS_WORDS).join(" ")).not.toMatch(/\b(undo|redo|reset)\b/i);
     // the page carries the same section
     const page = pluginPage(brassGlass, null, PLUGINS_FIXTURE_SETTINGS_SNAPSHOT, true);
@@ -1243,6 +1251,16 @@ const SAMPLES: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
   releaseDay: [[PLUGINS_FIXTURE_READ_AT]],
   // MK-4d: the act that shows a set on the pegboard
   showWords: [[1], [3]],
+  // BP-S6: an item's ask naming its item; the Browser's rows' outcomes and a name already on its list
+  "ROW_WORDS.asked": [["This signs {name} out of every site.", "Work"]],
+  "BROWSER_ROW_WORDS.cleared": [
+    ["Work", 0],
+    ["Work", 1],
+    ["Default", 3],
+  ],
+  "BROWSER_ROW_WORDS.clearedAll": [[0], [2]],
+  "BROWSER_ROW_WORDS.nothing": [["Work"]],
+  "BROWSER_ROW_WORDS.taken": [["Work"]],
 };
 
 /** The strings a value says: strings as they are, objects and arrays by their
@@ -1287,7 +1305,10 @@ describe("the popup's words (§9; James 2026-11-10 00:46Z: no insides)", () => {
     expect(Object.keys(SAMPLES).filter((path) => !used.has(path))).toEqual([]);
     expect(out.length).toBeGreaterThan(30);
     // no exemption: James's MK-O5 pick took the last word that said it (§9, Sources)
-    const all = out.join("\n");
+    // BP-S6 (2026-11-27): one, for "reload": main's count of the open pages a Clear reloaded is the page's own words
+    // (DESIGN.md §9 "The Browser's rows", the card's before them), the pages a person sees, never VibeField's insides
+    // (MK-E6: no word says the WINDOW came back fresh); it is held to exactly that phrase
+    const all = out.join("\n").replace(/ · \d+ open pages? reloaded\./gu, ".");
     expect(all).not.toMatch(/registry|signature|\bkeys?\b|hash|daemon|worker|restart|reload/i);
   });
 

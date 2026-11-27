@@ -210,6 +210,67 @@ describe("vibefield.browser-pane", () => {
     if (!bad.ok) expect(bad.issues.join(" · ")).toMatch(/travels/);
   });
 
+  // BP-S6 (2026-11-27; BP-D19 A, BP-D21 A; DESIGN.md §8 "The Browser's rows", §9's words): the Browser's settings are
+  // its own, on its page in Plugins…: no value it keeps, and two rows that keep none, which the host serves for the power
+  // it asks for — this Mac's browser profiles, and Clear all browsing data
+  it("BP-S6: declares this Mac's browser profiles and Clear all browsing data on its page, served by the host for surface.browser", () => {
+    const settings = browserPaneManifest.contributes?.settings;
+    expect(settings?.properties).toEqual({});
+    const [profiles, clearAll] = settings?.rows ?? [];
+    expect([profiles?.kind, profiles?.id, profiles?.servedBy]).toEqual([
+      "list",
+      "profiles",
+      { power: "surface.browser", source: "profiles" },
+    ]);
+    expect([profiles?.title, profiles?.description]).toEqual([
+      "Browser profiles",
+      "Each keeps its own sign-ins and site data, on this Mac.",
+    ]);
+    if (profiles?.kind !== "list") throw new Error("the profiles' row is a list");
+    expect(
+      (profiles.itemActs ?? []).map((act) => [
+        act.id,
+        act.act,
+        act.ask.confirm,
+        act.destroys,
+        act.removes ?? false,
+      ]),
+    ).toEqual([
+      ["clear", "Clear data…", "Clear data", true, false],
+      ["delete", "Delete…", "Delete", true, true],
+    ]);
+    expect(profiles.itemActs?.[0]?.ask.line).toBe(
+      "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+    );
+    expect(profiles.itemActs?.[1]?.ask.line).toBe(
+      "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+    );
+    expect(profiles.add).toEqual({ act: "New browser profile…", confirm: "Create" });
+    if (clearAll?.kind !== "act") throw new Error("Clear all is an act");
+    expect([
+      clearAll.id,
+      clearAll.title,
+      clearAll.description,
+      clearAll.act,
+      clearAll.ask,
+      clearAll.destroys,
+      clearAll.servedBy,
+    ]).toEqual([
+      "clear-all",
+      "Clear all browsing data",
+      "Signs every profile out of every site, open or not.",
+      "Clear all data…",
+      {
+        line: "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+        confirm: "Clear all data",
+      },
+      true,
+      { power: "surface.browser", source: "clear-all" },
+    ]);
+    // it reads no value from code, so it asks for no storage power to hold one
+    expect(browserPaneManifest.capabilities).not.toContain("storage.self");
+  });
+
   it("keeps the committed manifest byte-identical to its validated canonical emission", () => {
     const result = validatePluginManifest(browserPaneManifest);
     if (!result.ok) throw new Error(result.issues.join(" · "));

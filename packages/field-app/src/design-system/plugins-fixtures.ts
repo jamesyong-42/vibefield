@@ -1,4 +1,8 @@
 import {
+  type BrowserProfileRecord,
+  BrowserProfiles,
+  BrowserProfilesListResult,
+  type BrowserProfilesRefusal,
   DeviceListResult,
   PluginRecord,
   PluginRegistrySnapshot,
@@ -8,6 +12,7 @@ import {
   SettingsGetResult,
 } from "@vibefield/contracts";
 import type { PluginsPort } from "../frame/plugins/plugins-port";
+import type { FieldBrowserProfilesHost } from "../host";
 
 // The Plugins popup's fixtures (MK-4a; DESIGN.md §8 "Plugins — the frame's
 // second popup"): data the catalog hands the SHIPPING controller in place of
@@ -299,6 +304,8 @@ export function pluginsFixturePort(
     discard: () => Promise.resolve(),
     desktops: () => Promise.resolve(PLUGINS_FIXTURE_ROSTER),
     uninstall: () => settle(install.uninstall ?? "answers", undefined),
+    // BP-S6: no fixture plugin serves a settings row from its own service, so fieldd refuses the method
+    serve: () => Promise.reject(new Error(PLUGINS_FIXTURE_REFUSAL)),
   };
 }
 
@@ -338,6 +345,8 @@ function record(fields: {
   registry?: Record<string, unknown>;
   /** the settings it declares, by key (MK-4c2b's plates) */
   settings?: Record<string, Record<string, unknown>>;
+  /** BP-S6: the settings rows it declares that keep no value */
+  rows?: readonly Record<string, unknown>[];
 }): Record<string, unknown> {
   const enabled = fields.enabled ?? true;
   const granted = fields.granted ?? [];
@@ -362,7 +371,14 @@ function record(fields: {
       surfaces: [],
       capabilities: fields.declares ?? [],
       ...(fields.tools !== undefined ? { mcp: { tools: fields.tools, servers: [] } } : {}),
-      ...(fields.settings !== undefined ? { settings: { properties: fields.settings } } : {}),
+      ...(fields.settings !== undefined || fields.rows !== undefined
+        ? {
+            settings: {
+              properties: fields.settings ?? {},
+              ...(fields.rows !== undefined ? { rows: fields.rows } : {}),
+            },
+          }
+        : {}),
     },
     renderer: (fields.objects ?? []).length > 0 ? "active" : "none",
     service: fields.service ?? "none",
@@ -832,6 +848,255 @@ export const PLUGINS_FIXTURE_SETTINGS_UNREAD: PluginsFixtureSettings = {
     rate: { unread: true },
   },
 };
+
+/** BP-S6 (2026-11-27): the Browser's one object as it ships (`plugins/browser-pane`'s manifest): a pane on a shelf
+ * under Portals. */
+const BROWSER_OBJECT = {
+  type: "vibefield.browser-pane",
+  title: "Browser",
+  schemaVersion: 1,
+  size: { w: 698.16, h: 461.94 },
+  binding: { kind: "browserPane" },
+  tray: {
+    category: "portals",
+    label: "Browser",
+    order: 0,
+    local: true,
+    hang: {
+      w: 209.45,
+      h: 138.58,
+      accessory: "shelf",
+      pegs: [
+        [-2, 0.5],
+        [2, 0.5],
+      ],
+    },
+  },
+};
+
+/** BP-S6: the Browser's settings rows as its manifest declares them (DESIGN.md §8 "The Browser's rows", §9's words):
+ * this Mac's browser profiles, a list, and Clear all browsing data, an act, both served by the host for the power it
+ * holds, `surface.browser`. `plugins-settings-rows.test.tsx` holds them equal to the manifest's. */
+export const BROWSER_SETTINGS_ROWS: readonly Record<string, unknown>[] = [
+  {
+    kind: "list",
+    id: "profiles",
+    title: "Browser profiles",
+    description: "Each keeps its own sign-ins and site data, on this Mac.",
+    servedBy: { power: "surface.browser", source: "profiles" },
+    itemActs: [
+      {
+        id: "clear",
+        act: "Clear data…",
+        ask: {
+          line: "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+          confirm: "Clear data",
+        },
+        destroys: true,
+      },
+      {
+        id: "delete",
+        act: "Delete…",
+        ask: {
+          line: "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+          confirm: "Delete",
+        },
+        destroys: true,
+        removes: true,
+      },
+    ],
+    add: { act: "New browser profile…", confirm: "Create" },
+  },
+  {
+    kind: "act",
+    id: "clear-all",
+    title: "Clear all browsing data",
+    description: "Signs every profile out of every site, open or not.",
+    servedBy: { power: "surface.browser", source: "clear-all" },
+    act: "Clear all data…",
+    ask: {
+      line: "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+      confirm: "Clear all data",
+    },
+    destroys: true,
+  },
+];
+
+/** BP-S6: the desktop the Browser's page plates show: the iOS Simulator and Comment pad as they ship, and the Browser,
+ * Built in, holding both powers it asks for, with its settings rows. */
+export const PLUGINS_FIXTURE_BROWSER_SNAPSHOT = PluginRegistrySnapshot.parse({
+  generation: 6,
+  problems: [],
+  plugins: [
+    record({
+      id: "vibefield.browser-pane",
+      title: "Browser",
+      version: "0.1.0",
+      source: "bundled",
+      objects: [BROWSER_OBJECT],
+      granted: ["surface.attach", "surface.browser"],
+      rows: BROWSER_SETTINGS_ROWS,
+    }),
+    record({
+      id: "vibefield.simulator",
+      title: "iOS Simulator",
+      version: "0.1.0",
+      source: "bundled",
+      objects: [SIMULATOR_OBJECT],
+      granted: SIMULATOR_POWERS,
+    }),
+    record({
+      id: "vibefield.comment-pad",
+      title: "Comment pad",
+      version: "0.1.0",
+      source: "bundled",
+      objects: [object("Comment pad", "commentPad")],
+    }),
+  ],
+});
+
+/** BP-S6: how a plate's or a test's browser profiles answer (main's door from BP-S3, in memory): each change at once,
+ * refused as main refuses one (`refusal`), or never; and a list main can't read. */
+export interface BrowserProfilesFixture {
+  readonly acts?: PluginsFixtureActs;
+  readonly refusal?: BrowserProfilesRefusal;
+  readonly unreadable?: boolean;
+}
+
+/** One of the fixture's profiles: its record, whether its folder is on disk, and its pages open now. */
+interface FixtureProfile {
+  readonly record: BrowserProfileRecord;
+  readonly stored: boolean;
+  readonly open: number;
+}
+
+const FIXTURE_MADE_AT = new Date(PLUGINS_FIXTURE_READ_AT).toISOString();
+
+/** BP-S6: this Mac's browser profiles as main keeps them, for the Browser's page plates: Default and two named, Work
+ * (violet) and Personal (aqua). Default and Work have stored site data and one open page each, and Personal nothing. A
+ * Clear counts as main's does (`browser-data.ts`): each profile whose folder is on disk, and its open pages, which
+ * reload; a folder stays once made. Every change is told to each `onChanged`, as main tells every window, and moves
+ * nothing past this host. */
+export function browserProfilesFixtureHost(
+  fixture: BrowserProfilesFixture = {},
+): FieldBrowserProfilesHost {
+  const profiles: FixtureProfile[] = [
+    {
+      record: {
+        id: `p-${"w".repeat(24)}`,
+        label: "Work",
+        color: "violet",
+        createdAt: FIXTURE_MADE_AT,
+      },
+      stored: true,
+      open: 1,
+    },
+    {
+      record: {
+        id: `p-${"h".repeat(24)}`,
+        label: "Personal",
+        color: "aqua",
+        createdAt: FIXTURE_MADE_AT,
+      },
+      stored: false,
+      open: 0,
+    },
+  ];
+  const desk = { stored: true, open: 1 };
+  const removed: string[] = [];
+  let lastUsed = "desk";
+  let made = 0;
+  const heard = new Set<(list: BrowserProfiles) => void>();
+  const listNow = (): BrowserProfiles =>
+    BrowserProfiles.parse({ profiles: profiles.map((p) => p.record), removed, lastUsed });
+  const told = (): void => {
+    const list = listNow();
+    for (const handler of heard) handler(list);
+  };
+  const refused = { status: "refused" as const, reason: fixture.refusal ?? "unwritable" };
+  /** a change, as the fixture answers it: done, refused, or never */
+  const change = <T>(done: () => T): Promise<T | typeof refused> => {
+    if (fixture.acts === "pending") return new Promise(() => undefined);
+    if (fixture.acts === "refuses") return Promise.resolve(refused);
+    const answer = done();
+    told();
+    return Promise.resolve(answer);
+  };
+  const named = (id: string): FixtureProfile | undefined =>
+    profiles.find((profile) => profile.record.id === id);
+  const at = (id: string): number => profiles.findIndex((profile) => profile.record.id === id);
+  return {
+    list: () =>
+      Promise.resolve(
+        fixture.unreadable === true
+          ? BrowserProfilesListResult.parse({ status: "unreadable", problem: "corrupt" })
+          : BrowserProfilesListResult.parse({ status: "listed", list: listNow() }),
+      ),
+    create: ({ label, color }) =>
+      change(() => {
+        made += 1;
+        const record = {
+          id: `p-n${String(made).padStart(23, "0")}`,
+          label,
+          color,
+          createdAt: FIXTURE_MADE_AT,
+        };
+        profiles.push({ record, stored: false, open: 0 });
+        return { status: "done" as const, profile: record };
+      }),
+    rename: ({ id, label }) =>
+      change(() => {
+        const index = at(id);
+        const was = profiles[index];
+        if (was === undefined) return { ...refused, reason: "not-listed" as const };
+        profiles[index] = { ...was, record: { ...was.record, label } };
+        return { status: "done" as const, profile: { ...was.record, label } };
+      }),
+    recolor: ({ id, color }) =>
+      change(() => {
+        const index = at(id);
+        const was = profiles[index];
+        if (was === undefined) return { ...refused, reason: "not-listed" as const };
+        profiles[index] = { ...was, record: { ...was.record, color } };
+        return { status: "done" as const, profile: { ...was.record, color } };
+      }),
+    remove: ({ id }) =>
+      change(() => {
+        const index = at(id);
+        if (index < 0) return { ...refused, reason: "not-listed" as const };
+        profiles.splice(index, 1);
+        removed.push(id);
+        if (lastUsed === id) lastUsed = "desk";
+        return { status: "done" as const };
+      }),
+    setLastUsed: ({ ref }) =>
+      change(() => {
+        lastUsed = ref;
+        return { status: "done" as const };
+      }),
+    clear: (request) => {
+      const cleared =
+        "all" in request
+          ? [desk, ...profiles]
+          : [request.profile === "desk" ? desk : named(request.profile)];
+      if (cleared.some((one) => one === undefined)) {
+        return Promise.resolve({ ...refused, reason: "not-listed" as const });
+      }
+      const on = cleared.filter((one) => one?.stored === true);
+      const counts = {
+        profiles: on.length,
+        pages: on.reduce((sum, one) => sum + (one?.open ?? 0), 0),
+      };
+      if (fixture.acts === "pending") return new Promise(() => undefined);
+      if (fixture.acts === "refuses") return Promise.resolve(refused);
+      return Promise.resolve(counts);
+    },
+    onChanged: (handler) => {
+      heard.add(handler);
+      return () => heard.delete(handler);
+    },
+  };
+}
 
 /** MK-O3D: the same desktop as the stop holds it (O3-C; James's MK-O3 pick, "Stop"): Kanban, a
  * plugin by other people, held while community plugins are off. It is off as if turned off, holds

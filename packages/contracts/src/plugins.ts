@@ -1131,6 +1131,180 @@ export const SurfaceContribution = z
   .passthrough();
 export type SurfaceContribution = z.infer<typeof SurfaceContribution>;
 
+// --- BP-S6 (2026-11-27): the settings rows that keep no value ----------------
+//
+// DESIGN.md §8 "Its settings", "Two more kinds of row" (BP-D21 A): until BP-S6 a row was a value the plugin stores.
+// Two more kinds stand beside them, drawn by the app for every plugin: a LIST the plugin keeps, each item with its
+// acts, and an ACT that asks first. Each declares what serves it, and the page reads only that, never which plugin it
+// draws: a method of the plugin's own service, or the host, for a power the plugin asks for (the Browser's
+// `surface.browser`: its profiles and their clearing are main's). Nothing here is stored, so fieldd's settings store
+// never reads these rows (it reads `properties` alone).
+
+/** A settings row's id, a list's item act's id: one segment, as a service method's name. */
+const SettingsRowId = z.string().regex(ID_SEGMENT_RE).max(PLUGIN_LIMITS.ID_MAX);
+
+/** What serves a row that keeps no value: `service`, a method the plugin's own `contributes.services` declare
+ * (`x.<pluginId>.<name>`), sent `SettingsRowRequest`s; or the host, for `power`, a capability the manifest asks for,
+ * by `source`, the host's name for what it serves under that power. One or the other, never both. */
+export const SettingsRowServer = z.union([
+  z
+    .object({
+      service: z
+        .string()
+        .regex(/^x\./)
+        .max(PLUGIN_LIMITS.ID_MAX * 2),
+    })
+    .passthrough(),
+  z.object({ power: CapabilityId, source: SettingsRowId }).passthrough(),
+]);
+export type SettingsRowServer = { service: string } | { power: string; source: string };
+
+/** What an act that asks first says before it acts, in place (RemoveQuestion's pattern): its `line`, what it does, over
+ * Cancel and `confirm`, the act's word without its ellipsis (§9). In an item's act, `{name}` stands for the item's name. */
+export const SettingsAsk = z
+  .object({
+    line: z.string().min(1).max(PLUGIN_LIMITS.TEXT_MAX),
+    confirm: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+  })
+  .passthrough();
+export interface SettingsAsk {
+  line: string;
+  confirm: string;
+}
+
+/** One act each item of a list may take: its id (the server's name for it), its word, its ask, whether it destroys
+ * (its confirm then trails in the danger ink), and whether it takes the item off the list (`removes`: it stands in the
+ * danger ink on its item, as Delete… does). Which items take it is the server's to say. */
+export const SettingsItemAct = z
+  .object({
+    id: SettingsRowId,
+    act: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+    ask: SettingsAsk,
+    destroys: z.boolean(),
+    removes: z.boolean().optional(),
+  })
+  .passthrough();
+export interface SettingsItemAct {
+  id: string;
+  act: string;
+  ask: SettingsAsk;
+  destroys: boolean;
+  removes?: boolean | undefined;
+}
+
+const settingsRowBase = {
+  id: SettingsRowId,
+  title: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+  description: z.string().max(PLUGIN_LIMITS.TEXT_MAX).optional(),
+  servedBy: SettingsRowServer,
+};
+
+/** A list the plugin keeps: its items are its server's, each with the `itemActs` it takes, and under the list its own
+ * act, `add`, which asks for a new item's name (`confirm`, the word that makes it). */
+export const SettingsListRow = z
+  .object({
+    ...settingsRowBase,
+    kind: z.literal("list"),
+    itemActs: z.array(SettingsItemAct).max(4).optional(),
+    add: z
+      .object({
+        act: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+        confirm: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+export interface SettingsListRow {
+  kind: "list";
+  id: string;
+  title: string;
+  description?: string | undefined;
+  servedBy: SettingsRowServer;
+  itemActs?: SettingsItemAct[] | undefined;
+  add?: { act: string; confirm: string } | undefined;
+}
+
+/** One act that asks first: its word at the row's end, its ask, and whether it destroys. */
+export const SettingsActRow = z
+  .object({
+    ...settingsRowBase,
+    kind: z.literal("act"),
+    act: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+    ask: SettingsAsk,
+    destroys: z.boolean(),
+  })
+  .passthrough();
+export interface SettingsActRow {
+  kind: "act";
+  id: string;
+  title: string;
+  description?: string | undefined;
+  servedBy: SettingsRowServer;
+  act: string;
+  ask: SettingsAsk;
+  destroys: boolean;
+}
+
+/** A row that keeps no value: a list or an act. Annotated by its two kinds' interfaces (above, the shapes parsed, less
+ * the fields a tolerant reader keeps unread): with the rows inside it, every record that carries a plugin's settings
+ * (the registry's `PluginRecord`) crossed tsc's serialization cap (TS7056, the P0 lesson), and an interface is printed
+ * by its name. */
+export const SettingsRowContribution: z.ZodType<
+  SettingsListRow | SettingsActRow,
+  z.ZodTypeDef,
+  unknown
+> = z.discriminatedUnion("kind", [SettingsListRow, SettingsActRow]);
+export type SettingsRowContribution = z.infer<typeof SettingsRowContribution>;
+
+/** What the page sends a row's service method (`servedBy.service`): `read` a list's items; `act` one of its acts, on
+ * an item of a list or (with no `item`) the act row's own; `add` a list's new item by its name. `row` names the row, so
+ * one method may serve several. */
+export const SettingsRowRequest = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("read"), row: SettingsRowId }).strict(),
+  z
+    .object({
+      op: z.literal("act"),
+      row: SettingsRowId,
+      act: SettingsRowId,
+      item: z.string().min(1).max(128).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      op: z.literal("add"),
+      row: SettingsRowId,
+      name: z.string().trim().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+    })
+    .strict(),
+]);
+export type SettingsRowRequest = z.infer<typeof SettingsRowRequest>;
+
+/** One item of a list, as its service reads it: its id (sent back with an act), its name, the line under it, and the
+ * ids of the declared item acts it takes. */
+export const SettingsRowItem = z
+  .object({
+    id: z.string().min(1).max(128),
+    name: z.string().min(1).max(PLUGIN_LIMITS.TITLE_MAX),
+    line: z.string().max(PLUGIN_LIMITS.TEXT_MAX).optional(),
+    acts: z.array(SettingsRowId).max(4).default([]),
+  })
+  .passthrough();
+export type SettingsRowItem = z.infer<typeof SettingsRowItem>;
+
+/** What a service answers a `read`: the list's items, in the order they stand. */
+export const SettingsRowItems = z
+  .object({ items: z.array(SettingsRowItem).max(256) })
+  .passthrough();
+export type SettingsRowItems = z.infer<typeof SettingsRowItems>;
+
+/** What a service answers an `act` or an `add` it did: what to say under its row, in the plugin's own words, or none.
+ * A refusal is the method's error, said in the page's own words (§9), never its text. */
+export const SettingsRowDone = z
+  .object({ said: z.string().max(PLUGIN_LIMITS.TEXT_MAX).optional() })
+  .passthrough();
+export type SettingsRowDone = z.infer<typeof SettingsRowDone>;
+
 export const SettingsContribution = z
   .object({
     properties: z.record(
@@ -1143,6 +1317,8 @@ export const SettingsContribution = z
         })
         .passthrough(),
     ),
+    /** BP-S6: the rows that keep no value, drawn after the values in this order */
+    rows: z.array(SettingsRowContribution).max(8).optional(),
   })
   .passthrough();
 export type SettingsContribution = z.infer<typeof SettingsContribution>;
@@ -1373,7 +1549,9 @@ export const PluginManifestV1: z.ZodEffects<typeof PluginManifestV1Shape> =
       issue("declaring dynamic services requires the services.provide capability", [
         "capabilities",
       ]);
-    if (c.settings !== undefined && (hasRenderer || hasService) && !caps.has("storage.self"))
+    // BP-S6: a value the plugin reads from code; the rows that keep no value (`settings.rows`) are read by no code
+    const settingValues = Object.keys(c.settings?.properties ?? {}).length > 0;
+    if (settingValues && (hasRenderer || hasService) && !caps.has("storage.self"))
       issue("settings access from code requires the storage.self capability", ["capabilities"]);
     if (c.behaviors?.length && !caps.has("canvas.write"))
       issue("canvas behaviors require the canvas.write capability", ["capabilities"]);
@@ -1627,6 +1805,49 @@ export const PluginManifestV1: z.ZodEffects<typeof PluginManifestV1Shape> =
         issue(`duplicate service methods: ${d.join(", ")}`, ["contributes", "services"]);
       for (const name of names) declaredMethods.add(`${s.namespace}.${name}`);
     }
+
+    // BP-S6 — the settings rows that keep no value: each is served by what the plugin declares, a method of its own
+    // service or the host for a power it asks for, and an act that asks first says so with its ellipsis (§9)
+    const settingRows = c.settings?.rows ?? [];
+    const settingIds = dupes([
+      ...Object.keys(c.settings?.properties ?? {}),
+      ...settingRows.map((row) => row.id),
+    ]);
+    if (settingIds.length > 0)
+      issue(`duplicate settings ids: ${settingIds.join(", ")}`, ["contributes", "settings"]);
+    settingRows.forEach((row, index) => {
+      const path = ["contributes", "settings", "rows", index];
+      const server = row.servedBy as { service?: unknown; power?: unknown };
+      if (server.service !== undefined && server.power !== undefined)
+        issue(`settings row ${row.id} is served by a service or for a power, never both`, [
+          ...path,
+          "servedBy",
+        ]);
+      else if (typeof server.service === "string" && !declaredMethods.has(server.service))
+        issue(
+          `settings row ${row.id} is served by ${server.service}, a method the plugin's services do not declare`,
+          [...path, "servedBy", "service"],
+        );
+      else if (typeof server.power === "string" && !caps.has(server.power))
+        issue(
+          `settings row ${row.id} is served for ${server.power}, a power the plugin does not ask for`,
+          [...path, "servedBy", "power"],
+        );
+      const words =
+        row.kind === "act"
+          ? [row.act]
+          : [...(row.itemActs ?? []).map((act) => act.act), ...(row.add ? [row.add.act] : [])];
+      if (words.some((word) => !word.endsWith("…")))
+        issue(`settings row ${row.id}: an act that asks first ends its word with …`, path);
+      if (row.kind === "list") {
+        const acts = dupes((row.itemActs ?? []).map((act) => act.id));
+        if (acts.length > 0)
+          issue(`settings row ${row.id}: duplicate item acts: ${acts.join(", ")}`, [
+            ...path,
+            "itemActs",
+          ]);
+      }
+    });
 
     // mcp tools project declared methods; referenced settings must exist with the
     // right scopes (§8.7)

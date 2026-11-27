@@ -138,6 +138,19 @@
   --vf-ink-danger: #d70015;
   --vf-ink-info: #0a6a93;
 
+  /* §2.11 a browser profile's light (track BP; BP-D20 A, the set ‹draft›): one point of light in its badge, never a
+     surface, and one value in both themes, for it is a light, not paint. A profile's record keeps the id. */
+  --vf-profile-violet: #cec0ff;
+  --vf-profile-aqua: #74e0d9;
+  --vf-profile-rose: #ffb1c8;
+  --vf-profile-lime: #c1d58a;
+  /* §8 "A pane's browser profile", the badge in the chrome (BP-S6): a display, the same in both themes: the page
+     film's black, the name's near-white, ringed inside by white at 10% and outside by black at 20% */
+  --vf-profile-badge: #08090b;
+  --vf-profile-badge-name: #f2f5f7;
+  --vf-profile-badge-ring-in: rgb(255 255 255 / 10%);
+  --vf-profile-badge-ring-out: rgb(0 0 0 / 20%);
+
   /* §13 Tailscale's logomark, kept exact (TS-D4): its media kit's own two inks,
      #1E1E1F on light and white on dark, never a state colour. */
   --vf-tailscale-ink: #1e1e1f;

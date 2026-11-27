@@ -39,7 +39,8 @@ import {
 // MK-4d's names: where a set hangs, on its row and its page, by the pegboard's
 // own names, which the controller reads from the board's door and hands in.
 // MK-5b: which plugins' runtime fieldd says failed, read from its runtime read,
-// and which rows offer Try again.
+// and which rows offer Try again. BP-S6: a plugin's settings rows that keep no
+// value, a list and an act that asks first, each with what serves it here.
 // Pure: the controller and the tests read the same functions.
 
 /** The popup as drawn (MK-D2): 960 × 640. */
@@ -831,10 +832,10 @@ export function pluginPage(
   };
 }
 
-/** How the page draws a setting (MK-4c2b; §8 "Its settings"): the kinds Settings → Plugins' form drew, read from the
- * same declared schema in the same order (its `controlKind`; N18 deleted the form). A yes-or-no takes the kit's
- * switch, a choice a menu, words or a number a field, and a secret a masked field. */
-export type SettingKind =
+/** How the page draws a value a plugin keeps (MK-4c2b; §8 "Its settings"): the kinds Settings → Plugins' form drew,
+ * read from the same declared schema in the same order (its `controlKind`; N18 deleted the form). A yes-or-no takes
+ * the kit's switch, a choice a menu, words or a number a field, and a secret a masked field. */
+export type ValueKind =
   | "secret"
   | "choice"
   | "text"
@@ -842,6 +843,10 @@ export type SettingKind =
   | "number"
   | "switch"
   | "unsupported";
+
+/** Every kind of row the page draws (BP-S6, 2026-11-27; §8 "Two more kinds of row", BP-D21 A): a value, and the two
+ * that keep none, a list the plugin keeps and an act that asks first. */
+export type SettingKind = ValueKind | "list" | "act";
 
 /** The parts of a declared JSON Schema a setting is drawn from (contracts `JsonSchemaObject`: passthrough). */
 interface SchemaView {
@@ -852,7 +857,7 @@ interface SchemaView {
   readonly default?: unknown;
 }
 
-export function settingKind(scope: string, schema: object): SettingKind {
+export function settingKind(scope: string, schema: object): ValueKind {
   const view = schema as SchemaView;
   if (scope === "secret") return "secret";
   if (Array.isArray(view.enum)) return "choice";
@@ -869,7 +874,7 @@ export interface PageSetting {
   readonly key: string;
   readonly title: string;
   readonly description: string | null;
-  readonly kind: SettingKind;
+  readonly kind: ValueKind;
   /** a choice's options, in the plugin's order */
   readonly options: readonly unknown[];
   /** a number's bounds */
@@ -879,10 +884,63 @@ export interface PageSetting {
   readonly fallback: unknown;
 }
 
+/** BP-S6: what serves a row that keeps no value, as the page resolves it: a method of the plugin's own service, or the
+ * host, for a power the plugin holds, by the host's name for what it serves under it. */
+export type RowServer =
+  | { readonly by: "service"; readonly method: string }
+  | { readonly by: "power"; readonly power: string; readonly source: string };
+
+/** BP-S6: what an act asks before it acts, in place (RemoveQuestion's pattern): its line (an item's names its item),
+ * the confirm word, and whether it destroys, so the confirm trails in the danger ink. */
+export interface PageAsk {
+  readonly line: string;
+  readonly confirm: string;
+  readonly destroys: boolean;
+}
+
+/** BP-S6: one act a list's items may take: its id, its word, its ask, and whether it takes the item off the list
+ * (then it stands in the danger ink on its item, as Delete… does). */
+export interface PageItemAct {
+  readonly id: string;
+  readonly act: string;
+  readonly ask: PageAsk;
+  readonly removes: boolean;
+}
+
+/** BP-S6: a list the plugin keeps (§8 "Two more kinds of row"): its title and line as any row's, its server, the acts
+ * its items may take, and its own act under it, which asks for a new item's name. */
+export interface PageList {
+  readonly key: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly kind: "list";
+  readonly server: RowServer;
+  readonly itemActs: readonly PageItemAct[];
+  readonly add: { readonly act: string; readonly confirm: string } | null;
+}
+
+/** BP-S6: an act that asks first: its title and line as any row's, its server, its word and its ask. */
+export interface PageAct {
+  readonly key: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly kind: "act";
+  readonly server: RowServer;
+  readonly act: string;
+  readonly ask: PageAsk;
+}
+
+/** BP-S6: a row that keeps no value. */
+export type PageServedRow = PageList | PageAct;
+
 /** A plugin's settings section (MK-4c2b; §8 "Its settings", as corrected for James's MK-O6 pick: no Undo and no
  * Redo on the page). */
 export interface PageSettings {
+  /** the values it keeps, in the plugin's order */
   readonly rows: readonly PageSetting[];
+  /** BP-S6: the rows that keep no value, after the values, in the plugin's order: each one a server it can be served
+   * by here */
+  readonly served: readonly PageServedRow[];
   /** whether its settings take input: it is on and working (fieldd refuses a set while it is off) */
   readonly live: boolean;
   /** the foot: where a synced setting can be undone, or that none syncs */
@@ -891,13 +949,69 @@ export interface PageSettings {
   readonly offLine: string | null;
 }
 
+/** BP-S6: whether a plugin holds a power, for a row the host serves under it: what fieldd grants it while it is on,
+ * and while it is off what it would hold once on, each power it asked for less one fieldd denies it (contracts
+ * `computeEffectiveGrants`, as `powerSwitchOf` reads it). */
+export function holdsPower(record: PluginRecord, capability: string): boolean {
+  if (!record.requestedCapabilities.includes(capability)) return false;
+  if (record.enabled) return record.grantedCapabilities.includes(capability);
+  return !record.deniedCapabilities.some((entry) => entry.capability === capability);
+}
+
+type DeclaredRow = NonNullable<
+  NonNullable<PluginRecord["contributions"]["settings"]>["rows"]
+>[number];
+
+/** What serves a declared row here, or null: a row served by both or by neither (the manifest's law refuses both), or
+ * the host for a power the plugin does not hold, gives no row. */
+function serverOf(record: PluginRecord, row: DeclaredRow): RowServer | null {
+  const declared = row.servedBy as { service?: unknown; power?: unknown; source?: unknown };
+  if (typeof declared.service === "string") {
+    return declared.power === undefined ? { by: "service", method: declared.service } : null;
+  }
+  if (typeof declared.power !== "string" || typeof declared.source !== "string") return null;
+  return holdsPower(record, declared.power)
+    ? { by: "power", power: declared.power, source: declared.source }
+    : null;
+}
+
+/** BP-S6: a declared row that keeps no value, as the page draws it, or null where nothing here serves it. */
+function servedRowOf(record: PluginRecord, row: DeclaredRow): PageServedRow | null {
+  const server = serverOf(record, row);
+  if (server === null) return null;
+  const said = { key: row.id, title: row.title, description: row.description ?? null, server };
+  if (row.kind === "act") {
+    return {
+      ...said,
+      kind: "act",
+      act: row.act,
+      ask: { line: row.ask.line, confirm: row.ask.confirm, destroys: row.destroys },
+    };
+  }
+  return {
+    ...said,
+    kind: "list",
+    itemActs: (row.itemActs ?? []).map((act) => ({
+      id: act.id,
+      act: act.act,
+      ask: { line: act.ask.line, confirm: act.ask.confirm, destroys: act.destroys },
+      removes: act.removes === true,
+    })),
+    add: row.add === undefined ? null : { act: row.add.act, confirm: row.add.confirm },
+  };
+}
+
 /** A plugin's settings: null unless its switches stand here (`controlsHere`: every plugin's, whatever its source, but
  * one held while community plugins are off, N18; a held page carries no section and asks fieldd nothing, U2) and it
- * declares a setting. */
+ * declares a setting. BP-S6: a row that keeps no value counts, where it is served here. */
 export function settingsOf(record: PluginRecord): PageSettings | null {
   if (!controlsHere(record)) return null;
   const entries = Object.entries(record.contributions.settings?.properties ?? {});
-  if (entries.length === 0) return null;
+  const served = (record.contributions.settings?.rows ?? []).flatMap((row) => {
+    const drawn = servedRowOf(record, row);
+    return drawn === null ? [] : [drawn];
+  });
+  if (entries.length === 0 && served.length === 0) return null;
   const rows = entries.map(([key, property]): PageSetting => {
     const schema = property.schema as SchemaView;
     return {
@@ -914,6 +1028,7 @@ export function settingsOf(record: PluginRecord): PageSettings | null {
   const synced = entries.some(([, property]) => property.scope === "user");
   return {
     rows,
+    served,
     live: record.enabled && record.state === "enabled",
     foot: synced ? SETTINGS_WORDS.footSynced : SETTINGS_WORDS.footHere,
     offLine: record.enabled ? null : SETTINGS_WORDS.off,

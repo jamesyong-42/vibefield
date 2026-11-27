@@ -321,7 +321,12 @@ import {
   PluginsInstallPrepareResult,
   PluginsInstallResult,
 } from "../src/plugin-registry";
-import { PluginManifestV1 } from "../src/plugins";
+import {
+  PluginManifestV1,
+  SettingsRowDone,
+  SettingsRowItems,
+  SettingsRowRequest,
+} from "../src/plugins";
 import {
   ProjectChangesDelta,
   ProjectChangesOpen,
@@ -775,6 +780,11 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // until it is signed (T11), with the embedded client's version and uploads off.
   "mesh-not-up-details": MeshNotUpDetails,
   "plugin-manifest": PluginManifestV1,
+  // BP-S6 (2026-11-27): a row that keeps no value and is served by the plugin's own service: what the page sends its
+  // method, and the two answers it reads (`plugin-manifest.settings-rows` declares the host-served kind)
+  "settings-row-request": SettingsRowRequest,
+  "settings-row-items": SettingsRowItems,
+  "settings-row-done": SettingsRowDone,
   "plugin-registry-snapshot": PluginRegistrySnapshot,
   // TD-0 (trust-and-distribution.md §2, §6.3; WP12a): the trust-root, the registry's signed index v2
   // and the release's update policy. Their refusals live in trust-root.test.ts.

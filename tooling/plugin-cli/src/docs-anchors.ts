@@ -184,6 +184,20 @@ function behavior(overrides: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
+/** BP-S6 — the probes mutate this minimal settings act, which the host serves for the browser's power. */
+function settingsAct(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    kind: "act",
+    id: "clear-all",
+    title: "Clear all",
+    servedBy: { power: "surface.browser", source: "clear-all" },
+    act: "Clear all…",
+    ask: { line: "This clears everything.", confirm: "Clear all" },
+    destroys: true,
+    ...overrides,
+  };
+}
+
 export interface InvariantProbe {
   /** the rule, in the docs' own words — the message comes from the schema */
   readonly topic: string;
@@ -256,6 +270,34 @@ export const INVARIANT_PROBES: readonly InvariantProbe[] = [
           properties: { theme: { title: "Theme", scope: "user", schema: { type: "string" } } },
         },
       },
+    },
+  },
+  // --- the settings rows that keep no value (BP-S6) ---
+  {
+    topic: "a settings row the host serves is served for a power the plugin asks for",
+    manifest: {
+      ...base(),
+      contributes: { settings: { properties: {}, rows: [settingsAct()] } },
+    },
+  },
+  {
+    topic: "a settings row the plugin serves is served by a method its own services declare",
+    manifest: {
+      ...base(),
+      contributes: {
+        settings: {
+          properties: {},
+          rows: [settingsAct({ servedBy: { service: "x.com.example.demo.rows" } })],
+        },
+      },
+    },
+  },
+  {
+    topic: "an act that asks first says so with its ellipsis",
+    manifest: {
+      ...base(),
+      capabilities: ["surface.browser"],
+      contributes: { settings: { properties: {}, rows: [settingsAct({ act: "Clear all" })] } },
     },
   },
   {

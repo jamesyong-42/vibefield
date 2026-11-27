@@ -12,7 +12,9 @@ import { PluginsPlate } from "../PluginsPreview";
 // rows over a list held, under its count, and a row's update card. MK-O3D:
 // Discover's community tile and its ask, and a community plugin held while
 // community plugins are off. MK-5b: Installed with plugins that aren't working
-// and Try again, and the away state's Try again.
+// and Try again, and the away state's Try again. BP-S6: the Browser's page, its
+// settings' two rows that keep no value (a list and an act that asks first),
+// and the same with BP-1c's honest state over them.
 
 export function PluginsSection(): ReactElement {
   return (
@@ -203,6 +205,20 @@ export function PluginsSection(): ReactElement {
         bleed
       >
         <PluginsPlate state="settings-unread" />
+      </Specimen>
+      <Specimen
+        title="The Browser's settings — this Mac's browser profiles, and Clear all browsing data"
+        source="frame/plugins/PluginSettings.tsx · frame/plugins/plugins-host-rows.ts"
+        bleed
+      >
+        <PluginsPlate state="browser" />
+      </Specimen>
+      <Specimen
+        title="The Browser's settings — where this Mac's browser can't keep sign-ins"
+        source="frame/plugins/PluginSettings.tsx · frame/plugins/plugins-words.ts"
+        bleed
+      >
+        <PluginsPlate state="browser-until-quit" />
       </Specimen>
       <Specimen
         title="Discover's community tile — community plugins off"

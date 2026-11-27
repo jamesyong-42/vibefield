@@ -13,6 +13,7 @@ import type { Logger } from "@vibefield/logging";
 // it ONCE, at start, and says it: in the log, and as the desktop's capability truth (`DesktopShellState.browser`), which
 // Settings › General's Browsing data card says in the person's words. Never silent, and nothing refuses: the pages work,
 // their sign-ins last until VibeField quits (§3·8's shape (c), the honest UX where (a) cannot hold).
+// Corrected 2026-11-27 (BP-S6): the card went; the Browser's page in Plugins… says it, over its rows, in its words.
 
 export interface BrowserProfilesPlacement {
   /** `kept`: the profiles root lies inside userData, and the desk keeps its sign-ins across restarts. `until-quit`: it does

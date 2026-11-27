@@ -21,7 +21,6 @@ import { refusalSentence, useAccountSnapshot } from "../account/use-account";
 import { leaveFor, QuitHeldRefusal } from "../boot/switch";
 import { makeHere } from "../field/desk/homes/host-make";
 import { getHost } from "../host";
-import { usePluginRegistrySnapshot } from "../plugin-host/plugin-registry-store";
 import { finishSetupRows, useSetupLedger } from "../setup/ledger";
 import { SetupSheet } from "../setup/SetupSheet";
 import { useHistoryCensus } from "../setup/use-history-census";
@@ -31,7 +30,6 @@ import { AgentsSection } from "./agents/AgentsSection";
 import { type ProfilesRoute, ProfilesSection } from "./agents/ProfilesSection";
 import { ProfileMark } from "./agents/ProfilesView";
 import { profileNavItems } from "./agents/profiles-model";
-import { BrowserDataSection, hasBrowserPane } from "./BrowserDataSection";
 import { LightSection } from "./canvas/LightSection";
 import { DeskReadout } from "./DeskReadout";
 import { DesktopSection } from "./DesktopSection";
@@ -266,7 +264,6 @@ export function SettingsPanel({
           },
         };
   const handledDiagnosticsRequest = useRef(diagnosticsRequest);
-  const pluginSnapshot = usePluginRegistrySnapshot();
   const [activePage, setActivePage] = useState<SettingsPage>(
     diagnosticsInitiallyOpen ? "diagnostics" : initialPage,
   );
@@ -503,10 +500,8 @@ export function SettingsPanel({
           desktopState={desktopState}
           onSettingsChanged={markSettingsChanged}
         />
-        {/* BP-D4 — the desk browser's data: Clear browsing data; BP-1c — and whether it keeps sign-ins here */}
-        {hasBrowserPane(pluginSnapshot) ? (
-          <BrowserDataSection signIns={desktopState?.browser?.signIns} />
-        ) : null}
+        {/* BP-S6 (2026-11-27; BP-D21 A): the Browser's data is its plugin's own, on its page in Plugins…, and
+            BP-D4's Browsing data card left this page with BP-1c's state */}
         <SettingsSection
           title="Settings history"
           description="User preferences are stored in the synced Loro settings document."

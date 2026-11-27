@@ -244,6 +244,57 @@ export const SETTINGS_WORDS = {
   forgetLine: "This deletes the saved secret. To use it again, you type it in again.",
 } as const;
 
+/** BP-S6 (2026-11-27; DESIGN.md §8 "Two more kinds of row", §9's words, ‹draft›): the words of the rows that keep no
+ * value, the same for every plugin. A list's new item and an item's name are asked for as **Name**, and an item's
+ * name and light are taken with **Done** (§9, a profile's name and light); a light is named by §2.11's word for it. An
+ * ask's line and its confirm, an act's word and a list's own act are the plugin's (its manifest's), and an outcome is
+ * its server's. In an item's line, `{name}` is the item's name. */
+export const ROW_WORDS = {
+  name: "Name",
+  done: "Done",
+  lights: { violet: "Violet", aqua: "Aqua", rose: "Rose", lime: "Lime" } as Readonly<
+    Record<string, string>
+  >,
+  /** an item's ask names its item */
+  asked: (line: string, name: string) => line.replaceAll("{name}", name),
+} as const;
+
+/** BP-S6 (DESIGN.md §9 "The Browser's rows", their questions, their outcomes; BP-D19 A, the rest ‹draft›): what the
+ * host says for the Browser's power, `surface.browser`, on its page: Default's name (BP-D10 A), main's counts said
+ * and never more, and a refusal by the act refused, the form's way, never the error's own text. Default's line and
+ * the others' counts ("2 panes · signed in to 4 sites") wait for a door that counts a profile's panes and sites. */
+export const BROWSER_ROW_WORDS = {
+  default: "Default",
+  cleared: (name: string, pages: number) =>
+    `Cleared: ${name} is signed out of every site${reloaded(pages)}.`,
+  clearedAll: (pages: number) =>
+    `Cleared: every browser profile is signed out of every site${reloaded(pages)}.`,
+  nothing: (name: string) => `Nothing to clear: ${name} holds no site data yet.`,
+  /** no profile on this Mac had stored anything (BP-S6's, ‹draft›: §9 drew no words for an empty Clear all) */
+  nothingAll: "Nothing to clear: no browser profile holds site data yet.",
+  clearRefused: "Couldn't clear that. Try again.",
+  deleteRefused: "Couldn't delete it. Try again.",
+  /** a new profile, or a name or light changed, refused: the form's words (§9 "Couldn't save that. Try again.") */
+  saveRefused: SETTINGS_WORDS.refused,
+  taken: (name: string) => `There's already a profile named ${name}.`,
+} as const;
+
+/** " · 1 open page reloaded", " · 3 open pages reloaded", or nothing: main's count of the open pages it reloaded. */
+function reloaded(pages: number): string {
+  if (pages === 0) return "";
+  return pages === 1 ? " · 1 open page reloaded" : ` · ${pages} open pages reloaded`;
+}
+
+/** BP-1c (BP-D9 (a)): the honest state, when this desktop's browser keeps sign-ins only until VibeField quits, moved
+ * word for word from Settings › General's card with its clear (BP-S6; DESIGN.md §9: what happened, then what to do
+ * next) and said over the Browser's rows. Only a copy started with its data set apart from its browser's folder meets
+ * it; a packaged VibeField on its own folders never does. */
+export const SIGN_INS_UNTIL_QUIT = {
+  title: "The desk browser can't keep sign-ins here",
+  description:
+    "Sites on your desk stay signed in only until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins to disk only inside it. To keep them, start VibeField with its data inside that folder; the log in Settings › Diagnostics names both.",
+} as const;
+
 /** Discover's shelf (MK-4e; DESIGN.md §8 "Discover", §9 "The popup"'s MK-4e block). A tile's act is "Install" (§9
  * "Installing, and after"), or "Installed" (`PAGE_WORDS.installed`), or, for a set the list says can't run here,
  * MK's words; a mat says its count as Installed's line does; "Has Watch" and the community line are §9's. The rest

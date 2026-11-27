@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "id": "a", "name": "Alpha", "line": "2 cards", "acts": ["clear"] },
+    { "id": "b", "name": "Beta" }
+  ]
+}

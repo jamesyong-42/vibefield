@@ -563,7 +563,7 @@ describe("a plugin's settings on its page (MK-4c2b; §8 'Its settings')", () => 
   it("the port asks fieldd for a setting, keeps one and sets one back, and has no undo or redo (James's MK-O6; MK-4c2c)", () => {
     const port = pluginsPortOver({ request: () => Promise.resolve({}) });
     // O2-C adds the install card's doors and the roster: commit, desktops, discard and prepare; MK-4f uninstall;
-    // MK-UC's UC-C an update's download, prepareUpdate
+    // MK-UC's UC-C an update's download, prepareUpdate; BP-S6 a settings row's request to its plugin's method, serve
     expect(Object.keys(port).sort()).toEqual([
       "catalog",
       "commit",
@@ -575,6 +575,7 @@ describe("a plugin's settings on its page (MK-4c2b; §8 'Its settings')", () => 
       "prepare",
       "prepareUpdate",
       "refresh",
+      "serve",
       "settingsGet",
       "settingsReset",
       "settingsSet",

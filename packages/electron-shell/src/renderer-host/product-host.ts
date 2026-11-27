@@ -156,7 +156,8 @@ export function mountProductHost(
         set: (deck) => window.vibefield.deck.set(deck),
       },
       simulatorSetup: window.vibefield.simulatorSetup,
-      // BP-D4 — Settings' Clear browsing data, straight onto the preload's one door
+      // BP-D4 — Settings' Clear browsing data, straight onto the preload's one door (BP-S6, 2026-11-27: the card went;
+      // the Browser's rows ask `browserProfiles.clear`)
       browserData: {
         clear: () => window.vibefield.browserData.clear(),
       },

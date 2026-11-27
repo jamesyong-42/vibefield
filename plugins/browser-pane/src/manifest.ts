@@ -131,5 +131,56 @@ export const browserPaneManifest: PluginManifestV1 = {
         },
       },
     ],
+    // BP-S6 (2026-11-27; BP-D19 A, BP-D21 A): its settings are its own, on its page in Plugins…. It keeps no value, and
+    // the host serves its two rows for the power it asks for, `surface.browser`: this Mac's browser profiles, each
+    // cleared or deleted (Default cleared alone), and a new one made; and every profile's data cleared at once. Its
+    // words are the page's (DESIGN.md §9 "The Browser's rows"); `{name}` is the profile's
+    settings: {
+      properties: {},
+      rows: [
+        {
+          kind: "list",
+          id: "profiles",
+          title: "Browser profiles",
+          description: "Each keeps its own sign-ins and site data, on this Mac.",
+          servedBy: { power: "surface.browser", source: "profiles" },
+          itemActs: [
+            {
+              id: "clear",
+              act: "Clear data…",
+              ask: {
+                line: "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+                confirm: "Clear data",
+              },
+              destroys: true,
+            },
+            {
+              id: "delete",
+              act: "Delete…",
+              ask: {
+                line: "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+                confirm: "Delete",
+              },
+              destroys: true,
+              removes: true,
+            },
+          ],
+          add: { act: "New browser profile…", confirm: "Create" },
+        },
+        {
+          kind: "act",
+          id: "clear-all",
+          title: "Clear all browsing data",
+          description: "Signs every profile out of every site, open or not.",
+          servedBy: { power: "surface.browser", source: "clear-all" },
+          act: "Clear all data…",
+          ask: {
+            line: "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+            confirm: "Clear all data",
+          },
+          destroys: true,
+        },
+      ],
+    },
   },
 };

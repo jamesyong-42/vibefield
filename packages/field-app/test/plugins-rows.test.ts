@@ -1,0 +1,284 @@
+import type { PluginRecord } from "@vibefield/contracts";
+import { describe, expect, it, vi } from "vitest";
+import {
+  PLUGINS_FIXTURE_BROWSER_SNAPSHOT,
+  PLUGINS_FIXTURE_SETTINGS_SNAPSHOT,
+} from "../src/design-system/plugins-fixtures";
+import {
+  holdsPower,
+  type PageAct,
+  type PageList,
+  pluginPage,
+  settingsOf,
+} from "../src/frame/plugins/plugins-model";
+import { pluginsPortOver } from "../src/frame/plugins/plugins-port";
+import {
+  type ActDoor,
+  type HostRows,
+  type ListDoor,
+  NO_HOST_ROWS,
+  rowDoors,
+} from "../src/frame/plugins/plugins-rows";
+import * as words from "../src/frame/plugins/plugins-words";
+
+// BP-S6 (2026-11-27; DESIGN.md §8 "Its settings", "Two more kinds of row"; BP-D21 A) — the page's model of the rows
+// that keep no value, and their doors: a list the plugin keeps and an act that asks first, each resolved to what serves
+// it — the host, for a power the plugin holds, or a method of its own service over the popup's port. The page reads
+// only the server a row names, never which plugin it draws.
+
+const recordOf = (id: string, snapshot = PLUGINS_FIXTURE_BROWSER_SNAPSHOT): PluginRecord => {
+  const record = snapshot.plugins.find((plugin) => plugin.id === id);
+  if (record === undefined) throw new Error(`no ${id} in the fixture`);
+  return record;
+};
+
+const BROWSER = "vibefield.browser-pane";
+
+/** The Browser with its settings' rows served as the given server says. */
+function servedBy(record: PluginRecord, server: Record<string, unknown>): PluginRecord {
+  const settings = record.contributions.settings;
+  if (settings === undefined) throw new Error("the Browser declares settings");
+  return {
+    ...record,
+    contributions: {
+      ...record.contributions,
+      settings: {
+        ...settings,
+        rows: (settings.rows ?? []).map((row) => ({ ...row, servedBy: server })),
+      } as typeof settings,
+    },
+  };
+}
+
+describe("the page's rows that keep no value (BP-S6)", () => {
+  it("draws the Browser's list and act, served by the host for the power it holds, and says they stay on this desktop", () => {
+    const settings = settingsOf(recordOf(BROWSER));
+    expect(settings?.rows).toEqual([]);
+    const [list, act] = settings?.served ?? [];
+    expect(list).toEqual({
+      key: "profiles",
+      title: "Browser profiles",
+      description: "Each keeps its own sign-ins and site data, on this Mac.",
+      kind: "list",
+      server: { by: "power", power: "surface.browser", source: "profiles" },
+      itemActs: [
+        {
+          id: "clear",
+          act: "Clear data…",
+          ask: {
+            line: "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+            confirm: "Clear data",
+            destroys: true,
+          },
+          removes: false,
+        },
+        {
+          id: "delete",
+          act: "Delete…",
+          ask: {
+            line: "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+            confirm: "Delete",
+            destroys: true,
+          },
+          removes: true,
+        },
+      ],
+      add: { act: "New browser profile…", confirm: "Create" },
+    } satisfies PageList);
+    expect(act).toEqual({
+      key: "clear-all",
+      title: "Clear all browsing data",
+      description: "Signs every profile out of every site, open or not.",
+      kind: "act",
+      server: { by: "power", power: "surface.browser", source: "clear-all" },
+      act: "Clear all data…",
+      ask: {
+        line: "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+        confirm: "Clear all data",
+        destroys: true,
+      },
+    } satisfies PageAct);
+    // no value is kept, so none syncs: the foot says they stay on this desktop (§9)
+    expect([settings?.live, settings?.foot, settings?.offLine]).toEqual([
+      true,
+      words.SETTINGS_WORDS.footHere,
+      null,
+    ]);
+    // the page carries the same section
+    expect(
+      pluginPage(recordOf(BROWSER), null, PLUGINS_FIXTURE_BROWSER_SNAPSHOT, true).settings,
+    ).toEqual(settings);
+  });
+
+  it("gives no row for a power the plugin does not hold — taken back, denied, or never asked for", () => {
+    const browser = recordOf(BROWSER);
+    expect(holdsPower(browser, "surface.browser")).toBe(true);
+    // taken back on this desktop while it is on: fieldd grants it no more
+    const revoked: PluginRecord = {
+      ...browser,
+      grantedCapabilities: ["surface.attach"],
+      deniedCapabilities: [{ capability: "surface.browser", reason: "revoked" }],
+    };
+    expect(holdsPower(revoked, "surface.browser")).toBe(false);
+    expect(settingsOf(revoked)).toBeNull();
+    // off, and denied: it would not hold it once on
+    const deniedOff: PluginRecord = {
+      ...revoked,
+      enabled: false,
+      state: "disabled",
+      grantedCapabilities: [],
+    };
+    expect(settingsOf(deniedOff)).toBeNull();
+    // never asked for
+    const unasked: PluginRecord = {
+      ...browser,
+      requestedCapabilities: ["surface.attach"],
+      grantedCapabilities: ["surface.attach"],
+    };
+    expect(holdsPower(unasked, "surface.browser")).toBe(false);
+    expect(settingsOf(unasked)).toBeNull();
+  });
+
+  it("while the plugin is off, keeps the rows it would hold once on, taking no input, and says how to change them", () => {
+    const off: PluginRecord = {
+      ...recordOf(BROWSER),
+      enabled: false,
+      state: "disabled",
+      grantedCapabilities: [],
+    };
+    expect(holdsPower(off, "surface.browser")).toBe(true);
+    const settings = settingsOf(off);
+    expect(settings?.served.map((row) => row.key)).toEqual(["profiles", "clear-all"]);
+    expect([settings?.live, settings?.offLine]).toEqual([false, words.SETTINGS_WORDS.off]);
+  });
+
+  it("resolves a row served by the plugin's own service to its method, and gives none for a row served by both or neither", () => {
+    const service = settingsOf(
+      servedBy(recordOf(BROWSER), { service: "x.vibefield.browser-pane.rows" }),
+    );
+    expect(service?.served.map((row) => row.server)).toEqual([
+      { by: "service", method: "x.vibefield.browser-pane.rows" },
+      { by: "service", method: "x.vibefield.browser-pane.rows" },
+    ]);
+    const both = servedBy(recordOf(BROWSER), {
+      service: "x.vibefield.browser-pane.rows",
+      power: "surface.browser",
+      source: "profiles",
+    });
+    expect(settingsOf(both)).toBeNull();
+    expect(settingsOf(servedBy(recordOf(BROWSER), {}))).toBeNull();
+  });
+
+  it("keeps a plugin's values as they were, and its foot syncs while one of them does", () => {
+    const brass = recordOf("vibefield.brass-glass", PLUGINS_FIXTURE_SETTINGS_SNAPSHOT);
+    const settings = settingsOf(brass);
+    expect(settings?.served).toEqual([]);
+    expect(settings?.rows.map((row) => row.key)).toEqual([
+      "showFrame",
+      "units",
+      "rate",
+      "caption",
+      "token",
+      "calibrations",
+    ]);
+    expect(settings?.foot).toBe(words.SETTINGS_WORDS.footSynced);
+  });
+});
+
+describe("a row's door (BP-S6)", () => {
+  const host = (rows: Partial<HostRows>): HostRows => ({ ...NO_HOST_ROWS, ...rows });
+
+  it("resolves a row the host serves by its power and source, and finds none the host does not serve", () => {
+    const settings = settingsOf(recordOf(BROWSER));
+    const [list, act] = settings?.served ?? [];
+    if (list?.kind !== "list" || act?.kind !== "act") throw new Error("the Browser's rows");
+    const port = pluginsPortOver({ request: async () => ({}) });
+    const asked: string[] = [];
+    const listDoor: ListDoor = {
+      read: async () => ({ kind: "unread" }),
+      act: async () => ({ kind: "done", said: null }),
+    };
+    const actDoor: ActDoor = { act: async () => ({ kind: "done", said: null }) };
+    const doors = rowDoors(
+      port,
+      host({
+        list: (power, source) => {
+          asked.push(`list ${power} ${source}`);
+          return listDoor;
+        },
+        act: (power, source) => {
+          asked.push(`act ${power} ${source}`);
+          return actDoor;
+        },
+      }),
+    );
+    expect(doors.list(list)).toBe(listDoor);
+    expect(doors.act(act)).toBe(actDoor);
+    expect(asked).toEqual(["list surface.browser profiles", "act surface.browser clear-all"]);
+    // a host that serves nothing there: no door, so no row
+    const none = rowDoors(port, NO_HOST_ROWS);
+    expect([none.list(list), none.act(act), none.notice(list)]).toEqual([null, null, null]);
+  });
+
+  it("serves a row through the plugin's own method: a read of its items, an act on an item or the row, a new item — every answer parsed", async () => {
+    const settings = settingsOf(
+      servedBy(recordOf(BROWSER), { service: "x.vibefield.browser-pane.rows" }),
+    );
+    const [list, act] = settings?.served ?? [];
+    if (list?.kind !== "list" || act?.kind !== "act") throw new Error("the rows");
+    const request = vi.fn(async (_method: string, params: Record<string, unknown>) => {
+      if (params.op === "read") {
+        return { items: [{ id: "a", name: "Alpha", line: "2 cards", acts: ["clear"] }] };
+      }
+      return params.op === "add" ? {} : { said: "Cleared: Alpha." };
+    });
+    const doors = rowDoors(pluginsPortOver({ request }), NO_HOST_ROWS);
+    const listDoor = doors.list(list);
+    const actDoor = doors.act(act);
+    if (listDoor === null || actDoor === null) throw new Error("a service serves both");
+    const read = await listDoor.read();
+    expect(read).toEqual({
+      kind: "items",
+      items: [{ id: "a", name: "Alpha", line: "2 cards", acts: ["clear"], edits: false }],
+    });
+    if (read.kind !== "items") throw new Error("read");
+    const [alpha] = read.items;
+    if (alpha === undefined) throw new Error("alpha");
+    expect(await listDoor.act(alpha, "clear")).toEqual({ kind: "done", said: "Cleared: Alpha." });
+    expect(await listDoor.add?.("  Beta ")).toEqual({ kind: "done", said: null });
+    expect(await actDoor.act()).toEqual({ kind: "done", said: "Cleared: Alpha." });
+    expect(request.mock.calls.map(([method, params]) => [method, params])).toEqual([
+      ["x.vibefield.browser-pane.rows", { op: "read", row: "profiles" }],
+      ["x.vibefield.browser-pane.rows", { op: "act", row: "profiles", act: "clear", item: "a" }],
+      ["x.vibefield.browser-pane.rows", { op: "add", row: "profiles", name: "Beta" }],
+      ["x.vibefield.browser-pane.rows", { op: "act", row: "clear-all", act: "clear-all" }],
+    ]);
+    expect(doors.notice(list)).toBeNull();
+  });
+
+  it("says a service's refusal, and an answer it can't parse, in the form's words — never the method's text", async () => {
+    const settings = settingsOf(
+      servedBy(recordOf(BROWSER), { service: "x.vibefield.browser-pane.rows" }),
+    );
+    const [list, act] = settings?.served ?? [];
+    if (list?.kind !== "list" || act?.kind !== "act") throw new Error("the rows");
+    const refusing = rowDoors(
+      pluginsPortOver({
+        request: async () => {
+          throw new Error("PLUGIN_SCHEMA_VIOLATION at x.vibefield.browser-pane.rows");
+        },
+      }),
+      NO_HOST_ROWS,
+    );
+    expect(await refusing.list(list)?.read()).toEqual({ kind: "unread" });
+    expect(await refusing.act(act)?.act()).toEqual({
+      kind: "refused",
+      said: words.SETTINGS_WORDS.refused,
+    });
+    const garbled = rowDoors(
+      pluginsPortOver({ request: async () => ({ items: 7 }) }),
+      NO_HOST_ROWS,
+    );
+    expect(await garbled.list(list)?.read()).toEqual({ kind: "unread" });
+  });
+});

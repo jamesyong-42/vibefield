@@ -14,14 +14,17 @@
  * panels comes from vitest.config's `esbuild.jsx: "automatic"`.
  */
 import { type CanvasEngine, createCanvasEngine } from "@vibecook/ice";
+import { DesktopShellState } from "@vibefield/contracts";
 import { FielddClient } from "@vibefield/fieldd-client";
 import { FielddProvider } from "@vibefield/fieldd-client/react";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followQuitState } from "../src/boot/switch";
+import { PLUGINS_FIXTURE_BROWSER_SNAPSHOT } from "../src/design-system/plugins-fixtures";
 import { type FieldHost, setHost } from "../src/host";
 import { SettingsPanel } from "../src/panels/SettingsPanel";
+import { setPluginRegistrySnapshot } from "../src/plugin-host/plugin-registry-store";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -359,6 +362,59 @@ describe("the head of Settings while VibeField quits (item 315)", () => {
       expect(container?.querySelector(".vf-settings-account-notice")).toBeNull();
     } finally {
       followQuitState({});
+      setHost({
+        logger: noopLogger,
+        getConnection: async () => ({ port: 1, token: "test" }),
+        onPrepareClose: () => () => undefined,
+        completeClose: () => undefined,
+      });
+    }
+  });
+});
+
+// BP-S6 (2026-11-27; BP-D21 A, DESIGN.md §8 "The pegboard", corrected): the Browser's settings are its plugin's own, on
+// its page in Plugins…, so Settings › General's "Browsing data" card (BP-D4) went, its clear and its honest state
+// (BP-1c) with it — even where the Browser is installed, main clears its data, and this Mac keeps sign-ins only until
+// VibeField quits.
+describe("Settings › General without the Browser's data (BP-S6)", () => {
+  it("carries no Browsing data card, no Clear browsing data and no BP-1c state", () => {
+    const clear = vi.fn(async () => ({ profiles: 1, pages: 0 }));
+    setHost({
+      logger: noopLogger,
+      getConnection: async () => ({ port: 1, token: "test" }),
+      onPrepareClose: () => () => undefined,
+      completeClose: () => undefined,
+      browserData: { clear },
+    });
+    setPluginRegistrySnapshot(PLUGINS_FIXTURE_BROWSER_SNAPSHOT);
+    try {
+      const client = new FielddClient({ url: "ws://127.0.0.1:1", token: "test" });
+      mount(
+        createElement(
+          FielddProvider,
+          { client },
+          createElement(SettingsPanel, {
+            engine: makeEngine(),
+            onClose: () => {},
+            desktopState: DesktopShellState.parse({
+              tray: {
+                availability: "available",
+                placement: "visible",
+                backgroundShellEffective: true,
+                issue: null,
+              },
+              browser: { signIns: "until-quit" },
+            }),
+          }),
+        ),
+      );
+      expect(container?.textContent).toContain("Desktop behavior");
+      expect(container?.textContent).not.toContain("Browsing data");
+      expect(container?.textContent).not.toContain("Clear browsing data");
+      expect(container?.textContent).not.toContain("can't keep sign-ins here");
+      expect(clear).not.toHaveBeenCalled();
+    } finally {
+      setPluginRegistrySnapshot({ generation: 0, plugins: [], problems: [] });
       setHost({
         logger: noopLogger,
         getConnection: async () => ({ port: 1, token: "test" }),

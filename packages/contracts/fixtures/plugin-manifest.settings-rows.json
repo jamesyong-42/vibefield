@@ -1,0 +1,75 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.pages",
+  "version": "0.1.0",
+  "title": "Pages",
+  "engines": {
+    "app": "^0.1.0",
+    "contracts": "^0.1.0"
+  },
+  "entries": {
+    "renderer": "./dist/renderer.js"
+  },
+  "activation": ["onObject:com.example.pages"],
+  "capabilities": ["surface.attach", "surface.browser"],
+  "contributes": {
+    "objects": [
+      {
+        "type": "com.example.pages",
+        "title": "Pages",
+        "schemaVersion": 1,
+        "size": { "w": 100, "h": 100 },
+        "props": {},
+        "groups": {},
+        "binding": { "kind": "pages" }
+      }
+    ],
+    "settings": {
+      "properties": {},
+      "rows": [
+        {
+          "kind": "list",
+          "id": "profiles",
+          "title": "Browser profiles",
+          "description": "Each keeps its own sign-ins and site data, on this Mac.",
+          "servedBy": { "power": "surface.browser", "source": "profiles" },
+          "itemActs": [
+            {
+              "id": "clear",
+              "act": "Clear data…",
+              "ask": {
+                "line": "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+                "confirm": "Clear data"
+              },
+              "destroys": true
+            },
+            {
+              "id": "delete",
+              "act": "Delete…",
+              "ask": {
+                "line": "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+                "confirm": "Delete"
+              },
+              "destroys": true,
+              "removes": true
+            }
+          ],
+          "add": { "act": "New browser profile…", "confirm": "Create" }
+        },
+        {
+          "kind": "act",
+          "id": "clear-all",
+          "title": "Clear all browsing data",
+          "description": "Signs every profile out of every site, open or not.",
+          "servedBy": { "power": "surface.browser", "source": "clear-all" },
+          "act": "Clear all data…",
+          "ask": {
+            "line": "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+            "confirm": "Clear all data"
+          },
+          "destroys": true
+        }
+      ]
+    }
+  }
+}

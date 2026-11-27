@@ -215,9 +215,24 @@ Declared keys only. Each property carries a title, a scope (`user` syncs,
 host validates writes against. Reading them from code requires `storage.self`,
 and the values arrive through `ctx.settings`.
 
+`rows` adds rows that keep no value, drawn on the plugin's page after its
+values: a `list` the plugin keeps, each item taking the `itemActs` its server
+says, with an `add` that asks for a new item's name; and an `act` that asks
+first. An act's `ask` is its line and its confirm word, `destroys` puts the
+confirm in the danger ink, and its word ends with `…`. Each row names what
+serves it in `servedBy`: `{ service }`, a method its own services declare, sent
+a `SettingsRowRequest`; or `{ power, source }`, the host, for a capability the
+manifest asks for. Nothing in them is stored, and no code reads them.
+
+Row kinds:
+
+- `list` — `id`, `title`, `description`, `servedBy`, `itemActs`, `add`
+- `act` — `id`, `title`, `description`, `servedBy`, `act`, `ask`, `destroys`
+
 | field | type | required | rules |
 | --- | --- | --- | --- |
 | `properties` | object mapping name → { title: string, description?: string, scope: `user` \| `device` \| `secret`, schema: object } | yes | — |
+| `rows` | one of `list`, `act`[] | no | each item: discriminated by `kind`; at most 8 item(s) |
 
 ```json
 {

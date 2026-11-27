@@ -178,7 +178,63 @@
         },
         "type": "vibefield.browser-pane"
       }
-    ]
+    ],
+    "settings": {
+      "properties": {},
+      "rows": [
+        {
+          "add": {
+            "act": "New browser profile…",
+            "confirm": "Create"
+          },
+          "description": "Each keeps its own sign-ins and site data, on this Mac.",
+          "id": "profiles",
+          "itemActs": [
+            {
+              "act": "Clear data…",
+              "ask": {
+                "confirm": "Clear data",
+                "line": "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload."
+              },
+              "destroys": true,
+              "id": "clear"
+            },
+            {
+              "act": "Delete…",
+              "ask": {
+                "confirm": "Delete",
+                "line": "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile."
+              },
+              "destroys": true,
+              "id": "delete",
+              "removes": true
+            }
+          ],
+          "kind": "list",
+          "servedBy": {
+            "power": "surface.browser",
+            "source": "profiles"
+          },
+          "title": "Browser profiles"
+        },
+        {
+          "act": "Clear all data…",
+          "ask": {
+            "confirm": "Clear all data",
+            "line": "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload."
+          },
+          "description": "Signs every profile out of every site, open or not.",
+          "destroys": true,
+          "id": "clear-all",
+          "kind": "act",
+          "servedBy": {
+            "power": "surface.browser",
+            "source": "clear-all"
+          },
+          "title": "Clear all browsing data"
+        }
+      ]
+    }
   },
   "description": "Live web pages on your desk: browse them, sign in, and choose the device they're shown at. No account needed.",
   "engines": {

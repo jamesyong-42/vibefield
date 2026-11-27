@@ -299,7 +299,9 @@ export type RendererReplaceResult = z.infer<typeof RendererReplaceResult>;
  * storage, the HTTP and auth caches — and any other persistent profile this shell opened, then reloaded the open pages
  * on them, so none keeps a session it no longer has. Counts only: no path, no site, no size crosses. The request
  * carried nothing; since BP-S1b (2026-11-27) it may name one profile or all (`BrowserDataClearRequest`), and nothing
- * still means all. */
+ * still means all.
+ * Corrected 2026-11-27 (BP-S6; BP-D21 A): Settings › General's card went; the Browser's rows on its page in Plugins…
+ * ask it now (Clear data… for one profile, Clear all data… for all). */
 export const BrowserDataClearResult = z
   .object({
     profiles: z.number().int().min(0).max(64),
@@ -683,7 +685,8 @@ export const DesktopShellState = z
      * absent where no updater runs (a development or unpackaged build) */
     update: UpdateView.optional(),
     /** BP-1c — the desk browser, as Settings › General's Browsing data card says it (`DesktopBrowserSignIns`); absent
-     * from a shell older than BP-1c, where the card says nothing of it. Never a path: the log names the folders. */
+     * from a shell older than BP-1c, where the card says nothing of it. Never a path: the log names the folders.
+     * Corrected 2026-11-27 (BP-S6; BP-D21 A): the card went, and the Browser's page in Plugins… says it, over its rows. */
     browser: z.object({ signIns: DesktopBrowserSignIns }).passthrough().optional(),
     /** Item 212 (RV #29) — the field service for the attached pair (`FielddLinkUnavailable`), said on the window's
      * status line: null while it is up or coming up; absent from a shell older than item 212, which the window reads

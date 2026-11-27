@@ -550,6 +550,7 @@ async function main(
   // (live-surfaces/browser-profiles-placement.ts). Checked ONCE, at start, on the attached user's profiles root: every
   // user's root is a sibling under the same data root, so the answer holds for a switch too. Said in the log here, and
   // as the desktop's capability truth (`DesktopShellState.browser`, below) for Settings' Browsing data card.
+  // Corrected 2026-11-27 (BP-S6): the card went; the Browser's page in Plugins… says it, over its rows.
   const browserProfiles = browserProfilesPlacement(
     join(root, ...LAYOUT.BROWSER_PROFILES_DIR),
     app.getPath("userData"),

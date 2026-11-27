@@ -500,6 +500,7 @@ export function ChromeLayer({
         openOn={pluginsOpenOn}
         openCategory={pluginsCategory}
         onMac={getHost().platform === "darwin"}
+        browserSignIns={desktopState?.browser?.signIns}
       />
 
       {/* THE HAND (track HN; DESIGN.md §8 "The hand", §10): every copy is a

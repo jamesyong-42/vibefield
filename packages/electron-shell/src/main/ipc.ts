@@ -324,7 +324,9 @@ export function registerSimulatorSetup(
  * only. Same registered-sender gate as every door here: a window this shell did not make clears nobody's sessions.
  * BP-S3 (2026-11-27): the request names one profile or all (`BrowserDataClearRequest`, parsed before anything is
  * cleared); a request with nothing is all, as an older page asks, so its Clear is unchanged. The answer is the counts or
- * a refusal by name (`BrowserDataClearAnswer`). */
+ * a refusal by name (`BrowserDataClearAnswer`).
+ * Corrected 2026-11-27 (BP-S6): the card went; the Browser's rows on its page in Plugins… ask it now, by the profiles'
+ * door (`browserProfiles.clear`, this channel). */
 export function registerBrowserDataClear(
   registry: WindowRegistry,
   clear: (request: BrowserDataClearRequest) => Promise<BrowserDataClearAnswer>,

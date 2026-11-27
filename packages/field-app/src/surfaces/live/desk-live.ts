@@ -643,7 +643,7 @@ const poolKey = (key: string): string => `${POOL_PREFIX}${key}`;
 /** THE DESK'S BROWSER PROFILE (PT-4 ruling 3): every desk page's — one persistent session, as the tabs of one browser share
  * theirs. Main keeps it under the user's data by an opaque name (`LAYOUT.BROWSER_PROFILES_DIR`), apart from the shell's.
  * Declared once, in contracts (`BROWSER_DESK_PROFILE_REF`): main names the profile Settings' Clear browsing data clears by
- * it (BP-D4). */
+ * it (BP-D4). Corrected 2026-11-27 (BP-S6): the Browser's page in Plugins… clears it now, as Default. */
 export const DESK_PROFILE = BROWSER_DESK_PROFILE_REF;
 
 /**

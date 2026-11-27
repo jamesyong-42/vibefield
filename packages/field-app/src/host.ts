@@ -106,7 +106,9 @@ export interface FieldUpdatesHost {
 
 /** BP-D4 (thinking-browser-profile.md §3·3) — Settings › General's "Clear browsing data": main clears this shell's browser
  * profiles (the desk's — every desk page's sites) and reloads their open pages; counts only come back. Absent in browser
- * harnesses, where main owns no profile. */
+ * harnesses, where main owns no profile.
+ * Corrected 2026-11-27 (BP-S6): the card went, and nothing in this package asks this door now: the Browser's rows clear
+ * through `FieldBrowserProfilesHost.clear`. Main keeps it for a page that still asks it. */
 export interface FieldBrowserDataHost {
   clear(): Promise<BrowserDataClearResult>;
 }

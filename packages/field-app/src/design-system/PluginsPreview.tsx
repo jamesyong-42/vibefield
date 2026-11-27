@@ -1,13 +1,17 @@
 import { type ReactElement, useCallback, useState } from "react";
 import type { FrameSurface } from "../frame/frame-surface";
 import { Plugins } from "../frame/plugins/Plugins";
+import { hostRows } from "../frame/plugins/plugins-host-rows";
 import { type PluginsTab, runtimeFailures } from "../frame/plugins/plugins-model";
+import type { HostRows } from "../frame/plugins/plugins-rows";
 import {
+  browserProfilesFixtureHost,
   CATALOG_FIXTURES,
   CATALOG_LISTED,
   CATALOG_SHELF,
   CATALOG_UPDATES,
   communityFixtureDoor,
+  PLUGINS_FIXTURE_BROWSER_SNAPSHOT,
   PLUGINS_FIXTURE_HELD_SNAPSHOT,
   PLUGINS_FIXTURE_LISTED_SNAPSHOT,
   PLUGINS_FIXTURE_NOT_WORKING_SNAPSHOT,
@@ -67,6 +71,12 @@ import {
 // line that they reach your other desktops; "community-held-page" is the one
 // installed page that reads only. N18 (2026-11-17): Try again
 // follows the switch, so the Sideloaded Key-value store's row offers it too.
+// BP-S6 (2026-11-27): the Browser's page, its settings rows drawn through the
+// shipping `hostRows` over a fixture main (`browserProfilesFixtureHost`, this
+// Mac's Default, Work and Personal) in place of the window's host: its profiles
+// with their badges and acts, New browser profile… and Clear all browsing data;
+// and the same page with BP-1c's honest state over its rows. A press on a plate's
+// act is answered by the fixture main, which moves nothing past the plate.
 
 export type PluginsPlateState =
   | "no-registry"
@@ -104,7 +114,10 @@ export type PluginsPlateState =
   | "shelf-card"
   | "shelf-installing"
   | "shelf-failed"
-  | "update-card";
+  | "update-card"
+  // BP-S6: the Browser's page, its settings rows over a fixture main, and with BP-1c's honest state over them
+  | "browser"
+  | "browser-until-quit";
 
 const PLATE_READS: Readonly<Record<PluginsPlateState, PluginsFixtureRead>> = {
   "no-registry": {
@@ -157,6 +170,11 @@ const PLATE_READS: Readonly<Record<PluginsPlateState, PluginsFixtureRead>> = {
   "shelf-installing": { catalog: CATALOG_SHELF, refresh: CATALOG_SHELF },
   "shelf-failed": { catalog: CATALOG_SHELF, refresh: CATALOG_SHELF },
   "update-card": { catalog: CATALOG_UPDATES, refresh: CATALOG_UPDATES },
+  browser: { catalog: CATALOG_FIXTURES.unconfigured, refresh: CATALOG_FIXTURES.unconfigured },
+  "browser-until-quit": {
+    catalog: CATALOG_FIXTURES.unconfigured,
+    refresh: CATALOG_FIXTURES.unconfigured,
+  },
 };
 
 /** MK-UC's UC-C: the plates that stand on Updates' rows, and the row whose Update a plate presses as it opens. */
@@ -193,6 +211,8 @@ const PLATE_PAGES: Readonly<Partial<Record<PluginsPlateState, string>>> = {
   "shelf-card": "vibefield.desk-things",
   "shelf-installing": "vibefield.desk-things",
   "shelf-failed": "vibefield.desk-things",
+  browser: "vibefield.browser-pane",
+  "browser-until-quit": "vibefield.browser-pane",
 };
 
 /** MK-5b: the plugins whose runtime the not-working plate's fieldd says failed, read as the frame reads them. */
@@ -208,7 +228,19 @@ function plateSnapshot(state: PluginsPlateState) {
   if (state.startsWith("community-held")) return PLUGINS_FIXTURE_HELD_SNAPSHOT;
   if (state.startsWith("switches")) return PLUGINS_FIXTURE_SWITCHES_SNAPSHOT;
   if (state.startsWith("settings")) return PLUGINS_FIXTURE_SETTINGS_SNAPSHOT;
+  if (state.startsWith("browser")) return PLUGINS_FIXTURE_BROWSER_SNAPSHOT;
   return PLUGINS_FIXTURE_SNAPSHOT;
+}
+
+/** BP-S6: the host's rows a plate's page draws through: the shipping `hostRows` over a fixture main (this Mac's
+ * Default, Work and Personal), for the Browser's plates; with BP-1c's word that its browser keeps sign-ins only
+ * until VibeField quits for the second. */
+function plateHostRows(state: PluginsPlateState): HostRows | undefined {
+  if (!state.startsWith("browser")) return undefined;
+  return hostRows(
+    { browserProfiles: browserProfilesFixtureHost() },
+    state === "browser-until-quit" ? "until-quit" : "kept",
+  );
 }
 
 function plateTab(state: PluginsPlateState): PluginsTab {
@@ -240,6 +272,7 @@ export function PluginsPlate({ state }: { state: PluginsPlateState }): ReactElem
   const [communityDoor] = useState(() =>
     communityPlate(state) ? communityFixtureDoor() : undefined,
   );
+  const [rows] = useState(() => plateHostRows(state));
   const tab = plateTab(state);
   return (
     <div ref={setPlate} className="vf-ds-history-plate" data-state={`plugins-${state}`}>
@@ -262,6 +295,7 @@ export function PluginsPlate({ state }: { state: PluginsPlateState }): ReactElem
         initialInstall={state in PLATE_INSTALLS}
         initialConfirm={state === "shelf-installing"}
         initialUpdate={PLATE_UPDATES[state] ?? null}
+        hostRows={rows}
         onMac
         now={now}
       />

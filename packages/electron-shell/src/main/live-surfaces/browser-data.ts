@@ -6,7 +6,8 @@ import {
 } from "@vibefield/contracts";
 import { browserSurfaceProfileName } from "./browser-security";
 
-// BP-D4 (thinking-browser-profile.md §3·3, 2026-10-26) — Settings › General's "Clear browsing data", as main does it. The
+// BP-D4 (thinking-browser-profile.md §3·3, 2026-10-26; since BP-S6, 2026-11-27, the Browser's rows on its page in
+// Plugins…, the card in Settings › General gone) — Settings › General's "Clear browsing data", as main does it. The
 // profiles cleared are THIS shell's own: each KNOWN profile's (BP-D10, 2026-11-25: the person's browser profiles by their
 // ids, each named the way this shell names it, packaged or not, BP-D6) and any other persistent profile a page of this
 // shell opened. Only an id of the one shape (isBrowserProfileRef) is digested, so a malformed one never reaches the file

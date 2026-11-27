@@ -3255,7 +3255,8 @@ export const IPC_CHANNELS = {
    * policy refuses outside dev. The answer races the reload, as the users doors' do. */
   rendererReplace: "vibefield:shell:renderer-replace",
   /** renderer → main invoke: {} → BrowserDataClearResult — Settings › General's
-   * "Clear browsing data" (BP-D4, thinking-browser-profile.md §3·3): main clears
+   * "Clear browsing data" (BP-D4, thinking-browser-profile.md §3·3; since BP-S6,
+   * 2026-11-27, the Browser's rows on its page in Plugins…): main clears
    * the desk's browser profile and reloads the open pages on it. No path, no
    * site, no size crosses; a registered window alone may ask.
    * BP-S1b (2026-11-27): the request may be a BrowserDataClearRequest — one

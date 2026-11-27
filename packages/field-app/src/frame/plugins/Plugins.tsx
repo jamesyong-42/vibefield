@@ -1,4 +1,5 @@
 import {
+  type DesktopBrowserSignIns,
   type FrameView,
   type PluginRecord,
   type PluginRegistrySnapshot,
@@ -18,6 +19,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { showOnBoard, useBoardNames } from "../../field/desk/pegboard/board-door";
+import { peekHost } from "../../host";
 import { usePluginRegistrySnapshot } from "../../plugin-host/plugin-registry-store";
 import { useUnstartedPlugins } from "../../plugin-host/unstarted-plugins";
 import { useGodviewFindDoor } from "../find-door";
@@ -41,6 +43,7 @@ import {
   takePluginUpdates,
   usePluginUpdates,
 } from "./plugins-count";
+import { hostRows as hostRowsOver } from "./plugins-host-rows";
 import {
   type InstallFlow,
   type InstallRefusal,
@@ -70,6 +73,7 @@ import {
 } from "./plugins-model";
 import { type PluginsPort, pluginsPortOver } from "./plugins-port";
 import { type RemoveAsk, removable, removeQuestion } from "./plugins-remove";
+import { type HostRows, NO_HOST_ROWS, rowDoors } from "./plugins-rows";
 import {
   discoverShelf,
   isShelfKey,
@@ -219,6 +223,11 @@ import { RemoveView } from "./RemoveQuestion";
 // Sideloaded one read only no more. fieldd decides the stop (O3-C), so the
 // window reads no source to decide them. Settings → Plugins sends none of
 // these requests now: this popup is their one place.
+// BP-S6 (2026-11-27; §8 "Two more kinds of row", BP-D21 A): a page's settings
+// also draw the rows that keep no value, each through its door, resolved by its
+// server alone (`rowDoors`): a plugin's own method over the port, or the host's
+// (`hostRows`, which the frame hands over this window's host and a plate over a
+// fixture main). Nothing here asks which plugin a page draws.
 
 function boxOf(container: HTMLElement | null | undefined): { width: number; height: number } {
   if (container !== null && container !== undefined) {
@@ -281,6 +290,9 @@ export interface PluginsProps {
   /** MK-UC's UC-C: a plugin whose row's Update each opening presses once Updates' rows are read, so a plate shows
    * the download or the update card (a plate's; the product passes none). */
   initialUpdate?: string | null;
+  /** BP-S6: what the host serves a settings row, by the power a plugin holds (`FramePlugins`' over this window's
+   * host; a plate's over a fixture main); none: the host serves no row. */
+  hostRows?: HostRows | undefined;
   now?: () => number;
 }
 
@@ -320,9 +332,12 @@ export function Plugins({
   initialConfirm = false,
   resume = null,
   initialUpdate = null,
+  hostRows,
   now = Date.now,
 }: PluginsProps): ReactElement | null {
   const open = surface === "plugins";
+  // BP-S6: a settings row's door, by its server alone: the plugin's own method over the port, or the host's
+  const doors = useMemo(() => rowDoors(port, hostRows ?? NO_HOST_ROWS), [port, hostRows]);
   const [tab, setTab] = useState<PluginsTab>(initialTab);
   const [query, setQuery] = useState("");
   // item 433: the category Discover's shelf was asked to show, `""` All; it shows All while Discover
@@ -1454,6 +1469,7 @@ export function Plugins({
             settings={shown.settings}
             port={port}
             away={away}
+            doors={doors}
           />
         ) : null
       }
@@ -1600,7 +1616,11 @@ function RuntimeRead({ onRead }: { onRead: (failed: ReadonlySet<string>) => void
  * whose runtime fieldd says failed (`RuntimeRead`). Item 433: Discover opens on
  * the category its door asked for (`openCategory`: the pegboard's More in
  * Plugins… hands the board's; `""` All from every other door), never on a
- * note's opening. */
+ * note's opening. BP-S6: and what the host serves a plugin's settings rows, by
+ * the power it holds — over this window's host doors (`peekHost()`, main's
+ * browser profiles), with this desktop's word on its browser's sign-ins
+ * (`browserSignIns`, ChromeLayer's read of the desktop's state, BP-1c), as it
+ * feeds Discover's tile its doors. */
 export function FramePlugins({
   view,
   surface,
@@ -1608,6 +1628,7 @@ export function FramePlugins({
   openOn = "discover",
   openCategory = "",
   onMac = false,
+  browserSignIns,
 }: {
   view: FrameView;
   surface: FrameSurface | null;
@@ -1615,9 +1636,13 @@ export function FramePlugins({
   openOn?: PluginsTab;
   openCategory?: string;
   onMac?: boolean;
+  /** BP-1c: whether this desktop's browser keeps sign-ins across a restart, as main found it; absent: it said nothing */
+  browserSignIns?: DesktopBrowserSignIns | undefined;
 }): ReactElement | null {
   const fieldd = useFielddClient();
   const port = useMemo(() => pluginsPortOver(fieldd), [fieldd]);
+  // a page with no host wired (a component's own test) serves no host row
+  const hostRows = useMemo(() => hostRowsOver(peekHost() ?? {}, browserSignIns), [browserSignIns]);
   const snapshot = usePluginRegistrySnapshot();
   const unstarted = useUnstartedPlugins();
   const godview = useGodviewFindDoor();
@@ -1677,6 +1702,7 @@ export function FramePlugins({
         community={community}
         onCommunity={onCommunity}
         statement={statement}
+        hostRows={hostRows}
       />
     </>
   );

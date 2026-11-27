@@ -4,6 +4,7 @@ import {
   PluginsCatalog,
   PluginsInstallPrepareResult,
   SettingsGetResult,
+  SettingsRowRequest,
 } from "@vibefield/contracts";
 
 // THE PLUGINS POPUP'S PORT (MK-4a; DESIGN.md §8 "Plugins — the frame's second
@@ -40,7 +41,11 @@ import {
 // download (`plugins.install.prepare` with `update: true`, MK-UC's door, pinned
 // to the version Updates' row showed): fieldd answers the downloaded row and,
 // for an update, what it can do that the version you have can't. Its card's
-// Update and Cancel are the install card's `commit` and `discard`.
+// Update and Cancel are the install card's `commit` and `discard`. BP-S6
+// (2026-11-27; §8 "Two more kinds of row") adds a settings row served by the
+// plugin's own service: the request the page sends its method
+// (`SettingsRowRequest`), through fieldd's door for a plugin's methods, which
+// this window's principal may call; the row's door parses what it answers.
 
 export interface PluginsPort {
   /** The list fieldd holds, its state and its time. */
@@ -74,6 +79,10 @@ export interface PluginsPort {
   /** MK-4f: remove a plugin from every desktop (`plugins.uninstall`), its settings and data deleted on this one
    * alone when `removeData`: settles when fieldd has answered. */
   uninstall(id: string, removeData: boolean): Promise<void>;
+  /** BP-S6: send a settings row's request to the plugin method that serves it (`x.<pluginId>.<name>`); its answer as
+   * fieldd gave it, for the row's door to parse. A port without it reaches no plugin's method, so such a row is not
+   * drawn. */
+  serve?(method: string, request: SettingsRowRequest): Promise<unknown>;
 }
 
 /** What the port asks of a fieldd client: one request door. */
@@ -130,6 +139,9 @@ export function pluginsPortOver(client: PluginsDoorClient): PluginsPort {
     },
     async uninstall(id, removeData) {
       await client.request("plugins.uninstall", { id, removeData });
+    },
+    serve(method, request) {
+      return client.request(method, SettingsRowRequest.parse(request));
     },
   };
 }

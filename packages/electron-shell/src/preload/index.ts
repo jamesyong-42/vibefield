@@ -509,7 +509,9 @@ contextBridge.exposeInMainWorld("vibefield", {
   /** BP-D4 — Settings' Clear browsing data: main clears this shell's browser profiles and reloads their open pages; the
    * answer is counts only (no path, no site, no size), parsed here before it crosses.
    * BP-S3 (2026-11-27): it still asks with nothing (all) and answers counts; main's refusal by name (the list can't be
-   * read) rejects in words. */
+   * read) rejects in words.
+   * Corrected 2026-11-27 (BP-S6): Settings' card went, and the window's Browser rows ask `browserProfiles.clear`; this
+   * door stays for a page that still asks it. */
   browserData: {
     clear: async (): Promise<BrowserDataClearResult> => {
       const answer = BrowserDataClearAnswerSchema.parse(

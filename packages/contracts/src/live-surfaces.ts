@@ -207,7 +207,9 @@ export type LiveSurfaceBrowserEmulationV1 = z.infer<typeof LiveSurfaceBrowserEmu
  * profile Settings' "Clear browsing data" clears by it (thinking-browser-profile.md BP-D4, 2026-10-26).
  * Errata (BP-D10, 2026-11-25): a person has SEVERAL browser profiles now; this is the default one among them, its id
  * for good. Desk pages mint it until the pane names a profile of its own, and Clear clears it as one of the known ids
- * (BrowserProfileRef below), no longer as the only profile it names. */
+ * (BrowserProfileRef below), no longer as the only profile it names.
+ * Corrected 2026-11-27 (BP-S6): Settings' Clear browsing data went; the Browser's page in Plugins… lists it as Default,
+ * and its Clear data… clears it. */
 export const BROWSER_DESK_PROFILE_REF = "desk";
 
 /** BP-D10 (2026-11-25) — A PERSON'S BROWSER PROFILE, BY ITS ID: several named profiles, each with its own sign-ins (the

@@ -775,6 +775,216 @@
   margin-top: 6px;
 }
 
+/* ── BP-S6 (2026-11-27; §8 "Two more kinds of row", "The Browser's rows",
+   ‹draft› where the page drew nothing): a LIST the plugin keeps — its title and
+   line as any row's, then its items in a list ringed in the strong hairline,
+   corners 14, each item a row at least 48 tall with its badge or its name, one
+   line under it at 12/400 in tertiary ink, and its acts at its end in the page's
+   quiet button, one that takes its item off the list in the danger ink; an
+   item's ask, its name and lights, and what an act came to stand under it; the
+   list's own act under the list in the same button. An ACT keeps the setting's
+   row, its act at the row's end on the ready fill (`.vf-plugins-act`). A host's
+   honest state stands over the rows. ── */
+.vf-plugins-setting[data-kind="list"] {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-plugins-entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--vf-hairline-strong);
+  border-radius: 14px;
+  list-style: none;
+}
+
+.vf-plugins-entry {
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 8px 12px;
+}
+
+.vf-plugins-entry + .vf-plugins-entry {
+  border-top: 1px solid var(--vf-hairline);
+}
+
+/* 32 inside the item's 8 above and below: the row is at least 48 tall */
+.vf-plugins-entry-row {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 12px;
+}
+
+.vf-plugins-entry-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  justify-items: start;
+}
+
+.vf-plugins-entry-name {
+  color: var(--vf-text-primary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.vf-plugins-entry-acts {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.vf-plugins-card-cancel[data-tone="danger"]:not(:disabled) {
+  color: var(--vf-ink-danger);
+}
+
+.vf-plugins-list-foot {
+  display: flex;
+}
+
+/* an item's name and lights, and a list's new item: the name's label at
+   11/500 in secondary ink over its field, the lights after it, the act at the
+   end */
+.vf-plugins-entry-edit {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.vf-plugins-entry-field {
+  display: grid;
+  gap: 4px;
+}
+
+.vf-plugins-entry-field-label {
+  color: var(--vf-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.vf-plugins-entry-field > input {
+  width: 240px;
+}
+
+/* the badge in the chrome (§8 "A pane's browser profile"): 20 tall and fully
+   round, padded 0 8 0 7, the display's black, its name at 11/600 in the
+   near-white with a soft glow, its light a 6 dot with its own glow 5 before the
+   name, ringed inside in white at 10% and outside in black at 20%. Unlit (a
+   profile with no light, Default's): ringed in the strong hairline, its words
+   in tertiary ink, no light. */
+.vf-plugins-badge {
+  display: inline-flex;
+  height: 20px;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 0 7px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--vf-profile-badge);
+  box-shadow:
+    inset 0 0 0 1px var(--vf-profile-badge-ring-in),
+    0 0 0 1px var(--vf-profile-badge-ring-out);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.vf-plugins-badge[data-lit="false"] {
+  padding: 0 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--vf-hairline-strong);
+}
+
+button.vf-plugins-badge {
+  cursor: pointer;
+}
+
+button.vf-plugins-badge:disabled {
+  cursor: default;
+}
+
+button.vf-plugins-badge:focus-visible,
+.vf-plugins-light:focus-visible {
+  outline: 2px solid var(--vf-select);
+  outline-offset: 2px;
+}
+
+.vf-plugins-badge-name {
+  overflow: hidden;
+  color: var(--vf-profile-badge-name);
+  text-overflow: ellipsis;
+  text-shadow: 0 0 4px color-mix(in srgb, var(--vf-profile-badge-name) 45%, transparent);
+  white-space: nowrap;
+}
+
+.vf-plugins-badge[data-lit="false"] .vf-plugins-badge-name {
+  color: var(--vf-text-tertiary);
+  text-shadow: none;
+}
+
+.vf-plugins-badge-light {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--vf-plugins-light);
+  box-shadow: 0 0 4px var(--vf-plugins-light);
+}
+
+/* a light's own value, §2.11's token by its id */
+.vf-plugins-badge-light[data-light="violet"],
+.vf-plugins-light[data-light="violet"] {
+  --vf-plugins-light: var(--vf-profile-violet);
+}
+
+.vf-plugins-badge-light[data-light="aqua"],
+.vf-plugins-light[data-light="aqua"] {
+  --vf-plugins-light: var(--vf-profile-aqua);
+}
+
+.vf-plugins-badge-light[data-light="rose"],
+.vf-plugins-light[data-light="rose"] {
+  --vf-plugins-light: var(--vf-profile-rose);
+}
+
+.vf-plugins-badge-light[data-light="lime"],
+.vf-plugins-light[data-light="lime"] {
+  --vf-plugins-light: var(--vf-profile-lime);
+}
+
+/* an item's lights: each a 12 dot (a swatch's, §8 "The bar grown") on the
+   display's black, the current one ringed */
+.vf-plugins-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vf-plugins-light {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--vf-plugins-light) 0 6px, var(--vf-profile-badge) 6.5px);
+  cursor: pointer;
+}
+
+.vf-plugins-light[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--vf-text-primary);
+}
+
+.vf-plugins-light:disabled {
+  cursor: default;
+}
+
 @container (max-width: 719px) {
   .vf-plugins-page-columns {
     grid-template-columns: minmax(0, 1fr);
