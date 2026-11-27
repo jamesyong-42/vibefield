@@ -24,13 +24,7 @@ import { ChatComposer, type ComposerPort } from "./ChatComposer";
 import { ChatEmptyView } from "./ChatEmptyView";
 import { type ChatAct, ChatPanelView, shownOf } from "./ChatPanelView";
 import type { DraftMessage, DraftPart, SendCarried } from "./composer-draft";
-import {
-  CREW_WORDS,
-  type CrewActRefusal,
-  type CrewCard,
-  crewCardsOf,
-  crewsOfFlow,
-} from "./crew-card";
+import { CREW_WORDS, type CrewActRefusal, type CrewCard, crewCardsOf } from "./crew-card";
 import { CREWS_READING, type CrewsDoor, type CrewsReading, useSparkCrews } from "./crews-port";
 import { NO_PAUSE, type PauseAct, pauseTurn, type SparkPauser, turnOf } from "./head-act";
 import { useNeedsCard } from "./needs-card-stand";
@@ -64,8 +58,10 @@ import {
   whenSparkEntry,
 } from "./sparks-feed";
 import { startersOf } from "./starters";
-import { ThreadFlowView } from "./ThreadFlowView";
+import { ThreadConversationMount } from "./thread-chunk";
+import { sparkWorking, threadFactsOf } from "./thread-facts";
 import { footItemsOf, type Starter, sparkIsNew } from "./thread-items";
+import { type ThreadPortsLike, windowThreadPorts } from "./thread-ports";
 import {
   handToSpark,
   sayRequestId,
@@ -73,7 +69,9 @@ import {
   sendToThread,
   type ThreadSendOutcome,
 } from "./thread-send";
-import { saidRequestsOf, transcriptItemsOf } from "./transcript-items";
+import { threadSpineOf } from "./thread-spine";
+import { FLOW_WORDS } from "./thread-words";
+import { saidRequestsOf } from "./transcript-items";
 import {
   READING,
   type TranscriptDoor,
@@ -110,6 +108,11 @@ const HAND_RUN_WAIT_MS = 5_000;
 // Send sends, as soon as its row is read.
 // Since SP-1e4 (2026-11-19) it runs a crew card's Stop all and Pause all through the feed (`terminal.terminate`,
 // `agent.pause`), with the Stop all presses it holds and a press's refusal handed to the card (`crewCardsOf`).
+// *Amended 2026-11-27 (HR-V5; DESIGN.md §8 "The spark's transcript", reversed 2026-11-26):* the shown spark's
+// conversation is read from History's service by the shared view (`ThreadConversationMount`, the thread's chunk) over
+// the chain the record's spine names (`threadSpineOf`), with VibeField's own facts in its places (`threadFactsOf`); the
+// record is read for those facts and the spine alone. It drew the conversation from the record (`ThreadFlowView` over
+// `transcriptItemsOf`).
 // *Amended 2026-11-05 (TH-1, the pane leaves Chat):* it mounted the shown spark's own pane while it was awake
 // (`SparkPane`), stood the hello over it while the thread was quiet (`threadItemsOf`), and kept which threads' hello
 // had left. They are in git.
@@ -125,6 +128,7 @@ export function ChatView({
   onSurfaceChange,
   port,
   transcripts,
+  thread,
   crews,
   runs,
   agents,
@@ -142,6 +146,8 @@ export function ChatView({
   port: ComposerPort;
   /** the window's door to its sparks' transcripts (`transcriptDoorOver`): fieldd's ticket, the worker's socket */
   transcripts: TranscriptDoor;
+  /** HR-V5 — the thread's own ports to History's service (`thread-ports.ts`); absent, the window's over `runs` */
+  thread?: ThreadPortsLike | undefined;
   /** SP-1e2 — the window's door to the shown spark's crews (`crewsDoorOver`); absent: no crew card is drawn */
   crews?: CrewsDoor | undefined;
   /** item 187 — the window's door to fieldd's runs (`agent.list`, whole for this desktop's windows): where a run's
@@ -434,9 +440,12 @@ export function ChatView({
     [runs],
   );
 
-  // TH-1 — the shown spark's conversation: its transcript, read through the window's own ticket while Chat is the
-  // view (the latest conversation, or every one once "Earlier conversations" is pressed, for the window's life), with
-  // this window's sends the record does not show yet; a send the record shows is the record's, and its bubble is let go
+  // TH-1 — the shown spark's record, read through the window's own ticket while Chat is the view (the latest
+  // conversation, or every one once "Earlier conversations" is pressed, for the window's life), with this window's
+  // sends the record does not show yet; a send the record shows is the record's, and its bubble is let go.
+  // HR-V5 (2026-11-27; DESIGN.md §8 "The spark's transcript", reversed 2026-11-26) — the record is VibeField's own
+  // facts and the thread's spine; the conversation itself is read from History's service by the shared view, over the
+  // chain the spine names, through the thread's own ports (`ThreadConversationMount`, the thread's chunk).
   const [whole, setWhole] = useState<ReadonlySet<SparkId>>(() => new Set());
   const record = useSparkTranscript(
     onScreen,
@@ -457,17 +466,15 @@ export function ChatView({
     const said = saidRequestsOf(record);
     if (said.size > 0) letGoPendingSays(onScreen, said);
   }, [onScreen, record]);
-  const threadFlow =
-    shown === undefined
-      ? undefined
-      : transcriptItemsOf({
-          entry: shown,
-          reading: drawn,
-          pending,
-          earlier: drawn.state === "ready" && drawn.whole,
-          now,
-          starters: starters.starters,
-        });
+  const live = shown?.run?.alive === true ? shown.run.runtimeRunId : null;
+  const wholeShown = shownId !== undefined && whole.has(shownId);
+  const spine = useMemo(() => threadSpineOf(drawn, wholeShown, live), [drawn, wholeShown, live]);
+  const facts = useMemo(
+    () =>
+      shown === undefined ? [] : threadFactsOf({ entry: shown, reading: drawn, spine, pending }),
+    [shown, drawn, spine, pending],
+  );
+  const ports = useMemo(() => thread ?? windowThreadPorts(runs), [thread, runs]);
 
   // SP-1e2 — each crew's card under its act line (DESIGN.md §8 "Chat's crew card"): the shown spark's crews, read on
   // their own door while Chat is the view (in another view the thread keeps the cards it last drew, as it keeps its
@@ -489,8 +496,8 @@ export function ChatView({
     for (const row of rows)
       if (row.origin?.crew !== undefined) seenRuns.current.add(row.runtimeRunId);
   const crewIds = useMemo(
-    () => (threadFlow === undefined ? [] : crewsOfFlow(threadFlow)),
-    [threadFlow],
+    () => facts.flatMap((fact) => (fact.kind === "act" && fact.crew !== null ? [fact.crew] : [])),
+    [facts],
   );
 
   // SP-1e4 — a crew card's Stop all and Pause all (DESIGN.md §8 "Chat's crew card", "The crew's acts"). Each sends
@@ -594,19 +601,44 @@ export function ChatView({
   );
   const openGodview = useCallback(() => void requestView("godview"), []);
 
+  const faceSeed = shown?.spark.face.seed;
+  const faceStatus = shown?.status;
+  const shownFace = useMemo(
+    () =>
+      faceSeed === undefined || faceStatus === undefined
+        ? null
+        : { seed: faceSeed, status: faceStatus },
+    [faceSeed, faceStatus],
+  );
   const flow =
-    shown === undefined || threadFlow === undefined ? undefined : (
-      <ThreadFlowView
+    shown === undefined || shownFace === null ? undefined : drawn.state !== "ready" ? (
+      // the record is first read, or can't be: said centred in the flow, as Chat's other honest lines are
+      <div className="vf-chat-flow" data-flow-state={drawn.state}>
+        <p className="vf-chat-flow-words" role="status">
+          {drawn.state === "reading"
+            ? FLOW_WORDS.reading(shown.spark.name)
+            : FLOW_WORDS.unreadable(shown.spark.name, drawn.reason)}
+        </p>
+      </div>
+    ) : (
+      <ThreadConversationMount
         key={shown.spark.id}
-        flow={threadFlow}
-        name={shown.spark.name}
-        face={{ seed: shown.spark.face.seed, status: shown.status }}
+        sessionPort={ports.sessionPort}
+        assets={ports.assets}
+        entry={shown}
+        reading={drawn}
+        spine={spine}
+        facts={facts}
+        now={now}
+        face={shownFace}
+        starters={starters.starters}
+        startersHeld={starters.state === "reading"}
+        sending={heldThreads.has(shown.spark.id)}
         {...(open === null || sayer === null
           ? {}
           : { onStarter: (words: string) => void start(shown, open, sayer, words) })}
-        sending={heldThreads.has(shown.spark.id)}
-        startersHeld={starters.state === "reading"}
         onEarlier={() => setWhole((asked) => new Set(asked).add(shown.spark.id))}
+        working={sparkWorking(shown)}
         crews={cards}
         onCrewRow={(runtimeRunId) => void revealMember(runtimeRunId)}
         onOpenGodview={openGodview}

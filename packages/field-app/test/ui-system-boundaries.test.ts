@@ -268,6 +268,7 @@ describe("UI system ownership boundaries", () => {
     expect(thread).toContain('from "@vibefield/rosetta-room/conversation";');
     expect(thread).toContain('import "@vibefield/rosetta-room/styles/conversation.css";');
     expect(source("chat/thread-chunk.tsx")).toContain('import("./ThreadConversation")');
+    expect(source("chat/ChatView.tsx")).toMatch(/<ThreadConversationMount\s/u);
     expect(source("field/ChromeLayer.tsx")).toContain("prefetchThreadWhenIdle()");
   });
 

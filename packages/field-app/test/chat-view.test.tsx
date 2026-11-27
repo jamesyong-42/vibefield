@@ -25,9 +25,10 @@ import {
   type TerminalTerminateResult,
 } from "@vibefield/contracts";
 import type { FielddClient } from "@vibefield/fieldd-client";
+import { createConversationDemo } from "@vibefield/rosetta-room/fixtures";
 import { act, type ReactElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerPort } from "../src/chat/ChatComposer";
 import { type ChatAct, ChatPanelView, type ChatPanelViewProps } from "../src/chat/ChatPanelView";
 import { ChatView } from "../src/chat/ChatView";
@@ -44,6 +45,7 @@ import {
 } from "../src/chat/sparks-feed";
 import { STARTERS, type Starter, sparkIsNew } from "../src/chat/thread-items";
 import { THREAD_MARK_WORDS, type ThreadMark } from "../src/chat/thread-marks";
+import type { ThreadPortsLike } from "../src/chat/thread-ports";
 import { ChatPreview } from "../src/design-system/ChatPreview";
 import type { ChatState } from "../src/design-system/chat-fixtures";
 import type { KeyedCallClient } from "../src/forwarded-call";
@@ -52,6 +54,7 @@ import type { Card } from "../src/frame/cards/cards-model";
 import { HAND_OVER_WORDS, setHandOverDoor } from "../src/frame/cards/hand-over";
 import type { FrameSurface } from "../src/frame/frame-surface";
 import { hearLineSays } from "../src/frame/line-door";
+import { standConversationLayout } from "./conversation-layout";
 import { listedRun, runsDoor, runsOverBoard } from "./runs-door-fixture";
 import {
   NO_TRANSCRIPTS,
@@ -61,6 +64,12 @@ import {
 } from "./transcript-door-fixture";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// HR-V5 — the thread is its own chunk (`chat/thread-chunk.tsx`): fetched once here, as the window fetches it at its
+// first idle moment, so a thread shown in a test draws as soon as its record is read
+beforeAll(async () => {
+  await import("../src/chat/ThreadConversation");
+});
 
 /** Jump to (TH-2) goes to the spark's pane in Godview by Jump to's path; scripted, so where it was sent is seen. */
 const shown = vi.hoisted(() => ({
@@ -189,6 +198,7 @@ function Chat({
   active = true,
   port = PORT,
   transcripts = NO_TRANSCRIPTS,
+  thread,
   crews,
   runs = BOARD_RUNS,
   onSurface,
@@ -198,6 +208,8 @@ function Chat({
   active?: boolean;
   port?: ComposerPort & Pick<NewSparkPort, "providers">;
   transcripts?: ScriptedTranscripts["door"];
+  /** HR-V5 — the thread's ports to History's service (a fixture's); absent, the window's own over `runs` */
+  thread?: ThreadPortsLike;
   crews?: CrewsDoor;
   runs?: KeyedCallClient;
   /** what the frame's open surface became, each time (track ES: New spark and a first job open the sheet) */
@@ -218,6 +230,7 @@ function Chat({
       }}
       port={port}
       transcripts={transcripts}
+      {...(thread === undefined ? {} : { thread })}
       {...(crews === undefined ? {} : { crews })}
       runs={runs}
       agents={port}
@@ -1051,52 +1064,64 @@ describe("Chat, live (the feed and its acts)", () => {
     expect(port.lists).toBe(lists + 1);
   });
 
-  it("draws an awake spark's conversation as its thread, read through the window's own ticket, with Jump to in its head (TH-1; TH-2)", async () => {
-    const { door, move } = scripted([VELA]);
-    const transcripts = scriptedTranscripts();
-    transcripts.keep(
-      "sp-vela0001",
-      [{ runtimeRunId: "run-Vela", startedAt: AT, fresh: true }],
-      new Map([
-        [
-          "run-Vela",
-          [
-            transcriptLine(1, "run", AT, { runtimeRunId: "run-Vela", fresh: true }),
-            transcriptLine(2, "reply", "2026-10-31T05:20:00.000Z", {
-              messageId: "m-1",
-              text: "The suite is green.",
-            }),
-          ],
-        ],
-      ]),
-    );
-    stop = startSparksFeed(door);
-    mount(<Chat transcripts={transcripts.door} />);
-    await settle();
-    await act(async () => move([VELA_ASKS]));
-    await settle();
-    expect(transcripts.asked).toEqual(["sp-vela0001"]);
-    expect($(".vf-chat-flow")?.getAttribute("data-flow-state")).toBe("ready");
-    expect(words($('.vf-chat-flow [data-row="reply"]'))).toContain("The suite is green.");
-    // a line said since: the worker's tail, drawn as it lands
-    await act(async () =>
-      transcripts.say(
+  // HR-V5 (2026-11-27; DESIGN.md §8 "The spark's transcript", reversed 2026-11-26): this said the thread draws the
+  // record's replies, and a reply the worker's tail said since. The conversation is read from History's service now,
+  // over the session the record's spine names, and the record's own reply is never drawn.
+  it("draws an awake spark's conversation as its thread, read from History's service over the session its record names, with Jump to in its head (TH-1; TH-2; HR-V5)", async () => {
+    const unlay = standConversationLayout();
+    try {
+      const { door, move } = scripted([VELA]);
+      const transcripts = scriptedTranscripts();
+      const history = createConversationDemo({ turns: 2, seed: 5, live: true });
+      transcripts.keep(
         "sp-vela0001",
-        "run-Vela",
-        transcriptLine(3, "reply", "2026-10-31T05:29:00.000Z", {
-          messageId: "m-2",
-          text: "Pushed.",
-        }),
-      ),
-    );
-    await settle();
-    expect(words($(".vf-chat-flow"))).toContain("Pushed.");
-    // no pane, and no line: the head's one act, Jump to (TH-2), and the composer's buttons
-    expect($(".vf-chat-pane")).toBeNull();
-    expect($(".vf-chat-thread-line")).toBeNull();
-    const buttons = [...(host?.querySelectorAll<HTMLElement>(".vf-chat-thread-head button") ?? [])];
-    expect(buttons.map(words)).toEqual(["Jump to"]);
-    expect($(".vf-chat-foot .vf-chat-composer")).not.toBeNull();
+        [{ runtimeRunId: "run-Vela", startedAt: AT, fresh: true }],
+        new Map([
+          [
+            "run-Vela",
+            [
+              transcriptLine(1, "run", AT, { runtimeRunId: "run-Vela", fresh: true }),
+              transcriptLine(2, "session", AT, { session: "c1" }),
+              transcriptLine(3, "reply", "2026-10-31T05:20:00.000Z", {
+                messageId: "m-1",
+                text: "A reply only the record holds.",
+              }),
+            ],
+          ],
+        ]),
+      );
+      stop = startSparksFeed(door);
+      mount(
+        <Chat
+          transcripts={transcripts.door}
+          thread={{ sessionPort: history.sessionPort, assets: history.assets }}
+        />,
+      );
+      await settle();
+      await act(async () => move([VELA_ASKS]));
+      await settle();
+      await settle();
+      expect(transcripts.asked).toEqual(["sp-vela0001"]);
+      expect($(".vf-chat-flow.vf-chat-conv .tr-conv")?.getAttribute("data-conv-state")).toBe(
+        "ready",
+      );
+      expect(host?.querySelectorAll('[data-conv-row="turn"]')).toHaveLength(2);
+      expect(words($(".vf-chat-flow"))).not.toContain("A reply only the record holds.");
+      // a turn History's service holds since: drawn as it lands
+      await act(async () => history.append("Push it."));
+      await settle();
+      expect(words($(".vf-chat-flow"))).toContain("Push it.");
+      // no pane, and no line: the head's one act, Jump to (TH-2), and the composer's buttons
+      expect($(".vf-chat-pane")).toBeNull();
+      expect($(".vf-chat-thread-line")).toBeNull();
+      const buttons = [
+        ...(host?.querySelectorAll<HTMLElement>(".vf-chat-thread-head button") ?? []),
+      ];
+      expect(buttons.map(words)).toEqual(["Jump to"]);
+      expect($(".vf-chat-foot .vf-chat-composer")).not.toBeNull();
+    } finally {
+      unlay();
+    }
   });
 
   it("hangs a crew's card under its act line: a row's press shows that member's pane and says so, an Ended row takes none, and Open in Godview opens it (SP-1e2)", async () => {

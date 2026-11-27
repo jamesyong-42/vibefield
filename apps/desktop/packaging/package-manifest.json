@@ -159,14 +159,6 @@
           "count": 1,
           "bytes": [56206]
         },
-        "dist/renderer/assets/ThreadFlowView-[hash].css": {
-          "count": 1,
-          "bytes": [9745]
-        },
-        "dist/renderer/assets/ThreadFlowView-[hash].js": {
-          "count": 1,
-          "bytes": [33955]
-        },
         "dist/renderer/assets/agents-words-[hash].js": {
           "count": 1,
           "bytes": [712]
@@ -506,6 +498,14 @@
         "dist/renderer/assets/theme-constants-[hash].js": {
           "count": 1,
           "bytes": [796]
+        },
+        "dist/renderer/assets/transcript-items-[hash].css": {
+          "count": 1,
+          "bytes": [1411]
+        },
+        "dist/renderer/assets/transcript-items-[hash].js": {
+          "count": 1,
+          "bytes": [21909]
         },
         "dist/renderer/assets/update-flow-[hash].css": {
           "count": 1,

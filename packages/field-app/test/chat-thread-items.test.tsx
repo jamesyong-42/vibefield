@@ -23,7 +23,7 @@ import {
 } from "@vibefield/contracts";
 import { act, type ReactElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_HANDLES } from "../src/chat/at-rows";
 import type { ComposerPort } from "../src/chat/ChatComposer";
 import { ChatView } from "../src/chat/ChatView";
@@ -47,6 +47,12 @@ import { NO_RUNS } from "./runs-door-fixture";
 import { NO_TRANSCRIPTS } from "./transcript-door-fixture";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// HR-V5 — the thread is its own chunk (`chat/thread-chunk.tsx`): fetched once here, as the window fetches it at its
+// first idle moment, so a thread shown in a test draws as soon as its record is read
+beforeAll(async () => {
+  await import("../src/chat/ThreadConversation");
+});
 
 /** Send's road, scripted: what each send was handed (and the world Chat lent the last one), and what it comes to. */
 const road = vi.hoisted(() => {
