@@ -17,12 +17,13 @@ import { SparkId } from "./agent-session";
 // the tomb's, and never by a `reattach`: a start from before the clear, replayed after it, brings nothing back.
 // (HR-V1, mend of 2026-11-26: this said that any mark after a tomb in file order revived the session.)
 //
-// TOLERANT: every line parses as its head (`SessionMarksLine`, its kind OPEN), and `readSessionMarksLine` takes the
-// known kinds. A line whose MAC verifies was written by fieldd and is never a forgery: a kind this build does not
-// know, and a known kind whose body this build cannot read, are both skipped with the chain kept. (HR-V1, mend of
-// 2026-11-26: a body that did not parse failed verification as a forged line does, which set the file aside and lost
-// every later line, its tombs included.) `learned` is OPEN. TS-only: fieldd writes and reads it; field-native never
-// does. ──
+// TOLERANT: a line holds its place in the chain by its `kind`, `seq` and `mac` alone (`SessionMarksLinePlace`, its
+// kind OPEN), and `readSessionMarksLine` takes the known kinds. A line whose MAC verifies was written by fieldd and is
+// never a forgery: a kind this build does not know, and a known kind whose body this build cannot read (its `v` and
+// `at` included), are both skipped with the chain kept. (HR-V1, mend of 2026-11-26: a body that did not parse failed
+// verification as a forged line does, which set the file aside and lost every later line, its tombs included. Mend 2,
+// the same day: a line with no `at`, a `v` below 1 or a kind over 32 characters still did.) `learned` is OPEN.
+// TS-only: fieldd writes and reads it; field-native never does. ──
 
 /** The file format this build writes in its head, and the highest it reads: a head above it holds the file. */
 export const SESSION_MARKS_FORMAT = 1;
@@ -57,7 +58,18 @@ export const SessionMarksMac = z.string().regex(/^[0-9a-f]{64}$/);
  * mark, `cleared` on a tomb. */
 export const SessionMarkLearned = z.string().min(1).max(32);
 
-/** Every line's head. `kind` is OPEN: SESSION_MARKS_KINDS. */
+/** What a line must carry to hold its place in the chain (S14.1 item 4): its `kind` (OPEN), `seq` and `mac`. A line
+ * without them is `invalid`; anything else a line lacks is its body's, and makes it `unknown` at worst. */
+export const SessionMarksLinePlace = z
+  .object({
+    seq: z.number().int().min(1),
+    kind: z.string().min(1),
+    mac: SessionMarksMac,
+  })
+  .passthrough();
+export type SessionMarksLinePlace = z.infer<typeof SessionMarksLinePlace>;
+
+/** The head every line this build writes carries, and every known kind extends. `kind` is OPEN: SESSION_MARKS_KINDS. */
 export const SessionMarksLine = z
   .object({
     v: z.number().int().min(1),
@@ -123,26 +135,29 @@ export type SessionMarksKnownLine = z.infer<typeof SessionMarksKnownLine>;
 
 /** One line as a reader takes it, and what a store does with each answer:
  * - `known`: one of this build's kinds, whole. A mark or a tomb folds.
- * - `unknown`: a line whose head reads (its `kind`, `seq` and `mac`) and that this build cannot read further: a kind it
- *   does not know, or a known kind whose body does not parse (a session id the index grammar refuses included). It is
- *   skipped: it makes no mark and no tomb, and its `mac` still chains, so every later line stands.
- * - `invalid`: no line's head reads. It is a failed line, as one whose MAC does not verify is.
+ * - `unknown`: a line that holds its place (its `kind`, `seq` and `mac` read: `SessionMarksLinePlace`) and that this
+ *   build cannot read further: a kind it does not know, or a known kind whose body does not parse (a session id the
+ *   index grammar refuses, a missing `at` and a `v` below 1 included). It is skipped: it makes no mark and no tomb,
+ *   and its `mac` still chains, so every later line stands. Its `line` is the place, every other key passed through.
+ * - `invalid`: the line's own `kind`, `seq` or `mac` does not read. It is a failed line, as one whose MAC does not
+ *   verify is.
  * A store verifies a line's MAC over the raw line before it asks what the line is, and the file's first line must
- * still be its `head`. (HR-V1, mend of 2026-11-26: a known kind whose body did not parse answered `invalid`.) */
+ * still be its `head`. (HR-V1, mend of 2026-11-26: a known kind whose body did not parse answered `invalid`. Mend 2,
+ * the same day: so did a line with no `at`, a `v` below 1, or a kind over 32 characters.) */
 export type SessionMarksLineRead =
   | { readonly state: "known"; readonly line: SessionMarksKnownLine }
-  | { readonly state: "unknown"; readonly line: SessionMarksLine }
+  | { readonly state: "unknown"; readonly line: SessionMarksLinePlace }
   | { readonly state: "invalid" };
 
 export function readSessionMarksLine(raw: unknown): SessionMarksLineRead {
-  const head = SessionMarksLine.safeParse(raw);
-  if (!head.success) return { state: "invalid" };
-  if (!(SESSION_MARKS_KINDS as readonly string[]).includes(head.data.kind))
-    return { state: "unknown", line: head.data };
+  const place = SessionMarksLinePlace.safeParse(raw);
+  if (!place.success) return { state: "invalid" };
+  if (!(SESSION_MARKS_KINDS as readonly string[]).includes(place.data.kind))
+    return { state: "unknown", line: place.data };
   const known = SessionMarksKnownLine.safeParse(raw);
   return known.success
     ? { state: "known", line: known.data }
-    : { state: "unknown", line: head.data };
+    : { state: "unknown", line: place.data };
 }
 
 /** A live mark as the fold answers it: the last line of its `(agent, session)` is a mark. */

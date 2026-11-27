@@ -109,14 +109,24 @@ describe("a marks line (S14.1)", () => {
     ]);
     // the union of known kinds does not take it
     expect(SessionMarksKnownLine.safeParse(raw).success).toBe(false);
+    // HR-V1 (mend 2, 2026-11-26): a kind longer than any this build names still holds its place (S14.1 item 4)
+    const longer = { ...raw, kind: "n".repeat(33) };
+    const read33 = readSessionMarksLine(longer);
+    expect(read33.state).toBe("unknown");
+    expect(
+      read33.state === "unknown" && [read33.line.kind, read33.line.seq, read33.line.mac],
+    ).toEqual([longer.kind, 5, raw.mac]);
   });
 
   // HR-V1 (mend, 2026-11-26): this case said "invalid, never unknown". A line whose MAC verifies was written by fieldd,
   // never forged, and an `invalid` sets the file aside with every later line, its tombs included. So a known kind
-  // whose body this build cannot read is skipped as an unknown kind is, its head kept for the chain.
+  // whose body this build cannot read is skipped as an unknown kind is, its head kept for the chain. (Mend 2, the same
+  // day: its `v` and `at` are body too. A line holds its place by its kind, seq and mac alone, S14.1 item 4.)
   it("reads a known kind whose body this build cannot read as unknown, its head kept for the chain", () => {
     const { session, ...noSession } = fixture("session-marks.mark");
     expect(session).toBeDefined();
+    const { at, ...noAt } = fixture("session-marks.mark");
+    expect(at).toBeDefined();
     const cases: [string, Record<string, unknown>][] = [
       ["a mark with no session", noSession],
       [
@@ -124,6 +134,9 @@ describe("a marks line (S14.1)", () => {
         { ...fixture("session-marks.mark"), session: "x/y" },
       ],
       ["a head of a format below 1", { ...fixture("session-marks.head"), format: 0 }],
+      ["a mark with no at", noAt],
+      ["a mark of line version 0", { ...fixture("session-marks.mark"), v: 0 }],
+      ["a mark whose at is a number", { ...fixture("session-marks.mark"), at: 1764136862000 }],
     ];
     for (const [name, raw] of cases) {
       const read = readSessionMarksLine(raw);
@@ -147,6 +160,10 @@ describe("a marks line (S14.1)", () => {
     expect(readSessionMarksLine({ ...fixture("session-marks.tomb"), seq: 0 }).state).toBe(
       "invalid",
     );
+    // no kind
+    const { kind, ...kindless } = fixture("session-marks.tomb");
+    expect(kind).toBe("tomb");
+    expect(readSessionMarksLine(kindless).state).toBe("invalid");
     // no line at all
     expect(readSessionMarksLine("not a line").state).toBe("invalid");
   });
