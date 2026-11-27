@@ -5,7 +5,7 @@
 // the REAL binary when FIELDD_ROSETTAD_BIN names it (`pnpm siblings:build`;
 // `pnpm siblings` prints the path). State SEQUENCES are the assertions, never
 // wall-clock precision: this host runs loaded.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
 import {
   closeSync,
   cpSync,
@@ -20,10 +20,20 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LAYOUT } from "@vibefield/contracts";
+import {
+  DeleteStoreResponse,
+  LAYOUT,
+  ReloadResponse,
+  StatusStoresResponse,
+  StoreSessionsResponse,
+  StoresResponse,
+  statusRuntimeKey,
+} from "@vibefield/contracts";
+import { grantAuthorization, mintGrant } from "@vibefield/rosetta-protocol/grants";
 import { PROTOCOL_VERSION } from "@vibefield/rosetta-protocol/protocol-version";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -944,6 +954,521 @@ describe("RosettadSupervisor — a projection of another schema is rebuilt, not 
     expect(sup.state().phase).toBe("stopped");
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(phases().slice(phases().indexOf("stopped") + 1)).toEqual([]);
+  });
+});
+
+// HR-V2 (2026-11-26) — the scripted rosettad reads the record in format 2 (S1) and serves the stores (S2.1, S2.2,
+// S3, S4.1, S5 items 3 and 4): every V2 and V4 row of fieldd scripts the daemon by it. Its words are checked by
+// contracts' fixtures, and every answer is read with contracts' mirror of rosetta's wire.
+const CONTRACT_FIXTURES = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "contracts",
+  "fixtures",
+);
+type RecordRow = { case: string; accepted?: boolean; record: unknown };
+type Format2Record = {
+  stores: Array<{ name: string; sources: Array<{ include?: { sessions?: string[] } }> }>;
+  delete?: string[];
+};
+const RECORD_ROWS = JSON.parse(
+  readFileSync(join(CONTRACT_FIXTURES, "index-enrollment.format2.refusals.json"), "utf8"),
+) as RecordRow[];
+const VIBEFIELD_RECORD = JSON.parse(
+  readFileSync(join(CONTRACT_FIXTURES, "index-enrollment.format2.vibefield.json"), "utf8"),
+) as Format2Record;
+const OWN_CLAUDE = 'root "~/.claude")';
+/** What each refusal's one line names after `--enroll <file>: ` (S1's `<where>`); null for the whole record. */
+const WHERE: Record<string, string | null> = {
+  "format-unknown": null,
+  "store-name-grammar": 'store "Alpha"',
+  "store-name-reserved": 'store "_x"',
+  "store-name-duplicate": 'store "alpha"',
+  "store-in-delete": 'store "alpha"',
+  "delete-name-grammar": 'delete #1 ("Delta")',
+  "source-kind-unknown": 'store "beta" source #1 (kind "nope", root "/srv/agents/p1/x")',
+  "source-root-relative-1": 'store "alpha" source #1 (kind "claude-code", root "~/x")',
+  "source-root-relative-2": 'store "alpha" source #1 (kind "claude-code", root "x/y")',
+  "source-root-own": 'store "alpha" source #1 (kind "claude-code", root "/home/u/.claude")',
+  "source-root-shared": `store "alpha" source #2 (kind "claude-code", ${OWN_CLAUDE}`,
+  "roots-nest": 'store "beta" source #1 (kind "claude-code", root "/srv/agents/p1/claude")',
+  "filter-session-id-1": `store "alpha" source #1 (kind "claude-code", ${OWN_CLAUDE}`,
+  "filter-session-id-2": `store "alpha" source #1 (kind "claude-code", ${OWN_CLAUDE}`,
+  "filter-session-id-3": `store "alpha" source #1 (kind "claude-code", ${OWN_CLAUDE}`,
+  "filter-project-relative": `store "alpha" source #1 (kind "claude-code", ${OWN_CLAUDE}`,
+  "format1-keys": null,
+};
+
+/** The supervisor over a record, with the home `/home/u` both sides judge `source-root-own` by (S1). The fake only
+ * spells paths under it, so the home need not exist. */
+function recordRig(
+  record: unknown,
+  extra: Partial<ConstructorParameters<typeof RosettadSupervisor>[0]> = {},
+) {
+  const root = tmp();
+  const enrollFile = join(root, "index", "enrollment.json");
+  mkdirSync(dirname(enrollFile), { recursive: true });
+  writeFileSync(enrollFile, JSON.stringify(record));
+  return { ...rig("ok", { root, enrollFile, home: "/home/u", ...extra }), enrollFile };
+}
+
+describe("RosettadSupervisor — the scripted rosettad reads a record of stores (HR-V2, S1)", () => {
+  const ONE_TRY: Partial<RosettadTimings> = { ...T, RESTART_MAX: 0 };
+
+  it("knows every refusal case of contracts' fixture", () => {
+    const refusals = RECORD_ROWS.filter((row) => row.accepted !== true).map((row) => row.case);
+    expect([...refusals].sort()).toEqual(Object.keys(WHERE).sort());
+  });
+
+  for (const row of RECORD_ROWS.filter((candidate) => candidate.accepted !== true)) {
+    it(`refuses ${row.case} before ready: one --enroll line, held whole in enrollRefusals`, async () => {
+      const { sup, phases, enrollFile } = recordRig(row.record, { timings: ONE_TRY });
+      expect(await sup.start()).toBeNull();
+      await until(() => sup.state().phase === "failed", 4_000, "failed");
+      expect(phases()).not.toContain("ready");
+      const lines = sup.state().enrollRefusals;
+      expect(lines).toHaveLength(1);
+      const head = `rosettad: --enroll ${enrollFile}: `;
+      const line = lines[0] ?? "";
+      expect(line.startsWith(head), line).toBe(true);
+      const where = WHERE[row.case];
+      expect(where, row.case).not.toBeUndefined();
+      if (where === null || where === undefined) {
+        // the whole record's: no store and no delete entry is named
+        expect(line.slice(head.length)).not.toMatch(/^(?:store "|delete #)/);
+      } else {
+        expect(line.slice(head.length).startsWith(`${where}: `), line).toBe(true);
+      }
+      if (row.case === "source-kind-unknown")
+        expect(line).toBe(`${head}${where}: unknown agent kind`);
+    });
+  }
+
+  const readable = [
+    ...RECORD_ROWS.filter((row) => row.accepted === true),
+    { case: "the vibefield record", record: VIBEFIELD_RECORD },
+  ];
+  for (const row of readable) {
+    it(`reads ${row.case} and reaches ready`, async () => {
+      const { sup } = recordRig(row.record);
+      expect(await sup.start(), sup.state().detail ?? "").toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+      expect(sup.state().enrollRefusals).toEqual([]);
+    });
+  }
+
+  it("a root that does not exist is a warning: its line is said, and never held as a refusal", async () => {
+    const row = RECORD_ROWS.find((candidate) => candidate.case === "accepted-missing-root");
+    const said: string[] = [];
+    const inner = fakeSpawner("crash-after-ready");
+    const teeing = ((bin: string, args: readonly string[], options: SpawnOptions) => {
+      const proc = inner(bin, args, options);
+      proc.stderr?.on("data", (chunk: Buffer | string) => said.push(String(chunk)));
+      return proc;
+    }) as unknown as typeof spawn;
+    // the generation reaches ready, then dies: had it kept the warning, its exit would publish it
+    const { sup, transitions, enrollFile } = recordRig(row?.record, {
+      spawnProcess: teeing,
+      timings: ONE_TRY,
+    });
+    expect(await sup.start()).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    await until(() => sup.state().phase === "failed", 4_000, "failed after the crash");
+    expect(said.join("").split("\n")).toContain(
+      `rosettad: warning: --enroll ${enrollFile}: store "alpha" source #1 (kind "claude-code", root "/srv/agents/missing/claude"): root does not exist yet; its source reads missing`,
+    );
+    expect(transitions.filter((t) => t.enrollRefusals.length > 0)).toEqual([]);
+  });
+});
+
+/** One ask of the scripted daemon over node's own HTTP (it may send an Origin): the status, the body (JSON when it
+ * parses) and rosetta's refusal reason. */
+function askDaemon(
+  url: string,
+  method: string,
+  headers: Record<string, string>,
+): Promise<{ status: number; body: unknown; auth: string | null }> {
+  return new Promise((resolve, reject) => {
+    const ask = httpRequest(url, { method, headers }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => {
+        text += chunk;
+      });
+      response.on("end", () => {
+        let body: unknown = text;
+        try {
+          body = text === "" ? null : JSON.parse(text);
+        } catch {
+          // rosetta's 401 is plain text
+        }
+        const auth = response.headers["x-rosetta-auth"];
+        resolve({
+          status: response.statusCode ?? 0,
+          body,
+          auth: typeof auth === "string" ? auth : null,
+        });
+      });
+    });
+    ask.on("error", reject);
+    ask.end();
+  });
+}
+
+describe("RosettadSupervisor — the scripted rosettad serves the stores (HR-V2, S2.1, S2.2, S3, S4.1, S5)", () => {
+  const PROFILE_ROOT = "/…/users/f1/agents/profiles/work/claude-1a2b3c4d";
+  const sessionRow = (id: string) => ({
+    kind: "claude-code",
+    root: PROFILE_ROOT,
+    runtime_id: "rt-profile",
+    native_session_id: `nat-${id}`,
+    session_id: id,
+    cwd: "/w/app",
+    first_at: 1_000,
+    last_at: 2_000,
+    bytes: null,
+  });
+
+  /** The vibefield record (or another), FAKE_ROSETTAD_STORES as `knob`, and an `ask` with the bearer fieldd holds. */
+  async function storesRig(knob: unknown = {}, record: unknown = VIBEFIELD_RECORD) {
+    const knobFile = join(tmp(), "stores.json");
+    writeFileSync(knobFile, JSON.stringify(knob));
+    const { sup, enrollFile } = recordRig(record, {
+      spawnProcess: fakeSpawner("ok", { FAKE_ROSETTAD_STORES: knobFile }),
+    });
+    const origin = (await sup.start()) as string;
+    expect(origin, sup.state().detail ?? "").toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    const ask = (
+      path: string,
+      init: { method?: string; authorization?: string; origin?: string } = {},
+    ) =>
+      askDaemon(`${origin}${path}`, init.method ?? "GET", {
+        authorization: init.authorization ?? sup.credentials()?.authorization ?? "",
+        ...(init.origin !== undefined ? { origin: init.origin } : {}),
+      });
+    const reload = () => ask("/api/enrollment/reload?wait_ms=2000", { method: "POST" });
+    const names = async () =>
+      StoresResponse.parse((await ask("/api/stores")).body).stores.map((s) => s.name);
+    return {
+      sup,
+      ask,
+      reload,
+      names,
+      setRecord: (next: unknown) => writeFileSync(enrollFile, JSON.stringify(next)),
+      setKnob: (next: unknown) => writeFileSync(knobFile, JSON.stringify(next)),
+      enrollFile,
+    };
+  }
+
+  it("GET /api/stores: the record's stores in its order, then a scripted unnamed one; a deleted name never listed", async () => {
+    const { ask, setKnob } = await storesRig({
+      stores: { "old-work": {}, "here-claude-code": { sessions: [sessionRow("s-1")] } },
+    });
+    const answer = await ask("/api/stores");
+    expect(answer.status).toBe(200);
+    const listed = StoresResponse.parse(answer.body);
+    expect(listed.format).toBe(2);
+    expect(listed.stores.map((s) => [s.name, s.named, s.state])).toEqual([
+      ["sparks", true, "live"],
+      ["profile-work", true, "live"],
+      ["here-claude-code-g2", true, "live"],
+      ["out-codex", true, "live"],
+      ["old-work", false, "retired"],
+    ]);
+    // a root that does not exist reads `missing`; the kind's own root is `null`, at format 1's runtime id
+    expect(listed.stores.find((s) => s.name === "profile-work")?.sources).toEqual([
+      {
+        kind: "claude-code",
+        root: PROFILE_ROOT,
+        runtime_id: expect.stringMatching(/^rt-claude-code-[0-9a-f]{12}$/),
+        label: "Work",
+        state: "missing",
+      },
+    ]);
+    expect(listed.stores.find((s) => s.name === "here-claude-code-g2")?.sources).toEqual([
+      {
+        kind: "claude-code",
+        root: null,
+        runtime_id: "rt-claude-code-native",
+        label: null,
+        state: "active",
+      },
+    ]);
+    expect(
+      listed.stores.every((s) => s.sessions === 0 && s.bytes === null && s.error === null),
+    ).toBe(true);
+    expect([listed.legacy, listed.split]).toEqual([null, null]);
+    // the split's remnant and the split, as scripted; the remnant's rows are its sessions, never a key of its own
+    setKnob({
+      legacy: { state: "serving", bytes: 7, sessions: [sessionRow("l-1")] },
+      split: { state: "done", stores_done: 4, stores_total: 4, unassigned_sessions: 0 },
+    });
+    const again = StoresResponse.parse((await ask("/api/stores")).body);
+    expect(again.legacy).toEqual({ state: "serving", bytes: 7 });
+    expect(again.split).toEqual({
+      state: "done",
+      stores_done: 4,
+      stores_total: 4,
+      unassigned_sessions: 0,
+    });
+    const legacy = StoreSessionsResponse.parse((await ask("/api/stores/_legacy/sessions")).body);
+    expect(legacy.sessions.map((s) => s.session_id)).toEqual(["l-1"]);
+  });
+
+  it("GET /api/stores/{name}/sessions: in two pages by session id, a bounded limit, a 404 for no such store", async () => {
+    const { ask } = await storesRig({
+      stores: {
+        "profile-work": { sessions: [sessionRow("c3"), sessionRow("a1"), sessionRow("b2")] },
+      },
+    });
+    const first = StoreSessionsResponse.parse(
+      (await ask("/api/stores/profile-work/sessions?limit=2")).body,
+    );
+    expect(first.name).toBe("profile-work");
+    expect(first.sessions.map((s) => s.session_id)).toEqual(["a1", "b2"]);
+    expect(first.next).not.toBeNull();
+    const second = StoreSessionsResponse.parse(
+      (
+        await ask(
+          `/api/stores/profile-work/sessions?limit=2&cursor=${encodeURIComponent(first.next ?? "")}`,
+        )
+      ).body,
+    );
+    expect(second.sessions.map((s) => s.session_id)).toEqual(["c3"]);
+    expect(second.next).toBeNull();
+    const whole = StoreSessionsResponse.parse(
+      (await ask("/api/stores/profile-work/sessions")).body,
+    );
+    expect(whole.sessions).toHaveLength(3);
+    expect(whole.next).toBeNull();
+    for (const limit of ["0", "5001", "x"]) {
+      const refused = await ask(`/api/stores/profile-work/sessions?limit=${limit}`);
+      expect(refused.status, limit).toBe(400);
+      expect(refused.body).toMatchObject({ error: { code: "bad_request" } });
+    }
+    const unknown = await ask("/api/stores/nobody/sessions");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toMatchObject({ error: { code: "not_found" } });
+    const listed = StoresResponse.parse((await ask("/api/stores")).body);
+    expect(listed.stores.find((s) => s.name === "profile-work")?.sessions).toBe(3);
+  });
+
+  it("POST /api/enrollment/reload: a session newly named in an include is selected, scripted pending; a second reload changes nothing", async () => {
+    const { reload, setRecord, setKnob } = await storesRig({
+      reload: { states: { "added-1": "pending" } },
+    });
+    const grown = structuredClone(VIBEFIELD_RECORD);
+    grown.stores
+      .find((s) => s.name === "here-claude-code-g2")
+      ?.sources[0]?.include?.sessions?.push("added-1");
+    setRecord(grown);
+    const answer = await reload();
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const applied = ReloadResponse.parse(answer.body);
+    expect(applied.format).toBe(2);
+    // only a deleted store carries its figures: every other change leaves them out
+    expect(applied.stores).toEqual([
+      { name: "sparks", change: "unchanged" },
+      { name: "profile-work", change: "unchanged" },
+      { name: "here-claude-code-g2", change: "updated" },
+      { name: "out-codex", change: "unchanged" },
+    ]);
+    expect(applied.selected).toEqual([
+      {
+        store: "here-claude-code-g2",
+        kind: "claude-code",
+        root: null,
+        native_session_id: "added-1",
+        session_id: expect.stringMatching(/^[0-9a-f]{64}$/),
+        state: "pending",
+      },
+    ]);
+    expect([applied.removed_sessions, applied.split]).toEqual([0, null]);
+    const same = ReloadResponse.parse((await reload()).body);
+    expect(same.stores.every((s) => s.change === "unchanged")).toBe(true);
+    expect(same.selected).toEqual([]);
+    // unscripted, a newly named id reads listed
+    setKnob({});
+    grown.stores
+      .find((s) => s.name === "here-claude-code-g2")
+      ?.sources[0]?.include?.sessions?.push("added-2");
+    setRecord(grown);
+    const listed = ReloadResponse.parse((await reload()).body);
+    expect(listed.selected.map((s) => [s.native_session_id, s.state])).toEqual([
+      ["added-2", "listed"],
+    ]);
+  });
+
+  it("POST /api/enrollment/reload: a refused record is 400 with its line and changes nothing; a record of format 1 is 409", async () => {
+    const { reload, setRecord, names, enrollFile, ask } = await storesRig();
+    const before = await names();
+    setRecord({ format: 2, stores: [{ name: "Bad", sources: [] }] });
+    const refused = await reload();
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({
+      error: {
+        code: "bad_request",
+        message: `--enroll ${enrollFile}: store "Bad": a store name matches ^[a-z0-9][a-z0-9-]{0,62}$`,
+      },
+    });
+    expect(await names()).toEqual(before);
+    setRecord({ format: 1, enabled_kinds: [], runtimes: [] });
+    const other = await reload();
+    expect(other.status).toBe(409);
+    expect(other.body).toMatchObject({ error: { code: "invalid_transition" } });
+    expect(await names()).toEqual(before);
+    const long = await ask("/api/enrollment/reload?wait_ms=10001", { method: "POST" });
+    expect(long.status).toBe(400);
+  });
+
+  it("under a format-1 record: one store `_home`, a reload is 400, `_home` is never deleted, and the status is today's", async () => {
+    const { ask, reload } = await storesRig(
+      {},
+      { format: 1, enabled_kinds: ["claude-code"], runtimes: [] },
+    );
+    const listed = StoresResponse.parse((await ask("/api/stores")).body);
+    expect(listed.format).toBe(1);
+    expect(listed.stores.map((s) => [s.name, s.named, s.state])).toEqual([["_home", true, "live"]]);
+    expect(listed.stores[0]?.sources).toEqual([
+      {
+        kind: "claude-code",
+        root: null,
+        runtime_id: "rt-claude-code-native",
+        label: null,
+        state: "active",
+      },
+    ]);
+    expect([listed.legacy, listed.split]).toEqual([null, null]);
+    const home = StoreSessionsResponse.parse((await ask("/api/stores/_home/sessions")).body);
+    expect(home).toEqual({ name: "_home", sessions: [], next: null });
+    const refused = await reload();
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ error: { code: "bad_request" } });
+    expect((await ask("/api/stores/_home/delete", { method: "POST" })).status).toBe(400);
+    const status = (await ask("/api/status")).body as {
+      daemon: Record<string, unknown> & { runtimes: object[]; ingest: { runtimes: object[] } };
+    };
+    expect(Object.keys(status.daemon)).not.toContain("stores");
+    expect(status.daemon.runtimes).toHaveLength(1);
+    for (const row of [...status.daemon.runtimes, ...status.daemon.ingest.runtimes])
+      expect(Object.keys(row)).not.toContain("store");
+  });
+
+  it("POST /api/stores/{name}/delete: 409 while named, 200 once the record drops it, 400 for `_home`, and a reload deletes what `delete` names", async () => {
+    const { ask, reload, setRecord, setKnob, names } = await storesRig({
+      stores: { "profile-work": { sessions: [sessionRow("p-1"), sessionRow("p-2")], bytes: 1234 } },
+    });
+    const named = await ask("/api/stores/profile-work/delete", { method: "POST" });
+    expect(named.status).toBe(409);
+    expect(named.body).toMatchObject({ error: { code: "invalid_transition" } });
+    // left out and not deleted: retired, and still listed
+    const dropped = structuredClone(VIBEFIELD_RECORD);
+    dropped.stores = dropped.stores.filter((s) => s.name !== "profile-work");
+    setRecord(dropped);
+    const retired = ReloadResponse.parse((await reload()).body);
+    expect(retired.stores.find((s) => s.name === "profile-work")).toEqual({
+      name: "profile-work",
+      change: "retired",
+    });
+    const listed = StoresResponse.parse((await ask("/api/stores")).body);
+    expect(listed.stores.find((s) => s.name === "profile-work")).toMatchObject({
+      named: false,
+      state: "retired",
+      sessions: 2,
+    });
+    const deleted = await ask("/api/stores/profile-work/delete", { method: "POST" });
+    expect(deleted.status).toBe(200);
+    expect(DeleteStoreResponse.parse(deleted.body)).toEqual({
+      deleted: "profile-work",
+      sessions: 2,
+      bytes: 1234,
+      removed: true,
+    });
+    expect(await names()).not.toContain("profile-work");
+    expect((await ask("/api/stores/profile-work/delete", { method: "POST" })).status).toBe(404);
+    const homeAsk = await ask("/api/stores/_home/delete", { method: "POST" });
+    expect(homeAsk.status).toBe(400);
+    expect(homeAsk.body).toMatchObject({ error: { code: "bad_request" } });
+    // the reload deletes a store `delete` names, with what it held; never measured, its bytes are left out
+    dropped.stores = dropped.stores.filter((s) => s.name !== "out-codex");
+    dropped.delete = [...(dropped.delete ?? []), "out-codex"];
+    setRecord(dropped);
+    const gone = ReloadResponse.parse((await reload()).body);
+    expect(gone.stores.find((s) => s.name === "out-codex")).toEqual({
+      name: "out-codex",
+      change: "deleted",
+      sessions: 0,
+      removed: true,
+    });
+    expect(await names()).not.toContain("out-codex");
+    // the remnant: refused while the split runs, deleted once it is done
+    setKnob({ legacy: { state: "kept", bytes: null }, split: { state: "running" } });
+    expect((await ask("/api/stores/_legacy/delete", { method: "POST" })).status).toBe(409);
+    setKnob({
+      legacy: { state: "kept", bytes: null },
+      split: { state: "done", unassigned_sessions: 0 },
+    });
+    const remnant = await ask("/api/stores/_legacy/delete", { method: "POST" });
+    expect(DeleteStoreResponse.parse(remnant.body)).toEqual({
+      deleted: "_legacy",
+      sessions: 0,
+      bytes: null,
+      removed: true,
+    });
+    expect(StoresResponse.parse((await ask("/api/stores")).body).legacy).toBeNull();
+  });
+
+  it("GET /api/status: each named store in record order, a store on every runtime row, the phase folded over them", async () => {
+    const { ask, setKnob } = await storesRig({
+      stores: { "out-codex": { state: "building", canonical_ready: false } },
+    });
+    const body = (await ask("/api/status")).body as {
+      canonical_ready: boolean;
+      daemon: { ingest: { phase: string } };
+    };
+    const status = StatusStoresResponse.parse(body);
+    expect(status.daemon.stores?.map((s) => [s.name, s.state, s.phase])).toEqual([
+      ["sparks", "live", "live"],
+      ["profile-work", "live", "live"],
+      ["here-claude-code-g2", "live", "live"],
+      ["out-codex", "building", "backfilling"],
+    ]);
+    const names = new Set(VIBEFIELD_RECORD.stores.map((s) => s.name));
+    for (const rows of [status.daemon.runtimes ?? [], status.daemon.ingest?.runtimes ?? []]) {
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((row) => typeof row.store === "string" && names.has(row.store))).toBe(true);
+      // keyed by (store, runtime id): one runtime appears once per store over it, never twice in one
+      expect(new Set(rows.map(statusRuntimeKey)).size).toBe(rows.length);
+    }
+    expect([body.daemon.ingest.phase, body.canonical_ready]).toEqual(["backfilling", false]);
+    setKnob({});
+    const live = (await ask("/api/status")).body as typeof body;
+    expect([live.daemon.ingest.phase, live.canonical_ready]).toEqual(["live", true]);
+  });
+
+  it("a grant on each new route is 401 wrong-route, and the two doors refuse a browser Origin that is not loopback", async () => {
+    const { sup, ask } = await storesRig();
+    const key = sup.credentials()?.grantKey as Uint8Array;
+    const grant = grantAuthorization(
+      mintGrant(key, { v: 1, sid: "s-1", cid: "c-1", exp: Date.now() + 60_000, scope: ["read"] }),
+    );
+    for (const [method, path] of [
+      ["GET", "/api/stores"],
+      ["GET", "/api/stores/sparks/sessions"],
+      ["POST", "/api/enrollment/reload"],
+      ["POST", "/api/stores/old-work/delete"],
+    ] as const) {
+      const refused = await ask(path, { method, authorization: grant });
+      expect([refused.status, refused.auth], `${method} ${path}`).toEqual([401, "wrong-route"]);
+    }
+    for (const path of ["/api/enrollment/reload", "/api/stores/old-work/delete"]) {
+      const foreign = await ask(path, { method: "POST", origin: "https://example.test" });
+      expect(foreign.status, path).toBe(403);
+    }
+    const loopback = await ask("/api/enrollment/reload", {
+      method: "POST",
+      origin: "http://localhost:5173",
+    });
+    expect(loopback.status).toBe(200);
   });
 });
 

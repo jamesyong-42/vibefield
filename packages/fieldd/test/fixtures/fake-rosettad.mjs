@@ -170,7 +170,57 @@
 // the inherited stderr pipe, that many milliseconds after this process exits (item 92: measured from the exit, the
 // helper already running): the order a loaded host can give any child, made deterministic. Unset, they are written
 // before the exit, as before.
+//
+// HR-V2 (2026-11-26) — the enrollment record in FORMAT 2 (S1): `{format: 2, stores: [{name, sources: [{kind, root?,
+// label?, include?, exclude?}]}], delete?: [name]}`, read once before binding, unknown fields ignored at every
+// level. A refused record prints ONE stderr line in rosetta's form and exits 2 before the ready line: `rosettad:
+// --enroll <path>: <where>: <reason>`, `<where>` = `store "<name>"`, `store "<name>" source #<n> (kind "<kind>", root
+// "<root>")` (`<n>` 1-based; the kind's `~` form when `root` is absent, `""` for an unknown kind) or `delete #<n>
+// ("<name>")`; a refusal of the whole record (another format, format 1's keys) has no `<where>`. The checks run in
+// rosetta's order (format 1's keys; each store's name, reserved before grammar; duplicates; `delete`'s grammar,
+// then a name both kept and deleted; then each source: its kind, its root's form, the kind's own root, a shared
+// (kind, root), nesting, its filters) and say rosetta's reasons. Kinds: rosetta's nine and `scripted`. The own roots
+// the fake knows are claude-code's `<home>/.claude` and codex's `<home>/.codex` (`--home`, else this process's home).
+// A root that does not exist, or is not a folder, is a WARNING: `rosettad: warning: --enroll <path>: <where>: root
+// does not exist yet; its source reads missing` (`root is not a directory; …`), a line that never begins `--enroll`,
+// and its source reads `missing`. Nothing waits for consent under format 2: the ingest phase is never
+// `awaiting_consent`, no "no enrolled agents" line is printed, and `/api/discoveries` answers as before.
+// Ids, deterministic: one runtime per (kind, root) of the record, `rt-<kind>-native` for the kind's own root
+// (format 1's discovered id) and `rt-<kind>-<the first 12 hex of sha256("<kind>\0<root as spelled>")>` for a root;
+// a session's rosetta id is the sha256 hex of `"<runtime id>\0<native id>"`. The routes, bearer only (a grant is
+// `wrong-route`), each ask a request-log line:
+//   GET  /api/stores                  S2.1: `{format: 2, stores, legacy, split}`: the named stores in record order,
+//                                     then the unnamed (retired by a reload, or scripted); a name in `delete` is
+//                                     deleted at start and never listed. Format 1: one store `_home`
+//   GET  /api/stores/{name}/sessions  S2.2: `?limit` 1..5,000 (default 5,000, else 400), `?cursor` a page's own
+//                                     `next`; rows by `session_id`; 404 for a store not listed. Format 1's `_home`
+//                                     is FAKE_ROSETTAD_SESSIONS' root rows
+//   POST /api/enrollment/reload       S3: `?wait_ms` 0..10,000 (else 400); re-reads `--enroll`: a refusal is 400
+//                                     with its line and changes nothing, a record of format 1 is 409, a format-1
+//                                     daemon answers 400; applied, the status and the lists read the new record
+//   POST /api/stores/{name}/delete    S4.1: 409 while the record names the store, 400 for `_home`, 409 for `_legacy`
+//                                     while the split runs, 404 for a name not listed; the store leaves the list
+// The two POSTs refuse a browser Origin that is not loopback (403), as the upgrades do. `/api/status` gains
+// `daemon.stores`, a `store` on every runtime row (one row per store with a source over the runtime) and a phase and
+// `canonical_ready` folded over the named stores (S5 items 3 and 4); format 1's status is as before, byte for byte.
+// FAKE_ROSETTAD_STORES scripts them (a JSON file re-read per request; every member optional):
+//
+//   {
+//     "stores": { "<name>": { "state": "live", "phase": "live", "canonical_ready": true, "metadata_ready_at": 1,
+//                             "sessions": [StoreSession…], "bytes": null, "measured_at": null, "error": null,
+//                             "search": {…}, "sources": [] } },
+//     "legacy": { "state": "serving", "bytes": 1, "sessions": [StoreSession…] },   // default null
+//     "split": { "state": "running", "stores_done": 1, … },                        // default null
+//     "reload": { "states": { "<native id>": "pending" }, "status": 503, "hold_ms": 0 },
+//     "status": 503            // answers every stores route with it (404 as a daemon without the routes answers)
+//   }
+//
+// A named store defaults to `live` (its phase `live`, else `backfilling`), `canonical_ready`, no sessions, `bytes`
+// null; a reload's newly named ids read `listed`. A name the record does not name is an unnamed row (`named: false`,
+// default `retired`, its `sources` as scripted): how a test scripts a retired or a `deleting` store, since the fake
+// has no folders to list. `sessions` are S2.2's rows, passed through as written.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -181,6 +231,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { verifyGrant } from "@vibefield/rosetta-protocol/grants";
 import { PROTOCOL_VERSION } from "@vibefield/rosetta-protocol/protocol-version";
@@ -452,7 +503,147 @@ const KNOWN = new Set([
   "grok",
   "scripted",
 ]);
+// HR-V2 — format 2's reading (the header): rosetta's checks, in its order and its words (rosettad stores/spec.rs)
+const KINDS_2 = new Set([...KNOWN, "antigravity", "hermes"]);
+const home = flag("--home") ?? homedir();
+const OWN_ROOTS = { "claude-code": ".claude", codex: ".codex" };
+/** the `~` form a source with no root prints and lists, as the discovered rows spell it */
+const tildeOf = (kind) => `~/.${kind === "claude-code" ? "claude" : kind}`;
+const STORE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const STORE_NAME_GRAMMAR = "a store name matches ^[a-z0-9][a-z0-9-]{0,62}$";
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const runtimeIdOf = (kind, root) =>
+  root === undefined
+    ? `rt-${kind}-native`
+    : `rt-${kind}-${sha256(`${kind}\0${root}`).slice(0, 12)}`;
+const sessionIdOf = (runtimeId, native) => sha256(`${runtimeId}\0${native}`);
+const listOf = (value) => (Array.isArray(value) ? value : []);
+/** one path is the other or lies inside it, as spelled, on component boundaries */
+const nests = (a, b) => {
+  const [x, y] = [a, b].map((p) => p.split("/").filter((part) => part !== ""));
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.every((part, i) => part === long[i]);
+};
+/** one filter `{projects, sessions}`, or the reason it is refused (`clause` is `include` or `exclude`) */
+const filterOf = (filter, clause) => {
+  const projects = listOf(filter?.projects);
+  const sessions = listOf(filter?.sessions);
+  if (projects.length > 4096)
+    return { reason: `${clause}.projects: ${projects.length} projects in one list; at most 4096` };
+  const project = projects.findIndex(
+    (p) => typeof p !== "string" || !p.startsWith("/") || p.includes("\0"),
+  );
+  if (project !== -1)
+    return { reason: `${clause}.projects[${project}]: a project is an absolute path` };
+  if (sessions.length > 100_000)
+    return {
+      reason: `${clause}.sessions: ${sessions.length} session ids in one list; at most 100000`,
+    };
+  const bad = (id) =>
+    typeof id !== "string" || id === "" || Buffer.byteLength(id) > 256 || /[/\0]/.test(id);
+  const session = sessions.findIndex(bad);
+  if (session !== -1)
+    return {
+      reason: `${clause}.sessions[${session}]: a session id is 1 to 256 bytes with no "/" and no NUL`,
+    };
+  return { filter: { projects, sessions } };
+};
+/** S1 over a parsed format-2 record: `{record: {stores, delete}, warnings}`, or `{refusal}` (one line, no head) */
+const readRecord = (parsed, path) => {
+  const refuse = (where, reason) => ({
+    refusal: `--enroll ${path}: ${where === null ? "" : `${where}: `}${reason}`,
+  });
+  const storeAt = (name) => `store ${JSON.stringify(name)}`;
+  if (["enabled_kinds", "runtimes", "exclude_cwds"].some((key) => key in parsed))
+    return refuse(null, "enabled_kinds, runtimes and exclude_cwds are format 1's");
+  if (!Array.isArray(parsed.stores))
+    return refuse(null, "not a valid enrollment file: missing field `stores`");
+  for (const store of parsed.stores) {
+    const name = store?.name;
+    if (typeof name === "string" && name.startsWith("_"))
+      return refuse(storeAt(name), `names beginning "_" are rosetta's own`);
+    if (typeof name !== "string" || !STORE_NAME.test(name))
+      return refuse(storeAt(name), STORE_NAME_GRAMMAR);
+  }
+  const names = parsed.stores.map((store) => store.name);
+  for (const [i, name] of names.entries())
+    if (names.indexOf(name) < i)
+      return refuse(storeAt(name), `duplicates store #${names.indexOf(name) + 1}`);
+  const deleted = listOf(parsed.delete);
+  for (const [i, name] of deleted.entries())
+    if (typeof name !== "string" || !STORE_NAME.test(name))
+      return refuse(`delete #${i + 1} (${JSON.stringify(name)})`, STORE_NAME_GRAMMAR);
+  const kept = names.find((name) => deleted.includes(name));
+  if (kept !== undefined) return refuse(storeAt(kept), "is also named in delete");
+  const stores = [];
+  const warnings = [];
+  for (const store of parsed.stores) {
+    const sources = [];
+    for (const [i, file] of listOf(store.sources).entries()) {
+      const { kind, root } = file ?? {};
+      const known = typeof kind === "string" && KINDS_2.has(kind);
+      const shown = root ?? (known ? tildeOf(kind) : "");
+      const where = `${storeAt(store.name)} source #${i + 1} (kind ${JSON.stringify(kind)}, root ${JSON.stringify(shown)})`;
+      if (!known) return refuse(where, "unknown agent kind");
+      if (root !== undefined && (typeof root !== "string" || !root.startsWith("/")))
+        return refuse(where, "root must be an absolute path (`~` forms are refused)");
+      const own = OWN_ROOTS[kind] === undefined ? undefined : join(home, OWN_ROOTS[kind]);
+      if (root !== undefined && own !== undefined && nests(root, own))
+        return refuse(where, "is the kind's own root or inside it; leave `root` out");
+      const same = (earlier) => earlier.kind === kind && earlier.root === root;
+      const shared = sources.findIndex(same);
+      if (shared !== -1)
+        return refuse(where, `shares its kind and root with source #${shared + 1}`);
+      const walk = root ?? own;
+      for (const [owner, list] of [
+        ...stores.map((s) => [s.name, s.sources]),
+        [store.name, sources],
+      ]) {
+        const at = list.findIndex(
+          (earlier) =>
+            walk !== undefined &&
+            earlier.walk !== undefined &&
+            !same(earlier) &&
+            nests(walk, earlier.walk),
+        );
+        if (at !== -1)
+          return refuse(
+            where,
+            `is nested with ${storeAt(owner)} source #${at + 1}; one root is walked by one source`,
+          );
+      }
+      const include = file.include == null ? { filter: null } : filterOf(file.include, "include");
+      if (include.reason !== undefined) return refuse(where, include.reason);
+      const exclude = filterOf(file.exclude, "exclude");
+      if (exclude.reason !== undefined) return refuse(where, exclude.reason);
+      const state =
+        root === undefined
+          ? null
+          : !existsSync(root)
+            ? "root does not exist yet"
+            : !statSync(root).isDirectory()
+              ? "root is not a directory"
+              : null;
+      if (state !== null)
+        warnings.push(`warning: --enroll ${path}: ${where}: ${state}; its source reads missing`);
+      sources.push({
+        kind,
+        root,
+        label: typeof file.label === "string" ? file.label : undefined,
+        include: include.filter,
+        exclude: exclude.filter,
+        walk,
+        runtimeId: runtimeIdOf(kind, root),
+        missing: state !== null,
+      });
+    }
+    stores.push({ name: store.name, sources });
+  }
+  return { record: { stores, delete: deleted }, warnings };
+};
 let enrollment = { format: 1, enabled_kinds: [], runtimes: [] };
+/** HR-V2 — the format-2 record this daemon serves (null under format 1); a reload replaces it */
+let record = null;
 if (enrollPath !== undefined) {
   let text;
   try {
@@ -468,13 +659,24 @@ if (enrollPath !== undefined) {
     process.stderr.write(`--enroll ${enrollPath}: not a valid enrollment file: ${error.message}\n`);
     process.exit(2);
   }
-  if (parsed.format !== 1) {
+  const format2 = parsed !== null && typeof parsed === "object" && parsed.format === 2;
+  if (!format2 && parsed.format !== 1) {
+    // HR-V2 — a refusal of the whole record, in main.rs's head like every other
     process.stderr.write(
-      `--enroll ${enrollPath}: unsupported enrollment format ${parsed.format}\n`,
+      `rosettad: --enroll ${enrollPath}: unsupported enrollment format ${parsed.format}\n`,
     );
     process.exit(2);
   }
-  const runtimes = Array.isArray(parsed.runtimes) ? parsed.runtimes : [];
+  if (format2) {
+    const read = readRecord(parsed, enrollPath);
+    if (read.refusal !== undefined) {
+      process.stderr.write(`rosettad: ${read.refusal}\n`);
+      process.exit(2);
+    }
+    for (const warning of read.warnings) process.stderr.write(`rosettad: ${warning}\n`);
+    record = read.record;
+  }
+  const runtimes = !format2 && Array.isArray(parsed.runtimes) ? parsed.runtimes : [];
   runtimes.forEach((spec, i) => {
     // the real daemon's shape: main.rs prints every top-level error as
     // `rosettad: <message>`, and the message begins `--enroll <file>: …`
@@ -494,11 +696,14 @@ if (enrollPath !== undefined) {
     }
   });
   enrollment = {
-    format: 1,
-    enabled_kinds: Array.isArray(parsed.enabled_kinds) ? parsed.enabled_kinds : [],
+    format: format2 ? 2 : 1,
+    enabled_kinds: !format2 && Array.isArray(parsed.enabled_kinds) ? parsed.enabled_kinds : [],
     runtimes,
   };
 }
+/** HR-V2 — the stores this daemon deleted (at start, by a reload, by the door), and the ones a reload retired */
+const deletedStores = new Set(record?.delete ?? []);
+const retiredStores = [];
 const consentedKinds = enrollment.enabled_kinds.filter((k) => INSTALLED.has(k));
 const enrolledRows = enrollment.runtimes.map((spec, i) => ({
   id: `rt-${spec.kind}-enrolled-${i + 1}`,
@@ -524,7 +729,11 @@ const discoveredRows = consentedKinds.map((kind) => ({
   versions_seen: null,
   discovered_at: 1,
 }));
-const phase = consentedKinds.length + enrolledRows.length === 0 ? "awaiting_consent" : "live";
+// HR-V2 — a format-2 record never waits for consent (S1 rule 12)
+const phase =
+  record === null && consentedKinds.length + enrolledRows.length === 0
+    ? "awaiting_consent"
+    : "live";
 const backfill = (row) => ({
   kind: row.kind,
   runtime_id: row.id,
@@ -856,13 +1065,370 @@ if (mode === "silent") {
   // gave us and the status probe answers like the real server
   const startedAt = Date.now();
   const censusPublished = () => Date.now() - startedAt >= censusDelayMs;
+  /** HR-V2 — a source's runtime, listed as an enrolled root is (the kind's own root as a discovered one) */
+  const runtimeRowOf = (source) => ({
+    id: source.runtimeId,
+    kind: source.kind,
+    data_root: source.root ?? tildeOf(source.kind),
+    enabled: true,
+    account: null,
+    config: null,
+    skills: null,
+    versions_seen: null,
+    discovered_at: 1,
+    ...(source.label !== undefined ? { label: source.label } : {}),
+    ...(source.root !== undefined ? { provenance: "enrolled" } : {}),
+  });
+  /** HR-V2 — every (store, source) of the record, in record order */
+  const storeSources = () =>
+    (record?.stores ?? []).flatMap((store) =>
+      store.sources.map((source) => ({ store: store.name, source })),
+    );
   const runtimeRows = () => {
     const extraRuntimes = scripted("FAKE_ROSETTAD_RUNTIMES", []);
+    // one row per runtime, at its first source, labelled by the first source that has a label
+    const recorded = new Map();
+    for (const { source } of storeSources()) {
+      const known = recorded.get(source.runtimeId);
+      if (known === undefined || (known.label === undefined && source.label !== undefined))
+        recorded.set(source.runtimeId, runtimeRowOf(source));
+    }
     return [
       ...discoveredRows,
       ...enrolledRows,
+      ...recorded.values(),
       ...(Array.isArray(extraRuntimes) ? extraRuntimes : []),
     ];
+  };
+  // HR-V2 — the stores (the header): the knob, the rows, a store's sessions, the reload and the delete
+  const HOME = "_home";
+  const LEGACY = "_legacy";
+  const SESSIONS_PAGE_MAX = 5000;
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const storesScript = () => {
+    const script = scripted("FAKE_ROSETTAD_STORES", {});
+    return isObject(script) ? script : {};
+  };
+  const storeScript = (name) => {
+    const stores = storesScript().stores;
+    return isObject(stores) && isObject(stores[name]) ? stores[name] : {};
+  };
+  /** format 1's `_home` sessions: the scripted ROOT rows, as S2.2 spells a row */
+  const homeSessions = () => {
+    const runtimes = runtimeRows();
+    return sessionRows()
+      .filter((row) => (row.parent_session_id ?? null) === null && typeof row.id === "string")
+      .map((row) => {
+        const runtime = runtimes.find((candidate) => candidate.id === row.runtime_id);
+        return {
+          kind: runtime?.kind ?? "unknown",
+          root: runtime?.provenance === "enrolled" ? runtime.data_root : null,
+          runtime_id: row.runtime_id,
+          native_session_id: row.native_session_id,
+          session_id: row.id,
+          cwd: row.cwd ?? null,
+          first_at: row.activity?.first_at ?? null,
+          last_at: row.activity?.last_at ?? null,
+          bytes: null,
+        };
+      });
+  };
+  const storeSessions = (name) => {
+    if (record === null) return name === HOME ? homeSessions() : [];
+    if (name === LEGACY) return listOf(storesScript().legacy?.sessions);
+    return listOf(storeScript(name).sessions);
+  };
+  const legacyRow = () => {
+    const legacy = storesScript().legacy;
+    if (record === null || deletedStores.has(LEGACY) || !isObject(legacy)) return null;
+    const { sessions: _rows, ...row } = legacy;
+    return row;
+  };
+  const splitRow = () => (record === null ? null : (storesScript().split ?? null));
+  const storeRow = (name, named, sources) => {
+    const script = storeScript(name);
+    const search = searchScript();
+    return {
+      name,
+      state: typeof script.state === "string" ? script.state : named ? "live" : "retired",
+      named,
+      sources: named || !Array.isArray(script.sources) ? sources : script.sources,
+      sessions: storeSessions(name).length,
+      bytes: script.bytes ?? null,
+      measured_at: script.measured_at ?? null,
+      canonical_ready:
+        typeof script.canonical_ready === "boolean"
+          ? script.canonical_ready
+          : name !== HOME || search.canonicalReady,
+      search: script.search ?? {
+        readiness: search.readiness,
+        progress: search.progress,
+        projection_epoch: "epoch-1",
+        revision: 42,
+      },
+      error: script.error ?? null,
+    };
+  };
+  /** S2.1: the named stores in record order, then the unnamed ones; format 1's one `_home` */
+  const listedStores = () => {
+    if (record === null) {
+      const sources = [...discoveredRows, ...enrolledRows].map((row) => ({
+        kind: row.kind,
+        root: row.provenance === "enrolled" ? row.data_root : null,
+        runtime_id: row.id,
+        label: row.label ?? null,
+        state: "active",
+      }));
+      return [storeRow(HOME, true, sources)];
+    }
+    const named = record.stores.map((store) =>
+      storeRow(
+        store.name,
+        true,
+        store.sources.map((source) => ({
+          kind: source.kind,
+          root: source.root ?? null,
+          runtime_id: source.runtimeId,
+          label: source.label ?? null,
+          state: source.missing ? "missing" : "active",
+        })),
+      ),
+    );
+    const scriptedNames = isObject(storesScript().stores) ? Object.keys(storesScript().stores) : [];
+    const unnamed = [...new Set([...retiredStores, ...scriptedNames])].filter(
+      (name) =>
+        !name.startsWith("_") &&
+        !deletedStores.has(name) &&
+        !record.stores.some((store) => store.name === name),
+    );
+    return [...named, ...unnamed.map((name) => storeRow(name, false, []))];
+  };
+  const isListed = (name) =>
+    name === LEGACY ? legacyRow() !== null : listedStores().some((row) => row.name === name);
+  /** S4.1: the store leaves the lists; what it held, `bytes` null until measured */
+  const deleteStore = (name) => {
+    const bytes = name === LEGACY ? legacyRow()?.bytes : storeScript(name).bytes;
+    const answer = {
+      deleted: name,
+      sessions: storeSessions(name).length,
+      bytes: typeof bytes === "number" ? bytes : null,
+      removed: true,
+    };
+    deletedStores.add(name);
+    if (retiredStores.includes(name)) retiredStores.splice(retiredStores.indexOf(name), 1);
+    return answer;
+  };
+  /** S5 item 3: each named store's line of the status, in record order (null under format 1) */
+  const storeStatus = () =>
+    record === null
+      ? null
+      : record.stores.map((store) => {
+          const script = storeScript(store.name);
+          const state = typeof script.state === "string" ? script.state : "live";
+          return {
+            name: store.name,
+            state,
+            phase:
+              typeof script.phase === "string"
+                ? script.phase
+                : state === "live"
+                  ? "live"
+                  : "backfilling",
+            canonical_ready: script.canonical_ready !== false,
+            metadata_ready_at:
+              script.metadata_ready_at !== undefined
+                ? script.metadata_ready_at
+                : state === "live"
+                  ? startedAt
+                  : null,
+          };
+        });
+  /** S3: re-read `--enroll`, validate it whole, apply the difference: `{status: 200, body}` or an error */
+  const reload = (script) => {
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(enrollPath, "utf8"));
+    } catch (error) {
+      const message = `--enroll ${enrollPath}: not a valid enrollment file: ${error.message}`;
+      return { status: 400, code: "bad_request", message };
+    }
+    if (parsed?.format === 1) {
+      const message = "the record is format 1 and this daemon serves format 2: restart it";
+      return { status: 409, code: "invalid_transition", message };
+    }
+    if (parsed?.format !== 2) {
+      const message = `--enroll ${enrollPath}: unsupported enrollment format ${parsed?.format}`;
+      return { status: 400, code: "bad_request", message };
+    }
+    const read = readRecord(parsed, enrollPath);
+    if (read.refusal !== undefined)
+      return { status: 400, code: "bad_request", message: read.refusal };
+    for (const warning of read.warnings) process.stderr.write(`rosettad: ${warning}\n`);
+    const next = read.record;
+    const before = new Map(record.stores.map((store) => [store.name, store]));
+    const keyOf = (source) =>
+      JSON.stringify([source.kind, source.root, source.label, source.include, source.exclude]);
+    const sameSources = (a, b) => a.map(keyOf).join("\n") === b.map(keyOf).join("\n");
+    const stores = next.stores.map((store) => {
+      const was = before.get(store.name);
+      const change =
+        was === undefined
+          ? "added"
+          : sameSources(was.sources, store.sources)
+            ? "unchanged"
+            : "updated";
+      return { name: store.name, change };
+    });
+    const nextNames = new Set(next.stores.map((store) => store.name));
+    for (const store of record.stores) {
+      if (nextNames.has(store.name) || next.delete.includes(store.name)) continue;
+      stores.push({ name: store.name, change: "retired" });
+      if (!retiredStores.includes(store.name)) retiredStores.push(store.name);
+    }
+    const listed = new Set(listedStores().map((row) => row.name));
+    for (const name of next.delete) {
+      if (!listed.has(name) || nextNames.has(name)) continue;
+      const gone = deleteStore(name);
+      const measured = gone.bytes === null ? {} : { bytes: gone.bytes };
+      stores.push({ name, change: "deleted", sessions: gone.sessions, ...measured, removed: true });
+    }
+    for (const name of next.delete) deletedStores.add(name);
+    for (const name of nextNames)
+      if (retiredStores.includes(name)) retiredStores.splice(retiredStores.indexOf(name), 1);
+    const states = isObject(script.reload?.states) ? script.reload.states : {};
+    const selected = [];
+    for (const store of next.stores) {
+      const named = new Set(
+        (before.get(store.name)?.sources ?? []).flatMap((source) =>
+          listOf(source.include?.sessions).map((native) => `${source.runtimeId}\0${native}`),
+        ),
+      );
+      for (const source of store.sources)
+        for (const native of listOf(source.include?.sessions)) {
+          if (named.has(`${source.runtimeId}\0${native}`)) continue;
+          named.add(`${source.runtimeId}\0${native}`);
+          selected.push({
+            store: store.name,
+            kind: source.kind,
+            root: source.root ?? null,
+            native_session_id: native,
+            session_id: sessionIdOf(source.runtimeId, native),
+            state: typeof states[native] === "string" ? states[native] : "listed",
+          });
+        }
+    }
+    record = next;
+    return {
+      status: 200,
+      body: { format: 2, stores, selected, removed_sessions: 0, split: splitRow() },
+    };
+  };
+  const SCRIPTED_CODES = { 400: "bad_request", 409: "invalid_transition", 503: "shutting_down" };
+  /** a scripted status answers the ask (true when it did); 404 is a daemon without the route */
+  const answerScripted = (res, status) => {
+    if (typeof status !== "number" || status === 200) return false;
+    if (status === 404) {
+      res.statusCode = 404;
+      res.end();
+      return true;
+    }
+    apiError(res, status, SCRIPTED_CODES[status] ?? "internal", "scripted");
+    return true;
+  };
+  /** the stores' routes (the header); false when the ask is none of them */
+  const storesRoute = (req, res) => {
+    const url = req.url ?? "";
+    const list = req.method === "GET" && /^\/api\/stores(?:\?.*)?$/.test(url);
+    const sessions =
+      req.method === "GET" ? /^\/api\/stores\/([^/?]+)\/sessions(?:\?(.*))?$/.exec(url) : null;
+    const doors = req.method === "POST";
+    const remove = doors ? /^\/api\/stores\/([^/?]+)\/delete(?:\?.*)?$/.exec(url) : null;
+    const reloadAsk = doors ? /^\/api\/enrollment\/reload(?:\?(.*))?$/.exec(url) : null;
+    if (!list && sessions === null && remove === null && reloadAsk === null) return false;
+    logRequest(url);
+    if ((remove !== null || reloadAsk !== null) && !originAllowed(req.headers.origin)) {
+      apiError(res, 403, "forbidden", "this origin is not allowed");
+      return true;
+    }
+    const script = storesScript();
+    if (reloadAsk !== null) {
+      const wait = new URLSearchParams(reloadAsk[1] ?? "").get("wait_ms");
+      if (wait !== null && (!/^\d+$/.test(wait) || Number(wait) > 10_000)) {
+        apiError(res, 400, "bad_request", "wait_ms is 0 to 10000");
+        return true;
+      }
+      if (answerScripted(res, script.reload?.status ?? script.status)) return true;
+      if (record === null) {
+        apiError(res, 400, "bad_request", "a format-1 record is read at start: restart the daemon");
+        return true;
+      }
+      const answer = reload(script);
+      if (answer.status !== 200) apiError(res, answer.status, answer.code, answer.message);
+      else
+        setTimeout(() => json(res, answer.body), Math.max(0, Number(script.reload?.hold_ms) || 0));
+      return true;
+    }
+    if (answerScripted(res, script.status)) return true;
+    if (list) {
+      json(res, {
+        format: record === null ? 1 : 2,
+        stores: listedStores(),
+        legacy: legacyRow(),
+        split: splitRow(),
+      });
+      return true;
+    }
+    const name = decodeURIComponent((sessions ?? remove)[1]);
+    if (remove !== null) {
+      if (name === HOME) apiError(res, 400, "bad_request", "_home is never deleted by name");
+      else if (record?.stores.some((store) => store.name === name))
+        apiError(res, 409, "invalid_transition", `the record still names store ${name}`);
+      else if (name === LEGACY && splitRow()?.state === "running")
+        apiError(res, 409, "invalid_transition", "the split is running");
+      else if (record === null || !isListed(name))
+        apiError(res, 404, "not_found", `no store ${name}`);
+      else json(res, deleteStore(name));
+      return true;
+    }
+    const query = new URLSearchParams(sessions[2] ?? "");
+    const limitText = query.get("limit");
+    const limit = limitText === null ? SESSIONS_PAGE_MAX : Number(limitText);
+    if (
+      (limitText !== null && !/^\d+$/.test(limitText)) ||
+      limit < 1 ||
+      limit > SESSIONS_PAGE_MAX
+    ) {
+      apiError(res, 400, "bad_request", `limit is 1 to ${SESSIONS_PAGE_MAX}`);
+      return true;
+    }
+    let after = null;
+    if (query.get("cursor") !== null) {
+      try {
+        after = JSON.parse(Buffer.from(query.get("cursor"), "base64url").toString()).after;
+      } catch {
+        after = null;
+      }
+      if (typeof after !== "string") {
+        apiError(res, 400, "bad_request", "this cursor is not one of this list's");
+        return true;
+      }
+    }
+    if (!isListed(name)) {
+      apiError(res, 404, "not_found", `no store ${name}`);
+      return true;
+    }
+    const idOf = (row) => String(row.session_id);
+    const rows = storeSessions(name)
+      .filter(isObject)
+      .sort((a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : 0))
+      .filter((row) => after === null || idOf(row) > after);
+    const page = rows.slice(0, limit);
+    const next =
+      rows.length > limit
+        ? Buffer.from(JSON.stringify({ after: idOf(page.at(-1)) })).toString("base64url")
+        : null;
+    json(res, { name, sessions: page, next });
+    return true;
   };
   const server = createServer((req, res) => {
     // AR-8b — the credential first, on every route (CORS preflights aside,
@@ -992,12 +1558,23 @@ if (mode === "silent") {
       });
       return;
     }
+    // HR-V2 — the stores (the header)
+    if (storesRoute(req, res)) return;
     if (req.url === "/api/status") {
       const search = searchScript();
+      // HR-V2 — under format 2: one runtime row per (store, source), the stores, and the phase folded over them
+      const stores = storeStatus();
+      const pairs = record === null ? null : storeSources();
+      const inStores = (shape) =>
+        pairs === null
+          ? rows.map(shape)
+          : pairs.map(({ store, source }) => ({ ...shape(runtimeRowOf(source)), store }));
+      const ingestPhase =
+        stores === null ? phase : (stores.find((s) => s.phase !== "live")?.phase ?? "live");
       json(res, {
         protocol_version: protocol,
         schema_version: 1,
-        canonical_ready: search.canonicalReady,
+        canonical_ready: search.canonicalReady && (stores ?? []).every((s) => s.canonical_ready),
         // AR-5e — the REAL `SearchState` shape (it used to be the string
         // "ready" here, which no client's reader could fold)
         search: {
@@ -1009,7 +1586,7 @@ if (mode === "silent") {
         daemon: {
           started_at: startedAt,
           uptime_ms: Date.now() - startedAt,
-          runtimes: rows.map(live),
+          runtimes: inStores(live),
           hub: {
             subscribers: 0,
             rings: 0,
@@ -1020,10 +1597,11 @@ if (mode === "silent") {
             overflow_rewarms: 0,
           },
           ingest: {
-            phase: censusPublished() ? phase : "discovering",
-            runtimes: rows.map(backfill),
+            phase: censusPublished() ? ingestPhase : "discovering",
+            runtimes: inStores(backfill),
             projects: [],
           },
+          ...(stores === null ? {} : { stores }),
         },
       });
       return;
