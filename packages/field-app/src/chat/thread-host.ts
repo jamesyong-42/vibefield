@@ -8,6 +8,7 @@ import type { SparkEntry } from "./spark-status";
 import {
   type ActFact,
   type FailedFact,
+  notHeldOf,
   type PromptFacts,
   recordFailedOf,
   type SayFact,
@@ -96,10 +97,8 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
   if (clearedAt !== null && !replyHeld(latest, lineTime(clearedAt)))
     out.push(top("cleared", THREAD_WORDS.cleared(name, dateWords(lineTime(clearedAt), locale))));
   const isNew = sparkIsNew(entry);
-  const live = entry.run?.alive === true ? entry.run.runtimeRunId : null;
-  const lost =
-    reading.runs.length === 0 ||
-    spine.conversations.some((conversation) => conversation.unbound.some((run) => run !== live));
+  // folded, an earlier conversation is not read and says nothing of what History holds (`notHeldOf`)
+  const lost = notHeldOf(entry, reading, spine);
   // with a chain, judged once the view has told its newest turn, so the line never flashes while History is read
   const judged = spine.chain.length === 0 || latest !== null;
   if (!isNew && clearedAt === null && lost && judged && !replyHeld(latest))

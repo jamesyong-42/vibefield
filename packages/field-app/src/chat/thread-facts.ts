@@ -515,6 +515,24 @@ export interface ThreadPlacement {
 }
 
 /** Whether the spark's own run works now: Thinking… stands at the foot, from its board row (TH-Q2 (a)). */
+/** Whether History's service does not hold some of the spark's conversation, by the record (the not-held line's
+ * reading, the flow's and the thread's top alike): a record that names no run, or a run whose lines name no session
+ * that is not the live one. Only a conversation whose lines are read says what History holds of it: folded, an
+ * earlier one is not read (vf-chat.1's review, finding 1). */
+export function notHeldOf(
+  entry: SparkEntry,
+  reading: Extract<TranscriptReading, { readonly state: "ready" }>,
+  spine: ThreadSpine,
+): boolean {
+  const live = entry.run?.alive === true ? entry.run.runtimeRunId : null;
+  return (
+    reading.runs.length === 0 ||
+    spine.conversations.some(
+      (conversation) => conversation.read && conversation.unbound.some((run) => run !== live),
+    )
+  );
+}
+
 export function sparkWorking(entry: SparkEntry): boolean {
   return entry.awake && entry.run?.alive === true && entry.run.status === "working";
 }
@@ -610,17 +628,10 @@ export function threadFlowOf(
       words: THREAD_WORDS.cleared(name, dateWords(lineTime(clearedAt), locale)),
     });
   const isNew = sparkIsNew(entry);
-  const live = entry.run?.alive === true ? entry.run.runtimeRunId : null;
-  // only a conversation whose lines are read says what History holds of it: folded, an earlier one is not read
-  const lost =
-    reading.runs.length === 0 ||
-    spine.conversations.some(
-      (conversation) => conversation.read && conversation.unbound.some((run) => run !== live),
-    );
   if (
     !isNew &&
     clearedAt === null &&
-    lost &&
+    notHeldOf(entry, reading, spine) &&
     !replyAtOrAfter(spine.chain, turns, Number.NEGATIVE_INFINITY)
   )
     flow.push({

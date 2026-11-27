@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentFieldRow, SparkSummary, SparkTranscriptRun } from "@vibefield/contracts";
 import type { ConversationTurn } from "@vibefield/rosetta-protocol";
+import type { ConversationLatest } from "@vibefield/rosetta-room/conversation";
 import { createConversationDemo } from "@vibefield/rosetta-room/fixtures";
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -17,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type SparkEntry, sparkEntriesOf } from "../src/chat/spark-status";
 import { ThreadConversation } from "../src/chat/ThreadConversation";
 import { type ThreadFact, threadFactsOf } from "../src/chat/thread-facts";
-import { ThreadBook } from "../src/chat/thread-host";
+import { ThreadBook, threadTopOf } from "../src/chat/thread-host";
 import { ThreadCatchingUp } from "../src/chat/thread-slots";
 import { threadSpineOf } from "../src/chat/thread-spine";
 import { THREAD_WORDS } from "../src/chat/thread-words";
@@ -322,6 +323,47 @@ describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spar
     const fresh = entry({ spark: { turnedAt: null }, row: null, unstarted: true });
     await mount(<Thread demo={demo} thread={threadOf([], fresh)} who={fresh} />);
     expect($('[data-row="hello"]')).not.toBeNull();
+  });
+});
+
+describe("the lines at the thread's top, over the reading the window holds (threadTopOf)", () => {
+  it("folded, an earlier conversation not read is behind the row, and says nothing of what History holds", () => {
+    // 2026-11-27 (vf-chat.1's review, finding 1, in the product's own top lines): folded, the reader holds the latest
+    // conversation's lines alone, so an earlier one's runs name no session; read as unbound, they said "isn't in
+    // History" at a new conversation's start, though History holds it
+    const earlier: SparkTranscriptRun = {
+      runtimeRunId: "run-00",
+      startedAt: new Date(NOW - 3 * 60 * 60_000).toISOString(),
+      fresh: true,
+    };
+    const reading = transcriptReadingOf(
+      [earlier, RUN],
+      new Map([
+        [
+          RUN.runtimeRunId,
+          [
+            line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+            sessionLine(2, "c2"),
+          ],
+        ],
+      ]),
+    );
+    const who = entry({ row: { status: "working" } });
+    const spine = threadSpineOf(reading, false, RUN.runtimeRunId);
+    const facts = threadFactsOf({ entry: who, reading, spine });
+    // the view has told the new conversation's first turn: its prompt, no reply yet
+    const latest = {
+      sessionId: "c2",
+      turnKey: "t-1",
+      firstAt: NOW - 30_000,
+      replies: 0,
+      lastReplyOrdinal: null,
+      outcome: { state: "open" },
+      running: true,
+    } as unknown as ConversationLatest;
+    const lines = threadTopOf({ entry: who, reading, spine, facts, latest });
+    expect(lines.map((top) => top.line)).toEqual(["earlier"]);
+    expect(lines[0]?.count).toBe(1);
   });
 });
 
