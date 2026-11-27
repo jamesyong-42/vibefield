@@ -44,6 +44,7 @@ import {
   readOverlay,
   renderProd,
   seedDevLock,
+  shapeInstallArgs,
   shapeInstallEnv,
   siblingShape,
   swiftPlane,
@@ -257,6 +258,43 @@ test("use links a released sibling in an ignored overlay; use --none removes it;
     [...linkedPackages(root).values()].map(({ via }) => via),
     ["committed", "committed"],
   );
+});
+
+test("the overlay's config leaves out a committed patch of a package it links, in every key form, and keeps every other patch", (t) => {
+  // HR (2026-11-27): pnpm 11.13.1 refuses an install that left a patch unused (ERR_PNPM_UNUSED_PATCH), and a patch
+  // of a linked package targets the release the overlay no longer installs (`use puppeteer` stopped at the views patch)
+  const { root, git } = fixture(t);
+  assert.equal(quiet(() => useSiblings(root, ["history", "--no-install"])).result, 0);
+  const { hooks } = createRequire(import.meta.url)(join(root, OVERLAY_PNPMFILE));
+  const patches = {
+    "@x/history-protocol@0.1.1": join(root, "patches", "@x__history-protocol@0.1.1.patch"),
+    "@x/history-protocol@^0.1.0": join(root, "patches", "history-range.patch"),
+    "@x/history-protocol": join(root, "patches", "history-any.patch"),
+    "@x/runtime-core@1.0.0": join(root, "patches", "@x__runtime-core@1.0.0.patch"),
+    "left-pad@1.3.0": join(root, "patches", "left-pad@1.3.0.patch"),
+    "@x/history-protocol-extra@2.0.0": join(root, "patches", "extra.patch"),
+  };
+  const config = hooks.updateConfig({ overrides: {}, patchedDependencies: { ...patches } });
+  assert.deepEqual(config.patchedDependencies, {
+    "@x/runtime-core@1.0.0": patches["@x/runtime-core@1.0.0"],
+    "left-pad@1.3.0": patches["left-pad@1.3.0"],
+    "@x/history-protocol-extra@2.0.0": patches["@x/history-protocol-extra@2.0.0"],
+  });
+  // the link itself still stands beside it
+  assert.match(config.overrides["@x/history-protocol"], /^link:\/.*\/history\/clients\/ts$/);
+  // a config with no patches gains none
+  assert.ok(!("patchedDependencies" in hooks.updateConfig({ overrides: {} })));
+  // only the overlay's config changes: the committed files are untouched, and `use --none` removes the pnpmfile, so
+  // the committed shape's install reads every patch again
+  assert.equal(git("status", "--porcelain"), "");
+  assert.equal(quiet(() => useSiblings(root, ["--none", "--no-install"])).result, 0);
+  assert.ok(!existsSync(join(root, OVERLAY_PNPMFILE)));
+});
+
+test("a shape install's arguments: the overlay re-resolves its dev lock in words, whatever CI says; the committed shape installs frozen", () => {
+  // HR (2026-11-27): pnpm makes `install` frozen by default when CI is set, and the dev lock is seeded, then re-resolved
+  assert.deepEqual(shapeInstallArgs(["history"]), ["install", "--no-frozen-lockfile"]);
+  assert.deepEqual(shapeInstallArgs([]), ["install", "--frozen-lockfile"]);
 });
 
 test("use on a sibling committed in dev shape says so and links nothing; an unknown name is refused", (t) => {
