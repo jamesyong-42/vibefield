@@ -3261,7 +3261,11 @@ export const IPC_CHANNELS = {
    * site, no size crosses; a registered window alone may ask.
    * BP-S1b (2026-11-27): the request may be a BrowserDataClearRequest — one
    * profile, or all — and nothing still means all; the answer is a
-   * BrowserDataClearAnswer (the counts, or a refusal by name). */
+   * BrowserDataClearAnswer (the counts, or a refusal by name).
+   * Corrected 2026-11-27 (BP mend): BP-D4's door, which asked {} (nothing),
+   * retired; the browser profiles' `clear` is this channel's one asker, and its
+   * request is always a BrowserDataClearRequest. Nothing is no request: main
+   * throws for it and clears nothing. */
   browserDataClear: "vibefield:browser:clear-data",
   /** BP-S1b (2026-11-27) — the person's browser profiles on this Mac, which main
    * keeps (LAYOUT.BROWSER_PROFILES_FILE). renderer → main invoke: {} →

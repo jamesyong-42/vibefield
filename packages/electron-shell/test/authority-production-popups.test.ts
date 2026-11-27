@@ -47,7 +47,7 @@ describe("main's browser native and the pop-up hook (EY-1 1f)", () => {
       browserProfilesRoot: root,
       logger,
     });
-    await support.clearBrowsingData();
+    await support.clearBrowsingData({ all: true });
     expect(natives.made).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
     natives.made[0]?.onPopupBeltRefused?.();

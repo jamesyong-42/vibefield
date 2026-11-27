@@ -168,13 +168,19 @@ describe("BP-S3 — the list's file", () => {
 });
 
 describe("BP-S3 — a file main can't read is a NAMED failed state, never an empty list", () => {
+  // each with the failure's name the log line says it by (BP mend, 2026-11-27): JSON's own, or the list's shape's
   const corrupt = [
-    ["not JSON", "{ not json"],
-    ["empty", ""],
-    ["not this shape", JSON.stringify({ profiles: "Work", removed: [], lastUsed: "desk" })],
+    ["not JSON", "{ not json", "SyntaxError"],
+    ["empty", "", "SyntaxError"],
+    [
+      "not this shape",
+      JSON.stringify({ profiles: "Work", removed: [], lastUsed: "desk" }),
+      "ZodError",
+    ],
     [
       "a rule broken (an id listed and removed)",
       JSON.stringify({ profiles: [record(WORK, CANARY)], removed: [WORK], lastUsed: "desk" }),
+      "ZodError",
     ],
     [
       "past the bound",
@@ -185,10 +191,11 @@ describe("BP-S3 — a file main can't read is a NAMED failed state, never an emp
         removed: [],
         lastUsed: "desk",
       }),
+      "ZodError",
     ],
   ] as const;
 
-  for (const [what, text] of corrupt) {
+  for (const [what, text, code] of corrupt) {
     it(`answers ${what} as \`corrupt\` at every door, and writes nothing over it`, async () => {
       const { file } = where();
       mkdirSync(dirname(file), { recursive: true });
@@ -212,18 +219,56 @@ describe("BP-S3 — a file main can't read is a NAMED failed state, never an emp
       expect(readFileSync(file, "utf8")).toBe(text);
       expect(readdirSync(dirname(file))).toEqual(["profiles.json"]);
       expect(changes).toEqual([]);
-      // said once, in words that say what to do, naming the file and never what it holds
+      // said once, in words that say what to do, naming the list by its role and the failure by its name: never the
+      // file (BP mend, 2026-11-27) and never what it holds
       const warned = lines.filter(
         (line) => line.event === "desktop.live_surfaces.browser_profiles_unreadable",
       );
       expect(warned).toHaveLength(1);
       expect(warned[0]?.level).toBe("warn");
       expect(warned[0]?.message).toMatch(/moved aside by hand/u);
-      expect(warned[0]?.rest.at(-1)).toEqual({ problem: "corrupt", file });
+      expect(warned[0]?.rest.at(-1)).toEqual({ problem: "corrupt", code });
+      expect(JSON.stringify(lines)).not.toContain(dirname(file));
       expect(JSON.stringify(lines)).not.toContain(CANARY);
       expect(JSON.stringify(lines)).not.toContain(CANARY_TOO);
     });
   }
+
+  // BP mend (2026-11-27): the unreadable line said the list's FULL PATH, and a path under the user's root names the
+  // account (its folder is the user's id); the start's sweep reads the list, so a bad file said it at every start. The
+  // line names the list by its role and the failure by its code (an errno's, or a parse failure's name), never a path.
+  it("says the list by its role and the failure by its code — never the file's path or the user's id", async () => {
+    const ACCOUNT = "48213977";
+    const faults = [
+      ["{ not json", { problem: "corrupt", code: "SyntaxError" }],
+      [
+        JSON.stringify({ profiles: [], removed: "all", lastUsed: "desk" }),
+        { problem: "corrupt", code: "ZodError" },
+      ],
+      // a folder in the file's place: the read itself fails
+      [null, { problem: "unreadable", code: "EISDIR" }],
+    ] as const;
+    for (const [text, attrs] of faults) {
+      const userRoot = join(tempDir("vf-bp-mend-store-"), "users", ACCOUNT);
+      const file = join(userRoot, ...LAYOUT.BROWSER_PROFILES_FILE);
+      mkdirSync(text === null ? file : dirname(file), { recursive: true });
+      if (text !== null) writeFileSync(file, text);
+      const { store, lines } = open(file);
+      expect((await store.list()).status).toBe("unreadable");
+      store.mintable(WORK);
+      const warned = lines.filter(
+        (line) => line.event === "desktop.live_surfaces.browser_profiles_unreadable",
+      );
+      expect(warned, attrs.code).toHaveLength(1);
+      expect(warned[0]?.message, attrs.code).toMatch(/^the browser profiles' list can't be read/u);
+      expect(warned[0]?.rest.at(-1), attrs.code).toEqual(attrs);
+      // the logger was handed no path at all, and nothing of the account
+      const handed = JSON.stringify(lines);
+      expect(handed, attrs.code).not.toMatch(/[\\/]/u);
+      expect(handed, attrs.code).not.toContain(ACCOUNT);
+      expect(handed, attrs.code).not.toContain("profiles.json");
+    }
+  });
 
   it("answers a file the read itself fails on (a folder in its place) as `unreadable`", async () => {
     const { file } = where();

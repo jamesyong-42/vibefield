@@ -317,7 +317,9 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
       "handFileWrite",
       "handFileKept",
       "rendererReplace", // DK-9 — the window's renderer replaced at its own asking (a plugin's kinds)
-      "browserDataClear", // BP-D4 — Settings' Clear browsing data: the desk's profile cleared, its pages reloaded
+      // BP-D4's Clear, then Clear of one profile or all (BP-D19 A); since the BP mend (2026-11-27), when BP-D4's own door
+      // retired, the browser profiles' `clear` is its one asker, so the channel stays
+      "browserDataClear",
       // BP-S1b — the browser profiles' list main keeps on this Mac: its read, its five changes, and its changed event
       "browserProfilesList",
       "browserProfileCreate",

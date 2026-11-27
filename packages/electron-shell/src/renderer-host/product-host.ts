@@ -156,12 +156,8 @@ export function mountProductHost(
         set: (deck) => window.vibefield.deck.set(deck),
       },
       simulatorSetup: window.vibefield.simulatorSetup,
-      // BP-D4 — Settings' Clear browsing data, straight onto the preload's one door (BP-S6, 2026-11-27: the card went;
-      // the Browser's rows ask `browserProfiles.clear`)
-      browserData: {
-        clear: () => window.vibefield.browserData.clear(),
-      },
-      // BP-S3 — the person's browser profiles, straight onto the preload's doors (BP-S7: Delete… is main's delete door)
+      // BP-S3 — the person's browser profiles, straight onto the preload's doors (BP-S7: Delete… is main's delete door;
+      // BP mend, 2026-11-27: `clear` is the one Clear, BP-D4's door retired)
       browserProfiles: {
         list: () => window.vibefield.browserProfiles.list(),
         create: (params) => window.vibefield.browserProfiles.create(params),

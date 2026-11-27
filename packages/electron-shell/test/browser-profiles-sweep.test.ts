@@ -216,6 +216,40 @@ describe("BP-S7 — the desk's folder is never deleted", () => {
       expect(existsSync(join(kept, "Cookies")), kept).toBe(true);
   });
 
+  // BP mend (2026-11-27): main's list is parsed whole before the sweep reads it, so a removed entry is always an id; a
+  // list handed past that parse is refused entry by entry (`not-an-id`), and the line never echoes the entry: it is no
+  // id, so it may be any text, a path or a label. It says its length alone, as the mint's refusal of such a ref does.
+  it("a removed entry that is no id is refused by its length alone: its text, a path or a label, is never said", () => {
+    const { userRoot, profilesRoot } = where();
+    const work = folderOf(profilesRoot, WORK);
+    const { logger, lines } = said();
+    const strays = [profilesRoot, CANARY];
+    const swept = sweepRemovedBrowserProfiles({
+      list: listed({ removed: [...strays, WORK] as never }),
+      userRoot,
+      packaged: false,
+      logger,
+    });
+    expect(swept.outcomes).toEqual([
+      { id: profilesRoot, outcome: "refused", why: "not-an-id" },
+      { id: CANARY, outcome: "refused", why: "not-an-id" },
+      { id: WORK, outcome: "deleted" },
+    ]);
+    expect(existsSync(work)).toBe(false);
+    expect(
+      lines
+        .filter((line) => line.event === "desktop.live_surfaces.browser_profile_swept")
+        .map((line) => line.attrs),
+    ).toEqual([
+      { length: profilesRoot.length, outcome: "refused", why: "not-an-id" },
+      { length: CANARY.length, outcome: "refused", why: "not-an-id" },
+      { id: WORK, outcome: "deleted" },
+    ]);
+    const handed = JSON.stringify(lines);
+    expect(handed).not.toMatch(/[\\/]/u);
+    expect(handed).not.toContain(CANARY);
+  });
+
   it("nor a listed profile's folder, by a name computed to be it", () => {
     const { userRoot, profilesRoot } = where();
     const home = folderOf(profilesRoot, HOME);

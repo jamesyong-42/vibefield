@@ -2,8 +2,6 @@ import {
   type BrowserDataClearAnswer,
   BrowserDataClearAnswer as BrowserDataClearAnswerSchema,
   BrowserDataClearRequest,
-  type BrowserDataClearResult,
-  BrowserDataClearResult as BrowserDataClearResultSchema,
   BrowserProfileCreateParams,
   BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
@@ -16,8 +14,6 @@ import {
   BrowserProfilesLastUsedParams,
   type BrowserProfilesListResult,
   BrowserProfilesListResult as BrowserProfilesListResultSchema,
-  type BrowserProfilesRefusal,
-  BrowserProfilesRefused,
   ClipboardCopyRefusal,
   ClipboardReadRequest,
   ClipboardReadResult,
@@ -319,14 +315,6 @@ const browserProfilesChanged = new PreloadBrowserProfilesBridge((issueCount) => 
   );
 });
 
-/** BP-S3 (2026-11-27): BP-D4's Clear, as an older page reads it, answers counts or rejects. A refusal by name rejects in
- * these words, so its page says it could not clear rather than a count it never had. */
-function browserDataClearRefusedWords(reason: BrowserProfilesRefusal): string {
-  if (reason === "unreadable") {
-    return "the browser profiles' list can't be read, so not every profile can be found: nothing was cleared";
-  }
-  return `the browsing data was not cleared (${reason})`;
-}
 /** A rejected `ipcMain.handle` reaches the page as `Error invoking remote method
  * '<channel>': Error: <message>`: main replies with the error's `toString()` and
  * `invoke` rewraps it (Electron #24427, verified in 43.1.1's own bundle). A users
@@ -506,28 +494,14 @@ contextBridge.exposeInMainWorld("vibefield", {
       await ipcRenderer.invoke(IPC_CHANNELS.simulatorSetupOpen, SimulatorSetupTarget.parse(target));
     },
   },
-  /** BP-D4 — Settings' Clear browsing data: main clears this shell's browser profiles and reloads their open pages; the
-   * answer is counts only (no path, no site, no size), parsed here before it crosses.
-   * BP-S3 (2026-11-27): it still asks with nothing (all) and answers counts; main's refusal by name (the list can't be
-   * read) rejects in words.
-   * Corrected 2026-11-27 (BP-S6): Settings' card went, and the window's Browser rows ask `browserProfiles.clear`; this
-   * door stays for a page that still asks it. */
-  browserData: {
-    clear: async (): Promise<BrowserDataClearResult> => {
-      const answer = BrowserDataClearAnswerSchema.parse(
-        await ipcRenderer.invoke(IPC_CHANNELS.browserDataClear),
-      );
-      const refused = BrowserProfilesRefused.safeParse(answer);
-      if (refused.success) throw new Error(browserDataClearRefusedWords(refused.data.reason));
-      return BrowserDataClearResultSchema.parse(answer);
-    },
-  },
   /** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps: the list (or its file's named
    * failed state), its five changes, Clear by one profile or all, and the changed event with the whole list. Each request
    * is parsed here before it is sent, and each answer before the page has it; a refusal is an answer by name, and only
    * main's sentence (a stranger, a request it could not read, no user attached) rejects.
    * BP-S7 (2026-11-27): `delete` (Delete…) is main's delete door, in `remove`'s place: off the list, its data cleared at
-   * once and its open pages ended, in one request. */
+   * once and its open pages ended, in one request.
+   * BP mend (2026-11-27): `clear` is the page's one Clear. BP-D4's door, which asked Clear's channel with nothing, is
+   * retired: its card went at BP-S6, and main takes no ask without a request. */
   browserProfiles: {
     list: async (): Promise<BrowserProfilesListResult> =>
       BrowserProfilesListResultSchema.parse(

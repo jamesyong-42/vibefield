@@ -326,7 +326,9 @@ export function registerSimulatorSetup(
  * cleared); a request with nothing is all, as an older page asks, so its Clear is unchanged. The answer is the counts or
  * a refusal by name (`BrowserDataClearAnswer`).
  * Corrected 2026-11-27 (BP-S6): the card went; the Browser's rows on its page in Plugins… ask it now, by the profiles'
- * door (`browserProfiles.clear`, this channel). */
+ * door (`browserProfiles.clear`, this channel).
+ * Corrected 2026-11-27 (BP mend): BP-D4's door went after its card, and with it the ask with nothing: a request names
+ * one profile or all, and one with nothing is no request, so it throws here and nothing is cleared. */
 export function registerBrowserDataClear(
   registry: WindowRegistry,
   clear: (request: BrowserDataClearRequest) => Promise<BrowserDataClearAnswer>,
@@ -341,9 +343,7 @@ export function registerBrowserDataClear(
       );
       throw new Error("browser data clear refused: unregistered sender");
     }
-    const request: BrowserDataClearRequest =
-      raw === undefined ? { all: true } : BrowserDataClearRequest.parse(raw);
-    return BrowserDataClearAnswer.parse(await clear(request));
+    return BrowserDataClearAnswer.parse(await clear(BrowserDataClearRequest.parse(raw)));
   });
 }
 

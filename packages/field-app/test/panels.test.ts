@@ -378,13 +378,14 @@ describe("the head of Settings while VibeField quits (item 315)", () => {
 // VibeField quits.
 describe("Settings › General without the Browser's data (BP-S6)", () => {
   it("carries no Browsing data card, no Clear browsing data and no BP-1c state", () => {
+    // BP mend (2026-11-27): BP-D4's door retired, so the clear Settings must not ask is the browser profiles' own
     const clear = vi.fn(async () => ({ profiles: 1, pages: 0 }));
     setHost({
       logger: noopLogger,
       getConnection: async () => ({ port: 1, token: "test" }),
       onPrepareClose: () => () => undefined,
       completeClose: () => undefined,
-      browserData: { clear },
+      browserProfiles: { clear } as unknown as NonNullable<FieldHost["browserProfiles"]>,
     });
     setPluginRegistrySnapshot(PLUGINS_FIXTURE_BROWSER_SNAPSHOT);
     try {

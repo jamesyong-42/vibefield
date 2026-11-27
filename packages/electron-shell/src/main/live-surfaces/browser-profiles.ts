@@ -34,7 +34,9 @@ import { durableRename, type Logger } from "@vibefield/logging";
 //  - a file that is there and can't be read as a list is a NAMED failed state (`unreadable`: `corrupt` or `unreadable`),
 //    never read as an empty list. Every door answers it, the mint refuses every named profile while it stands, and no
 //    change is written over it, so whatever it holds stays for a person to recover until they move it aside by hand;
-//  - a label is the person's own words: no log line here carries one. A log names a profile by its id.
+//  - a label is the person's own words: no log line here carries one. A log names a profile by its id;
+//  - BP mend (2026-11-27): nor does a log line carry the list's path. A path under the user's root names the account
+//    (its folder is the user's id), so the unreadable line names the list by its role and its failure by a code.
 // A removal takes the id off the list and keeps it removed for good, and touches no folder.
 // BP-S7 (2026-11-27): a removal is now the first step of the DELETE door alone (`deleteBrowserProfile`, below), which
 // clears the profile at once and ends its pages in the same request; its folder is deleted at the next start
@@ -82,25 +84,40 @@ export function mintBrowserProfileId(): string {
 /** The list as its file holds it: no file is the empty list; a file whose read fails is `unreadable`, and one that is no
  * list (not JSON, or not BrowserProfiles' shape and rules) is `corrupt`. Read whole, at each ask. */
 export function readBrowserProfiles(file: string): BrowserProfilesListResult {
+  return readBrowserProfilesFile(file).result;
+}
+
+/** BP mend (2026-11-27): the read, with what the log says of a failure: its code, never the file's path. A read that
+ * fails is said by its errno (`EACCES`, `EISDIR`, …), a file that is no list by its parse failure's name (`SyntaxError`:
+ * not JSON; `ZodError`: not the list's shape or rules). */
+function readBrowserProfilesFile(file: string): {
+  readonly result: BrowserProfilesListResult;
+  readonly code?: string;
+} {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return { status: "listed", list: emptyBrowserProfiles() };
-    }
-    return { status: "unreadable", problem: "unreadable" };
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "ENOENT") return { result: { status: "listed", list: emptyBrowserProfiles() } };
+    return {
+      result: { status: "unreadable", problem: "unreadable" },
+      ...(typeof code === "string" ? { code } : {}),
+    };
   }
   let raw: unknown;
   try {
     raw = JSON.parse(text);
-  } catch {
-    return { status: "unreadable", problem: "corrupt" };
+  } catch (error) {
+    return {
+      result: { status: "unreadable", problem: "corrupt" },
+      ...(error instanceof Error ? { code: error.name } : {}),
+    };
   }
   const parsed = BrowserProfiles.safeParse(raw);
   return parsed.success
-    ? { status: "listed", list: parsed.data }
-    : { status: "unreadable", problem: "corrupt" };
+    ? { result: { status: "listed", list: parsed.data } }
+    : { result: { status: "unreadable", problem: "corrupt" }, code: parsed.error.name };
 }
 
 /** Writes the list's text whole: a 0600 temporary beside the file (in a 0700 folder made if absent), synced, then
@@ -176,9 +193,10 @@ export class BrowserProfilesStore {
     this.#write = options.write ?? writeBrowserProfilesFile;
   }
 
-  /** The list as its file holds it now. A failed state is said once each time the file goes bad. */
+  /** The list as its file holds it now. A failed state is said once each time the file goes bad: the list by its role
+   * and the failure by its code, never the file's path (BP mend, 2026-11-27; the start's sweep reads the list too). */
   read(): BrowserProfilesListResult {
-    const read = readBrowserProfiles(this.#file);
+    const { result: read, code } = readBrowserProfilesFile(this.#file);
     if (read.status === "listed") {
       this.#saidUnreadable = false;
     } else if (!this.#saidUnreadable) {
@@ -186,7 +204,7 @@ export class BrowserProfilesStore {
       this.#logger?.warn(
         "desktop.live_surfaces.browser_profiles_unreadable",
         "the browser profiles' list can't be read: VibeField opens no named browser profile and writes nothing over the file until it is moved aside by hand",
-        { problem: read.problem, file: this.#file },
+        { problem: read.problem, ...(code === undefined ? {} : { code }) },
       );
     }
     return read;

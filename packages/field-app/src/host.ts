@@ -10,7 +10,6 @@
 import type {
   BrowserDataClearAnswer,
   BrowserDataClearRequest,
-  BrowserDataClearResult,
   BrowserProfileCreateParams,
   BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
@@ -104,15 +103,6 @@ export interface FieldUpdatesHost {
   moveToApplications(): Promise<UpdateMoveResult>;
 }
 
-/** BP-D4 (thinking-browser-profile.md §3·3) — Settings › General's "Clear browsing data": main clears this shell's browser
- * profiles (the desk's — every desk page's sites) and reloads their open pages; counts only come back. Absent in browser
- * harnesses, where main owns no profile.
- * Corrected 2026-11-27 (BP-S6): the card went, and nothing in this package asks this door now: the Browser's rows clear
- * through `FieldBrowserProfilesHost.clear`. Main keeps it for a page that still asks it. */
-export interface FieldBrowserDataHost {
-  clear(): Promise<BrowserDataClearResult>;
-}
-
 /** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps (each Mac its own list, BP-D11):
  * - `list`: the named profiles, the ids removed and the one used last, or the list's file's NAMED failed state
  *   (`unreadable`), never an empty list for a file main can't read;
@@ -120,7 +110,8 @@ export interface FieldBrowserDataHost {
  *   refusal by name (`unreadable`, `unwritable`, `full`, `not-listed`);
  * - `delete` (BP-S7, 2026-11-27; it took BP-S3's `remove`'s place): main's delete door, one request — the profile off
  *   the list, its data cleared at once and its open pages ended (each pane says its profile was deleted);
- * - `clear`: one profile (the desk's or a listed one) or all, answered with BP-D4's counts or a refusal;
+ * - `clear`: one profile (the desk's or a listed one) or all, answered with BP-D4's counts or a refusal. BP mend
+ *   (2026-11-27): the one Clear; BP-D4's own door (a clear of all with nothing asked) retired after its card;
  * - `onChanged`: the whole list, after each change main made to it (no last value: read `list` first).
  * Absent in browser harnesses, where main keeps no list. */
 export interface FieldBrowserProfilesHost {
@@ -303,8 +294,6 @@ export interface FieldHost {
   readonly diagnostics?: FieldDiagnosticsHost;
   /** WP12d (L3c-i) — the desktop updater (`FieldUpdatesHost`); absent where no updater runs. */
   readonly updates?: FieldUpdatesHost;
-  /** BP-D4 — the desk browser's data (`FieldBrowserDataHost`); absent where main owns no browser profile. */
-  readonly browserData?: FieldBrowserDataHost;
   /** BP-S3 — the person's browser profiles (`FieldBrowserProfilesHost`); absent where main keeps no list. */
   readonly browserProfiles?: FieldBrowserProfilesHost;
   /** VT-2c — the door to the Vitals window (`FieldVitalsHost`); absent where no main opens it. */

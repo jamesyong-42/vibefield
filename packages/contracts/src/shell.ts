@@ -301,7 +301,9 @@ export type RendererReplaceResult = z.infer<typeof RendererReplaceResult>;
  * carried nothing; since BP-S1b (2026-11-27) it may name one profile or all (`BrowserDataClearRequest`), and nothing
  * still means all.
  * Corrected 2026-11-27 (BP-S6; BP-D21 A): Settings › General's card went; the Browser's rows on its page in Plugins…
- * ask it now (Clear data… for one profile, Clear all data… for all). */
+ * ask it now (Clear data… for one profile, Clear all data… for all).
+ * Corrected 2026-11-27 (BP mend): nothing no longer means all. BP-D4's door, the one asker that sent nothing, retired
+ * after its card; every request names one profile or all, and main throws for one with nothing and clears nothing. */
 export const BrowserDataClearResult = z
   .object({
     profiles: z.number().int().min(0).max(64),
@@ -398,7 +400,9 @@ export type BrowserProfilesDoneResult = z.infer<typeof BrowserProfilesDoneResult
 
 /** renderer → main: what Clear clears (`IPC_CHANNELS.browserDataClear`, BP-D19 A). `{ profile }` clears that one: the
  * desk's, or a listed profile's (`not-listed` for any other). `{ all: true }` clears the desk's, every listed one and
- * every open page's persistent profile. A request with nothing (BP-D4's door, as an older page asks) is `{ all: true }`. */
+ * every open page's persistent profile. A request with nothing (BP-D4's door, as an older page asks) is `{ all: true }`.
+ * Corrected 2026-11-27 (BP mend): BP-D4's door retired, and a request with nothing is no request: main throws for it
+ * and clears nothing. The browser profiles' `clear` is Clear's one asker on this channel. */
 export const BrowserDataClearRequest = z.union([
   z.object({ profile: BrowserProfileRefSchema }).strict(),
   z.object({ all: z.literal(true) }).strict(),

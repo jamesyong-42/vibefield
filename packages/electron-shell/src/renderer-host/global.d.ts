@@ -1,7 +1,6 @@
 import type {
   BrowserDataClearAnswer,
   BrowserDataClearRequest,
-  BrowserDataClearResult,
   BrowserProfileCreateParams,
   BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
@@ -168,14 +167,10 @@ declare global {
         check(): Promise<SimulatorSetupStatus>;
         open(target: SimulatorSetupTarget): Promise<void>;
       };
-      /** BP-D4 — Settings' Clear browsing data (counts only; main owns the profiles). BP-S6 (2026-11-27): the card went,
-       * and the Browser's rows ask `browserProfiles.clear`. */
-      browserData: {
-        clear(): Promise<BrowserDataClearResult>;
-      };
       /** BP-S3 — the person's browser profiles on this Mac, which main keeps: the list or its file's named failed state,
        * its changes, Clear by one profile or all, and the changed event (the whole list). BP-S7: `delete` is Delete…,
-       * main's delete door (off the list, cleared at once, its open pages ended), in `remove`'s place. */
+       * main's delete door (off the list, cleared at once, its open pages ended), in `remove`'s place. BP mend
+       * (2026-11-27): `clear` is the page's one Clear; BP-D4's door, which asked it with nothing, is retired. */
       browserProfiles: {
         list(): Promise<BrowserProfilesListResult>;
         create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;

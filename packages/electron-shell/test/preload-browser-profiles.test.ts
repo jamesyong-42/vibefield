@@ -263,19 +263,18 @@ describe("BP-S3 — the browser profiles' door, main's half", () => {
 });
 
 describe("BP-S3 — Clear's door takes one profile or all", () => {
-  it("a request with nothing is all (BP-D4's ask, as an older page sends it); one names its profile", async () => {
+  // BP mend (2026-11-27): BP-D4's ask with nothing (all) retired with its door; preload-browser-data holds that it throws
+  it("all names all, and one names its profile", async () => {
     const window = { id: 3 };
     const clear = vi.fn(async () => ({ profiles: 1, pages: 0 }));
     registerBrowserDataClear({ owns: (s: unknown) => s === window } as never, clear);
     const handle = handlers.get(IPC_CHANNELS.browserDataClear);
-    expect(await handle?.({ sender: window })).toEqual({ profiles: 1, pages: 0 });
     expect(await handle?.({ sender: window }, fixture("browser-data-clear-request.all"))).toEqual({
       profiles: 1,
       pages: 0,
     });
     await handle?.({ sender: window }, fixture("browser-data-clear-request.profile"));
     expect(clear.mock.calls).toEqual([
-      [{ all: true }],
       [{ all: true }],
       [{ profile: "p-3fh8d2ls9vb4nq7ce1zj6wkp" }],
     ]);
@@ -315,7 +314,8 @@ describe("BP-S3 — Clear's door takes one profile or all", () => {
 });
 
 describe("BP-S3 — the preload's door", () => {
-  it("exposes the list's doors under their own name, and leaves BP-D4's one door as it was", () => {
+  // (BP mend, 2026-11-27: BP-D4's one door, beside them until now, retired: preload-browser-data holds it absent)
+  it("exposes the list's doors under their own name", () => {
     expect(Object.keys(exposedDoors("browserProfiles"))).toEqual([
       "list",
       "create",
@@ -326,7 +326,6 @@ describe("BP-S3 — the preload's door", () => {
       "clear",
       "onChanged",
     ]);
-    expect(Object.keys(exposedDoors("browserData"))).toEqual(["clear"]);
   });
 
   it("asks each door's own channel with its request parsed first, and hands the page each answer parsed", async () => {
@@ -400,14 +399,5 @@ describe("BP-S3 — the preload's door", () => {
       fixture("browser-profiles.valid"),
       fixture("browser-profiles.empty"),
     ]);
-  });
-
-  it("keeps BP-D4's clear as it was for an older page: it asks with nothing, answers counts, and a refusal rejects in words", async () => {
-    const clear = exposedDoors("browserData").clear;
-    stub.invoke.mockResolvedValueOnce({ profiles: 2, pages: 1 });
-    await expect(clear?.()).resolves.toEqual({ profiles: 2, pages: 1 });
-    expect(stub.invoke.mock.calls).toEqual([[IPC_CHANNELS.browserDataClear]]);
-    stub.invoke.mockResolvedValueOnce(fixture("browser-data-clear-answer.unreadable"));
-    await expect(clear?.()).rejects.toThrow(/list can't be read/u);
   });
 });

@@ -1,9 +1,12 @@
 import { IPC_CHANNELS } from "@vibefield/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// BP-D4 (thinking-browser-profile.md §3·3, 2026-10-26) — Settings' "Clear browsing data" as the PAGE sees it: one door,
-// no argument, its answer parsed before it reaches the page (counts only: no path, no site, no size). Captured from
-// `exposeInMainWorld`, preload-update's pattern.
+// BP-D4 (thinking-browser-profile.md §3·3, 2026-10-26) — Settings' "Clear browsing data" was one door with no argument
+// (`browserData.clear`), and main read an ask with nothing as all. BP mend (2026-11-27): RETIRED. Its card went at
+// BP-S6, when the Browser's rows began to clear through the browser profiles' door (`browserProfiles.clear`, BP-S3), and
+// the door went after it: the page is handed no BP-D4 door, and main's Clear, which the browser profiles' `clear` rides
+// on the same channel, takes no ask without a request. `check:retired` holds the door's names absent everywhere else;
+// this file is allowed them, to hold it so. Captured from `exposeInMainWorld`, preload-update's pattern.
 
 const handlers = new Map<string, (event: unknown, raw?: unknown) => unknown>();
 const stub = vi.hoisted(() => ({
@@ -39,59 +42,35 @@ vi.mock("@vibecook/ghosttea-electron/preload", () => ({
 const { registerBrowserDataClear } = await import("../src/main/ipc");
 await import("../src/preload/index");
 
-type Doors = Record<string, (...args: unknown[]) => Promise<unknown>>;
-const browserData = (): Doors => {
-  const exposed = stub.exposed;
-  if (exposed === undefined) throw new Error("preload exposed nothing");
-  return exposed.browserData as Doors;
+const exposed = (): Record<string, unknown> => {
+  if (stub.exposed === undefined) throw new Error("preload exposed nothing");
+  return stub.exposed;
 };
 
 beforeEach(() => {
   stub.invoke.mockReset();
 });
 
-describe("the preload's browsing-data door (BP-D4)", () => {
-  it("exposes exactly one door, which asks its own channel with nothing", async () => {
-    expect(Object.keys(browserData())).toEqual(["clear"]);
-    stub.invoke.mockResolvedValueOnce({ profiles: 1, pages: 2 });
-    await expect(browserData().clear!()).resolves.toEqual({ profiles: 1, pages: 2 });
-    expect(stub.invoke.mock.calls).toEqual([[IPC_CHANNELS.browserDataClear]]);
+describe("BP-D4's Clear door is retired (BP mend, 2026-11-27)", () => {
+  it("the page is handed no BP-D4 door: its one Clear is the browser profiles' own, on Clear's channel, with a request", async () => {
+    expect(Object.keys(exposed())).not.toContain("browserData");
+    const doors = exposed().browserProfiles as Record<
+      string,
+      (request: unknown) => Promise<unknown>
+    >;
+    stub.invoke.mockResolvedValueOnce({ profiles: 2, pages: 1 });
+    await expect(doors.clear?.({ all: true })).resolves.toEqual({ profiles: 2, pages: 1 });
+    expect(stub.invoke.mock.calls).toEqual([[IPC_CHANNELS.browserDataClear, { all: true }]]);
   });
 
-  it("a malformed answer from main never reaches the page", async () => {
-    for (const answer of [
-      undefined,
-      { profiles: 1 },
-      { profiles: -1, pages: 0 },
-      { profiles: 1, pages: "2" },
-    ]) {
-      stub.invoke.mockResolvedValueOnce(answer);
-      await expect(browserData().clear!(), JSON.stringify(answer)).rejects.toThrow();
-    }
-  });
-});
-
-describe("the browsing-data door, main's half (BP-D4)", () => {
-  it("clears for a registered window and answers its counts, parsed", async () => {
-    const sender = { id: 3 };
-    const clear = vi.fn(async () => ({ profiles: 1, pages: 2 }));
-    registerBrowserDataClear({ owns: (s: unknown) => s === sender } as never, clear);
-    const handle = handlers.get(IPC_CHANNELS.browserDataClear);
-    expect(await handle?.({ sender })).toEqual({ profiles: 1, pages: 2 });
-    expect(clear).toHaveBeenCalledOnce();
-  });
-
-  it("refuses a stranger and clears nothing; an answer outside the contract never crosses", async () => {
-    const sender = { id: 4 };
+  it("main's Clear takes no ask without a request: it throws and clears nothing; a request names what it clears", async () => {
+    const window = { id: 3 };
     const clear = vi.fn(async () => ({ profiles: 1, pages: 0 }));
-    registerBrowserDataClear({ owns: (s: unknown) => s === sender } as never, clear);
+    registerBrowserDataClear({ owns: (s: unknown) => s === window } as never, clear);
     const handle = handlers.get(IPC_CHANNELS.browserDataClear);
-    await expect(handle?.({ sender: { id: 9 } })).rejects.toThrow(/unregistered sender/);
+    await expect(handle?.({ sender: window })).rejects.toThrow();
     expect(clear).not.toHaveBeenCalled();
-    registerBrowserDataClear({ owns: (s: unknown) => s === sender } as never, async () => ({
-      profiles: -1,
-      pages: 0,
-    }));
-    await expect(handlers.get(IPC_CHANNELS.browserDataClear)?.({ sender })).rejects.toThrow();
+    expect(await handle?.({ sender: window }, { all: true })).toEqual({ profiles: 1, pages: 0 });
+    expect(clear.mock.calls).toEqual([[{ all: true }]]);
   });
 });

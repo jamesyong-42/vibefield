@@ -135,7 +135,8 @@ describe("BP-S3 — Clear all, on the person's list", () => {
     expect(fakes.cleared).toEqual([desk, workFolder]);
   });
 
-  it("is what a Clear with no request asks (an older page's): the desk's, every listed one and every open page's", async () => {
+  // (BP mend, 2026-11-27: until then a Clear with no request, BP-D4's ask, was this; that door retired, so all is named)
+  it("is the desk's, every listed one and every open page's", async () => {
     const { profilesRoot, file, folderOf } = user();
     const store = new BrowserProfilesStore({ file });
     const work = await listed(store, "Work");
@@ -148,7 +149,7 @@ describe("BP-S3 — Clear all, on the person's list", () => {
     support.factories.browser("surface_home_000000001", source(home));
     support.factories.browser("surface_desk_000000002", source(BROWSER_DESK_PROFILE_REF));
     const folders = [folderOf(BROWSER_DESK_PROFILE_REF), folderOf(work), folderOf(home)];
-    expect(await support.clearBrowsingData()).toEqual({ profiles: 3, pages: 2 });
+    expect(await support.clearBrowsingData({ all: true })).toEqual({ profiles: 3, pages: 2 });
     expect(fakes.cleared).toEqual(folders);
     expect(fakes.pages.map((page) => page.reloads)).toEqual([1, 1]);
   });
@@ -233,7 +234,6 @@ describe("BP-S3 — Clear while the list can't be read", () => {
     const desk = folderOf(BROWSER_DESK_PROFILE_REF);
     const unreadable = { status: "refused", reason: "unreadable" };
     expect(await support.clearBrowsingData({ all: true })).toEqual(unreadable);
-    expect(await support.clearBrowsingData()).toEqual(unreadable);
     expect(await support.clearBrowsingData({ profile: `p-${"w0".repeat(12)}` })).toEqual(
       unreadable,
     );

@@ -158,9 +158,10 @@ export interface ProductionLiveSurfaceSupport {
   /** PT-S2 (R11): the attach's device rows — none on a shell with no capture half, or a Mac with no Simulator */
   readonly simulatorDevices: LiveSurfaceSimulatorDeviceSource;
   /** BP-D4 — Settings' "Clear browsing data": this shell's persistent profiles cleared, their open pages reloaded
-   * (`browser-data.ts`). BP-S3 (2026-11-27): by the request, one profile or all (none: all, as an older page asks),
-   * planned on the person's list (`browser-profiles.ts`); a refusal by name before anything is cleared. */
-  clearBrowsingData(request?: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
+   * (`browser-data.ts`). BP-S3 (2026-11-27): by the request, one profile or all, planned on the person's list
+   * (`browser-profiles.ts`); a refusal by name before anything is cleared. BP mend (2026-11-27): the request is always
+   * named; BP-D4's ask with nothing (all) retired with its door. */
+  clearBrowsingData(request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
   /** BP-S7 (2026-11-27) — the delete door's clear: a DELETED profile's data cleared at once, its folder by this shell's
    * own name (BP-D6) as Clear of one clears it, a folder not on disk not made in order to be cleared, and no page
    * reloaded (the delete ends its pages next). Only a profile the person's list holds REMOVED: any other (the desk's, a
@@ -403,7 +404,7 @@ export function createProductionLiveSurfaceSupport(opts: {
         return await ensureSimctl().runtimeIds();
       },
     },
-    clearBrowsingData: async (request = { all: true }) => {
+    clearBrowsingData: async (request) => {
       for (const surface of browserSurfaces)
         if (surface.isClosed()) browserSurfaces.delete(surface);
       // BP-S3 (2026-11-27): the person's list says what is cleared. All: the desk's, every listed id and every open

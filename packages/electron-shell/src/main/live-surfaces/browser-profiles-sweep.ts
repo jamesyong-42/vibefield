@@ -25,6 +25,8 @@ import { browserSurfaceProfileName } from "./browser-security";
 //  5. Only then it deletes that one folder; whatever links lie inside it are deleted as links, never followed.
 // A folder already gone is fine (said as gone, counted, and named nowhere: removals only grow, and the next start finds
 // it gone again). The log names the id and the outcome, never a label (it reads none) or a path.
+// BP mend (2026-11-27): a removed entry that is no id (`not-an-id`: a list handed past its parse) is said by its length
+// alone. It is no id, so it may be any text, a path or a label, and the line never echoes it.
 
 /** What became of one removed profile's folder at this start. */
 export type BrowserProfileSweepOutcome = "deleted" | "gone" | "refused" | "failed";
@@ -142,7 +144,8 @@ export function sweepRemovedBrowserProfiles(
     outcomes.push(one);
     if (one.outcome === "gone") return;
     const attrs = {
-      id: one.id,
+      // an entry that is no id is never echoed (BP mend): its length alone
+      ...(one.why === "not-an-id" ? { length: one.id.length } : { id: one.id }),
       outcome: one.outcome,
       ...(one.why === undefined ? {} : { why: one.why }),
       ...(code === undefined ? {} : { code }),

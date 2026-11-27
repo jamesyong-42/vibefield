@@ -109,6 +109,11 @@ export const RETIRED = [
     pattern:
       /\b(?:EdgeTray\w*|ArtifactsTray|useEdgeDrawer|EdgeDrawer\w*|EdgesPreview|EdgesPlate|ArtifactsDrawer|COVER_EDGE_CLEAR_PX)\b|\bnotch-path\b|\bvf-edge-tray\b|\bhud\/edge-tray\b/u,
   },
+  // BP (mend, 2026-11-27) — BP-D4's Clear door (`FieldHost.browserData`): its Settings › General card went at BP-S6, when
+  // the Browser's rows began to clear through the browser profiles' door (`browserProfiles.clear`), and the door went
+  // after it — the host's field and its interface, the renderer's type, the product host's and the preload's door. Clear's
+  // channel (`browserDataClear`) stays: the browser profiles' `clear` rides it, and the pattern leaves that key alone
+  { name: "BP-D4's Clear door", pattern: /\bFieldBrowserDataHost\b|\bbrowserData\b/u },
 ];
 
 /** Files that hold a retired thing ABSENT by naming it — each allowed exactly these names. */
@@ -145,6 +150,8 @@ export const ALLOWED = {
   "packages/field-app/test/product-chords.test.tsx": ["the clipboard tray's flight and chord"],
   "packages/field-app/test/composer-line.test.tsx": ["the line's draft"],
   "packages/field-app/test/design-system.test.tsx": ["@'s list", "the line's draft"],
+  // BP (mend): the preload exposes no BP-D4 door to the page, and main's Clear takes no request-less ask
+  "packages/electron-shell/test/preload-browser-data.test.ts": ["BP-D4's Clear door"],
 };
 
 const CODE = /\.(?:[cm]?[jt]sx?|css|json|ya?ml|html)$/u;
