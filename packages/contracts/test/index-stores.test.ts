@@ -91,6 +91,34 @@ describe("the record, format 2 (S1)", () => {
     expect(roundTrip(record)).toEqual(raw);
   });
 
+  // HR (mend, 2026-11-26): the fixture follows the table that renders it. The sparks' store reads Claude Code's own
+  // root too (that kind has a store of what ran here), naming no session yet; the outside store excludes what ran here
+  // and what was cleared, which is nothing (the sparks' Codex session is left out by the homes folder).
+  it("writes the sparks' store a source per (kind, root), ordered by kind then root, the rootless first", () => {
+    const record = IndexEnrollmentRecordV2.parse(fixture("index-enrollment.format2.vibefield"));
+    const homes = "/…/users/f1/sparks";
+    const sources = record.stores.find((store) => store.name === "sparks")?.sources ?? [];
+    expect(sources).toHaveLength(3);
+    const order = sources.map((source): [string, string] => [source.kind, source.root ?? ""]);
+    expect(order).toEqual([
+      ["claude-code", ""],
+      ["claude-code", "/…/users/f1/agents/profiles/work/claude-1a2b3c4d"],
+      ["codex", ""],
+    ]);
+    // by code point, a rootless source (its root read as "") before any with a root
+    const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+    const byKindThenRoot = [...order].sort(([ka, ra], [kb, rb]) => cmp(ka, kb) || cmp(ra, rb));
+    expect(order).toEqual(byKindThenRoot);
+    expect(sources[0]).toEqual({
+      kind: "claude-code",
+      include: { projects: [homes], sessions: [] },
+      exclude: { sessions: [] },
+    });
+    for (const source of sources) expect(source.include?.projects, source.kind).toEqual([homes]);
+    const outside = record.stores.find((store) => store.name === "out-codex")?.sources[0];
+    expect(outside?.exclude).toEqual({ sessions: [], projects: [homes] });
+  });
+
   it("keeps a field this build does not know at the record, a store, a source and a filter", () => {
     const raw = {
       format: 2,
@@ -352,6 +380,18 @@ describe("a turn's end on one of rosetta's rows (S6)", () => {
       outcome: "failed",
       reason: "API Error: 529 Overloaded",
     });
+  });
+
+  // HR (mend, 2026-11-26): the fixture is rosetta's own row (its wire golden's `turn_ended_notice`), not one written
+  // from the seam: no top-level `type`, a usage snapshot that is always an object, and a system row's group.
+  it("is a row rosetta sends: a system row whose group opens no turn, with its usage snapshot", () => {
+    const raw = fixture("index-timeline-row.turn-ended");
+    const row = IndexTimelineEntryRow.parse(raw);
+    // a `human_turn` group opens a turn; a turn's end never does
+    expect(row.group.kind).not.toBe("human_turn");
+    expect(row.group.kind).toBe("system_cycle");
+    expect(raw).not.toHaveProperty("type");
+    expect(row.usage).toEqual(expect.objectContaining({ scope: "request", input: null }));
   });
 });
 

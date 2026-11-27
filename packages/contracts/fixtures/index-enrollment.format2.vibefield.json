@@ -9,6 +9,16 @@
       "sources": [
         {
           "kind": "claude-code",
+          "include": {
+            "projects": ["/…/users/f1/sparks"],
+            "sessions": []
+          },
+          "exclude": {
+            "sessions": []
+          }
+        },
+        {
+          "kind": "claude-code",
           "root": "/…/users/f1/agents/profiles/work/claude-1a2b3c4d",
           "set": "work",
           "include": {
@@ -79,7 +89,7 @@
         {
           "kind": "codex",
           "exclude": {
-            "sessions": ["0199…"],
+            "sessions": [],
             "projects": ["/…/users/f1/sparks"]
           }
         }
