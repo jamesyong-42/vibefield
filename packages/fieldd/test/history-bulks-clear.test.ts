@@ -303,6 +303,10 @@ class Model implements BulkRecordPort {
   /** S15.7's try (2026-11-27): the bulk cleared and `rows` standing as tombs of its store, on a copy, rendered with
    * the real renderer; the refusal answered, nothing changed */
   refuseTry = false;
+  /** S1's bound, made small (2026-11-27, the mend of vf-clear.1): the try refuses a record in which a kind's standing
+   * tombs and the rows tried together pass it, as `T(kind)` stands on every source of the kind whichever bulk names
+   * a tomb */
+  tombBound: number | undefined;
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],
@@ -311,6 +315,21 @@ class Model implements BulkRecordPort {
     this.log.push(`wouldPublish ${bulk} ${rows.length}`);
     if (this.refuseTry)
       return { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" };
+    if (this.tombBound !== undefined) {
+      const byKind = new Map<string, Set<string>>();
+      for (const t of [...this.marks.tombs(), ...rows]) {
+        const kind = kindOf(t.agent) ?? "";
+        const held = byKind.get(kind) ?? new Set<string>();
+        held.add(t.session);
+        byKind.set(kind, held);
+      }
+      for (const [kind, held] of byKind)
+        if (held.size > this.tombBound)
+          return {
+            rule: "bounds",
+            message: `T(${kind}) holds ${held.size}, over ${this.tombBound}`,
+          };
+    }
     const copy = {
       generations: this.generations,
       deleted: this.deleted,
@@ -349,6 +368,8 @@ interface Setup {
   store?: (name: string) => Partial<StoreRow>;
   split?: boolean;
   legacy?: { state: "kept" | "serving"; bytes: number | null };
+  /** a store's sessions are answered once this settles */
+  hold?: Promise<void>;
 }
 
 /** A clear's world: This Mac's claude ran here (r1, r2), a spark's run (s1), Work's session (w1), codex brought in. */
@@ -398,6 +419,7 @@ function world(setup: Setup = {}) {
     },
     storeSessions: async (name) => {
       log.push(`storeSessions ${name}`);
+      await setup.hold;
       return listed[name] ?? [];
     },
     reloadEnrollment: async () => {
@@ -802,9 +824,10 @@ describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
     expect(
       w.log.filter((call) => /^(wouldPublish|tombstone|clear|apply|deleteStore)/.test(call)),
     ).toEqual([
-      "wouldPublish profile:work 1",
-      `wouldPublish ran:${CC} 2`,
-      "wouldPublish out:codex 0",
+      // each bulk is tried with the rows of every bulk the clear clears (w1, r1, r2): tombs of one kind add up
+      "wouldPublish profile:work 3",
+      `wouldPublish ran:${CC} 3`,
+      "wouldPublish out:codex 3",
       "tombstone profile:work profile-work 1",
       `tombstone ran:${CC} ${HERE} 2`,
       "clear profile:work",
@@ -854,6 +877,74 @@ describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
     });
     for (const w of [reading, splitting, unsettled, running])
       expect(w.log.filter((call) => /^(tombstone|clear|apply|deleteStore)/.test(call))).toEqual([]);
+  });
+
+  it("is tried with every bulk's rows together: two bulks whose tombs pass the bound alone and not together refuse clear-failed, with no tomb, clear or apply", async () => {
+    const w = world({
+      listed: { [HERE]: [row(CC, "r1")], "profile-work": [row(CC, "w1", { root: WORK.root })] },
+    });
+    // claude's tombs: ran r1 and r2 (2), Work's w1 (1); each alone is within 2, together 3 are not
+    w.model.tombBound = 2;
+    const tried = (bulk: BulkId, sessions: string[]) =>
+      w.model.wouldPublish(
+        bulk,
+        sessions.map((session) => ({ agent: CLAUDE, session })),
+        AT,
+      );
+    expect(tried(`ran:${CC}`, ["r1", "r2"])).toBe(undefined);
+    expect(tried("profile:work", ["w1"])).toBe(undefined);
+    expect(tried(`ran:${CC}`, ["r1", "r2", "w1"])?.rule).toBe("bounds");
+    w.log.length = 0;
+    expect(await refusedWith(w.bulks.clearAll())).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(w.log.filter((call) => /^(tombstone|clear|apply|deleteStore)/.test(call))).toEqual([]);
+    expect(w.marks.tombs()).toEqual([]);
+    expect(w.model.record.stores.map((store) => store.name)).toEqual(
+      expect.arrayContaining([HERE, "profile-work"]),
+    );
+  });
+});
+
+describe("a clear in flight reads `clearing`", () => {
+  it("a bulk's clear, and the Sparks clear, from the moment each is asked to its answer", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] }, hold: held });
+    const clearing = w.bulks.clear(`ran:${CC}`);
+    while (!w.log.includes(`storeSessions ${HERE}`)) await new Promise((r) => setImmediate(r));
+    expect(w.bulks.clearing(`ran:${CC}`)).toBe(true);
+    expect(w.bulks.clearing("out:codex")).toBe(false);
+    expect((await w.bulks.list()).bulks.find((bulk) => bulk.id === `ran:${CC}`)?.state).toBe(
+      "clearing",
+    );
+    release();
+    await clearing;
+    expect(w.bulks.clearing(`ran:${CC}`)).toBe(false);
+
+    // the Sparks clear: said under way from the ask, `clearing` while its work runs
+    let finish = () => {};
+    const working = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    expect(w.bulks.sparksClearUnderWay()).toBe(undefined);
+    let inside = false;
+    const sparks = w.bulks.sparksClear(async () => {
+      inside = true;
+      await working;
+    });
+    expect(w.bulks.sparksClearUnderWay()).toBeInstanceOf(Promise);
+    while (!inside) await new Promise((r) => setImmediate(r));
+    expect(w.bulks.clearing("sparks")).toBe(true);
+    finish();
+    await sparks;
+    await new Promise((r) => setImmediate(r));
+    expect(w.bulks.clearing("sparks")).toBe(false);
+    expect(w.bulks.sparksClearUnderWay()).toBe(undefined);
   });
 });
 

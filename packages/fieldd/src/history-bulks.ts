@@ -96,8 +96,26 @@ export interface SparksBulkSteps {
   /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
    * ready). Changes nothing. */
   refuseUnready(): Promise<void>;
-  /** steps 3 to 7 for the Sparks bulk, at `at`; with no sparks store yet, nothing to clear in History */
-  commit(at: string): Promise<IndexClearedFigures>;
+  /** steps 3 to 7 for the Sparks bulk, at `at`. `afterTombs` runs once the tombs are durable and before the record
+   * changes: the clear is committed from there, and the sparks' own half must not wait for the publish, since a
+   * spark woken on the session the tombs name would revive it (S14.1) and the next render would read it back
+   * (mend of vf-clear.1, 2026-11-27). It is handed the time the marks record gave the tombs (the latest), which the
+   * sparks' records take as the clear's date, so I8's finish can tell a spark this clear recorded from one it did
+   * not (`SparksOwnHalf.committed`). With no sparks store and no sparks' live mark, History has nothing to clear and
+   * `afterTombs` runs at once with `at`. */
+  commit(at: string, afterTombs: (tombedAt: string) => void): Promise<IndexClearedFigures>;
+}
+
+/** The Sparks bulk's own half (S16 item 8), which `spark-history-clear.ts` registers so that I8's finish of a Sparks
+ * clear a fieldd left unfinished does it too (mend of vf-clear.1, 2026-11-27). Neither throws: each logs what it
+ * could not do, and the next Sparks clear does it again. */
+export interface SparksOwnHalf {
+  /** the commit point of the Sparks clear whose tombs were written at `at`: every spark whose record does not yet
+   * say that clear gets its run files moved aside and its session dropped; a deleted spark's run files are moved
+   * aside. A spark whose record already says it (a conversation begun after the clear) is never touched. */
+  committed(at: string): void;
+  /** once the cleared record is published: every aside folder of the sparks' run files removed */
+  published(): void;
 }
 
 /** The bulk a clear works on right now, said `clearing` by the reads. */
@@ -138,6 +156,10 @@ export class HistoryBulks {
   readonly #joins = new Map<BulkId, Promise<IndexClearedFigures>>();
   /** the clears' one lock: the last one asked */
   #queue: Promise<unknown> = Promise.resolve();
+  /** each Sparks clear asked and not yet answered, from the moment it is asked (a spark's wake waits for them) */
+  readonly #sparksAsked = new Set<Promise<unknown>>();
+  /** the Sparks bulk's own half, for I8's finish of a Sparks clear */
+  #sparksHalf: SparksOwnHalf | undefined;
 
   constructor(opts: HistoryBulksOptions) {
     this.#opts = opts;
@@ -321,23 +343,52 @@ export class HistoryBulks {
   /** The Sparks bulk's own clear (`spark-history-clear.ts`, S16 item 8): `work` runs under the clears' one lock with
    * the Sparks bulk said `clearing`, and is handed its two steps. Nothing else calls this. */
   sparksClear<T>(work: (steps: SparksBulkSteps) => Promise<T>): Promise<T> {
-    return this.#serial(async () => {
+    const asked = this.#serial(async () => {
       this.#clearing.add("sparks");
       try {
         let ready: { stores: StoresResponse; def: BulkDef | undefined } | undefined;
         return await work({
           refuseUnready: async () => {
             const def = this.#record.bulks().find((bulk) => bulk.id === "sparks");
-            ready = { stores: await this.#refuseUnready(def ? [def] : [], false), def };
+            const stores = await this.#refuseUnready(def ? [def] : [], false);
+            // No sparks store in the record yet (a record not yet first published, a publish refused or rolled back,
+            // the coalesce after a spark's first session) while sparks' sessions are marked: a clear now would
+            // tombstone nothing, and the next render would make the store with those sessions in it. Refused
+            // `reading`, before the stop, changing nothing (mend of vf-clear.1, 2026-11-27).
+            if (def === undefined) {
+              let marked: number;
+              try {
+                marked = this.#record.members("sparks").length;
+              } catch (error) {
+                throw this.#failed("the sparks' marked sessions could not be read", error);
+              }
+              if (marked > 0) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+            }
+            ready = { stores, def };
           },
-          commit: async (at) => {
+          commit: async (at, afterTombs) => {
             if (ready === undefined)
               throw new Error("the Sparks bulk's clear committed before its refusals");
             const { stores, def } = ready;
-            if (def === undefined) return { sessions: 0, bytes: 0 };
+            if (def === undefined) {
+              this.#afterTombs(() => afterTombs(at));
+              return { sessions: 0, bytes: 0 };
+            }
             const plan = await this.#plan(def, stores);
             this.#tryRecord([plan], at);
             this.#tombstone([plan]);
+            // committed: the sparks' own half before the record changes (a spark's old session is dropped now)
+            let tombedAt = at;
+            try {
+              tombedAt = this.#tombedAt(def.store) ?? at;
+            } catch (error) {
+              this.#logger.warn(
+                "fieldd.history.sparks_tombs_unread",
+                "The Sparks clear's tombs could not be read back; its date is the clear's own",
+                { reason: reasonOf(error) },
+              );
+            }
+            this.#afterTombs(() => afterTombs(tombedAt));
             return (await this.#commit([plan], at))[0] ?? { sessions: 0, bytes: 0 };
           },
         });
@@ -345,6 +396,44 @@ export class HistoryBulks {
         this.#clearing.delete("sparks");
       }
     });
+    this.#sparksAsked.add(asked);
+    void asked.then(
+      () => this.#sparksAsked.delete(asked),
+      () => this.#sparksAsked.delete(asked),
+    );
+    return asked;
+  }
+
+  /** Whether a bulk is being cleared now: a clear in flight here, or one a fieldd that died left to finish (I8). The
+   * reads say such a bulk `clearing`. */
+  clearing(bulk: BulkId): boolean {
+    return this.#busy().has(bulk);
+  }
+
+  /** The Sparks clears asked and not yet answered, settled together; undefined when none is (mend of vf-clear.1,
+   * 2026-11-27). A spark's wake (`SparkService`) waits for it, so no wake resumes a session such a clear drops: the
+   * answer is true from the moment the clear is asked, before it holds the lock. */
+  sparksClearUnderWay(): Promise<void> | undefined {
+    if (this.#sparksAsked.size === 0) return undefined;
+    return Promise.allSettled([...this.#sparksAsked]).then(() => undefined);
+  }
+
+  /** `spark-history-clear.ts` registers the Sparks bulk's own half, which I8's finish of a Sparks clear runs. */
+  setSparksOwnHalf(half: SparksOwnHalf): void {
+    this.#sparksHalf = half;
+  }
+
+  #afterTombs(afterTombs: () => void): void {
+    try {
+      afterTombs();
+    } catch (error) {
+      // the clear is committed: what failed of the sparks' own half is the Sparks clear's to say
+      this.#logger.warn(
+        "fieldd.history.sparks_half_unfinished",
+        "The sparks' own half of a committed clear did not finish",
+        { reason: reasonOf(error) },
+      );
+    }
   }
 
   async #clearOne(bulk: BulkId): Promise<IndexClearedFigures> {
@@ -467,6 +556,8 @@ export class HistoryBulks {
         );
         continue;
       }
+      // a Sparks clear: its own half, as at its commit point, before the record changes (mend of vf-clear.1)
+      if (bulk === "sparks") this.#sparksCommitted(store);
       // the model already moved this bulk past that store (its clear reached the model and not rosetta: a record
       // rosetta refused, or one that could not be written): only the publish is left to do
       if (def.store !== store) {
@@ -502,6 +593,8 @@ export class HistoryBulks {
       return undefined;
     });
     if (outcome?.state === "rolled-back") return [];
+    if (outcome !== undefined && finished.some((each) => each.bulk === "sparks"))
+      this.#sparksPublished();
     this.#logger.info(
       "fieldd.history.unfinished_finished",
       "Clears a fieldd left unfinished were finished",
@@ -510,6 +603,60 @@ export class HistoryBulks {
       },
     );
     return finished;
+  }
+
+  /** I8's finish of a Sparks clear, before its record changes: the sparks' own half at the time its tombs were
+   * written (the latest tomb of that clear's store), so a spark whose record already says a later clear, or a
+   * conversation begun since, is left as it is. */
+  #sparksCommitted(store: string): void {
+    const half = this.#sparksHalf;
+    if (half === undefined) {
+      this.#logger.warn(
+        "fieldd.history.sparks_half_missing",
+        "A Sparks clear was finished with no one to finish the sparks' own half",
+        { store },
+      );
+      return;
+    }
+    let at: string | undefined;
+    try {
+      at = this.#tombedAt(store);
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.sparks_half_unread",
+        "The Sparks clear's tombs could not be read; the sparks' own half waits",
+        { store, reason: reasonOf(error) },
+      );
+      return;
+    }
+    if (at === undefined) return;
+    const when = at;
+    this.#afterTombs(() => half.committed(when));
+  }
+
+  /** The time the marks record gave the Sparks clear's tombs of `store`: the latest; undefined when none stands. */
+  #tombedAt(store: string): string | undefined {
+    let at: string | undefined;
+    for (const tomb of this.#opts.marks.tombs())
+      if (
+        tomb.bulk === "sparks" &&
+        tomb.store === store &&
+        (at === undefined || Date.parse(tomb.at) > Date.parse(at))
+      )
+        at = tomb.at;
+    return at;
+  }
+
+  #sparksPublished(): void {
+    try {
+      this.#sparksHalf?.published();
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.sparks_half_unfinished",
+        "The sparks' own half of a committed clear did not finish",
+        { reason: reasonOf(error) },
+      );
+    }
   }
 
   /** Step 2 (S15.7): refuse, changing nothing. Answers rosetta's list of stores it decided on. `running` holds the
@@ -615,21 +762,27 @@ export class HistoryBulks {
   }
 
   /** Between steps 3 and 4 (S15.7 as amended 2026-11-27): each bulk's record tried with the rows step 4 is about to
-   * tombstone (`record.wouldPublish`), changing nothing; a refusal answers `clear-failed` before any tomb. "Clear
-   * all" tries each of its bulks so, one by one: the member takes one bulk. */
+   * tombstone (`record.wouldPublish`), changing nothing; a refusal answers `clear-failed` before any tomb.
+   *
+   * "Clear all" tries each of its bulks so, one by one (the member takes one bulk), and each with the rows of EVERY
+   * bulk it clears, one row per (agent, session) (mend of vf-clear.1, 2026-11-27). A tomb of a kind lands in that
+   * kind's `T(kind)` on every source of the kind whichever bulk names it, and S1's bound and I5 read a tomb's agent and
+   * session, never its store: two bulks' tombs that pass alone can pass the bound together, and a clear tried bulk
+   * by bulk with its own rows would write tombs for a record that is refused at its publish, and at every one after.
+   * The Sparks bulk is never in "clear all", so no bulk-scoped exclude is tried here. */
   #tryRecord(plans: readonly ClearPlan[], at: string): void {
+    const every = new Map<string, { agent: string; session: string; set?: string }>();
+    for (const plan of plans)
+      for (const { agent, session, set } of plan.tombs) {
+        const key = keyOf(agent, session);
+        if (!every.has(key))
+          every.set(key, { agent, session, ...(set !== undefined ? { set } : {}) });
+      }
+    const rows = [...every.values()];
     for (const plan of plans) {
       let refused: { readonly rule: string; readonly message: string } | undefined;
       try {
-        refused = this.#record.wouldPublish(
-          plan.def.id,
-          plan.tombs.map(({ agent, session, set }) => ({
-            agent,
-            session,
-            ...(set !== undefined ? { set } : {}),
-          })),
-          at,
-        );
+        refused = this.#record.wouldPublish(plan.def.id, rows, at);
       } catch (error) {
         throw this.#failed("the record the clear would publish could not be tried", error);
       }

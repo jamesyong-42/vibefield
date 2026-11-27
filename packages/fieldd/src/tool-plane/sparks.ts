@@ -216,6 +216,10 @@ export interface SparkServiceOptions {
     /** OB custody — the spark this wake is waking */
     spark?: SparkId,
   ): Promise<{ runtimeRunId: string } | undefined>;
+  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the Sparks clears asked and not yet answered
+   * (`HistoryBulks.sparksClearUnderWay`; vh-6 wires it), undefined when none is. A wake waits for them before it reads
+   * the spark's session, so it never resumes the session such a clear drops. */
+  sparkHistoryClear?(): Promise<unknown> | undefined;
   now(): Date;
   readonly logger?: Logger;
 }
@@ -228,6 +232,8 @@ export class SparkService {
   readonly #logger: Logger;
   /** The wake under way for each spark, until it answers or refuses (`open`). */
   readonly #opening = new Map<SparkId, Promise<SparkSummary>>();
+  /** The wakes past their wait for a Sparks clear, until each answers or refuses (`wakesUnderWay`). */
+  readonly #waking = new Set<Promise<unknown>>();
 
   constructor(private readonly opts: SparkServiceOptions) {
     this.#logger = opts.logger ?? createNoopLogger();
@@ -258,7 +264,14 @@ export class SparkService {
     if (this.opts.store.named(params.name))
       throw refused("another spark has that name", "name-taken");
     this.opts.requireSupport(params.agent);
+    // HR-V4 (mend of vf-clear.1, 2026-11-27): a spark is born after a Sparks clear under way, never inside it
+    return this.#afterSparksClear(() => this.#hatchNow(params, principal));
+  }
 
+  async #hatchNow(
+    params: ComposeSparksHatchParams,
+    principal: GrantPrincipal,
+  ): Promise<SparkSummary> {
     const id = SparkStore.mintId();
     const slug = sparkSlug(params.name, (s) => existsSync(join(this.opts.homes, s)));
     const folder = join(this.opts.homes, slug);
@@ -311,7 +324,40 @@ export class SparkService {
     return wake;
   }
 
-  async #wake(id: SparkId, principal: GrantPrincipal): Promise<SparkSummary> {
+  /** HR-V4 (mend of vf-clear.1, 2026-11-27): the wakes that began before a Sparks clear was asked, settled together.
+   * The clear awaits them before it stops the sparks' runs (`SparkHistoryClear`'s `wakes`), so a wake's run is live
+   * by then and stopped with the rest; a wake asked later waits for the clear instead. */
+  wakesUnderWay(): Promise<void> {
+    return Promise.allSettled([...this.#waking]).then(() => undefined);
+  }
+
+  #wake(id: SparkId, principal: GrantPrincipal): Promise<SparkSummary> {
+    return this.#afterSparksClear(() => this.#wakeNow(id, principal));
+  }
+
+  /** `work` (a wake, or a hatch's first launch) once no Sparks clear is asked: wait for the clears, then look again.
+   * From the last look to the count below nothing awaits, so a clear asked after it finds `work` among the wakes
+   * under way. */
+  async #afterSparksClear<T>(work: () => Promise<T>): Promise<T> {
+    for (
+      let under = this.opts.sparkHistoryClear?.();
+      under !== undefined;
+      under = this.opts.sparkHistoryClear?.()
+    )
+      await under.then(
+        () => undefined,
+        () => undefined,
+      );
+    const running = work();
+    this.#waking.add(running);
+    void running.then(
+      () => this.#waking.delete(running),
+      () => this.#waking.delete(running),
+    );
+    return running;
+  }
+
+  async #wakeNow(id: SparkId, principal: GrantPrincipal): Promise<SparkSummary> {
     const spark = this.opts.store.get(id);
     if (!spark) throw new RpcCallError("NOT_FOUND", "no such spark", false);
     const runs = this.opts.runs();

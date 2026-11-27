@@ -31,7 +31,7 @@ import type {
 import { placeOf } from "../src/index-sets";
 import { RpcCallError } from "../src/native-link";
 import { CLEARED_ASIDE_PREFIX, SparkHistoryClear, sparksHolding } from "../src/spark-history-clear";
-import { SparkStore } from "../src/tool-plane/sparks";
+import { SparkService, SparkStore } from "../src/tool-plane/sparks";
 
 // HR-V4 (2026-11-26; S16 items 8 and 9, build question 6) — clearing spark history (vh-5): every spark run stopped first, or
 // nothing is removed; the Sparks bulk cleared by S15.7's steps; each spark's own lines removed with its kept record
@@ -72,6 +72,16 @@ interface Setup {
   settled?: boolean;
   split?: boolean;
   building?: boolean;
+  /** the sparks' live marks (v1 in Vela's folder, c1 a crew in Orion's); false leaves This Mac's r1 alone */
+  sparkMarks?: boolean;
+}
+
+/** What History's half does wrong, when told (2026-11-27, the mend of vf-clear.1). */
+interface Faults {
+  tryRefused: boolean;
+  tombsFail: boolean;
+  clearFails: boolean;
+  apply: "applied" | "rolled-back" | "throw";
 }
 
 function env(setup: Setup = {}) {
@@ -124,25 +134,35 @@ function env(setup: Setup = {}) {
 
   // History's half: the marks, the record, the stores, the runs
   const marks: SessionMarkFacts[] = [
-    {
-      agent: CLAUDE,
-      session: "v1",
-      cwd: vela.folder,
-      spark: vela.id,
-      at: BEFORE,
-      learned: "spawn",
-      set: "native",
-    },
-    {
-      agent: CLAUDE,
-      session: "c1",
-      cwd: join(orion.folder, "crew"),
-      at: BEFORE,
-      learned: "spawn",
-      set: "native",
-    },
+    ...(setup.sparkMarks === false
+      ? []
+      : [
+          {
+            agent: CLAUDE,
+            session: "v1",
+            cwd: vela.folder,
+            spark: vela.id,
+            at: BEFORE,
+            learned: "spawn",
+            set: "native",
+          },
+          {
+            agent: CLAUDE,
+            session: "c1",
+            cwd: join(orion.folder, "crew"),
+            at: BEFORE,
+            learned: "spawn",
+            set: "native",
+          },
+        ]),
     { agent: CLAUDE, session: "r1", cwd: "/w/app", at: BEFORE, learned: "spawn", set: "native" },
   ];
+  const faults: Faults = {
+    tryRefused: false,
+    tombsFail: false,
+    clearFails: false,
+    apply: "applied",
+  };
   const tombs: SessionTombFacts[] = [];
   const markPort: MarksPort = {
     live: () =>
@@ -153,11 +173,15 @@ function env(setup: Setup = {}) {
     isMarked: (agent, session) => marks.some((m) => m.agent === agent && m.session === session),
     tombstone: (rows, of) => {
       log.push(`tombstone ${of.bulk} ${of.store} ${rows.map((r) => r.session).join(",")}`);
+      if (faults.tombsFail) throw new Error("ENOSPC: the marks record could not be made durable");
       for (const each of rows) tombs.push({ ...each, bulk: of.bulk, store: of.store, at: AT });
       return rows.length;
     },
   };
+  // the store the record rosetta last took names (what `bulks()` reads, as the record's model reads what it wrote),
+  // and the one a clear moved the model to, which a publish makes the record's
   let storeName = setup.store === undefined ? "sparks" : setup.store;
+  let next: string | null = null;
   const listed = setup.listed ?? [row("v1", vela.folder), row("v0", join(homes, "gone"))];
   const record: BulkRecordPort = {
     bulks: () => (storeName === null ? [] : [{ id: "sparks", store: storeName } satisfies BulkDef]),
@@ -166,15 +190,21 @@ function env(setup: Setup = {}) {
     },
     clear: (bulk: BulkId) => {
       log.push(`clear ${bulk}`);
+      if (faults.clearFails) throw new Error("fieldd died here");
       const deleting = storeName ?? "";
-      storeName = "sparks-g2";
-      return { deleting, next: storeName };
+      next = "sparks-g2";
+      return { deleting, next };
     },
     endProfile: () => {
       throw new Error("a profile ended");
     },
     apply: async (): Promise<ReloadOutcome> => {
       log.push("apply");
+      if (faults.apply === "throw") throw new Error("the record could not be written");
+      if (faults.apply === "rolled-back")
+        return { state: "rolled-back", reason: "rosetta refused the record" };
+      if (next !== null) storeName = next;
+      next = null;
       return {
         state: "applied",
         response: {
@@ -202,10 +232,16 @@ function env(setup: Setup = {}) {
           session,
           ...(set !== undefined ? { set } : {}),
         })),
-    unfinished: () => [],
+    // I8: the sparks' store the record still lists, named by a tomb of the Sparks bulk
+    unfinished: () =>
+      storeName !== null && tombs.some((t) => t.bulk === "sparks" && t.store === storeName)
+        ? [{ bulk: "sparks", store: storeName }]
+        : [],
     wouldPublish: (bulk, rows) => {
       log.push(`wouldPublish ${bulk} ${rows.length}`);
-      return undefined;
+      return faults.tryRefused
+        ? { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" }
+        : undefined;
     },
     written: () => true,
   };
@@ -242,6 +278,7 @@ function env(setup: Setup = {}) {
       throw new Error("deleted outside the record");
     },
   };
+  const hooks: { stopHeld?: Promise<void>; wakes?: () => Promise<unknown> } = {};
   let live = [...(setup.live ?? [])];
   const stubborn = new Set(setup.stubborn ?? []);
   const late: string[] = [];
@@ -253,6 +290,7 @@ function env(setup: Setup = {}) {
     liveIn: (bulk) => (bulk === "sparks" ? live.map((runtimeRunId) => ({ runtimeRunId })) : []),
     stopIn: async (bulk) => {
       log.push(`stopIn ${bulk}`);
+      await hooks.stopHeld;
       const before = live.length;
       live = live.filter((run) => stubborn.has(run));
       const left = [...live];
@@ -290,6 +328,7 @@ function env(setup: Setup = {}) {
       },
     },
     filesDir,
+    wakes: () => hooks.wakes?.() ?? Promise.resolve(),
     now: () => new Date(AT),
   });
   const files = () =>
@@ -311,12 +350,32 @@ function env(setup: Setup = {}) {
     files,
     tombs,
     writes,
+    bulks,
+    faults,
+    hooks,
     /** a run the runtime starts between the stop and the look after it */
     lateRun: (run: string) => {
       late.push(run);
     },
+    /** a run live in the sparks' bulk now */
+    goLive: (run: string) => {
+      live.push(run);
+    },
   };
 }
+
+/** A spark's run files as they lie in its folder (not what a clear moved aside). */
+const runFiles = (e: ReturnType<typeof env>) =>
+  Object.fromEntries(
+    Object.entries(e.files()).map(([id, names]) => [
+      id,
+      names.filter((name) => name.endsWith(".jsonl")),
+    ]),
+  );
+
+const ticks = async (n = 10) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+};
 
 const refusedWith = async (work: Promise<unknown>) => {
   const error = await work.then(
@@ -329,12 +388,15 @@ const refusedWith = async (work: Promise<unknown>) => {
 };
 
 describe("clearing spark history (S16 item 8)", () => {
-  it("stops the sparks' runs first, then History's steps, then each spark's own lines and record: in that order", async () => {
+  // Changed in the open by the mend of vf-clear.1 (2026-11-27): the sparks' own half (each spark's lines moved aside,
+  // then its record) runs as soon as the tombs are durable, before the record changes, so no spark keeps the session
+  // a committed clear tombstoned while its publish is refused or never reached; the aside lines go once published.
+  it("stops the sparks' runs first, then History's steps; each spark's own lines and record go once the tombs are durable, before the record changes", async () => {
     const e = env({ live: ["run-vela", "crew-orion-1"] });
     const answer = await e.clearer.clear();
     expect(ComposeSparksHistoryClearResult.parse(answer)).toEqual(answer);
     expect(answer).toEqual({ cleared: { conversations: 2, bytes: 4096 }, sparks: 2, stopped: 2 });
-    expect(e.log.slice(0, 7)).toEqual([
+    expect(e.log.slice(0, 5)).toEqual([
       "stores",
       "stopIn sparks",
       "storeSessions sparks",
@@ -342,13 +404,109 @@ describe("clearing spark history (S16 item 8)", () => {
       // what the store holds (v1, v0) with the sparks' live marks (v1, and the crew's c1 in a spark's folder); This
       // Mac's r1 is no spark's and stays
       "tombstone sparks sparks v1,v0,c1",
+    ]);
+    // then each spark's record, in the store's own order, and only then the record cleared and applied
+    expect(e.log.slice(5, 7).sort()).toEqual(
+      [`record ${e.orion.id}`, `record ${e.vela.id}`].sort(),
+    );
+    expect(e.log.slice(7)).toEqual(["clear sparks", "apply"]);
+    // the lines are gone, and so is the folder they were moved aside into
+    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
+  });
+
+  it("History's half refused after the stop (the try, or tombs that cannot be made durable) is clear-failed and moves nothing: every run file, session and date as it was", async () => {
+    for (const fault of ["tryRefused", "tombsFail"] as const) {
+      const e = env({ live: ["run-vela"] });
+      e.faults[fault] = true;
+      const filesBefore = e.files();
+      expect(await refusedWith(e.clearer.clear()), fault).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "clear-failed" },
+      });
+      // the runs were stopped: the refusal came after
+      expect(e.log, fault).toContain("stopIn sparks");
+      expect(e.tombs, fault).toEqual([]);
+      expect(
+        e.log.filter((line) => /^(record|clear|apply)/.test(line)),
+        fault,
+      ).toEqual([]);
+      expect(e.files(), fault).toEqual(filesBefore);
+      for (const spark of [e.vela, e.orion]) {
+        expect(e.sparkStore.get(spark.id)?.session, fault).toEqual(spark.session);
+        expect(e.sparkStore.get(spark.id)?.historyClearedAt, fault).toBeUndefined();
+      }
+    }
+  });
+
+  it("a clear committed and not published (rosetta refused the record, the record not written, the record not cleared) keeps no spark's session; I8 then finishes it, the lines included, and leaves a conversation begun since", async () => {
+    for (const fault of ["rolled-back", "throw", "clearFails"] as const) {
+      const e = env();
+      if (fault === "clearFails") e.faults.clearFails = true;
+      else e.faults.apply = fault;
+      expect((await refusedWith(e.clearer.clear())).details, fault).toEqual({
+        service: "index",
+        state: "clear-failed",
+      });
+      // committed: the tombs stand, every spark's session is dropped and its date set, the lines are out of reach
+      expect(
+        e.tombs.map((t) => t.session),
+        fault,
+      ).toEqual(["v1", "v0", "c1"]);
+      for (const spark of [e.vela, e.orion]) {
+        expect(e.sparkStore.get(spark.id)?.session, fault).toBeUndefined();
+        expect(e.sparkStore.get(spark.id)?.historyClearedAt, fault).toBe(AT);
+      }
+      expect(runFiles(e), fault).toEqual({
+        "sp-gone0003": [],
+        [e.orion.id]: [],
+        [e.vela.id]: [],
+      });
+      // Vela is woken: a new conversation, its own run file, after the clear
+      const vela = e.sparkStore.get(e.vela.id) as SparkRecord;
+      e.sparkStore.write({ ...vela, session: { runtimeRunId: "run-new" } });
+      writeFileSync(join(e.filesDir, e.vela.id, "run-new.jsonl"), '{"seq":1,"run":"run-new"}\n');
+      // the next ready: History's half finished, the aside lines removed, the new conversation left as it is
+      e.faults.apply = "applied";
+      e.faults.clearFails = false;
+      expect(await e.bulks.finishInterrupted(), fault).toEqual([
+        { bulk: "sparks", store: "sparks" },
+      ]);
+      expect(e.files(), fault).toEqual({
+        "sp-gone0003": ["kept.json", "notes.txt"],
+        [e.orion.id]: ["kept.json", "notes.txt"],
+        [e.vela.id]: ["kept.json", "notes.txt", "run-new.jsonl"],
+      });
+      expect(e.sparkStore.get(e.vela.id)?.session, fault).toEqual({ runtimeRunId: "run-new" });
+      expect(e.sparkStore.get(e.vela.id)?.historyClearedAt, fault).toBe(AT);
+    }
+  });
+
+  it("a fieldd that died between the tombs and the sparks' own half: I8 drops each session at the tombs' date and removes the lines before it publishes", async () => {
+    const e = env();
+    const TOMBED = "2026-11-27T06:00:00.000Z";
+    // the Sparks clear's tombs stand; nothing of the sparks' own half ran
+    e.tombs.push(
+      { agent: CLAUDE, session: "v1", bulk: "sparks", store: "sparks", at: TOMBED },
+      { agent: CLAUDE, session: "c1", bulk: "sparks", store: "sparks", at: TOMBED },
+    );
+    expect(await e.bulks.finishInterrupted()).toEqual([{ bulk: "sparks", store: "sparks" }]);
+    expect(e.log.filter((line) => /^(record|clear|apply)/.test(line)).slice(-2)).toEqual([
       "clear sparks",
       "apply",
     ]);
-    // then each spark's record, in the store's own order
-    expect(e.log.slice(7).sort()).toEqual([`record ${e.orion.id}`, `record ${e.vela.id}`].sort());
-    // the lines go between History's half and the records: none is left once the records are written
-    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
+    expect(e.log.filter((line) => line.startsWith("record")).sort()).toEqual(
+      [`record ${e.orion.id}`, `record ${e.vela.id}`].sort(),
+    );
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(TOMBED);
+    }
+    expect(e.files()).toEqual({
+      "sp-gone0003": ["kept.json", "notes.txt"],
+      [e.orion.id]: ["kept.json", "notes.txt"],
+      [e.vela.id]: ["kept.json", "notes.txt"],
+    });
   });
 
   it("drops each spark's session and sets the clear's date in one signed write; nothing else of the record moves", async () => {
@@ -436,8 +594,26 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
-  it("with no sparks store yet, History has nothing to clear, and the sparks' own lines and sessions still go", async () => {
-    const e = env({ store: null });
+  // Changed in the open by the mend of vf-clear.1 (2026-11-27): this row had the sparks' live marks v1 and c1 with no
+  // sparks store, and asserted no tomb; the next render would have made the store with v1 and c1 in it, reading back
+  // what was just cleared. With no store and the sparks' sessions marked, the clear is refused `reading` before the
+  // stop; the answer of 0 and 0 stands only when no spark's session is marked (the row after).
+  it("with no sparks store yet and the sparks' sessions marked, refused reading before any stop, changing nothing", async () => {
+    const e = env({ store: null, live: ["run-vela"] });
+    const filesBefore = e.files();
+    expect(await refusedWith(e.clearer.clear())).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "reading" },
+    });
+    expect(e.log).toEqual(["stores"]);
+    expect(e.tombs).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+  });
+
+  it("with no sparks store yet and no spark's session marked, History has nothing to clear, and the sparks' own lines and sessions still go", async () => {
+    const e = env({ store: null, sparkMarks: false });
     const answer = await e.clearer.clear();
     expect(answer).toEqual({ cleared: { conversations: 0, bytes: 0 }, sparks: 2, stopped: 0 });
     expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
@@ -469,6 +645,80 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
     fail = false;
     await e.clearer.clear();
+    expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+  });
+});
+
+describe("a spark's wake and the Sparks clear (2026-11-27, the mend of vf-clear.1)", () => {
+  const principal = { kind: "local-token" } as never;
+  const service = (
+    e: ReturnType<typeof env>,
+    calls: string[],
+    resumeHeld: Promise<void> = Promise.resolve(),
+  ) =>
+    new SparkService({
+      store: e.sparkStore,
+      homes: e.homes,
+      requireSupport: () => {},
+      profileSets: async () => [],
+      runs: () => [],
+      spawn: async () => {
+        calls.push("spawn");
+        return { runtimeRunId: "run-fresh" };
+      },
+      resume: async (run) => {
+        calls.push(`resume ${run}`);
+        await resumeHeld;
+        return { runtimeRunId: run };
+      },
+      sparkHistoryClear: () => e.bulks.sparksClearUnderWay(),
+      now: () => new Date(AT),
+    });
+
+  it("a wake asked while the clear runs waits for it, and starts a new conversation: the cleared session is never resumed", async () => {
+    const e = env({ live: ["run-vela"] });
+    let release = () => {};
+    e.hooks.stopHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    const sparks = service(e, calls);
+    e.hooks.wakes = () => sparks.wakesUnderWay();
+    const clearing = e.clearer.clear();
+    while (!e.log.includes("stopIn sparks")) await ticks(1);
+    const woke = sparks.open(e.vela.id, principal);
+    await ticks();
+    expect(calls).toEqual([]);
+    release();
+    await clearing;
+    await woke;
+    expect(calls).toEqual(["spawn"]);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-fresh" });
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+  });
+
+  it("a wake under way when the clear is asked is answered before the stop, and its run is stopped and its session dropped", async () => {
+    const e = env();
+    let release = () => {};
+    const resumeHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    const sparks = service(e, calls, resumeHeld);
+    e.hooks.wakes = () => sparks.wakesUnderWay();
+    const woke = sparks.open(e.vela.id, principal);
+    await ticks();
+    expect(calls).toEqual(["resume run-vela"]);
+    const clearing = e.clearer.clear();
+    await ticks();
+    expect(e.log).not.toContain("stopIn sparks");
+    // the resumed run is live by the time it is answered
+    e.goLive("run-vela");
+    release();
+    await woke;
+    const answer = await clearing;
+    expect(answer.stopped).toBe(1);
     expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
     expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
   });
