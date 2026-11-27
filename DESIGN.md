@@ -2968,6 +2968,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       quiet line a turn, and called it the turn's line. Every reply of a turn is drawn (HR-D7), so the tools between
       two replies are a line of their own with their own count, as History's service gives a turn's parts and the
       shared view draws them.
+    - *Amended 2026-11-27 (track HR; the lead, after the post-join review):* **a turn's other parts.** A request
+      inside a turn, an agent's question or its ask for a permission, draws no line in the thread: the needs-you card
+      holds an ask (below), and an answer given there stands as VibeField's own line (below, "VibeField's own acts").
+      Of how a turn ended, only a failed turn draws a line (below, "The honest lines"). A turn cut off, stopped or
+      still open draws none. A turn of an agent whose turns' ends History's service does not record draws none from
+      it either; there the record's own line says a turn failed (below, "The honest lines").
   - **Its rows, from the top:**
     - **Day lines,** where the day changes: centred, 11/500 in tertiary ink, padded 14 at their top (the Sparks page's
       `m-day`). "Today", "Yesterday", else the weekday and the date ("Mon, Nov 2"), by the window's own clock.
@@ -3054,8 +3060,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       said for VibeField's own lines alone: your words, a wake, an answer, a notify. The failed turn's line (the
       fourth above) is drawn once, after its turn: from History's service when it says the turn failed, else from the
       record's own line for that turn while History's service says nothing of how it ended. A turn you stopped reads
-      as a finished turn, as before: neither says it. After a rewind in the terminal both tellings stand in order,
-      unmarked, as before.
+      as a finished turn, as before: the thread says nothing of it. After a rewind in the terminal both tellings stand
+      in order, unmarked, as before. *Amended 2026-11-27 (track HR; the lead, after the post-join review):* this gave
+      as the reason that neither says it; History's service does say a turn was stopped, and the thread draws no line
+      for it ("What the thread draws", a turn's other parts).
   - **The thread's states** (track HR, 2026-11-26; HR-D5, HR-D16 and HR-D30, ruled by James). Never a blank.
     - **Catching up** (HR-D5): while History's service restarts or catches up, the thread keeps what it holds and says
       so at its foot: the living mark at 36, then 10, then "Catching up…", 12.5 regular in tertiary ink. The mark is
@@ -3065,12 +3073,21 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       living mark at 60, then 10, "Vela's conversation isn't available right now." in 13 regular in secondary ink
       over "VibeField is restarting it." in 12.5 regular in tertiary ink, then 10, **Try again**, a quiet pill at the
       head's act size, which reads it again. A refusal of another kind says the second line of the first read
-      (above, "The spark's transcript"). A History service too old to read a conversation by its turns has no words
-      of its own yet.
+      (above, "The spark's transcript"). A History service too old to read a conversation by its turns draws this
+      same state, word for word, both lines and **Try again**, and has no sentence of its own: VibeField ships its
+      History service and replaces an old one, so the state passes. *Amended 2026-11-27 (track HR; the lead, after
+      the post-join review):* this said such a service had no words of its own yet.
     - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
       at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
       cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not
       return: the spark has worked.
+    - *Amended 2026-11-27 (track HR; the lead, after the post-join review, told to James):* **a conversation History
+      does not hold.** A spark that has worked, with nothing of its conversation in History's service to draw, never
+      stands blank. After a clear the cleared line above is the thread's content, as written. Where History's service
+      does not hold the conversation (above, "Every run, one conversation": a session begun where VibeField could not
+      see it start, for an agent not brought in), the thread says once, at its top, in the honest lines' look:
+      "Vela's earlier conversation isn't in History."
+      It leaves when the next conversation has its first reply. The hello is not drawn for a spark that has worked.
   - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a), ruled by James). One picture stands as wide as the
     reply, at most 420, keeping its shape, corners 16. Two or more, or pictures with a video, stand as the shared
     view's rail of tiles. A video shows its first frame, its length and its size, and plays in place with a
@@ -14325,6 +14342,12 @@ field gives them, and “q” what was typed.
   "Vela's conversation isn't available right now." over "VibeField is restarting it." with **Try again** ·
   "Vela's earlier conversations were cleared on Nov 26." The first read's two lines, the earlier conversations' row,
   the new conversation's day line and Thinking… stay as they are, above.
+  - *Amended 2026-11-27 (track HR; the lead, after the post-join review, told to James):* once, at the top of the
+    thread of a spark that has worked whose conversation History's service does not hold:
+    "Vela's earlier conversation isn't in History."
+    A History service too old to read a conversation by its turns says the pair above for a conversation not
+    available right now, word for word, with **Try again**. A request inside a turn, and every end of a turn but a
+    failed one, says nothing.
 - A reply as it arrives (track HR, HR-D11 (a), slice HR-V5b; §8 "Chat's thread") has no words of its own: "Thinking…"
   gives way to the reply's words as Vela writes them.
 - Its quiet lines (TH-1): the tools' line, "Used 3 tools" ("Used 1 tool"), and its rows, one word for each of the
