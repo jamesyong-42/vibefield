@@ -165,11 +165,11 @@ struct FieldHistoryModelTests {
       (.stopped, "History on studio is stopped", "Its projects arrive when it runs again."),
       (
         .ready, "No projects yet",
-        "Your desktops have recorded none. Choose whose history they keep on a desktop (Settings → Agents)."
+        "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
       ),
       (
         nil, "No projects yet",
-        "Your desktops have recorded none. Choose whose history they keep on a desktop (Settings → Agents)."
+        "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
       ),
     ]
     for (index, title, text) in says {

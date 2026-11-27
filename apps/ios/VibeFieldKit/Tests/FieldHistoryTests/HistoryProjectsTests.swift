@@ -482,6 +482,10 @@ struct HistoryProjectsTests {
     let empty = FieldHistoryModel.emptyLedger(
       standing: projects.standing, index: projects.index, desktop: "studio", device: .iPhone)
     #expect(empty?.title == "No projects yet")
+    // HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — what you run is kept; the rest is brought in on a desktop
+    #expect(
+      empty?.text
+        == "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop.")
     projects.close()
     // an older desktop's door offers no index.status: the listing is believed
     let older = ProjectsDoor()

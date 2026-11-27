@@ -185,9 +185,11 @@ extension FieldHistoryModel {
     case .stopped?:
       return ("History on \(desktop) is stopped", "Its projects arrive when it runs again.")
     case nil, .ready?:
+      // HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone"; HR-D1, HR-D8) — what runs in VibeField is kept in
+      // History either way, and the rest is brought in from History on a desktop: the choice this note named is gone
       return (
         "No projects yet",
-        "Your desktops have recorded none. Choose whose history they keep on a desktop (Settings → Agents)."
+        "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
       )
     }
   }
