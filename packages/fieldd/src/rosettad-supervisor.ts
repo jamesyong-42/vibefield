@@ -91,6 +91,12 @@ import { createNoopLogger, type Logger } from "@vibefield/logging";
 // serves again. The mismatch is not charged to the restart intensity. Once per
 // mismatch: a second one right after a rebuild is a real failure, and a rebuild
 // that fails ends in `failed` with rosetta's own words.
+// *HR-V2 (2026-11-26, S15.6):* under a record of stores (format 2) rosettad
+// rebuilds each store's projection itself, by that store's own engine, so an
+// exit on the mismatch words is no rebuild owed: it is TERMINAL. The record is
+// read once at that moment; a `format` above 1 publishes `failed` naming both
+// schema numbers, spawns no `rosettad rebuild` and charges nothing to the
+// intensity window. No record, an unreadable one or format 1: the upgrade above.
 
 export type RosettadPhase =
   | "unconfigured"
@@ -125,7 +131,12 @@ export interface RosettadState extends RosettadHealth {
    * FULL: `--enroll <file>: runtime #N (kind "k", data_root "r"): <reason>`.
    * The failure `detail` keeps a 256-char tail per line, which cuts a real
    * path off before the reason; the index service reads these instead. Never
-   * projected to a client (the path is inside). Empty while nothing refused. */
+   * projected to a client (the path is inside). Empty while nothing refused.
+   * *HR-V2 (2026-11-26):* a format-2 record's refusal (S1) begins `--enroll
+   * <file>: store "…"`, a source's going on ` source #N (kind "k", root "r")`;
+   * a bad `delete` entry's begins `--enroll <file>: delete #N ("name")`, and a
+   * refusal of the whole record names neither. A root that is missing is a
+   * warning that begins `warning: `, never one of these lines. */
   enrollRefusals: readonly string[];
   /** AR-8b — the access modes the READY line said the generation enforces
    * (rosetta's `auth`: never the secrets). Absent or null until ready; while
@@ -789,6 +800,17 @@ export class RosettadSupervisor extends EventEmitter {
   private upgrade(mismatch: SchemaMismatch): void {
     if (this.stopped) return;
     const numbers = `schema ${mismatch.found} where this rosettad reads ${mismatch.expected}`;
+    if (this.recordFormat() > 1) {
+      // HR-V2 (2026-11-26, S15.6) — the header: terminal, no rebuild, nothing charged
+      this.publish({
+        phase: "failed",
+        origin: null,
+        pid: null,
+        announce: null,
+        detail: `rosettad would not open the index's projection at ${numbers}; under a record of stores rosettad rebuilds a store's projection itself, so this exit is a failure and no rebuild is run`,
+      });
+      return;
+    }
     if (this.rebuilt) {
       this.publish({
         phase: "failed",
@@ -822,6 +844,20 @@ export class RosettadSupervisor extends EventEmitter {
       if (this.launching === launching) this.launching = null;
     });
     this.launching = launching;
+  }
+
+  /** HR-V2 (2026-11-26, S15.6) — the record's `format`, read once, synchronously: 1 when there is no record, it
+   * cannot be read or parsed, or its `format` is not a number. */
+  private recordFormat(): number {
+    if (this.opts.enrollFile === undefined) return 1;
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(this.opts.enrollFile, "utf8"));
+      const format =
+        typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "format") : 1;
+      return typeof format === "number" && Number.isFinite(format) ? format : 1;
+    } catch {
+      return 1;
+    }
   }
 
   /** `rosettad rebuild` over serve's own projection, home and record (the

@@ -955,6 +955,68 @@ describe("RosettadSupervisor — a projection of another schema is rebuilt, not 
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(phases().slice(phases().indexOf("stopped") + 1)).toEqual([]);
   });
+
+  // HR-V2 (2026-11-26, S15.6) — under a record of stores rosettad rebuilds each store's projection itself, so a
+  // mismatch exit is TERMINAL there: never the external whole rebuild, never a retry, nothing charged. The rows
+  // above hold the format-1 record's upgrade unchanged.
+  const STORES_RECORD = JSON.stringify({ format: 2, stores: [{ name: "empty", sources: [] }] });
+  const pidsOf = (transitions: readonly RosettadState[]): Set<number> =>
+    new Set(transitions.flatMap((t) => (t.pid === null ? [] : [t.pid])));
+
+  it("HR-V2 — a format-2 record over a mismatched stamp is TERMINAL: failed naming both schemas, no rebuild spawned, no retry", async () => {
+    // LATE_DRAIN: the exit is composed once stderr ends, so the words are read before it
+    const { sup, transitions, phases, stamp, enrollFile, rebuilds } = upgradeRig("ok", {
+      timings: LATE_DRAIN,
+    });
+    writeFileSync(enrollFile, STORES_RECORD);
+    expect(await sup.start()).toBeNull();
+    await until(() => sup.state().phase === "failed", 6_000, "failed");
+    expect(sup.state().detail).toMatch(/schema 24 where this rosettad reads 27/);
+    expect(sup.state().detail).toMatch(/rebuilds a store's projection itself/);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(sup.state().phase).toBe("failed");
+    expect(rebuilds()).toEqual([]);
+    expect(readFileSync(stamp, "utf8").trim()).toBe("24");
+    // one generation, never retried: nothing went to the restart limit
+    expect(pidsOf(transitions).size).toBe(1);
+    expect(phases()).not.toContain("restarting");
+    expect(phases()).not.toContain("rebuilding");
+    expect(sup.state().pid).toBeNull();
+  });
+
+  it("HR-V2 — the same when the words trail the exit: the retry the exit scheduled is taken back, no rebuild runs", async () => {
+    // the exit is composed at the drain bound, before the words; its retry waits long enough to be taken back
+    const { sup, transitions, phases, enrollFile, rebuilds } = upgradeRig("ok", {
+      env: { FAKE_ROSETTAD_LATE_STDERR_MS: "1500" },
+      timings: {
+        ...T,
+        STDERR_DRAIN_MS: 200,
+        STARTUP_TIMEOUT_MS: 6_000,
+        RESTART_BASE_MS: 20_000,
+        RESTART_MAX_MS: 20_000,
+      },
+    });
+    writeFileSync(enrollFile, STORES_RECORD);
+    expect(await sup.start()).toBeNull();
+    await until(() => sup.state().phase === "failed", 8_000, "failed");
+    expect(sup.state().detail).toMatch(/schema 24 where this rosettad reads 27/);
+    expect(rebuilds()).toEqual([]);
+    expect(phases()).not.toContain("rebuilding");
+    expect(pidsOf(transitions).size).toBe(1);
+  });
+
+  it("HR-V2 — a missing or an unreadable record still rebuilds, as today", async () => {
+    for (const unreadable of [false, true]) {
+      const { sup, phases, enrollFile, rebuilds } = upgradeRig("ok");
+      if (unreadable) writeFileSync(enrollFile, "{ not a record");
+      else rmSync(enrollFile);
+      expect(await sup.start()).toBeNull();
+      await until(() => rebuilds().length === 1, 6_000, "the rebuild run");
+      expect(rebuilds()[0]?.args.slice(0, 1)).toEqual(["rebuild"]);
+      expect(phases()).toContain("rebuilding");
+      await sup.stop();
+    }
+  });
 });
 
 // HR-V2 (2026-11-26) — the scripted rosettad reads the record in format 2 (S1) and serves the stores (S2.1, S2.2,
