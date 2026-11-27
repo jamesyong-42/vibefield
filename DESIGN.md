@@ -5398,6 +5398,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       with **Clear** and **Cancel**. A deleted profile whose history was kept (below) stays listed, its name
       "Work · deleted", with **Clear…** as any (*Waiting on a ruling (Q7)*). With no profile to list, the section
       is not drawn (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
+      A profile whose kind History cannot read just now keeps its row and its name; its small line says
+      "Not available right now."
+      and no act stands on it (*Amended 2026-11-27 (track HR; the lead, after Q33)*; as This Mac's kinds above).
     - **A profile's delete asks about its history** (track HR; HR-D4, HR-D26 ruled by James 2026-11-26): on the
       profile's own page (Settings → Agent Profiles), **Delete this agent profile** over
       "Deletes Work’s folder and the 2 sign-ins in it."
@@ -5412,7 +5415,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       default. The profile's folder holds the agent's own files and is deleted, so unticked, History keeps the only
       copy of those conversations; the line under the box says so. Where History cannot say the figures, the detail
       is its second sentence alone, "Unticked, they stay in History, which then holds their only copy."
-      (*Waiting on the lead*: neither the page nor Q33 words this state.) The row is
+      (*Amended 2026-11-27 (track HR; the lead, after Q33):* the box asks its question with this second sentence alone, no figures; this said the state
+      waited on the lead.) The row is
       the tick's box (§8 "The Setup Assistant's agent chapter", the tick), 18 in a column of 18, 10 from its label
       (12.5/18), its detail at 11.5 in the tertiary ink, the row padded 8 10 with corners 10 on the foreground at
       3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
@@ -5432,6 +5436,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       which opens Settings → Sparks. History's room still lists the sparks' conversations and its search finds them
       (HR-D19); only their clearing lives on that page. *Amended 2026-11-26 (track HR; Q33, ruled at its lean):*
       this said a spark's face at 24, which the page drew as a stand-in.
+      When History cannot read the sparks' kind just now, the row keeps its name; its small line says
+      "Not available right now."
+      and no act stands on it, **Sparks settings** among them (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
     - *Retires with HR-V4 (marked 2026-11-26; HR-D8, HR-D15):* the entry under this line is today's switch. The code
       says its line until each row has its own act; delete the entry with it.
       **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
@@ -5550,6 +5557,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     cannot be read, the section says, in place of the total and the rows,
     "Couldn't read spark history."
     (*amended 2026-11-26, track HR: two states the page did not draw; Q33, ruled at its lean*).
+    While the page cannot be read, **Clear spark history…** is off, and nothing is said beside it: the section
+    already says it could not read (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
   - **No act of History's touches it**: not a kind's clear, not a profile's delete, not Clear all of History…
     (HR-D17). History's room still lists the sparks' conversations under each spark's folder and its search finds
     them (HR-D19); only their clearing lives here.
@@ -9291,6 +9300,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       with `check` 14 at the row's end, for an agent whose sessions ran here, or
       "‹N› sessions"
       for an agent you brought in.
+      An agent whose sessions both ran here and were brought in stands on one row, the brought-in form,
+      "‹N› sessions" with no check: bringing it in took every session, those that ran here among them
+      (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
       *Retires with HR-V4 (marked 2026-11-26):* in the panel above, the one line for the agents done, with their
       marks, "Ready to browse", is today's panel. The code says it until the rows land; delete those words with it.
     - **The column card retires** (IM-D3): with the sign up the projects column draws no import card. The cold start's
