@@ -18,6 +18,7 @@ import {
   BrowserProfiles,
   emptyBrowserProfiles,
   isBrowserProfileRef,
+  LiveSurfaceRuntimeSummaryV1,
 } from "../src/live-surfaces";
 import { IPC_CHANNELS, LAYOUT } from "../src/registries";
 import {
@@ -25,8 +26,8 @@ import {
   BrowserDataClearRequest,
   BrowserDataClearResult,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   BrowserProfileResult,
   BrowserProfilesDoneResult,
@@ -244,7 +245,9 @@ describe("BP-S1b — the door's shapes", () => {
       expect(BrowserProfileCreateParams.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
   });
 
-  it("renames, recolours and removes a named profile by its id, never the desk's", () => {
+  // BP-S7 (2026-11-27): the delete door (Delete…) took BP-S3's remove door's place: one request takes the profile off
+  // the list, clears it at once and ends its open pages, so no door leaves a page open in a profile no longer listed.
+  it("renames, recolours and deletes a named profile by its id, never the desk's", () => {
     expect(
       BrowserProfileRenameParams.parse(fixture("browser-profile-rename-params.valid")),
     ).toEqual({ id: "p-k7m2q9x4w8r1t5y3u6i0o2a4", label: "Studio" });
@@ -252,15 +255,17 @@ describe("BP-S1b — the door's shapes", () => {
       BrowserProfileRecolorParams.parse(fixture("browser-profile-recolor-params.valid")),
     ).toEqual({ id: "p-k7m2q9x4w8r1t5y3u6i0o2a4", color: "rose" });
     expect(
-      BrowserProfileRemoveParams.parse(fixture("browser-profile-remove-params.valid")),
+      BrowserProfileDeleteParams.parse(fixture("browser-profile-delete-params.valid")),
     ).toEqual({ id: "p-3fh8d2ls9vb4nq7ce1zj6wkp" });
     expect(BrowserProfileRenameParams.safeParse({ id: "desk", label: "Mine" }).success).toBe(false);
     expect(BrowserProfileRecolorParams.safeParse({ id: "desk", color: "rose" }).success).toBe(
       false,
     );
-    expect(BrowserProfileRemoveParams.safeParse({ id: "desk" }).success).toBe(false);
+    expect(BrowserProfileDeleteParams.safeParse({ id: "desk" }).success).toBe(false);
     expect(BrowserProfileRenameParams.safeParse({ id: WORK, label: "" }).success).toBe(false);
-    expect(BrowserProfileRemoveParams.safeParse({ id: WORK, also: HOME }).success).toBe(false);
+    expect(BrowserProfileDeleteParams.safeParse({ id: WORK, also: HOME }).success).toBe(false);
+    expect(IPC_CHANNELS.browserProfileDelete).toBe("vibefield:browser:profile-delete");
+    expect(Object.keys(IPC_CHANNELS)).not.toContain("browserProfileRemove");
   });
 
   it("sets the one used last to the desk's or a named id", () => {
@@ -331,5 +336,21 @@ describe("BP-S1b — the door's shapes", () => {
   it("carries the whole list on the changed event: its payload is the list's own shape", () => {
     expect(IPC_CHANNELS.browserProfilesChanged).toBe("vibefield:browser:profiles-changed");
     expect(BrowserProfiles.safeParse(fixture("browser-profiles.valid")).success).toBe(true);
+  });
+});
+
+// BP-S7 (2026-11-27) — a page main ENDED because its browser profile was deleted says why on its closing summary: the
+// error `profile-removed`, permanent (DESIGN.md §8 "A pane's browser profile", "When its profile is gone"). Main's runtime
+// writes it and the window's face reads it; the fixture is read on both sides.
+describe("BP-S7 — a page ended for its deleted profile says so on its closing summary", () => {
+  it("reads the closing summary's error as `profile-removed`, with nothing to bring it back", () => {
+    const said = LiveSurfaceRuntimeSummaryV1.parse(fixture("live-surface-summary.profile-removed"));
+    expect(said.state).toBe("closed");
+    expect(said.error).toEqual({
+      code: "profile-removed",
+      message: "the page's browser profile was deleted",
+      recovery: "permanent",
+    });
+    expect(said.browser).toBeUndefined();
   });
 });

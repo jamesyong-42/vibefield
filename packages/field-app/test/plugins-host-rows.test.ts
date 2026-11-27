@@ -71,7 +71,7 @@ function fake(answers: Partial<Record<keyof FieldBrowserProfilesHost, unknown>> 
       }),
     rename: (params) => answer("rename", [params], { status: "done", profile: WORK }),
     recolor: (params) => answer("recolor", [params], { status: "done", profile: WORK }),
-    remove: (params) => answer("remove", [params], { status: "done" }),
+    delete: (params) => answer("delete", [params], { status: "done" }),
     setLastUsed: (params) => answer("setLastUsed", [params], { status: "done" }),
     clear: (request: BrowserDataClearRequest) =>
       answer("clear", [request], { profiles: 1, pages: 0 } satisfies BrowserDataClearAnswer),
@@ -160,19 +160,24 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
     expect(desk.calls).toEqual([["clear", { profile: "desk" }]]);
   });
 
-  it("Delete… clears the profile at once, then takes it off the list; a clear refused takes nothing off", async () => {
+  // BP-S7 (2026-11-27): Delete… is main's own delete door, one request: main takes the profile off the list, clears it
+  // at once and ends its open pages. The page clears nothing of its own first (BP-S6 cleared, then removed, from here).
+  it("Delete… asks main's delete door alone, once; a delete refused says so; Default is never deleted", async () => {
     const host = fake();
     expect(await profilesOf(host).act(WORK_ITEM, "delete")).toEqual({ kind: "done", said: null });
-    expect(host.calls).toEqual([
-      ["clear", { profile: WORK.id }],
-      ["remove", { id: WORK.id }],
-    ]);
-    const refused = fake({ clear: { status: "refused", reason: "not-listed" } });
+    expect(host.calls).toEqual([["delete", { id: WORK.id }]]);
+    const refused = fake({ delete: { status: "refused", reason: "not-listed" } });
     expect(await profilesOf(refused).act(WORK_ITEM, "delete")).toEqual({
       kind: "refused",
       said: BROWSER_ROW_WORDS.deleteRefused,
     });
-    expect(refused.calls).toEqual([["clear", { profile: WORK.id }]]);
+    expect(refused.calls).toEqual([["delete", { id: WORK.id }]]);
+    // a door that failed (a stranger, no user attached) is refused in the form's words too
+    const failed = fake({ delete: new Error("browser profiles refused: unregistered sender 7") });
+    expect(await profilesOf(failed).act(WORK_ITEM, "delete")).toEqual({
+      kind: "refused",
+      said: BROWSER_ROW_WORDS.deleteRefused,
+    });
     // Default is never deleted, whatever is asked
     const desk = fake();
     expect((await profilesOf(desk).act(DEFAULT, "delete")).kind).toBe("refused");
@@ -184,7 +189,7 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
       const refusal = { status: "refused", reason };
       const said = [
         (await profilesOf(fake({ clear: refusal })).act(WORK_ITEM, "clear")).said,
-        (await profilesOf(fake({ remove: refusal })).act(WORK_ITEM, "delete")).said,
+        (await profilesOf(fake({ delete: refusal })).act(WORK_ITEM, "delete")).said,
         (await profilesOf(fake({ create: refusal })).add?.("Travel"))?.said,
         (
           await profilesOf(fake({ rename: refusal })).edit?.(WORK_ITEM, {

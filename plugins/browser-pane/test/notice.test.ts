@@ -85,6 +85,21 @@ describe("PT-5a — what a failed page's film says", () => {
       detail: "It hadn’t loaded yet. Try again to load it.",
     });
   });
+
+  // BP-S7 (2026-11-27; DESIGN.md §8 "A pane's browser profile", "When its profile is gone"; §9's words): the page's
+  // browser profile was deleted, and the host ended its page. Nothing to try: another profile is chosen from the badge.
+  it("BP-S7: a page whose browser profile was deleted says so in §9's words, whatever detail the host adds", () => {
+    const deleted = {
+      headline: "This page’s browser profile was deleted",
+      detail: "Open it in another from its badge.",
+    };
+    expect(failureWords("profile-removed")).toEqual(deleted);
+    expect(
+      failureWords(
+        liveBrowserFailureReason("profile-removed", "the page's browser profile was deleted"),
+      ),
+    ).toEqual(deleted);
+  });
 });
 
 describe("PT-5a — where the notice lies, and what a press on it is", () => {

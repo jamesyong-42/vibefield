@@ -134,11 +134,12 @@ import {
   configureBrowserEngineIdentity,
 } from "./live-surfaces/browser-electron-native";
 import { engineAgentOf } from "./live-surfaces/browser-producer";
-import { BrowserProfilesStore } from "./live-surfaces/browser-profiles";
+import { BrowserProfilesStore, browserProfilesDoors } from "./live-surfaces/browser-profiles";
 import {
   browserProfilesPlacement,
   sayBrowserProfilesPlacement,
 } from "./live-surfaces/browser-profiles-placement";
+import { sweepRemovedBrowserProfiles } from "./live-surfaces/browser-profiles-sweep";
 import { isGuardedBrowserSurfaceSession } from "./live-surfaces/browser-security";
 import { createElectronLiveSurfaceTextureTransferApi } from "./live-surfaces/electron-texture-transfer";
 import type { LiveSurfaceRuntimeAuthority } from "./live-surfaces/runtime";
@@ -1384,6 +1385,10 @@ async function main(
     !app.isPackaged && MODE === "smoke-canvas" && pagesWitnessAsked(process.env, process.argv)
       ? (await testing()).createPagesEngineWitness({ mark: process.env["VF_SMOKE_RUN"] })
       : null;
+  // BP-S7 (2026-11-27) — the user roots whose deleted browser profiles' folders were swept in this process: each at its
+  // first attachment, never again until the next start (a profile deleted while VibeField runs keeps its Electron session
+  // until the app quits, so its folder waits for the next start's sweep)
+  const sweptBrowserProfileRoots = new Set<string>();
   const wireAttachment = (
     bundle: PairBundle,
     userRoot: string,
@@ -1492,6 +1497,19 @@ async function main(
         }
       },
     });
+    // BP-S7 (2026-11-27) — THE SWEEP, at this start and before any mint: each deleted profile's folder is removed from
+    // under this user's profiles' root alone (live-surfaces/browser-profiles-sweep.ts: a removed ref's digest-named
+    // folder, resolved and held under the root first). It runs to its end here, before this user's support and custody
+    // are made below, so no page has minted and no session of this process has opened a folder of this user's.
+    if (!sweptBrowserProfileRoots.has(userRoot)) {
+      sweptBrowserProfileRoots.add(userRoot);
+      sweepRemovedBrowserProfiles({
+        list: profileList.read(),
+        userRoot,
+        packaged: app.isPackaged,
+        logger: logger.child({ component: "live-surfaces.browser-profiles" }),
+      });
+    }
     // DT-1c — production surface custody behind the provider doors. Window
     // resolution reads the live boundary at CALL time (it is assigned later in
     // boot, like requestReplacement's use below); hosts are looked up by the
@@ -2219,9 +2237,24 @@ async function main(
   );
   // BP-S3 (2026-11-27): the browser profiles' door, on the attached user's list, read at CALL time (a switch replaces
   // it; with no user attached the door is unavailable)
+  // BP-S7 (2026-11-27): its Delete… is main's delete door, on that same user's support (the clear) and custody (its
+  // pages): off the list, cleared at once, its open pages ended, in one request
   registerBrowserProfiles(
     registry,
-    () => liveSurfaceSupport?.browserProfiles ?? null,
+    () => {
+      const support = liveSurfaceSupport;
+      const custody = liveSurfaceAuthority;
+      const list = support?.browserProfiles ?? null;
+      if (support === null || custody === null || list === null) return null;
+      return browserProfilesDoors(
+        list,
+        {
+          clear: (id) => support.clearRemovedProfile(id),
+          end: (id) => custody.endBrowserProfile(id),
+        },
+        logger.child({ component: "live-surfaces.browser-profiles" }),
+      );
+    },
     logger.child({ component: "ipc.browser-profiles" }),
   );
   // VT-2c: Settings → Diagnostics' Open Vitals — the Window menu's own action, for the focused product window

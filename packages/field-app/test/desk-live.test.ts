@@ -7,6 +7,9 @@
 // down the lane as it goes live and whenever the spec moves (`respec` — the viewport's demand first); the desk's pages share ONE
 // persistent profile; the favicon rides the face's words (`extra.favicon`); a page is called by its title, else its spec's label.
 // (PT-5b's stills and its cap: desk-live-stills.test.ts, desk-live-cap.test.ts.)
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LiveSurfaceRuntimeSummaryV1 } from "@vibefield/contracts";
 import { liveBrowserFailure } from "@vibefield/plugin-sdk/desk";
 import { describe, expect, it } from "vitest";
 import {
@@ -1064,6 +1067,68 @@ describe("PT-5a — a page's failures are said (ruling 3)", () => {
     expect(face.info().extra).toEqual({ favicon: null, document: 3 });
     handle.set({ browser: NAV as never });
     expect(face.info().extra).toEqual({ favicon: null });
+  });
+});
+
+// BP-S7 (2026-11-27; DESIGN.md §8 "A pane's browser profile", "When its profile is gone"; §9's words) — a page main ENDED
+// because its browser profile was deleted (the profiles' delete door) says so: its closing summary's error is
+// `profile-removed` (contracts' fixture, read here as the window's side), the pool reads the lane as lost, and the face
+// says the SDK's word for it, with nothing to try and no mint again. Any other loss is a loss, as before.
+describe("BP-S7 — a page whose browser profile was deleted says so", () => {
+  const closing = LiveSurfaceRuntimeSummaryV1.parse(
+    JSON.parse(
+      readFileSync(
+        join(
+          import.meta.dirname,
+          "../../contracts/fixtures/live-surface-summary.profile-removed.json",
+        ),
+        "utf8",
+      ),
+    ),
+  );
+  /** main's closing summary lands on the face's attachment, and the pool reads the lane as lost (the host closed it) */
+  const hostClosed = (
+    t: ReturnType<typeof attached>,
+    summary: LiveSurfaceRuntimeSummaryV1 | { state: "closed" },
+  ): void => {
+    (t.presentation as { summary: unknown }).summary = summary;
+    t.handle.set({
+      status: "lost",
+      presentation: null,
+      browser: null,
+      error: new Error(`the host closed live surface attachment for "${t.handle.key}"`),
+    });
+  };
+
+  it("its face is failed in the SDK's word `profile-removed`, with nothing to try, and the pool is never asked to mint it again", async () => {
+    const t = attached();
+    t.handle.set({
+      browser: {
+        url: "https://example.test/",
+        loading: false,
+        canGoBack: false,
+        canGoForward: false,
+      } as never,
+    });
+    hostClosed(t, closing);
+    const state = t.face.state();
+    expect(state).toEqual({ is: "failed", reason: "profile-removed" });
+    expect(liveBrowserFailure((state as { reason: string }).reason)).toBe("profile-removed");
+    expect((state as { retry?: unknown }).retry).toBeUndefined();
+    // nothing brings it back: a mint of its key is refused here, before main is asked
+    await expect(t.handle.opts.tickets.mint()).rejects.toThrow(/browser profile was deleted/u);
+    expect(t.requests).toEqual([]);
+    // and it stays so, whatever the lane says next
+    t.handle.set({ status: "attaching" });
+    expect(t.face.state()).toEqual({ is: "failed", reason: "profile-removed" });
+    // a page closed any other way is lost, as before: its retry mints it again
+    const other = attached();
+    hostClosed(other, { ...closing, error: undefined } as never);
+    const lost = other.face.state() as { is: string; reason: string; retry?: () => void };
+    expect(lost.is).toBe("failed");
+    expect(liveBrowserFailure(lost.reason)).toBe("lost");
+    lost.retry?.();
+    expect(other.handle.retried).toBe(1);
   });
 });
 

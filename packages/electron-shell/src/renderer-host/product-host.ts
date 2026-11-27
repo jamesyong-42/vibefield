@@ -161,13 +161,13 @@ export function mountProductHost(
       browserData: {
         clear: () => window.vibefield.browserData.clear(),
       },
-      // BP-S3 — the person's browser profiles, straight onto the preload's doors
+      // BP-S3 — the person's browser profiles, straight onto the preload's doors (BP-S7: Delete… is main's delete door)
       browserProfiles: {
         list: () => window.vibefield.browserProfiles.list(),
         create: (params) => window.vibefield.browserProfiles.create(params),
         rename: (params) => window.vibefield.browserProfiles.rename(params),
         recolor: (params) => window.vibefield.browserProfiles.recolor(params),
-        remove: (params) => window.vibefield.browserProfiles.remove(params),
+        delete: (params) => window.vibefield.browserProfiles.delete(params),
         setLastUsed: (params) => window.vibefield.browserProfiles.setLastUsed(params),
         clear: (request) => window.vibefield.browserProfiles.clear(request),
         onChanged: (handler) => window.vibefield.browserProfiles.onChanged(handler),

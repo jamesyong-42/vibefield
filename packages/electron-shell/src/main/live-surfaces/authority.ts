@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type {
   LiveSurfaceAttachTicketV1,
   LiveSurfaceBrowserSourceV1,
+  LiveSurfaceErrorV1,
   LiveSurfaceIosSimulatorDeviceSourceV1,
   LiveSurfaceIosSimulatorSourceV1,
   LiveSurfaceSckWindowSourceV1,
@@ -67,7 +68,9 @@ function hasKind(error: unknown): error is KindError {
 
 export interface LiveSurfaceRuntimeHandle extends LiveSurfaceRuntimeAuthority {
   readonly deviceInput?: boolean;
-  dispose(): void;
+  /** BP-S7 (2026-11-27): `ended`, when main ends the page for a reason its windows are told on its closing summary (a
+   * browser page whose profile was deleted: PROFILE_REMOVED_ERROR). A runtime that says no reason ignores it. */
+  dispose(ended?: LiveSurfaceErrorV1): void;
   /** EY-1 (1e): a browser page's state for the pages broker (BrowserAgentPageState); a capture
    * has none. */
   agentPageState?(): BrowserAgentPageState;
@@ -202,6 +205,16 @@ export const KEPT_UNUSED_MS = 30 * 60_000;
  * closed or let go. A page a window adopted is counted as that window's, never here.
  */
 export const HELD_PAGES_MAX = 16;
+
+/** BP-S7 (2026-11-27): what a page main ended because its browser profile was deleted says on its closing summary
+ * (`endBrowserProfile`): `profile-removed`, permanent. The window's face says it in §9's words ("This page's browser
+ * profile was deleted"), with nothing to try: the mint refuses a removed id. Contracts' fixture
+ * `live-surface-summary.profile-removed` holds the same words. */
+export const PROFILE_REMOVED_ERROR: LiveSurfaceErrorV1 = {
+  code: "profile-removed",
+  message: "the page's browser profile was deleted",
+  recovery: "permanent",
+};
 
 /** EY-1 (1f): a page an agent's call makes, minted for its run before any window owns it. */
 export interface LiveSurfaceMakeForRun {
@@ -339,6 +352,16 @@ interface CustodyEntry {
   readonly run: string | null;
   /** EY-1 (7b): the reuse key a window adopted the run's page under, once one has */
   adoptedKey: string | null;
+  /** BP-S7 (2026-11-27): the PERSISTENT browser profile the page lives in (its ref: the desk's or a person's named one),
+   * or null for any other page (a memory session, a run's, a capture). What `endBrowserProfile` ends a page by. */
+  readonly profile: string | null;
+}
+
+/** BP-S7: the persistent browser profile a source's page lives in, or null. */
+function persistentProfileOf(source: LiveSurfaceSourceSpecV1): string | null {
+  return source.kind === "browser" && source.profile.mode === "persistent"
+    ? source.profile.ref
+    : null;
 }
 
 /** EY-1 (1f): a run's own session is a memory profile named by the run. EY-1 (2026-11-24): the prefix is contracts'
@@ -527,6 +550,7 @@ export class LiveSurfaceAuthority {
         hold: null,
         run: own === null ? null : own.key,
         adoptedKey: own === null ? null : (params.reuseKey ?? null),
+        profile: persistentProfileOf(source),
       };
       fresh = true;
     }
@@ -609,6 +633,8 @@ export class LiveSurfaceAuthority {
       hold: null,
       run: key,
       adoptedKey: null,
+      // a run's page lives in the run's own memory session, never a person's profile
+      profile: null,
     };
     entry.hold = {
       run: key,
@@ -809,6 +835,31 @@ export class LiveSurfaceAuthority {
       );
     }
     return { runs, pages };
+  }
+
+  /**
+   * BP-S7 (2026-11-27) — MAIN ENDS EVERY PAGE OPEN IN A DELETED BROWSER PROFILE (the profiles' delete door's third step,
+   * after the list holds the id removed and the profile's clear has begun): each page custody holds in that persistent
+   * profile goes, whichever windows hold it, and they are told why on its closing summary (PROFILE_REMOVED_ERROR), so its
+   * pane says its profile was deleted. Nothing opens in it again: the mint refuses a removed id, a reload's re-bind of
+   * the same key among them. So no page stays open in a profile the list no longer holds, and Clear all, which clears
+   * every open page's profile beside the listed ones, stays within its bound. The desk's profile is never ended so; a
+   * memory session's page, a run's and a capture are no profile's. Answers how many pages it ended.
+   */
+  endBrowserProfile(ref: string): number {
+    if (ref === BROWSER_DESK_PROFILE_REF) return 0;
+    let pages = 0;
+    for (const entry of [...this.#bySurfaceId.values()]) {
+      if (entry.profile !== ref) continue;
+      this.#disposeEntry(entry, PROFILE_REMOVED_ERROR);
+      pages += 1;
+    }
+    this.#deps.logger?.info(
+      "desktop.live_surfaces.profile_pages_ended",
+      "main ended the pages open in a deleted browser profile",
+      { profile: ref, pages },
+    );
+    return pages;
   }
 
   /** EY-1 (7b, 2026-11-19): the run a page of a run's own session belongs to, by the id fieldd names it by now;
@@ -1407,7 +1458,8 @@ export class LiveSurfaceAuthority {
     }
   }
 
-  #disposeEntry(entry: CustodyEntry): void {
+  /** `ended` (BP-S7): the reason its windows are told on the page's closing summary, when main ends it for one. */
+  #disposeEntry(entry: CustodyEntry, ended?: LiveSurfaceErrorV1): void {
     this.#emulationsGone += entry.runtime.emulations?.() ?? 0;
     this.#frameKeysRefusedGone += entry.runtime.frameKeysRefused?.() ?? 0;
     this.#bySurfaceId.delete(entry.surfaceId);
@@ -1417,7 +1469,8 @@ export class LiveSurfaceAuthority {
       entry.hold = null;
     }
     try {
-      entry.runtime.dispose();
+      if (ended === undefined) entry.runtime.dispose();
+      else entry.runtime.dispose(ended);
     } catch (error) {
       this.#deps.logger?.error(
         "desktop.live_surfaces.runtime_dispose_failed",

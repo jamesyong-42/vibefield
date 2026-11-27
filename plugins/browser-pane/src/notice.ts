@@ -92,6 +92,12 @@ export const NOTICE_WORDS: Readonly<Record<LiveBrowserFailure, NoticeWords>> = {
     headline: "This page closed when an agent’s work ended",
     detail: "Open its address in a page of your own to see it again.",
   },
+  // BP-S7 (2026-11-27; DESIGN.md §8 "A pane's browser profile", "When its profile is gone"; §9's words): its browser
+  // profile was deleted, and the host ended its page. No Try again: another profile is chosen from the badge.
+  "profile-removed": {
+    headline: "This page’s browser profile was deleted",
+    detail: "Open it in another from its badge.",
+  },
   failed: {
     headline: "This page couldn’t be shown",
     detail: "Something went wrong.",

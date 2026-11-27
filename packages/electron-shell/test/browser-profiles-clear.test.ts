@@ -260,7 +260,8 @@ describe("BP-S3 — main hands the person's list to Clear, the mint and the door
   });
 
   it("registers the door on the attached user's list, read at call time, and Clear by its request", () => {
-    expect(index).toContain("() => liveSurfaceSupport?.browserProfiles ?? null,");
+    // (BP-S7, 2026-11-27: read beside the same user's support and custody, which its Delete… asks too)
+    expect(index).toContain("const list = support?.browserProfiles ?? null;");
     expect(index).toContain("liveSurfaceSupport?.clearBrowsingData(request)");
   });
 
@@ -268,5 +269,42 @@ describe("BP-S3 — main hands the person's list to Clear, the mint and the door
     expect(index).toContain("if (liveSurfaceSupport?.browserProfiles !== profileList) return;");
     expect(index).toContain("for (const contents of registry.productContents()) {");
     expect(index).toContain("contents.send(IPC_CHANNELS.browserProfilesChanged, list)");
+  });
+});
+
+// BP-S7 (2026-11-27) — main's wiring of the delete, held in its source: the sweep runs in the attachment as the user's
+// list is made and BEFORE that user's support and custody exist (so before any mint, and before any session of this
+// process opened a folder), once per user root in a process; and Delete… is the delete door on the attached user's list,
+// support and custody, read at call time.
+describe("BP-S7 — main sweeps at the start, before any mint, and wires Delete… to its own door (main/index.ts)", () => {
+  const index = readFileSync(new URL("../src/main/index.ts", import.meta.url), "utf8");
+  const at = (text: string): number => {
+    const found = index.indexOf(text);
+    if (found < 0) throw new Error(`main/index.ts has no ${text}`);
+    return found;
+  };
+
+  it("sweeps once, on the attached user's list as it is read at the start, before the support and custody are made", () => {
+    expect(index.match(/sweepRemovedBrowserProfiles\(/gu)).toHaveLength(1);
+    const sweep = at("sweepRemovedBrowserProfiles(");
+    expect(sweep).toBeGreaterThan(at("new BrowserProfilesStore("));
+    expect(sweep).toBeLessThan(at("liveSurfaceSupport = createProductionLiveSurfaceSupport("));
+    expect(sweep).toBeLessThan(at("liveSurfaceAuthority = new LiveSurfaceAuthority("));
+    expect(index).toContain("list: profileList.read(),");
+    expect(index).toContain("packaged: app.isPackaged,");
+  });
+
+  it("sweeps a user root once in a process: a profile deleted while VibeField runs keeps its session until it quits", () => {
+    expect(index).toContain("const sweptBrowserProfileRoots = new Set<string>();");
+    expect(at("if (!sweptBrowserProfileRoots.has(userRoot)) {")).toBeLessThan(
+      at("sweepRemovedBrowserProfiles("),
+    );
+    expect(index).toContain("sweptBrowserProfileRoots.add(userRoot);");
+  });
+
+  it("registers Delete… as the delete door on the attached user's list, support and custody", () => {
+    expect(index).toContain("return browserProfilesDoors(");
+    expect(index).toContain("clear: (id) => support.clearRemovedProfile(id),");
+    expect(index).toContain("end: (id) => custody.endBrowserProfile(id),");
   });
 });

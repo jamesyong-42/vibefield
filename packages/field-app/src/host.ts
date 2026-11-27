@@ -12,8 +12,8 @@ import type {
   BrowserDataClearRequest,
   BrowserDataClearResult,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   BrowserProfileResult,
   BrowserProfiles,
@@ -116,8 +116,10 @@ export interface FieldBrowserDataHost {
 /** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps (each Mac its own list, BP-D11):
  * - `list`: the named profiles, the ids removed and the one used last, or the list's file's NAMED failed state
  *   (`unreadable`), never an empty list for a file main can't read;
- * - `create` (main mints the id), `rename`, `recolor`, `remove` and `setLastUsed`: each answers the change done or a
+ * - `create` (main mints the id), `rename`, `recolor`, `delete` and `setLastUsed`: each answers the change done or a
  *   refusal by name (`unreadable`, `unwritable`, `full`, `not-listed`);
+ * - `delete` (BP-S7, 2026-11-27; it took BP-S3's `remove`'s place): main's delete door, one request — the profile off
+ *   the list, its data cleared at once and its open pages ended (each pane says its profile was deleted);
  * - `clear`: one profile (the desk's or a listed one) or all, answered with BP-D4's counts or a refusal;
  * - `onChanged`: the whole list, after each change main made to it (no last value: read `list` first).
  * Absent in browser harnesses, where main keeps no list. */
@@ -126,7 +128,7 @@ export interface FieldBrowserProfilesHost {
   create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
   rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
   recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
-  remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+  delete(params: BrowserProfileDeleteParams): Promise<BrowserProfilesDoneResult>;
   setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
   clear(request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
   onChanged(handler: (list: BrowserProfiles) => void): () => void;

@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "surfaceId": "surface_work_0000000001",
+  "state": "closed",
+  "producerEpoch": 1,
+  "stateRevision": 5,
+  "capabilities": {
+    "pointer": true,
+    "wheel": true,
+    "keyboard": true,
+    "textInput": true,
+    "touch": false,
+    "rotateDevice": false,
+    "resizeLogicalViewport": true,
+    "resizeBackingRaster": true,
+    "crop": false
+  },
+  "error": {
+    "code": "profile-removed",
+    "message": "the page's browser profile was deleted",
+    "recovery": "permanent"
+  }
+}

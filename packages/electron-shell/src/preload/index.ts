@@ -5,8 +5,8 @@ import {
   type BrowserDataClearResult,
   BrowserDataClearResult as BrowserDataClearResultSchema,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   type BrowserProfileResult,
   BrowserProfileResult as BrowserProfileResultSchema,
@@ -525,7 +525,9 @@ contextBridge.exposeInMainWorld("vibefield", {
   /** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps: the list (or its file's named
    * failed state), its five changes, Clear by one profile or all, and the changed event with the whole list. Each request
    * is parsed here before it is sent, and each answer before the page has it; a refusal is an answer by name, and only
-   * main's sentence (a stranger, a request it could not read, no user attached) rejects. */
+   * main's sentence (a stranger, a request it could not read, no user attached) rejects.
+   * BP-S7 (2026-11-27): `delete` (Delete…) is main's delete door, in `remove`'s place: off the list, its data cleared at
+   * once and its open pages ended, in one request. */
   browserProfiles: {
     list: async (): Promise<BrowserProfilesListResult> =>
       BrowserProfilesListResultSchema.parse(
@@ -552,11 +554,11 @@ contextBridge.exposeInMainWorld("vibefield", {
           BrowserProfileRecolorParams.parse(params),
         ),
       ),
-    remove: async (params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult> =>
+    delete: async (params: BrowserProfileDeleteParams): Promise<BrowserProfilesDoneResult> =>
       BrowserProfilesDoneResultSchema.parse(
         await invokeInHandlerWords(
-          IPC_CHANNELS.browserProfileRemove,
-          BrowserProfileRemoveParams.parse(params),
+          IPC_CHANNELS.browserProfileDelete,
+          BrowserProfileDeleteParams.parse(params),
         ),
       ),
     setLastUsed: async (

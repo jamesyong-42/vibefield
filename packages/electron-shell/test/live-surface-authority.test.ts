@@ -18,6 +18,7 @@ import {
   type LiveSurfaceAuthorityDeps,
   type LiveSurfaceRuntimeHandle,
   type LiveSurfaceSimulatorCensus,
+  PROFILE_REMOVED_ERROR,
 } from "../src/main/live-surfaces/authority";
 import {
   type BrowserProfileMintable,
@@ -75,14 +76,17 @@ const DEVICE_ROW = {
 
 function fixture(overrides?: Partial<LiveSurfaceAuthorityDeps>) {
   const disposed: string[] = [];
+  /** BP-S7: each runtime main ended WITH a reason (its closing summary's error), and the reason */
+  const endedWith: [string, unknown][] = [];
   let built = 0;
   const makeRuntime = (surfaceId: string): LiveSurfaceRuntimeHandle => ({
     surfaceId,
     attach: () => {
       throw new Error("attach is the control session's job, not this suite's");
     },
-    dispose: () => {
+    dispose: (ended?: unknown) => {
       disposed.push(surfaceId);
+      if (ended !== undefined) endedWith.push([surfaceId, ended]);
     },
   });
   const issued: IssuedBinding[] = [];
@@ -127,7 +131,16 @@ function fixture(overrides?: Partial<LiveSurfaceAuthorityDeps>) {
     ...overrides,
   };
   const authority = new LiveSurfaceAuthority(deps);
-  return { authority, factories, host, issued, disposed, windows, buildCount: () => built };
+  return {
+    authority,
+    factories,
+    host,
+    issued,
+    disposed,
+    endedWith,
+    windows,
+    buildCount: () => built,
+  };
 }
 
 function mintParams(
@@ -1056,5 +1069,96 @@ describe("BP-D10 — a persistent mint names a browser profile's id, or nothing 
       authority.mint(mintParams(reloaded, persistent(made.profile.id), { reuseKey: "pane-1" })),
     ).toThrowError(expect.objectContaining({ kind: "PRECONDITION_FAILED" }));
     expect(buildCount()).toBe(1);
+  });
+});
+
+// BP-S7 (2026-11-27) — MAIN ENDS EVERY PAGE OPEN IN A DELETED PROFILE (the delete door's third step): each page custody
+// holds in that persistent profile goes, whichever window holds it, told why on its closing summary (`profile-removed`),
+// so no page stays open in a profile the list no longer holds. The desk's, another profile's, a memory session's and a
+// run's pages are never ended so.
+describe("BP-S7 — custody ends the pages of a deleted profile, and no other", () => {
+  const work = `p-${"w5".repeat(10)}`;
+  const home = `p-${"h6".repeat(10)}`;
+  const persistent = (ref: string) =>
+    ({
+      ...BROWSER_SOURCE,
+      profile: { mode: "persistent", ref },
+    }) as ShellSurfacesMintParams["source"];
+  const listing = (
+    ...listed: string[]
+  ): NonNullable<LiveSurfaceAuthorityDeps["browserProfiles"]> => ({
+    mintable: (ref) => (listed.includes(ref) ? "listed" : "removed"),
+  });
+
+  it("ends every page in the profile, in every window, each told `profile-removed`; the others stand", () => {
+    const lines: [string, string, unknown][] = [];
+    const logger = {
+      debug: () => undefined,
+      info: (event: string, _message: string, attrs?: unknown) =>
+        lines.push(["info", event, attrs]),
+      warn: (event: string, _message: string, attrs?: unknown) =>
+        lines.push(["warn", event, attrs]),
+      error: () => undefined,
+      fatal: () => undefined,
+    } as unknown as Logger;
+    let listed = [work, home];
+    const { authority, disposed, endedWith, windows } = fixture({
+      logger,
+      browserProfiles: { mintable: (ref) => (listed.includes(ref) ? "listed" : "removed") },
+    });
+    const alice = participant("window-1", "document-1");
+    const bob = participant("window-2", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    windows.set(bob.incarnation, { webContentsId: 7 });
+    const inWork = [
+      authority.mint(mintParams(alice, persistent(work), { reuseKey: "pane-1" })).surfaceId,
+      authority.mint(mintParams(bob, persistent(work), { reuseKey: "pane-2" })).surfaceId,
+    ];
+    const standing = [
+      authority.mint(mintParams(alice, persistent(home), { reuseKey: "pane-3" })).surfaceId,
+      authority.mint(
+        mintParams(alice, persistent(BROWSER_DESK_PROFILE_REF), { reuseKey: "pane-4" }),
+      ).surfaceId,
+      authority.mint(mintParams(alice, BROWSER_SOURCE, { reuseKey: "pane-5" })).surfaceId,
+    ];
+    listed = [home];
+    expect(authority.endBrowserProfile(work)).toBe(2);
+    expect([...disposed].sort()).toEqual([...inWork].sort());
+    expect(endedWith.map(([, why]) => why)).toEqual([PROFILE_REMOVED_ERROR, PROFILE_REMOVED_ERROR]);
+    expect(PROFILE_REMOVED_ERROR).toEqual({
+      code: "profile-removed",
+      message: "the page's browser profile was deleted",
+      recovery: "permanent",
+    });
+    expect(authority.state().runtimes).toBe(standing.length);
+    // custody holds none of them: its key mints nothing again (the list holds the id removed), and a second end is none
+    expect(() =>
+      authority.mint(
+        mintParams(participant("window-1", "document-2"), persistent(work), { reuseKey: "pane-1" }),
+      ),
+    ).toThrowError(expect.objectContaining({ kind: "PRECONDITION_FAILED" }));
+    expect(authority.endBrowserProfile(work)).toBe(0);
+    expect(
+      lines.filter(([, event]) => event === "desktop.live_surfaces.profile_pages_ended"),
+    ).toEqual([
+      ["info", "desktop.live_surfaces.profile_pages_ended", { profile: work, pages: 2 }],
+      ["info", "desktop.live_surfaces.profile_pages_ended", { profile: work, pages: 0 }],
+    ]);
+  });
+
+  it("never ends the desk's pages, nor a memory session's or a run's that happen to share the text", () => {
+    const { authority, disposed, windows } = fixture({ browserProfiles: listing(work) });
+    const alice = participant("window-1", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    authority.mint(mintParams(alice, persistent(BROWSER_DESK_PROFILE_REF), { reuseKey: "pane-1" }));
+    authority.mint(
+      mintParams(alice, { ...BROWSER_SOURCE, profile: { mode: "memory", ref: work } } as never, {
+        reuseKey: "pane-2",
+      }),
+    );
+    expect(authority.endBrowserProfile(BROWSER_DESK_PROFILE_REF)).toBe(0);
+    expect(authority.endBrowserProfile(work)).toBe(0);
+    expect(disposed).toEqual([]);
+    expect(authority.state().runtimes).toBe(2);
   });
 });

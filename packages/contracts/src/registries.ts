@@ -3274,9 +3274,12 @@ export const IPC_CHANNELS = {
   browserProfileRename: "vibefield:browser:profile-rename",
   /** renderer → main invoke: BrowserProfileRecolorParams → BrowserProfileResult. */
   browserProfileRecolor: "vibefield:browser:profile-recolor",
-  /** renderer → main invoke: BrowserProfileRemoveParams → BrowserProfilesDoneResult —
-   * the profile off the list, its id removed for good. */
-  browserProfileRemove: "vibefield:browser:profile-remove",
+  /** renderer → main invoke: BrowserProfileDeleteParams → BrowserProfilesDoneResult —
+   * Delete… (BP-S7, 2026-11-27): the profile off the list, its id removed for
+   * good, its data cleared at once and its open pages ended, in one request; its
+   * folder goes at main's next start. It took BP-S3's remove's place
+   * (`vibefield:browser:profile-remove`), which left a removed profile's pages open. */
+  browserProfileDelete: "vibefield:browser:profile-delete",
   /** renderer → main invoke: BrowserProfilesLastUsedParams →
    * BrowserProfilesDoneResult — the profile a new pane starts in (BP-D18 A). */
   browserProfilesLastUsed: "vibefield:browser:profiles-last-used",

@@ -2,8 +2,8 @@ import {
   BrowserDataClearAnswer,
   BrowserDataClearRequest,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   BrowserProfileResult,
   BrowserProfilesDoneResult,
@@ -348,21 +348,23 @@ export function registerBrowserDataClear(
 }
 
 /** BP-S3 (2026-11-27) — main's half of the browser profiles' door: the attached user's list on this Mac (main's store,
- * `live-surfaces/browser-profiles.ts`), read at CALL time, since a user switch replaces it. */
+ * `live-surfaces/browser-profiles.ts`), read at CALL time, since a user switch replaces it.
+ * BP-S7 (2026-11-27): `delete` is main's delete door (`browserProfilesDoors`, on the same user's live surfaces): off
+ * the list, its data cleared at once, its open pages ended. It took `remove`'s place, which left those pages open. */
 export interface BrowserProfilesDoors {
   list(): Promise<BrowserProfilesListResult>;
   create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
   rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
   recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
-  remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+  delete(params: BrowserProfileDeleteParams): Promise<BrowserProfilesDoneResult>;
   setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
 }
 
-/** BP-S3 (2026-11-27) — the browser profiles' door, beside Clear's: list, create, rename, recolour, remove and the one
- * used last. Same registered-sender gate as every door here, before anything is read: a window this shell did not make
- * learns no profile and changes none. A registered window's request is parsed before the list is asked, and every
- * answer is parsed before it crosses. Nothing here is logged but a stranger's refusal, which names its channel and the
- * sender's id: a label crosses only inside a record. With no user attached, the door is unavailable. */
+/** BP-S3 (2026-11-27) — the browser profiles' door, beside Clear's: list, create, rename, recolour, delete (BP-S7) and
+ * the one used last. Same registered-sender gate as every door here, before anything is read: a window this shell did
+ * not make learns no profile and changes none. A registered window's request is parsed before the list is asked, and
+ * every answer is parsed before it crosses. Nothing here is logged but a stranger's refusal, which names its channel and
+ * the sender's id: a label crosses only inside a record. With no user attached, the door is unavailable. */
 export function registerBrowserProfiles(
   registry: WindowRegistry,
   doors: () => BrowserProfilesDoors | null,
@@ -403,10 +405,12 @@ export function registerBrowserProfiles(
       await attached.recolor(BrowserProfileRecolorParams.parse(raw)),
     );
   });
-  ipcMain.handle(IPC_CHANNELS.browserProfileRemove, async (event, raw: unknown) => {
-    const attached = reach(event, IPC_CHANNELS.browserProfileRemove);
+  // BP-S7 (2026-11-27): Delete… — the desk's id, or any that is no named profile's, is thrown here, before main's list
+  // is asked, anything is cleared or any page is ended
+  ipcMain.handle(IPC_CHANNELS.browserProfileDelete, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfileDelete);
     return BrowserProfilesDoneResult.parse(
-      await attached.remove(BrowserProfileRemoveParams.parse(raw)),
+      await attached.delete(BrowserProfileDeleteParams.parse(raw)),
     );
   });
   ipcMain.handle(IPC_CHANNELS.browserProfilesLastUsed, async (event, raw: unknown) => {

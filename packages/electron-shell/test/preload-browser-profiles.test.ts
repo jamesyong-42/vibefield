@@ -10,6 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // parses every answer; the preload parses each request before it sends it and each answer before the page has it.
 // The contract's fixtures are read here as both halves' side of them. Captured from `exposeInMainWorld`, as
 // preload-browser-data's rows are.
+// BP-S7 (2026-11-27): the delete door (Delete…) took the remove door's place, behind the same gate: one request takes the
+// profile off the list, clears it and ends its open pages, and no door leaves a page open in a profile no longer listed.
 
 const handlers = new Map<string, (event: unknown, raw?: unknown) => unknown>();
 const stub = vi.hoisted(() => ({
@@ -97,7 +99,7 @@ function listDoors() {
     create: answer("create", fixture("browser-profile-result.done")),
     rename: answer("rename", fixture("browser-profile-result.done")),
     recolor: answer("recolor", fixture("browser-profile-result.done")),
-    remove: answer("remove", fixture("browser-profiles-done-result.done")),
+    delete: answer("delete", fixture("browser-profiles-done-result.done")),
     setLastUsed: answer("setLastUsed", fixture("browser-profiles-done-result.done")),
   };
   return { doors, asked };
@@ -109,7 +111,7 @@ const CHANNELS: readonly [string, unknown][] = [
   [IPC_CHANNELS.browserProfileCreate, fixture("browser-profile-create-params.valid")],
   [IPC_CHANNELS.browserProfileRename, fixture("browser-profile-rename-params.valid")],
   [IPC_CHANNELS.browserProfileRecolor, fixture("browser-profile-recolor-params.valid")],
-  [IPC_CHANNELS.browserProfileRemove, fixture("browser-profile-remove-params.valid")],
+  [IPC_CHANNELS.browserProfileDelete, fixture("browser-profile-delete-params.valid")],
   [IPC_CHANNELS.browserProfilesLastUsed, fixture("browser-profiles-last-used-params.valid")],
 ];
 
@@ -168,9 +170,40 @@ describe("BP-S3 — the browser profiles' door, main's half", () => {
       ["create", { label: "Work", color: "violet" }],
       ["rename", { id: WORK, label: "Studio" }],
       ["recolor", { id: WORK, color: "rose" }],
-      ["remove", { id: "p-3fh8d2ls9vb4nq7ce1zj6wkp" }],
+      ["delete", { id: "p-3fh8d2ls9vb4nq7ce1zj6wkp" }],
       ["setLastUsed", { ref: WORK }],
     ]);
+  });
+
+  it("BP-S7: Delete… is main's own delete door, and BP-S3's remove door is no channel at all", async () => {
+    const window = { id: 3 };
+    const { doors, asked } = listDoors();
+    registerBrowserProfiles({ owns: (s: unknown) => s === window } as never, () => doors);
+    // no channel main handles is BP-S3's remove (its name ended `:profile-remove`; contracts no longer has it)
+    expect([...handlers.keys()].filter((channel) => channel.endsWith(":profile-remove"))).toEqual(
+      [],
+    );
+    const handle = handlers.get(IPC_CHANNELS.browserProfileDelete);
+    expect(await handle?.({ sender: window }, { id: WORK })).toEqual({ status: "done" });
+    // a delete of the desk's profile, or of a name, never reaches main's list: thrown before it is asked
+    for (const request of [{ id: "desk" }, { id: "Work" }, { id: WORK, also: "desk" }, undefined])
+      await expect(
+        handle?.({ sender: window }, request),
+        JSON.stringify(request),
+      ).rejects.toThrow();
+    // an unknown id is main's list's to refuse, typed
+    const refusing = {
+      ...doors,
+      delete: async () => fixture("browser-profiles-done-result.not-listed") as never,
+    };
+    registerBrowserProfiles({ owns: (s: unknown) => s === window } as never, () => refusing);
+    expect(
+      await handlers.get(IPC_CHANNELS.browserProfileDelete)?.(
+        { sender: window },
+        { id: `p-${"n4".repeat(12)}` },
+      ),
+    ).toEqual({ status: "refused", reason: "not-listed" });
+    expect(asked).toEqual([["delete", { id: WORK }]]);
   });
 
   it("a registered window's malformed request throws before the list is asked, and changes nothing", async () => {
@@ -184,7 +217,7 @@ describe("BP-S3 — the browser profiles' door, main's half", () => {
       [IPC_CHANNELS.browserProfileCreate, undefined],
       [IPC_CHANNELS.browserProfileRename, { id: "desk", label: "Mine" }],
       [IPC_CHANNELS.browserProfileRecolor, { id: WORK, color: "orchid" }],
-      [IPC_CHANNELS.browserProfileRemove, { id: "desk" }],
+      [IPC_CHANNELS.browserProfileDelete, { id: "desk" }],
       [IPC_CHANNELS.browserProfilesLastUsed, { ref: "run:r1" }],
     ];
     for (const [channel, request] of malformed)
@@ -288,7 +321,7 @@ describe("BP-S3 — the preload's door", () => {
       "create",
       "rename",
       "recolor",
-      "remove",
+      "delete",
       "setLastUsed",
       "clear",
       "onChanged",
@@ -303,7 +336,7 @@ describe("BP-S3 — the preload's door", () => {
       ["create", { label: " Work ", color: VIOLET }, fixture("browser-profile-result.done")],
       ["rename", { id: WORK, label: "Studio" }, fixture("browser-profile-result.done")],
       ["recolor", { id: WORK, color: AQUA }, fixture("browser-profile-result.full")],
-      ["remove", { id: WORK }, fixture("browser-profiles-done-result.not-listed")],
+      ["delete", { id: WORK }, fixture("browser-profiles-done-result.not-listed")],
       ["setLastUsed", { ref: "desk" }, fixture("browser-profiles-done-result.done")],
       ["clear", { profile: WORK }, fixture("browser-data-clear-answer.cleared")],
     ];
@@ -319,7 +352,7 @@ describe("BP-S3 — the preload's door", () => {
       [IPC_CHANNELS.browserProfileCreate, { label: "Work", color: VIOLET }],
       [IPC_CHANNELS.browserProfileRename, { id: WORK, label: "Studio" }],
       [IPC_CHANNELS.browserProfileRecolor, { id: WORK, color: AQUA }],
-      [IPC_CHANNELS.browserProfileRemove, { id: WORK }],
+      [IPC_CHANNELS.browserProfileDelete, { id: WORK }],
       [IPC_CHANNELS.browserProfilesLastUsed, { ref: "desk" }],
       [IPC_CHANNELS.browserDataClear, { profile: WORK }],
     ]);
@@ -330,11 +363,13 @@ describe("BP-S3 — the preload's door", () => {
     await expect(doors.create?.({ label: "Work", color: VIOLET, id: WORK })).rejects.toThrow();
     await expect(doors.rename?.({ id: "desk", label: "Mine" })).rejects.toThrow();
     await expect(doors.clear?.({ all: false })).rejects.toThrow();
+    // BP-S7: Delete… of the desk's profile never leaves the page
+    await expect(doors.delete?.({ id: "desk" })).rejects.toThrow();
     expect(stub.invoke).not.toHaveBeenCalled();
     for (const [door, request, answer] of [
       ["list", undefined, { status: "listed", list: { profiles: [] } }],
       ["create", { label: "Work", color: VIOLET }, { status: "done" }],
-      ["remove", { id: WORK }, { status: "refused", reason: "busy" }],
+      ["delete", { id: WORK }, { status: "refused", reason: "busy" }],
       ["clear", { all: true }, { profiles: 65, pages: 0 }],
     ] as const) {
       stub.invoke.mockResolvedValueOnce(answer);

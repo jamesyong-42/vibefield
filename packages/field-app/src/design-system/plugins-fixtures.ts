@@ -1060,7 +1060,9 @@ export function browserProfilesFixtureHost(
         profiles[index] = { ...was, record: { ...was.record, color } };
         return { status: "done" as const, profile: { ...was.record, color } };
       }),
-    remove: ({ id }) =>
+    // BP-S7 (2026-11-27): main's delete door, as main does it — off the list (its id kept removed), its data cleared
+    // and its open pages ended in the one request
+    delete: ({ id }) =>
       change(() => {
         const index = at(id);
         if (index < 0) return { ...refused, reason: "not-listed" as const };

@@ -323,7 +323,7 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
       "browserProfileCreate",
       "browserProfileRename",
       "browserProfileRecolor",
-      "browserProfileRemove",
+      "browserProfileDelete", // BP-S7 — Delete…, in BP-S3's remove's place: off the list, cleared, its pages ended
       "browserProfilesLastUsed",
       "browserProfilesChanged",
       "simulatorSetupCheck",
@@ -387,7 +387,7 @@ describe("IPC_CHANNELS — the CLOSED contextBridge surface (ESR §6.2)", () => 
       browserProfileCreate: "vibefield:browser:profile-create",
       browserProfileRename: "vibefield:browser:profile-rename",
       browserProfileRecolor: "vibefield:browser:profile-recolor",
-      browserProfileRemove: "vibefield:browser:profile-remove",
+      browserProfileDelete: "vibefield:browser:profile-delete",
       browserProfilesLastUsed: "vibefield:browser:profiles-last-used",
       browserProfilesChanged: "vibefield:browser:profiles-changed",
       simulatorSetupCheck: "vibefield:simulator:setup-check",

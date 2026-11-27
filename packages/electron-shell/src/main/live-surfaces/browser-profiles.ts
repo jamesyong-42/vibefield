@@ -9,10 +9,11 @@ import {
   BROWSER_PROFILES_NAMED_MAX,
   BROWSER_PROFILES_REMOVED_MAX,
   type BrowserDataClearRequest,
+  type BrowserDataClearResult,
   type BrowserProfileCreateParams,
+  type BrowserProfileDeleteParams,
   type BrowserProfileRecolorParams,
   BrowserProfileRecord,
-  type BrowserProfileRemoveParams,
   type BrowserProfileRenameParams,
   type BrowserProfileResult,
   BrowserProfiles,
@@ -34,8 +35,10 @@ import { durableRename, type Logger } from "@vibefield/logging";
 //    never read as an empty list. Every door answers it, the mint refuses every named profile while it stands, and no
 //    change is written over it, so whatever it holds stays for a person to recover until they move it aside by hand;
 //  - a label is the person's own words: no log line here carries one. A log names a profile by its id.
-// A removal takes the id off the list and keeps it removed for good. Clearing a removed profile at once and deleting its
-// folder are BP-S7's: a removal here touches no folder.
+// A removal takes the id off the list and keeps it removed for good, and touches no folder.
+// BP-S7 (2026-11-27): a removal is now the first step of the DELETE door alone (`deleteBrowserProfile`, below), which
+// clears the profile at once and ends its pages in the same request; its folder is deleted at the next start
+// (browser-profiles-sweep.ts). No window asks a removal by itself any more.
 
 /** What main's mint reads of a persistent ref (authority.ts): a profile listed now, one removed, one never listed, or a
  * list that can't be read. Only `listed` mints. */
@@ -254,8 +257,9 @@ export class BrowserProfilesStore {
   }
 
   /** Takes a profile off the list and keeps its id removed for good; the desk's becomes the one used last if it was.
-   * Its folder is left as it is (BP-S7 clears it at once and deletes it). */
-  remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult> {
+   * Its folder is left as it is. BP-S7 (2026-11-27): the delete door's first step (`deleteBrowserProfile`), which then
+   * clears it at once and ends its pages; the sweep deletes its folder at the next start. */
+  remove(params: BrowserProfileDeleteParams): Promise<BrowserProfilesDoneResult> {
     return this.#change<Done>("remove", (list) => {
       if (!list.profiles.some((profile) => profile.id === params.id)) return refused("not-listed");
       if (list.removed.length >= BROWSER_PROFILES_REMOVED_MAX) return refused("full");
@@ -380,4 +384,93 @@ export class BrowserProfilesStore {
     );
     return refused(reason);
   }
+}
+
+/** BP-S7 (2026-11-27) — what the delete door asks of main beyond the list, for the attached user. */
+export interface BrowserProfileDeleteSteps {
+  /** Clears a REMOVED profile's data at once, as Clear of one clears it (this shell's own folder of it, no page reloaded:
+   * its pages are ended next): `ProductionLiveSurfaceSupport.clearRemovedProfile`. Begun synchronously. */
+  clear(id: string): Promise<BrowserDataClearResult>;
+  /** Ends every page open in the profile, each told why on its closing summary (`profile-removed`), and answers how
+   * many: `LiveSurfaceAuthority.endBrowserProfile`. */
+  end(id: string): number;
+}
+
+/**
+ * BP-S7 (2026-11-27) — MAIN'S DELETE DOOR (Delete…, BP-D19 A; DESIGN.md §8 "The Browser's rows": "Delete… takes the
+ * profile off the list and clears it at once"). One request, in this order:
+ *  1. the id off the list and kept removed for good (the store's `remove`): from here the mint refuses it, a reload's
+ *     re-bind among them;
+ *  2. its data's clear begun (`steps.clear`);
+ *  3. every page open in it ended (`steps.end`), in the same turn as the clear began, so no page of it acts, and no
+ *     Clear all counts it, while the clear runs. So no page stays open in a profile the list no longer holds, and Clear
+ *     all stays within its bound (BP-S3's carried case).
+ * Then the clear is awaited, and the answer is the list's: done, or the list's refusal by name before anything was
+ * touched (`not-listed` for an id the list does not hold, the desk's among them; `unreadable`, `unwritable`, `full`).
+ * A clear that fails after the removal is said and does not undo it: the profile is deleted, its pages are ended, and
+ * its folder goes at the next start (the sweep). The log names the id and counts, never a label.
+ */
+export async function deleteBrowserProfile(
+  store: Pick<BrowserProfilesStore, "remove">,
+  steps: BrowserProfileDeleteSteps,
+  params: BrowserProfileDeleteParams,
+  logger?: Pick<Logger, "info" | "warn">,
+): Promise<BrowserProfilesDoneResult> {
+  const id = params.id;
+  // the desk's is never deleted, and no other shape is a named profile's: refused before the list is asked
+  if (id === BROWSER_DESK_PROFILE_REF || !BROWSER_PROFILE_ID_PATTERN.test(id)) {
+    return refused("not-listed");
+  }
+  const removed = await store.remove({ id });
+  if (removed.status !== "done") return removed;
+  const uncleared = (error: unknown): number => {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    logger?.warn(
+      "desktop.live_surfaces.browser_profile_delete_uncleared",
+      "a deleted browser profile's data could not be cleared at once: its folder is removed at the next start",
+      { id, ...(typeof code === "string" ? { code } : {}) },
+    );
+    return 0;
+  };
+  let clearing: Promise<number>;
+  try {
+    clearing = steps.clear(id).then((counts) => counts.profiles, uncleared);
+  } catch (error) {
+    clearing = Promise.resolve(uncleared(error));
+  }
+  let pages = 0;
+  try {
+    pages = steps.end(id);
+  } catch {
+    logger?.warn(
+      "desktop.live_surfaces.browser_profile_delete_unended",
+      "a deleted browser profile's open pages could not all be ended: a pane may still show one until it is closed",
+      { id },
+    );
+  }
+  const cleared = await clearing;
+  logger?.info(
+    "desktop.live_surfaces.browser_profile_deleted",
+    "a browser profile was deleted: off the list, its data cleared, its open pages ended",
+    { id, cleared, pages },
+  );
+  return { status: "done" };
+}
+
+/** BP-S7 (2026-11-27) — the browser profiles' doors on one user's list, for the IPC door (`ipc.ts`
+ * `BrowserProfilesDoors`): the list's own, and Delete… as the delete door above. */
+export function browserProfilesDoors(
+  store: BrowserProfilesStore,
+  steps: BrowserProfileDeleteSteps,
+  logger?: Pick<Logger, "info" | "warn">,
+) {
+  return {
+    list: () => store.list(),
+    create: (params: BrowserProfileCreateParams) => store.create(params),
+    rename: (params: BrowserProfileRenameParams) => store.rename(params),
+    recolor: (params: BrowserProfileRecolorParams) => store.recolor(params),
+    delete: (params: BrowserProfileDeleteParams) =>
+      deleteBrowserProfile(store, steps, params, logger),
+    setLastUsed: (params: BrowserProfilesLastUsedParams) => store.setLastUsed(params),
+  };
 }

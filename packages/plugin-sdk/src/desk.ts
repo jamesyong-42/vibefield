@@ -355,6 +355,8 @@ export const BROWSER_NAVIGATION = serviceKey<BrowserNavigation>("vibefield.brows
  *    no pages). No `retry`;
  *  - EY-1 (1f, 2026-11-19), a page an agent's run made: `never-opened` (it never reached this window: main let it go
  *    first) and `run-ended` (its run's page was closed, and nothing brings it back: the closed still). No `retry`;
+ *  - BP-S7 (2026-11-27): `profile-removed`: the page's browser profile was deleted on this Mac, and the host ended its
+ *    page. Nothing opens in that profile again, so no `retry`: another profile is the person's to choose;
  *  - `failed`: anything else.
  */
 export const LIVE_BROWSER_FAILURES = [
@@ -374,6 +376,7 @@ export const LIVE_BROWSER_FAILURES = [
   "may-not",
   "never-opened",
   "run-ended",
+  "profile-removed",
   "failed",
 ] as const;
 export type LiveBrowserFailure = (typeof LIVE_BROWSER_FAILURES)[number];

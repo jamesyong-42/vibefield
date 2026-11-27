@@ -85,6 +85,7 @@ import {
   type LiveSurfaceFpsBucketV1,
   type LiveSurfaceFrameMetadataV1,
   type LiveSurfaceInputEventV1,
+  type LiveSurfaceRuntimeSummaryV1,
   type LiveSurfaceSimulatorConditionV1,
   type LiveSurfaceSimulatorStateV1,
   PAGES_RUN_PROFILE_PREFIX,
@@ -486,6 +487,11 @@ export function liveStateOf(
     }
   }
 }
+
+/** BP-S7 (2026-11-27): did the host END the page because its browser profile was deleted? Its closing summary says so:
+ * `closed`, with the error `profile-removed` (contracts' `LiveSurfaceErrorCodeV1`). */
+const profileEnded = (summary: LiveSurfaceRuntimeSummaryV1 | undefined): boolean =>
+  summary?.state === "closed" && summary.error?.code === "profile-removed";
 
 /** PT-5a: is the face's page one whose frames no face may show — its load failed (the engine's own error page), it stopped,
  * its lane is lost? */
@@ -2292,6 +2298,10 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     let runGone: "never-reached" | "run-ended" | undefined;
     let leaveOnPutDown = false;
     let probing: { readonly leave: boolean } | undefined;
+    /** BP-S7 (2026-11-27): main ENDED this page because its browser profile was deleted (its closing summary said
+     * `profile-removed`): its face says so (DESIGN.md §8 "A pane's browser profile", §9's words) with nothing to try, and
+     * it is never minted again here (main refuses a removed profile besides). Another profile is the badge's to choose. */
+    let profileGone = false;
     const runNow = (): PaneRunReading => {
       const named = deps.runOf?.(key) ?? { is: "none" };
       // PI-2 (2026-11-24): a run key that does not fit is "cannot tell", whoever read it
@@ -2303,6 +2313,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     const tickets: SurfaceTicketSource = {
       async mint() {
         if (runGone !== undefined) throw new Error("a run's page that is gone is not minted again");
+        if (profileGone)
+          throw new Error("a page whose browser profile was deleted is not minted again");
         const reading = runNow();
         // PI-2 (2026-11-24): fail closed. While the pane's run cannot be read nothing is minted, and nothing is said
         // gone: a later mint (the pool's retry, the person's Try again) reads it again
@@ -2599,6 +2611,9 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       const lostNow = state.status === "lost" && statusWas !== "lost";
       statusWas = state.status;
       const allowedBefore = seat.allowed;
+      // BP-S7 (2026-11-27): the lane the host closed said why on its last summary, read off the presentation that held
+      // it (before the next one replaces it): a page ended because its browser profile was deleted
+      if (lostNow && profileEnded(presentation?.summary)) profileGone = true;
       if (state.presentation !== presentation) listen(state.presentation);
       // a lane gone live is told the spec's device (a page re-bound after a reload may have been told another)
       if (state.status === "live") tellDevice();
@@ -2775,6 +2790,9 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
               runGone === "never-reached" ? "never-opened" : "run-ended",
             ),
           };
+        // BP-S7 (2026-11-27): its browser profile was deleted and main ended its page: said, with nothing to try
+        if (profileGone)
+          return { is: "failed", reason: liveBrowserFailureReason("profile-removed") };
         const state = liveStateOf(handle.state, {
           mint: () => handle.retry(),
           reload: () => {

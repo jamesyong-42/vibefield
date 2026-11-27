@@ -1,15 +1,16 @@
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type LiveSurfaceBrowserEmulationV1,
   type LiveSurfaceDemandV1,
-  type LiveSurfaceRuntimeSummaryV1,
+  LiveSurfaceRuntimeSummaryV1,
   PAGES_MADE_DEVICE_SCALE,
   PAGES_MADE_EMULATION,
   PAGES_MADE_VIEWPORT,
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveSurfaceAuthority } from "../src/main/live-surfaces/authority";
+import { LiveSurfaceAuthority, PROFILE_REMOVED_ERROR } from "../src/main/live-surfaces/authority";
 import {
   type BrowserAgentPopups,
   BrowserControlTargetRegistry,
@@ -978,6 +979,47 @@ describe("EY-1 (C2) — a page main closes is told to the windows that show it",
     expect(result.runtime.stats.activeAttachments).toBe(0);
     result.runtime.dispose();
     expect(first.summaries.filter((said) => said.state === "closed")).toHaveLength(1);
+  });
+
+  // BP-S7 (2026-11-27): a page main ENDS because its browser profile was deleted says why on that one closing summary
+  // (`profile-removed`, permanent: contracts' fixture, read here as main's side), so its pane says its profile was deleted
+  // rather than that it was lost; it opens no window again, whatever is asked of it.
+  it("BP-S7: a page ended for its deleted profile says `closed` once, to every attachment, with the error `profile-removed`", async () => {
+    const result = setup();
+    const first = attach(result.runtime);
+    const second = attach(result.runtime, "attachment_browser_00000002");
+    first.attachment.setDemand(demand(1, "live", 30));
+    await flush();
+    result.native.windows[0]?.paint(sharedPaint().paint);
+    expect(first.summaries.at(-1)?.state).toBe("live");
+    const fixture = LiveSurfaceRuntimeSummaryV1.parse(
+      JSON.parse(
+        readFileSync(
+          join(
+            import.meta.dirname,
+            "../../contracts/fixtures/live-surface-summary.profile-removed.json",
+          ),
+          "utf8",
+        ),
+      ),
+    );
+    expect(PROFILE_REMOVED_ERROR).toEqual(fixture.error);
+    result.runtime.dispose(PROFILE_REMOVED_ERROR);
+    for (const renderer of [first, second]) {
+      const closing = renderer.summaries.filter((said) => said.state === "closed");
+      expect(closing).toHaveLength(1);
+      expect(closing[0]?.error).toEqual(fixture.error);
+      expect(LiveSurfaceRuntimeSummaryV1.safeParse(closing[0]).success).toBe(true);
+    }
+    expect(result.native.windows[0]?.destroyed).toBe(true);
+    // ended, it opens no window again: a reload or an address asked of it after is refused, and nothing is made
+    await expect(result.runtime.navigate({ action: "reload" })).rejects.toThrow();
+    await expect(
+      result.runtime.navigate({ action: "go", url: "https://example.test/again" }),
+    ).rejects.toThrow();
+    await flush();
+    expect(result.native.windows).toHaveLength(1);
+    expect(result.runtime.isClosed()).toBe(true);
   });
 
   it("main's close of an adopted run page reaches the window's port as a `closed` summary, and the session lets the attachment go", async () => {

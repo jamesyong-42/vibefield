@@ -3,6 +3,7 @@ import {
   BROWSER_DESK_PROFILE_REF,
   type BrowserDataClearAnswer,
   type BrowserDataClearRequest,
+  type BrowserDataClearResult,
   type BrowserProfilesRefused,
   type LiveSurfaceBrowserSourceV1,
   type ShellSurfacesControlParams,
@@ -160,6 +161,11 @@ export interface ProductionLiveSurfaceSupport {
    * (`browser-data.ts`). BP-S3 (2026-11-27): by the request, one profile or all (none: all, as an older page asks),
    * planned on the person's list (`browser-profiles.ts`); a refusal by name before anything is cleared. */
   clearBrowsingData(request?: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
+  /** BP-S7 (2026-11-27) — the delete door's clear: a DELETED profile's data cleared at once, its folder by this shell's
+   * own name (BP-D6) as Clear of one clears it, a folder not on disk not made in order to be cleared, and no page
+   * reloaded (the delete ends its pages next). Only a profile the person's list holds REMOVED: any other (the desk's, a
+   * listed one, one never listed, or any without a list) is refused, thrown, and nothing is cleared. */
+  clearRemovedProfile(id: string): Promise<BrowserDataClearResult>;
   /** BP-S3 (2026-11-27): the person's browser profiles on this Mac, as this support was given them; null without. */
   readonly browserProfiles: BrowserProfilesStore | null;
   checkSimulatorSetup(): Promise<SimulatorSetupStatus>;
@@ -425,6 +431,26 @@ export function createProductionLiveSurfaceSupport(opts: {
         "desktop.live_surfaces.browser_data_cleared",
         "the browser profiles were cleared and their open pages reloaded",
         { ...result, scope },
+      );
+      return result;
+    },
+    clearRemovedProfile: async (id) => {
+      if (id === BROWSER_DESK_PROFILE_REF || opts.browserProfiles?.mintable(id) !== "removed") {
+        throw new Error("only a deleted browser profile's data is cleared by its delete");
+      }
+      const result = await clearBrowsingData({
+        profilesRoot: opts.browserProfilesRoot,
+        packaged: opts.browserProfilesPackaged === true,
+        refs: [id],
+        includeOpen: false,
+        surfaces: [],
+        exists: existsSync,
+        clearProfile: (path) => ensureBrowserNative().clearProfile(path),
+      });
+      opts.logger?.info(
+        "desktop.live_surfaces.browser_data_cleared",
+        "a deleted browser profile was cleared",
+        { ...result, scope: "deleted" },
       );
       return result;
     },

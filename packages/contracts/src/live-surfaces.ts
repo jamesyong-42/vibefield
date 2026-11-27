@@ -653,6 +653,10 @@ export const LiveSurfaceErrorCodeV1 = z.enum([
   "lease-timeout",
   "protocol-violation",
   "security-rejected",
+  // BP-S7 (2026-11-27): main ENDED the page because its browser profile was deleted on this Mac (the profiles' delete
+  // door, BP-D19 A's Delete…). Said on its closing summary, `permanent`: nothing opens in that profile again (the mint
+  // refuses a removed id), and the window's face says so (DESIGN.md §8 "A pane's browser profile", §9's words).
+  "profile-removed",
 ]);
 export type LiveSurfaceErrorCodeV1 = z.infer<typeof LiveSurfaceErrorCodeV1>;
 

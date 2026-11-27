@@ -111,7 +111,7 @@ function fixtureMain(fixture: BrowserProfilesFixture = {}) {
     clear: vi.spyOn(main, "clear"),
     create: vi.spyOn(main, "create"),
     recolor: vi.spyOn(main, "recolor"),
-    remove: vi.spyOn(main, "remove"),
+    deleted: vi.spyOn(main, "delete"),
   };
 }
 
@@ -279,7 +279,7 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
   });
 
   it("Delete… asks under its item, in the danger ink; once done the profile leaves the list", async () => {
-    const { main, clear, remove } = fixtureMain();
+    const { main, clear, deleted } = fixtureMain();
     const settings = await open({ main });
     const work = itemOf(settings, WORK);
     await press(buttonOf(work, "Delete…"));
@@ -288,8 +288,10 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
     );
     expect(buttonOf(work, "Delete").dataset.tone).toBe("danger");
     await press(buttonOf(work, "Delete"));
-    expect(clear).toHaveBeenCalledWith({ profile: WORK });
-    expect(remove).toHaveBeenCalledWith({ id: WORK });
+    // BP-S7 (2026-11-27): main's delete door, once; main clears it at once and ends its pages itself
+    expect(deleted).toHaveBeenCalledTimes(1);
+    expect(deleted).toHaveBeenCalledWith({ id: WORK });
+    expect(clear).not.toHaveBeenCalled();
     expect(settings.querySelector(`[data-item="${WORK}"]`)).toBeNull();
     expect(
       [...settings.querySelectorAll(".vf-plugins-badge-name")].map((name) => name.textContent),

@@ -365,10 +365,16 @@ export const BrowserProfileRecolorParams = z
   .strict();
 export type BrowserProfileRecolorParams = z.infer<typeof BrowserProfileRecolorParams>;
 
-/** renderer → main: a profile taken off the list (`IPC_CHANNELS.browserProfileRemove`). Its id joins `removed` for good,
- * and the desk's becomes the one used last if it was. Answered `BrowserProfilesDoneResult`. */
-export const BrowserProfileRemoveParams = z.object({ id: BrowserProfileIdSchema }).strict();
-export type BrowserProfileRemoveParams = z.infer<typeof BrowserProfileRemoveParams>;
+/** renderer → main: a profile DELETED (`IPC_CHANNELS.browserProfileDelete`; BP-S7, 2026-11-27; BP-D19 A's Delete…).
+ * Main does it in one request, in this order: takes it off the list and keeps its id removed for good (the desk's
+ * becomes the one used last if it was); clears its data at once; ends every page open in it, each page's closing summary
+ * saying why (`profile-removed`). Its folder is deleted at main's next start. A named id alone: the desk's is never
+ * deleted. Answered `BrowserProfilesDoneResult`: done, or a refusal by name before anything was touched (`not-listed`
+ * for an id the list does not hold).
+ * BP-S7 (2026-11-27): it took the place of BP-S3's remove (`browserProfileRemove`, this same shape), which took a profile
+ * off the list and left its open pages standing in a profile no longer listed. */
+export const BrowserProfileDeleteParams = z.object({ id: BrowserProfileIdSchema }).strict();
+export type BrowserProfileDeleteParams = z.infer<typeof BrowserProfileDeleteParams>;
 
 /** renderer → main: the profile a new pane starts in (`IPC_CHANNELS.browserProfilesLastUsed`; BP-D18 A): the desk's, or a
  * listed id. Answered `BrowserProfilesDoneResult`. */
@@ -382,7 +388,8 @@ export const BrowserProfileResult = z.discriminatedUnion("status", [
 ]);
 export type BrowserProfileResult = z.infer<typeof BrowserProfileResult>;
 
-/** main → renderer: a removal or the profile used last, done or refused. The list itself comes by the changed event. */
+/** main → renderer: a deletion (BP-S7; BP-S3's removal until then) or the profile used last, done or refused. The list
+ * itself comes by the changed event. */
 export const BrowserProfilesDoneResult = z.discriminatedUnion("status", [
   z.object({ status: z.literal("done") }).passthrough(),
   BrowserProfilesRefused,

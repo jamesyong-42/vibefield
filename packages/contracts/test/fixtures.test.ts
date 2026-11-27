@@ -235,6 +235,7 @@ import {
   BrowserProfiles,
   LiveSurfaceIosSimulatorBindingV1,
   LiveSurfaceRendererControlMessageV1,
+  LiveSurfaceRuntimeSummaryV1,
   SimulatorsMadeRemoveResult,
   SimulatorsMadeStatus,
 } from "../src/live-surfaces";
@@ -366,8 +367,8 @@ import {
   BrowserDataClearAnswer,
   BrowserDataClearRequest,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   BrowserProfileResult,
   BrowserProfilesDoneResult,
@@ -615,7 +616,8 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "browser-profile-create-params": BrowserProfileCreateParams,
   "browser-profile-rename-params": BrowserProfileRenameParams,
   "browser-profile-recolor-params": BrowserProfileRecolorParams,
-  "browser-profile-remove-params": BrowserProfileRemoveParams,
+  // BP-S7 (2026-11-27): Delete…, in BP-S3's remove's place (`IPC_CHANNELS.browserProfileDelete`)
+  "browser-profile-delete-params": BrowserProfileDeleteParams,
   "browser-profiles-last-used-params": BrowserProfilesLastUsedParams,
   "browser-profile-result": BrowserProfileResult,
   "browser-profiles-done-result": BrowserProfilesDoneResult,
@@ -839,6 +841,9 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // EY-1 (1f) — two renderer → main messages on the control port: a window's room for agent pages, and a made
   // pane it declines (live-surfaces.ts; TS-only). Their own rows: live-surfaces.test.ts.
   "live-surface-renderer-control": LiveSurfaceRendererControlMessageV1,
+  // BP-S7 (2026-11-27) — a page main ended because its browser profile was deleted: its closing summary says
+  // `profile-removed` (live-surfaces.ts; TS-only). Main's runtime writes it, the window's face reads it.
+  "live-surface-summary": LiveSurfaceRuntimeSummaryV1,
   "diagnostic-snapshot": DiagnosticLogSnapshotV1,
   "diagnostic-delta": DiagnosticLogDeltaV1,
   "diagnostic-lease": DiagnosticLeaseV1,

@@ -3,8 +3,8 @@ import type {
   BrowserDataClearRequest,
   BrowserDataClearResult,
   BrowserProfileCreateParams,
+  BrowserProfileDeleteParams,
   BrowserProfileRecolorParams,
-  BrowserProfileRemoveParams,
   BrowserProfileRenameParams,
   BrowserProfileResult,
   BrowserProfiles,
@@ -174,13 +174,14 @@ declare global {
         clear(): Promise<BrowserDataClearResult>;
       };
       /** BP-S3 — the person's browser profiles on this Mac, which main keeps: the list or its file's named failed state,
-       * its changes, Clear by one profile or all, and the changed event (the whole list). */
+       * its changes, Clear by one profile or all, and the changed event (the whole list). BP-S7: `delete` is Delete…,
+       * main's delete door (off the list, cleared at once, its open pages ended), in `remove`'s place. */
       browserProfiles: {
         list(): Promise<BrowserProfilesListResult>;
         create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
         rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
         recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
-        remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+        delete(params: BrowserProfileDeleteParams): Promise<BrowserProfilesDoneResult>;
         setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
         clear(request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
         onChanged(handler: (list: BrowserProfiles) => void): () => void;

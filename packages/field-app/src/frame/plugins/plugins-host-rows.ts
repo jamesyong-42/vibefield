@@ -21,8 +21,9 @@ import { BROWSER_ROW_WORDS, SIGN_INS_UNTIL_QUIT } from "./plugins-words";
 //    change; New browser profile… takes the next free light (§2.11);
 //  - `clear-all`, an act: Clear all browsing data, every profile on the list, open or not.
 // Main's counts are said and never more (`browser-data.ts` counts each profile on disk it cleared and the open pages it
-// reloaded), and each refusal by the act refused, never main's reason or an error's text. Delete… clears the profile at
-// once and then takes it off the list, so what its ask says is true; BP-S7 moves the clear into main's removal. Nothing
+// reloaded), and each refusal by the act refused, never main's reason or an error's text. Delete… is main's own delete
+// door (BP-S7, 2026-11-27): one request takes the profile off the list, clears it at once and ends its open pages, so
+// what its ask says is true; the page clears nothing of its own first (BP-S6 cleared, then removed, from here). Nothing
 // counts a profile's panes or its sites yet, so no item says a count. BP-1c's honest state is said over the rows.
 // Until BP-S6 this was Settings › General's Browsing data card (BP-D4), which went: its clear is these rows.
 
@@ -154,11 +155,10 @@ function profilesDoor(main: FieldBrowserProfilesHost): ListDoor {
               : BROWSER_ROW_WORDS.cleared(item.name, counts.pages),
         };
       }
-      // Delete…: Default is never deleted; a named profile is cleared at once, then taken off the list
+      // Delete…: Default is never deleted; a named profile goes by main's delete door, in one request
       const undeleted: RowOutcome = { kind: "refused", said: BROWSER_ROW_WORDS.deleteRefused };
       if (act !== "delete" || !named(item.id)) return undeleted;
-      if ((await clearing(main, { profile: item.id })) === null) return undeleted;
-      return changed(() => main.remove({ id: item.id }), BROWSER_ROW_WORDS.deleteRefused);
+      return changed(() => main.delete({ id: item.id }), BROWSER_ROW_WORDS.deleteRefused);
     },
     async add(name) {
       const list = await listed();

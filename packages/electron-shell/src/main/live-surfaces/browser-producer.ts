@@ -1586,14 +1586,19 @@ export class BrowserLiveSurfaceRuntime implements LiveSurfaceRuntimeAuthority {
    * probe and leave path starts there. (Before: the attachments were cleared first and no summary was said. A page main
    * closed while a window showed it, a run's page at its run's end above all, left its pane on its last frame, said to
    * be live.) A page whose windows had all detached has nobody to tell, as before.
+   *
+   * BP-S7 (2026-11-27) — `ended`: why main ended the page, said on that one closing summary as its error (a page whose
+   * browser profile was deleted: `profile-removed`, permanent), so its pane says why rather than that it was lost. A page
+   * closed with no reason says what it said before.
    */
-  dispose(): void {
+  dispose(ended?: LiveSurfaceErrorV1): void {
     if (this.#closed) return;
     this.#closed = true;
     this.clearTimers();
     // EY-1 (1f): the window that stands is told the policy is gone before it goes (never a destroyed one)
     this.forwardPopups();
     this.destroyWindow();
+    if (ended !== undefined) this.#error = ended;
     if (this.#lifecycle.snapshot.state !== "closed") this.#lifecycle.transition("closed");
     this.publishSummary();
     this.#attachments.clear();
