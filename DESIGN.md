@@ -10913,10 +10913,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   desktop, so "No projects yet" now stands over this:
   "What you run in VibeField on your desktops appears here. Bring in earlier sessions from History on a desktop."
   The note for a desktop whose build runs no History stays as it is. And a kept session cleared from History on its
-  desktop, opened before the phone heard, says in its note's place, under the session's head:
+  desktop, opened before the phone heard, says in a box under the session's head, 10 pt under it and 14 pt from the
+  sides, padded 10 12, corners 14, 12 at 17 in `inkSecondary`, on the foreground at 4%:
   "This session was cleared from History on studio. It leaves this phone now."
   The phone drops its kept copy of the session, and its rows in the ledger, at its next contact with that desktop.
   It cannot before then, and the desktop's clear question says so (§8 "Settings → History").
+  *Amended 2026-11-27 (track HR; HR-D10; the lead, after the post-join review):* this said only "in its note's
+  place, under the session's head"; the box is the page's (One Road for History).
   *Retires with HR-V7 (marked 2026-11-26):* the sentence under "No projects yet" above, "Your desktops have recorded
   none. Choose whose history they keep on a desktop (Settings → Agents)." The kit says it until its History's words
   change; delete it with it.
@@ -12471,9 +12474,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       words, inert (EL7).
     - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a) and HR-D10, ruled by James; slice HR-V7). Pictures
       come by the read the phone's History has, and video is new on the phone. One picture stands as wide as the
-      reply's column, fitted whole, at most 480 tall. Two or more stand as History's rail. A video stands as wide as
-      the column, its corners 14, showing its first frame, its length and its size, with a play disc of 44 at its
-      centre; a press plays it in place, and leaving its row pauses it.
+      reply's column, fitted whole, at most 480 tall. Two or more stand as the phone's History draws a message's
+      pictures (§8 "The phone's session document": tiles of 104, 8 apart, corners 10), and a press opens History's
+      viewer. A video stands as wide as the column, its corners 14, showing its first frame, its length and its
+      size, with a play disc of 44 at its centre; a press plays it in place, and leaving its row pauses it.
+      *Amended 2026-11-27 (track HR; HR-D29 (a); the lead, after the post-join review):* this said two or more
+      stand as History's rail, which on the phone is the viewer's row of thumbnails.
     - What it did stands as quiet lines in the lead's place, 13 tertiary, the glyph at 14. Its tools are one line a
       turn, "Used 3 tools" (`code`), whose rows open when it is pressed: each tool's kind in VibeField's words, then
       what it touched in mono. VibeField's own acts are one line each: a wake that told it something (`resume`), an
@@ -12490,6 +12496,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       tall (NS-D4 A).
     - While the thread is first read, and when it can't be, the flow says so, 15 secondary, centred: "Reading
       ‹name›'s conversation…", or "Couldn't read ‹name›'s conversation: ‹fieldd's words›". Never a blank.
+      *Amended 2026-11-27 (track HR; HR-D5 and HR-D11 (a); the lead, after the post-join review):* the first read
+      holds with the mark, as the phone's History does (§8 "The phone's History waits in the hold"; §8 "The phone's
+      session document", Its first reading is the hold): the living mark at the centre of the thread's place, in its
+      box of 99 × 44, and one line 26 pt under its box, 14 regular in `inkSecondary`:
+      "Reading ‹name›'s conversation…"
+      It is late by 120ms, stands at least 800ms once shown and leaves over 280ms, as History's holds do. A read
+      that can't be had keeps its line, as above. Catching up… and the two lines for a conversation not available
+      right now wear the same hold's sizes, with the Mac's sentences word for word: the mark in its box of 99 × 44,
+      the line 26 pt under it, 14 regular in `inkSecondary`, and what stands under the line 4 pt under it, 12.5
+      regular in `inkTertiary`. Catching up… stands at the flow's foot, under what the thread holds; the pair holds
+      the thread's place. A reply as it arrives ends in the Mac's caret, in its ink and 1 after the last word, at
+      the phone's size: 2 wide and 17 tall, corners 1, its foot 2 under the baseline.
     - **No second road** (track HR, 2026-11-26; HR-D16, ruled by James; slice HR-V7). When the keeping desktop's
       History can't be read and the phone holds nothing of the conversation, the thread's place holds as the
       phone's History does (§8 "The phone's History waits in the hold"), with the mark at rest, since no work moves,
