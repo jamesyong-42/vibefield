@@ -15,6 +15,9 @@ import { browserSurfaceProfileName } from "./browser-security";
 // not on disk is not made in order to be cleared. Then every page on a cleared profile that has a window is reloaded,
 // so none keeps a session it no longer has; a page at rest (paused, hibernated) loads from the cleared profile when it
 // next starts.
+// BP-S3 (2026-11-27): Clear of ONE profile (BP-D19 A) passes that id alone and leaves the open pages' profiles out
+// (`includeOpen: false`): every other profile's folder, open or not, is never asked after, and only its pages reload.
+// Clear all passes the desk's and every listed id with the open pages' profiles beside them (browser-profiles.ts).
 
 /** What clearing needs of a browser surface (`BrowserLiveSurfaceRuntime`). */
 export interface ClearableBrowserSurface {
@@ -31,6 +34,9 @@ export async function clearBrowsingData(opts: {
   /** BP-D10 (2026-11-25): the ids of the person's known browser profiles, the desk's among them; one not of the id's
    * shape is passed over */
   readonly refs: readonly string[];
+  /** BP-S3 (2026-11-27): whether every open page's persistent profile is cleared beside the ids (Clear all), or the ids
+   * alone (Clear of one profile). Absent: beside them, as BP-D4's Clear did. */
+  readonly includeOpen?: boolean;
   readonly surfaces: Iterable<ClearableBrowserSurface>;
   readonly exists: (path: string) => boolean;
   readonly clearProfile: (path: string) => Promise<void>;
@@ -47,9 +53,11 @@ export async function clearBrowsingData(opts: {
       ),
     );
   }
-  for (const surface of open) {
-    const path = surface.persistentProfilePath();
-    if (path !== undefined) paths.add(path);
+  if (opts.includeOpen !== false) {
+    for (const surface of open) {
+      const path = surface.persistentProfilePath();
+      if (path !== undefined) paths.add(path);
+    }
   }
   let profiles = 0;
   const cleared = new Set<string>();

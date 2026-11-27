@@ -97,6 +97,7 @@ import { FielddLink } from "./fieldd-link";
 import { HandPictures } from "./hand-pictures";
 import {
   registerBrowserDataClear,
+  registerBrowserProfiles,
   registerClipboardRead,
   registerClipboardWriteImage,
   registerDeckSet,
@@ -133,6 +134,7 @@ import {
   configureBrowserEngineIdentity,
 } from "./live-surfaces/browser-electron-native";
 import { engineAgentOf } from "./live-surfaces/browser-producer";
+import { BrowserProfilesStore } from "./live-surfaces/browser-profiles";
 import {
   browserProfilesPlacement,
   sayBrowserProfilesPlacement,
@@ -1476,6 +1478,19 @@ async function main(
         { ...transition, ...replacement },
       );
     });
+    // BP-S3 (2026-11-27) — the attached user's browser profiles on this Mac, main's to keep, beside their folders: Clear
+    // plans on the list, the mint reads it, and each change is told to every window of the user (the whole list). A
+    // change that lands after a switch replaced this list tells nobody: the windows are the next user's then.
+    const profileList: BrowserProfilesStore = new BrowserProfilesStore({
+      file: join(userRoot, ...LAYOUT.BROWSER_PROFILES_FILE),
+      logger: logger.child({ component: "live-surfaces.browser-profiles" }),
+      onChanged: (list) => {
+        if (liveSurfaceSupport?.browserProfiles !== profileList) return;
+        for (const contents of registry.productContents()) {
+          if (!contents.isDestroyed()) contents.send(IPC_CHANNELS.browserProfilesChanged, list);
+        }
+      },
+    });
     // DT-1c — production surface custody behind the provider doors. Window
     // resolution reads the live boundary at CALL time (it is assigned later in
     // boot, like requestReplacement's use below); hosts are looked up by the
@@ -1487,6 +1502,8 @@ async function main(
       // BP-D6: a packaged shell's profiles (its cookie store encrypted — ESP-11's fuse) carry their own name, so an
       // unpackaged shell never opens one, whatever data root it was started on
       browserProfilesPackaged: app.isPackaged,
+      // BP-S3: Clear plans on the person's list: one profile, or the desk's and every listed one
+      browserProfiles: profileList,
       // PT-S2 (R4): a bound phone's Open Settings — the fixed Screen Recording address the screenshot door opens, through
       // the harness's gate: a smoke records it, and System Settings never opens under a test
       openSettings: () => {
@@ -1543,6 +1560,8 @@ async function main(
       // EY-1 (C8, 2026-11-24): custody's word goes on as custody said it, `failed` among them (a row holds this
       // line), and the pages plane's port names all four.
       onMadeDisposed: (run, surfaceId, why) => pagesPlane?.madeGone(run, surfaceId, why),
+      // BP-S3 (2026-11-27): a named persistent profile mints only while the person's list holds it
+      browserProfiles: profileList,
     });
     // EY-1 (7b, 2026-11-19) — the pages plane on main's custody: the registry's bindings, the authority's page
     // state, the support's page class. Nothing listens and no engine starts until an agent's first call.
@@ -2191,10 +2210,18 @@ async function main(
     },
   });
   // BP-D4: Settings' Clear browsing data — the live-surface support clears this shell's profiles (none before it exists)
+  // BP-S3 (2026-11-27): by the request, one profile or all; a request with nothing is all
   registerBrowserDataClear(
     registry,
-    async () => liveSurfaceSupport?.clearBrowsingData() ?? { profiles: 0, pages: 0 },
+    async (request) => liveSurfaceSupport?.clearBrowsingData(request) ?? { profiles: 0, pages: 0 },
     logger.child({ component: "ipc.browser-data" }),
+  );
+  // BP-S3 (2026-11-27): the browser profiles' door, on the attached user's list, read at CALL time (a switch replaces
+  // it; with no user attached the door is unavailable)
+  registerBrowserProfiles(
+    registry,
+    () => liveSurfaceSupport?.browserProfiles ?? null,
+    logger.child({ component: "ipc.browser-profiles" }),
   );
   // VT-2c: Settings → Diagnostics' Open Vitals — the Window menu's own action, for the focused product window
   registerVitalsOpen({

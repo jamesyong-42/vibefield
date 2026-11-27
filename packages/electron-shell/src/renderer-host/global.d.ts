@@ -1,5 +1,16 @@
 import type {
+  BrowserDataClearAnswer,
+  BrowserDataClearRequest,
   BrowserDataClearResult,
+  BrowserProfileCreateParams,
+  BrowserProfileRecolorParams,
+  BrowserProfileRemoveParams,
+  BrowserProfileRenameParams,
+  BrowserProfileResult,
+  BrowserProfiles,
+  BrowserProfilesDoneResult,
+  BrowserProfilesLastUsedParams,
+  BrowserProfilesListResult,
   DesktopShellState,
   FrameView,
   FrameViewState,
@@ -160,6 +171,18 @@ declare global {
       /** BP-D4 — Settings' Clear browsing data (counts only; main owns the profiles). */
       browserData: {
         clear(): Promise<BrowserDataClearResult>;
+      };
+      /** BP-S3 — the person's browser profiles on this Mac, which main keeps: the list or its file's named failed state,
+       * its changes, Clear by one profile or all, and the changed event (the whole list). */
+      browserProfiles: {
+        list(): Promise<BrowserProfilesListResult>;
+        create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
+        rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
+        recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
+        remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+        setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
+        clear(request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
+        onChanged(handler: (list: BrowserProfiles) => void): () => void;
       };
       /** VT-2c — Settings → Diagnostics' Open Vitals (main opens or focuses the window; nothing crosses). */
       vitals: {

@@ -1,6 +1,23 @@
 import {
+  type BrowserDataClearAnswer,
+  BrowserDataClearAnswer as BrowserDataClearAnswerSchema,
+  BrowserDataClearRequest,
   type BrowserDataClearResult,
   BrowserDataClearResult as BrowserDataClearResultSchema,
+  BrowserProfileCreateParams,
+  BrowserProfileRecolorParams,
+  BrowserProfileRemoveParams,
+  BrowserProfileRenameParams,
+  type BrowserProfileResult,
+  BrowserProfileResult as BrowserProfileResultSchema,
+  type BrowserProfiles,
+  type BrowserProfilesDoneResult,
+  BrowserProfilesDoneResult as BrowserProfilesDoneResultSchema,
+  BrowserProfilesLastUsedParams,
+  type BrowserProfilesListResult,
+  BrowserProfilesListResult as BrowserProfilesListResultSchema,
+  type BrowserProfilesRefusal,
+  BrowserProfilesRefused,
   ClipboardCopyRefusal,
   ClipboardReadRequest,
   ClipboardReadResult,
@@ -74,6 +91,7 @@ import {
   WindowLightsState as WindowLightsStateSchema,
 } from "@vibefield/contracts";
 import { contextBridge, ipcRenderer, sharedTexture, webUtils } from "electron";
+import { PreloadBrowserProfilesBridge } from "./browser-profiles";
 import { PreloadDesktopStateBridge } from "./desktop-state";
 import {
   clipboardTooLarge,
@@ -281,6 +299,34 @@ const themeState = new PreloadThemeStateBridge((issueCount) => {
     }),
   );
 });
+// BP-S3 (2026-11-27): the browser profiles' changed event; a malformed one is said by its issue count, never its text
+const browserProfilesChanged = new PreloadBrowserProfilesBridge((issueCount) => {
+  logging.submit(
+    JSON.stringify({
+      v: 1,
+      records: [
+        {
+          v: 1,
+          time: Date.now(),
+          level: "error",
+          event: "renderer.preload.browser_profiles_rejected",
+          msg: "Preload rejected a malformed browser profiles' list",
+          component: "preload.browser-profiles",
+          attrs: { issueCount },
+        },
+      ],
+    }),
+  );
+});
+
+/** BP-S3 (2026-11-27): BP-D4's Clear, as an older page reads it, answers counts or rejects. A refusal by name rejects in
+ * these words, so its page says it could not clear rather than a count it never had. */
+function browserDataClearRefusedWords(reason: BrowserProfilesRefusal): string {
+  if (reason === "unreadable") {
+    return "the browser profiles' list can't be read, so not every profile can be found: nothing was cleared";
+  }
+  return `the browsing data was not cleared (${reason})`;
+}
 /** A rejected `ipcMain.handle` reaches the page as `Error invoking remote method
  * '<channel>': Error: <message>`: main replies with the error's `toString()` and
  * `invoke` rewraps it (Electron #24427, verified in 43.1.1's own bundle). A users
@@ -378,6 +424,9 @@ ipcRenderer.on(IPC_CHANNELS.viewZoom, (_event, raw: unknown) => {
 ipcRenderer.on(IPC_CHANNELS.themeState, (_event, raw: unknown) => {
   themeState.accept(raw);
 });
+ipcRenderer.on(IPC_CHANNELS.browserProfilesChanged, (_event, raw: unknown) => {
+  browserProfilesChanged.accept(raw);
+});
 
 contextBridge.exposeInMainWorld("vibefield", {
   platform,
@@ -458,10 +507,74 @@ contextBridge.exposeInMainWorld("vibefield", {
     },
   },
   /** BP-D4 — Settings' Clear browsing data: main clears this shell's browser profiles and reloads their open pages; the
-   * answer is counts only (no path, no site, no size), parsed here before it crosses. */
+   * answer is counts only (no path, no site, no size), parsed here before it crosses.
+   * BP-S3 (2026-11-27): it still asks with nothing (all) and answers counts; main's refusal by name (the list can't be
+   * read) rejects in words. */
   browserData: {
-    clear: async (): Promise<BrowserDataClearResult> =>
-      BrowserDataClearResultSchema.parse(await ipcRenderer.invoke(IPC_CHANNELS.browserDataClear)),
+    clear: async (): Promise<BrowserDataClearResult> => {
+      const answer = BrowserDataClearAnswerSchema.parse(
+        await ipcRenderer.invoke(IPC_CHANNELS.browserDataClear),
+      );
+      const refused = BrowserProfilesRefused.safeParse(answer);
+      if (refused.success) throw new Error(browserDataClearRefusedWords(refused.data.reason));
+      return BrowserDataClearResultSchema.parse(answer);
+    },
+  },
+  /** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps: the list (or its file's named
+   * failed state), its five changes, Clear by one profile or all, and the changed event with the whole list. Each request
+   * is parsed here before it is sent, and each answer before the page has it; a refusal is an answer by name, and only
+   * main's sentence (a stranger, a request it could not read, no user attached) rejects. */
+  browserProfiles: {
+    list: async (): Promise<BrowserProfilesListResult> =>
+      BrowserProfilesListResultSchema.parse(
+        await invokeInHandlerWords(IPC_CHANNELS.browserProfilesList),
+      ),
+    create: async (params: BrowserProfileCreateParams): Promise<BrowserProfileResult> =>
+      BrowserProfileResultSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserProfileCreate,
+          BrowserProfileCreateParams.parse(params),
+        ),
+      ),
+    rename: async (params: BrowserProfileRenameParams): Promise<BrowserProfileResult> =>
+      BrowserProfileResultSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserProfileRename,
+          BrowserProfileRenameParams.parse(params),
+        ),
+      ),
+    recolor: async (params: BrowserProfileRecolorParams): Promise<BrowserProfileResult> =>
+      BrowserProfileResultSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserProfileRecolor,
+          BrowserProfileRecolorParams.parse(params),
+        ),
+      ),
+    remove: async (params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult> =>
+      BrowserProfilesDoneResultSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserProfileRemove,
+          BrowserProfileRemoveParams.parse(params),
+        ),
+      ),
+    setLastUsed: async (
+      params: BrowserProfilesLastUsedParams,
+    ): Promise<BrowserProfilesDoneResult> =>
+      BrowserProfilesDoneResultSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserProfilesLastUsed,
+          BrowserProfilesLastUsedParams.parse(params),
+        ),
+      ),
+    clear: async (request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer> =>
+      BrowserDataClearAnswerSchema.parse(
+        await invokeInHandlerWords(
+          IPC_CHANNELS.browserDataClear,
+          BrowserDataClearRequest.parse(request),
+        ),
+      ),
+    onChanged: (handler: (list: BrowserProfiles) => void): (() => void) =>
+      browserProfilesChanged.subscribe(handler),
   },
   /** VT-2c — Settings → Diagnostics' Open Vitals: main opens the Vitals window or brings it forward. Nothing is sent
    * and nothing comes back; the window's figures never pass through this page. */

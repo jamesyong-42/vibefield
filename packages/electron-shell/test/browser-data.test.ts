@@ -286,6 +286,47 @@ describe("BP-D10 — Clear browsing data clears the known browser profiles by th
     }
   });
 
+  // BP-S3 (2026-11-27) — Clear of ONE profile (BP-D19 A, Clear data… on one profile): only that id's folder is cleared,
+  // and only its open pages reload. Every other profile's folder, open or not, is never so much as asked after.
+  it("BP-S3: Clear of one profile clears its folder alone, reloads its pages alone, and leaves the others' folders untouched", async () => {
+    for (const packaged of [false, true]) {
+      const onDesk = surface(desk(packaged));
+      const onHome = surface(folder(home, packaged));
+      const onWork = surface(folder(work, packaged));
+      const fs = disk(() => true);
+      const result = await clearBrowsingData({
+        profilesRoot: ROOT,
+        packaged,
+        refs: [work],
+        includeOpen: false,
+        surfaces: [onDesk, onHome, onWork],
+        ...fs,
+      });
+      expect(fs.cleared).toEqual([folder(work, packaged)]);
+      expect(fs.asked).toEqual([folder(work, packaged)]);
+      expect(result).toEqual({ profiles: 1, pages: 1 });
+      expect([onDesk.reloads, onHome.reloads, onWork.reloads]).toEqual([0, 0, 1]);
+    }
+  });
+
+  it("BP-S3: Clear of the desk's profile alone leaves every named profile's folder untouched", async () => {
+    const onDesk = surface(desk(false));
+    const onWork = surface(folder(work, false));
+    const fs = disk(() => true);
+    const result = await clearBrowsingData({
+      profilesRoot: ROOT,
+      packaged: false,
+      refs: DESK,
+      includeOpen: false,
+      surfaces: [onDesk, onWork],
+      ...fs,
+    });
+    expect(fs.cleared).toEqual([desk(false)]);
+    expect(fs.asked).not.toContain(folder(work, false));
+    expect(result).toEqual({ profiles: 1, pages: 1 });
+    expect(onWork.reloads).toBe(0);
+  });
+
   it("an empty list clears only the open pages' profiles, and no root still answers zero", async () => {
     const onWork = surface(folder(work, false));
     const fs = disk(() => true);

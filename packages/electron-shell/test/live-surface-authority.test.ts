@@ -1,10 +1,16 @@
+import { join } from "node:path";
 import type {
   LiveSurfaceAttachTicketV1,
   LiveSurfaceSimulatorDeviceRowV1,
   RendererParticipantIdentity,
   ShellSurfacesMintParams,
 } from "@vibefield/contracts";
-import { BROWSER_DESK_PROFILE_REF, SURFACE_LIMITS } from "@vibefield/contracts";
+import {
+  BROWSER_DESK_PROFILE_REF,
+  BROWSER_PROFILE_COLORS,
+  LAYOUT,
+  SURFACE_LIMITS,
+} from "@vibefield/contracts";
 import type { Logger } from "@vibefield/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -14,9 +20,14 @@ import {
   type LiveSurfaceSimulatorCensus,
 } from "../src/main/live-surfaces/authority";
 import {
+  type BrowserProfileMintable,
+  BrowserProfilesStore,
+} from "../src/main/live-surfaces/browser-profiles";
+import {
   browserSurfacePartition,
   browserSurfaceProfileName,
 } from "../src/main/live-surfaces/browser-security";
+import { tempDir } from "./temp-dir";
 
 interface IssuedBinding {
   surfaceId: string;
@@ -843,8 +854,15 @@ describe("BP-D10 — a persistent mint names a browser profile's id, or nothing 
     return { logger, lines };
   }
 
+  /** BP-S3 (2026-11-27): the person's list, as the mint reads it — these ids listed, any other never */
+  const listing = (
+    ...listed: string[]
+  ): NonNullable<LiveSurfaceAuthorityDeps["browserProfiles"]> => ({
+    mintable: (ref) => (listed.includes(ref) ? "listed" : "unlisted"),
+  });
+
   it("mints the desk's profile and a well-formed id, into DIFFERENT folders, each its own for a packaged shell", () => {
-    const { authority, factories, windows } = fixture();
+    const { authority, factories, windows } = fixture({ browserProfiles: listing(named) });
     const alice = participant("window-1", "document-1");
     windows.set(alice.incarnation, { webContentsId: 7 });
     const desk = authority.mint(mintParams(alice, persistent(BROWSER_DESK_PROFILE_REF)));
@@ -874,7 +892,10 @@ describe("BP-D10 — a persistent mint names a browser profile's id, or nothing 
 
   it("refuses a persistent mint by any other ref before any runtime is made, and logs its length and run prefix, never its text", () => {
     const { logger, lines } = said();
-    const { authority, buildCount, factories, issued, windows } = fixture({ logger });
+    const { authority, buildCount, factories, issued, windows } = fixture({
+      logger,
+      browserProfiles: listing(named),
+    });
     const alice = participant("window-1", "document-1");
     windows.set(alice.incarnation, { webContentsId: 7 });
     const refused = ["run:x", "", "../x", `p-${"a".repeat(33)}`, "Desk", "private profile name"];
@@ -940,5 +961,100 @@ describe("BP-D10 — a persistent mint names a browser profile's id, or nothing 
     for (const ref of ["t", "live-surfaces-browser-lab", "../x", "Desk"])
       authority.mint(mintParams(alice, memory(ref)));
     expect(buildCount()).toBe(4);
+  });
+
+  // BP-S3 (2026-11-27) — and a NAMED profile mints only while the person's list on this Mac holds it: one never listed,
+  // one removed, and any while the list can't be read are refused before a runtime, a session or a folder is made.
+  // The desk's always mints. The warn line names the id and why, never a label (the mint never reads one).
+  it("BP-S3: refuses a `p-` profile not listed, one removed, and any while the list can't be read, before any runtime; the desk's always mints", () => {
+    const { logger, lines } = said();
+    const removed = `p-${"r2".repeat(10)}`;
+    const never = `p-${"n4".repeat(10)}`;
+    const standing: Record<string, BrowserProfileMintable> = {
+      [named]: "listed",
+      [removed]: "removed",
+    };
+    let readable = true;
+    const asked: string[] = [];
+    const { authority, buildCount, factories, issued, windows } = fixture({
+      logger,
+      browserProfiles: {
+        mintable: (ref) => {
+          asked.push(ref);
+          return readable ? (standing[ref] ?? "unlisted") : "unreadable";
+        },
+      },
+    });
+    const alice = participant("window-1", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    const thrownBy = (ref: string): unknown => {
+      try {
+        authority.mint(mintParams(alice, persistent(ref), { reuseKey: `pane-${ref}` }));
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    };
+    expect(thrownBy(never)).toEqual({ kind: "PRECONDITION_FAILED" });
+    expect(thrownBy(removed)).toEqual({ kind: "PRECONDITION_FAILED" });
+    readable = false;
+    expect(thrownBy(named)).toEqual({ kind: "PRECONDITION_FAILED" });
+    expect(buildCount()).toBe(0);
+    expect(factories.browser).not.toHaveBeenCalled();
+    expect(issued).toEqual([]);
+    expect(authority.state().runtimes).toBe(0);
+    expect(
+      lines
+        .filter((line) => line.event === "desktop.live_surfaces.profile_unlisted_refused")
+        .map((line) => [line.level, line.attrs]),
+    ).toEqual([
+      ["warn", { profile: never, why: "unlisted" }],
+      ["warn", { profile: removed, why: "removed" }],
+      ["warn", { profile: named, why: "unreadable" }],
+    ]);
+    // the desk's never asks the list, and mints whatever the list's state; a listed one mints once it can be read
+    expect(() =>
+      authority.mint(mintParams(alice, persistent(BROWSER_DESK_PROFILE_REF))),
+    ).not.toThrow();
+    expect(asked).not.toContain(BROWSER_DESK_PROFILE_REF);
+    readable = true;
+    expect(() => authority.mint(mintParams(alice, persistent(named)))).not.toThrow();
+    expect(buildCount()).toBe(2);
+  });
+
+  it("BP-S3: with no list given, no named profile is listed: a `p-` profile is refused and the desk's mints", () => {
+    const { authority, buildCount, windows } = fixture();
+    const alice = participant("window-1", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    expect(() => authority.mint(mintParams(alice, persistent(named)))).toThrowError(
+      expect.objectContaining({ kind: "PRECONDITION_FAILED" }),
+    );
+    expect(buildCount()).toBe(0);
+    expect(() =>
+      authority.mint(mintParams(alice, persistent(BROWSER_DESK_PROFILE_REF))),
+    ).not.toThrow();
+    expect(buildCount()).toBe(1);
+  });
+
+  it("BP-S3: on main's own list, a profile made mints, and once removed is refused at the next mint, a reload's re-bind among them", async () => {
+    const userRoot = join(tempDir("vf-bp-s3-mint-"), "users", "1");
+    const store = new BrowserProfilesStore({
+      file: join(userRoot, ...LAYOUT.BROWSER_PROFILES_FILE),
+    });
+    const made = await store.create({ label: "Work", color: BROWSER_PROFILE_COLORS[0] });
+    if (made.status !== "done") throw new Error(made.reason);
+    const { authority, buildCount, windows } = fixture({ browserProfiles: store });
+    const alice = participant("window-1", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    authority.mint(mintParams(alice, persistent(made.profile.id), { reuseKey: "pane-1" }));
+    expect(buildCount()).toBe(1);
+    expect((await store.remove({ id: made.profile.id })).status).toBe("done");
+    // the same pane after a reload asks again under its reuse key: refused, though custody still holds its page
+    const reloaded = participant("window-1", "document-2");
+    windows.set(reloaded.incarnation, { webContentsId: 7 });
+    expect(() =>
+      authority.mint(mintParams(reloaded, persistent(made.profile.id), { reuseKey: "pane-1" })),
+    ).toThrowError(expect.objectContaining({ kind: "PRECONDITION_FAILED" }));
+    expect(buildCount()).toBe(1);
   });
 });

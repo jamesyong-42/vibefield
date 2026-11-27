@@ -17,6 +17,7 @@ import type {
   SurfaceSourceDescriptorV1,
 } from "@vibefield/contracts";
 import {
+  BROWSER_DESK_PROFILE_REF,
   CoreSimulatorRuntimeIdV1,
   isBrowserProfileRef,
   LiveSurfaceSimulatorDeviceRowV1,
@@ -28,6 +29,7 @@ import {
 } from "@vibefield/contracts";
 import type { Logger } from "@vibefield/logging";
 import type { BrowserAgentPageState } from "./browser-control-target";
+import type { BrowserProfileMintable } from "./browser-profiles";
 import type { LiveSurfaceRuntimeAuthority } from "./runtime";
 import type { SimctlCallCounts, SimctlVetted } from "./simctl";
 import type { LiveSurfaceWindowHost } from "./window-host";
@@ -274,6 +276,9 @@ export interface LiveSurfaceAuthorityDeps {
   onMadeDisposed?: (run: string, surfaceId: string, why: LiveSurfaceMadeGone) => void;
   /** EY-1 (C6): the clock a kept page's use is read on (unix ms), the control targets' own; absent: `Date.now` */
   now?: () => number;
+  /** BP-S3 (2026-11-27): the person's browser profiles on this Mac (`browser-profiles.ts`), as the mint reads a named
+   * persistent profile: it mints only while it is listed. Absent: none is listed, and the desk's alone mints. */
+  browserProfiles?: { mintable(ref: string): BrowserProfileMintable } | null;
 }
 
 interface OwnerRecord {
@@ -557,15 +562,30 @@ export class LiveSurfaceAuthority {
    * (isBrowserProfileRef: the desk's, or a `p-` id) or the mint is refused before any session or folder is made. A
    * run's session name, a path or a label never names a folder of sign-ins. The wire's ref stays tolerant (a memory
    * ref of any bounded shape mints as before), so the rule is held here. The ref is a page's or an agent's text, so the
-   * log says only its length and whether it had a run's prefix. */
+   * log says only its length and whether it had a run's prefix.
+   * BP-S3 (2026-11-27): and a named profile (`p-`) mints only while the person's list on this Mac holds it. One never
+   * listed, one removed, and any while the list can't be read are refused the same way, before anything is made, a
+   * reload's re-bind of a page custody still holds among them. The desk's always mints: it is the default profile, and
+   * the list is not asked. The warn line names the id (the shape above holds no label) and why. So every open
+   * persistent profile is the desk's or a listed one, which keeps Clear all within its bound. */
   #assertPersistentProfile(source: LiveSurfaceSourceSpecV1): void {
     if (source.kind !== "browser" || source.profile.mode !== "persistent") return;
     const ref = source.profile.ref;
-    if (isBrowserProfileRef(ref)) return;
+    if (!isBrowserProfileRef(ref)) {
+      this.#deps.logger?.warn(
+        "desktop.live_surfaces.profile_ref_refused",
+        "a persistent browser profile was asked for by a ref that is no browser profile's id",
+        { length: ref.length, run: ref.startsWith(RUN_PROFILE_PREFIX) ? 1 : 0 },
+      );
+      throw kindError("PRECONDITION_FAILED");
+    }
+    if (ref === BROWSER_DESK_PROFILE_REF) return;
+    const standing = this.#deps.browserProfiles?.mintable(ref) ?? "unlisted";
+    if (standing === "listed") return;
     this.#deps.logger?.warn(
-      "desktop.live_surfaces.profile_ref_refused",
-      "a persistent browser profile was asked for by a ref that is no browser profile's id",
-      { length: ref.length, run: ref.startsWith(RUN_PROFILE_PREFIX) ? 1 : 0 },
+      "desktop.live_surfaces.profile_unlisted_refused",
+      "a named browser profile was asked for that the person's list does not hold: nothing was made",
+      { profile: ref, why: standing },
     );
     throw kindError("PRECONDITION_FAILED");
   }

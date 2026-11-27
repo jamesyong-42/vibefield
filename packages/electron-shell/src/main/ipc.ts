@@ -1,5 +1,14 @@
 import {
-  BrowserDataClearResult,
+  BrowserDataClearAnswer,
+  BrowserDataClearRequest,
+  BrowserProfileCreateParams,
+  BrowserProfileRecolorParams,
+  BrowserProfileRemoveParams,
+  BrowserProfileRenameParams,
+  BrowserProfileResult,
+  BrowserProfilesDoneResult,
+  BrowserProfilesLastUsedParams,
+  BrowserProfilesListResult,
   FrameViewSetRequest,
   FrameViewState as FrameViewStateSchema,
   GodviewDeckSetRequest,
@@ -312,13 +321,16 @@ export function registerSimulatorSetup(
 
 /** BP-D4 (thinking-browser-profile.md §3·3, 2026-10-26) — Settings › General's "Clear browsing data". Main clears this
  * shell's browser profiles (the desk's, and any other a page opened) and reloads their open pages; the answer is counts
- * only. Same registered-sender gate as every door here: a window this shell did not make clears nobody's sessions. */
+ * only. Same registered-sender gate as every door here: a window this shell did not make clears nobody's sessions.
+ * BP-S3 (2026-11-27): the request names one profile or all (`BrowserDataClearRequest`, parsed before anything is
+ * cleared); a request with nothing is all, as an older page asks, so its Clear is unchanged. The answer is the counts or
+ * a refusal by name (`BrowserDataClearAnswer`). */
 export function registerBrowserDataClear(
   registry: WindowRegistry,
-  clear: () => Promise<BrowserDataClearResult>,
+  clear: (request: BrowserDataClearRequest) => Promise<BrowserDataClearAnswer>,
   logger?: Logger,
 ): void {
-  ipcMain.handle(IPC_CHANNELS.browserDataClear, async (event) => {
+  ipcMain.handle(IPC_CHANNELS.browserDataClear, async (event, raw?: unknown) => {
     if (!registry.owns(event.sender)) {
       logger?.warn(
         "desktop.ipc.browser_data_clear_refused",
@@ -327,7 +339,79 @@ export function registerBrowserDataClear(
       );
       throw new Error("browser data clear refused: unregistered sender");
     }
-    return BrowserDataClearResult.parse(await clear());
+    const request: BrowserDataClearRequest =
+      raw === undefined ? { all: true } : BrowserDataClearRequest.parse(raw);
+    return BrowserDataClearAnswer.parse(await clear(request));
+  });
+}
+
+/** BP-S3 (2026-11-27) — main's half of the browser profiles' door: the attached user's list on this Mac (main's store,
+ * `live-surfaces/browser-profiles.ts`), read at CALL time, since a user switch replaces it. */
+export interface BrowserProfilesDoors {
+  list(): Promise<BrowserProfilesListResult>;
+  create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
+  rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
+  recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
+  remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+  setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
+}
+
+/** BP-S3 (2026-11-27) — the browser profiles' door, beside Clear's: list, create, rename, recolour, remove and the one
+ * used last. Same registered-sender gate as every door here, before anything is read: a window this shell did not make
+ * learns no profile and changes none. A registered window's request is parsed before the list is asked, and every
+ * answer is parsed before it crosses. Nothing here is logged but a stranger's refusal, which names its channel and the
+ * sender's id: a label crosses only inside a record. With no user attached, the door is unavailable. */
+export function registerBrowserProfiles(
+  registry: WindowRegistry,
+  doors: () => BrowserProfilesDoors | null,
+  logger?: Logger,
+): void {
+  const reach = (
+    event: { readonly sender: WebContents },
+    channel: string,
+  ): BrowserProfilesDoors => {
+    if (!registry.owns(event.sender)) {
+      logger?.warn(
+        "desktop.ipc.browser_profiles_refused",
+        "Electron refused a browser profiles' request from an unregistered sender",
+        { webContentsId: event.sender.id, channel },
+      );
+      throw new Error("browser profiles refused: unregistered sender");
+    }
+    const attached = doors();
+    if (attached === null)
+      throw new Error("the browser profiles are unavailable: no user is attached");
+    return attached;
+  };
+  ipcMain.handle(IPC_CHANNELS.browserProfilesList, async (event) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfilesList);
+    return BrowserProfilesListResult.parse(await attached.list());
+  });
+  ipcMain.handle(IPC_CHANNELS.browserProfileCreate, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfileCreate);
+    return BrowserProfileResult.parse(await attached.create(BrowserProfileCreateParams.parse(raw)));
+  });
+  ipcMain.handle(IPC_CHANNELS.browserProfileRename, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfileRename);
+    return BrowserProfileResult.parse(await attached.rename(BrowserProfileRenameParams.parse(raw)));
+  });
+  ipcMain.handle(IPC_CHANNELS.browserProfileRecolor, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfileRecolor);
+    return BrowserProfileResult.parse(
+      await attached.recolor(BrowserProfileRecolorParams.parse(raw)),
+    );
+  });
+  ipcMain.handle(IPC_CHANNELS.browserProfileRemove, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfileRemove);
+    return BrowserProfilesDoneResult.parse(
+      await attached.remove(BrowserProfileRemoveParams.parse(raw)),
+    );
+  });
+  ipcMain.handle(IPC_CHANNELS.browserProfilesLastUsed, async (event, raw: unknown) => {
+    const attached = reach(event, IPC_CHANNELS.browserProfilesLastUsed);
+    return BrowserProfilesDoneResult.parse(
+      await attached.setLastUsed(BrowserProfilesLastUsedParams.parse(raw)),
+    );
   });
 }
 

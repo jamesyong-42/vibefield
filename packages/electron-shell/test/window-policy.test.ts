@@ -213,6 +213,26 @@ describe("WindowRegistry.owns", () => {
   });
 });
 
+// BP-S3 (2026-11-27) — where main tells every window of the attached user a change (the browser profiles' list): the
+// windows `owns` admits to product IPC, alive, and no other.
+describe("WindowRegistry.productContents", () => {
+  it("is every live window with product IPC authority: the primary and its auxiliaries, never a host auxiliary or a destroyed one", () => {
+    const reg = new WindowRegistry();
+    const primary = makeFakeWindow(1);
+    const auxiliary = makeFakeWindow(2);
+    const hostOnly = makeFakeWindow(3);
+    const gone = makeFakeWindow(4);
+    reg.adopt(primary.window);
+    reg.adoptAuxiliary(auxiliary.window);
+    reg.adoptHostAuxiliary(hostOnly.window);
+    reg.adoptAuxiliary(gone.window);
+    gone.destroy();
+    expect(reg.productContents()).toEqual([primary.webContents, auxiliary.webContents]);
+    for (const contents of reg.productContents()) expect(reg.owns(contents)).toBe(true);
+    expect(new WindowRegistry().productContents()).toEqual([]);
+  });
+});
+
 describe("WindowRegistry.primary", () => {
   it("is null when the registry is empty", () => {
     expect(new WindowRegistry().primary()).toBeNull();

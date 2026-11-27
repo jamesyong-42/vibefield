@@ -8,7 +8,18 @@
 // browser harnesses may omit it because they have no shell lifecycle witness.
 
 import type {
+  BrowserDataClearAnswer,
+  BrowserDataClearRequest,
   BrowserDataClearResult,
+  BrowserProfileCreateParams,
+  BrowserProfileRecolorParams,
+  BrowserProfileRemoveParams,
+  BrowserProfileRenameParams,
+  BrowserProfileResult,
+  BrowserProfiles,
+  BrowserProfilesDoneResult,
+  BrowserProfilesLastUsedParams,
+  BrowserProfilesListResult,
   DesktopShellState,
   FrameView,
   FrameViewState,
@@ -98,6 +109,25 @@ export interface FieldUpdatesHost {
  * harnesses, where main owns no profile. */
 export interface FieldBrowserDataHost {
   clear(): Promise<BrowserDataClearResult>;
+}
+
+/** BP-S3 (2026-11-27) — the person's browser profiles on this Mac, which main keeps (each Mac its own list, BP-D11):
+ * - `list`: the named profiles, the ids removed and the one used last, or the list's file's NAMED failed state
+ *   (`unreadable`), never an empty list for a file main can't read;
+ * - `create` (main mints the id), `rename`, `recolor`, `remove` and `setLastUsed`: each answers the change done or a
+ *   refusal by name (`unreadable`, `unwritable`, `full`, `not-listed`);
+ * - `clear`: one profile (the desk's or a listed one) or all, answered with BP-D4's counts or a refusal;
+ * - `onChanged`: the whole list, after each change main made to it (no last value: read `list` first).
+ * Absent in browser harnesses, where main keeps no list. */
+export interface FieldBrowserProfilesHost {
+  list(): Promise<BrowserProfilesListResult>;
+  create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult>;
+  rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult>;
+  recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult>;
+  remove(params: BrowserProfileRemoveParams): Promise<BrowserProfilesDoneResult>;
+  setLastUsed(params: BrowserProfilesLastUsedParams): Promise<BrowserProfilesDoneResult>;
+  clear(request: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
+  onChanged(handler: (list: BrowserProfiles) => void): () => void;
 }
 
 /** VT-2c (track VT, 2026-11-24) — Settings → Diagnostics' Open Vitals: main opens the Vitals window or brings it
@@ -271,6 +301,8 @@ export interface FieldHost {
   readonly updates?: FieldUpdatesHost;
   /** BP-D4 — the desk browser's data (`FieldBrowserDataHost`); absent where main owns no browser profile. */
   readonly browserData?: FieldBrowserDataHost;
+  /** BP-S3 — the person's browser profiles (`FieldBrowserProfilesHost`); absent where main keeps no list. */
+  readonly browserProfiles?: FieldBrowserProfilesHost;
   /** VT-2c — the door to the Vitals window (`FieldVitalsHost`); absent where no main opens it. */
   readonly vitals?: FieldVitalsHost;
   readonly simulatorSetup?: {

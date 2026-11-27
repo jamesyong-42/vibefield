@@ -160,6 +160,17 @@ export function mountProductHost(
       browserData: {
         clear: () => window.vibefield.browserData.clear(),
       },
+      // BP-S3 — the person's browser profiles, straight onto the preload's doors
+      browserProfiles: {
+        list: () => window.vibefield.browserProfiles.list(),
+        create: (params) => window.vibefield.browserProfiles.create(params),
+        rename: (params) => window.vibefield.browserProfiles.rename(params),
+        recolor: (params) => window.vibefield.browserProfiles.recolor(params),
+        remove: (params) => window.vibefield.browserProfiles.remove(params),
+        setLastUsed: (params) => window.vibefield.browserProfiles.setLastUsed(params),
+        clear: (request) => window.vibefield.browserProfiles.clear(request),
+        onChanged: (handler) => window.vibefield.browserProfiles.onChanged(handler),
+      },
       // VT-2c — Settings → Diagnostics' Open Vitals, straight onto the preload's one door
       vitals: {
         open: () => window.vibefield.vitals.open(),

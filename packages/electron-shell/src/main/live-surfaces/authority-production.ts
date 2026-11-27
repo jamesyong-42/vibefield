@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import {
   BROWSER_DESK_PROFILE_REF,
-  type BrowserDataClearResult,
+  type BrowserDataClearAnswer,
+  type BrowserDataClearRequest,
+  type BrowserProfilesRefused,
   type LiveSurfaceBrowserSourceV1,
   type ShellSurfacesControlParams,
   type SimulatorSetupStatus,
@@ -26,6 +28,7 @@ import {
 import { clearBrowsingData } from "./browser-data";
 import { ElectronBrowserSurfaceNative } from "./browser-electron-native";
 import { BrowserLiveSurfaceRuntime } from "./browser-producer";
+import type { BrowserProfilesClearPlan, BrowserProfilesStore } from "./browser-profiles";
 import { browserSurfacePartition } from "./browser-security";
 import { SimulatorDeviceSessions } from "./ios-simulator-device-runtime";
 import {
@@ -137,14 +140,28 @@ export interface LiveSurfaceCapturePaths {
   readonly adapterPath: string;
 }
 
+/** BP-S3 (2026-11-27): what Clear clears for a support given no list of the person's profiles (a lab's, a test's): no
+ * named profile is listed, so all is the desk's with the open pages', one is the desk's, and a named one is refused. */
+function deskOnlyPlan(
+  request: BrowserDataClearRequest,
+): BrowserProfilesClearPlan | BrowserProfilesRefused {
+  if ("all" in request) return { refs: [BROWSER_DESK_PROFILE_REF], open: true };
+  return request.profile === BROWSER_DESK_PROFILE_REF
+    ? { refs: [BROWSER_DESK_PROFILE_REF], open: false }
+    : { status: "refused", reason: "not-listed" };
+}
+
 export interface ProductionLiveSurfaceSupport {
   readonly factories: LiveSurfaceRuntimeFactories;
   readonly enumeration: LiveSurfaceEnumerationSources;
   /** PT-S2 (R11): the attach's device rows — none on a shell with no capture half, or a Mac with no Simulator */
   readonly simulatorDevices: LiveSurfaceSimulatorDeviceSource;
   /** BP-D4 — Settings' "Clear browsing data": this shell's persistent profiles cleared, their open pages reloaded
-   * (`browser-data.ts`). */
-  clearBrowsingData(): Promise<BrowserDataClearResult>;
+   * (`browser-data.ts`). BP-S3 (2026-11-27): by the request, one profile or all (none: all, as an older page asks),
+   * planned on the person's list (`browser-profiles.ts`); a refusal by name before anything is cleared. */
+  clearBrowsingData(request?: BrowserDataClearRequest): Promise<BrowserDataClearAnswer>;
+  /** BP-S3 (2026-11-27): the person's browser profiles on this Mac, as this support was given them; null without. */
+  readonly browserProfiles: BrowserProfilesStore | null;
   checkSimulatorSetup(): Promise<SimulatorSetupStatus>;
   openSimulatorSetup(target: SimulatorSetupTarget): Promise<void>;
   /** PT-S3 (D1) — main's simulator census (the authority's `state().simulator`): it READS what was made and never makes
@@ -175,6 +192,9 @@ export function createProductionLiveSurfaceSupport(opts: {
   browserProfilesRoot?: string;
   /** BP-D6: this shell is packaged — its profiles carry the packaged name, apart from an unpackaged shell's. */
   browserProfilesPackaged?: boolean;
+  /** BP-S3 (2026-11-27): the attached user's list of browser profiles (LAYOUT.BROWSER_PROFILES_FILE), which Clear plans
+   * on. Absent: none is listed (`deskOnlyPlan`). */
+  browserProfiles?: BrowserProfilesStore;
   /** PT-S2 (R4): a bound phone's Open Settings — main's fixed Screen Recording address, behind the harness's gate
    * (`main/index.ts`: a smoke records it, never opens System Settings). Absent: the act does nothing. */
   openSettings?: () => Promise<void>;
@@ -377,15 +397,26 @@ export function createProductionLiveSurfaceSupport(opts: {
         return await ensureSimctl().runtimeIds();
       },
     },
-    clearBrowsingData: async () => {
+    clearBrowsingData: async (request = { all: true }) => {
       for (const surface of browserSurfaces)
         if (surface.isClosed()) browserSurfaces.delete(surface);
+      // BP-S3 (2026-11-27): the person's list says what is cleared. All: the desk's, every listed id and every open
+      // page's persistent profile; one: the desk's or a listed id, alone. A refusal clears nothing.
+      const plan = opts.browserProfiles?.toClear(request) ?? deskOnlyPlan(request);
+      const scope = "all" in request ? "all" : "one";
+      if ("status" in plan) {
+        opts.logger?.info(
+          "desktop.live_surfaces.browser_data_clear_refused",
+          "a clear of the browser profiles was refused: nothing was cleared",
+          { scope, reason: plan.reason },
+        );
+        return plan;
+      }
       const result = await clearBrowsingData({
         profilesRoot: opts.browserProfilesRoot,
         packaged: opts.browserProfilesPackaged === true,
-        // BP-D10 (2026-11-25): the person's known browser profiles are the desk's alone until their list has its
-        // store; a profile an open page has is cleared beside them, as before
-        refs: [BROWSER_DESK_PROFILE_REF],
+        refs: plan.refs,
+        includeOpen: plan.open,
         surfaces: browserSurfaces,
         exists: existsSync,
         clearProfile: (path) => ensureBrowserNative().clearProfile(path),
@@ -393,10 +424,11 @@ export function createProductionLiveSurfaceSupport(opts: {
       opts.logger?.info(
         "desktop.live_surfaces.browser_data_cleared",
         "the browser profiles were cleared and their open pages reloaded",
-        { ...result },
+        { ...result, scope },
       );
       return result;
     },
+    browserProfiles: opts.browserProfiles ?? null,
     census: () => {
       // reads only: each `?.` is a thing not yet made, and stays unmade
       const stats = captureStack?.supervisor.stats;

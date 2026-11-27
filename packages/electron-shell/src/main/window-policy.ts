@@ -183,6 +183,17 @@ export class WindowRegistry {
     return false;
   }
 
+  /** BP-S3 (2026-11-27): the contents of every live window `owns` admits to product IPC: where main tells every window
+   * of the attached user a change (the browser profiles' list). Never a host auxiliary's. */
+  productContents(): WebContents[] {
+    const contents: WebContents[] = [];
+    for (const s of this.sessions.values()) {
+      if (s.role !== "host-auxiliary" && !s.window.isDestroyed())
+        contents.push(s.window.webContents);
+    }
+    return contents;
+  }
+
   primary(): BrowserWindow | null {
     for (const s of this.sessions.values()) {
       if (s.role === "primary" && !s.window.isDestroyed()) return s.window;
