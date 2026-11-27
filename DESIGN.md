@@ -3031,6 +3031,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         *Amended 2026-11-27 (track HR; the lead, after the post-join review):* the line keeps its glyph. The shared
         view draws the line, and before its words it draws the lead VibeField gives it, `code` at 13, then 7. The
         line ends with `chevron` at 12, turned down while it is open.
+        *Amended 2026-11-27 (track HR; the lead, after the shared view's review):* while the stretch's rows are read,
+        it says "Reading…", and when they can't be read, "Couldn't read these steps.", the whole line; the older
+        rows come with "Earlier steps". Over a turn whose oldest parts History's service did not send, one quiet line
+        counts them, "3 earlier steps not shown". A picture that can't be had says "Couldn't load this picture." with
+        **Try again**, and a video's play button is named "Play video" (§9 "Chat's words").
       - **VibeField's own acts** (CO-Q1 (b), James; TH-Q12 (a)): a wake that told it something (`resume`), an answer
         you gave (`check`), a notify (`message`), and a crew's start (`agents`; since SP-1e2's renderer half, its card
         under it, §8 "Chat's crew card"). They are typed lines in the record, never words read for a prefix, so nothing
@@ -14426,6 +14431,12 @@ field gives them, and “q” what was typed.
   the build is green"; an act this build does not know is drawn in its own words.
   - *Amended 2026-11-26 (track HR, HR-D28 (b)):* the tools' line stays a count, read from History's service and
     hidden at 0. Nothing is said by kind on it, so no new words.
+  - *Added 2026-11-27 (track HR; the lead, after the shared view's review; §8 "Chat's thread"):* the words the shared
+    view draws for the stretch it opens, and for a picture or a video, said in VibeField's words: while its rows are
+    read, "Reading…"; when they can't be read, "Couldn't read these steps." (the whole line: why is not said); the
+    row that reads the older ones, "Earlier steps"; over a turn whose oldest parts History's service did not send,
+    "3 earlier steps not shown" ("1 earlier step not shown"); a picture that can't be had,
+    "Couldn't load this picture." with **Try again**; a video's play button, named "Play video".
 - The honest lines (TH-1): "Earlier messages are in Vela's terminal" · "Part of this conversation happened while
   VibeField restarted — it's in Vela's terminal" · "Part of this conversation couldn't be checked, so it isn't shown" ·
   "Vela couldn't finish — what happened is in Vela's terminal".
