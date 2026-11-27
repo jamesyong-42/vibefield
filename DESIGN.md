@@ -2842,7 +2842,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   round's page, `Druyc3Ua6BWycRe1SzzeCz`, 2026-11-02 and 2026-11-04, every mark at its lean but TH-Q3 (b), and by
   VF-PM 2026-11-04 05:01Z and 23:22Z, TH0-Q1…Q15; the plan `step0-th.md`). The thread is the spark's own conversation,
   drawn as one: your words in bubbles at the right, Vela's beside its face, what it did as quiet lines, and what waits
-  on you at the foot. It is read from the spark's transcript, which VibeField keeps (below). The spark's terminal is
+  on you at the foot. It is the agent's own conversation, read from History's service, with VibeField's own facts
+  placed in it (below, "The spark's transcript"). The spark's terminal is
   not in Chat: it stays the agent's, in Godview, where ⌃C, slash commands, scrollback and the program's own menus are.
   The live cards (CH-D2) still come with **SP-1e**, which writes their entry here first; they stand in the flow.
   *Since SP-1e2's renderer half (2026-11-05):* the first of them stands, a crew's card under its act line (§8 "Chat's
@@ -2852,6 +2853,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   of its floor session, in a well, with the keyboard and the session's size, and "no messages are drawn: the pane is the
   transcript"; the thread's items stood over the pane's bottom rows. The pane left Chat with TH-1. Its rules are in
   git (`git log -p -- DESIGN.md`), and so are its place's words, which §9 "Chat's words" kept until it left.
+  *Amended 2026-11-26 (track HR; HR-D6 and HR-D7, ruled by James 2026-11-26):* this said the thread is read from the
+  spark's transcript, which VibeField keeps. It reads the agent's own conversation from History's service now, drawn by
+  a thread view that shares its parts with History's room (below, "The spark's transcript", where TH0-Q1 is reversed,
+  and "What the thread draws").
   - **The column:** the head, the flow, then the foot, in one column centred under the head, as wide as the composer:
     640, or the thread's width less 56 where that is narrower.
     - The head stays SP-1b's (72): the face at 40, framed and live, the name and the status word. It is the thread's
@@ -2898,20 +2903,31 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       stays there while new lines land; scrolled up, it stays where you put it.
     - The foot holds what waits on you (the needs-you card, below), then the composer, 12 under the flow and 16 above
       the panel's foot.
-  - **The spark's transcript** (TH0-Q1 = O1, VF-PM 2026-11-04 05:01Z; AR-L1). VibeField keeps the spark's
-    conversation as its own record: never the agent's own file, and never History's. fieldd writes it from the agent
-    runtime's provider-neutral events (a reply, a turn's start and end, a tool asked for, by its kind) and from
-    VibeField's own facts (your words with their chips, their receipt, a wake, an answer, a notify), one file per run,
-    in VibeField's app data under the spark's custody, outside History by construction. Each line is checked under
-    fieldd's own key, and a line that fails is never served. The window reads it through a ticket, never through
-    fieldd's own wire (EL2).
-    - It starts at TH-1's landing. A spark's turns before then are in its terminal only (the honest lines, below).
-    - It keeps no reasoning, no compaction, and no permission or question event: the needs-you card holds an ask.
-    - It is a second copy, the agent's own file the first: a `/clear` or a rewind in the terminal changes that file,
-      never the record, and the terminal stays the truth.
+  - **The spark's transcript** (TH0-Q1 = O1, VF-PM 2026-11-04 05:01Z; AR-L1; reversed 2026-11-26, below). The
+    thread reads the agent's own conversation from History's service, through a lease of its own: Chat's thread and
+    History's room reading one session each hold their own. It is drawn by the thread view that History's room shares
+    its parts with (below, "What the thread draws"). VibeField keeps, as its own record, the facts no agent's file
+    holds: your words as you sent them, with their chips and their receipt, a wake, an answer, a notify, and a turn
+    that failed where History's service does not say how it ended. And it keeps the thread's spine: the sessions a
+    spark's runs held, in order, each named as History's service comes to hold it, so the Mac and the phone read one
+    chain. fieldd writes the record one file per run, in VibeField's app data under the spark's custody. Each line is
+    checked under fieldd's own key, and a line that fails is never served. The window reads it through a ticket, never
+    through fieldd's own wire (EL2).
+    *Reversed 2026-11-26 (track HR; HR-D6, HR-D7 and HR-D10, ruled by James 2026-11-26):* this said VibeField keeps
+    the spark's conversation as its own record, never the agent's own file and never History's, written from the
+    agent runtime's events (a reply, a turn's start and end, a tool asked for, by its kind) beside VibeField's own
+    facts, outside History by construction. Three bullets under it are struck: that it starts at TH-1's landing (a
+    conversation resumed here is read whole, however old); that it keeps no reasoning, no compaction and no permission
+    or question event (the thread draws a compaction's line, below); and that it is a second copy, which a `/clear` or
+    a rewind in the terminal never changes, the terminal the truth (History reads the agent's own file). Until the
+    record shrinks to VibeField's own facts (slice HR-V6), fieldd still writes the agent's replies, its tools and its
+    turns into it, and the thread draws none of them. The needs-you card still holds an ask.
     - While it is first read, the flow says "Reading Vela's conversation…". When it can't be read, the flow says
       "Couldn't read Vela's conversation: ‹fieldd's words›". Each is 13 regular in secondary ink, centred in the flow,
       as Chat's other honest lines are, and the window asks again when its client is connected again. Never a blank.
+      *Amended 2026-11-26 (track HR; HR-D5, HR-D16):* what is read is the conversation, from History's service. The
+      first line stands while it is first read. The second stands for a refusal with words of its own. While History's
+      service restarts, the thread says that instead (below, "The thread's states").
     - *Amended 2026-11-05 (TH-1, the fold onto item 172):* the record is kept by §9's "What VibeField keeps, when it
       cannot read it", line by line. A run's file open to other users, or a folder in its place, is set aside. One the
       disk does not hand over (three tries) is left where it is and never written to, and fieldd's words are
@@ -2922,6 +2938,32 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     conversation. The flow shows the latest. The earlier ones open from one quiet row at its top, "Earlier
     conversations (3)", in the quiet lines' look with `chevron` turned up at 13. Pressed, they stand above in order,
     each opened by a day line, "A new conversation · Nov 3", and the row leaves.
+    *Amended 2026-11-26 (track HR; HR-D6, HR-D10 and HR-D13, ruled by James):* a conversation is the chain of the
+    sessions its runs held, in order, as the record's spine names them (above). A `/clear` in the terminal starts a
+    new session in the same run, and a run that resumes another session, or starts one, adds it; the session a run is
+    in now is always the chain's last. Two sessions of one conversation stand with no line between them. The earlier
+    conversations, once opened, are read from History's service as you reach them. A session History's service does
+    not hold (one begun where VibeField could not see it start, for an agent not brought in) stays out of the thread
+    until it holds it.
+  - **What the thread draws** (track HR, 2026-11-26; HR-D6, HR-D7, HR-D28 (b) and HR-D29 (a), ruled by James). The
+    shared view draws, from History's service:
+    - each prompt, and every reply of a turn, where a managed Claude Code's thread said a turn's last words alone;
+    - one quiet line a turn for everything between its replies, which opens in place to its rows, each in VibeField's
+      words (§9 "Chat's words", its quiet lines);
+    - the pictures and videos the turn holds (below, "Pictures and videos");
+    - the day lines, and the line where the agent summarized its conversation (below).
+    VibeField draws, in the view's places for its host: the chips and the receipt on a prompt it sent, a say still
+    queued, a wake, an answer, a notify, the failed turn's line (below, "The honest lines"), the hello, Thinking…, the
+    needs-you card and the crew card, and the head and the foot.
+    - **Your prompt, found** (no prompt id: the record holds none). A prompt is VibeField's when its words equal the
+      words of a say Chat sent (a paste's wrapper taken off, each run of spaces one space, trimmed) and it began
+      within two minutes of when that say was delivered, or of when it was sent while no delivery is known. The
+      nearest pair is matched first, a tie going to the older prompt, and each is matched once. It is drawn as your
+      bubble, with its chips and its receipt. A prompt Chat did not send, words typed into Vela's terminal, is the
+      view's own bubble in the same look, with no receipt. A say not yet matched stands at its time as your bubble.
+    - **The turn's line stays a count** (HR-D28 (b)): "Used 9 tools", hidden at 0. VibeField's own tools leave the
+      count by the name of VibeField's own tool server, since what they did stands as its own line. Nothing is said
+      by kind.
   - **Its rows, from the top:**
     - **Day lines,** where the day changes: centred, 11/500 in tertiary ink, padded 14 at their top (the Sparks page's
       `m-day`). "Today", "Yesterday", else the weekday and the date ("Mon, Nov 2"), by the window's own clock.
@@ -2953,21 +2995,36 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         thread.
       - *Added 2026-11-25 (Spark QA F2):* bold and italic may hold `code`: "**`review-until-clean` flow: can't be
         done.**" is bold, its code inside it. Nothing inside the code is read, so its own asterisks close nothing.
+      - *Amended 2026-11-26 (track HR; HR-D7; ruled at its lean (Q9) by James 2026-11-26):* on the Mac a reply is
+        drawn by the shared view's markdown, the one History's room reads with: a heading is drawn as a heading, and
+        fenced code is highlighted by its language, besides everything above. A link is still drawn as its words,
+        inert (EL7), and nothing an agent wrote is drawn as an act. The phone keeps the named subset (§8 "The phone's
+        Chat").
     - **What it did, as quiet lines** (TH-Q12 (a)), in the lead's place: 12.5 regular at 1.3 in tertiary ink, 22 tall
       at least, its glyph at 13, then 7.
       - **Its tools, one line a turn** (TH-Q1 (a + ii), James): "Used 3 tools" (`code`). Pressed, it opens its rows,
         one per tool in the turn, each by its kind in VibeField's words, then what it touched in mono (§9 "Chat's
         words"), 6 apart; pressed again, it folds. Never a tool's own name, from any agent (AR-L1). VibeField's own
         tools leave the count, since what they did stands as its own line.
+        *Amended 2026-11-26 (track HR, HR-D28 (b)):* the line and its rows are the turn's, read from History's
+        service; the count is the turn's tools less its calls to VibeField's own tool server (above, "What the thread
+        draws"). The words stay a count.
       - **VibeField's own acts** (CO-Q1 (b), James; TH-Q12 (a)): a wake that told it something (`resume`), an answer
         you gave (`check`), a notify (`message`), and a crew's start (`agents`; since SP-1e2's renderer half, its card
         under it, §8 "Chat's crew card"). They are typed lines in the record, never words read for a prefix, so nothing
         a person or an agent types is drawn as one.
+      - **Where the agent summarized its conversation** (track HR, 2026-11-26; HR-D7, ruled by James; new): one line,
+        "Vela summarized the conversation so far", at the column's start in the honest lines' look, where the agent
+        summarized its own conversation to keep going. Pressed, it opens in place to the summary, as a turn's line
+        opens to its rows. Today's thread drew nothing there.
     - **Thinking…** stands at the flow's foot while Vela's own run works (its board row, TH-Q2 (a)): three dots, 5
       round and 4 apart, in tertiary ink, then "Thinking…" in the quiet lines' words, in the lead's place. It carries
       no text: a reply is drawn once it is whole. The dots are a breath (§6).
   - **The honest lines** (TH0-Q7 (a), James's; each a defect state, never a choice), in the quiet lines' look with
     no glyph:
+    - *Retires with HR-V6 (marked 2026-11-26; HR-D6):* the two items under this line. The code says them until the
+      record stops writing the agent's own lines (slice HR-V6); delete both items with it. A conversation resumed here
+      is read whole, and History's service reads the agent's file whether or not VibeField was listening.
     - over a spark that worked before its record began: "Earlier messages are in Vela's terminal", at the flow's top;
     - where fieldd was not listening while Vela moved (a restart mid-turn; written only on that evidence): "Part of
       this conversation happened while VibeField restarted — it's in Vela's terminal";
@@ -2975,6 +3032,54 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       shown", said once, at the flow's top;
     - where a turn of Vela's ended before it finished, for any failure alike (the agent's own word for why stays
       inside): "Vela couldn't finish — what happened is in Vela's terminal", where the turn ended (item 230).
+    - *Amended 2026-11-26 (track HR; HR-D6, HR-D7):* the line for a line that failed its check (the third above) is
+      said for VibeField's own lines alone: your words, a wake, an answer, a notify. The failed turn's line (the
+      fourth above) is drawn once, after its turn: from History's service when it says the turn failed, else from the
+      record's own line for that turn while History's service says nothing of how it ended. A turn you stopped reads
+      as a finished turn, as before: neither says it. After a rewind in the terminal both tellings stand in order,
+      unmarked, as before.
+  - **The thread's states** (track HR, 2026-11-26; HR-D5, HR-D16 and HR-D30, ruled by James). Never a blank.
+    - **Catching up** (HR-D5): while History's service restarts or catches up, the thread keeps what it holds and says
+      so at its foot: the living mark at 36, then 10, then "Catching up…", 12.5 regular in tertiary ink. The mark is
+      worn as History's holds wear it (§6, HG-L1). The composer stays live. When the service is back, what it read is
+      placed where it belongs and the line leaves.
+    - **Not available** (HR-D16): with nothing held and History's service restarting, the flow says so, centred: the
+      living mark at 60, then 10, "Vela's conversation isn't available right now." in 13 regular in secondary ink
+      over "VibeField is restarting it." in 12.5 regular in tertiary ink, then 10, **Try again**, a quiet pill at the
+      head's act size, which reads it again. A refusal of another kind says the second line of the first read
+      (above, "The spark's transcript"). A History service too old to read a conversation by its turns has no words
+      of its own yet.
+    - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
+      at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
+      cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not
+      return: the spark has worked.
+  - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a), ruled by James). One picture stands as wide as the
+    reply, at most 420, keeping its shape, corners 16. Two or more, or pictures with a video, stand as the shared
+    view's rail of tiles. A video shows its first frame, its length and its size, and plays in place with a
+    scrubber. A press on a picture opens History's gallery (ruled at its lean (Q10) by James 2026-11-26). In the
+    packaged app a video plays in place through the window's own media grant (ruled yes (Q1) by James 2026-11-26).
+    Without that grant a video is History's tile, its name and its size, which opens whole, as History's does. A
+    video's ground, its play disc and the pills of its length and size are the shared view's look:
+    VibeField names no colour for them.
+  - **The thread view's tokens** (track HR, 2026-11-26; the numbers above, named as the shared view reads them). The
+    view reads its sizes from tokens of its own, and VibeField sets each on the thread from this table. Colours and
+    fonts are the `--vf-*` names the view already reads: no new `--vf-*` name.
+
+    | Token | Value | The rule it carries |
+    |---|---|---|
+    | `--tr-conv-column` | 640px | the column, as wide as the composer ("The column", above) |
+    | `--tr-conv-gap` | 14px | the flow's items, 14 apart |
+    | `--tr-conv-pad` | 6px 28px 26px | the flow, padded 6 at its top and 26 at its foot, 28 at each side |
+    | `--tr-conv-text` | 14px | Vela's words, and your words in their bubble |
+    | `--tr-conv-quiet` | 12.5px | the quiet lines and the honest lines |
+    | `--tr-conv-bubble-max` | 76% | your bubble, at most 76% of the column wide |
+    | `--tr-conv-bubble-pad` | 9px 14px | your bubble's padding |
+    | `--tr-conv-bubble-radius` | 18px | your bubble's corners |
+    | `--tr-conv-lead` | 28px | Vela's face, leading its rows |
+    | `--tr-conv-lead-gap` | 12px | between the face and its rows |
+    | `--tr-conv-media-max` | 420px | a picture, or a video, at most this wide |
+    | `--tr-conv-media-radius` | 16px | a picture's and a video's corners |
+
   - **Your bubble's receipt** (TH-Q4 (a); PC-L1, one Chat: §9 "Chat on the phone"'s words): 11.5 regular in tertiary
     ink, 6 under the bubble at its right. Your words are queued to the spark's input (Send, §8 "Chat's composer"),
     never pasted, and land at its next idle moment:
@@ -14143,17 +14248,30 @@ field gives them, and “q” what was typed.
 - The thread (TH-1): "Reading Vela's conversation…" · "Couldn't read Vela's conversation: …" · "Earlier
   conversations (3)" · "A new conversation · Nov 3" · its day lines, "Today" · "Yesterday" · "Mon, Nov 2" · and
   "Thinking…".
+- The thread, read from History's service (track HR, 2026-11-26; HR-D5, HR-D7, HR-D16 and HR-D30, ruled by James; §8
+  "Chat's thread"), its new lines: "Vela summarized the conversation so far" · "Catching up…" ·
+  "Vela's conversation isn't available right now." over "VibeField is restarting it." with **Try again** ·
+  "Vela's earlier conversations were cleared on Nov 26." The first read's two lines, the earlier conversations' row,
+  the new conversation's day line and Thinking… stay as they are, above.
 - Its quiet lines (TH-1): the tools' line, "Used 3 tools" ("Used 1 tool"), and its rows, one word for each of the
   agent runtime's seven kinds, never a tool's own name: "Ran a command" · "Searched the web" · "Read a file" · "Edited
   a file" · "Used the browser" · "Used a tool" (an MCP tool, any other, and a kind this build does not know), each then
   what it touched. VibeField's own: "VibeField told Vela: ‹what it told›" · "You answered Vela: Yes" · "Vela told you:
   the build is green"; an act this build does not know is drawn in its own words.
+  - *Amended 2026-11-26 (track HR, HR-D28 (b)):* the tools' line stays a count, read from History's service and
+    hidden at 0. Nothing is said by kind on it, so no new words.
 - The honest lines (TH-1): "Earlier messages are in Vela's terminal" · "Part of this conversation happened while
   VibeField restarted — it's in Vela's terminal" · "Part of this conversation couldn't be checked, so it isn't shown" ·
   "Vela couldn't finish — what happened is in Vela's terminal".
   - *Amended 2026-11-12 (item 230; James, 06:20:23Z, "Couldn't finish"):* a turn that ended before it finished says
     the fourth line where it ended, for every failure alike. Why it failed is the agent's own word and stays inside
     (§9 "Voice"); a reason waits on a word of the agent runtime's own that names no vendor (item 230, queued).
+  - *Amended 2026-11-26 (track HR; HR-D6, HR-D7):* the third line is said for VibeField's own lines alone, and the
+    fourth once, from History's service when it says a turn failed, else from the record (§8 "Chat's thread", "The
+    honest lines").
+  - *Retires with HR-V6 (marked 2026-11-26):* the first two lines above, "Earlier messages are in Vela's terminal"
+    and the line for where VibeField was not listening. The code says them until the record shrinks; delete both
+    from this list with it.
 - Your bubble's receipt (TH-1; the phone's words, "Chat on the phone" above, with Chat's straight apostrophes):
   "Waking Vela…" · "Queued" · "Queued · Vela is busy; it lands when it's done" · "Queued · it lands after you answer
   Vela" · "Delivered" · "Not delivered: Vela's session ended" · "Vela may not have it: look in its pane".
