@@ -37,7 +37,9 @@ final class ScriptedConversationSource: ConversationSource {
   private(set) var handlers: TurnsSubscriptionHandlers?
   private(set) var subscription = Subscription()
   private(set) var pages: [(before: Int64, watermark: String)] = []
-  private(set) var rowAsks: [(key: String, first: Int64?, last: Int64?)] = []
+  private(set) var rowAsks: [(key: String, first: Int64?, last: Int64?, cursor: String?)] = []
+  /// what each stretch's rows ask answers, in order; none left: an empty page
+  var rowPages: [TimelinePage] = []
   private(set) var renewals = 0
   private(set) var closed = false
   /// what each older-page ask answers, in order
@@ -56,9 +58,12 @@ final class ScriptedConversationSource: ConversationSource {
     return try answers.removeFirst().get()
   }
 
-  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
-    rowAsks.append((key, first, last))
-    return TimelinePage(entries: [], watermark: "w1", cursor: nil)
+  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+    -> TimelinePage
+  {
+    rowAsks.append((key, first, last, cursor))
+    guard !rowPages.isEmpty else { return TimelinePage(entries: [], watermark: "w1", cursor: nil) }
+    return rowPages.removeFirst()
   }
 
   func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data { Data([1, 2, 3]) }
@@ -108,7 +113,9 @@ final class ExpiringSource: ConversationSource {
     throw CancellationError()
   }
 
-  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
+  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+    -> TimelinePage
+  {
     TimelinePage(entries: [], watermark: "w1", cursor: nil)
   }
 
@@ -458,13 +465,21 @@ struct ConversationReadTests {
     #expect(said.frames.last == "unsupported")
   }
 
-  @Test("a stretch's rows are read by its turn and ordinals; a picture through the source; a close ends it all")
+  @Test("a stretch's rows are read by its turn and ordinals, the page before by its cursor; a picture; a close ends it")
   func asks() async throws {
     let source = ScriptedConversationSource()
     let read = reader(source, ConversationFrames())
     await read.start()
-    _ = try await read.rows(turn: "t1", first: 11, last: 14)
+    source.rowPages = [
+      TimelinePage(entries: [], watermark: "w1", cursor: "c-older"),
+      TimelinePage(entries: [], watermark: "w1", cursor: nil),
+    ]
+    let newest = try await read.rows(turn: "t1", first: 11, last: 14)
     #expect(source.rowAsks.map(\.key) == ["t1"] && source.rowAsks.first?.first == 11 && source.rowAsks.first?.last == 14)
+    // the newest page first, with no cursor; its cursor reads the page before it (HR-V7, 2026-11-28)
+    #expect(source.rowAsks.first?.cursor == nil && newest.cursor == "c-older")
+    let before = try await read.rows(turn: "t1", first: 11, last: 14, cursor: "c-older")
+    #expect(source.rowAsks.last?.cursor == "c-older" && before.cursor == nil)
     let asset = AssetRef(url: "/api/assets/aa.png", digest: String(repeating: "a", count: 64), mediaType: "image/png", byteLen: 3)
     let bytes = try await read.picture(asset, variant: .tile, maxBytes: 10)
     #expect(bytes.count == 3)

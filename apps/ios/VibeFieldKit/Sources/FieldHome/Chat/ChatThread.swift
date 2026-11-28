@@ -282,12 +282,17 @@ struct ChatRunRow: Equatable {
   let detail: String?
 }
 
-/// A stretch's rows, as the thread read them: asked once, then held (vfp-6b).
-enum ChatRunRows: Equatable {
-  case reading
-  case read([ChatRunRow])
-  /// not read: a press asks again
-  case failed
+/// A stretch's rows, as the thread read them: asked once, then held (vfp-6b); the newest page first, and the rows
+/// before it as "Earlier steps" asks for them (HR-V7, 2026-11-28; DESIGN.md §8 "Chat's thread", the tools' line: the
+/// shared view's `RunRowsRead`). While a read is on its way, `reading`; one that could not be had, `failed`, and a
+/// press on its line asks it again.
+struct ChatRunRows: Equatable {
+  /// the rows read, oldest first
+  var rows: [ChatRunRow] = []
+  /// the rows before them, still unread
+  var cursor: String?
+  var reading = false
+  var failed = false
 }
 
 // MARK: - One open thread
@@ -446,19 +451,47 @@ final class ChatThread {
     (chain ?? heldChain)?.media(session: session, turn: turn, first: first) ?? []
   }
 
-  /// A stretch opened in place: its rows read once, in VibeField's words. A read that failed is asked again.
+  /// A stretch opened in place: its newest rows read once, in VibeField's words. A first read that failed and left
+  /// nothing is asked again; anything read stays.
   func openRun(key: String, session: String, turn: String, first: Double, last: Double) async {
-    guard let chain, runRows[key] == nil || runRows[key] == .failed else { return }
-    runRows[key] = .reading
+    guard let chain else { return }
+    if let held = runRows[key], !(held.failed && held.rows.isEmpty && !held.reading) { return }
+    runRows[key] = ChatRunRows(reading: true)
     do {
-      let rows = try await chain.rows(session: session, turn: turn, first: first, last: last)
-      runRows[key] = .read(
-        rows.compactMap { row in
-          ChatThreadRules.rowWords(row).map { ChatRunRow(words: $0.words, detail: $0.detail) }
-        })
+      let page = try await chain.rows(session: session, turn: turn, first: first, last: last)
+      runRows[key] = ChatRunRows(rows: Self.runWords(page.rows), cursor: page.cursor)
     } catch {
-      runRows[key] = .failed
+      runRows[key] = ChatRunRows(failed: true)
     }
+  }
+
+  /// "Earlier steps": the page before the rows held, set above them. One that could not be read keeps what is held
+  /// and says so, and the same press asks it again.
+  func earlierRun(key: String, session: String, turn: String, first: Double, last: Double) async {
+    guard let chain, let held = runRows[key], let cursor = held.cursor, !held.reading else { return }
+    runRows[key]?.reading = true
+    runRows[key]?.failed = false
+    do {
+      let page = try await chain.rows(session: session, turn: turn, first: first, last: last, cursor: cursor)
+      runRows[key] = ChatRunRows(rows: Self.runWords(page.rows) + held.rows, cursor: page.cursor)
+    } catch {
+      runRows[key] = ChatRunRows(rows: held.rows, cursor: cursor, failed: true)
+    }
+  }
+
+  /// A press on "Couldn't read these steps.": the read that failed is asked again.
+  func retryRun(key: String, session: String, turn: String, first: Double, last: Double) async {
+    guard let held = runRows[key], held.failed else { return }
+    if held.rows.isEmpty, held.cursor == nil {
+      await openRun(key: key, session: session, turn: turn, first: first, last: last)
+    } else {
+      await earlierRun(key: key, session: session, turn: turn, first: first, last: last)
+    }
+  }
+
+  /// A page's rows in VibeField's words; a row the rules say nothing of is not drawn.
+  private static func runWords(_ rows: [JSONValue]) -> [ChatRunRow] {
+    rows.compactMap { row in ChatThreadRules.rowWords(row).map { ChatRunRow(words: $0.words, detail: $0.detail) } }
   }
 
   /// The home's door changed: the reader is asked again on the new one, the reading held drawn meanwhile.

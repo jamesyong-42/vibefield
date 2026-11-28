@@ -2,6 +2,7 @@ import AVFoundation
 import AVKit
 import FieldDesign
 import FieldHistory
+import FieldProduct
 import SwiftUI
 import UIKit
 
@@ -14,8 +15,10 @@ import UIKit
 // - a video stands as wide as the column, its corners 14, showing its first frame, its length and its size, with a
 //   play disc of 44 at its centre; a press plays it in place (AVKit's player, its own scrubber), and leaving its row
 //   pauses it and ends its reads.
-// First frames are kept in memory, sixteen at most, never on disk. A picture or a frame that can't be read keeps its
-// place on the fill: the row never goes blank, and the rest of the thread is read on.
+// First frames are kept in memory, sixteen at most, never on disk. A picture that can't be read keeps its place on
+// the fill and says "Couldn't load this picture." with Try again (HR-V7, 2026-11-28; DESIGN.md §8, §9 "Chat's
+// words"); a frame that can't be read keeps its place on the fill: the row never goes blank, and the rest of the
+// thread is read on. The play disc is named "Play video".
 
 struct ChatThreadMedia: View {
   let media: [ConversationMedia]
@@ -59,7 +62,8 @@ struct ChatThreadMedia: View {
   }
 }
 
-/// One picture: a tile of several, or the one picture drawn whole.
+/// One picture: a tile of several, or the one picture drawn whole. One that can't be read says so on its place,
+/// with Try again.
 struct ChatThreadPicture: View {
   let media: ConversationMedia
   let session: String
@@ -67,23 +71,51 @@ struct ChatThreadPicture: View {
   let tile: Bool
 
   @State private var image: UIImage?
+  @State private var failed = false
+  /// Try again's count: each press reads the picture afresh.
+  @State private var attempt = 0
 
   var body: some View {
     Group {
       if let image {
-        if tile {
-          Image(uiImage: image).resizable().scaledToFill()
-        } else {
-          Image(uiImage: image).resizable().scaledToFit()
+        Group {
+          if tile {
+            Image(uiImage: image).resizable().scaledToFill()
+          } else {
+            Image(uiImage: image).resizable().scaledToFit()
+          }
         }
+        .accessibilityHidden(true)
       } else {
         Rectangle().fill(ChromePalette.fill).aspectRatio(tile ? 1 : 4 / 3, contentMode: .fit)
+          .overlay {
+            if failed {
+              VStack(spacing: 6) {
+                Text(ChatFlowWords.mediaFailed)
+                  .font(ChromeType.sans(13))
+                  .foregroundStyle(ChromePalette.inkTertiary)
+                  .multilineTextAlignment(.center)
+                Button(ChatFlowWords.mediaRetry) {
+                  failed = false
+                  attempt += 1
+                }
+                .font(ChromeType.sans(13, .medium))
+                .foregroundStyle(ChromePalette.ink)
+              }
+              .padding(8)
+            }
+          }
       }
     }
-    .accessibilityHidden(true)
-    .task(id: "\(session)/\(media.timelineId)/\(tile)") {
-      guard image == nil, let bytes = try? await chain.picture(session: session, media, tile: tile) else { return }
-      image = UIImage(data: bytes)
+    .task(id: "\(session)/\(media.timelineId)/\(tile)/\(attempt)") {
+      guard image == nil else { return }
+      do {
+        image = UIImage(data: try await chain.picture(session: session, media, tile: tile))
+        failed = image == nil
+      } catch {
+        // a row that left the page ends its read: that is no failure
+        if !Task.isCancelled { failed = true }
+      }
     }
   }
 }
@@ -152,7 +184,7 @@ struct ChatThreadVideo: View {
               .background(Circle().fill(.ultraThinMaterial))
           }
           .buttonStyle(.plain)
-          .accessibilityLabel("Play")
+          .accessibilityLabel(ChatFlowWords.mediaPlay)
         }
       }
       .frame(width: width, height: width / aspect)

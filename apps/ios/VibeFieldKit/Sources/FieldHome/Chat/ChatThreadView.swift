@@ -536,20 +536,8 @@ struct ChatThreadView: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(opened.contains(id) ? "open" : "")
-            if opened.contains(id), case .read(let rows)? = model.runRows[key] {
-              ForEach(Array(rows.enumerated()), id: \.offset) { _, tool in
-                VStack(alignment: .leading, spacing: 2) {
-                  Text(tool.words)
-                    .font(ChromeType.sans(13))
-                    .foregroundStyle(ChromePalette.inkSecondary)
-                  if let detail = tool.detail {
-                    Text(detail)
-                      .font(ChromeType.mono(12.5))
-                      .foregroundStyle(ChromePalette.inkTertiary)
-                      .lineLimit(3)
-                  }
-                }
-              }
+            if opened.contains(id), let held = model.runRows[key] {
+              runRows(held, key: key, session: session, turn: turn, first: first, last: last)
             }
           }
           if let chain = model.chain ?? model.heldChain, !media.isEmpty {
@@ -557,6 +545,49 @@ struct ChatThreadView: View {
           }
         }
       }
+    }
+  }
+
+  /// A stretch's rows opened in place (HR-V7, 2026-11-28; DESIGN.md §8 "Chat's thread", the tools' line, the shared
+  /// view's `ConversationRunRows`): "Earlier steps" above them while older rows stand unread, "Reading…" while the
+  /// first are read, and "Couldn't read these steps.", the whole line, when a read could not be had: a press on it
+  /// asks again. Never a blank.
+  @ViewBuilder
+  private func runRows(
+    _ held: ChatRunRows, key: String, session: String, turn: String, first: Double, last: Double
+  ) -> some View {
+    if held.cursor != nil {
+      Button {
+        Task { await model.earlierRun(key: key, session: session, turn: turn, first: first, last: last) }
+      } label: {
+        quiet(EmptyView(), ChatFlowWords.runEarlier)
+      }
+      .buttonStyle(.plain)
+      .disabled(held.reading)
+    }
+    ForEach(Array(held.rows.enumerated()), id: \.offset) { _, tool in
+      VStack(alignment: .leading, spacing: 2) {
+        Text(tool.words)
+          .font(ChromeType.sans(13))
+          .foregroundStyle(ChromePalette.inkSecondary)
+        if let detail = tool.detail {
+          Text(detail)
+            .font(ChromeType.mono(12.5))
+            .foregroundStyle(ChromePalette.inkTertiary)
+            .lineLimit(3)
+        }
+      }
+    }
+    if held.reading, held.rows.isEmpty {
+      quiet(EmptyView(), ChatFlowWords.runReading)
+    }
+    if held.failed {
+      Button {
+        Task { await model.retryRun(key: key, session: session, turn: turn, first: first, last: last) }
+      } label: {
+        quiet(EmptyView(), ChatFlowWords.runFailed)
+      }
+      .buttonStyle(.plain)
     }
   }
 

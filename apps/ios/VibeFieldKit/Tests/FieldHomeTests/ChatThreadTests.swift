@@ -11,6 +11,8 @@ import struct RosettaClient.AssetRef
 import struct RosettaClient.ConversationTurn
 import enum RosettaClient.ImageVariant
 import class RosettaClient.PlayableMember
+import enum RosettaClient.RosettaError
+import struct RosettaClient.TimelineEntry
 import struct RosettaClient.TimelinePage
 import struct RosettaClient.TurnPage
 import struct RosettaClient.TurnsSubscriptionHandlers
@@ -634,6 +636,8 @@ struct ChatThreadTests {
     var handlers: TurnsSubscriptionHandlers?
     let socket = Socket()
     var rowAsks: [String] = []
+    /// what each ask of a stretch's rows answers, in order; none left: an empty page
+    var rowAnswers: [Result<TimelinePage, any Error>] = []
     var closed = false
 
     func subscribe(_ sessionId: String, limit: Int, handlers: TurnsSubscriptionHandlers) -> any ConversationSubscription {
@@ -643,9 +647,12 @@ struct ChatThreadTests {
     func turns(_ sessionId: String, limit: Int, before: Int64, watermark: String) async throws -> TurnPage {
       throw CancellationError()
     }
-    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
-      rowAsks.append(key)
-      return TimelinePage(entries: [], watermark: "w", cursor: nil)
+    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+      -> TimelinePage
+    {
+      rowAsks.append(cursor.map { "\(key) before \($0)" } ?? key)
+      guard !rowAnswers.isEmpty else { return TimelinePage(entries: [], watermark: "w", cursor: nil) }
+      return try rowAnswers.removeFirst().get()
     }
     func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data { Data() }
     func firstFrame(_ asset: AssetRef, maximumSize: CGSize) async throws -> CGImage { throw CancellationError() }
@@ -867,11 +874,70 @@ struct ChatThreadTests {
     await thread.openRun(key: "run:s1:t1:11", session: "s1", turn: "t1", first: 11, last: 13)
     await thread.openRun(key: "run:s1:t1:11", session: "s1", turn: "t1", first: 11, last: 13)
     #expect(session.rowAsks == ["t1"])
-    #expect(thread.runRows["run:s1:t1:11"] == .read([]))
+    #expect(thread.runRows["run:s1:t1:11"] == ChatRunRows())
     thread.close()
     #expect(session.closed && session.socket.closed)
     #expect(thread.chain == nil)
     #expect(thread.conversation.holds(["s1"]))
+  }
+
+  /// A row of a stretch as History's service sends it: one command the agent ran.
+  static func toolRow(_ id: String, ordinal: Int64) throws -> TimelineEntry {
+    let json = """
+      {"timeline_id":"\(id)","session_id":"s1","ordinal":\(ordinal),
+       "group":{"derivation":"native","id":"\(id)-cycle","kind":"agent_cycle"},
+       "response":{"derivation":"native","id":"response-\(id)"},"block_index":0,"native_id":"native-\(id)",
+       "parent_native_id":null,"parent_tool_native_id":null,"at":1764099970000,"model":null,"effort":null,
+       "body":{"type":"tool_use","tool":{"correlation":{"derivation":"native_id","key":"toolu_\(id)"},
+        "native":{"id":"toolu_\(id)","name":"Bash","namespace":null,"provider":null},
+        "status":{"basis":"native_terminal_record","value":"succeeded"},
+        "action":{"type":"shell","command":{"type":"inline","text":"pnpm test"},"cwd":null,"timeout_ms":null,
+         "background":false,"outcome":null},"failure":null,"timing":null}},
+       "usage":{"billed_pico_usd":null,"cache_read":null,"cache_write":null,"cache_write_1h":null,"input":null,
+        "output":null,"requests":null,"route":null,"scope":"request","service_tier":null,"thinking":null,
+        "web_searches":null},
+       "provenance":{"agent_version":"2.1.240","src_cursor":7,"src_offset":82000}}
+      """
+    return try JSONDecoder().decode(TimelineEntry.self, from: Data(json.utf8))
+  }
+
+  @Test("a stretch's rows: reading, a read that failed said and asked again, and the earlier steps set above them")
+  func stretchRowStates() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.spined("s1")
+    thread.follow()
+    await settle("the session's read") { road.sessions["s1"]?.handlers != nil }
+    let session = try #require(road.sessions["s1"])
+    session.handlers?.onSnapshot?(([try Self.turn("t1", session: "s1")], "w", false, false))
+    let key = "run:s1:t1:11"
+    let ran = ChatRunRow(words: "Ran a command", detail: "pnpm test")
+    // the first read can't be had: the stretch says so, never a blank, and a press asks again
+    session.rowAnswers = [
+      .failure(RosettaError.unauthorized(reason: .wrongScope, message: "refused")),
+      .success(TimelinePage(entries: [try Self.toolRow("r20", ordinal: 20)], watermark: "w", cursor: "c-1")),
+      .failure(CancellationError()),
+      .success(TimelinePage(entries: [try Self.toolRow("r12", ordinal: 12)], watermark: "w", cursor: nil)),
+    ]
+    await thread.openRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
+    #expect(thread.runRows[key] == ChatRunRows(failed: true))
+    await thread.retryRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
+    // the newest page, with the rows before it still unread: "Earlier steps" stands above
+    #expect(thread.runRows[key] == ChatRunRows(rows: [ran], cursor: "c-1"))
+    // the earlier page can't be had: what is held stays, said failed, and the same press asks again
+    await thread.earlierRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
+    #expect(thread.runRows[key] == ChatRunRows(rows: [ran], cursor: "c-1", failed: true))
+    await thread.retryRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
+    #expect(thread.runRows[key] == ChatRunRows(rows: [ran, ran], cursor: nil))
+    #expect(session.rowAsks == ["t1", "t1", "t1 before c-1", "t1 before c-1"])
+    // opened again, nothing is read again
+    await thread.openRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
+    #expect(session.rowAsks.count == 4)
+    thread.close()
   }
 
   @Test("S16 item 9: the thread reads when its spark's history was cleared, and its own run while it is alive")

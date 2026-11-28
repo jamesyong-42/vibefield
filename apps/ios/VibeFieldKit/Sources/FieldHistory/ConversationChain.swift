@@ -14,6 +14,17 @@ import RosettaClient
 // kept for its session alone, and what the others hold is still drawn. A session that leaves the chain closes its
 // read; leaving the thread closes them all.
 
+/// A page of a stretch's rows, oldest first, as the thread's rules read a row; `cursor` names the rows before it.
+public struct ConversationRows: Sendable, Equatable {
+  public let rows: [FieldProduct.JSONValue]
+  public let cursor: String?
+
+  public init(rows: [FieldProduct.JSONValue], cursor: String?) {
+    self.rows = rows
+    self.cursor = cursor
+  }
+}
+
 @MainActor
 @Observable
 public final class ConversationChain {
@@ -103,11 +114,14 @@ public final class ConversationChain {
     return ConversationTurns.media(raw)[Int64(first)] ?? []
   }
 
-  /// A stretch's rows, opened in place, as the thread's rules read a row (`ChatThreadRules.rowWords`).
-  public func rows(session: String, turn: String, first: Double, last: Double) async throws -> [FieldProduct.JSONValue] {
+  /// A page of a stretch's rows, opened in place, as the thread's rules read a row (`ChatThreadRules.rowWords`): the
+  /// newest page first, then, with the page's `cursor`, the one before it (HR-V7, 2026-11-28).
+  public func rows(
+    session: String, turn: String, first: Double, last: Double, cursor: String? = nil
+  ) async throws -> ConversationRows {
     let read = try liveRead(session)
-    return try await read.rows(turn: turn, first: Self.ordinal(first), last: Self.ordinal(last))
-      .map(ConversationTurns.row)
+    let page = try await read.rows(turn: turn, first: Self.ordinal(first), last: Self.ordinal(last), cursor: cursor)
+    return ConversationRows(rows: page.entries.map(ConversationTurns.row), cursor: page.cursor)
   }
 
   /// A picture's bytes: a tile of several (`tile`), else the one picture drawn whole, each within History's bound.

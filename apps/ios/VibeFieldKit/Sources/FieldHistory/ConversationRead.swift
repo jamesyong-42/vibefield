@@ -25,7 +25,9 @@ import RosettaClient
 public protocol ConversationSource: AnyObject {
   func subscribe(_ sessionId: String, limit: Int, handlers: TurnsSubscriptionHandlers) -> any ConversationSubscription
   func turns(_ sessionId: String, limit: Int, before: Int64, watermark: String) async throws -> TurnPage
-  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage
+  /// A stretch's rows, the newest page first and oldest first within it; `cursor` reads the page before one.
+  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+    -> TimelinePage
   func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data
   func firstFrame(_ asset: AssetRef, maximumSize: CGSize) async throws -> CGImage
   func playable(_ asset: AssetRef) throws -> PlayableMember
@@ -281,10 +283,12 @@ public final class ConversationRead {
     }
   }
 
-  /// One stretch's rows (`turnRows`), narrowed to its ordinals: what the view opens in place.
-  public func rows(turn key: String, first: Int64?, last: Int64?) async throws -> [TimelineEntry] {
+  /// One page of a stretch's rows (`turnRows`), narrowed to its ordinals: what the view opens in place. The first
+  /// page is the stretch's newest rows (S7.4: oldest first within it); its cursor, when it has one, reads the page
+  /// before it, which the view's "Earlier steps" asks for (HR-V7, 2026-11-28).
+  public func rows(turn key: String, first: Int64?, last: Int64?, cursor: String? = nil) async throws -> TimelinePage {
     try await renewing { source in
-      try await source.turnRows(self.sessionId, key: key, first: first, last: last).entries
+      try await source.turnRows(self.sessionId, key: key, first: first, last: last, cursor: cursor)
     }
   }
 
@@ -415,8 +419,10 @@ final class DirectConversationSource: ConversationSource {
     try await client.turns(sessionId, limit: limit, before: before, watermark: watermark)
   }
 
-  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
-    try await client.turnRows(sessionId, key: key, first: first, last: last)
+  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+    -> TimelinePage
+  {
+    try await client.turnRows(sessionId, key: key, first: first, last: last, cursor: cursor)
   }
 
   func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data {
@@ -495,7 +501,9 @@ final class DirectConversationSource: ConversationSource {
       throw CancellationError()
     }
 
-    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
+    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?, cursor: String?) async throws
+      -> TimelinePage
+    {
       TimelinePage(entries: [], watermark: "fixture", cursor: nil)
     }
 
