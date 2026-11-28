@@ -365,6 +365,77 @@ describe("AgentProfileService — what it deletes, and what it keeps", () => {
     retired.mockRestore();
   });
 
+  // HR-V4 (vh-6, 2026-11-28; S16 item 5): History's refusals are awaited (rosetta's list), so the delete's flag is held
+  // across them: a second delete of the same profile, a client's resend of the idempotent door included, is refused
+  // `deleting` and the act runs once. A refusal lets the flag go.
+  it("a second delete of a profile with its history, asked while the first waits for History's refusals, is refused deleting: the delete runs once", async () => {
+    const root = userRoot();
+    const work = account(root, "work", "p-claude");
+    mkdirSync(work.dataRoot, { recursive: true });
+    const state = { sets: [managedSet(root, "work")], profiles: [work] };
+    const calls: string[] = [];
+    const runtime = stubRuntime(state, {
+      retireProfile: async (id: string) => {
+        calls.push("retireProfile");
+        const profile = state.profiles.find((entry) => entry.id === id)!;
+        profile.retiredAt = NOW;
+        return profile;
+      },
+      signOutProfile: async () => {
+        calls.push("signOutProfile");
+        return { ran: true };
+      },
+    });
+    const { profiles } = service(root, runtime);
+    // first, History refuses: the flag is let go, and the next delete is asked History again
+    profiles.setHistory({
+      refuseEnd: async () => {
+        calls.push("refuseEnd");
+        throw new RpcCallError("UNAVAILABLE", "History is still reading this", true, {
+          service: "index",
+          state: "reading",
+        });
+      },
+      end: async () => {
+        calls.push("end");
+        return { state: "cleared" };
+      },
+    });
+    await expect(profiles.deleteSet("work", "clear")).rejects.toMatchObject({
+      details: { state: "reading" },
+    });
+    expect(calls).toEqual(["refuseEnd"]);
+    calls.length = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    profiles.setHistory({
+      refuseEnd: async () => {
+        calls.push("refuseEnd");
+        await gate;
+      },
+      end: async () => {
+        calls.push("end");
+        return { state: "cleared" };
+      },
+    });
+    const first = profiles.deleteSet("work", "clear");
+    first.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const second = profiles.deleteSet("work", "clear");
+    second.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    release();
+    const answers = await Promise.allSettled([first, second]);
+    expect(answers[0]).toMatchObject({ status: "fulfilled", value: { deleted: true } });
+    expect(answers[1]).toMatchObject({
+      status: "rejected",
+      reason: { kind: "PRECONDITION_FAILED", details: { state: "deleting" } },
+    });
+    expect(calls).toEqual(["refuseEnd", "retireProfile", "signOutProfile", "end"]);
+  });
+
   it("answers what a sign-out does to the credential, from the adapter's own word", async () => {
     const root = userRoot();
     const kimi = account(root, "work", "p-kimi", "kimi");

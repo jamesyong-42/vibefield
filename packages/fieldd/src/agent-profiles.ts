@@ -399,9 +399,20 @@ export class AgentProfileService {
     }
     // item 177: the sessions' records say what runs in the set; one that cannot read them refuses before anything
     this.opts.sessions.readable();
-    // HR-V4 (vh-6) — History's refusals of a delete with its history, before anything of the profile changes
-    if (history === "clear") await this.history?.refuseEnd(setId);
+    // From the look above to here nothing awaits: the flag is taken in the same turn, so a second delete of the set
+    // (a client's resend of the idempotent door included) is refused `deleting`. Holding it changes nothing of the
+    // profile (HR-V4, vh-6, 2026-11-28).
     this.deletingSets.add(setId);
+    // HR-V4 (vh-6) — History's refusals of a delete with its history, awaited, before anything of the profile
+    // changes; a refusal lets the flag go
+    if (history === "clear") {
+      try {
+        await this.history?.refuseEnd(setId);
+      } catch (error) {
+        this.deletingSets.delete(setId);
+        throw error;
+      }
+    }
     // every account the set holds, a retired one still waiting included
     const members = () =>
       this.opts.runtime
