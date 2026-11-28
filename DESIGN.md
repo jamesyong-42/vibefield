@@ -6268,10 +6268,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   desktop puts back at once, costs nothing here. A real one lands those seconds later.
   *Corrected 2026-11-28 (WO mend A5)* ‹draft›: there is no wait now. The sentence above was wrong about the face too: it
   closed at once all along, and only the release of the claim, the put-back, the fill and the letting go waited. Now
-  nothing waits. A desktop where a loss was forged puts the forge back in the same save that carries it, so no other
-  desktop reads it alone, and where nothing puts a forge back, no wait would help. No loss lets a copy go (below), so a
-  forged loss costs a desktop at most its claim settling again (up to 15 s), and, from a same-account peer, a put-back
-  of what its move took.
+  nothing waits. A forge a desktop's guard sees in a local commit, or in an import it hears of, is put back in the same
+  save that carries it, so no other desktop reads it alone; where nothing puts a forge back, no wait would help.
+  *Corrected 2026-11-28 (WO mend A6)* ‹draft›: this said that a desktop where a loss was forged always puts the forge
+  back in the same save, and that a forged loss costs at most its claim settling again and a same-account peer's
+  put-back. Neither holds for a plugin that imports into the board's store past the window, through what the desk hands
+  every kind (strata's binding, which the world holds in reach): an import nested inside the window's own is taken as a
+  peer's, and one that tells nobody can stand until a save carries it into the next session. **A plugin that reaches
+  world.inbound can still put an address on the board, or have it lost after 30 days, until strata makes its binding
+  private** (petition WO-mendA-2, with M4).
   *Added 2026-11-28 (WO mend A5)* ‹draft›: **a Mac an object left may keep its last staying values, privately, up to 30
   days.** A desktop never lets go of what it kept for an object because of a loss, whoever wrote it. Once it owes no
   put-back, it keeps its copy privately: never shown there, never sent to another desktop, and never written to the board

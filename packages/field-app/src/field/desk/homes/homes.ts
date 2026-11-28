@@ -90,6 +90,10 @@ import type { Settle } from "./home-settle";
 // same-account peer's forge, a read-only board) no wait would help. And no loss loses a value now (never-drop, below),
 // so what a forged loss read here can still cost is its claim let go (it settles again) and a put-back toward the forger,
 // not a copy.
+// *Corrected WO mend A6, 2026-11-28 (the world's reach, carried):* the guard puts back in the forge's own task only the
+// forges it sees (a local commit's, an import whose word it hears), not every one, and "not a copy" holds only for those.
+// A plugin that reaches world.inbound can still put an address on the board, or have it lost after 30 days, until strata
+// makes its binding private (home-guard.ts; petition WO-mendA-2).
 // What it keeps:
 //  - kept by a move of its own (`moved`, values that are not its kind's defaults): they may be the object's ONLY copy,
 //    since its move cleared them off the board. It keeps them until the board says the desktop the object lives on
@@ -115,6 +119,10 @@ import type { Settle } from "./home-settle";
 // object again; read again only where the object comes back to live here by the home it had (a forged loss, put back).
 // A copy of its kind's defaults alone, with nothing taken, is still dropped: it holds no value. So no route that forges a
 // loss (a peer's word, a plugin's import through the world) loses a value here; (3) below reads "kept privately".
+// *Corrected WO mend A6, 2026-11-28:* "no route ... loses a value" held only until the copy's 30 days. A forge through the
+// world's reach that the guard does not see stands, so the copy kept privately goes at its prune and the value with it: a
+// plugin that reaches world.inbound can still put an address on the board, or have it lost after 30 days, until strata
+// makes its binding private (home-guard.ts).
 // (An object made here loses its home only to a write it did not make: a misbehaving peer, an agent's undo that re-homes
 // it. *Corrected WO mend A2, 2026-11-28 (R3):* this also named a later build's home read as none; `how` is a string the
 // contract classifies now, so a later build's home reads as one this build cannot read, left alone.)

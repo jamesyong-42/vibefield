@@ -42,14 +42,20 @@ import { HomeCell, MoveMarkCell, sameValue } from "./home-cell";
 // only at the next scan and taken for a peer's word if a session import comes first, and that while no homes run for the
 // board nothing is watched. Now:
 //  - a peer's word is ONLY an import the host makes itself, through `importPeer` (the lane's push, the board's journal at
-//    its open, the desk door's hand-in: the window's three importers). Any other import, by any door, is a forge: put
-//    back, never acted on;
+//    its open, the desk door's hand-in: the window's three importers). An import the guard hears of (the session's
+//    import word) that the host did not make is a forge: put back, never acted on;
 //  - before each of the host's own writes and imports, the cells are read against what the host last knew, so a change
 //    no word of the host's explains (an import straight into the store) is a forge before anything is taken in;
 //  - the guard is made at the board's LOAD (use-workspace-session.ts), before any kind is made or can commit, and lives
 //    as long as the board's session; the homes use it when they start. It knows every object of the board as it stands
-//    then, and those a host import brings, and it puts a forge back itself, in the forge's own task, whether or not the
-//    homes run (the put-back rides the same save as the forge, so no peer reads the forge alone).
+//    then, and those a host import brings, and it puts back each forge it finds itself, whether or not the homes run.
+// *Corrected WO mend A6, 2026-11-28 (the world's reach, carried):* this said any other import, "by any door", is a
+// forge, and that the guard puts a forge back "in the forge's own task" (riding the forge's save). Neither holds for a
+// plugin that imports through the world's reach (`world.inbound[0].store`, its raw document): an import nested inside one
+// of the host's own (a listener on the raw document fires within it) is counted as the host's; one that fires no word
+// stands unread until the host's next write or import, and a save of the whole document before then carries it into the
+// next session, whose guard learns it as the host's. A plugin that reaches world.inbound can still put an address on the
+// board, or have it lost after 30 days, until strata makes its binding private (petition WO-mendA-2; carried with M4).
 
 /** The two host cells of one object, as the document holds them (undefined: no such cell). */
 interface HostCells {

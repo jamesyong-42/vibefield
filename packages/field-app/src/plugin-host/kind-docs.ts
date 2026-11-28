@@ -17,7 +17,9 @@ import type { TypingDocs } from "@vibecook/ice/desk";
 // No session object, no `applyRemote`, no route to the raw store or its Loro document. ICE's `guardedTransaction` and
 // `setWidgetProps` ask a store for `transaction` alone, so they take the projection as they take the store.
 // Not closed here: the world each kind is handed holds strata's durable binding in a field the types alone call private
-// (`world.inbound`), and through it the raw store (petition WO-mendA-2).
+// (`world.inbound`), and through it the raw store (petition WO-mendA-2). WO mend A6, 2026-11-28: the board's guard
+// (homes/home-guard.ts) does not catch all of that route. A plugin that reaches world.inbound can still put an address on
+// the board, or have it lost after 30 days, until strata makes its binding private.
 
 type Session = NonNullable<ReturnType<TypingDocs["current"]>>;
 type Store = Session["store"];
