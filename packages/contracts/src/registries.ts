@@ -3368,6 +3368,12 @@ export const IPC_CHANNELS = {
    * opens the Vitals window or brings it forward, as the Window menu's item does. A registered product window's own
    * page alone may ask; nothing crosses either way, and the Vitals window still holds no fieldd token. */
   vitalsOpen: "vibefield:vitals:open",
+  /** renderer → main event: a grant for History's service `{origin, grant, expiresAt}`, or null → nothing — the
+   * product window's video door (HR-V5, 2026-11-28, S19.5). Main holds one grant and adds it to that window's media
+   * requests for the service's asset route alone, so a video plays in place from an address that carries no
+   * credential. A registered product window's main frame alone may hand one over; the origin is the service's
+   * loopback origin (`IndexEndpointSet.restUrl`). The grant's value is never logged. */
+  mediaGrant: "vibefield:media:grant",
 } as const;
 
 /** HN-4 (2026-10-29) — a retained still's read cap: the most a still may weigh when
