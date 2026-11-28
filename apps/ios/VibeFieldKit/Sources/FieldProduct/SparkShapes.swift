@@ -163,6 +163,9 @@ public struct SparkSummary: Sendable, Equatable, Identifiable {
   public let createdAt: String
   public let updatedAt: String
   public let turned: SparkTurned
+  /// HR-V7 (2026-11-27, S16 item 9) — when its spark history was last cleared (ISO), which the thread's cleared line
+  /// says; nil when it never was, and from a desktop before HR-V4 (`null` and absent read alike).
+  public let historyClearedAt: String?
   public let unknownFields: [String]
 
   public init(json: JSONValue) throws {
@@ -215,6 +218,13 @@ public struct SparkSummary: Sendable, Equatable, Identifiable {
     }
     device = try object.typedString("device", SparkWire.device)
     session = try object.strictObject("session", SparkSession.init(json:))
+    // `.nullable().optional()`: null and absent read alike, as never cleared
+    if object.fields["historyClearedAt"]?.isNull == true {
+      _ = object.value("historyClearedAt")
+      historyClearedAt = nil
+    } else {
+      historyClearedAt = try object.typedString("historyClearedAt", 1...Int.max)
+    }
     unknownFields = object.unknownFields
   }
 }

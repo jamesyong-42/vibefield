@@ -97,6 +97,24 @@ struct SparkShapesTests {
     }
   }
 
+  @Test("HR-V7 (S16 item 9): a spark says when its history was last cleared; one never cleared says nothing")
+  func historyClearedAt() throws {
+    let json = try Fixture.json("compose-sparks-list.cleared")
+    let list = try ComposeSparksList(json: json)
+    #expect(list.refused.isEmpty)
+    let vela = try #require(list.sparks.first)
+    #expect(vela.historyClearedAt == "2026-11-26T06:30:00.000Z")
+    #expect(vela.unknownFields.isEmpty)
+    let lyra = try #require(list.sparks.last)
+    #expect(lyra.historyClearedAt == nil)
+    // `null` reads as never cleared, as an older desktop's absent key does
+    let nulled = try ComposeSparksList(
+      json: edited(json, [.key("sparks"), .index(0), .key("historyClearedAt")], .null))
+    #expect(nulled.refused.isEmpty)
+    let none = try #require(nulled.sparks.first)
+    #expect(none.historyClearedAt == nil)
+  }
+
   @Test("a desktop's state is an OPEN word: one this build does not know is kept")
   func openDesktopState() throws {
     let json = try Fixture.json("compose-sparks-list.merged")
