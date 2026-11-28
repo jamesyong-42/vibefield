@@ -1,5 +1,5 @@
 // @vitest-environment node
-// WO mend B (2026-11-28; the panel's E1 and E2; EL7, WO-PLAN condition 2) — WHAT STAYS ON A DESKTOP, held as the board's
+// WO mend B (2026-11-28; B4 and B5; EL7) — WHAT STAYS ON A DESKTOP, held as the board's
 // props are held. Real engines and documents, the shipping browser pane and iOS Simulator, each desktop's fieldd a fake.
 //  - B4 (E1): a value that stays is checked against its kind's declared prop schema before anything keeps it (an agent's
 //    place, an act, a kind's `setHomeProps`), as ICE checks a spawn; a kept value that fails reads as the default.

@@ -1,4 +1,4 @@
-// WO mend B (2026-11-28; the panel's D2 = K2, adopted from its reproduction) — AN AGENT'S UNDO OF A REMOVE moves the
+// WO mend B (2026-11-28; B1) — AN AGENT'S UNDO OF A REMOVE moves the
 // object's ref to the key its re-spawn took (OB-D11). The window may keep the re-spawned object's props under that new
 // key BEFORE fieldd's remap lands (its `madeHere`, or the kind's own write as its face mounts), which mints a second
 // record for the key. The remap MERGES that record's kept props into the ref that follows the object, and the stray ref

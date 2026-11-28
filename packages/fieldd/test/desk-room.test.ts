@@ -971,7 +971,7 @@ describe("an object that lives on another desktop (WO-4)", () => {
   });
 });
 
-// WO mend B (2026-11-28; the panel's E10) — after a restart fieldd has not heard where an object lives (its cache of the
+// WO mend B (2026-11-28; B10) — after a restart fieldd has not heard where an object lives (its cache of the
 // window's `livesOn` is this process's alone). A read or an act on it then asks the window, which refuses one living on
 // another desktop: that refusal never shows the agent at work on it there, and it fills the cache, so the next call is
 // refused here, before the window.

@@ -47,7 +47,7 @@ function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record
   return out;
 }
 
-// ── the kind's schema, for what stays (WO mend B, 2026-11-28; the panel's E1) ──────────────────────────────────────────
+// ── the kind's schema, for what stays (WO mend B, B4, 2026-11-28) ──────────────────────────────────────────
 // ICE checks a prop against its kind's declared schema (its bounds, its enum, a json prop's shape) at every spawn and
 // `setWidgetProps`. What stays never reaches either, so it is checked here, the same way, before any of it is kept
 // (a place, an act, an undo, a kind's `setHomeProps`), and again as it is read back: a kept value that fails reads as its

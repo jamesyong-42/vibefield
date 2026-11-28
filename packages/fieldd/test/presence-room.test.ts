@@ -331,7 +331,7 @@ describe("item 206's boot half — a start that is stopped, and one that fails",
   });
 });
 
-// WO mend B (2026-11-28; the panel's E4) — the room's word for who sent a snapshot: a window binds what a peer's presence
+// WO mend B (2026-11-28; B6) — the room's word for who sent a snapshot: a window binds what a peer's presence
 // says of itself (its desktop's id) to the peer whose lane carried it, never to the bytes' own word.
 describe("PresenceRoomRouter hands its sink the peer that sent each snapshot (WO mend B, B6)", () => {
   it("names each inbound snapshot's lane peer, one per peer", async () => {

@@ -6,7 +6,7 @@ import {
   serviceKey,
 } from "@vibefield/plugin-sdk/desk";
 
-// WO mend B (2026-11-28; the panel's E2) — WHERE OBJECTS LIVE, LENT TO ONE KIND AT A TIME. ICE lends a desk's services to
+// WO mend B (2026-11-28; B5) — WHERE OBJECTS LIVE, LENT TO ONE KIND AT A TIME. ICE lends a desk's services to
 // every kind alike (`KindHost.use`), so the one `DESK_HOMES` the desk lent let any plugin's kind read another's staying
 // props (a pane's address, its run) and rewrite them. The desk now lends no `DESK_HOMES` at all. It lends, under a key of
 // the host's own, a HANDLE that means nothing without this module, and each kind the host builds (build-widget.ts) is

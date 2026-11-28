@@ -39,7 +39,7 @@ const UNREADABLE: DeskHomeWait = {
 };
 const SETTLING: DeskHomeWait = { why: "settling" };
 
-// WO mend B (2026-11-28; the panel's E1, E2) — THE HOST'S SERVICE, AND EACH KIND'S VIEW OF IT. What the host's own readers
+// WO mend B (2026-11-28; B4, B5) — THE HOST'S SERVICE, AND EACH KIND'S VIEW OF IT. What the host's own readers
 // and writers hold is the whole service; a kind is handed `forKind(type)` alone (plugin-host/kind-homes.ts), never the
 // whole:
 //  - its own objects' staying props: `homeProps` and `setHomeProps` of an object of another type answer nothing and refuse;

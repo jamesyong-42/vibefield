@@ -168,7 +168,7 @@ export function deskHold(
  * "Peers on the mat"; ICE I26): `cursors: false`, so the host mounts no remote cursors of ICE's and nobody is drawn twice —
  * the desk's children draw each peer by face (`peers/PeersOnTheMat.tsx`), and their observers arm the world.
  */
-/** WO mend B (2026-11-28; the panel's E2) — what the desk lends of where its objects live: no `DESK_HOMES` that every
+/** WO mend B (2026-11-28; B5) — what the desk lends of where its objects live: no `DESK_HOMES` that every
  * kind would share, but the host's handle (plugin-host/kind-homes.ts), through which each kind the host built is handed
  * its own view (`HostHomes.forKind`): its own objects' staying props, the names it declares, never a run's custody. */
 export function deskHomesLent(homes: HostHomes): readonly Lent[] {

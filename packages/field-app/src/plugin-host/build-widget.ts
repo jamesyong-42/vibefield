@@ -182,7 +182,7 @@ export function buildObjectType(
   if (o.tray !== undefined && o.tray.hang === undefined) {
     throw new Error(`object ${o.type}: tray.hang is required — say how the specimen hangs`);
   }
-  // WO mend B (2026-11-28; the panel's E2): the kind's desk state is handed a host whose `DESK_HOMES` is its own view of
+  // WO mend B (2026-11-28; B5): the kind's desk state is handed a host whose `DESK_HOMES` is its own view of
   // where objects live (kind-homes.ts), never every kind's
   const local = kind.local;
   const scoped =

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// WO mend B (2026-11-28; the panel's K1 and E8) — COPIES OF AN OBJECT THAT LIVES WHERE IT IS MADE, as the host makes and
+// WO mend B (2026-11-28; B2 and B3) — COPIES OF AN OBJECT THAT LIVES WHERE IT IS MADE, as the host makes and
 // reads them. Real engines and documents, the shipping browser pane and iOS Simulator, each desktop's fieldd a fake.
 //  - B2: the bar's Duplicate, made on the desktop the source lives on, keeps what the source keeps there (a pane's
 //    address, its mute and the Custom device; a phone's binding), but never a run's custody (its run, its run's address).

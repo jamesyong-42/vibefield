@@ -677,7 +677,7 @@ describe("a kind's act now, and a choice (track OM; ICE I61, I62)", () => {
     }
   });
 
-  // WO mend B (2026-11-28; the panel's K11): the kit's placeholder names the desktop as the roster does, read live
+  // WO mend B (2026-11-28; B13): the kit's placeholder names the desktop as the roster does, read live
   it("over a kind that wears the kit's placeholder, the bar's words follow a rename of the desktop it lives on", () => {
     const type = "com.example.placeholder-clock";
     const row = ObjectContribution.parse({

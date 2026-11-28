@@ -271,7 +271,7 @@ describe("WO-5 — where it lives, as the desk lends it", () => {
   });
 });
 
-// WO mend B (2026-11-28; the panel's K8): the pane's two acts' writes, held over the real type the host builds (the rows
+// WO mend B (2026-11-28; B15): the pane's two acts' writes, held over the real type the host builds (the rows
 // plugins/browser-pane/test/home.test.ts names). Mute keeps the mute on this desktop and writes no board cell; a Device
 // choice writes the device and its cut to the board and the Custom device's settings to this desktop's store; a pane that
 // lives elsewhere is left as it is by both.

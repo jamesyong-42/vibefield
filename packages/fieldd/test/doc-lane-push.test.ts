@@ -362,7 +362,7 @@ describe("item 206's boot half — a document opens while presence has not start
   });
 });
 
-// WO mend B (2026-11-28; the panel's E4) — a window that takes PRESENCE_FROM is told which peer each inbound presence
+// WO mend B (2026-11-28; B6) — a window that takes PRESENCE_FROM is told which peer each inbound presence
 // snapshot came from (the room's word); one that does not is pushed PRESENCE_PUSH, as before.
 describe("inbound presence carries its sender to a window that takes it (WO mend B, B6)", () => {
   /** a room that hands the lane whatever the row says a peer sent */

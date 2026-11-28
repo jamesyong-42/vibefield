@@ -1777,7 +1777,7 @@ describe("the desk plays the chosen face (OB-1b, §4.4)", () => {
     expect(spawned).toEqual([]);
   });
 
-  // WO mend B (2026-11-28; the panel's K8): the stub reads the pane as the product does, a kind that lives where it is
+  // WO mend B (2026-11-28; B15): the stub reads the pane as the product does, a kind that lives where it is
   // made (the shipping pane's type, as the host builds it), so the drop's split is what is held
   it("stamps the pane a link's drop makes as made on this desktop, its address kept here and never on the board (WO-2, WO-5)", async () => {
     const { desk, spawned } = deskOf();

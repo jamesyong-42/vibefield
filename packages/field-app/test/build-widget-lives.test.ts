@@ -106,7 +106,7 @@ describe("the window reads where a kind's objects live (WO-1)", () => {
   });
 });
 
-// WO mend B (2026-11-28; the panel's D10) — a row whose kind could not be bound compiles FACELESS and keeps its data. It
+// WO mend B (2026-11-28; B14) — a row whose kind could not be bound compiles FACELESS and keeps its data. It
 // keeps where it lives too: a desktop whose pane module failed to bind still lists those panes as living on their
 // desktop, never claims one, and writes nothing of one that lives elsewhere.
 describe("a faceless registration keeps where its objects live (WO mend B, B14)", () => {

@@ -243,7 +243,7 @@ describe("an agent at work on an object that lives elsewhere, on your other desk
     expect(row.project).toEqual({ name: "vibe-field" });
     const NEUTRAL = { id: "neutral" } as unknown as AtWorkInk;
     expect(atWorkInk(row.project?.seq, NEUTRAL)).toBe(NEUTRAL);
-    // WO mend B (2026-11-28; the panel's K7): a spark's own session and a crew run keep their spark, so the words read as
+    // WO mend B (2026-11-28; B11): a spark's own session and a crew run keep their spark, so the words read as
     // at home, and the row is drawn from elsewhere: the neutral pearl, a spark's own included
     expect(row.spark).toBe(SPARK);
     expect(row.startedBy).toBe(SPARK);

@@ -1,7 +1,7 @@
 import type { PresenceSession } from "@vibecook/ice";
 import { AT_WORK_SHARE_LIMITS } from "@vibefield/contracts";
 
-// WO mend B (2026-11-28; the panel's E4) — WHO SENT A PEER'S PRESENCE, as the room says it. The board's presence room is
+// WO mend B (2026-11-28; B6) — WHO SENT A PEER'S PRESENCE, as the room says it. The board's presence room is
 // fieldd's, and fieldd hands each inbound snapshot with the tailnet peer whose lane carried it (`LANE_FRAME.PRESENCE_FROM`,
 // the keyspace the room admitted it by). ICE's presence session takes the bytes and projects each entry as a peer
 // entity, and keeps no word of who sent it. So the inbound path applies a snapshot here, and while ICE applies it the
