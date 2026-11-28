@@ -56,8 +56,13 @@ export interface HistorySettingsModel {
     | { readonly kind: "unavailable" };
   /** Agent Profiles: empty draws no section */
   readonly profiles: readonly ProfileRow[];
-  /** Sparks' one row; its act opens Settings → Sparks while it can be read */
-  readonly sparks: { readonly title: string; readonly line: string; readonly open: boolean } | null;
+  /** Sparks' one row; its act opens Settings → Sparks while it can be read. `line` is null where the title alone
+   * stands (nothing kept: the page's own sentence in place of its two figure lines) */
+  readonly sparks: {
+    readonly title: string;
+    readonly line: string | null;
+    readonly open: boolean;
+  } | null;
   /** Clear all of History…: offered while a bulk other than the sparks' holds a session, or the remnant stands */
   readonly clearAll: ClearAsk | null;
 }
@@ -72,6 +77,11 @@ export const HISTORY_SETTINGS_WORDS = {
   sparks: "Sparks",
   sparksLine: "Their conversations are kept apart. Nothing on this page clears them.",
   sparksSettings: "Sparks settings",
+  /** the Sparks row when no spark conversation is kept: Settings → Sparks' own sentence (the lead, 2026-11-27) */
+  sparksNone: "No spark conversations are kept on this Mac.",
+  /** the Sparks row's title when no spark is left and the sparks you deleted still keep conversations (§M's lean,
+   * waiting on a ruling) */
+  sparksDeleted: "Deleted sparks' conversations",
   onThisMac: "On this Mac",
   onThisMacLine: "Everything History keeps here. Your agents' own files are not part of it.",
   clearAll: "Clear all of History…",
@@ -118,6 +128,9 @@ function dayWords(iso: string): string | null {
 
 /** A kind's state that History reads its figures in. */
 const measured = (bulk: IndexBulk): boolean => bulk.state === "kept" || bulk.state === "clearing";
+/** A kind History is clearing: its figures stand and nothing is offered on it until the clear settles (HR-V4, mend of
+ * 2026-11-28; another window's clear, or this page reopened while one finishes, S16 items 2, 3, 8 as amended). */
+const clearingNow = (bulk: IndexBulk): boolean => bulk.state === "clearing";
 /** A kind's state History cannot read just now (Q33): its name stays, its facts say so, no act. */
 const unreadable = (bulk: IndexBulk): boolean =>
   bulk.state === "unavailable" || bulk.state === "unknown";
@@ -144,6 +157,8 @@ function ranHereRow(bulk: IndexBulk | undefined, label: string, agentKind: strin
     return { ...base, facts: HISTORY_SETTINGS_WORDS.measuring, quiet: false, act: null };
   if (bulk.sessions === 0)
     return { ...base, facts: HISTORY_SETTINGS_WORDS.nothingYet, quiet: true, act: null };
+  if (clearingNow(bulk))
+    return { ...base, facts: figures(bulk.sessions, bulk.bytes), quiet: false, act: null };
   return {
     ...base,
     facts: figures(bulk.sessions, bulk.bytes),
@@ -191,9 +206,11 @@ function outsideRow(bulk: IndexBulk, label: string, agentKind: string, now: numb
   if (bulk.sessions === null)
     return { ...base, facts: HISTORY_SETTINGS_WORDS.measuring, act: null };
   const day = bulk.broughtInAt === undefined ? null : dayWords(bulk.broughtInAt);
+  const facts = `${figures(bulk.sessions, bulk.bytes)}${day === null ? "" : ` · brought in ${day}`}`;
+  if (clearingNow(bulk)) return { ...base, facts, act: null };
   return {
     ...base,
-    facts: `${figures(bulk.sessions, bulk.bytes)}${day === null ? "" : ` · brought in ${day}`}`,
+    facts,
     act: {
       kind: "clear",
       ask: {
@@ -222,7 +239,7 @@ function profileRow(bulk: IndexBulk, labels: ReadonlyMap<string, string>): Profi
         : figures(bulk.sessions, bulk.bytes);
   const line = agents === "" ? facts : `${agents} · ${facts}`;
   const ask =
-    measured(bulk) && bulk.sessions !== null && bulk.sessions > 0
+    measured(bulk) && !clearingNow(bulk) && bulk.sessions !== null && bulk.sessions > 0
       ? {
           bulk: bulk.id,
           lines: [
@@ -235,6 +252,43 @@ function profileRow(bulk: IndexBulk, labels: ReadonlyMap<string, string>): Profi
         }
       : null;
   return { bulk: bulk.id, label, line, ask };
+}
+
+/** The Sparks row (DESIGN.md §8 "Settings → History", Sparks): its title counts the sparks ("1 spark's conversations"
+ * for one), its line their conversations and size. With no spark conversation kept it says Settings → Sparks' own
+ * sentence in place of both, and keeps Sparks settings; with no spark left and deleted sparks' conversations kept the
+ * title drops its count (HR-V4, mend of 2026-11-27). */
+function sparksRowOf(bulk: IndexBulk): NonNullable<HistorySettingsModel["sparks"]> {
+  if (unreadable(bulk))
+    return {
+      title: HISTORY_SETTINGS_WORDS.sparks,
+      line: HISTORY_SETTINGS_WORDS.notAvailable,
+      open: false,
+    };
+  if (bulk.sessions === 0)
+    return { title: HISTORY_SETTINGS_WORDS.sparksNone, line: null, open: true };
+  const count = bulk.sparks ?? 0;
+  const title =
+    count === 0 && bulk.sessions !== null
+      ? HISTORY_SETTINGS_WORDS.sparksDeleted
+      : `${count.toLocaleString("en-US")} ${count === 1 ? "spark's" : "sparks'"} conversations`;
+  return {
+    title,
+    line:
+      bulk.sessions === null
+        ? HISTORY_SETTINGS_WORDS.measuring
+        : `${bulk.sessions.toLocaleString("en-US")} ${bulk.sessions === 1 ? "conversation" : "conversations"}${bulk.bytes === null ? "" : ` · ${formatBytes(bulk.bytes)}`}`,
+    open: true,
+  };
+}
+
+/** Whether `index.bulks` names retired stores no bulk holds (S16 item 1 as amended, `retired`; an answer without the
+ * key reads as none). They are History's too: Clear all of History… is offered for them. */
+function retiredHoldsStore(bulks: IndexBulksResult): boolean {
+  const retired = (bulks as { readonly retired?: unknown }).retired;
+  if (typeof retired !== "object" || retired === null) return false;
+  const stores = (retired as { readonly stores?: unknown }).stores;
+  return typeof stores === "number" && stores > 0;
 }
 
 /** The page, from `index.bulks` (null: History could not answer) and the catalog's labels in its order. */
@@ -275,28 +329,13 @@ export function historySettingsOf(
     };
   });
   const sparksBulk = bulks.bulks.find((bulk) => bulk.kind === "sparks");
-  const sparks =
-    sparksBulk === undefined
-      ? null
-      : unreadable(sparksBulk)
-        ? {
-            title: HISTORY_SETTINGS_WORDS.sparks,
-            line: HISTORY_SETTINGS_WORDS.notAvailable,
-            open: false,
-          }
-        : {
-            title: `${(sparksBulk.sparks ?? 0).toLocaleString("en-US")} sparks' conversations`,
-            line:
-              sparksBulk.sessions === null
-                ? HISTORY_SETTINGS_WORDS.measuring
-                : `${sparksBulk.sessions.toLocaleString("en-US")} ${sparksBulk.sessions === 1 ? "conversation" : "conversations"}${sparksBulk.bytes === null ? "" : ` · ${formatBytes(sparksBulk.bytes)}`}`,
-            open: true,
-          };
+  const sparks = sparksBulk === undefined ? null : sparksRowOf(sparksBulk);
   // Clear all of History…: never read from `keptBytes === 0` (S16 item 1, amended); its figure is what History keeps
   // less the sparks', which it never clears
   const holds =
     bulks.bulks.some((bulk) => bulk.kind !== "sparks" && (bulk.sessions ?? 0) > 0) ||
-    (bulks.legacy !== null && bulks.legacy !== undefined);
+    (bulks.legacy !== null && bulks.legacy !== undefined) ||
+    retiredHoldsStore(bulks);
   const less =
     bulks.keptBytes === null
       ? null
@@ -322,14 +361,18 @@ export function historySettingsOf(
   };
 }
 
-/** A clear refused, in the page's words (S16 items 2 and 3; HISTORY_CLEAR_REFUSALS), read structurally. */
-export function clearRefusalWords(cause: unknown): string {
+/** A clear refused, in the page's words (S16 items 2 and 3; HISTORY_CLEAR_REFUSALS), read structurally. `null`: not
+ * refused. A clear answered `clearing` committed (its tombs stand) and finishes on its own: the page keeps its pill's
+ * "Clearing…" and reads again until the row no longer says so, and never says it failed (S16 items 2, 3 as amended
+ * 2026-11-28). */
+export function clearRefusalWords(cause: unknown): string | null {
   const error = cause as {
     kind?: unknown;
     details?: { state?: unknown; remaining?: unknown };
   } | null;
   if (error?.kind === "UNAVAILABLE") {
     const state = error.details?.state;
+    if (state === "clearing") return null;
     if (state === "splitting" || state === "reading") return HISTORY_SETTINGS_WORDS.reading;
     if (state === "sessions-running") {
       const remaining = error.details?.remaining;
@@ -339,6 +382,16 @@ export function clearRefusalWords(cause: unknown): string {
     }
   }
   return HISTORY_SETTINGS_WORDS.failed;
+}
+
+/** Whether a clear the page waits on still clears: "all" while any bulk but the sparks' clears (it never clears
+ * them), else that bulk's row (an absent row
+ * clears no longer). A page History cannot answer just now has not said it finished. */
+export function stillClearing(bulks: IndexBulksResult | null, bulk: string): boolean {
+  if (bulks === null) return true;
+  return bulk === "all"
+    ? bulks.bulks.some((row) => row.kind !== "sparks" && row.state === "clearing")
+    : bulks.bulks.some((row) => row.id === bulk && row.state === "clearing");
 }
 
 /** Whether any bulk reads now: the page asks again sooner (HD-7's 2 s). */

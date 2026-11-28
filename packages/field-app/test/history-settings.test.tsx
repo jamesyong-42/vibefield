@@ -84,7 +84,10 @@ const button = (label: string): HTMLButtonElement => {
 };
 const tick = async (): Promise<void> => {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (vi.isFakeTimers()) {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+    } else await new Promise((resolve) => setTimeout(resolve, 0));
   });
 };
 
@@ -234,6 +237,103 @@ describe("Settings → History, its model", () => {
       "Couldn't clear. Nothing was removed.",
     );
   });
+
+  // HR-V4, mend of 2026-11-28 (S16 items 2, 3 as amended): a clear that committed and did not finish
+  it("a clear answered clearing is never the failed sentence: it is not refused at all", () => {
+    const answered = Object.assign(new Error("x"), {
+      kind: "UNAVAILABLE",
+      retryable: false,
+      details: { service: "index", state: "clearing" },
+    });
+    expect(clearRefusalWords(answered)).toBeNull();
+    expect(clearRefusalWords(answered)).not.toBe(HISTORY_SETTINGS_WORDS.failed);
+  });
+
+  const clearingIn = (id: string) =>
+    IndexBulksResult.parse({
+      ...BULKS,
+      bulks: BULKS.bulks.map((bulk) => (bulk.id === id ? { ...bulk, state: "clearing" } : bulk)),
+    });
+
+  it("a This Mac kind that is clearing keeps its figures and offers no act until it settles", () => {
+    const ran = historySettingsOf(clearingIn("ran:claude-code"), LABELS, NOW);
+    if (ran.thisMac.kind !== "agents") throw new Error("no agents");
+    expect(ran.thisMac.blocks[0]?.kinds[0]).toMatchObject({
+      facts: "312 sessions · 1.3 GB",
+      act: null,
+    });
+  });
+
+  it("an outside kind that is clearing keeps its figures and offers no act until it settles", () => {
+    const out = historySettingsOf(clearingIn("out:claude-code"), LABELS, NOW);
+    if (out.thisMac.kind !== "agents") throw new Error("no agents");
+    expect(out.thisMac.blocks[0]?.kinds[1]).toMatchObject({
+      facts: `1,842 sessions · 4.4 GB · brought in ${BROUGHT_IN_DAY}`,
+      act: null,
+    });
+  });
+
+  it("a profile that is clearing keeps its figures and asks nothing until it settles", () => {
+    expect(historySettingsOf(clearingIn("profile:work"), LABELS, NOW).profiles[0]).toMatchObject({
+      line: "Claude Code and Codex · 88 sessions · 440.4 MB",
+      ask: null,
+    });
+  });
+
+  // HR-V4, mend of 2026-11-27 (S16 item 1 as amended, `retired`)
+  it("offers Clear all of History… also while retired stores no bulk names hold History's sessions", () => {
+    const quiet = {
+      bulks: [{ ...BULKS.bulks[4], sessions: 0, bytes: 0 }],
+      keptBytes: 9_000_000,
+      legacy: null,
+    };
+    expect(historySettingsOf(IndexBulksResult.parse(quiet), LABELS, NOW).clearAll).toBeNull();
+    const retired = historySettingsOf(
+      IndexBulksResult.parse({ ...quiet, retired: { stores: 1, bytes: 9_000_000 } }),
+      LABELS,
+      NOW,
+    );
+    expect(retired.clearAll?.lines[0]).toBe("Clear everything History keeps on this Mac?");
+    // no store retired, or an older fieldd that sends no key: nothing more is offered
+    expect(
+      historySettingsOf(IndexBulksResult.parse({ ...quiet, retired: null }), LABELS, NOW).clearAll,
+    ).toBeNull();
+  });
+
+  // HR-V4, mend of 2026-11-27 (ds-1b's third review, the lead's decision)
+  const sparksAs = (over: Record<string, unknown>) =>
+    historySettingsOf(
+      IndexBulksResult.parse({
+        ...BULKS,
+        bulks: BULKS.bulks.map((bulk) => (bulk.id === "sparks" ? { ...bulk, ...over } : bulk)),
+      }),
+      LABELS,
+      NOW,
+    ).sparks;
+
+  it("the Sparks row says one spark's conversations in the singular", () => {
+    expect(sparksAs({ sparks: 1, sessions: 1, bytes: 2_000_000 })).toEqual({
+      title: "1 spark's conversations",
+      line: "1 conversation · 2 MB",
+      open: true,
+    });
+  });
+
+  it("the Sparks row, with no spark conversation kept, says the page's own sentence and keeps Sparks settings", () => {
+    expect(sparksAs({ sparks: 4, sessions: 0, bytes: 0 })).toEqual({
+      title: "No spark conversations are kept on this Mac.",
+      line: null,
+      open: true,
+    });
+  });
+
+  it("the Sparks row, with no spark left and deleted sparks' conversations kept, drops its count (the lean)", () => {
+    expect(sparksAs({ sparks: 0, sessions: 52, bytes: 120_000_000 })).toEqual({
+      title: "Deleted sparks' conversations",
+      line: "52 conversations · 120 MB",
+      open: true,
+    });
+  });
 });
 
 /** fieldd as the page asks it. */
@@ -356,6 +456,63 @@ describe("Settings → History, the page", () => {
       "History is still reading this. You can clear it when it's done.",
     );
     expect(text()).not.toContain("index is splitting");
+  });
+
+  it("a clear answered clearing keeps its pill's Clearing… across a read that still clears, and closes on the read that does not", async () => {
+    // HR-V4, mend of 2026-11-28 (S16 items 2, 3 as amended): committed and finishing, never "Couldn't clear."
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let stage: "kept" | "clearing" | "done" = "kept";
+      const client = fieldd({
+        bulks: () =>
+          stage === "kept"
+            ? BULKS
+            : {
+                ...BULKS,
+                bulks: BULKS.bulks.map((bulk) =>
+                  bulk.id !== "ran:claude-code"
+                    ? bulk
+                    : stage === "clearing"
+                      ? { ...bulk, state: "clearing" }
+                      : { ...bulk, sessions: 0, bytes: 0 },
+                ),
+              },
+        clear: () => {
+          stage = "clearing";
+          throw Object.assign(new Error("the publish failed after the tombs"), {
+            kind: "UNAVAILABLE",
+            retryable: false,
+            details: { service: "index", state: "clearing" },
+          });
+        },
+      });
+      await mountPage(client);
+      await act(async () => buttons("Clear…")[0]?.click());
+      await act(async () => button("Clear").click());
+      for (let i = 0; i < 4; i++) await tick();
+      // the read asked after the answer says it still clears: the pill stays, nothing is said failed
+      expect(button("Clearing…").hasAttribute("data-running")).toBe(true);
+      expect(container?.querySelector('[role="alert"]')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      for (let i = 0; i < 4; i++) await tick();
+      expect(button("Clearing…").hasAttribute("data-running")).toBe(true);
+      stage = "done";
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      for (let i = 0; i < 4; i++) await tick();
+      expect(container?.querySelector(".vf-settings-ask")).toBeNull();
+      expect(buttons("Clearing…")).toHaveLength(0);
+      expect(container?.querySelector('[role="alert"]')).toBeNull();
+      expect(text()).not.toContain(HISTORY_SETTINGS_WORDS.failed);
+      expect(
+        container?.querySelector('[data-agent="claude"] [data-kind="ran-here"]')?.textContent,
+      ).toContain("Nothing yet");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Bring in brings that agent alone in, says Bringing in… while it runs, and a refusal in the act's words", async () => {
@@ -497,6 +654,9 @@ describe("the words are DESIGN.md's (S21)", () => {
       "Work · deleted",
       "From outside VibeField, not brought in",
       "‹N› sessions · ran in VibeField",
+      HISTORY_SETTINGS_WORDS.sparksNone,
+      HISTORY_SETTINGS_WORDS.sparksDeleted,
+      "1 spark's conversations",
     ])
       expect(design, sentence).toContain(sentence);
   });

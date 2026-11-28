@@ -26,6 +26,7 @@ import {
   type HistorySettingsModel,
   historySettingsOf,
   type KindRow,
+  stillClearing,
 } from "./history-settings-model";
 import { type HistoryKept, useHistoryKept } from "./history-space";
 import { SettingsAsk } from "./SettingsAsk";
@@ -49,10 +50,23 @@ export interface HistorySettingsRefusal {
   readonly text: string;
 }
 
+/** The question that stands for a row: the one a clear answered `clearing` keeps (its pill running until the row
+ * settles, while the row itself offers nothing), else the row's own while it is asked. */
+function standingAsk(
+  held: ClearAsk | null,
+  bulk: string,
+  own: ClearAsk | null,
+  asking: string | null,
+): ClearAsk | null {
+  if (held !== null && held.bulk === bulk) return held;
+  return own !== null && asking === own.bulk ? own : null;
+}
+
 function KindRowView({
   row,
   asking,
   busy,
+  held,
   onBringIn,
   onAsk,
   onConfirm,
@@ -61,6 +75,7 @@ function KindRowView({
   row: KindRow;
   asking: string | null;
   busy: string | null;
+  held: ClearAsk | null;
   onBringIn: (agentKind: string) => void;
   onAsk: (ask: ClearAsk) => void;
   onConfirm: (ask: ClearAsk) => void;
@@ -69,6 +84,7 @@ function KindRowView({
   const act = row.act;
   const bringing =
     act?.kind === "bring-in" && (act.running || busy === `bring-in:${act.agentKind}`);
+  const standing = standingAsk(held, row.bulk, act?.kind === "clear" ? act.ask : null, asking);
   return (
     <>
       <div
@@ -97,14 +113,14 @@ function KindRowView({
           </UiButton>
         ) : null}
       </div>
-      {act?.kind === "clear" && asking === act.ask.bulk && (
+      {standing !== null && (
         <SettingsAsk
-          label={act.ask.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
-          lines={act.ask.lines}
+          label={standing.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
+          lines={standing.lines}
           confirm={HISTORY_SETTINGS_WORDS.confirm}
-          running={busy === act.ask.bulk}
+          running={busy === standing.bulk}
           inset
-          onConfirm={() => onConfirm(act.ask)}
+          onConfirm={() => onConfirm(standing)}
           onCancel={onCancel}
         />
       )}
@@ -119,6 +135,7 @@ export function HistorySettingsView({
   looking = false,
   asking,
   busy,
+  held = null,
   refusal,
   onLookAgain,
   onBringIn,
@@ -136,6 +153,8 @@ export function HistorySettingsView({
   asking: string | null;
   /** the act that runs: a bulk's clear ("all" for all), or `bring-in:‹kind›` */
   busy: string | null;
+  /** the question a clear answered `clearing` keeps standing, its pill running, until its row no longer clears */
+  held?: ClearAsk | null;
   refusal: HistorySettingsRefusal | null;
   onLookAgain: () => void;
   onBringIn: (agentKind: string) => void;
@@ -151,8 +170,9 @@ export function HistorySettingsView({
         {refusal.text}
       </p>
     ) : null;
-  const kinds = { asking, busy, onBringIn, onAsk, onConfirm, onCancel };
+  const kinds = { asking, busy, held, onBringIn, onAsk, onConfirm, onCancel };
   const clearAll = model.clearAll;
+  const allAsked = standingAsk(held, "all", clearAll, asking);
   return (
     <div className="space-y-4">
       <SettingsSection
@@ -220,19 +240,20 @@ export function HistorySettingsView({
               </li>
             ))}
           </ul>
-          {model.profiles.map((row) =>
-            row.ask !== null && asking === row.ask.bulk ? (
+          {model.profiles.map((row) => {
+            const standing = standingAsk(held, row.bulk, row.ask, asking);
+            return standing === null ? null : (
               <SettingsAsk
                 key={row.bulk}
-                label={row.ask.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
-                lines={row.ask.lines}
+                label={standing.lines[0] ?? HISTORY_SETTINGS_WORDS.confirm}
+                lines={standing.lines}
                 confirm={HISTORY_SETTINGS_WORDS.confirm}
-                running={busy === row.ask.bulk}
-                onConfirm={() => row.ask !== null && onConfirm(row.ask)}
+                running={busy === standing.bulk}
+                onConfirm={() => onConfirm(standing)}
                 onCancel={onCancel}
               />
-            ) : null,
-          )}
+            );
+          })}
           {said("profiles")}
         </SettingsSection>
       )}
@@ -248,7 +269,9 @@ export function HistorySettingsView({
             </span>
             <span className="vf-history-settings-row-words">
               <span className="vf-history-settings-row-name">{model.sparks.title}</span>
-              <span className="vf-history-settings-row-line">{model.sparks.line}</span>
+              {model.sparks.line !== null && (
+                <span className="vf-history-settings-row-line">{model.sparks.line}</span>
+              )}
             </span>
             {model.sparks.open && onOpenSparks !== undefined && (
               <UiButton className="vf-history-settings-act" onClick={onOpenSparks}>
@@ -285,13 +308,13 @@ export function HistorySettingsView({
         ) : (
           <p className="vf-history-settings-note">History keeps nothing on this Mac.</p>
         )}
-        {clearAll !== null && asking === clearAll.bulk && (
+        {allAsked !== null && (
           <SettingsAsk
-            label={clearAll.lines[0] ?? HISTORY_SETTINGS_WORDS.clearAllConfirm}
-            lines={clearAll.lines}
+            label={allAsked.lines[0] ?? HISTORY_SETTINGS_WORDS.clearAllConfirm}
+            lines={allAsked.lines}
             confirm={HISTORY_SETTINGS_WORDS.clearAllConfirm}
-            running={busy === clearAll.bulk}
-            onConfirm={() => onConfirm(clearAll)}
+            running={busy === allAsked.bulk}
+            onConfirm={() => onConfirm(allAsked)}
             onCancel={onCancel}
           />
         )}
@@ -305,22 +328,31 @@ export function HistorySettingsView({
 const ASK_EVERY_MS = 5_000;
 const ASK_READING_MS = 2_000;
 
-/** What `index.bulks` and the catalog say, read while the page is open. */
+/** What `index.bulks` and the catalog say, read while the page is open. Each ask is numbered: `answered` is the number
+ * of the ask whose answer stands (an older answer arriving late never replaces a newer one), `nextAsk` the number the
+ * next ask takes. */
 function useHistoryBulks(client: ReturnType<typeof useFielddClient>): {
   bulks: IndexBulksResult | null;
   labels: ReadonlyMap<string, string>;
   looking: boolean;
   askNow: () => void;
+  answered: number;
+  nextAsk: () => number;
 } {
   const [bulks, setBulks] = useState<IndexBulksResult | null>(null);
   const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const [looking, setLooking] = useState(true);
+  const [answered, setAnswered] = useState(0);
+  const asked = useRef(0);
   const ask = useRef<() => void>(() => undefined);
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let applied = 0;
     const once = async (): Promise<void> => {
       clearTimeout(timer);
+      asked.current += 1;
+      const mine = asked.current;
       let next: IndexBulksResult | null = null;
       try {
         const [answer, catalog] = await Promise.all([
@@ -336,9 +368,12 @@ function useHistoryBulks(client: ReturnType<typeof useFielddClient>): {
       } catch {
         next = null;
       }
-      if (stopped) return;
+      if (stopped || mine < applied) return;
+      applied = mine;
       setBulks(next);
+      setAnswered(mine);
       setLooking(false);
+      clearTimeout(timer);
       timer = setTimeout(() => void once(), anyReading(next) ? ASK_READING_MS : ASK_EVERY_MS);
     };
     ask.current = () => void once();
@@ -350,7 +385,8 @@ function useHistoryBulks(client: ReturnType<typeof useFielddClient>): {
     };
   }, [client]);
   const askNow = useCallback(() => ask.current(), []);
-  return { bulks, labels, looking, askNow };
+  const nextAsk = useCallback(() => asked.current + 1, []);
+  return { bulks, labels, looking, askNow, answered, nextAsk };
 }
 
 /** The agent (its catalog id) whose outside kind a Bring in names, so its moment is retired with it. */
@@ -370,12 +406,23 @@ export function HistorySettings({
   onOpenSparks?: (() => void) | undefined;
 }): ReactElement {
   const client = useFielddClient();
-  const { bulks, labels, looking, askNow: askBulks } = useHistoryBulks(client);
+  const { bulks, labels, looking, askNow: askBulks, answered, nextAsk } = useHistoryBulks(client);
   const { kept, askNow: askKept } = useHistoryKept(client);
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<HistorySettingsRefusal | null>(null);
+  // a clear answered `clearing` (committed, finishing on its own): its pill stays until a read asked after that answer
+  // says the row no longer clears (HR-V4, mend of 2026-11-28)
+  const [finishing, setFinishing] = useState<{ ask: ClearAsk; from: number } | null>(null);
   const model = historySettingsOf(bulks, labels, Date.now());
+  useEffect(() => {
+    if (finishing === null || answered < finishing.from || stillClearing(bulks, finishing.ask.bulk))
+      return;
+    const { bulk } = finishing.ask;
+    setFinishing(null);
+    setBusy((now) => (now === bulk ? null : now));
+    setAsking((now) => (now === bulk ? null : now));
+  }, [answered, bulks, finishing]);
 
   // The agent a surface asked about (Godview's unseen conversation, its Bring in…): its block in view once drawn
   const [focus] = useState(() => takeHistorySettingsFocus()?.agent ?? null);
@@ -433,9 +480,16 @@ export function HistorySettings({
         after();
       },
       (cause: unknown) => {
+        const refused = clearRefusalWords(cause);
+        if (refused === null) {
+          // committed and finishing (S16 items 2, 3 as amended): "Clearing…" stays while the page reads again
+          setFinishing({ ask, from: nextAsk() });
+          after();
+          return;
+        }
         setBusy(null);
         setAsking(null);
-        setRefusal({ section: sectionOf(ask.bulk), text: clearRefusalWords(cause) });
+        setRefusal({ section: sectionOf(ask.bulk), text: refused });
         after();
       },
     );
@@ -449,6 +503,7 @@ export function HistorySettings({
         looking={looking}
         asking={asking}
         busy={busy}
+        held={finishing?.ask ?? null}
         refusal={refusal}
         onLookAgain={askBulks}
         onBringIn={bringIn}
