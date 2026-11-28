@@ -21,7 +21,8 @@ import Foundation
 //   sentence of its own); a read refused for any other reason gives the first read's second line, "Couldn't read
 //   ‹name›'s conversation: ‹its words›" (fieldd's, for a grant fieldd refused), with no Try again (HR-V7,
 //   2026-11-28: DESIGN.md §8 "The thread's states" keeps Not available for a service restarting or too old);
-// - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold.
+// - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold;
+//   a newest session History holds with no turn yet is no hold: its rows are drawn (HR-V7, 2026-11-28).
 // Catching up… stands at the flow's foot while the service reads again and the thread keeps what it holds (HR-D5).
 
 /// How the keeping desktop answers the phone.
@@ -151,7 +152,9 @@ public enum ChatThreadModels {
     let spine = ChatThreadRules.spine(input.reading, whole: input.whole, live: spark.live)
     let chain = spine.chain
     let reads = input.feed.reads(of: chain)
-    if !chain.isEmpty, !input.feed.holds(chain) {
+    // nothing held of the chain holds the place, unless its newest session answered with no turn: History holds it
+    // with nothing in it yet, so its rows are drawn (the top, your sends), never a reading that never ends
+    if let newest = chain.last, !input.feed.holds(chain), !input.feed.answeredEmpty(newest) {
       if away { return hold(awayHold()) }
       let stuck = !reads.isEmpty && reads.allSatisfy { read in
         switch read {

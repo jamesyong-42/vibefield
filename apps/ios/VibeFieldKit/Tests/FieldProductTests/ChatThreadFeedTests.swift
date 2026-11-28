@@ -82,4 +82,30 @@ struct ChatThreadFeedTests {
     feed.closed("s4")
     #expect(feed.next(chain: chain, atTop: true) == "s1")
   }
+
+  @Test("the newest answered with no turn and nothing held: the next older is asked without the top; held, it waits")
+  func emptyNewestAsksTheOlder() {
+    var feed = ChatThreadFeed()
+    let chain = ["sA", "sB"]
+    #expect(feed.next(chain: chain, atTop: false) == "sB")
+    feed.asked("sB")
+    // asked, not answered: nothing more yet
+    #expect(feed.next(chain: chain, atTop: false) == nil)
+    feed.snapshot("sB", turns: [], moreBefore: false, withheld: false)
+    #expect(feed.answeredEmpty("sB"))
+    // the run moved to a session with nothing in it yet: the reader has no top to reach, so the older is asked
+    #expect(feed.next(chain: chain, atTop: false) == "sA")
+    feed.asked("sA")
+    #expect(feed.next(chain: chain, atTop: false) == nil)
+    // a newest that holds a turn waits for the top, as before
+    var held = ChatThreadFeed()
+    held.asked("sB")
+    held.snapshot("sB", turns: [Self.turn("t1", 10)], moreBefore: false, withheld: false)
+    #expect(!held.answeredEmpty("sB") && held.next(chain: chain, atTop: false) == nil)
+    // withheld with nothing is being read, never empty
+    var withheld = ChatThreadFeed()
+    withheld.asked("sB")
+    withheld.snapshot("sB", turns: [], moreBefore: false, withheld: true)
+    #expect(!withheld.answeredEmpty("sB") && withheld.next(chain: chain, atTop: false) == nil)
+  }
 }

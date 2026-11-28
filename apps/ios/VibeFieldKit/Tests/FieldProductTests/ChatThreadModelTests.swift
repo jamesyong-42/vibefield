@@ -143,6 +143,24 @@ struct ChatThreadModelTests {
     #expect(chained.hold == .unreadable(line: "Couldn't read Vela's conversation: the desktop does not answer"))
   }
 
+  @Test("a newest session History holds with no turn yet is no hold: its rows are drawn, never a reading without end")
+  func emptyNewestIsDrawn() {
+    var feed = ChatThreadFeed()
+    feed.asked("s1")
+    feed.snapshot("s1", turns: [], moreBefore: false, withheld: false)
+    #expect(Self.model(feed: feed).hold == nil)
+    // a run that moved A then B, B with nothing in it yet and A asked: drawn while A is read, never held
+    var moved = ChatThreadFeed()
+    moved.asked("sB")
+    moved.snapshot("sB", turns: [], moreBefore: false, withheld: false)
+    moved.asked("sA")
+    #expect(Self.model(reading: Self.chain(["sA", "sB"]), feed: moved).hold == nil)
+    // still read, with nothing: the reading hold stands, as before
+    var asked = ChatThreadFeed()
+    asked.asked("s1")
+    #expect(Self.model(feed: asked).hold == .reading(line: "Reading Vela's conversation…"))
+  }
+
   @Test("a session still read, or withheld behind its first read, with nothing held: the reading hold, never empty")
   func stillReading() {
     var asked = ChatThreadFeed()

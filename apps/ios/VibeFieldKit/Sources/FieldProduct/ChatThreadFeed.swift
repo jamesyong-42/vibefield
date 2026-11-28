@@ -131,9 +131,17 @@ public struct ChatThreadFeed: Sendable, Equatable {
     chain.compactMap { reads[$0] }
   }
 
-  /// The session to ask for next, if any: the chain's newest first; then, only once the reader reached the top of what
-  /// is held (`atTop`), the newest older session not yet asked, while fewer than `openAtOnce` reads are open (asked,
-  /// live, withheld or catching up). A session refused or too old is not asked again by this rule: Try again does.
+  /// Whether `session`'s read answered and holds no turn: History holds the session with nothing in it yet (HR-V7,
+  /// 2026-11-28). It is no hold: the thread draws its rows (its top, your sends), and an older session is asked.
+  public func answeredEmpty(_ session: String) -> Bool {
+    (reads[session] == .live || reads[session] == .kept) && (turns[session] ?? []).isEmpty
+  }
+
+  /// The session to ask for next, if any: the chain's newest first; then, once the reader reached the top of what is
+  /// held (`atTop`), or while nothing is held and the newest answered with no turn (a run that moved to a session with
+  /// nothing in it yet: the reader has no top to reach), the newest older session not yet asked, while fewer than
+  /// `openAtOnce` reads are open (asked, live, withheld or catching up). A session refused or too old is not asked
+  /// again by this rule: Try again does.
   public func next(chain: [String], atTop: Bool) -> String? {
     guard let newest = chain.last else { return nil }
     if reads[newest] == nil { return newest }
@@ -143,7 +151,8 @@ public struct ChatThreadFeed: Sendable, Equatable {
       default: false
       }
     }.count
-    guard atTop, open < Self.openAtOnce else { return nil }
+    let reached = atTop || (answeredEmpty(newest) && !holds(chain))
+    guard reached, open < Self.openAtOnce else { return nil }
     return chain.dropLast().last(where: { reads[$0] == nil })
   }
 }

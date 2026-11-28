@@ -178,6 +178,8 @@ public final class ConversationChain {
     ConversationSink(
       snapshot: { [weak self] turns, moreBefore, withheld in
         self?.feed.snapshot(session, turns: turns, moreBefore: moreBefore, withheld: withheld)
+        // a newest session read with no turn asks the next older one (`ChatThreadFeed.next`; HR-V7, 2026-11-28)
+        self?.ask(atTop: false)
       },
       turn: { [weak self] turn in self?.feed.changed(session, turn) },
       older: { [weak self] turns, moreBefore in self?.feed.older(session, turns: turns, moreBefore: moreBefore) },
