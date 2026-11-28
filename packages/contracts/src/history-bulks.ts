@@ -171,9 +171,12 @@ export type IndexBulksClearResult = z.infer<typeof IndexBulksClearResult>;
 
 /** The clears' honest refusals (S16 items 2, 3, 5, 8; S15.7 step 2). UNAVAILABLE `{service, state}` and retryable,
  * changing nothing: `splitting` (today's index is still being split into stores), `reading` (the bulk's store has not
- * read its root yet, so it cannot say what it holds), `sessions-running` with `remaining` (runs of the bulk are live:
- * a live session would be tombstoned under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's
- * run would not stop). `clear-failed`: it failed before the record changed, and nothing changed. PRECONDITION_FAILED
+ * read its root yet, so it cannot say what it holds; or, HR-V4 2026-11-28, the record the clear would publish cannot
+ * yet list what it would remove: a source the store takes in by folder is not read now, or a lost record is not
+ * seeded yet), `sessions-running` with `remaining` (runs of the bulk are live: a live session would be tombstoned
+ * under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's run would not stop).
+ * `clear-failed`: it failed before the record changed (the record it would publish refused as a fault among them),
+ * and nothing changed. PRECONDITION_FAILED
  * `{reason}`: `sparks-bulk` (the Sparks bulk asked of History's door) and `clear-its-bulk` (`index.retire` of a kind's
  * own root: the way out is clearing its bulk). */
 export const HISTORY_CLEAR_REFUSALS = {
@@ -258,9 +261,11 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * scope, and the handler's refusals stay as the second wall.)
  *
  * In order, as fieldd runs it (HR-V4, 2026-11-28; the comment gave an earlier order): it refuses `splitting` and
- * `reading`; waits, for a bounded time, for the sparks' wakes under way; stops every live run of the sparks; reads
- * what the sparks store holds and looks at the sparks' runs once more; tries the record it would publish; tombstones
- * what the store holds with the sparks' live marks. Then, before the record changes, it moves each spark's run files
+ * `reading`, and tries the record it would publish before it stops anything (S15.7 as amended in the fourth settle,
+ * 2026-11-28: a refusal there answers as every clear's try does and stops no run); waits, for a bounded time, for the
+ * sparks' wakes under way; stops every live run of the sparks; reads what the sparks store holds and looks at the
+ * sparks' runs once more; tries the record again with what it would tombstone; tombstones what the store holds with
+ * the sparks' live marks. Then, before the record changes, it moves each spark's run files
  * aside (keeping `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the
  * tombs, in one signed write. Then it clears and applies, and removes the files it moved aside. Nothing else of a
  * spark's record, and neither its home nor its kept record, is touched.
