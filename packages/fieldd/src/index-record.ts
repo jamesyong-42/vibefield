@@ -289,6 +289,13 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return this.#moving === null ? null : { ...this.#moving };
   }
 
+  /** `BulkRecordPort.written()` (LEAD-DECISIONS-3 §Q3 item 5, 2026-11-28): true once the model holds a format-2 record
+   * it wrote or read from disk; false on a fresh or migrated model before its first publish, after a set-aside and
+   * while a lost record waits for its seed (its start record is not a record it reads). */
+  written(): boolean {
+    return this.#written !== null;
+  }
+
   /** The record last written or read, a deep copy; null before the first publish of a fresh or migrated record. */
   record(): IndexEnrollmentRecordV2 | null {
     return this.#written === null ? null : structuredClone(this.#written);

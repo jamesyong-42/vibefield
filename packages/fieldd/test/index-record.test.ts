@@ -1016,6 +1016,28 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     expect(["unseeded", "bulk-unknown", "not-read"]).not.toContain(refused?.rule);
   });
 
+  it("B: written() — false on a fresh model and while a lost record waits for its seed; true after the first publish and after loading a format-2 file; false after loading a start record or a set-aside", () => {
+    const w = world();
+    const fresh = w.make();
+    expect(fresh.written()).toBe(false);
+    expect(fresh.needsSeed()).toBe(true);
+    fresh.seedFromStores([]);
+    expect(fresh.written()).toBe(false);
+    fresh.publish();
+    expect(fresh.written()).toBe(true);
+    expect(w.make().written()).toBe(true);
+    // the start record of a lost record is not a record the model reads
+    w.write({ format: 2, stores: [], delete: [], seed_owed: true, updated_at: AT });
+    const started = w.make();
+    expect(started.needsSeed()).toBe(true);
+    expect(started.written()).toBe(false);
+    // an unreadable record is set aside: the model starts empty, nothing written
+    writeFileSync(w.path, "{ not json");
+    const aside = w.make();
+    expect(aside.needsSeed()).toBe(true);
+    expect(aside.written()).toBe(false);
+  });
+
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];

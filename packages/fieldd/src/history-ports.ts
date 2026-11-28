@@ -66,6 +66,9 @@ export interface BulkRecordPort {
     rows: readonly { agent: string; session: string; set?: string }[],
     at: string,
   ): { readonly rule: string; readonly message: string } | undefined;
+  /** (2026-11-28) true once the record holds a format-2 record it wrote or read from disk; false while a lost record
+   * is not written again (a fresh model, a set-aside, the start record of a lost record) */
+  written(): boolean;
   clear(bulk: BulkId, at: string): { deleting: string; next: string | null };
   endProfile(set: string, mode: "clear" | "keep", at: string): { deleting: string | null };
   /** publish, then S3; resolves with its answer */
