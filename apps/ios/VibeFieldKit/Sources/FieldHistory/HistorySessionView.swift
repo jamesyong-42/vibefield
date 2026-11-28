@@ -354,14 +354,23 @@ struct HistorySessionView: View {
     }
   }
 
-  /// HR-V7 — "This session was cleared from History on ‹desktop›. It leaves this phone now." in a quiet note's words.
+  /// HR-V7 — "This session was cleared from History on ‹desktop›. It leaves this phone now." Mend (2026-11-27,
+  /// DESIGN.md §9 "History on the phone", the box the page draws): in a box under the session's head, 10 pt under it
+  /// and 14 pt from the screen's sides (the page's column stands `HistoryParts.sidePadding` in, so the box reaches
+  /// past it), padded 10 12, corners 14, 12 at a 17 pt line in `inkSecondary`, on the foreground at 4%. It was plain
+  /// words at 13.5 in the tertiary ink with no box.
   private var clearedNote: some View {
     Text(FieldHistoryModel.sessionCleared(desktop: corpus.desktop))
-      .font(ChromeType.sans(13.5))
-      .foregroundStyle(ChromePalette.inkTertiary)
-      .lineSpacing(3)
+      .font(ChromeType.sans(12))
+      .foregroundStyle(ChromePalette.inkSecondary)
+      // a 17 pt line: the system face's own line at 12 is about 14.3
+      .lineSpacing(2.7)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.vertical, 18)
+      .padding(.vertical, 10)
+      .padding(.horizontal, 12)
+      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.04)))
+      .padding(.horizontal, 14 - HistoryParts.sidePadding)
+      .padding(.top, 10)
   }
 
   /// Item 381 — the end's row is put at the screen's foot when the page is found past its end at rest
