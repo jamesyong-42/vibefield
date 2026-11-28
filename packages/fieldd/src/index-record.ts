@@ -497,14 +497,17 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   preview(
     opts: {
       readonly clear?: BulkId;
+      /** a profile's set: the record its `endProfile(set, "clear")` would publish */
+      readonly end?: string;
       readonly tombs?: readonly SessionTombFacts[];
       readonly at?: string;
     } = {},
   ): IndexEnrollmentRecordV2 {
     const model = structuredClone(this.#model);
     this.#seed(model);
-    if (opts.clear !== undefined)
-      clearIn(model, this.#written, opts.clear, opts.at ?? this.#now().toISOString());
+    const at = opts.at ?? this.#now().toISOString();
+    if (opts.clear !== undefined) clearIn(model, this.#written, opts.clear, at);
+    if (opts.end !== undefined) endProfileIn(model, this.#written, opts.end, "clear", at);
     return renderStores(this.#input(model, opts.tombs ?? []));
   }
 
@@ -527,12 +530,18 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * not read now (refused by the running daemon, or with no own root in this build), whatever that record says. The
    * refusal ends when the kind is read again AND the record that names the source again is published. Never for an
    * outside bulk: its clear writes no tomb and starts no next generation. Never for a source that takes in by
-   * session id alone (This Mac's): its next generation starts from the marks. */
+   * session id alone (This Mac's): its next generation starts from the marks.
+   *
+   * `ending: true` (LEAD-DECISIONS-3 §Q3 item 4, 2026-11-28): the try of a profile deleted with its history, which
+   * tries the record `endProfile(set, "clear", at)` would publish. It never answers `not-read`: no next generation
+   * takes the profile's folder in. For a bulk that is not a profile's it answers `bulk-unknown`. */
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],
     at: string,
+    opts: { readonly ending?: boolean } = {},
   ): { readonly rule: string; readonly message: string } | undefined {
+    const ending = opts.ending === true;
     // the publish this tries would be refused: say so, as the publish would
     if (this.#unseeded) return { rule: "unseeded", message: new RecordUnseeded().message };
     const store = storeOfBulk(this.#written, bulk);
@@ -546,14 +555,18 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       store,
       at,
     }));
+    const parts = bulkIdParts(bulk);
+    if (ending && parts?.of !== "profile")
+      return { rule: "bulk-unknown", message: new BulkUnknown(bulk).message };
     try {
-      this.preview({ clear: bulk, tombs, at });
+      if (ending && parts?.of === "profile") this.preview({ end: parts.set, tombs, at });
+      else this.preview({ clear: bulk, tombs, at });
     } catch (error) {
       if (error instanceof SetsRefusal) return { rule: error.rule, message: error.message };
       throw error;
     }
     // the record stands; what the clear would remove must be listed too
-    if (bulkIdParts(bulk)?.of !== "outside" && this.#unreadByFolder(store))
+    if (!ending && bulkIdParts(bulk)?.of !== "outside" && this.#unreadByFolder(store))
       return {
         rule: "not-read",
         message:

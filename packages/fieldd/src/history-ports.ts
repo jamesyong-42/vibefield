@@ -60,11 +60,14 @@ export interface BulkRecordPort {
    * bulk's store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as
    * tombs of that store. Answers undefined when that record renders and validates, else the refusal. The try's own
    * rules (2026-11-28) are `unseeded`, `bulk-unknown` and `not-read` (the bulk's store does not read a source it takes
-   * in by folder): each a wait; every other rule is the render's or the validator's, a fault. */
+   * in by folder): each a wait; every other rule is the render's or the validator's, a fault. `ending: true` tries
+   * the record `endProfile(set, "clear", at)` would publish, for a profile deleted with its history, and never answers
+   * `not-read`. */
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],
     at: string,
+    opts?: { readonly ending?: boolean },
   ): { readonly rule: string; readonly message: string } | undefined;
   /** (2026-11-28) true once the record holds a format-2 record it wrote or read from disk; false while a lost record
    * is not written again (a fresh model, a set-aside, the start record of a lost record) */

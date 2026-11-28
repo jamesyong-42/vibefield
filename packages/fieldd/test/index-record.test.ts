@@ -1038,6 +1038,31 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     expect(aside.written()).toBe(false);
   });
 
+  it("B: wouldPublish's ending mode tries what endProfile(set, clear) would publish — it never answers not-read, and a render refusal still refuses in either mode", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
+    record.publish();
+    record.accept();
+    expect(record.wouldPublish("profile:work", [], AT, { ending: true })).toBeUndefined();
+    // its kind is excused: the clear of the kept profile waits, the delete with its history does not
+    w.refused.add(CX);
+    record.publish();
+    expect(record.wouldPublish("profile:work", [], AT)?.rule).toBe("not-read");
+    expect(record.wouldPublish("profile:work", [], AT, { ending: true })).toBeUndefined();
+    // the try changed nothing
+    const text = w.text();
+    expect(record.publish().changed).toBe(false);
+    expect(w.text()).toBe(text);
+    // a bulk that is no profile's has no profile to end
+    expect(record.wouldPublish("sparks", [], AT, { ending: true })?.rule).toBe("bulk-unknown");
+    // a render refusal refuses in either mode, under its own rule
+    w.homes = [];
+    expect(record.wouldPublish("profile:work", [], AT)?.rule).toBe("homes");
+    expect(record.wouldPublish("profile:work", [], AT, { ending: true })?.rule).toBe("homes");
+  });
+
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];

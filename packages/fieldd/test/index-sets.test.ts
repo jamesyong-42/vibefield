@@ -313,6 +313,7 @@ describe("the ports the clears build to (S15.7)", () => {
         _bulk: BulkId,
         _rows: readonly { agent: string; session: string; set?: string }[],
         _at: string,
+        _opts?: { readonly ending?: boolean },
       ) => undefined,
       written: () => true,
       clear: (_bulk: BulkId, _at: string) => ({ deleting: def.store, next: `${def.store}-g2` }),
@@ -373,8 +374,8 @@ describe("the ports the clears build to (S15.7)", () => {
     expect(await client.storeSessions("here-some-kind")).toEqual([]);
     expect(marks.tombstone([{ agent: "a", session: "s" }], { bulk, store: def.store })).toBe(1);
     // a clear tries its record before it tombstones (`wouldPublish`), and there is no `forget`: a deleted name stays
-    // in the record for good. 2026-11-28 (LEAD-DECISIONS-3 §Q3, changed in the open): the port says whether a
-    // record was written (`written()`)
+    // in the record for good. 2026-11-28 (LEAD-DECISIONS-3 §Q3, changed in the open): the try takes the `ending` mode
+    // of a profile deleted with its history, and the port says whether a record was written (`written()`)
     expect(members("BulkRecordPort")).toEqual([
       "bulks",
       "bringIn",
@@ -387,7 +388,7 @@ describe("the ports the clears build to (S15.7)", () => {
       "unfinished",
     ]);
     expect(port("BulkRecordPort")).toMatch(
-      /wouldPublish\(\s*bulk: BulkId,\s*rows: readonly \{ agent: string; session: string; set\?: string \}\[\],\s*at: string,?\s*\): \{ readonly rule: string; readonly message: string \} \| undefined;/,
+      /wouldPublish\(\s*bulk: BulkId,\s*rows: readonly \{ agent: string; session: string; set\?: string \}\[\],\s*at: string,\s*opts\?: \{ readonly ending\?: boolean \},?\s*\): \{ readonly rule: string; readonly message: string \} \| undefined;/,
     );
   });
 
