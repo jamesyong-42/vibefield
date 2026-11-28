@@ -439,12 +439,17 @@ describe("a run's custody that cannot be read is never a person's pane (WO mend 
       expect(a.store.sets.slice(sets)).toEqual([]);
     });
 
-  it("a value that stays past its manifest's maxLength is refused, and reads as its default once kept", async () => {
+  // *Corrected WO mend B3, 2026-11-28:* this read a kept value past the bound as its default, which hid a value kept
+  // before the bound was held. The bound is held at write alone: read back, it is itself (desk-homes-mend-b3.test.ts).
+  it("a value that stays past its manifest's maxLength is refused, and reads as itself once kept", async () => {
     const { a, paneKey } = await board();
     offs.push(publishHomes(a.homes));
     const long = "x".repeat(513);
     expect(checkStays(a.ce, PANE, { userAgent: long, url: PAGE }).bad).toEqual(["userAgent"]);
-    expect(keptAsDeclared(a.ce, PANE, { userAgent: long, url: PAGE })).toEqual({ url: PAGE });
+    expect(keptAsDeclared(a.ce, PANE, { userAgent: long, url: PAGE })).toEqual({
+      userAgent: long,
+      url: PAGE,
+    });
     const view = kindHostFor(deskHost(a), PANE).use?.(DESK_HOMES);
     await expect(view?.setHomeProps(paneKey, { userAgent: long })).rejects.toThrow("userAgent");
   });

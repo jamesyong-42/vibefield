@@ -213,22 +213,28 @@ function scopedUse(
   };
   /** each scoped service, made once, so a kind holds one object for each */
   const made = new Map<string, unknown>();
+  // WO mend B3 (2026-11-28): the caller's key is read ONCE (its `name`, a string, or nothing), and the desk's registry
+  // is asked with a key the host makes of that name: a key whose name says one thing to this scoping and another to
+  // ICE's registry (a getter) is never handed on, so nothing raw reaches a kind by it. A scoper is found by the name's
+  // own entry alone, never an object's inherited member.
   return <T>(key: ServiceKey<T>): T | undefined => {
-    if (key.name === HOST_SCOPE.name) return undefined;
+    const name: unknown = (key as { readonly name?: unknown } | null | undefined)?.name;
+    if (typeof name !== "string" || name === HOST_SCOPE.name) return undefined;
+    const own = serviceKey<T>(name);
     const s = scopeNow();
     // a desk that lends no handle (a still, the kind harness): every service as it lends it
-    if (s === undefined) return use?.(key);
-    const had = made.get(key.name);
+    if (s === undefined) return use?.(own);
+    const had = made.get(name);
     if (had !== undefined) return had as T;
     let scoped: unknown;
-    if (key.name === DESK_HOMES.name) scoped = s.homes?.(type);
+    if (name === DESK_HOMES.name) scoped = s.homes?.(type);
     else {
-      const scoper = SCOPERS[key.name];
-      if (scoper === undefined) return use?.(key);
-      const lent = use?.(key);
+      const scoper = Object.hasOwn(SCOPERS, name) ? SCOPERS[name] : undefined;
+      if (scoper === undefined) return use?.(own);
+      const lent = use?.(own);
       scoped = lent === undefined ? undefined : scoper(lent, s, type);
     }
-    if (scoped !== undefined) made.set(key.name, scoped);
+    if (scoped !== undefined) made.set(name, scoped);
     return scoped as T | undefined;
   };
 }

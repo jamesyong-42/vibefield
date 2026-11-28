@@ -60,6 +60,11 @@ function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record
 //    default ("") says a person's pane (PI-2 turned round). It reads as null, which no reader takes for a run or for
 //    none (live-eyes `runOf`: "cannot tell"), and the kinds are handed the object covered, as unreadable
 //    (home-service.ts), so its hand writes nothing.
+// WO mend B3 (2026-11-28): the `maxLength` is held at WRITE alone (`checkStays`). Read back, a value past its bound that
+// its schema takes reads as itself, said in the log by name: a value kept before the bound was held (a page's own long
+// move, the legacy move's copy of the board) is never hidden behind its default, which the next write would make final.
+// A run's custody past its bound still reads as null ("cannot tell"). The cost: a page's own move past the bound is
+// refused and said, so after a reload the pane opens the address before it.
 
 type Field = WidgetType["groups"][number]["fields"][string];
 
@@ -101,20 +106,28 @@ const maxLengthOf = (type: string, name: string): number | undefined =>
 
 /** The names already said to fail, so a value read every frame is logged once. */
 const told = new Set<string>();
-function tellUnreadable(type: string, prop: string, why: "kept" | "written"): void {
+const TOLD = {
+  kept: [
+    "renderer.desk.home_prop_unreadable",
+    "A prop kept on this desktop failed its kind's schema and reads as its default",
+  ],
+  written: [
+    "renderer.desk.home_prop_refused",
+    "A prop that stays failed its kind's schema and was not kept",
+  ],
+  // WO mend B3: read as itself
+  long: [
+    "renderer.desk.home_prop_long",
+    "A prop kept on this desktop is longer than its manifest's bound; it reads as it was kept",
+  ],
+} as const;
+function tellUnreadable(type: string, prop: string, why: keyof typeof TOLD): void {
   const said = `${type}\u0000${prop}\u0000${why}`;
   if (told.has(said)) return;
   if (told.size > 256) told.clear();
   told.add(said);
-  getRendererLogger()
-    .child({ component: "desk.homes" })
-    .warn(
-      why === "kept" ? "renderer.desk.home_prop_unreadable" : "renderer.desk.home_prop_refused",
-      why === "kept"
-        ? "A prop kept on this desktop failed its kind's schema and reads as its default"
-        : "A prop that stays failed its kind's schema and was not kept",
-      { type, prop },
-    );
+  const [event, message] = TOLD[why];
+  getRendererLogger().child({ component: "desk.homes" }).warn(event, message, { type, prop });
 }
 
 /** `values` (props of a `type` object that stay) as its kind's schema takes them: each one that passes (a json prop as its
@@ -151,7 +164,8 @@ export function checkStays(
 }
 
 /** What this desktop keeps for a `type` object, as its kind reads it: each value its schema takes, the rest left out
- * (read as its default) and logged by name. WO mend B2: a custody prop that fails reads as null ("cannot tell"). */
+ * (read as its default) and logged by name. WO mend B2: a custody prop that fails reads as null ("cannot tell"). WO mend
+ * B3: a value past its manifest's `maxLength` reads as itself (logged), but a custody prop's. */
 export function keptAsDeclared(
   engine: CanvasEngine,
   type: string,
@@ -165,11 +179,19 @@ export function keptAsDeclared(
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(kept)) {
     const field = fields.get(name);
-    const read = field === undefined ? undefined : checked(field, value, maxLengthOf(type, name));
-    if (read !== undefined) out[name] = read.value;
-    else {
+    const custody = CUSTODY_PROPS.includes(name);
+    // WO mend B3: the bound is held on read for a run's custody alone; any other value its schema takes reads as itself
+    const read =
+      field === undefined
+        ? undefined
+        : checked(field, value, custody ? maxLengthOf(type, name) : undefined);
+    if (read !== undefined) {
+      out[name] = read.value;
+      if (!custody && checked(field as Field, value, maxLengthOf(type, name)) === undefined)
+        tellUnreadable(type, name, "long");
+    } else {
       tellUnreadable(type, name, "kept");
-      if (field !== undefined && CUSTODY_PROPS.includes(name)) out[name] = null;
+      if (field !== undefined && custody) out[name] = null;
     }
   }
   return out;
