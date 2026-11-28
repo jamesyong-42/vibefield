@@ -50,6 +50,7 @@ import {
 import { MockMgmtServer } from "../src/testing/mock-mgmt";
 import { SCRIPTED_ROW } from "./agent-catalog-fixture";
 import { nativeEndpoint } from "./native-harness";
+import { watchZeroStoreExit } from "./real-rosettad";
 import { helloAs, until, WsRpc } from "./ws-rpc";
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "fake-rosettad.mjs");
@@ -759,38 +760,46 @@ async function steadyReady(daemon: FielddDaemon, ms = 20_000): Promise<void> {
 }
 // KNOWN DEFECT of rosetta's line (found 2026-11-28 by vfs-3b, at 595ebcc): a record of stores that names NO store (the
 // start record of a lost record, S15.5 as amended, and the seeded record of a user root with nothing to read yet)
-// makes the daemon end with exit 0 a few milliseconds after its ready line, at every start: with no engine thread,
-// nothing holds the transport's channel open (`serve/daemon.rs`, `serve_stores`: `drop(daemon_tx)` before
-// `run_transport`). The supervisor restarts it again and again. The two rows that start on such a record are held as
-// `it.fails` until rosetta serves it; each must become a plain `it` then. The scripted daemon serves it (vfs-3c).
+// makes the daemon end with exit 0 a few milliseconds after its ready line, at every start (test/real-rosettad.ts).
+// The two rows that start on such a record hold the whole road against a daemon that serves it, and against one that
+// does not they assert the defect itself: a failure is excused only when the daemon was seen to end so
+// (`watchZeroStoreExit`), never on any failure (they were `it.fails` until 2026-11-28, which passed on any). The
+// scripted daemon serves it (vfs-3c).
 describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BIN))(
   "the index doors (AR-1, HR-V2) — against the real rosettad (opt-in via FIELDD_ROSETTAD_BIN)",
   () => {
-    it.fails("an empty home: the daemon starts on the start record, lists its stores, and starts again on the seeded record; bringing a kind in writes its outside store, which the daemon reads (KNOWN DEFECT above)", async () => {
+    it("an empty home: the daemon starts on the start record, lists its stores, and starts again on the seeded record; bringing a kind in writes its outside store, which the daemon reads (or, on a daemon of the KNOWN DEFECT above, the defect itself)", async () => {
       const { dataDir, daemon } = await setup({ rosettadBin: REAL_BIN as string, real: true });
-      await until(() => daemon.health().rosettad.phase === "ready", 30_000);
-      // the seed's reload: taken, or the daemon started again on the seeded record (409), before this answers
-      await daemon.index.seeded();
-      await until(() => seeded(dataDir), 30_000);
-      await steadyReady(daemon);
-      const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "live1");
-      const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
-      expect(found.discoveries.length).toBeGreaterThan(0);
-      for (const row of found.discoveries) {
-        expect(row.installed).toBe(false);
-        expect(row.consented).toBe(false);
-        expect(row.dataRoot.startsWith("~")).toBe(true);
+      const defect = watchZeroStoreExit(daemon, dataDir);
+      try {
+        await until(() => daemon.health().rosettad.phase === "ready", 30_000);
+        // the seed's reload: taken, or the daemon started again on the seeded record (409), before this answers
+        await daemon.index.seeded();
+        await until(() => seeded(dataDir), 30_000);
+        await steadyReady(daemon);
+        const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "live1");
+        const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
+        expect(found.discoveries.length).toBeGreaterThan(0);
+        for (const row of found.discoveries) {
+          expect(row.installed).toBe(false);
+          expect(row.consented).toBe(false);
+          expect(row.dataRoot.startsWith("~")).toBe(true);
+        }
+        const result = (await win.call("index.enroll", {
+          kinds: ["claude-code"],
+        })) as IndexMutationResult;
+        expect(result.changed).toBe(true);
+        expect(result.status.enrollment.enabledKinds).toEqual(["claude-code"]);
+        expect(recordOnDisk(dataDir).stores.map((store) => store.name)).toEqual([
+          "out-claude-code",
+        ]);
+        await daemon.rosettad?.requestRestart();
+        await steadyReady(daemon);
+        const listed = await daemon.index.stores();
+        expect(listed.stores.map((row) => row.name)).toContain("out-claude-code");
+      } catch (error) {
+        defect.excuse(error, "an empty home");
       }
-      const result = (await win.call("index.enroll", {
-        kinds: ["claude-code"],
-      })) as IndexMutationResult;
-      expect(result.changed).toBe(true);
-      expect(result.status.enrollment.enabledKinds).toEqual(["claude-code"]);
-      expect(recordOnDisk(dataDir).stores.map((store) => store.name)).toEqual(["out-claude-code"]);
-      await daemon.rosettad?.requestRestart();
-      await steadyReady(daemon);
-      const listed = await daemon.index.stores();
-      expect(listed.stores.map((row) => row.name)).toContain("out-claude-code");
     }, 120_000);
 
     it("an enrolled EMPTY root migrates to a profile store and is a live runtime: labelled, provenance enrolled, no path projected; retiring keeps its source and its name", async () => {
@@ -896,19 +905,24 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       expect((await daemon.index.status()).rosettad.phase).toBe("ready");
     }, 120_000);
 
-    it.fails("the record the scripted daemon refuses at start (a source over the kind's own root) is refused by rosetta too, and takes the lost-record road (KNOWN DEFECT above: the road ends on a record of no store)", async () => {
+    it("the record the scripted daemon refuses at start (a source over the kind's own root) is refused by rosetta too, and takes the lost-record road (or, on a daemon of the KNOWN DEFECT above, the defect itself: the road ends on a record of no store)", async () => {
       const { dataDir, daemon } = await setup({
         rosettadBin: REAL_BIN as string,
         real: true,
         refusedRecord: true,
       });
-      await until(() => seeded(dataDir), 60_000);
-      await steadyReady(daemon);
-      const aside = readdirSync(join(dataDir, ...LAYOUT.INDEX_DIR)).filter((f) =>
-        f.startsWith("enrollment.json.refused-"),
-      );
-      expect(aside).toHaveLength(1);
-      expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
+      const defect = watchZeroStoreExit(daemon, dataDir);
+      try {
+        await until(() => seeded(dataDir), 60_000);
+        await steadyReady(daemon);
+        const aside = readdirSync(join(dataDir, ...LAYOUT.INDEX_DIR)).filter((f) =>
+          f.startsWith("enrollment.json.refused-"),
+        );
+        expect(aside).toHaveLength(1);
+        expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
+      } catch (error) {
+        defect.excuse(error, "the lost-record road");
+      }
     }, 120_000);
   },
 );
