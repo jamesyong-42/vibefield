@@ -1063,6 +1063,17 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     expect(record.wouldPublish("profile:work", [], AT, { ending: true })?.rule).toBe("homes");
   });
 
+  it("B: a lost record seeded from a list that holds the sparks' store at its first generation names it, though no mark is a spark's (red before the seed recorded generation 1)", () => {
+    const w = world();
+    const record = w.make();
+    expect(record.needsSeed()).toBe(true);
+    record.seedFromStores(["sparks"]);
+    const published = record.publish();
+    expect(namesOf(published.record)).toContain("sparks");
+    expect(published.record.generations?.["sparks"]).toBe(1);
+    expect(record.bulks().find((bulk) => bulk.id === "sparks")?.store).toBe("sparks");
+  });
+
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1")];

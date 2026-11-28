@@ -669,7 +669,10 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       for (const name of names) highest = Math.max(highest, generationOfName(name, prefix, key));
       if (highest === 0) continue;
       const base = storeName(prefix, key, 1);
-      if ((model.generations[base] ?? 1) < highest) {
+      // generation 1 too (LEAD-DECISIONS-3 §Q3 item 6, 2026-11-28): the render names a bulk's store from its key in
+      // `generations`, and without it a lost record whose marks name no spark session would leave the sparks' store
+      // rosetta holds unnamed, served retired, and out of every count and clear
+      if (model.generations[base] === undefined || model.generations[base] < highest) {
         model.generations[base] = highest;
         changed = true;
       }
