@@ -95,7 +95,9 @@ export interface ProfileHistoryEnd {
 export interface SparksBulkSteps {
   /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
    * ready; or no sparks store in the record while a spark's session is marked, or while rosetta serves a retired
-   * store of the sparks' name). Changes nothing. */
+   * store of the sparks' name); then, with a sparks store in the record, the record tried with no rows (S15.7 as
+   * amended 2026-11-28), whose refusal answers as every clear's try does (`not-read`, `unseeded`, `bulk-unknown`:
+   * `reading`; a rule of the render's: `clear-failed`). Changes nothing, and is asked before any run is stopped. */
   refuseUnready(): Promise<void>;
   /** steps 3 to 7 for the Sparks bulk, at `at`. `beforeTombs` runs once step 3 has read the store, before the try
    * and the tombs, and from it nothing awaits until the tombs are durable: the Sparks clear looks at the sparks' runs
@@ -132,6 +134,17 @@ export interface SparksOwnHalf {
 
 /** The bulk a clear works on right now, said `clearing` by the reads. */
 type Clearing = ReadonlySet<BulkId>;
+
+/** The try's own rules (S15.7 as amended 2026-11-28, the fourth settle): every other rule `wouldPublish` answers is
+ * the render's, and is a fault. The record's model says them; these are the words a clear answers by. */
+const TRY_RULES = {
+  UNSEEDED: "unseeded",
+  BULK_UNKNOWN: "bulk-unknown",
+  NOT_READ: "not-read",
+} as const;
+
+/** The door a clear came by, which decides what `bulk-unknown` answers. */
+type TryDoor = "bulk" | "all" | "sparks";
 
 /** What the reads take from one answer of `GET /api/stores`; `undefined` when rosetta did not answer. */
 interface StoresView {
@@ -406,6 +419,13 @@ export class HistoryBulks {
                 throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
               }
             }
+            // The record tried before anything is stopped (S15.7 as amended, 2026-11-28): a refusal that needs no
+            // rows (a source the sparks' store takes in by folder not read now, a lost record not seeded) is met
+            // here, and no spark's run is stopped for a clear that would be refused. The try with the rows stays
+            // before the tombs. With no Sparks bulk in the record there is no record of it to try: the refusals
+            // above decide.
+            if (def !== undefined)
+              this.#tryOne(def.id, [], this.#opts.now().toISOString(), "sparks");
             ready = { stores, def };
           },
           commit: async (at, afterTombs, beforeTombs) => {
@@ -420,7 +440,7 @@ export class HistoryBulks {
             const plan = await this.#plan(def, stores);
             // the sparks' runs looked at once more, after the last await before the tombs
             beforeTombs?.();
-            this.#tryRecord([plan], at);
+            this.#tryRecord([plan], at, "sparks");
             this.#tombstone([plan]);
             // committed: the sparks' own half before the record changes (a spark's old session is dropped now)
             let tombedAt = at;
@@ -526,7 +546,7 @@ export class HistoryBulks {
       // step 3, then the running rule read again (below), then the record tried with the tombs step 4 would write
       const plan = await this.#plan(def, stores);
       this.#refuseRunning([def]);
-      this.#tryRecord([plan], at);
+      this.#tryRecord([plan], at, "bulk");
       // step 4: the tombs, durable before the record changes
       this.#tombstone([plan]);
       // steps 5 to 7
@@ -568,7 +588,7 @@ export class HistoryBulks {
       const plans: ClearPlan[] = [];
       for (const def of defs) plans.push(await this.#plan(def, stores));
       this.#refuseRunning(defs);
-      this.#tryRecord(plans, at);
+      this.#tryRecord(plans, at, "all");
       this.#tombstone(plans);
       const figures = plans.length > 0 ? await this.#commit(plans, at) : [];
       // the split's remnant goes only with "clear all" (S15.6), once the record no longer serves anything from it
@@ -929,7 +949,7 @@ export class HistoryBulks {
   }
 
   /** Between steps 3 and 4 (S15.7 as amended 2026-11-27): each bulk's record tried with the rows step 4 is about to
-   * tombstone (`record.wouldPublish`), changing nothing; a refusal answers `clear-failed` before any tomb.
+   * tombstone (`record.wouldPublish`), changing nothing; a refusal answers before any tomb, as `#tryRefused` says.
    *
    * "Clear all" tries each of its bulks so, one by one (the member takes one bulk), and each with the rows of EVERY
    * bulk it clears, one row per (agent, session) (HR-V4, 2026-11-27). A tomb of a kind lands in that
@@ -937,7 +957,7 @@ export class HistoryBulks {
    * session, never its store: two bulks' tombs that pass alone can pass the bound together, and a clear tried bulk
    * by bulk with its own rows would write tombs for a record that is refused at its publish, and at every one after.
    * The Sparks bulk is never in "clear all", so no bulk-scoped exclude is tried here. */
-  #tryRecord(plans: readonly ClearPlan[], at: string): void {
+  #tryRecord(plans: readonly ClearPlan[], at: string, door: TryDoor): void {
     const every = new Map<string, { agent: string; session: string; set?: string }>();
     for (const plan of plans)
       for (const { agent, session, set } of plan.tombs) {
@@ -946,19 +966,60 @@ export class HistoryBulks {
           every.set(key, { agent, session, ...(set !== undefined ? { set } : {}) });
       }
     const rows = [...every.values()];
-    for (const plan of plans) {
-      let refused: { readonly rule: string; readonly message: string } | undefined;
-      try {
-        refused = this.#record.wouldPublish(plan.def.id, rows, at);
-      } catch (error) {
-        throw this.#failed("the record the clear would publish could not be tried", error);
-      }
-      if (refused !== undefined)
-        throw this.#failed(
-          "the record the clear would publish was refused",
-          new Error(`${refused.rule}: ${refused.message}`),
-        );
+    // "clear all" is refused whole by the first bulk refused, with that bulk's answer
+    for (const plan of plans) this.#tryOne(plan.def.id, rows, at, door);
+  }
+
+  /** One bulk's record tried (`record.wouldPublish`), changing nothing; a refusal thrown as `#tryRefused` answers it. */
+  #tryOne(
+    bulk: BulkId,
+    rows: readonly { agent: string; session: string; set?: string }[],
+    at: string,
+    door: TryDoor,
+  ): void {
+    let refused: { readonly rule: string; readonly message: string } | undefined;
+    try {
+      refused = this.#record.wouldPublish(bulk, rows, at);
+    } catch (error) {
+      throw this.#failed("the record the clear would publish could not be tried", error);
     }
+    if (refused !== undefined) throw this.#tryRefused(bulk, refused, door);
+  }
+
+  /** What a clear answers for its try's refusal, having changed nothing (S15.7 as amended 2026-11-28, the fourth
+   * settle). The try's own rules are states a person waits out: `not-read` (the bulk's store holds a source it takes
+   * in by folder that is not read now, so rosetta cannot list what the clear would remove) and `unseeded` (a lost
+   * record not seeded yet) answer UNAVAILABLE `reading`, retryable; `bulk-unknown` (the record holds no store of the
+   * bulk) answers NOT_FOUND at the bulk's own door, as an unknown bulk does there, and `reading` at the Sparks clear
+   * and in "clear all". Every other rule is the render's, a fault: `clear-failed`, its rule in the log. */
+  #tryRefused(
+    bulk: BulkId,
+    refused: { readonly rule: string; readonly message: string },
+    door: TryDoor,
+  ): RpcCallError {
+    if (refused.rule === TRY_RULES.NOT_READ || refused.rule === TRY_RULES.UNSEEDED) {
+      this.#logger.warn(
+        "fieldd.history.clear_try_reading",
+        "A clear was refused: History cannot yet list what it would remove",
+        { bulk, rule: refused.rule, reason: refused.message },
+      );
+      return refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+    }
+    if (refused.rule === TRY_RULES.BULK_UNKNOWN) {
+      this.#logger.warn(
+        "fieldd.history.clear_try_unknown",
+        "A clear was refused: the record holds no store of the bulk",
+        { bulk, rule: refused.rule, door },
+      );
+      return door === "bulk"
+        ? new RpcCallError("NOT_FOUND", "History keeps no such bulk", false, { bulk })
+        : refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+    }
+    return this.#failed(
+      "the record the clear would publish was refused",
+      new Error(`${refused.rule}: ${refused.message}`),
+      refused.rule,
+    );
   }
 
   /** Step 4: every plan's tombs, durably, each against its own bulk and store. A failure here changed no record. */
@@ -1075,14 +1136,16 @@ export class HistoryBulks {
     }
   }
 
-  /** A clear that changed nothing: UNAVAILABLE `clear-failed` (S16 item 2), and why in the log. */
-  #failed(why: string, error: unknown): RpcCallError {
+  /** A clear that changed nothing: UNAVAILABLE `clear-failed` (S16 item 2), and why in the log (with the render's
+   * rule, when the try refused). */
+  #failed(why: string, error: unknown, rule?: string): RpcCallError {
     this.#logger.warn(
       "fieldd.history.clear_failed",
       "A clear failed before the record changed; nothing was removed",
       {
         why,
         reason: reasonOf(error),
+        ...(rule !== undefined ? { rule } : {}),
       },
     );
     return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);

@@ -94,7 +94,11 @@ interface Setup {
 
 /** What History's half does wrong, when told (HR-V4, 2026-11-27). */
 interface Faults {
+  /** the try with the rows the clear would tombstone passes S1's bound (a try with none never meets it) */
   tryRefused: boolean;
+  /** every try's answer, by S15.7's words as amended (2026-11-28, the fourth settle): `not-read`, `unseeded`,
+   * `bulk-unknown`, or a rule of the render's */
+  tryAnswer?: { rule: string; message: string };
   tombsFail: boolean;
   clearFails: boolean;
   apply: "applied" | "rolled-back" | "throw";
@@ -270,7 +274,10 @@ function env(setup: Setup = {}) {
         : [],
     wouldPublish: (bulk, rows) => {
       log.push(`wouldPublish ${bulk} ${rows.length}`);
-      return faults.tryRefused
+      if (faults.tryAnswer !== undefined) return faults.tryAnswer;
+      // S1's bound on the tombs is passed by the rows the clear would tombstone: the try before the stop has none
+      // (HR-V4, 2026-11-28)
+      return faults.tryRefused && rows.length > 0
         ? { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" }
         : undefined;
     },
@@ -459,8 +466,11 @@ describe("clearing spark history (S16 item 8)", () => {
     const answer = await e.clearer.clear();
     expect(ComposeSparksHistoryClearResult.parse(answer)).toEqual(answer);
     expect(answer).toEqual({ cleared: { conversations: 2, bytes: 4096 }, sparks: 2, stopped: 2 });
-    expect(e.log.slice(0, 5)).toEqual([
+    // Changed in the open (HR-V4, 2026-11-28; S15.7 as amended in the fourth settle): the record is tried with no
+    // rows among the refusals, before the stop, then again with the rows before the tombs.
+    expect(e.log.slice(0, 6)).toEqual([
       "stores",
+      "wouldPublish sparks 0",
       "stopIn sparks",
       "storeSessions sparks",
       "wouldPublish sparks 3",
@@ -469,10 +479,10 @@ describe("clearing spark history (S16 item 8)", () => {
       "tombstone sparks sparks v1,v0,c1",
     ]);
     // then each spark's record, in the store's own order, and only then the record cleared and applied
-    expect(e.log.slice(5, 7).sort()).toEqual(
+    expect(e.log.slice(6, 8).sort()).toEqual(
       [`record ${e.orion.id}`, `record ${e.vela.id}`].sort(),
     );
-    expect(e.log.slice(7)).toEqual(["clear sparks", "apply"]);
+    expect(e.log.slice(8)).toEqual(["clear sparks", "apply"]);
     // the lines are gone, and so is the folder they were moved aside into
     expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
   });
@@ -660,7 +670,8 @@ describe("clearing spark history (S16 item 8)", () => {
       // that names no spark counts one of its own (S16 item 8 as amended)
       details: { service: "compose", state: "sparks-running", remaining: 4, sparks: 3 },
     });
-    expect(e.log).toEqual(["stores", "stopIn sparks"]);
+    // the record tried with no rows before the stop (changed in the open, HR-V4 2026-11-28)
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0", "stopIn sparks"]);
     expect(e.tombs).toEqual([]);
     expect(e.files()).toEqual(filesBefore);
     expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
@@ -699,7 +710,13 @@ describe("clearing spark history (S16 item 8)", () => {
       retryable: true,
       details: { service: "compose", state: "sparks-running", remaining: 1, sparks: 1 },
     });
-    expect(e.log).toEqual(["stores", "stopIn sparks", "storeSessions sparks"]);
+    // the record tried with no rows before the stop (changed in the open, HR-V4 2026-11-28); never with the rows
+    expect(e.log).toEqual([
+      "stores",
+      "wouldPublish sparks 0",
+      "stopIn sparks",
+      "storeSessions sparks",
+    ]);
     expect(e.tombs).toEqual([]);
     expect(e.files()).toEqual(filesBefore);
     for (const spark of [e.vela, e.orion]) {
@@ -731,6 +748,35 @@ describe("clearing spark history (S16 item 8)", () => {
       expect(e.log, state).toEqual(["stores"]);
       expect(e.files(), state).toEqual(filesBefore);
       expect(e.sparkStore.get(e.vela.id)?.session, state).toEqual({ runtimeRunId: "run-vela" });
+    }
+  });
+
+  // HR-V4 (2026-11-28; S15.7 as amended in the fourth settle): the Sparks clear tries its record among its refusals,
+  // before it stops anything. A refusal that needs no rows (a source the sparks' store takes in by folder not read
+  // now, a lost record not seeded yet) was met only by the try with the rows, after every spark's run was stopped.
+  it("tries its record before any stop: refused there it stops no run and changes nothing; `not-read`, `unseeded` and `bulk-unknown` are reading, a rule of the render's clear-failed", async () => {
+    for (const [rule, state] of [
+      ["not-read", "reading"],
+      ["unseeded", "reading"],
+      ["bulk-unknown", "reading"],
+      ["I7", "clear-failed"],
+    ] as const) {
+      const e = env({ live: ["run-vela"] });
+      e.faults.tryAnswer = { rule, message: `the try answered ${rule}` };
+      const filesBefore = e.files();
+      expect(await refusedWith(e.clearer.clear()), rule).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state },
+      });
+      // tried with no rows, and nothing after it: no stop, no read of the store, no tomb
+      expect(e.log, rule).toEqual(["stores", "wouldPublish sparks 0"]);
+      expect(e.tombs, rule).toEqual([]);
+      expect(e.writes, rule).toEqual([]);
+      expect(e.files(), rule).toEqual(filesBefore);
+      expect(e.sparkStore.get(e.vela.id)?.session, rule).toEqual({ runtimeRunId: "run-vela" });
+      for (const spark of [e.vela, e.orion])
+        expect(e.sparkStore.get(spark.id)?.historyClearedAt, rule).toBeUndefined();
     }
   });
 
@@ -1241,7 +1287,8 @@ describe("a spark's wake and the Sparks clear (HR-V4, 2026-11-27)", () => {
       retryable: true,
       details: { service: "compose", state: "sparks-running", remaining: 1, sparks: 1 },
     });
-    expect(e.log).toEqual(["stores"]);
+    // the record tried with no rows among the refusals, before the wait (changed in the open, HR-V4 2026-11-28)
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
     expect(e.tombs).toEqual([]);
     expect(e.files()).toEqual(filesBefore);
     expect(await finishing).toEqual([]);

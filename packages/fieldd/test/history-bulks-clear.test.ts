@@ -316,12 +316,17 @@ class Model implements BulkRecordPort {
    * tombs and the rows tried together pass it, as `T(kind)` stands on every source of the kind whichever bulk names
    * a tomb */
   tombBound: number | undefined;
+  /** the try's answer for a bulk, by S15.7's words as amended (2026-11-28, the fourth settle): the try's own rules
+   * `unseeded`, `bulk-unknown` and `not-read`, or a rule of the render's. Undefined: the render decides. */
+  tryAnswer: ((bulk: BulkId) => { rule: string; message: string } | undefined) | undefined;
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],
     at: string,
   ) {
     this.log.push(`wouldPublish ${bulk} ${rows.length}`);
+    const answered = this.tryAnswer?.(bulk);
+    if (answered !== undefined) return answered;
     if (this.refuseTry)
       return { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" };
     if (this.tombBound !== undefined) {
@@ -752,6 +757,112 @@ describe("a clear refused changes nothing (S15.7 step 2)", () => {
     });
     expect(w.log.filter((call) => /^(clear|apply)/.test(call))).toEqual([]);
     expect(w.model.record.stores.map((store) => store.name)).toContain(HERE);
+  });
+});
+
+// HR-V4 (2026-11-28; S15.7 as amended in the fourth settle): the try's own refusals are states a person waits out
+// (`not-read`: a source the bulk's store takes in by folder is not read now; `unseeded`: a lost record not seeded
+// yet), `bulk-unknown` is the bulk's door's "unknown", and every other rule is the render's, a fault. Every refusal
+// of the try answered `clear-failed` before.
+describe("the try's answers (S15.7, as amended 2026-11-28)", () => {
+  const answer = (rule: string) => ({ rule, message: `the try answered ${rule}` });
+  const nothingMoved = (w: ReturnType<typeof world>, what: string) => {
+    expect(
+      w.log.filter((call) => /^(tombstone|clear|apply|endProfile|deleteStore)/.test(call)),
+      what,
+    ).toEqual([]);
+    expect(w.marks.tombs(), what).toEqual([]);
+    expect(
+      w.model.record.stores.map((store) => store.name),
+      what,
+    ).toContain(HERE);
+  };
+  /** every warning History's bulks log, with its fields */
+  const warnings = (into: { event: string; attrs: Record<string, unknown> }[]): Logger => {
+    const logger: Logger = {
+      child: () => logger,
+      trace: () => {},
+      debug: () => {},
+      info: () => {},
+      warn: (event, _message, attrs) => void into.push({ event, attrs: { ...attrs } }),
+      error: () => {},
+      fatal: () => {},
+      isLevelEnabled: () => true,
+    };
+    return logger;
+  };
+
+  it("`not-read` and `unseeded` refuse reading, retryable: the record tried, then no tomb, no clear, no apply", async () => {
+    for (const rule of ["not-read", "unseeded"]) {
+      const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+      w.model.tryAnswer = () => answer(rule);
+      expect(await refusedWith(w.bulks.clear(`ran:${CC}`)), rule).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "reading" },
+      });
+      expect(
+        w.log.filter((call) => call.startsWith("wouldPublish")),
+        rule,
+      ).toEqual([`wouldPublish ran:${CC} 2`]);
+      nothingMoved(w, rule);
+    }
+  });
+
+  it("`bulk-unknown` answers NOT_FOUND at the bulk's own door, changing nothing", async () => {
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
+    w.model.tryAnswer = () => answer("bulk-unknown");
+    expect(await refusedWith(w.bulks.clear(`ran:${CC}`))).toEqual({
+      kind: "NOT_FOUND",
+      retryable: false,
+      details: { bulk: `ran:${CC}` },
+    });
+    nothingMoved(w, "bulk-unknown");
+  });
+
+  it("a rule of the render's is a fault: clear-failed, its rule in the log line, changing nothing", async () => {
+    const said: { event: string; attrs: Record<string, unknown> }[] = [];
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] }, logger: warnings(said) });
+    w.model.tryAnswer = () => answer("I7");
+    expect(await refusedWith(w.bulks.clear(`ran:${CC}`))).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(said.find((line) => line.event === "fieldd.history.clear_failed")?.attrs).toMatchObject({
+      rule: "I7",
+    });
+    nothingMoved(w, "I7");
+  });
+
+  it("“clear all” is refused whole by the first bulk refused, with that bulk's answer: `bulk-unknown` there is reading, and nothing is deleted, the retired stores and the remnant included", async () => {
+    // "clear all" tries its bulks in the record's order: Work's, This Mac's, the outside one
+    for (const [answers, state] of [
+      [{ "out:codex": "not-read" }, "reading"],
+      [{ "profile:work": "bulk-unknown" }, "reading"],
+      [{ [`ran:${CC}`]: "not-read", "out:codex": "I7" }, "reading"],
+      [{ [`ran:${CC}`]: "I7", "out:codex": "not-read" }, "clear-failed"],
+    ] as const) {
+      const what = JSON.stringify(answers);
+      const w = world({
+        listed: { [HERE]: [row(CC, "r1")], "out-codex": [row(CX, "o1")] },
+        legacy: { state: "kept", bytes: 5000 },
+        extra: [retiredStore("out-lost", 4)],
+      });
+      w.model.tryAnswer = (bulk) => {
+        const rule = (answers as Partial<Record<string, string>>)[bulk];
+        return rule === undefined ? undefined : answer(rule);
+      };
+      expect(await refusedWith(w.bulks.clearAll()), what).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state },
+      });
+      nothingMoved(w, what);
+      const after = await w.bulks.list();
+      expect(after.retired, what).toEqual({ stores: 1, bytes: 4000 });
+      expect(after.legacy, what).toBeTruthy();
+    }
   });
 });
 
