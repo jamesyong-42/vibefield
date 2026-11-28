@@ -255,11 +255,22 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
 
 /** `compose.sparks.history.clear {}` (S16 item 8): `index.manage`, local, NOT idempotent; a desktop window's alone,
  * audited. (HR, mend of 2026-11-26: it rode `sparks.use`, the phone's; a door that deletes is held by the window's own
- * scope, and the handler's refusals stay as the second wall.) It stops every live run of the sparks,
- * tombstones what the sparks store holds with the sparks' live marks,
- * clears and applies, removes each spark's run files (keeping `kept.json`), and for each spark drops its `session` and
- * sets `historyClearedAt` in one signed write. A spark's record, home and kept record are never touched. Refused,
- * changing nothing: `splitting`, `reading`, and `sparks-running` with `remaining` (HISTORY_CLEAR_REFUSALS). */
+ * scope, and the handler's refusals stay as the second wall.)
+ *
+ * In order, as fieldd runs it (HR-V4, 2026-11-28; the comment gave an earlier order): it refuses `splitting` and
+ * `reading`; waits, for a bounded time, for the sparks' wakes under way; stops every live run of the sparks; reads
+ * what the sparks store holds and looks at the sparks' runs once more; tries the record it would publish; tombstones
+ * what the store holds with the sparks' live marks. Then, before the record changes, it moves each spark's run files
+ * aside (keeping `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the
+ * tombs, in one signed write. Then it clears and applies, and removes the files it moved aside. Nothing else of a
+ * spark's record, and neither its home nor its kept record, is touched.
+ *
+ * Refused, changing nothing (HISTORY_CLEAR_REFUSALS): `splitting`; `reading`; and `sparks-running` with `remaining`
+ * (the runs, or the wakes) and `sparks` (the sparks that hold them), when a wake does not answer in its time, a run
+ * will not stop, or a run began while the clear was at work. A failure before the tombs answers `clear-failed` and
+ * changed nothing. From the tombs on the clear is committed: one whose record did not reach History answers
+ * `clear-failed` too, or `records-unreadable` of `compose` while a spark's record could not be written, with the
+ * sparks' sessions already dropped where their records were written; it is finished at the next ready. */
 export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
 export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
 
