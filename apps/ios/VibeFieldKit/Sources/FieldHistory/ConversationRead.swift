@@ -397,3 +397,59 @@ final class DirectConversationSource: ConversationSource {
     session.finishTasksAndInvalidate()
   }
 }
+
+#if DEBUG || VF_TESTFLIGHT
+  // MARK: - The road under the demo door
+
+  extension ConversationRead {
+    /// HR-V7 (vfp-6b, 2026-11-28) — one session's read under Chat's demo door (`-vf-mock`): the turns a thread golden
+    /// holds of the session (`input.turns`, S7's `ConversationTurn` as History's service sends it), answered whole
+    /// when the socket opens, with no older page. Nothing is dialled: a stretch's rows answer none, and a picture or a
+    /// video is refused, so the view says it couldn't load it. Turns the build cannot read are said as no pages.
+    public static func fixture(_ turns: FieldProduct.JSONValue) -> Result<any ConversationSource, ConversationRefusal> {
+      guard let data = try? turns.encoded(), let held = try? JSONDecoder().decode([ConversationTurn].self, from: data)
+      else { return .failure(.noPages) }
+      return .success(FixtureConversationSource(turns: held))
+    }
+  }
+
+  /// The demo door's source: what it holds, said once at the subscribe.
+  @MainActor
+  final class FixtureConversationSource: ConversationSource {
+    final class Socket: ConversationSubscription {
+      func close() {}
+    }
+
+    private let held: [ConversationTurn]
+
+    init(turns: [ConversationTurn]) { held = turns }
+
+    func subscribe(_ sessionId: String, limit: Int, handlers: TurnsSubscriptionHandlers) -> any ConversationSubscription {
+      let turns = Array(held.suffix(limit))
+      let more = held.count > turns.count
+      // after the read holds its socket, as a socket's first frame arrives
+      Task { @MainActor in handlers.onSnapshot?((turns, "fixture", more, false)) }
+      return Socket()
+    }
+
+    func turns(_ sessionId: String, limit: Int, before: Int64, watermark: String) async throws -> TurnPage {
+      throw CancellationError()
+    }
+
+    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
+      TimelinePage(entries: [], watermark: "fixture", cursor: nil)
+    }
+
+    func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data {
+      throw CancellationError()
+    }
+
+    func firstFrame(_ asset: AssetRef, maximumSize: CGSize) async throws -> CGImage { throw CancellationError() }
+
+    func playable(_ asset: AssetRef) throws -> PlayableMember { throw CancellationError() }
+
+    func renew() async -> Bool { true }
+
+    func close() {}
+  }
+#endif

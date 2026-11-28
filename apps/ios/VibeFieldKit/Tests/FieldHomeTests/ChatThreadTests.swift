@@ -724,6 +724,49 @@ struct ChatThreadTests {
     #expect(road.opened.count == 1, "one read a session")
   }
 
+  @Test("the demo door: a case's thread reads its golden's turns by the door's own History road, and draws them")
+  func demoDoorDrawsItsCase() async throws {
+    let golden = try #require(ChatFixtureDoor.threadGolden(ChatFixtureDoor.threadCase))
+    let turns = try #require(golden["input"]?["turns"]?.objectValue)
+    // the road answers each session with the turns the golden holds of it, and one it holds nothing of with none
+    final class Heard { var keys: [String]? }
+    let asked = turns.sorted(by: { $0.key < $1.key }) + [(key: "s-none", value: JSONValue.array([]))]
+    for (session, held) in asked {
+      let opened = await ChatFixtureDoor.conversationRoad(Self.studio)(session)
+      guard case .success(let source) = opened else {
+        Issue.record("\(session): refused")
+        continue
+      }
+      let heard = Heard()
+      let socket = source.subscribe(
+        session, limit: 20, handlers: TurnsSubscriptionHandlers(onSnapshot: { heard.keys = $0.turns.map(\.key) }))
+      await settle("\(session)'s turns") { heard.keys != nil }
+      let wanted = (held.arrayValue ?? []).compactMap { $0["key"]?.stringValue }
+      #expect(heard.keys == wanted, "\(session)")
+      socket.close()
+    }
+    // the thread on the door, as the home attaches it under `-vf-mock`: no hold once the chain's turns are held
+    let feed = ChatFeed()
+    feed.attach(
+      ChatFixtureDoor.shared, home: ChatFixtureDoor.home, conversation: ChatFixtureDoor.conversationRoad,
+      names: ChatFixtureDoor.names)
+    for _ in 0..<200 where !(feed.reading.heard && feed.reading.needsHeard) {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: vela.spark.device)
+    thread.follow()
+    await settle("the case's turns drawn") { thread.model(vela, away: nil, now: 0).hold == nil }
+    let rows = thread.model(vela, away: nil, now: 0).rows
+    let drawn = rows.contains { item in
+      guard case .answer(_, let session, _, _, _) = item else { return false }
+      return turns.keys.contains(session)
+    }
+    #expect(drawn, "a reply of the case's turns is drawn")
+    thread.close()
+  }
+
   @Test("no spine from the keeping desktop: the place says it can't show this conversation, and Send still works")
   func noSpine() async throws {
     let door = Door()

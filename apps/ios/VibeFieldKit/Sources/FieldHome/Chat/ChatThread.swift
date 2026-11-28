@@ -424,9 +424,14 @@ final class ChatThread {
   }
 
   /// What the thread's rules read of `entry`: its facts, when its spark history was last cleared (S16 item 9), and
-  /// its own run while it is alive (the Mac's `live`).
+  /// its own run while it is alive (the Mac's `live`). DEBUG: under the stills' `-vf-chat-case=`, the case's own.
   static func threadSpark(of entry: SparkEntry) -> ChatThreadSpark {
-    ChatThreadSpark(
+    #if DEBUG
+      if let staged = ChatFixtureDoor.caseSpark {
+        return ChatThreadSpark(facts: facts(of: entry), historyClearedAt: staged.historyClearedAt, live: staged.live)
+      }
+    #endif
+    return ChatThreadSpark(
       facts: facts(of: entry), historyClearedAt: entry.spark.historyClearedAt,
       live: entry.run?.monitorRow.alive == true ? entry.run?.runtimeRunId : nil)
   }

@@ -542,10 +542,20 @@ const requiredMirrors = [
     ["needs-item.held-spawn.json", "needs-item.agent-ask.json", "agent-catalog.valid.json"],
     ["Sources/FieldHome"],
   ],
-  // IOS-12c (M-c2) — the thread cases Chat's demo door draws under `-vf-mock` (ChatFixtureDoor)
+  // IOS-12c (M-c2) — the Mac fold's cases Chat's demo door drew under `-vf-mock` until HR-V7 (2026-11-28); read by
+  // nothing since, they leave with the fold's goldens (HR-V7, vfp-7)
   [
     "chat",
     ["at-rest", "earlier", "hello", "receipts"].map((c) => `chat-flow/chat-flow.${c}.golden.json`),
+    ["Sources/FieldHome"],
+  ],
+  // HR-V7 (vfp-6b, 2026-11-28) — the thread cases Chat's demo door draws under `-vf-mock` (ChatFixtureDoor): each
+  // case's record, its spark's facts, and the turns its History road answers
+  [
+    "chat",
+    ["at-rest", "earlier", "hello", "receipts"].map(
+      (c) => `chat-thread/chat-thread.${c}.golden.json`,
+    ),
     ["Sources/FieldHome"],
   ],
   // SP-7a — the spark's transcript, read on the phone as the Mac reads it

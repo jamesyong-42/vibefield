@@ -1376,7 +1376,10 @@ public struct HomeScreen: View {
   private func syncChatDoor() {
     #if DEBUG || VF_TESTFLIGHT
       if mockActive {
-        chat.attach(ChatFixtureDoor.shared, home: ChatFixtureDoor.home)
+        // HR-V7 (vfp-6b, 2026-11-28) — the thread reads its case's turns by the door's own History road
+        chat.attach(
+          ChatFixtureDoor.shared, home: ChatFixtureDoor.home, conversation: ChatFixtureDoor.conversationRoad,
+          names: ChatFixtureDoor.names)
         chat.stagedAtBoard = ChatFixtureDoor.stagedAtBoard()
         // `-vf-mock-chat-away`: the home answers once and then sleeps, so the page stands as it last said
         if LaunchArguments.current.contains("-vf-mock-chat-away") {

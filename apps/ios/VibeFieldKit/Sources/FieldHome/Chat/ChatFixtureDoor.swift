@@ -1,4 +1,5 @@
 #if DEBUG || VF_TESTFLIGHT
+  import FieldHistory
   import FieldProduct
   import Foundation
 
@@ -7,9 +8,11 @@
   /// keeps them identical), as `HistoryFixtureDoor` does for History. Vela asks you on studio, Kiwi sleeps on the
   /// loft, mini is asleep. Every step the live feed takes runs here; nothing downstream of the door knows the
   /// difference. A wake answers its spark. Cannot exist in Release.
-  /// IOS-12c — a thread under `-vf-mock` reads the Mac fold's own golden inputs (`chat-flow.<case>.golden.json`, copies
-  /// under `Fixtures/chat-flow/` the gate keeps identical to field-app's), read as the reader reads a line frame. The
-  /// case is `-vf-chat-case=<case>` (at-rest by default); `reading` and `unreadable` are said as themselves.
+  /// IOS-12c, HR-V7 (vfp-6b, 2026-11-28) — a thread under `-vf-mock` reads the Mac thread's own golden inputs
+  /// (`chat-thread.<case>.golden.json`, copies under `Fixtures/chat-thread/` the gate keeps identical to field-app's):
+  /// its record read as the reader reads a line frame, its spark's facts as the case drew them, and each session of
+  /// its conversation by History's road (`conversationRoad`), which answers the turns the golden holds of it. The case
+  /// is `-vf-chat-case=<case>` (at-rest by default); `reading` and `unreadable` are said as themselves.
   /// IOS-12d — the queue's cards under `-vf-needs-case=<cards|agents|away>` (the merged list with a held spawn and an
   /// agent's ask of Vela's from the contracts' own items, on studio; those two alone; or Vela and her spawn on mini,
   /// which answers until both lists are heard and then sleeps, so both are carried as a sleeping desktop's are), an
@@ -326,7 +329,33 @@
       if hatched.contains(where: { $0["id"]?.stringValue == spark }) {
         return ChatFixtureReader(SparkTranscriptReading.of(runs: [], raw: [:], dropped: 0, whole: true))
       }
-      return ChatFixtureReader(Self.threadReading(ChatFixtureDoor.threadCase))
+      let name = ChatFixtureDoor.threadCase
+      return ChatFixtureReader(
+        Self.threadReading(name), writesSpine: Self.threadGolden(name)?["input"]?["ticket"]?["spine"]?.boolValue)
+    }
+
+    /// HR-V7 (vfp-6b) — the case's golden, as field-app's thread wrote it.
+    static func threadGolden(_ name: String) -> JSONValue? {
+      fixture("chat-thread.\(name).golden", in: "Fixtures/chat-thread")
+    }
+
+    /// HR-V7 (vfp-6b, 2026-11-28) — History's road under `-vf-mock`, on any desktop: each session answers the turns
+    /// the case's golden holds of it (none when it holds none), whole; nothing is dialled.
+    static var conversationRoad: ChatFeed.ConversationRoad {
+      { _ in
+        { session in
+          ConversationRead.fixture(threadGolden(threadCase)?["input"]?["turns"]?[session] ?? .array([]))
+        }
+      }
+    }
+
+    /// HR-V7 (vfp-6b) — when the case's spark history was last cleared and its own live run, as the case drew them
+    /// (its golden's `entry`); nil without `-vf-chat-case=`, and the entry's own stand.
+    static var caseSpark: (historyClearedAt: String?, live: String?)? {
+      guard LaunchArguments.current.contains(where: { $0.hasPrefix("-vf-chat-case=") }),
+        let entry = threadGolden(threadCase)?["entry"]
+      else { return nil }
+      return (entry["historyClearedAt"]?.stringValue, entry["live"]?.stringValue)
     }
 
     /// The thread's case: `-vf-chat-case=<case>`, else at rest.
@@ -399,13 +428,13 @@
     /// The stills' agent's menu: `-vf-chat-at-menu` opens it on `-vf-chat-chips`'s agent, as a tap on its chip would.
     static var openAgentMenu: Bool { LaunchArguments.current.contains("-vf-chat-at-menu") }
 
-    /// The stills' facts of their case's spark: under `-vf-chat-case=`, the golden's `facts`, what its spark was when
-    /// the Mac's fold drew the case (new, awake, blocked, waiting, working, turnedAt), with the mock spark's name, seed
+    /// The stills' facts of their case's spark: under `-vf-chat-case=`, the golden's `entry`, what its spark was when
+    /// the Mac's thread drew the case (new, awake, blocked, waiting, working, turnedAt), with the mock spark's name, seed
     /// and status kept, so the head and the flow's faces agree. The mock list's Vela has worked and its session is
     /// live, so without them the hello's case draws no hello. Without the flag, nil: the entry's own facts stand.
     static func caseFacts(over spark: ChatFlowSpark) -> ChatFlowSpark? {
       guard LaunchArguments.current.contains(where: { $0.hasPrefix("-vf-chat-case=") }),
-        let facts = fixture("chat-flow.\(threadCase).golden", in: "Fixtures/chat-flow")?["facts"]
+        let facts = threadGolden(threadCase)?["entry"]
       else { return nil }
       return ChatFlowSpark(
         name: spark.name, seed: spark.seed, status: spark.status, turnedAt: facts["turnedAt"]?.stringValue,
@@ -414,7 +443,8 @@
         working: facts["working"]?.boolValue ?? spark.working)
     }
 
-    /// The case's reading: the golden's input read as the reader reads it, or the two states said as themselves.
+    /// The case's reading: the golden's input read as the reader reads it (every run's lines: the earlier
+    /// conversations are held, and asking for them reads nothing more), or the two states said as themselves.
     static func threadReading(_ name: String) -> SparkTranscriptReading {
       switch name {
       case "reading": return .reading
@@ -423,7 +453,7 @@
       default: break
       }
       guard
-        let golden = fixture("chat-flow.\(name).golden", in: "Fixtures/chat-flow"),
+        let golden = threadGolden(name),
         let input = golden["input"]?["reading"],
         let runs = try? (input["runs"]?.arrayValue ?? []).map(SparkTranscriptRun.init(json:)),
         case .object(let raw)? = input["raw"]
@@ -444,11 +474,16 @@
     }
   }
 
-  /// A reader whose reading is the fixture's: nothing is dialled, and every ask is answered by what it holds.
+  /// A reader whose reading is the fixture's: nothing is dialled, and every ask is answered by what it holds. Its
+  /// ticket's `spine` is the case's (HR-V7): nil says nothing, as a reader that heard no ticket.
   @MainActor
   final class ChatFixtureReader: ChatThreadReader {
     let reading: SparkTranscriptReading
-    init(_ reading: SparkTranscriptReading) { self.reading = reading }
+    let writesSpine: Bool?
+    init(_ reading: SparkTranscriptReading, writesSpine: Bool? = nil) {
+      self.reading = reading
+      self.writesSpine = writesSpine
+    }
     func start() {}
     func readWhole() {}
     func reconnected() {}
