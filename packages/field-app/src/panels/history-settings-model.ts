@@ -257,7 +257,8 @@ function profileRow(bulk: IndexBulk, labels: ReadonlyMap<string, string>): Profi
 /** The Sparks row (DESIGN.md §8 "Settings → History", Sparks): its title counts the sparks ("1 spark's conversations"
  * for one), its line their conversations and size. With no spark conversation kept it says Settings → Sparks' own
  * sentence in place of both, and keeps Sparks settings; with no spark left and deleted sparks' conversations kept the
- * title drops its count (HR-V4, mend of 2026-11-27). */
+ * title drops its count (HR-V4, mend of 2026-11-27). A count fieldd could not take (it leaves `sparks` out) is no
+ * count and no "no spark is left": the row keeps its name over its figures (HR-V4, 2026-11-28). */
 function sparksRowOf(bulk: IndexBulk): NonNullable<HistorySettingsModel["sparks"]> {
   if (unreadable(bulk))
     return {
@@ -267,11 +268,13 @@ function sparksRowOf(bulk: IndexBulk): NonNullable<HistorySettingsModel["sparks"
     };
   if (bulk.sessions === 0)
     return { title: HISTORY_SETTINGS_WORDS.sparksNone, line: null, open: true };
-  const count = bulk.sparks ?? 0;
+  const count = bulk.sparks;
   const title =
-    count === 0 && bulk.sessions !== null
-      ? HISTORY_SETTINGS_WORDS.sparksDeleted
-      : `${count.toLocaleString("en-US")} ${count === 1 ? "spark's" : "sparks'"} conversations`;
+    count === undefined
+      ? HISTORY_SETTINGS_WORDS.sparks
+      : count === 0 && bulk.sessions !== null
+        ? HISTORY_SETTINGS_WORDS.sparksDeleted
+        : `${count.toLocaleString("en-US")} ${count === 1 ? "spark's" : "sparks'"} conversations`;
   return {
     title,
     line:

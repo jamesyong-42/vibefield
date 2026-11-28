@@ -334,6 +334,37 @@ describe("Settings → History, its model", () => {
       open: true,
     });
   });
+
+  // HR-V4, 2026-11-28: fieldd leaves `sparks` out when it cannot count the sparks (the contract's field is optional);
+  // a count it could not take is not "no spark is left" (the tolerant reader)
+  const uncountedAs = (over: Record<string, unknown>) =>
+    historySettingsOf(
+      IndexBulksResult.parse({
+        ...BULKS,
+        bulks: BULKS.bulks.map((bulk) =>
+          bulk.id === "sparks"
+            ? {
+                ...Object.fromEntries(Object.entries(bulk).filter(([key]) => key !== "sparks")),
+                ...over,
+              }
+            : bulk,
+        ),
+      }),
+      LABELS,
+      NOW,
+    ).sparks;
+
+  it.each([
+    ["measured", { sessions: 52, bytes: 120_000_000 }, "52 conversations · 120 MB"],
+    ["still measuring", { sessions: null, bytes: null }, "Measuring…"],
+  ])(
+    "the Sparks row whose sparks fieldd could not count, %s, keeps its name over its figures: never deleted sparks', never a count",
+    (_state, over, line) => {
+      const row = uncountedAs(over);
+      expect(row).toEqual({ title: HISTORY_SETTINGS_WORDS.sparks, line, open: true });
+      expect(row?.title).not.toBe(HISTORY_SETTINGS_WORDS.sparksDeleted);
+    },
+  );
 });
 
 /** fieldd as the page asks it. */
