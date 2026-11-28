@@ -563,6 +563,8 @@ export class IndexService implements StoreClientPort {
   private readonly selectedListeners = new Set<(rows: readonly ReloadSelectedRow[]) => void>();
   /** the seed of a lost record at a ready, in flight */
   private seeding: Promise<void> | null = null;
+  /** the publish and reload in flight, which the next one waits for (`oneFlight`) */
+  private flight: Promise<unknown> = Promise.resolve();
   /** §Q5.3 item 3 — this boot already set aside a record the daemon refused at its start (once per boot) */
   private refusedAtStart = false;
 
@@ -663,8 +665,30 @@ export class IndexService implements StoreClientPort {
    * a daemon not ready: nothing more, the next start reads the file. Throws what the publish throws (`RecordHeld`,
    * `RecordUnseeded`, `SetsRefusal`, a write the disk did not take): nothing then reached the daemon. */
   async apply(): Promise<ReloadOutcome> {
-    this.publishRecord();
-    return await this.reloadOutcome();
+    return await this.oneFlight(async () => {
+      this.publishRecord();
+      return await this.reloadOutcome();
+    });
+  }
+
+  /** HR-V2 (vfs-4, 2026-11-28; S15.6) — the live loop's publish (index-sets-live.ts): the record rendered again, and
+   * only when its bytes changed, published and reloaded. Null when nothing changed, and while the record is held or
+   * a lost record waits for its seed (the seed's own publish then carries every change). Throws what the publish
+   * throws. */
+  async refresh(): Promise<ReloadOutcome | null> {
+    return await this.oneFlight(async () => {
+      const record = this.opts.record;
+      if (record.held() !== null || record.needsSeed()) return null;
+      if (!this.publishRecord().changed) return null;
+      return await this.reloadOutcome();
+    });
+  }
+
+  /** S15.6 — one publish and its reload at a time: a door's change, the live loop's and a ready's wait their turn. */
+  private oneFlight<T>(act: () => Promise<T>): Promise<T> {
+    const run = this.flight.then(act, act);
+    this.flight = run.catch(() => undefined);
+    return run;
   }
 
   /** S17 — hear each reload's `selected[]` rows (the spine resolves a run's session from them). */

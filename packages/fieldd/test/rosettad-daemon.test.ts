@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AGENT_CATALOG,
   type IndexDiscoveriesResult,
   type IndexEnrollmentRecord,
   type IndexEnrollmentRecordV2,
@@ -474,6 +475,37 @@ describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () =
     expect(none.changed).toBe(false);
     expect(none.status.enrollment.enabledKinds).toEqual(["claude-code"]);
     expect(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8")).toBe(bytes);
+    expect(daemon.health().rosettad.pid).toBe(pid);
+  });
+
+  it("a session that runs here reaches its store: the mark re-renders the record, which is published and reloaded into the running daemon within the burst window, with no restart (HR-V2, vfs-4, S15.6)", async () => {
+    const { dataDir, daemon } = await setup();
+    const { pid } = await ready(daemon);
+    await until(() => seeded(dataDir), 10_000);
+    const agent = AGENT_CATALOG.find((row) => row.seams.rosetta?.kind === "claude-code")?.id;
+    if (agent === undefined) throw new Error("no catalog row reads claude-code");
+    expect(
+      daemon.marks.note({
+        runtimeRunId: "r-here-1",
+        provider: agent,
+        nativeSessionId: "sess-here-1",
+        cwd: join(dataDir, "work"),
+        profileSet: "native",
+        at: new Date().toISOString(),
+        learned: "spawn",
+      }),
+    ).toBe(true);
+    await until(
+      () =>
+        recordOnDisk(dataDir).stores.some(
+          (store) =>
+            store.name === "here-claude-code" &&
+            store.sources.some((source) => source.include?.sessions?.includes("sess-here-1")),
+        ),
+      5_000,
+    );
+    const listed = await daemon.index.stores();
+    expect(listed.stores.find((row) => row.name === "here-claude-code")?.state).toBe("live");
     expect(daemon.health().rosettad.pid).toBe(pid);
   });
 

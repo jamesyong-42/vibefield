@@ -333,7 +333,9 @@ import { IndexCatalog } from "./index-catalog";
 import { IndexTicketForwarding } from "./index-forward";
 import { IndexMesh } from "./index-mesh";
 import { IndexRecord, type IndexRecordEnv } from "./index-record";
+import { RemnantSweep } from "./index-remnant";
 import { INDEX_SERVE_ID, IndexServeDriver, IndexTicketMinter, indexPlaneLive } from "./index-serve";
+import { IndexSetsLive } from "./index-sets-live";
 import { IndexStatusFeed } from "./index-status-feed";
 import { IndexTailService } from "./index-tail";
 import { checkThreadsCaller, createThreadsPager } from "./index-threads";
@@ -1381,6 +1383,24 @@ export async function bootstrap(
     files: { dir: join(config.dataDir, ...LAYOUT.INDEX_DIR) },
     ...(config.agentCatalog !== undefined ? { catalog: config.agentCatalog } : {}),
     logger: logger.child({ component: "index_service" }),
+  });
+  // HR-V2 (vfs-4, 2026-11-28; S15.6) — THE SETS, LIVE: every change of the marks (a session that ran here, a clear's
+  // tombs) re-renders the record; a changed record is published and reloaded, a burst coalesced, one flight at a time
+  // (index-sets-live.ts). The doors' changes (a bring-in, a profile's sign-in root) settle through the index service.
+  const indexLive = new IndexSetsLive({
+    refresh: () => index.refresh(),
+    logger: logger.child({ component: "index_sets_live" }),
+  });
+  marks.onChange(() => indexLive.changed());
+  // HR-V2 (vfs-4; S15.6, the split's remnant) — at every ready the remnant's guard (index-remnant.ts, vfs-4r) is
+  // asked; it decides, from one answer of rosetta's list of stores, whether today's index left after the split goes.
+  const remnantSweep = new RemnantSweep({
+    client: index,
+    audit: (mutation, effect, describe) => audit.requiredSystem(mutation, effect, describe),
+    logger: logger.child({ component: "index_remnant" }),
+  });
+  rosettad?.on("transition", (state: { phase: string }) => {
+    if (state.phase === "ready") void remnantSweep.atReady();
   });
   // SP-6 — one session's live tail over the door (index-tail.ts): rosetta's
   // session socket followed through rosetta's own client with the generation's
@@ -9845,6 +9865,7 @@ export async function bootstrap(
         ]);
         await settleDocHolders(); // DS-5d — the holders ledger's last write, bounded (M176)
         indexTail.dispose(); // SP-6 — the session sockets close with the daemon they follow
+        indexLive.dispose(); // HR-V2 (vfs-4) — no publish after the daemon it reloads
         indexCatalog.dispose();
         indexApps.dispose(); // MA-3e — no library read outlives the catalog it follows
         runtimeDiagnostics.dispose();
@@ -10660,8 +10681,14 @@ export async function bootstrap(
             ["agents", () => agents.dispose()],
             // SP-6 — every session socket closes before its daemon stops
             ["index-tail", () => indexTail.dispose()],
-            // AC-D8 — stop reacting to the daemon's transitions
-            ["index", () => index.dispose()],
+            // AC-D8 — stop reacting to the daemon's transitions; HR-V2 (vfs-4) — and to the marks
+            [
+              "index",
+              () => {
+                indexLive.dispose();
+                index.dispose();
+              },
+            ],
             // DS-6 — the stream closes before its daemon stops
             ["index-catalog", () => indexCatalog.dispose()],
             // MA-3e — and no library read outlives it
