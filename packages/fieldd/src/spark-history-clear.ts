@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import {
   type ComposeSparksHistoryClearResult,
   HISTORY_CLEAR_REFUSALS,
@@ -37,8 +37,9 @@ import { isKeptSparkId, runOfFile } from "./spark-transcript-lines";
 // (the stop, the try, the tombs themselves) moves nothing and writes no record. A clear a fieldd left committed and
 // unfinished is finished by I8 (`HistoryBulks.finishInterrupted`), which runs steps 4 and 5 for each spark that
 // clear did not record yet, and step 6 once it publishes. I8 stops no run, so it leaves alone a spark born after the
-// clear and a spark whose session is live now, and in a folder no spark of the list owns it moves only the run files
-// older than the clear (HR-V4, 2026-11-27): a conversation begun after the clear is nobody's clear.
+// clear and a spark whose session is live now, and in every folder it moves only the run files last written before
+// the clear, never a live run's (HR-V4, 2026-11-27, 2026-11-28): a conversation begun after the clear is nobody's
+// clear, and its lines stay. It waits while the runs this boot held are not settled (`HistoryBulks`).
 // A spark's record is touched only by step 5's two fields; its home and its kept record never.
 
 /** The folder a clear moves a spark's run files into before it removes them: a dot-folder no reader takes for a run. */
@@ -195,13 +196,15 @@ export class SparkHistoryClear {
 
   /** Steps 4 and 5, at the commit point of the clear whose tombs were written at `at`: the run files moved aside, then
    * the records written, for every spark (`onlyUnrecorded` false: the clear itself, every spark run stopped) or, for
-   * I8's finish (true), which stops no run and never touches a conversation begun after the clear, for each spark
-   * that was born by `at`, whose record does not yet say a clear at or after `at`, and whose session is not live now;
-   * in a folder no spark of the list owns (a deleted spark's), I8 moves only the run files older than `at`; and I8
-   * never moves the file of a run live now, in any folder. Answers the records written, the first failure, and the
-   * first failure that may leave a spark holding the session the tombs name (`held`: the sparks unread, the live
-   * runs unread in I8, a record not written), which keeps the clear from publishing. What failed is logged and the
-   * rest still runs. */
+   * I8's finish (true), which stops no run and never touches a conversation begun after the clear, the records of
+   * each spark that was born by `at`, whose record does not yet say a clear at or after `at`, and whose session is
+   * not live now; in EVERY folder I8 moves only the run files last written before `at` (HR-V4, 2026-11-28: the
+   * clear's own half had moved those at its commit point, so in the folder of a spark it takes, "every file" added
+   * exactly the lines written since; and a spark whose record a wake already wrote still has its older lines when
+   * fieldd died before the half ran); and I8 never moves the file of a run live now, in any folder. Answers the
+   * records written, the first failure, and the first failure that may leave a spark holding the session the tombs
+   * name (`held`: the sparks unread, the live runs unread in I8, a record not written), which keeps the clear from
+   * publishing. What failed is logged and the rest still runs. */
   #ownHalf(
     at: string,
     onlyUnrecorded: boolean,
@@ -255,20 +258,10 @@ export class SparkHistoryClear {
             "A spark talking now was left as it is by the finish of a Sparks clear",
             { spark: spark.id },
           );
-    const dueIds = new Set<string>(due.map((spark) => spark.id));
-    const known = new Set<string>((sparks ?? []).map((spark) => spark.id));
-    // step 4: the lines; with the sparks unread, I8's finish cannot tell a spark it recorded, and leaves the lines
+    // step 4: the lines; with the sparks or the live runs unread, I8's finish waits, and leaves the lines
+    const which = !onlyUnrecorded ? "all" : sparks === undefined ? "none" : "older";
     try {
-      this.#moveRunFilesAside(
-        at,
-        (id) => {
-          if (!onlyUnrecorded) return "all";
-          if (sparks === undefined) return "none";
-          if (dueIds.has(id)) return "all";
-          return known.has(id) ? "none" : "older";
-        },
-        live,
-      );
+      this.#moveRunFilesAside(at, which, live);
     } catch (error) {
       failed ??= error;
       this.#logger.warn(
@@ -295,26 +288,21 @@ export class SparkHistoryClear {
     return { cleared, failed, held };
   }
 
-  /** The run files of each spark folder, as `which` says (every one, only those last written before `at`, or none),
+  /** The run files of every spark folder, as `which` says (every one, only those last written before `at`, or none),
    * moved aside together into a dot-folder no reader takes for a run, but never the file of a run in `live`. Only
    * regular files named as runs move, with a run file its store set aside (HR-V4, 2026-11-27: it holds the same
    * lines): `kept.json` and anything else stay. */
-  #moveRunFilesAside(
-    at: string,
-    which: (id: string) => "all" | "older" | "none",
-    live: ReadonlySet<string>,
-  ): void {
+  #moveRunFilesAside(at: string, which: "all" | "older" | "none", live: ReadonlySet<string>): void {
+    if (which === "none") return;
     const stamp = Date.parse(at);
     for (const folder of this.#sparkFolders()) {
-      const these = which(basename(folder));
-      if (these === "none") continue;
       const runs = entriesOf(folder).filter((entry) => {
         if (!entry.isFile()) return false;
         const run = runOfClearedFile(entry.name);
         return (
           run !== undefined &&
           !live.has(run) &&
-          (these === "all" || statSync(join(folder, entry.name)).mtimeMs < stamp)
+          (which === "all" || statSync(join(folder, entry.name)).mtimeMs < stamp)
         );
       });
       if (runs.length === 0) continue;

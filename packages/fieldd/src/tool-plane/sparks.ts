@@ -220,6 +220,11 @@ export interface SparkServiceOptions {
    * (`HistoryBulks.sparksClearUnderWay`; vh-6 wires it), undefined when none is. A wake waits for them before it reads
    * the spark's session, so it never resumes the session such a clear drops. */
   sparkHistoryClear?(): Promise<unknown> | undefined;
+  /** HR-V4 (2026-11-28): the time of the tombs of a Sparks clear that is committed and not finished
+   * (`HistoryBulks.sparksUnfinishedAt`; vh-6 wires it), undefined when none stands. Before a wake resumes, a spark
+   * born by then whose record does not say that clear has its record written (`SparkStore.clearHistory`) and starts
+   * a new conversation: the session its record names is one the tombs name. A throw refuses the wake. */
+  sparkHistoryUnfinishedAt?(): string | undefined;
   now(): Date;
   readonly logger?: Logger;
 }
@@ -367,11 +372,53 @@ export class SparkService {
     if (!spark) throw new RpcCallError("NOT_FOUND", "no such spark", false);
     const runs = this.opts.runs();
     if (this.#liveRun(spark, runs)) return this.#summary(spark, runs);
-    if (spark.session) {
-      const resumed = await this.opts.resume(spark.session.runtimeRunId, principal, id);
-      if (resumed) return this.#summary(this.#keep(spark, resumed.runtimeRunId), this.opts.runs());
+    const waking = this.#afterUnfinishedClear(spark);
+    if (waking.session) {
+      const resumed = await this.opts.resume(waking.session.runtimeRunId, principal, id);
+      if (resumed) return this.#summary(this.#keep(waking, resumed.runtimeRunId), this.opts.runs());
     }
-    return this.#summary(await this.#launch(spark, principal), this.opts.runs());
+    return this.#summary(await this.#launch(waking, principal), this.opts.runs());
+  }
+
+  /** HR-V4 (2026-11-28): the spark as a wake may take it while a Sparks clear is committed and not finished. Such a
+   * clear's tombs name the session this spark's record may still hold (its record's write failed, the sparks were
+   * unread, fieldd died after the tombs, or I8 waits), and the wake's wait for a clear ASKED no longer holds it.
+   * Resumed, that session's mark would be later than its tomb and revive it (S14.1), and the next generation would
+   * read the cleared conversation back. So for a spark born by the tombs' time whose record does not say that
+   * clear, the record is written first, as the clear would have written it: its session dropped, the clear's date
+   * set. The wake then starts a new conversation, and I8 finds the spark recorded and leaves it. A spark hatched
+   * since, and one whose record says the clear, are woken as ever. When the tombs cannot be read or the record
+   * cannot be written, the wake is refused UNAVAILABLE `records-unreadable`, retryable: never a resume. */
+  #afterUnfinishedClear(spark: SparkRecord): SparkRecord {
+    const unreadable = (what: string, error: unknown): RpcCallError => {
+      this.#logger.warn(
+        "fieldd.compose.spark_wake_held",
+        "A spark was not woken: a Sparks clear is unfinished and its record could not say it",
+        { spark: spark.id, what, reason: error instanceof Error ? error.message : String(error) },
+      );
+      return error instanceof RpcCallError
+        ? error
+        : recordsUnreadable(RECORD_STORES.SERVICE_COMPOSE, UNREADABLE_WORDS.sparks, true);
+    };
+    let at: string | undefined;
+    try {
+      at = this.opts.sparkHistoryUnfinishedAt?.();
+    } catch (error) {
+      throw unreadable("the clear's tombs", error);
+    }
+    if (at === undefined) return spark;
+    const since = Date.parse(at);
+    // hatched after the clear: no conversation of this spark was cleared
+    if (Date.parse(spark.createdAt) > since) return spark;
+    if (typeof spark.historyClearedAt === "string" && Date.parse(spark.historyClearedAt) >= since)
+      return spark;
+    try {
+      this.opts.store.clearHistory(spark.id, at);
+    } catch (error) {
+      throw unreadable("the spark's record", error);
+    }
+    const { session: _session, ...kept } = spark;
+    return this.opts.store.get(spark.id) ?? { ...kept, historyClearedAt: at };
   }
 
   async #launch(spark: SparkRecord, principal: GrantPrincipal): Promise<SparkRecord> {

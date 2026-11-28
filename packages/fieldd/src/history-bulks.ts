@@ -99,14 +99,14 @@ export interface SparksBulkSteps {
   /** steps 3 to 7 for the Sparks bulk, at `at`. `beforeTombs` runs once step 3 has read the store, before the try
    * and the tombs, and from it nothing awaits until the tombs are durable: the Sparks clear looks at the sparks' runs
    * once more there and throws its refusal, which changes nothing (HR-V4, 2026-11-28). `afterTombs` runs once the
-   * tombs are durable and before the record changes: the clear is committed from there, and the sparks' own half must not wait for the publish, since a
-   * spark woken on the session the tombs name would revive it (S14.1) and the next render would read it back
-   * (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs (the latest), which the
-   * sparks' records take as the clear's date, so I8's finish can tell a spark this clear recorded from one it did
-   * not (`SparksOwnHalf.committed`). When `afterTombs` throws, a spark may still hold a session the tombs name: the
-   * record is not changed, the clear answers `clear-failed` and stays committed, and I8 finishes it (HR-V4,
-   * 2026-11-27). With no sparks store and no sparks' live mark, History has nothing to clear and `afterTombs` runs at
-   * once with `at`. */
+   * tombs are durable and before the record changes: the clear is committed from there, and the sparks' own half
+   * must not wait for the publish, since a spark woken on the session the tombs name would revive it (S14.1) and
+   * the next render would read it back (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs
+   * (the latest), which the sparks' records take as the clear's date, so I8's finish can tell a spark this clear
+   * recorded from one it did not (`SparksOwnHalf.committed`). When `afterTombs` throws, a spark may still hold a
+   * session the tombs name: the record is not changed, the clear answers `clear-failed` and stays committed, and I8
+   * finishes it (HR-V4, 2026-11-27). With no sparks store and no sparks' live mark, History has nothing to clear
+   * and `afterTombs` runs at once with `at`. */
   commit(
     at: string,
     afterTombs: (tombedAt: string) => void,
@@ -445,6 +445,34 @@ export class HistoryBulks {
     return Promise.allSettled([...this.#sparksAsked]).then(() => undefined);
   }
 
+  /** The time the marks record gave the tombs of a Sparks clear that is committed and not finished; undefined when
+   * none stands (HR-V4, 2026-11-28). Such a clear answered (a spark's record it could not write, the sparks unread),
+   * or was left by a fieldd that died after its tombs, or waits for an I8 that can run: its tombs name sessions a
+   * spark's record may still hold, and nothing asked holds a wake any more. A spark's wake (`SparkService`) reads
+   * this before it resumes: a spark born by then whose record does not say that clear has its record written first
+   * and starts a new conversation, never the one the tombs name, whose later mark would revive it (S14.1). A clear
+   * in flight is answered too, from the moment its tombs are durable: the record still lists the store they name.
+   * Throws when the tombs cannot be read: the wake is then refused, since it cannot tell. */
+  sparksUnfinishedAt(): string | undefined {
+    let left: readonly { bulk: BulkId; store: string }[];
+    try {
+      left = this.#record.unfinished();
+    } catch (error) {
+      this.#logger.warn(
+        "fieldd.history.unfinished_unread",
+        "The record could not say which clears are unfinished",
+        { reason: reasonOf(error) },
+      );
+      return undefined;
+    }
+    for (const { bulk, store } of left) {
+      if (bulk !== "sparks") continue;
+      const at = this.#tombedAt(store);
+      if (at !== undefined) return at;
+    }
+    return undefined;
+  }
+
   /** `spark-history-clear.ts` registers the Sparks bulk's own half, which I8's finish of a Sparks clear runs. */
   setSparksOwnHalf(half: SparksOwnHalf): void {
     this.#sparksHalf = half;
@@ -668,14 +696,33 @@ export class HistoryBulks {
 
   /** I8's finish of a Sparks clear, before its record changes: the sparks' own half at the time its tombs were
    * written (the latest tomb of that clear's store), so a spark whose record already says a later clear, or a
-   * conversation begun since, is left as it is. False when the clear must wait: no half registered yet, its tombs
-   * unread, or a spark that may still hold its session. */
+   * conversation begun since, is left as it is. False when the clear must wait: no half registered yet, the runs
+   * not settled, its tombs unread, or a spark that may still hold its session. */
   #sparksCommitted(store: string): boolean {
     const half = this.#sparksHalf;
     if (half === undefined) {
       this.#logger.warn(
         "fieldd.history.sparks_half_missing",
         "A Sparks clear waits: no one is here yet to finish the sparks' own half",
+        { store },
+      );
+      return false;
+    }
+    // The half leaves a spark talking now and never moves a live run's file, and it knows both from `liveIn`. In the
+    // first moments of a boot the runs field-native kept are not attached again and `liveIn` cannot see them (every
+    // clear is refused `reading` then): the half waits for a ready after they settle (HR-V4, 2026-11-28).
+    let settled = false;
+    try {
+      settled = this.#opts.runs.settled();
+    } catch (error) {
+      this.#logger.warn("fieldd.history.runs_unread", "The runs could not say they are settled", {
+        reason: reasonOf(error),
+      });
+    }
+    if (!settled) {
+      this.#logger.info(
+        "fieldd.history.sparks_half_unsettled",
+        "A Sparks clear waits: the runs this boot held are not settled yet",
         { store },
       );
       return false;
