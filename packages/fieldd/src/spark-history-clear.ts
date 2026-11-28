@@ -1,9 +1,8 @@
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import {
   type ComposeSparksHistoryClearResult,
   HISTORY_CLEAR_REFUSALS,
-  RECORD_STORES,
   type SparkId,
   type SparkRecord,
 } from "@vibefield/contracts";
@@ -35,9 +34,8 @@ import { isKeptSparkId, runOfFile } from "./spark-transcript-lines";
 // it while the publish is refused, rolled back or never reached, its mark (later than the tomb) would revive the
 // session (S14.1) and the next render would read the cleared conversation back. A clear refused before its tombs
 // (the stop, the try, the tombs themselves) moves nothing and writes no record. With no sparks store in the record
-// the clear writes no tomb, so nothing commits it and nothing finishes a part of it: each spark's record is written
-// first and only then its lines moved, so a spark whose record could not be written keeps both, and the clear is
-// refused, retryable; the next clear finishes it (HR-V4, 2026-11-28). A clear a fieldd left committed and
+// the clear is refused `reading` at step 1, by the record's early try (S15.7 as amended, 2026-11-28): it would write
+// no tomb, so nothing would commit it, and steps 4 and 5 never run without tombs. A clear a fieldd left committed and
 // unfinished is finished by I8 (`HistoryBulks.finishInterrupted`), which runs steps 4 and 5 for each spark that
 // clear did not record yet, and step 6 once it publishes. I8 stops no run, so it leaves alone a spark born after the
 // clear and a spark whose session is live now, and in every folder it moves only the run files last written before
@@ -131,15 +129,8 @@ export class SparkHistoryClear {
       const at = this.#opts.now().toISOString();
       // 3. History's half: S15.7 steps 3 to 7 for the Sparks bulk; at its commit point (the tombs durable, the
       // record not yet changed) steps 4 and 5. A failure of History's half before that point moved nothing.
-      const own: {
-        ran: boolean;
-        tombed: boolean;
-        cleared: number;
-        failed: unknown;
-        held: unknown;
-      } = {
+      const own: { ran: boolean; cleared: number; failed: unknown; held: unknown } = {
         ran: false,
-        tombed: true,
         cleared: 0,
         failed: undefined,
         held: undefined,
@@ -148,14 +139,7 @@ export class SparkHistoryClear {
       try {
         figures = await steps.commit(
           at,
-          (tombedAt, tombed) => {
-            if (!tombed) {
-              // No tomb (the record names no sparks store): nothing commits this clear, so its own half is all of it
-              // and a spark keeps its lines with its session; what failed is answered below, retryable (HR-V4,
-              // 2026-11-28)
-              Object.assign(own, { ran: true, tombed: false, ...this.#ownHalfUntombed(tombedAt) });
-              return;
-            }
+          (tombedAt) => {
             Object.assign(own, { ran: true, ...this.#ownHalf(tombedAt, false) });
             // A spark whose record could not say the clear still holds the session the tombs name: a wake would
             // resume it and revive the tomb. The record is then not changed: the clear stays committed, and I8
@@ -180,9 +164,8 @@ export class SparkHistoryClear {
         if (own.held !== undefined) throw unfinishedRefusal(own.held);
         throw error;
       }
-      // From here the clear is published, or wrote no tomb and History had nothing of the sparks to change. What
-      // failed of the sparks' own half is said, never answered as done, and the next clear runs every step again and
-      // finishes it.
+      // From here the clear is published. What failed of the sparks' own half (their lines) is said, never answered
+      // as done, and the next clear runs every step again and finishes it.
       let unfinished: unknown = own.ran
         ? own.failed
         : new Error("the sparks' own half did not run");
@@ -198,8 +181,7 @@ export class SparkHistoryClear {
         );
       }
       const cleared = own.cleared;
-      if (unfinished !== undefined)
-        throw own.tombed ? unfinishedRefusal(unfinished) : untombedRefusal(unfinished);
+      if (unfinished !== undefined) throw unfinishedRefusal(unfinished);
       this.#logger.info("fieldd.compose.spark_history_cleared", "Spark history was cleared", {
         conversations: figures.sessions,
         sparks: cleared,
@@ -307,67 +289,14 @@ export class SparkHistoryClear {
     return { cleared, failed, held };
   }
 
-  /** Steps 4 and 5 of a Sparks clear that wrote no tomb (the record names no sparks store, so History had nothing of
-   * the sparks to change; HR-V4, 2026-11-28). Nothing commits such a clear and nothing finishes a part of it (I8 reads
-   * the tombs), so a spark keeps its lines and its session together: the sparks are read, each spark's record is
-   * written, and only then are the run files moved aside, in every folder but that of a spark whose record could not
-   * be written (a deleted spark's folder moves: the sparks were read). With the sparks unread nothing is written and
-   * nothing moves. Answers the records written and the first failure, which the clear answers, retryable. */
-  #ownHalfUntombed(at: string): { cleared: number; failed: unknown } {
-    let sparks: readonly Pick<SparkRecord, "id">[];
-    try {
-      sparks = this.#opts.store.list();
-    } catch (error) {
-      this.#logger.warn(
-        "fieldd.compose.spark_history_unread",
-        "The sparks could not be read to clear their history",
-        { reason: reasonOf(error) },
-      );
-      return { cleared: 0, failed: error };
-    }
-    let cleared = 0;
-    let failed: unknown;
-    const unrecorded = new Set<string>();
-    for (const spark of sparks) {
-      try {
-        if (this.#opts.store.clearHistory(spark.id, at)) cleared += 1;
-      } catch (error) {
-        failed ??= error;
-        unrecorded.add(spark.id);
-        this.#logger.warn(
-          "fieldd.compose.spark_history_unrecorded",
-          "A spark's record could not say its history was cleared; its session and its lines still stand",
-          { spark: spark.id, reason: reasonOf(error) },
-        );
-      }
-    }
-    try {
-      this.#moveRunFilesAside(at, "all", new Set(), unrecorded);
-    } catch (error) {
-      failed ??= error;
-      this.#logger.warn(
-        "fieldd.compose.spark_lines_kept",
-        "A spark's own lines could not all be moved aside; the next clear removes them",
-        { reason: reasonOf(error) },
-      );
-    }
-    return { cleared, failed };
-  }
-
   /** The run files of every spark folder, as `which` says (every one, only those last written before `at`, or none),
-   * moved aside together into a dot-folder no reader takes for a run, but never the file of a run in `live`, and
-   * nothing in the folder of a spark in `skip`. Only regular files named as runs move, with a run file its store set
-   * aside (HR-V4, 2026-11-27: it holds the same lines): `kept.json` and anything else stay. */
-  #moveRunFilesAside(
-    at: string,
-    which: "all" | "older" | "none",
-    live: ReadonlySet<string>,
-    skip: ReadonlySet<string> = new Set(),
-  ): void {
+   * moved aside together into a dot-folder no reader takes for a run, but never the file of a run in `live`. Only
+   * regular files named as runs move, with a run file its store set aside (HR-V4, 2026-11-27: it holds the same
+   * lines): `kept.json` and anything else stay. */
+  #moveRunFilesAside(at: string, which: "all" | "older" | "none", live: ReadonlySet<string>): void {
     if (which === "none") return;
     const stamp = Date.parse(at);
     for (const folder of this.#sparkFolders()) {
-      if (skip.has(basename(folder))) continue;
       const runs = entriesOf(folder).filter((entry) => {
         if (!entry.isFile()) return false;
         const run = runOfClearedFile(entry.name);
@@ -468,21 +397,6 @@ function reasonOf(error: unknown): string {
 function unfinishedRefusal(error: unknown): RpcCallError {
   return clearingRefusal(
     `spark history's clear did not finish: ${reasonOf(error)}; it is finished at the next ready`,
-  );
-}
-
-/** The own half of a Sparks clear that wrote no tomb (the record names no sparks store) that did not finish: a spark's
- * record not written (that spark keeps its session and its lines), the sparks unread (nothing written, nothing
- * moved), or lines left in place. Nothing commits such a clear and nothing finishes it, so it is never `clearing`:
- * UNAVAILABLE {compose, records-unreadable}, retryable, the answer of the clear's own half before a committed clear
- * answered `clearing`; clearing again finishes it (HR-V4, 2026-11-28). Never the store's own refusal, whose words
- * say nothing was changed. What failed is in the log. */
-function untombedRefusal(error: unknown): RpcCallError {
-  return new RpcCallError(
-    "UNAVAILABLE",
-    `spark history's clear did not finish in VibeField's own records: ${reasonOf(error)}; clearing again finishes it`,
-    true,
-    { service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE, state: RECORD_STORES.STATE_UNREADABLE },
   );
 }
 

@@ -95,9 +95,11 @@ export interface ProfileHistoryEnd {
 export interface SparksBulkSteps {
   /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
    * ready; or no sparks store in the record while a spark's session is marked, or while rosetta serves a retired
-   * store of the sparks' name); then, with a sparks store in the record, the record tried with no rows (S15.7 as
-   * amended 2026-11-28), whose refusal answers as every clear's try does (`not-read`, `unseeded`, `bulk-unknown`:
-   * `reading`; a rule of the render's: `clear-failed`). Changes nothing, and is asked before any run is stopped. */
+   * store of the sparks' name); then the record tried with no rows, with no condition (S15.7 as amended
+   * 2026-11-28), whose refusal answers as every clear's try does (`not-read`, `unseeded`, `bulk-unknown`:
+   * `reading`; a rule of the render's: `clear-failed`). With no sparks store in the record the clear is always
+   * refused here (`bulk-unknown`, or `reading` should the try stand): it would write no tomb, so nothing would
+   * commit it. Changes nothing, and is asked before any run is stopped. */
   refuseUnready(): Promise<void>;
   /** steps 3 to 7 for the Sparks bulk, at `at`. `beforeTombs` runs once step 3 has read the store, before the try
    * and the tombs, and from it nothing awaits until the tombs are durable: the Sparks clear looks at the sparks' runs
@@ -106,15 +108,13 @@ export interface SparksBulkSteps {
    * must not wait for the publish, since a spark woken on the session the tombs name would revive it (S14.1) and
    * the next render would read it back (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs
    * (the latest), which the sparks' records take as the clear's date, so I8's finish can tell a spark this clear
-   * recorded from one it did not (`SparksOwnHalf.committed`); `tombed` is true. When `afterTombs` throws, a spark may
-   * still hold a session the tombs name: the record is not changed, the clear answers `clearing` and stays committed,
-   * and I8 finishes it (HR-V4, 2026-11-27, 2026-11-28). With no sparks store and no sparks' live mark, History has
-   * nothing to clear and writes no tomb: `afterTombs` runs at once with `at` and `tombed` false, nothing commits the
-   * clear and nothing finishes a part of it, so the sparks' own half is all of it and what it could not do is the
-   * Sparks clear's to answer, as a refusal (HR-V4, 2026-11-28). */
+   * recorded from one it did not (`SparksOwnHalf.committed`). When `afterTombs` throws, a spark may still hold a
+   * session the tombs name: the record is not changed, the clear answers `clearing` and stays committed, and I8
+   * finishes it (HR-V4, 2026-11-27, 2026-11-28). Asked only after `refuseUnready` stood, so the record names the
+   * sparks' store and the sparks' own half runs only once tombs stand (HR-V4, 2026-11-28). */
   commit(
     at: string,
-    afterTombs: (tombedAt: string, tombed: boolean) => void,
+    afterTombs: (tombedAt: string) => void,
     beforeTombs?: () => void,
   ): Promise<IndexClearedFigures>;
 }
@@ -408,7 +408,7 @@ export class HistoryBulks {
   sparksClear<T>(work: (steps: SparksBulkSteps) => Promise<T>): Promise<T> {
     const asked = this.#serial(async () => {
       try {
-        let ready: { stores: StoresResponse; def: BulkDef | undefined } | undefined;
+        let ready: { stores: StoresResponse; def: BulkDef } | undefined;
         return await work({
           refuseUnready: async () => {
             const def = this.#record.bulks().find((bulk) => bulk.id === "sparks");
@@ -437,26 +437,28 @@ export class HistoryBulks {
                 throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
               }
             }
-            // The record tried before anything is stopped (S15.7 as amended, 2026-11-28): a refusal that needs no
-            // rows (a source the sparks' store takes in by folder not read now, a lost record not seeded) is met
-            // here, and no spark's run is stopped for a clear that would be refused. The try with the rows stays
-            // before the tombs. With no Sparks bulk in the record there is no record of it to try: the refusals
-            // above decide.
-            if (def !== undefined)
-              this.#tryOne(def.id, [], this.#opts.now().toISOString(), "sparks");
+            // The record tried before anything is stopped, with no condition (S15.7 as amended, 2026-11-28): a
+            // refusal that needs no rows (a source the sparks' store takes in by folder not read now, a lost record
+            // not seeded, a record that holds no store of the Sparks bulk) is met here, and no spark's run is
+            // stopped for a clear that would be refused. The try with the rows stays before the tombs.
+            this.#tryOne("sparks", [], this.#opts.now().toISOString(), "sparks");
+            // No sparks store in the record and a try that stood: there is no store to read and no tomb to write, so
+            // nothing would commit the clear, and the sparks' own half never runs without tombs. Refused as the
+            // try's `bulk-unknown` is at this door (HR-V4, 2026-11-28).
+            if (def === undefined) {
+              this.#logger.warn(
+                "fieldd.history.clear_try_unknown",
+                "A clear was refused: the record holds no store of the bulk",
+                { bulk: "sparks", door: "sparks" },
+              );
+              throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+            }
             ready = { stores, def };
           },
           commit: async (at, afterTombs, beforeTombs) => {
             if (ready === undefined)
               throw new Error("the Sparks bulk's clear committed before its refusals");
             const { stores, def } = ready;
-            if (def === undefined) {
-              beforeTombs?.();
-              // no tomb: nothing commits this clear, and what its own half could not do is answered by the Sparks
-              // clear (HR-V4, 2026-11-28)
-              afterTombs(at, false);
-              return { sessions: 0, bytes: 0 };
-            }
             const plan = await this.#plan(def, stores);
             // the sparks' runs looked at once more, after the last await before the tombs
             beforeTombs?.();
@@ -474,7 +476,7 @@ export class HistoryBulks {
               );
             }
             try {
-              afterTombs(tombedAt, true);
+              afterTombs(tombedAt);
             } catch (error) {
               // a spark may still hold a session the tombs name: the record does not change, and I8 finishes it
               throw this.#committed("the sparks' own half did not finish", error);

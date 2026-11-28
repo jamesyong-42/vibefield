@@ -266,18 +266,17 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * scope, and the handler's refusals stay as the second wall.)
  *
  * In order, as fieldd runs it (HR-V4, 2026-11-28; the comment gave an earlier order): it refuses `splitting` and
- * `reading`, and, when the record names the sparks' store, tries the record it would publish before it stops anything
- * (S15.7 as amended, 2026-11-28: a refusal there answers as every clear's try does and stops no run). With no sparks
- * store in the record there is no record of the sparks to try: it refuses `reading` while a spark's session is marked
- * or while rosetta serves a store of the sparks' name, and otherwise History has nothing to clear. Then it waits, for
- * a bounded time, for the sparks' wakes under way; stops every live run of the sparks; reads what the sparks store
- * holds and looks at the sparks' runs once more; tries the record again with what it would tombstone; tombstones
- * what the store holds with the sparks' live marks. Then, before the record changes, it moves each spark's run files
- * aside (keeping `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the
- * tombs, in one signed write. Then it clears and applies; deletes, through the delete door and with no tomb, every
- * older generation of the sparks' store rosetta lists retired (2026-11-28), its figures joining `cleared`; and
- * removes the files it moved aside. Nothing else of a spark's record, and neither its home nor its kept record, is
- * touched.
+ * `reading`, and tries the record it would publish before it stops anything, with no condition (S15.7 as amended,
+ * 2026-11-28: a refusal there answers as every clear's try does and stops no run; with no sparks store in the record
+ * the try answers that the record holds no store of the bulk, and the clear is refused `reading`, since it would
+ * write no tomb and nothing would commit it). Then it waits, for a bounded time, for the sparks' wakes under way;
+ * stops every live run of the sparks; reads what the sparks store holds and looks at the sparks' runs once more;
+ * tries the record again with what it would tombstone; tombstones what the store holds with the sparks' live marks.
+ * Then, before the record changes, it moves each spark's run files aside (keeping `kept.json`) and for each spark
+ * drops its `session` and sets `historyClearedAt` to the time of the tombs, in one signed write. Then it clears and
+ * applies; deletes, through the delete door and with no tomb, every older generation of the sparks' store rosetta
+ * lists retired (2026-11-28), its figures joining `cleared`; and removes the files it moved aside. Nothing else of a
+ * spark's record, and neither its home nor its kept record, is touched.
  *
  * Refused, changing nothing (HISTORY_CLEAR_REFUSALS): `splitting`; `reading`; and `sparks-running` with `remaining`
  * (the runs, or the wakes) and `sparks` (the sparks that hold them), when a wake does not answer in its time, a run
@@ -285,12 +284,8 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * changed nothing. From the tombs on the clear is committed: one that does not finish (its record did not reach
  * History, a spark's record could not be written, a spark's lines were left in place) answers `clearing` of `index`,
  * NOT retryable (2026-11-28; it answered `clear-failed` or `records-unreadable` of `compose`), with the sparks'
- * sessions already dropped where their records were written; it is finished at the next ready. With no sparks store
- * in the record (no spark's session marked yet) History has nothing to clear and no tomb is written, so nothing
- * commits the clear: each spark's record is written first and its run files moved only then, and a record that could
- * not be written, sparks that could not be read, or lines left in place answer UNAVAILABLE `records-unreadable` of
- * `compose`, retryable, a spark whose record was not written keeping its session and its lines; clearing again
- * finishes it (2026-11-28). */
+ * sessions already dropped where their records were written. It is finished at the next ready; lines left in place
+ * after the record was published are moved by the next Sparks clear. */
 export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
 export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
 

@@ -485,13 +485,12 @@ const CLEARING = {
   details: { service: "index", state: "clearing" },
 } as const;
 
-/** The own half of a Sparks clear that wrote no tomb (the record names no sparks store) that did not finish: nothing
- * commits such a clear and nothing finishes it, so it is refused, retryable, and never `clearing` (HR-V4,
- * 2026-11-28). */
-const UNFINISHED_UNTOMBED = {
+/** A clear refused while History cannot yet list what it would remove, changing nothing (S15.7 as amended,
+ * 2026-11-28): the Sparks clear's answer when the record names no sparks store, its early try's `bulk-unknown`. */
+const READING = {
   kind: "UNAVAILABLE",
   retryable: true,
-  details: { service: "compose", state: "records-unreadable" },
+  details: { service: "index", state: "reading" },
 } as const;
 
 const refusedWith = async (work: Promise<unknown>) => {
@@ -826,7 +825,7 @@ describe("clearing spark history (S16 item 8)", () => {
   // Changed in the open (HR-V4, 2026-11-27): this row had the sparks' live marks v1 and c1 with no
   // sparks store, and asserted no tomb; the next render would have made the store with v1 and c1 in it, reading back
   // what was just cleared. With no store and the sparks' sessions marked, the clear is refused `reading` before the
-  // stop; the answer of 0 and 0 stands only when no spark's session is marked (the row after).
+  // stop, before its early try; with none marked the early try refuses it the same way (the row after).
   it("with no sparks store yet and the sparks' sessions marked, refused reading before any stop, changing nothing", async () => {
     const e = env({ store: null, live: ["run-vela"] });
     const filesBefore = e.files();
@@ -841,71 +840,69 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
   });
 
-  it("with no sparks store yet and no spark's session marked, History has nothing to clear, and the sparks' own lines and sessions still go", async () => {
-    const e = env({ store: null, sparkMarks: false });
-    const answer = await e.clearer.clear();
-    expect(answer).toEqual({ cleared: { conversations: 0, bytes: 0 }, sparks: 2, stopped: 0 });
-    expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
-    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
-    expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
-  });
-
-  // HR-V4 (2026-11-28): with no sparks store in the record the clear writes no tomb, so nothing commits it and nothing
-  // finishes a part of it (I8 reads the tombs). It moved every spark's lines aside, then a record the disk would not
-  // take left that spark its session, the lines were removed all the same, and it answered `clearing`: the row read
-  // `kept` at once, and the spark's next wake resumed the conversation the person cleared, which History then took in
-  // whole once its session was marked.
-  it("with no sparks store in the record, a spark's record the disk will not take: refused retryable, never clearing; that spark keeps its session and its lines together, the others' go, and the next clear finishes it", async () => {
-    const e = env({ store: null, sparkMarks: false });
-    const real = e.sparkStore.clearHistory.bind(e.sparkStore);
-    let fail = true;
-    e.sparkStore.clearHistory = (id, at) => {
-      if (fail && id === e.vela.id) throw new Error("ENOSPC: no space left on device");
-      return real(id, at);
-    };
-    expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
-    // no tomb names a store: nothing reads `clearing`, and nothing is left for I8
+  // Changed in the open (HR-V4, 2026-11-28; S15.7 as amended): with no sparks store
+  // and no spark's session marked this row asserted an answer of 0 conversations, every spark's session dropped and
+  // its lines removed. The Sparks clear now asks its early try with no condition; the record names no store of the
+  // Sparks bulk, so the try answers `bulk-unknown`, which the Sparks clear answers `reading`, and nothing is stopped,
+  // written or moved. Such a clear wrote no tomb, so nothing committed it and nothing could finish a part of it.
+  it("with no sparks store yet and no spark's session marked, the early try refuses reading before any stop: no record written, no line moved", async () => {
+    const e = env({ store: null, sparkMarks: false, live: ["run-vela"] });
+    const filesBefore = e.files();
+    expect(await refusedWith(e.clearer.clear())).toEqual(READING);
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
     expect(e.tombs).toEqual([]);
-    expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
     expect(e.bulks.clearing("sparks")).toBe(false);
     expect(e.bulks.sparksUnfinishedAt()).toBeUndefined();
-    // Vela as she was: her session, no date, her lines in place
-    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
-    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBeUndefined();
-    expect(e.files()[e.vela.id]).toEqual([
-      "kept.json",
-      "notes.txt",
-      "run-vela-2.jsonl",
-      "run-vela.jsonl",
-    ]);
-    // Orion's history cleared, and the lines of the spark that was deleted gone
-    expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
-    expect(e.sparkStore.get(e.orion.id)?.historyClearedAt).toBe(AT);
-    expect(e.files()[e.orion.id]).toEqual(["kept.json", "notes.txt"]);
-    expect(e.files()["sp-gone0003"]).toEqual(["kept.json", "notes.txt"]);
-    // the disk answers again: the next clear finishes Vela
-    fail = false;
-    expect(await e.clearer.clear()).toEqual({
-      cleared: { conversations: 0, bytes: 0 },
-      sparks: 2,
-      stopped: 0,
-    });
-    expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
-    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
-    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
   });
 
-  it("with no sparks store in the record and the sparks unread: refused retryable, never clearing; no record written and no line moved", async () => {
+  // Changed in the open (HR-V4, 2026-11-28; S15.7 as amended): the three rows below held the half of a Sparks clear
+  // that wrote no tomb (the record names no sparks store), which wrote each spark's record and then moved its lines,
+  // and answered a part it could not do `compose`/`records-unreadable`, retryable, which the window read as "Couldn't
+  // clear. Nothing was removed." while other sparks' records were written and their lines removed. With the early try
+  // asked always that half is gone: each world it was proven in is now refused `reading` by the try, before the stop
+  // and before the sparks, their records or their lines are touched, so no part of it is ever done.
+  it("with no sparks store in the record, a spark's record the disk will not take is never reached: refused reading before any stop, no spark's session or line touched", async () => {
+    const e = env({ store: null, sparkMarks: false });
+    const filesBefore = e.files();
+    const real = e.sparkStore.clearHistory.bind(e.sparkStore);
+    e.sparkStore.clearHistory = (id, at) => {
+      if (id === e.vela.id) throw new Error("ENOSPC: no space left on device");
+      return real(id, at);
+    };
+    expect(await refusedWith(e.clearer.clear())).toEqual(READING);
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
+    expect(e.tombs).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    expect(e.bulks.sparksUnfinishedAt()).toBeUndefined();
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
+  });
+
+  it("with no sparks store in the record and the sparks unread: refused reading before any stop; the sparks are not asked, no record written and no line moved", async () => {
     const e = env({ store: null, sparkMarks: false });
     const filesBefore = e.files();
     const real = e.sparkStore.list.bind(e.sparkStore);
     let fail = true;
+    let asked = 0;
     e.sparkStore.list = () => {
+      asked += 1;
       if (fail) throw new Error("EIO: the sparks could not be read");
       return real();
     };
-    expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
+    expect(await refusedWith(e.clearer.clear())).toEqual(READING);
     fail = false;
+    expect(asked).toBe(0);
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
     expect(e.tombs).toEqual([]);
     expect(e.writes).toEqual([]);
     expect(e.files()).toEqual(filesBefore);
@@ -916,23 +913,43 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
-  it("with no sparks store in the record, lines it could not move aside: refused retryable, never clearing, every spark's record written; the next clear moves what was left", async () => {
+  it("with no sparks store in the record and lines it could not move aside: refused reading before any stop, every spark's record and line as it was", async () => {
     const e = env({ store: null, sparkMarks: false });
+    const filesBefore = e.files();
     const vela = join(e.filesDir, e.vela.id);
     chmodSync(vela, 0o555);
     try {
-      expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
+      expect(await refusedWith(e.clearer.clear())).toEqual(READING);
     } finally {
       chmodSync(vela, 0o755);
     }
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
     expect(e.bulks.clearing("sparks")).toBe(false);
     for (const spark of [e.vela, e.orion]) {
-      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
-      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(AT);
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
     }
-    expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
-    await e.clearer.clear();
-    expect(runFiles(e)[e.vela.id]).toEqual([]);
+  });
+
+  // HR-V4 (2026-11-28): the record names no sparks store and its try stands (a record port that answers no
+  // refusal for a bulk it holds no store of). There is no store to read and no tomb to write, so nothing would commit
+  // such a clear: it is refused `reading` as `bulk-unknown` is, before any stop, and the sparks' own half never runs
+  // without tombs.
+  it("with no sparks store in the record and a try that stands, still refused reading before any stop: no clear runs with no store to tomb", async () => {
+    const e = env({ store: null, sparkMarks: false, live: ["run-vela"] });
+    e.record.wouldPublish = (bulk, rows) => {
+      e.log.push(`wouldPublish ${bulk} ${rows.length}`);
+      return undefined;
+    };
+    const filesBefore = e.files();
+    expect(await refusedWith(e.clearer.clear())).toEqual(READING);
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
+    expect(e.tombs).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
   });
 
   // HR-V4 (2026-11-28): while a lost record is not yet written again it names no sparks store, and rosetta serves the
@@ -954,13 +971,15 @@ describe("clearing spark history (S16 item 8)", () => {
       expect(e.sparkStore.get(e.vela.id)?.session, orphan).toEqual({ runtimeRunId: "run-vela" });
       expect(e.sparkStore.get(e.orion.id)?.historyClearedAt, orphan).toBeUndefined();
     }
-    // a retired store whose name only looks like the sparks' is no store of the Sparks bulk: nothing in History
+    // A retired store whose name only looks like the sparks' is no store of the Sparks bulk, so this refusal lets it
+    // by; the record still names no sparks store, and the early try refuses `reading` (changed in the open,
+    // 2026-11-28, S15.7 as amended: this phase answered 0 conversations and removed every spark's lines)
     const e = env({ store: null, sparkMarks: false, orphan: "sparks-old" });
-    expect(await e.clearer.clear()).toEqual({
-      cleared: { conversations: 0, bytes: 0 },
-      sparks: 2,
-      stopped: 0,
-    });
+    const filesBefore = e.files();
+    expect(await refusedWith(e.clearer.clear())).toEqual(READING);
+    expect(e.log).toEqual(["stores", "wouldPublish sparks 0"]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
   });
 
   // HR-V4 (2026-11-28; S16 items 2 and 8 as amended): a clear published with a spark's lines
