@@ -175,29 +175,36 @@ describe("a refused value of what stays says its own fact (WO mend B3, the words
         theme: "light",
         docId: DOC,
       } as MountedDesk,
-      { halves: () => undefined, handOn: () => false, onCanvas: () => false },
+      {
+        halves: () =>
+          ({
+            summary: () => ({}),
+            act: {
+              go: (api: { setProps(p: Record<string, unknown>): void }) => {
+                api.setProps({ url: LONG });
+                return undefined;
+              },
+            },
+          }) as never,
+        handOn: () => false,
+        onCanvas: () => false,
+      },
     );
     a.ce.step(16);
-    const removed = applier.apply({
+    // WO mend B3 (U3 again): a new value, an act's; a put-back from this desktop's own store is never held to the bound
+    const acted = applier.apply({
       intent: "w-1",
       run: "run-1",
       handle: "claude·2",
       expiresAt: Number.MAX_SAFE_INTEGER,
-      op: "remove",
+      op: "act",
       key: pane,
-    } as never) as { inverse?: { props: object } };
-    a.ce.step(16);
-    const undone = applier.apply({
-      intent: "w-2",
-      run: "run-1",
-      handle: "claude·2",
-      expiresAt: Number.MAX_SAFE_INTEGER,
-      op: "undo",
-      key: pane,
-      inverse: { ...removed.inverse, props: { ...removed.inverse?.props, url: LONG } },
+      tool: "go",
+      doing: "opening a page",
+      input: {},
     } as never);
-    expect(undone).toMatchObject({ ok: false, fact: "failed" });
-    expect((undone as { text: string }).text).toBe(
+    expect(acted).toMatchObject({ ok: false, fact: "failed" });
+    expect((acted as { text: string }).text).toBe(
       "The desk refused it: url is past its bound of 2048 characters.",
     );
   });

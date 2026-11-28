@@ -65,6 +65,10 @@ function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record
 // move, the legacy move's copy of the board) is never hidden behind its default, which the next write would make final.
 // A run's custody past its bound still reads as null ("cannot tell"). The cost: a page's own move past the bound is
 // refused and said, so a page past the bound reopens at its last kept address.
+// WO mend B3 (2026-11-28, U3 again): the bound is held on a NEW value alone: a kind's write, an agent's place and act.
+// Never on a value put back from what this desktop kept (an agent's undo of a remove or of an act: `put: "back"`), so a
+// pane whose kept address is past its bound comes back whole. Its schema is held on both, and a run's custody is held
+// to its bound always (one kept past it reads as "cannot tell", so no true put-back carries one).
 // WO mend B3, the words (2026-11-28): a refusal says its own fact (`StayRefused`). A value past its bound names the prop
 // and the bound, a prop the kind does not keep keeps its own sentence, and a value its schema does not take says so;
 // each log line says what was done with it (a run's custody read as "cannot tell", never as its default).
@@ -159,6 +163,11 @@ export type StayRefused =
   | { readonly name: string; readonly why: "undeclared" | "refused" }
   | { readonly name: string; readonly why: "past-bound"; readonly max: number };
 
+/** WO mend B3 (U3 again): what a value of what stays is: `new` (a kind's write, an agent's place or act), held to its
+ * manifest's bound; `back`, put back from what this desktop kept (an agent's undo), held to it for a run's custody
+ * alone. */
+export type StayPut = "new" | "back";
+
 /** What `refused` says, a fact each: "url is past its bound of 2048 characters", "not props this kind keeps on its
  * desktop: …", "not values the kind's schema takes: …". The props by name, never their values. */
 export function stayRefusedWords(refused: readonly StayRefused[]): string {
@@ -187,6 +196,7 @@ export function checkStays(
   type: string,
   values: Readonly<Record<string, unknown>>,
   whereMade: WhereMadeOf = whereMadeOfTypes,
+  put: StayPut = "new",
 ): {
   readonly ok: Record<string, unknown>;
   readonly bad: readonly string[];
@@ -206,7 +216,8 @@ export function checkStays(
       refused.push({ name, why: "undeclared" });
       continue;
     }
-    const read = value === null ? { value } : checked(field, value, maxLengthOf(type, name));
+    const max = put === "new" || CUSTODY_PROPS.includes(name) ? maxLengthOf(type, name) : undefined;
+    const read = value === null ? { value } : checked(field, value, max);
     if (read === undefined) {
       refused.push({ name, why: "refused" });
       tellProp(type, name, "written");
@@ -301,6 +312,7 @@ export function splitForMaking(
   type: string,
   props: Readonly<Record<string, unknown>>,
   whereMade: WhereMadeOf = whereMadeOfTypes,
+  put: StayPut = "new",
 ): {
   readonly board: Record<string, unknown>;
   readonly stays: Record<string, unknown>;
@@ -316,7 +328,7 @@ export function splitForMaking(
   const stays: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props))
     (staying.has(name) ? stays : board)[name] = value;
-  const { ok, bad, refused } = checkStays(engine, type, stays, whereMade);
+  const { ok, bad, refused } = checkStays(engine, type, stays, whereMade, put);
   return { board, stays: ok, bad, refused };
 }
 

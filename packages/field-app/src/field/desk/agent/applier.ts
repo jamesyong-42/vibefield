@@ -52,7 +52,13 @@ import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { homeOf, whereMadeOfTypes, writeHome } from "../homes/home-cell";
 import { asHost } from "../homes/home-guard";
-import { propsHere, type StayRefused, splitForMaking, stayRefusedWords } from "../homes/home-props";
+import {
+  propsHere,
+  type StayPut,
+  type StayRefused,
+  splitForMaking,
+  stayRefusedWords,
+} from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { type DeskHomes, homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
@@ -461,10 +467,15 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     type: string,
     values: Readonly<Record<string, unknown>>,
     meta: ReturnType<typeof metaOf>,
+    put: StayPut = "new",
   ): void => {
     const session = engine.docs.current();
     if (session === undefined) return;
-    const { board, stays, refused: bad } = splitForMaking(engine, type, values);
+    const {
+      board,
+      stays,
+      refused: bad,
+    } = splitForMaking(engine, type, values, whereMadeOfTypes, put);
     // WO mend B (2026-11-28): nothing is written, to the board or the store, of a change whose staying props fail the
     // kind's schema (the act or the undo is answered failed, its words naming them)
     if (bad.length > 0) throw new Error(WORDS.badStays(bad));
@@ -799,7 +810,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       // the object is gone; it comes back under a new key, and fieldd moves its ref there
       let e: Entity;
       // WO-5 (2026-11-27): what it kept here goes back to this desktop's store, never to the board
-      const back = splitForMaking(engine, inverse.type, inverse.props);
+      // WO mend B3 (2026-11-28, U3 again): put back from what this desktop kept, so never held to the bound (a run's custody
+      // alone is), as an act's undo is not
+      const back = splitForMaking(engine, inverse.type, inverse.props, whereMadeOfTypes, "back");
       // WO mend B2: what stays that its kind's schema refuses is refused, as an act's undo refuses it (`writeProps`)
       if (back.bad.length > 0) return refused(intent, "failed", WORDS.badStays(back.refused));
       try {
@@ -869,7 +882,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     }
     const type = typeOf(e);
     if (type === undefined) return refused(intent, "gone", WORDS.gone);
-    writeProps(e, type, inverse.before, metaOf(intent));
+    // WO mend B3 (U3 again): what the act moved from, put back from what this desktop kept
+    writeProps(e, type, inverse.before, metaOf(intent), "back");
     return answered(intent, {});
   };
 

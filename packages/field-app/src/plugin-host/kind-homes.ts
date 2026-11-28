@@ -238,23 +238,26 @@ function scopedUse(
   };
 }
 
+/** WO mend B3 (2026-11-28, U1 again): a host ICE hands a kind's half, as the kind `type` is handed it: a FRESH plain
+ * object of the host's own members, its `use` scoped (above), FROZEN, with no prototype but the realm's. Never the host
+ * behind a proxy: a proxy with a `get` trap alone answers the host's own descriptor (`getOwnPropertyDescriptor(host,
+ * "use")`, `Reflect.ownKeys`, `Object.entries`, the prototype's members) with ICE's raw `use`. ICE builds each of its
+ * hosts (`KindHost`, `LendHost`, `ObjectDomHost`) as an object literal of data members, so the copy reads as the host
+ * does; the raw `use` lives in the scoping's closure alone. */
+function scopedHost<H extends { readonly use?: Services["use"] | undefined }>(
+  host: H,
+  type: string,
+): H {
+  const use = scopedUse(host.use?.bind(host), type);
+  return Object.freeze({ ...host, use }) as H;
+}
+
 /**
  * `host` as the kind `type` is handed it: every service as the desk lends it, but each one that names an object, scoped
  * to that kind's own (above), and the host's own key, which no kind is answered.
  */
 export function kindHostFor(host: KindHost, type: string): KindHost {
-  const use = scopedUse(host.use?.bind(host), type);
-  return new Proxy(host, {
-    get: (target, name) => (name === "use" ? use : Reflect.get(target, name, target)),
-  });
-}
-
-/** A DOM half's host (ICE's `LendHost`, `ObjectDomHost`) as the kind `type` is handed it: its `use` scoped as above. */
-function scopedDomHost<H extends { readonly use: Services["use"] }>(host: H, type: string): H {
-  const use = scopedUse(host.use.bind(host), type);
-  return new Proxy(host, {
-    get: (target, name) => (name === "use" ? use : Reflect.get(target, name, target)),
-  });
+  return scopedHost(host, type);
 }
 
 /** WO mend B2 (2026-11-28): a kind's DOM half as the host hands it to ICE. Each host ICE hands its `lend`, `text`
@@ -264,18 +267,17 @@ export function objectHostFor(objectHost: ObjectHost, type: string): ObjectHost 
   const own: PropertyDescriptorMap = {};
   if (lend !== undefined)
     own["lend"] = {
-      value: (host: Parameters<typeof lend>[0]) => lend.call(objectHost, scopedDomHost(host, type)),
+      value: (host: Parameters<typeof lend>[0]) => lend.call(objectHost, scopedHost(host, type)),
       enumerable: true,
     };
   if (text !== undefined)
     own["text"] = {
-      value: (host: Parameters<typeof text>[0]) => text.call(objectHost, scopedDomHost(host, type)),
+      value: (host: Parameters<typeof text>[0]) => text.call(objectHost, scopedHost(host, type)),
       enumerable: true,
     };
   if (mount !== undefined)
     own["mount"] = {
-      value: (host: Parameters<typeof mount>[0]) =>
-        mount.call(objectHost, scopedDomHost(host, type)),
+      value: (host: Parameters<typeof mount>[0]) => mount.call(objectHost, scopedHost(host, type)),
       enumerable: true,
     };
   return Object.create(objectHost, own) as ObjectHost;
