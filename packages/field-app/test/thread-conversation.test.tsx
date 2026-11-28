@@ -10,7 +10,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentFieldRow, SparkSummary, SparkTranscriptRun } from "@vibefield/contracts";
 import type { ConversationTurn } from "@vibefield/rosetta-protocol";
-import type { ConversationLatest } from "@vibefield/rosetta-room/conversation";
+import type {
+  ConversationLatest,
+  ConversationSessionClient,
+  ConversationSessionPort,
+} from "@vibefield/rosetta-room/conversation";
 import { createConversationDemo } from "@vibefield/rosetta-room/fixtures";
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -417,6 +421,204 @@ describe("the lines at the thread's top, over the reading the window holds (thre
     expect(topOf([third], false)).toEqual(["cleared"]);
     expect(topOf([third], true)).toEqual(["cleared"]);
   });
+
+  it("after a clear, a later turn of the next conversation with no reply yet does not bring the cleared line back (S20.4 as amended 2026-11-28)", () => {
+    // 2026-11-28 (S20.4 as amended): the line read the view's newest turn alone, so once the conversation after the
+    // clear had its first reply, its next prompt brought the line back until that prompt's reply landed
+    const clearedAt = NOW - 5 * 60 * 60_000;
+    const who = entry({ spark: { historyClearedAt: new Date(clearedAt).toISOString() } });
+    const { reading, spine, facts } = threadOf(
+      [
+        line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+        sessionLine(2, "c1"),
+      ],
+      who,
+    );
+    const told = (turnKey: string, firstAt: number, replies: number) =>
+      ({
+        sessionId: "c1",
+        turnKey,
+        firstAt,
+        replies,
+        lastReplyOrdinal: replies > 0 ? 7 : null,
+        outcome: { state: replies > 0 ? "finished" : "open" },
+        running: replies === 0,
+      }) as unknown as ConversationLatest;
+    const book = new ThreadBook();
+    const topOf = (latest: ConversationLatest) => {
+      book.noteLatest(latest);
+      return threadTopOf({
+        entry: who,
+        reading,
+        spine,
+        facts,
+        latest,
+        repliedSince: (since) => book.repliedSince(spine.chain, since),
+      }).map((top) => top.line);
+    };
+    // the review's case F: t-1 with no reply, t-1 replied, t-2 with no reply, t-2 replied
+    expect(topOf(told("t-1", NOW - 60_000, 0))).toEqual(["cleared"]);
+    expect(topOf(told("t-1", NOW - 60_000, 1))).toEqual([]);
+    expect(topOf(told("t-2", NOW - 30_000, 0))).toEqual([]);
+    expect(topOf(told("t-2", NOW - 30_000, 1))).toEqual([]);
+    // a reply told of a turn before a later clear stands for nothing after it
+    const before = new ThreadBook();
+    before.noteLatest(told("t-1", NOW - 60_000, 1));
+    const later = entry({ spark: { historyClearedAt: new Date(NOW - 45_000).toISOString() } });
+    expect(
+      threadTopOf({
+        entry: later,
+        reading,
+        spine,
+        facts,
+        latest: told("t-2", NOW - 30_000, 0),
+        repliedSince: (since) => before.repliedSince(spine.chain, since),
+      }).map((top) => top.line),
+    ).toEqual(["cleared"]);
+  });
+});
+
+describe("the book keeps the replies of the newest turns the view told (S20.4 as amended 2026-11-28)", () => {
+  const told = (sessionId: string, firstAt: number | null, replies: number) =>
+    ({
+      sessionId,
+      turnKey: "t-1",
+      firstAt,
+      replies,
+      lastReplyOrdinal: replies > 0 ? 3 : null,
+      outcome: { state: "finished" },
+      running: false,
+    }) as unknown as ConversationLatest;
+
+  it("keeps a newest turn that held a reply by its session and its time, and a later turn with none takes nothing back", () => {
+    const book = new ThreadBook();
+    expect(book.noteLatest(null)).toBe(false);
+    expect(book.noteLatest(told("c1", 1_000, 0))).toBe(false);
+    expect(book.repliedSince(["c1"], Number.NEGATIVE_INFINITY)).toBe(false);
+    expect(book.noteLatest(told("c1", 1_000, 1))).toBe(true);
+    expect(book.noteLatest(told("c1", 1_000, 2))).toBe(false);
+    expect(book.noteLatest(told("c1", 2_000, 0))).toBe(false);
+    expect(book.repliedSince(["c1"], 1_000)).toBe(true);
+    expect(book.repliedSince(["c1"], 1_001)).toBe(false);
+    // only the sessions of the chain asked
+    expect(book.repliedSince(["c2"], Number.NEGATIVE_INFINITY)).toBe(false);
+    expect(book.repliedSince(["c2", "c1"], 500)).toBe(true);
+    // a later turn's reply moves the time on; one with no time counts at or after any
+    expect(book.noteLatest(told("c1", 3_000, 1))).toBe(true);
+    expect(book.repliedSince(["c1"], 2_500)).toBe(true);
+    expect(book.noteLatest(told("c2", null, 1))).toBe(true);
+    expect(book.repliedSince(["c2"], Number.MAX_SAFE_INTEGER)).toBe(true);
+  });
+});
+
+/** The demo's port, telling each turn the test has not let through without its replies: a turn still waiting for its
+ * reply, as the view reads it (the demo writes every turn with one). */
+function withholdingReplies(
+  demo: ReturnType<typeof createConversationDemo>,
+  whole: ReadonlySet<string>,
+): ConversationSessionPort {
+  const told = (turn: ConversationTurn): ConversationTurn =>
+    whole.has(turn.key)
+      ? turn
+      : { ...turn, parts: turn.parts.filter((part) => part.kind !== "reply") };
+  return {
+    open(sessionId) {
+      const client = demo.sessionPort.open(sessionId) as ConversationSessionClient;
+      return {
+        ...client,
+        subscribeTurns: (id, handlers, options) =>
+          client.subscribeTurns(
+            id,
+            {
+              ...handlers,
+              onSnapshot: (snapshot) =>
+                handlers.onSnapshot?.({ ...snapshot, turns: snapshot.turns.map(told) }),
+              onTurn: (turn) => handlers.onTurn?.(told(turn)),
+            },
+            options,
+          ),
+        turns: async (id, options, signal) => {
+          const page = await client.turns(id, options, signal);
+          return { ...page, turns: page.turns.map(told) };
+        },
+      };
+    },
+    close: (sessionId) => demo.sessionPort.close(sessionId),
+  };
+}
+
+describe("the lines at the thread's top, as the view tells its newest turn (S20.4 as amended 2026-11-28)", () => {
+  // 2026-11-28 (S20.4 as amended; DESIGN.md §8, the line "leaves when the next conversation has its first reply"): the
+  // thread's top read a reply from the view's newest turn alone, so each later prompt of the conversation, a newest
+  // turn with no reply yet, brought the line back at the thread's top until that turn's reply landed
+  const earlier: SparkTranscriptRun = {
+    runtimeRunId: "run-00",
+    startedAt: new Date(NOW - 3 * 60 * 60_000).toISOString(),
+    fresh: true,
+  };
+  const runLines = [
+    line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+    sessionLine(2, "c1"),
+  ];
+  const threadOver = (runs: readonly SparkTranscriptRun[], who: SparkEntry) => {
+    const reading = transcriptReadingOf(
+      runs,
+      new Map([
+        [
+          earlier.runtimeRunId,
+          [line("run", { seq: 1, at: earlier.startedAt, runtimeRunId: "run-00", fresh: true })],
+        ],
+        [RUN.runtimeRunId, runLines],
+      ]),
+    );
+    const spine = threadSpineOf(reading, false, RUN.runtimeRunId);
+    expect(spine.chain).toEqual(["c1"]);
+    return { reading, spine, facts: threadFactsOf({ entry: who, reading, spine }) };
+  };
+  const SHAPES = [
+    {
+      line: "cleared",
+      // the one conversation after the clear
+      who: entry({ spark: { historyClearedAt: new Date(NOW - 5 * 60 * 60_000).toISOString() } }),
+      runs: [RUN],
+    },
+    {
+      line: "not-held",
+      // an earlier conversation whose run names no session: History does not hold it
+      who: entry(),
+      runs: [earlier, RUN],
+    },
+  ] as const;
+
+  it.each(SHAPES)(
+    "the $line line stays gone at the conversation's next prompt once a turn of it held a reply",
+    async ({ line: which, who, runs }) => {
+      const demo = createConversationDemo({ turns: 1, seed: 3, now: NOW });
+      const [first] = await turnsOf(demo, "c1");
+      if (first === undefined) throw new Error("no turn");
+      const whole = new Set<string>();
+      const port = withholdingReplies(demo, whole);
+      const drawn = () => $(`[data-row="honest"][data-honest="${which}"]`) !== null;
+      await mount(
+        <Thread demo={{ ...demo, sessionPort: port }} thread={threadOver(runs, who)} who={who} />,
+      );
+      expect($(".tr-conv")?.getAttribute("data-conv-state")).toBe("ready");
+      // the conversation's first turn, no reply yet: the line stands
+      expect(drawn()).toBe(true);
+
+      // its reply lands: the line leaves
+      whole.add(first.key);
+      act(() => demo.reset());
+      await settle();
+      expect(drawn()).toBe(false);
+
+      // the next prompt, its reply not yet in: the line does not come back
+      act(() => demo.append("And the next one?"));
+      await settle();
+      expect(text()).toContain("And the next one?");
+      expect(drawn()).toBe(false);
+    },
+  );
 });
 
 describe("the record's failed line, over the turns the view drew (S20.2 as amended 2026-11-27)", () => {

@@ -121,7 +121,8 @@ function ThreadConversationOnce({
   onRetry,
 }: ThreadConversationProps & { readonly onRetry: () => void }): ReactElement {
   const name = entry.spark.name;
-  // the prompts and turns the view has drawn (S20.1, S20.2): a note that teaches the book something draws again
+  // the prompts and turns the view has drawn (S20.1, S20.2) and the replies of the newest turns it told (S20.4): a note
+  // that teaches the book something draws again
   const book = useRef(new ThreadBook());
   const learned = useRef(false);
   const [version, setVersion] = useState(0);
@@ -131,6 +132,12 @@ function ThreadConversationOnce({
     setVersion((count) => count + 1);
   });
   const [latest, setLatest] = useState<ConversationLatest | null>(null);
+  // every newest turn the view tells goes to the book too (2026-11-28, S20.4): the view tells only its newest turn, and
+  // the top lines keep a reply one of them held when a later one has none yet
+  const onLatest = useCallback((newest: ConversationLatest | null) => {
+    if (book.current.noteLatest(newest)) setVersion((count) => count + 1);
+    setLatest(newest);
+  }, []);
 
   const says = useMemo(() => saysOf(facts), [facts]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
@@ -141,7 +148,16 @@ function ThreadConversationOnce({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
   const items = useMemo<readonly ThreadHostItem[]>(
     () => [
-      ...threadTopOf({ entry, reading, spine, facts, latest, starters, locale }),
+      ...threadTopOf({
+        entry,
+        reading,
+        spine,
+        facts,
+        latest,
+        repliedSince: (since) => book.current.repliedSince(spine.chain, since),
+        starters,
+        locale,
+      }),
       ...(threadItemsOf(
         facts,
         matched,
@@ -324,7 +340,7 @@ function ThreadConversationOnce({
         reading={<ThreadWords>{FLOW_WORDS.reading(name)}</ThreadWords>}
         catchingUp={<ThreadCatchingUp />}
         unavailable={unavailable}
-        onLatest={setLatest}
+        onLatest={onLatest}
         label={`${name}'s conversation`}
       />
     </div>

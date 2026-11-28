@@ -37,7 +37,10 @@ import type { TranscriptReading } from "./transcript-port";
 //   are judged over the ones it has drawn (`ThreadBook`): what it has not drawn takes no say away from an item. A record
 //   failed line no drawn turn's span holds is an item once the view has drawn a turn at or before its time.
 // - What the top lines read of History's conversation they read from the chain's newest turn as the view tells it
-//   (`ConversationLatest`): a reply History holds is the newest turn's.
+//   (`ConversationLatest`), and from the newest turns it told before it (`ThreadBook.noteLatest`; S20.4 as amended
+//   2026-11-28): a reply History holds is a newest turn's, and a later turn with no reply yet takes none back. A thread
+//   drawn again on a turn waiting for its reply knows only that turn, and a reply the view never told as its newest
+//   turn's is not known.
 
 /** The time the top lines stand at: before every turn. */
 export const TOP_AT = Number.MIN_SAFE_INTEGER;
@@ -65,14 +68,24 @@ export interface ThreadTopInput {
   readonly facts: readonly ThreadFact[];
   /** the chain's newest turn as the view told it; null before it told any, or with none */
   readonly latest: ConversationLatest | null;
+  /** whether a newest turn of the chain the view told before `latest` held a reply at or after `since` (epoch ms):
+   * `ThreadBook.repliedSince` over the chain */
+  readonly repliedSince?: ((since: number) => boolean) | undefined;
   readonly starters?: readonly Starter[] | undefined;
   readonly locale?: string | undefined;
 }
 
-/** Whether the newest turn holds a reply, at or after `since` (epoch ms) when given. */
-function replyHeld(latest: ConversationLatest | null, since?: number): boolean {
-  if (latest === null || (latest.replies <= 0 && latest.lastReplyOrdinal === null)) return false;
-  return since === undefined || (latest.firstAt ?? since) >= since;
+/** Whether a newest turn the view told holds a reply. */
+function holdsReply(latest: ConversationLatest): boolean {
+  return latest.replies > 0 || latest.lastReplyOrdinal !== null;
+}
+
+/** Whether the chain holds a reply at or after `since` (epoch ms), as the thread knows it: its newest turn as the view
+ * tells it (a turn by its first row's time), or one it told before (S20.4 as amended 2026-11-28). */
+function replyHeld(input: ThreadTopInput, since: number): boolean {
+  const { latest } = input;
+  if (latest !== null && holdsReply(latest) && (latest.firstAt ?? since) >= since) return true;
+  return input.repliedSince?.(since) === true;
 }
 
 function top(line: TopItem["line"], words: string, more: Partial<TopItem> = {}): TopItem {
@@ -104,7 +117,7 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
   if (
     clearedAt !== null &&
     !laterConversationSince(spine, lineTime(clearedAt)) &&
-    !replyHeld(latest, lineTime(clearedAt))
+    !replyHeld(input, lineTime(clearedAt))
   )
     out.push(top("cleared", THREAD_WORDS.cleared(name, dateWords(lineTime(clearedAt), locale))));
   const isNew = sparkIsNew(entry);
@@ -112,21 +125,25 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
   const lost = notHeldOf(entry, reading, spine);
   // with a chain, judged once the view has told its newest turn, so the line never flashes while History is read
   const judged = spine.chain.length === 0 || latest !== null;
-  if (!isNew && clearedAt === null && lost && judged && !replyHeld(latest))
+  if (!isNew && clearedAt === null && lost && judged && !replyHeld(input, Number.NEGATIVE_INFINITY))
     out.push(top("not-held", THREAD_WORDS.notHeld(name)));
   if (isNew && saysOf(facts).length === 0 && spine.chain.length === 0)
     out.push(top("hello", helloWords(name), { starters: input.starters ?? STARTERS }));
   return out;
 }
 
-/** The prompts and turns the view has drawn, for the two rules that need more than one of them (S20.1, S20.2). A note
- * that changes what the book holds says so (`note…` answers true), and the host draws again with what it learned. */
+/** The prompts and turns the view has drawn, for the two rules that need more than one of them (S20.1, S20.2), and the
+ * replies of the newest turns it told, for the top lines (S20.4). A note that changes what the book holds says so
+ * (`note…` answers true), and the host draws again with what it learned. */
 export class ThreadBook {
   private readonly prompts = new Map<
     string,
     { readonly session: string; readonly facts: PromptFacts }
   >();
   private readonly turns = new Map<string, TurnSpan & { readonly index: number }>();
+  /** by session, the latest first row's time of a newest turn the view told that held a reply (a turn with no time:
+   * +Infinity, at or after any) */
+  private readonly replied = new Map<string, number>();
 
   /** A prompt the view drew: true when the book learned something. */
   notePrompt(prompt: ConversationPrompt): boolean {
@@ -164,6 +181,26 @@ export class ThreadBook {
       index: turn.index,
     });
     return true;
+  }
+
+  /** The chain's newest turn as the view told it (S20.4 as amended 2026-11-28): one that holds a reply is kept, by its
+   * session and its first row's time, so a later turn with no reply yet takes no reply back. True when the book
+   * learned something. */
+  noteLatest(latest: ConversationLatest | null): boolean {
+    if (latest === null || !holdsReply(latest)) return false;
+    const at = latest.firstAt ?? Number.POSITIVE_INFINITY;
+    const was = this.replied.get(latest.sessionId);
+    if (was !== undefined && was >= at) return false;
+    this.replied.set(latest.sessionId, at);
+    return true;
+  }
+
+  /** Whether a newest turn of a session of `chain` the view told held a reply at or after `since` (epoch ms). */
+  repliedSince(chain: readonly string[], since: number): boolean {
+    return chain.some((session) => {
+      const at = this.replied.get(session);
+      return at !== undefined && at >= since;
+    });
   }
 
   /** The prompts drawn of the sessions of `chain`. */
