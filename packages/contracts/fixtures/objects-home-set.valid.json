@@ -15,5 +15,7 @@
     "key": "peer-a-7",
     "patch": { "userAgent": null }
   },
+  { "docId": "doc-main", "key": "peer-a-7", "gone": true },
+  { "docId": "doc-main", "key": "peer-a-7", "gone": false },
   { "docId": "doc-main", "key": "peer-a-7", "drop": true }
 ]

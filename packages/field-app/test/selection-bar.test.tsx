@@ -638,6 +638,43 @@ describe("a kind's act now, and a choice (track OM; ICE I61, I62)", () => {
     }
   });
 
+  // WO mend A (2026-11-28, A7): an object whose home is settling, or one this build cannot read, is not run here either:
+  // its kind's acts would write nothing and its Open would open nothing, so the bar offers the board's acts alone
+  it("over an object whose home is settling the kind's acts and Open are not offered, and come back once it lives here", () => {
+    const key = ce.docs.current()?.store.keyOf(note) as string;
+    const listeners = new Set<() => void>();
+    let lives: "here" | "settling" | "unreadable" = "settling";
+    const off = publishHomes({
+      engine: ce,
+      stateOf: (k: string) => (k === key ? lives : undefined),
+      subscribe: (fn: () => void) => {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    } as unknown as DeskHomes);
+    const tell = () =>
+      act(() => {
+        for (const fn of [...listeners]) fn();
+      });
+    try {
+      withActs([DEVICE, SOUND]);
+      expect(cellActs()).toEqual(["copy", "|", "duplicate", "tape", "more", "|", "delete"]);
+      act(() => cell("more").click());
+      expect(rows()).not.toContain("act:device");
+      expect(rows()).not.toContain("open");
+      act(() => cell("more").click());
+      lives = "unreadable";
+      tell();
+      expect(cellActs()).not.toContain("act:device");
+      lives = "here";
+      tell();
+      expect(cellActs()).toContain("act:device");
+      expect(cellActs()).toContain("act:sound");
+    } finally {
+      off();
+    }
+  });
+
   it("a choice taken runs the act WITH it through the engine's op, and the list folds", () => {
     withActs([DEVICE]);
     const run = vi.spyOn(ce.ops, "runMenuAction");

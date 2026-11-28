@@ -4,9 +4,8 @@ import { getRendererLogger } from "../../../logging";
 import { currentDesk, type MountedDesk, subscribeDesk } from "../desk-door";
 import { readAtWorkElsewhere, shareAtWork } from "./at-work-share";
 import type { HomeDoor } from "./home-door";
-import { moveStays } from "./home-move";
 import { type Settle, type SettleSources, settleOver } from "./home-settle";
-import { type DeskHomesDeps, publishHomes, startDeskHomes } from "./homes";
+import { type DeskHomesDeps, type HomeReadings, publishHomes, startDeskHomes } from "./homes";
 
 /** The gate's words for an object living elsewhere (homes.ts `refusal`), said where none is read. */
 const LIVES_ELSEWHERE = "WO-2: the object lives on another desktop";
@@ -29,11 +28,16 @@ export const windowSettleSources: SettleSources = {
   onSync: (fn) => subscribeDocSync(fn),
 };
 
+/** WO mend A, 2026-11-28 (A8): the window's last reading of each board's homes, kept for the window's life: a fieldd
+ * restart gives the window a new client, and the homes followed over it begin from this, never from nothing. */
+export const windowHomeReadings: HomeReadings = new Map();
+
 export function followDeskHomes(
   door: HomeDoor,
-  deps: Pick<DeskHomesDeps, "onLost" | "whereMade"> & { readonly settle?: Settle } = {},
+  deps: Pick<DeskHomesDeps, "onLost" | "whereMade" | "memory"> & { readonly settle?: Settle } = {},
 ): () => void {
   const settle = deps.settle ?? settleOver(windowSettleSources);
+  const memory = deps.memory ?? windowHomeReadings;
   let live: { readonly desk: MountedDesk; readonly stop: () => void } | null = null;
   const follow = (): void => {
     const desk = currentDesk();
@@ -50,23 +54,17 @@ export function followDeskHomes(
       docId,
       door,
       settle,
+      memory,
       ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
-      // WO-3: a claim that stands moves the object's staying props off the board, once (home-move.ts)
-      onStood: (key) => {
-        moveStays({
-          engine: mounted.engine,
-          docId,
-          key,
-          door,
-          ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
-        }).catch((cause: unknown) => {
-          // fieldd away, or the window closing: the claim is found standing at the next show and the move runs again
-          getRendererLogger()
-            .child({ component: "desk.homes" })
-            .warn("renderer.desk.home_move_failed", "A claimed object's move did not finish", {
-              reason: cause instanceof Error ? cause.message : String(cause),
-            });
-        });
+      // WO-3: a claim that stands moves the object's staying props off the board, once (home-move.ts). WO mend A
+      // (2026-11-28): the homes run the move themselves, at each scan until it has landed; a move that did not finish
+      // (fieldd away, the window closing) is asked again, and said here, by its reason alone
+      onMoveFailed: (_key, cause) => {
+        getRendererLogger()
+          .child({ component: "desk.homes" })
+          .warn("renderer.desk.home_move_failed", "A claimed object's move did not finish", {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          });
       },
       // the object lives on another desktop now: what this desktop showed of it goes at once (WO-4), then the caller's
       onLost: (key) => {

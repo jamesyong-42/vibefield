@@ -11,6 +11,7 @@ import {
   DESK_HOMES,
   type DeskHomeDesktop,
   type DeskHomes,
+  type DeskHomeWait,
   type Entity,
   type HeldEvent,
   type KindHost,
@@ -58,6 +59,8 @@ function fakeHomes(at: {
   here: boolean;
   kept?: Record<string, unknown>;
   home?: DeskHomeDesktop | null;
+  /** WO mend A (2026-11-28): why it waits, as the desk says it */
+  waiting?: DeskHomeWait | null;
 }) {
   const listeners = new Set<() => void>();
   const written: { key: string; patch: Readonly<Record<string, unknown>> }[] = [];
@@ -66,6 +69,7 @@ function fakeHomes(at: {
     livesHere: () => state.here,
     homeOf: () => (state.here ? null : (state.home ?? null)),
     homeProps: () => (state.here ? { ...(state.kept ?? {}) } : undefined),
+    waiting: () => (state.here || state.home ? null : (state.waiting ?? null)),
     setHomeProps: async (key, patch) => {
       if (!state.here) throw new Error("not here");
       written.push({ key, patch });
@@ -245,13 +249,34 @@ describe("WO-5 — the COVERED pane, on a desktop it does not live on", () => {
     });
   });
 
-  it("while where it lives settles: dark, nothing said, no face", () => {
+  it("while where it lives settles: covered, saying so (WO mend A, 2026-11-28, A7), no face", () => {
+    // *Corrected WO mend A:* this row held the settling pane dark with nothing said, an undesigned state; DESIGN.md §9
+    // gives it its words now
     const t = fakeHost(fakeHomes({ here: false, home: null }).homes);
     const { r } = recordOf({ url: PAGE }, createPaneLocal(t.host));
     expect(t.opened).toEqual([]);
-    expect(t.readouts).toEqual([]);
     expect(r.page).toBeNull();
-    expect(r.notice).toBeUndefined();
+    expect(t.readouts[0]?.readout).toEqual({
+      name: "Checking",
+      verb: "where this runs",
+      caption: "Browser",
+    });
+    expect(r.notice).toBeDefined();
+    // while the desk cannot know where it lives (fieldd's UNAVAILABLE), it says that instead
+    const unknown = fakeHost(
+      fakeHomes({
+        here: false,
+        home: null,
+        waiting: { why: "unavailable", service: "objects.home", state: "device-id-not-kept" },
+      }).homes,
+    );
+    recordOf({ url: PAGE }, createPaneLocal(unknown.host));
+    expect(unknown.opened).toEqual([]);
+    expect(unknown.readouts[0]?.readout).toEqual({
+      name: "Can't check",
+      verb: "where this runs",
+      caption: "Browser",
+    });
   });
 
   it("its still is committed: the covered head (no address, the size readout kept) and its readout, by day and by night, under the keys its record asks", () => {

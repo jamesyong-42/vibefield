@@ -8,10 +8,18 @@
 //    specimen), or homes lent but none started for this desk: the pane is its board's props, as before WO-5.
 //  - Here: the board's travelling props, and what this desktop keeps over the defaults of the rest.
 //  - Elsewhere: its shape alone, the rest at their defaults. It is drawn covered, naming the desktop it lives on (kind.ts).
-//  - Waiting: where it lives is not settled yet (no home written, a claim standing its settle). It is drawn dark, saying
-//    nothing: neither its page nor another desktop's name.
+//  - Waiting: where it lives is not settled yet (no home written, a claim standing its settle, this desktop not known).
+//    It is drawn covered, saying so (WO mend A, 2026-11-28; DESIGN.md §9): "Checking where this runs", or "Can't check
+//    where this runs" while the desk says it cannot know (fieldd's UNAVAILABLE). Neither its page nor another desktop's
+//    name, and nothing of it is written.
 
-import type { DeskHomeDesktop, DeskHomes, Entity, World } from "@vibefield/plugin-sdk/desk";
+import type {
+  DeskHomeDesktop,
+  DeskHomes,
+  DeskHomeWait,
+  Entity,
+  World,
+} from "@vibefield/plugin-sdk/desk";
 import { PANE_TRAVELS } from "./ids";
 import { browserPaneManifest } from "./manifest";
 
@@ -21,8 +29,8 @@ export type PaneWhere =
   | { readonly is: "here"; readonly kept?: Readonly<Record<string, unknown>> }
   /** It lives on another desktop, `desktop` as the roster names it. */
   | { readonly is: "elsewhere"; readonly desktop: DeskHomeDesktop }
-  /** Where it lives is not settled yet. */
-  | { readonly is: "waiting" };
+  /** Where it lives is not settled yet; `why`, as the desk says it (absent: settling). */
+  | { readonly is: "waiting"; readonly why?: DeskHomeWait };
 
 /** A pane whose board props are its own: no homes lent, or none for it. */
 export const PANE_ON_ITS_BOARD: PaneWhere = { is: "here" };
@@ -49,7 +57,9 @@ export function paneWhere(homes: DeskHomes | undefined, key: string | undefined)
     return kept === undefined ? PANE_ON_ITS_BOARD : { is: "here", kept };
   }
   const desktop = homes.homeOf(key);
-  return desktop === null ? WAITING : { is: "elsewhere", desktop };
+  if (desktop !== null) return { is: "elsewhere", desktop };
+  const why = homes.waiting?.(key) ?? null;
+  return why === null ? WAITING : { is: "waiting", why };
 }
 
 /**

@@ -25,6 +25,7 @@ import { inHand } from "../desk-anchor";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { deskLook } from "../desk-layer";
 import type { ObjectWords } from "../desk-object-words";
+import { whereMadeOfTypes } from "../homes/home-cell";
 import { placeholderWords } from "../homes/home-props";
 import { desktopOf, windowRoster } from "../homes/home-roster";
 import { homesFor, subscribeHomes } from "../homes/homes";
@@ -353,16 +354,24 @@ function placeholderOf(
   return { placeholder: placeholderWords(words.title, desktopOf(windowRoster, home.device)).label };
 }
 
-/** WO-4 (2026-11-27): whether a selected object lives on another desktop, as the mounted desk's homes say (none run:
- * every object lives here). A home can change under a selection that stands (a late claim's merge), so it is read again
- * each publish, as a print's picture is. */
+/** WO-4 (2026-11-27): whether a selected object lives on another desktop, as the mounted desk's homes say. A home can
+ * change under a selection that stands (a late claim's merge), so it is read again each publish, as a print's picture is.
+ * WO mend A (2026-11-28, A7, A8): or is not run here at all — where it lives is settling, its home is one this build
+ * cannot read, or no homes run for the desk: its kind's acts would write nothing and its Open would open nothing, so the
+ * bar offers the board's acts alone, as for one that lives elsewhere. */
 function livesElsewhere(desk: MountedDesk, entities: readonly Entity[]): boolean {
   const homes = homesFor(desk.engine);
   const store = desk.engine.docs.current()?.store;
-  if (homes === null || store === undefined) return false;
+  if (store === undefined) return false;
   return entities.some((e) => {
     const key = store.keyOf(e) as string | undefined;
-    return key !== undefined && homes.stateOf(key) === "elsewhere";
+    if (key === undefined) return false;
+    if (homes === null) {
+      const type = desk.engine.world.get(e, PrefabId)?.id;
+      return typeof type === "string" && whereMadeOfTypes(type) !== undefined;
+    }
+    const state = homes.stateOf(key);
+    return state !== undefined && state !== "here";
   });
 }
 

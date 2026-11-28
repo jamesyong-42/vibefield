@@ -50,6 +50,7 @@ import { askAgain } from "../../../reconnect";
 import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
+import { whereMadeOfTypes } from "../homes/home-cell";
 import { propsHere, splitForMaking } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { homesFor } from "../homes/homes";
@@ -170,7 +171,7 @@ export interface ApplierDeps {
   readonly roster?: HomeRoster;
 }
 
-type Fact = ObjectFact | "bad-input" | "failed";
+type Fact = ObjectFact | "bad-input" | "failed" | "unavailable";
 
 const WORDS = {
   gone: "That object is no longer on the desk.",
@@ -197,6 +198,10 @@ const WORDS = {
   noLive: "This window cannot show live pages right now.",
   roomPlaces: (name: string, room: string): string =>
     `${name} is placed by the ${room} room's own tools, with the page they open, never with canvas_place.`,
+  // WO mend A (2026-11-28, A7; DESIGN.md §9 ‹draft›): where a where-made object lives is not settled on this desktop yet
+  // (or cannot be known here): nothing of it is read or worked until it is, never its kind's defaults in its place
+  settling:
+    "Where that object lives is not settled on this desktop yet, so it is not worked here now. Try it again in a moment.",
   // WO-4 (2026-11-27): an object that lives on another of the user's desktops is worked there alone (DESIGN.md §8)
   elsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
@@ -414,6 +419,18 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
   const typeOf = (e: Entity): string | undefined => {
     const id = world.get(e, PrefabId)?.id;
     return typeof id === "string" ? id : undefined;
+  };
+
+  /** WO mend A (2026-11-28, A7, A8): whether the object `e` is of a where-made kind that is not run here yet: where it
+   * lives is settling, its home is one this build cannot read, or no homes run for the desk. */
+  const notSettled = (key: string, e: Entity): boolean => {
+    const homes = homesFor(engine);
+    if (homes === null) {
+      const type = typeOf(e);
+      return type !== undefined && whereMadeOfTypes(type) !== undefined;
+    }
+    const state = homes.stateOf(key);
+    return state === "settling" || state === "unhomed" || state === "unreadable";
   };
 
   const resolve = (key: string): Entity | undefined => {
@@ -800,6 +817,10 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     if (e === undefined) return refused(intent, "gone", WORDS.gone);
     const type = typeOf(e);
     const livesOn = livesOnOf(intent.key);
+    // WO mend A (A7): never read, opened or worked against its kind's defaults while where it lives settles; the board's
+    // act (remove) stays anyone's
+    if (intent.op !== "remove" && notSettled(intent.key, e))
+      return refused(intent, "unavailable", WORDS.settling);
     if (intent.op === "open")
       return type === undefined
         ? refused(intent, "gone", WORDS.gone)

@@ -1,11 +1,13 @@
 import { type CanvasEngine, type Entity, guardedTransaction } from "@vibecook/ice";
 import {
+  clearedByAnother,
   clearStays,
   staysAway,
   staysOnBoard,
   typeOfEntity,
   type WhereMadeOf,
   whereMadeOfTypes,
+  writeMoveMark,
 } from "./home-cell";
 import type { HomeDoor } from "./home-door";
 
@@ -29,6 +31,16 @@ import type { HomeDoor } from "./home-door";
 //
 // It runs only for a where-made kind, and no kind declares one until WO-5, which also makes the kinds read what moved:
 // in the product nothing moves before a kind can read the store.
+//
+// WO mend A, 2026-11-28 (A1, A9) — no interleaving of two claims loses a staying value:
+//  - a clear that changes the board writes the move's mark (home-cell.ts `MoveMarkCell`), `moved` by this desktop, in
+//    the same transaction;
+//  - a move that finds ANOTHER desktop's `moved` mark on the board keeps nothing (`waiting`): the board's staying props
+//    are that desktop's clear, never the object's values, and that desktop, whose claim lost, puts them back (homes.ts);
+//    the homes run the move again when the board changes;
+//  - the store's write patches only the props the store does not hold yet: a write made here while the move waited (a
+//    navigation) is newer than the board's value, and is never put back over by it.
+// The homes run it (homes.ts `tidy`) on the desktop the object lives on, at each scan until it has moved.
 
 export interface MoveDeps {
   readonly engine: CanvasEngine;
@@ -41,8 +53,9 @@ export interface MoveDeps {
 }
 
 /** `moved`: the store holds the object's staying props and the board holds none; `nothing`: no such object here, or a
- * board this window may not write. */
-export type MoveOutcome = "moved" | "nothing";
+ * board this window may not write; `waiting` (WO mend A): another desktop's move left the board's staying props at their
+ * defaults, so nothing is kept as moved until that desktop puts them back. */
+export type MoveOutcome = "moved" | "nothing" | "waiting";
 
 export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   const { engine, docId, key, door } = deps;
@@ -65,19 +78,32 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   const first = now();
   if (first === undefined) return "nothing";
   const kept = await door.get(docId, key);
+  // fieldd's word names this desktop: the mark this move writes, and the one it reads as another's
+  const self = kept.device;
   if (kept.entry?.moved !== true) {
-    const values = staysOnBoard(world, first.e, first.widget, first.travels);
-    await door.set({ docId, key, patch: values, moved: true });
+    // the board as it stands after the wait
+    const read = now();
+    if (read === undefined) return "nothing";
+    if (clearedByAnother(world, read.e, self)) return "waiting";
+    const values = staysOnBoard(world, read.e, read.widget, read.travels);
+    const held = kept.entry?.props ?? {};
+    const patch: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(values))
+      if (!Object.hasOwn(held, name)) patch[name] = value;
+    await door.set({ docId, key, patch, moved: true });
   }
   deps.between?.();
   const after = now();
   if (after === undefined) return "nothing";
+  // the mark goes with a clear that changes the board, and only then: a board this move found at its defaults says
+  // nothing of who moved
   if (staysAway(world, after.e, after.widget, after.travels))
     guardedTransaction(
       session.store,
       world,
       (tx) => {
         clearStays(tx, world, after.e, after.widget, after.travels);
+        writeMoveMark(tx, world, after.e, { device: self, how: "moved" });
       },
       { undoable: false, meta: { label: "vibefield.home.move" } },
     );

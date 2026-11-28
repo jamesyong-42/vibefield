@@ -10,11 +10,14 @@
 // the OBJECT: a phone's spec grants nothing.
 // WO-2 (2026-11-27): and by WHERE the object lives. An object of a kind that lives where it is made opens a face only on
 // the desktop its home names, once that home has settled (`homes`): a desktop whose claim lost never mints its surface.
+// WO mend A (2026-11-28, A8): a gate asked of the desk's homes where none have started for the desk fails CLOSED for such
+// an object: where it lives is not known, so its face is refused.
 
 import type { CanvasEngine, WidgetType } from "@vibecook/ice";
 import { PrefabId } from "@vibecook/ice";
 import { computeEffectiveGrants, LIVE_PAGE_SCOPES } from "@vibefield/contracts";
 import type { PluginRegistry, RegisteredPlugin } from "@vibefield/plugin-runtime";
+import { type WhereMadeOf, whereMadeOfTypes } from "../../field/desk/homes/home-cell";
 import type { LiveFaceSource, LiveGateAnswer } from "./desk-live";
 
 /** What a browser page asks of the plugin whose object opens it: contracts' one list (item 581, 2026-11-19 — the pairs
@@ -49,10 +52,14 @@ export function createLiveGate(deps: {
   readonly engine: CanvasEngine;
   readonly registry: PluginRegistry<WidgetType>;
   /** WO-2 (2026-11-27): the mounted desk's homes (field/desk/homes/homes.ts). An object of a kind that lives where it is
-   * made opens a face only on the desktop it lives on: elsewhere, or while its home settles, its face is refused. Absent
-   * (or null: no homes started for this desk), nothing is refused for where an object lives. */
+   * made opens a face only on the desktop it lives on: elsewhere, or while its home settles, its face is refused. Absent,
+   * nothing is refused for where an object lives. WO mend A (A8): null (no homes started for this desk) refuses such an
+   * object's face. */
   readonly homes?: () => { refusal(key: string): string | undefined } | null;
+  /** the window's reading of a type (undefined: its type definitions) */
+  readonly whereMade?: WhereMadeOf;
 }): (key: string, source?: LiveFaceSource) => LiveGateAnswer {
+  const whereMade = deps.whereMade ?? whereMadeOfTypes;
   return (key, source = "browser") => {
     const store = deps.engine.docs.current()?.store;
     const entity = store?.resolve(key as never);
@@ -60,8 +67,13 @@ export function createLiveGate(deps: {
       return { refused: "no object on this board holds this face" };
     const type = deps.engine.world.get(entity, PrefabId)?.id;
     if (typeof type !== "string") return { refused: "the object has no type" };
-    const elsewhere = deps.homes?.()?.refusal(key);
-    if (elsewhere !== undefined) return { refused: elsewhere };
+    if (deps.homes !== undefined) {
+      const homes = deps.homes();
+      if (homes === null && whereMade(type) !== undefined)
+        return { refused: "WO mend A: where the object lives is not known on this desk" };
+      const elsewhere = homes?.refusal(key);
+      if (elsewhere !== undefined) return { refused: elsewhere };
+    }
     const pluginId = deps.registry.ownerOf(type);
     const plugin = pluginId === undefined ? undefined : deps.registry.plugin(pluginId);
     if (plugin === undefined) return { refused: `${type} is no plugin's: it opens no page` };

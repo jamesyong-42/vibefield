@@ -6187,6 +6187,17 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   → Devices' list), the verb says so, **‹Mac› is offline**, the caption unchanged, as item 42's verb carries its state
   ("let go"). The name is read live from the roster, so a rename shows; a desktop this one has no name for is
   **Another desktop** ‹draft›.
+  **While where it lives is not settled** ‹draft› (*Added 2026-11-28, WO mend A*): this desktop's claim on an object made
+  before homes standing its settle, this desktop's own id not answered yet by its daemon, or the desk's homes not
+  started. It is covered as it is elsewhere, its own body with its screen covered, in the same figure: **Checking**,
+  then **where this runs**, over the kind's caption alone (**Browser** on a pane, **iOS Simulator** on a phone). While this
+  desktop cannot know where it lives (its daemon's UNAVAILABLE: its data folder keeps no id, the object's home is
+  written in a form this build cannot read, or the desk has no homes), the first word is **Can't check** instead. Never
+  dark with nothing said, and never the sample page. Nothing of it runs or takes input, and **the bar** carries the
+  board's acts alone, as for one that lives elsewhere: no act of its kind's and no Open, since none of them would write
+  anything here. An agent's tool on it is answered with a wait (§9), never with its kind's defaults. A desktop that has
+  read where its objects live keeps that reading while its daemon is away or restarting, so a pane on its own Mac stays
+  live through a bounce; only a desktop that has never read it shows them covered.
   **Nothing of it runs here, and nothing takes input:** the kind's live face is never mounted (no page, no simulator,
   and nothing that carries a press or a key to either), and the desk refuses to open one for it. **The bar** on it
   carries the board's acts alone, **Make a card**, **Duplicate**, **Tape it down**, **More** and **Delete** (§8 "The
@@ -13833,6 +13844,11 @@ to do instead, in one sentence ‹draft›: "That object lives on Mac mini, and 
 own instead: it lives on this desktop." While that desktop is offline: "That object lives on Mac mini, which is offline
 now, and only that desktop works it. …". The desk's door says the same with the object's ref for "That object" (fieldd's
 `rooms/desk/verbs.ts`; the window's applier, `WORDS.elsewhere`).
+*Added 2026-11-28 (WO mend A):* **while where it lives is not settled**, its covered screen says **Checking where this
+runs** ‹draft›, "Checking" as the readout's name and "where this runs" as its verb, over the kind's caption alone
+(**Browser**, **iOS Simulator**); while this desktop cannot know, **Can't check where this runs** ‹draft›. An agent's tool
+on it then answers a wait (`unavailable`) in one sentence ‹draft›: "Where that object lives is not settled on this
+desktop yet, so it is not worked here now. Try it again in a moment." (the window's applier, `WORDS.settling`).
 
 **The update's words** (track AU, AU-L2, AU-L3, AU-L6; ruled 2026-10-29). **A version is said two ways:** exactly
 where it can be copied — `0.1.0-nightly.20261027` in mono on Settings → Updates' head — and in friendly words in a

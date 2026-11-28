@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import {
+  OBJECT_HOME_LIMITS,
   OBJECT_RECORD_FORMAT,
   type ObjectGrant,
   type ObjectGrantEntry,
@@ -52,10 +53,25 @@ export class ObjectsRegistry {
     this.#mint = opts.mint ?? mintRef;
   }
 
-  /** The store's one read, and how many records it served. Never throws (ObjectsStore.boot). */
+  /** The store's one read, and how many records it served. Never throws (ObjectsStore.boot). WO mend A, 2026-11-28
+   * (A11): a kept entry the window marked gone is dropped now, at this start, when no undo of this desktop's can bring
+   * its object back (a window's ⌘Z dies with its session, which a fieldd start ends; an agent's undo lives in this
+   * fieldd's memory, `undo.ts`). Its name stays, as a drop's does. A record the store cannot write keeps its entry,
+   * dropped at a later start. */
   boot(): number {
     const records = this.opts.store.boot();
-    for (const record of records) this.#hold(record);
+    for (const record of records) {
+      if (record.home?.gone !== true) {
+        this.#hold(record);
+        continue;
+      }
+      const { home: _gone, ...name } = record;
+      try {
+        this.#keep(name);
+      } catch {
+        this.#hold(record);
+      }
+    }
     return records.length;
   }
 
@@ -182,12 +198,27 @@ export class ObjectsRegistry {
   }
 
   /** Patch one object's kept props (a `null` takes a prop out) and, once, mark its move; the version rises. Refused
-   * when the kept entry would pass the store's bounds; nothing is written then. */
+   * when the kept entry would pass the store's bounds, or (WO mend A, A11) when it would be one more entry than a board
+   * keeps (`OBJECT_HOME_LIMITS.ENTRIES`); nothing is written then. `gone` sets or takes back the gone mark. */
   setHome(
     docId: string,
     key: string,
-    change: { readonly patch?: Readonly<Record<string, unknown>>; readonly moved?: true },
+    change: {
+      readonly patch?: Readonly<Record<string, unknown>>;
+      readonly moved?: true;
+      readonly gone?: boolean;
+    },
   ): ObjectHomeEntry {
+    const known = this.#places.get(placeOf(docId, key));
+    if (
+      (known === undefined || this.#records.get(known)?.home === undefined) &&
+      this.homesOn(docId).length >= OBJECT_HOME_LIMITS.ENTRIES
+    )
+      throw new RpcCallError(
+        "RESOURCE_EXHAUSTED",
+        "this desktop keeps props for as many objects of this board as it may",
+        false,
+      );
     const ref = this.refFor(docId, key);
     const record = this.#required(ref);
     const props: Record<string, unknown> = { ...(record.home?.props ?? {}) };
@@ -195,16 +226,28 @@ export class ObjectsRegistry {
       if (value === null) delete props[name];
       else props[name] = value;
     }
+    const gone = change.gone ?? record.home?.gone === true;
     const kept = ObjectHomeKept.safeParse({
       version: (record.home?.version ?? 0) + 1,
       props,
       ...(change.moved === true || record.home?.moved === true ? { moved: true } : {}),
+      ...(gone ? { gone: true } : {}),
     });
     if (!kept.success)
       throw new RpcCallError("PRECONDITION_FAILED", "more than one object may keep", false);
     this.#keep({ ...record, home: kept.data });
     this.#homeChanged(docId);
     return { key, ...kept.data };
+  }
+
+  /** WO mend A, 2026-11-28 (A11): set or take back one kept entry's gone mark, nothing else changed (the version rises
+   * when it moves). Undefined when this desktop keeps nothing for the object: no name is minted. */
+  markHomeGone(docId: string, key: string, gone: boolean): ObjectHomeEntry | undefined {
+    const ref = this.#places.get(placeOf(docId, key));
+    const home = ref === undefined ? undefined : this.#records.get(ref)?.home;
+    if (ref === undefined || home === undefined) return undefined;
+    if ((home.gone === true) === gone) return { key, ...home };
+    return this.setHome(docId, key, { gone });
   }
 
   /** Take one object's kept props away, leaving its name. False when this desktop kept none (no name is minted). */

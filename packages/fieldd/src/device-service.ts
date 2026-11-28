@@ -266,6 +266,8 @@ export class DeviceService extends EventEmitter {
   private deviceId: string;
   /** PJ-2 §0 — the persisted local id, kept after the mesh identity supersedes it */
   private readonly localId: string;
+  /** WO mend A, 2026-11-28 (A4) — whether the data folder holds `localId` (false: an unwritable folder, so a per-boot id) */
+  private readonly localIdKept: boolean;
   private slices = new Map<string, DeviceSlice>();
   /** keyed by the Tailscale stable node id (PeerInfo.id) — the tailnet's own
    * keyspace. NEVER keyed by the roster ULID; the two never collide (T1 §6). */
@@ -355,7 +357,9 @@ export class DeviceService extends EventEmitter {
     this.setMaxListeners(0);
     this.now = opts.now ?? Date.now;
     this.logger = (opts.logger ?? createNoopLogger()).child({ component: "devices" });
-    this.localId = localDeviceIdAt(opts.dataDir);
+    const local = keptLocalDeviceIdAt(opts.dataDir);
+    this.localId = local.id;
+    this.localIdKept = local.kept;
     this.ownName = readOwnName(this.namePath(), this.logger);
     this.deviceId = this.localId;
     // Re-sync on every mesh event that can change identity, reachability, or
@@ -385,6 +389,13 @@ export class DeviceService extends EventEmitter {
    * persists keys by this instead. */
   localDeviceId(): string {
     return this.localId;
+  }
+
+  /** WO mend A, 2026-11-28 (A4) — the persisted local id ONLY when the data folder keeps it, else undefined. A desktop
+   * whose folder cannot be written mints a new id each boot, so a fact keyed by it (a where-made object's home) would
+   * name another desktop after a restart: such an id is served to nothing that keeps it. */
+  durableLocalDeviceId(): string | undefined {
+    return this.localIdKept ? this.localId : undefined;
   }
 
   /** C5/D32 — fold PeerLink's live link verdict into the roster. The daemon
@@ -610,8 +621,9 @@ export class DeviceService extends EventEmitter {
   private selfSlice(): DeviceSlice {
     return {
       deviceId: this.deviceId,
-      // WO-4 (2026-11-27) — the stable id a where-made object's home names this desktop by, beside the mesh's
-      localDeviceId: this.localId,
+      // WO-4 (2026-11-27) — the stable id a where-made object's home names this desktop by, beside the mesh's. WO mend
+      // A (2026-11-28, A4): said only when the data folder keeps it (a per-boot id names no home)
+      ...(this.localIdKept ? { localDeviceId: this.localId } : {}),
       // TS-3b (P9) — the person's own name when they gave one, else the
       // computer's (D30's fallback), and which of the two it is
       name: this.ownName ?? hostname(),
@@ -1299,10 +1311,19 @@ export function phoneAtHello(
  * leave it as it was. PJ-2 §0 (2026-10-08) — so it is what a fact this desktop
  * PERSISTS keys by: a placeId hashes it, never the roster id. */
 export function localDeviceIdAt(dataDir: string): string {
+  return keptLocalDeviceIdAt(dataDir).id;
+}
+
+/** WO mend A, 2026-11-28 (A4) — `localDeviceIdAt`, and whether the data folder keeps the id (`kept`): read from it, or
+ * written to it now. An unwritable folder answers a per-boot id, `kept: false`. */
+export function keptLocalDeviceIdAt(dataDir: string): {
+  readonly id: string;
+  readonly kept: boolean;
+} {
   const path = join(dataDir, ...LAYOUT.DEVICE_ID);
   try {
     const existing = readFileSync(path, "utf8").trim();
-    if (existing.length > 0) return existing;
+    if (existing.length > 0) return { id: existing, kept: true };
   } catch {
     /* first run */
   }
@@ -1310,10 +1331,11 @@ export function localDeviceIdAt(dataDir: string): string {
   try {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, id, { mode: 0o600 });
+    return { id, kept: true };
   } catch {
     /* unwritable dataDir — a per-boot id is the honest floor */
+    return { id, kept: false };
   }
-  return id;
 }
 
 function narrowDeviceSlice(slice: DeviceSlice): DeviceSlice {

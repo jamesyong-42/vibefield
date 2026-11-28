@@ -200,6 +200,30 @@ export const COVERED_LINES = {
   caption: "iOS Simulator",
 } as const;
 
+/** WO mend A (2026-11-28; DESIGN.md §9 ‹draft›): what a covered phone says while where it lives is not settled:
+ * **Checking** where this runs, or **Can't check** where this runs while the desk cannot know, over **iOS Simulator**. */
+export const WAITING_LINES = {
+  settling: "Checking",
+  unavailable: "Can't check",
+  verb: "where this runs",
+  caption: COVERED_LINES.caption,
+} as const;
+
+/** What a covered phone says while where it lives is not settled, in the look's words' ink. */
+export function waitingWords(
+  why: { readonly why: "settling" | "unavailable" } | undefined,
+  look: Pick<PhoneLookValues, "words">,
+): { readonly words: NoticeReadout; readonly ink: string } {
+  return {
+    words: {
+      name: why?.why === "unavailable" ? WAITING_LINES.unavailable : WAITING_LINES.settling,
+      verb: WAITING_LINES.verb,
+      caption: WAITING_LINES.caption,
+    },
+    ink: inkOf(look),
+  };
+}
+
 /** What a covered phone says of the desktop it lives on, in the look's words' ink (the record and the maker key alike). */
 export function coveredWords(
   desktop: DeskHomeDesktop,

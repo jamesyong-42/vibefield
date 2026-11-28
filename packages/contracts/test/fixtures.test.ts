@@ -300,6 +300,7 @@ import {
   ObjectGrantsFile,
   ObjectIntent,
   ObjectIntentAnswer,
+  ObjectRecord,
   ObjectsHomeSetParams,
   ObjectsHomeSnapshot,
   ObjectsPresenceSnapshot,
@@ -646,6 +647,8 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // OB custody (C4) — every grant of one user root in ONE signed, counted file (objects.ts; TS-only, fieldd's alone):
   // a sealed one with a spark's hand and a run's own placing. Its own rows: objects.test.ts.
   "object-grants-file": ObjectGrantsFile,
+  // WO mend A, 2026-11-28 (A3): a record whose `home` this build cannot read still parses, its name and grants kept
+  "object-record": ObjectRecord,
   // OB at work (item 550): the desk's presence feed, each object's agents with their run's project,
   // spark and starter as ids (objects.ts; TS-only). Its own rows: objects.test.ts.
   "objects-presence": ObjectsPresenceSnapshot,

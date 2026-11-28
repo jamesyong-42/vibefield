@@ -10,7 +10,7 @@
 //  - Elsewhere: its model and its finish alone, unbound. It is drawn covered, naming the desktop it lives on (kind.ts).
 //  - Waiting: where it lives is not settled yet. Unbound, its screen off, saying nothing.
 
-import type { DeskHomeDesktop, DeskHomes } from "@vibefield/plugin-sdk/desk";
+import type { DeskHomeDesktop, DeskHomes, DeskHomeWait } from "@vibefield/plugin-sdk/desk";
 import { SIMULATOR_TRAVELS } from "./ids";
 import { simulatorManifest } from "./manifest";
 
@@ -21,7 +21,7 @@ export type PhoneWhere =
   /** It lives on another desktop, `desktop` as the roster names it. */
   | { readonly is: "elsewhere"; readonly desktop: DeskHomeDesktop }
   /** Where it lives is not settled yet. */
-  | { readonly is: "waiting" };
+  | { readonly is: "waiting"; readonly why?: DeskHomeWait };
 
 /** A phone whose board props are its own: no homes lent, or none for it. */
 export const PHONE_ON_ITS_BOARD: PhoneWhere = { is: "here" };
@@ -48,7 +48,10 @@ export function phoneWhere(homes: DeskHomes | undefined, key: string | undefined
     return kept === undefined ? PHONE_ON_ITS_BOARD : { is: "here", kept };
   }
   const desktop = homes.homeOf(key);
-  return desktop === null ? WAITING : { is: "elsewhere", desktop };
+  if (desktop !== null) return { is: "elsewhere", desktop };
+  // WO mend A (2026-11-28): why it waits, as the desk says it (drawn so, kind.ts)
+  const why = homes.waiting?.(key) ?? null;
+  return why === null ? WAITING : { is: "waiting", why };
 }
 
 /**

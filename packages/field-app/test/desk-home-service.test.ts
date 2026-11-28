@@ -99,6 +99,45 @@ describe("the desktop a home names, as the roster gives it (WO-4)", () => {
   });
 });
 
+describe("the roster across a dropped subscription (WO mend A, 2026-11-28, A5)", () => {
+  it("takes a reconnect's fresh snapshot, and asks again once the client reconnects after its subscription ended", async () => {
+    const roster = createHomeRoster();
+    let push: ((payload: unknown, kind: "snapshot" | "delta") => void) | undefined;
+    let ended: (() => void) | undefined;
+    const statuses = new Set<() => void>();
+    const client = {
+      status: "ready",
+      onStatusChange: (fn: () => void) => {
+        statuses.add(fn);
+        return () => statuses.delete(fn);
+      },
+      subscribe: vi.fn(
+        async (
+          _method: string,
+          _params: unknown,
+          on: typeof push,
+          opts?: { onEnded?: () => void },
+        ) => {
+          push = on;
+          ended = opts?.onEnded;
+          return { snapshot: [row(STABLE, "Studio Mac")], unsubscribe: vi.fn() };
+        },
+      ),
+    };
+    offs.push(followRoster(client as never, roster));
+    await microtasks();
+    push?.([row(STABLE, "Studio")], "snapshot");
+    expect(desktopOf(roster, STABLE).name).toBe("Studio");
+    // the replay was refused for good: nothing is named, and the next reconnect asks again
+    ended?.();
+    expect(roster.ready()).toBe(false);
+    for (const fn of [...statuses]) fn();
+    await microtasks();
+    expect(client.subscribe).toHaveBeenCalledTimes(2);
+    expect(desktopOf(roster, STABLE).name).toBe("Studio Mac");
+  });
+});
+
 describe("where objects live, as the desk lends it to kinds (WO-4, DESK_HOMES)", () => {
   /** A made A's pane (it lives on A); B shows the board. The roster names A "Studio Mac". */
   async function board() {

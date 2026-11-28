@@ -80,7 +80,7 @@ describe("WO-5 — the COVERED phone, on a desktop it does not live on", () => {
     });
   });
 
-  it("says '‹Mac› is offline' while the roster says so; nothing while where it lives settles", () => {
+  it("says '‹Mac› is offline' while the roster says so; while where it lives settles, says so (WO mend A, A7)", () => {
     const words = fakeWords();
     const t = fakeHost({
       words: words.raster,
@@ -99,8 +99,29 @@ describe("WO-5 — the COVERED phone, on a desktop it does not live on", () => {
     });
     const { r } = recordOf(boundTo(PRO), createSimulatorLocal(w.host));
     expect(w.opened).toEqual([]);
-    expect(quiet.asked).toEqual([]);
-    expect(r.notice).toBeUndefined();
+    // *Corrected WO mend A, 2026-11-28:* this said nothing while it settled (an undesigned state); DESIGN.md §9's words
+    expect(quiet.asked.at(-1)?.words).toEqual({
+      name: "Checking",
+      verb: "where this runs",
+      caption: "iOS Simulator",
+    });
+    expect(r.notice).toBeDefined();
+    const unknown = fakeWords();
+    const u = fakeHost({
+      words: unknown.raster,
+      homes: fakeHomes({
+        here: false,
+        home: null,
+        waiting: { why: "unavailable", service: "objects.home", state: "device-id-not-kept" },
+      }).homes,
+    });
+    recordOf(boundTo(PRO), createSimulatorLocal(u.host));
+    expect(u.opened).toEqual([]);
+    expect(unknown.asked.at(-1)?.words).toEqual({
+      name: "Can't check",
+      verb: "where this runs",
+      caption: "iOS Simulator",
+    });
   });
 
   it("takes no input, offers no act and says no word in hand: in hand it has no part, a press reaches nothing", () => {

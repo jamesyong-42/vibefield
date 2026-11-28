@@ -85,7 +85,8 @@ const propsOf = (a: Desktop, key: string, groups: readonly string[]) =>
 
 describe("the move of a claimed object's staying props (WO-3)", () => {
   it("takes the staying props into the store and off the board, once its claim stood, in no undo step", async () => {
-    const { a, pane, phone } = oldBoard((d, key) => void move(d, key));
+    // WO mend A (2026-11-28): the homes run the move themselves once the claim stands (homes.ts `tidy`)
+    const { a, pane, phone } = oldBoard();
     a.start();
     await microtasks();
     expect(a.homeOf(pane)).toMatchObject({ device: "local-a", how: "claimed" });
@@ -183,35 +184,33 @@ describe("the move of a claimed object's staying props (WO-3)", () => {
     expect(a.store.sets).toHaveLength(1);
   });
 
-  it("finishes a move interrupted after its store write at the next show, by the claim found standing", async () => {
-    // the first show's window moves nothing (it closes first); the next show's moves what stands
-    let moving = false;
-    const stood: string[] = [];
-    const { a, pane } = oldBoard((d, key) => {
-      stood.push(key);
-      if (moving) void move(d, key);
-    });
+  it("finishes a move interrupted after its store write at the next show, once the claim settles again (WO mend A)", async () => {
+    const { a, pane } = oldBoard();
     a.start();
     await microtasks();
+    // the first show closes while its claims settle, its pane's store half written (as an interrupted move leaves it)
+    a.homes.dispose();
+    a.settles.waits.splice(0);
+    await a.store.door.set({ docId: DOC, key: pane, patch: { url: SECRET }, moved: true });
+    expect(cellOf(a, pane, "page")["url"]).toBe(SECRET);
+    // the next show: this desktop again, its fieldd's store as it was. A claim of an earlier session counts as stood only
+    // after its own settle (A1), whatever the store keeps: both claims settle again, a round after this show alone
+    a.start();
+    await microtasks();
+    expect(a.homes.stateOf(pane)).toBe("settling");
+    expect(a.settles.waits.map((wait) => wait.saved)).toEqual([true, true]);
+    expect(cellOf(a, pane, "page")["url"]).toBe(SECRET);
     a.settles.standAll();
     await microtasks();
-    // as if the window closed after the store's write: the store holds the moved values, the board still the address
-    await a.store.door.set({ docId: DOC, key: pane, patch: { url: SECRET }, moved: true });
     await microtasks();
-    expect(cellOf(a, pane, "page")["url"]).toBe(SECRET);
-    // the next show: this desktop again, its fieldd's store as it was; the claim is found standing, no settle owed
-    a.homes.dispose();
-    moving = true;
-    stood.length = 0;
-    a.start();
-    await microtasks();
-    await microtasks();
-    expect(stood).toContain(pane);
-    // the pane owes no settle; the one wait is the phone's, a claim of the first show whose move never began
-    expect(a.settles.waits.map((wait) => wait.saved)).toEqual([true]);
     expect(a.homes.stateOf(pane)).toBe("here");
     expect(cellOf(a, pane, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
-    expect(a.store.entries.get(pane)).toMatchObject({ moved: true, props: { url: SECRET } });
+    // the store's half was not written again: the move found it moved, and finished the board's half
+    expect(a.store.entries.get(pane)).toMatchObject({
+      version: 1,
+      moved: true,
+      props: { url: SECRET },
+    });
   });
 
   it("leaves a pane an older build reads at the sample page, with no home service", async () => {

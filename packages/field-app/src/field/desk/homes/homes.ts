@@ -10,22 +10,32 @@ import {
   Size,
   Specimen,
 } from "@vibecook/ice";
-import type { ObjectHome, ObjectHomeEntry } from "@vibefield/contracts";
+import { type ObjectHome, type ObjectHomeEntry, UnavailableDetails } from "@vibefield/contracts";
+import { askAgain } from "../../../reconnect";
 import {
   clearStays,
   homeOf,
+  keptAtDefaults,
+  moveMarkOf,
+  readHome,
+  restoreStays,
+  staysAway,
+  staysOnBoard,
   typeOfEntity,
   type WhereMadeKind,
   type WhereMadeOf,
   whereMadeOfTypes,
   writeHome,
+  writeMoveMark,
 } from "./home-cell";
-import type { HomeDoor } from "./home-door";
+import type { HomeDoor, HomeFrame } from "./home-door";
+import { moveStays } from "./home-move";
 import type { Settle } from "./home-settle";
 
 // WO-2 (2026-11-27) — THE DESK'S HOMES: for each object of a kind that lives where it is made (WO-1), where it lives,
-// and the only two writes a desktop makes of it: a home stamp for an object made on it, and the one-time legacy claim.
-// Nothing else is written to a board for an object made elsewhere.
+// and the only writes a desktop makes of it: a home stamp for an object made on it, the one-time legacy claim, and
+// (WO mend A, 2026-11-28) on the desktop it lives on, its staying props kept off the board. Nothing else is written to a
+// board for an object made elsewhere, save one put-back (below) of what this desktop's own move took.
 //
 // THE STAMP: an object made on this desktop is stamped with this desktop's stable id (fieldd's `localDeviceId`, told by
 // the `objects.home.*` doors; never the roster's id, which moves at a relink), `how: "made"`.
@@ -38,6 +48,11 @@ import type { Settle } from "./home-settle";
 //    commit extender is handed the intent, not what it made), so the stamp cannot ride the making's own transaction
 //    (WO-2's petition to ICE asks for that hook). The board's save to fieldd is a timer's (the autosave's quiet
 //    period), so no save, and no other desktop, ever holds a making without its stamp.
+//  - WO mend A (A6): a making while this desktop is not known yet (fieldd has not said its id, or refused to) is stamped
+//    at once all the same, with a PROVISIONAL id this window minted (`pending-…`), so no other desktop reads it homeless
+//    and claims it; once fieldd says the id, the window stamps it again with it, and what its maker handed over is kept.
+//    A provisional home names no desktop the roster knows: elsewhere it is covered, "Another desktop". The cost: a
+//    making whose window closes before its desktop is known keeps that provisional home, and no desktop runs it.
 //  - The host's own makers (the applier's place: an agent's and the pages room's; a link card dropped as a pane) stamp
 //    through `madeHere` right after their spawn. WO-5 (2026-11-27): they spawn with the props that travel alone, and
 //    hand `madeHere` the ones that stay (a run's address, a page's address, a phone's binding), which go to this
@@ -49,19 +64,54 @@ import type { Settle } from "./home-settle";
 //    since); redo brings the object back with every cell it held when undone, its home among them (read on strata 0.13.0,
 //    and held by a row): it keeps its home on the making desktop, and the stamp is no undo step of its own.
 //
-// THE LEGACY CLAIM: an object of a where-made kind with no home was made before homes (or by an older
-// build). The first desktop that shows it writes `how: "claimed"`, once (this window never claims a key twice). It does
-// nothing with the object until the claim has stood through the settle (home-settle.ts), then reads the home again: its
-// own, it lives here (`onStood`: WO-3's move); another's, it lost, draws it covered and writes nothing more. A claim this
-// desktop wrote in an earlier session counts as stood when the per-Mac store holds the object's moved values (the move
-// runs only after a claim stood); otherwise it settles again. A desktop that keeps values for an object, or whose claim
-// stood, and then reads another desktop's home (an offline claim that lost at a later merge) has lost late: `onLost`
-// (the face's owner closes it) and the store's entry is dropped.
+// THE LEGACY CLAIM: an object of a where-made kind with no home was made before homes (or by an older build). The first
+// desktop that shows it writes `how: "claimed"`, once (this window never claims a key twice). It does nothing with the
+// object until the claim has stood through the settle (home-settle.ts), then reads the home again: its own, it lives here
+// (`onStood`), and its staying props move off the board (home-move.ts); another's, it lost, draws it covered and writes
+// nothing more. WO mend A (A1): a claim this desktop wrote in an EARLIER session settles again before it stands, whatever
+// its store keeps (a round with the peers that began after this session found it).
+//
+// A LATE LOSS: a desktop that keeps values for an object, or whose claim stood, and then reads another desktop's home (an
+// offline claim that lost at a later merge) has lost late: `onLost` (the face's owner closes it). What it keeps:
+//  - kept by a move of its own (`moved`, values that are not its kind's defaults): they may be the object's ONLY copy,
+//    since its move cleared them off the board. It keeps them until the board says the desktop the object lives on
+//    moved them itself (that desktop's `moved` mark, home-cell.ts). Until then, unless a put-back is on the board already
+//    (a `restored` mark), it puts them back on the board, once a session, with its own `restored` mark: the desktop the
+//    object lives on then moves them into its own store. A value written there meanwhile wins over the put-back;
+//  - never moved off the board (values this desktop kept for an object it made, or a write made while its claim stood
+//    and its move had not landed): they may be the only copy, and are left alone, never dropped; they go with the
+//    object (A11) or are read again if it comes back to live here;
+//  - its kind's defaults alone: dropped from the store.
+// (An object made here loses its home only to a write it did not make: an out-of-enum home this build reads as none,
+// a misbehaving peer, an agent's undo that re-homes it.)
+// Why no interleaving of two claims loses a staying value: (1) a move writes the store before it clears the board, so a
+// value leaves the board only into a store; (2) a move keeps nothing as moved over another desktop's clear (its `moved`
+// mark), so a store never holds a clear's defaults as the object's values; (3) a store's moved values are dropped only
+// once the desktop the object lives on marks that its own move took them, which (1) and (2) say holds them; (4) until
+// then the loser puts them back, so they reach the board, where the desktop it lives on moves them by (1) and (2). Two
+// moves of one object leave one mark by the board's resolution, and each case of it is one of the above.
+//
+// ON THE DESKTOP IT LIVES ON (WO mend A, A10): at each scan, for every object that lives here, made or claimed, the
+// board's staying props are put back to their kind's defaults wherever they differ (an older build's write, a write
+// concurrent with the move, an older build's ⌘Z of the move), after the move where a claim's has not landed. The store
+// holds the object's values: what an older build wrote of a staying prop is cleared, never taken. The clear rewrites a
+// whole group cell, so a travelling change an older build made in the same cell at the same time can be reverted by it
+// (the board keeps one value per cell, the last writer's).
+//
+// FAIL CLOSED ONLY WHERE NOTHING IS KNOWN (WO mend A, A8): a window that has never read this
+// desktop's homes for the board runs no where-made object (settling, its face covered, UNAVAILABLE's words where fieldd
+// refused). One that has read them once keeps its last reading across a dropped subscription (asked again on CP-3's
+// pattern, A5) and across a fieldd restart (`memory`: the homes started again begin from it), so a pane on its own Mac
+// stays live through a daemon bounce; the next frame fieldd sends is read over it.
+//
+// KEPT PROPS ARE PRUNED (WO mend A, A11): a kept entry whose object the board no longer holds is marked `gone` in the
+// store (and the mark taken back if an undo brings the object back); fieldd drops a gone entry's values at its next start,
+// when no ⌘Z of this desktop's windows and no agent's undo (fieldd's shelf, in its memory) can bring the object back.
 
 /** Where an object of a where-made kind lives, as this window reads it now. `settling`: its home is this desktop's by a
  * claim that has not stood yet, or the desktop this window is on is not known yet. `unhomed`: no home (a read-only
- * board, or a scan to come). */
-export type HomeState = "here" | "elsewhere" | "settling" | "unhomed";
+ * board, or a scan to come). `unreadable` (WO mend A, A2): a home this build cannot read: not claimed, not run. */
+export type HomeState = "here" | "elsewhere" | "settling" | "unhomed" | "unreadable";
 
 export interface DeskHomesDeps {
   readonly engine: CanvasEngine;
@@ -73,12 +123,29 @@ export interface DeskHomesDeps {
   readonly now?: () => number;
   /** where a scan is queued (undefined: a microtask) */
   readonly schedule?: (fn: () => void) => void;
-  /** this desktop's claim stands, now or from an earlier session (once per session): the object lives here, and WO-3's
-   * move runs on it (idempotent: a move that finished does nothing) */
+  /** where a failed move is asked again (undefined: a timer of `MOVE_RETRY_MS`); answers how to call it off */
+  readonly later?: (fn: () => void) => () => void;
+  /** this desktop's claim stands, now or from an earlier session (once per session): the object lives here, and its
+   * staying props move off the board (WO mend A: the homes run the move themselves, home-move.ts) */
   readonly onStood?: (key: string, e: Entity) => void;
   /** an object this desktop kept values for, or whose claim stood here, lives on another desktop now */
   readonly onLost?: (key: string) => void;
+  /** WO mend A: a move or a put-back did not finish (it is asked again) */
+  readonly onMoveFailed?: (key: string, cause: unknown) => void;
+  /** WO mend A (A8): where this window keeps its last reading of each board's homes, so homes started
+   * again (a fieldd restart gives the window a new client, and its homes start over) begin from what was last read
+   * rather than from nothing. Absent: none kept (a row's desktops, each its own). */
+  readonly memory?: HomeReadings;
 }
+
+/** WO mend A, 2026-11-28 (A8): a board's homes as this window last read them from its fieldd. */
+export interface HomeReading {
+  readonly device: string;
+  readonly entries: readonly ObjectHomeEntry[];
+  readonly unread: readonly string[];
+}
+/** The window's last readings, by board. */
+export type HomeReadings = Map<string, HomeReading>;
 
 export interface DeskHomes {
   readonly engine: CanvasEngine;
@@ -92,15 +159,20 @@ export interface DeskHomes {
   madeHere(e: Entity, stays?: Readonly<Record<string, unknown>>): void;
   /** This desktop's stable id, once its fieldd said it. */
   device(): string | undefined;
+  /** WO mend A, 2026-11-28 (A6): why this desktop is not known, as fieldd refused (UNAVAILABLE's `{service, state}`), or
+   * undefined: it is known, or still being asked. */
+  unavailable(): UnavailableDetails | undefined;
   /** What this desktop keeps for the object `key`, as its fieldd last said it, with this window's writes in flight laid
-   * over it (WO-5, 2026-11-27): a kind reads its own write at once. */
+   * over it (WO-5, 2026-11-27): a kind reads its own write at once. WO mend A (A9): a claim of this desktop's whose move
+   * has not landed reads the board's own staying values under them. */
   kept(key: string): ObjectHomeEntry | undefined;
   /** WO-4 (2026-11-27): the object `key`'s home as its board cell holds it, or undefined: no home, or no such object. */
   homeOf(key: string): ObjectHome | undefined;
   /** WO-4: merge `patch` into what this desktop keeps for `key` (null takes a prop out), through its fieldd. Rejected,
    * nothing written, unless the object lives here. */
   keep(key: string, patch: Readonly<Record<string, unknown>>): Promise<void>;
-  /** Told when where an object lives changes, and (WO-4) when what this desktop keeps changes. */
+  /** Told when where an object lives changes (WO mend A, A12: the desktop it lives on too), and (WO-4) when what this
+   * desktop keeps changes. */
   subscribe(fn: () => void): () => void;
   dispose(): void;
 }
@@ -109,8 +181,30 @@ export interface DeskHomes {
 export const NOT_KEPT_HERE =
   "WO-4: the object does not live on this desktop: nothing is kept for it here";
 
+/** WO mend A: how long a failed move waits before it is asked again. */
+export const MOVE_RETRY_MS = 5_000;
+
+/** WO mend A (A6): what the window says of fieldd's refusal when it names no service or state of its own. */
+const REFUSED: UnavailableDetails = { service: "objects.home", state: "refused" };
+
 const objectsQ = defineQuery([Position, Size, PrefabId, Not(Specimen)]);
 const META = { label: "vibefield.home" };
+const TIDY_META = { label: "vibefield.home.tidy" };
+const RESTORE_META = { label: "vibefield.home.restore" };
+
+/** fieldd's refusal as an honest state: its UNAVAILABLE details, or the doors' own words. */
+function unavailableOf(refusal: unknown): UnavailableDetails {
+  const { kind, details } = (refusal ?? {}) as {
+    readonly kind?: unknown;
+    readonly details?: unknown;
+  };
+  const said = UnavailableDetails.safeParse(details);
+  return kind === "UNAVAILABLE" && said.success ? said.data : REFUSED;
+}
+
+const randomId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 
 export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const { engine, docId, door } = deps;
@@ -118,19 +212,27 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const whereMade = deps.whereMade ?? whereMadeOfTypes;
   const now = deps.now ?? Date.now;
   const schedule = deps.schedule ?? queueMicrotask;
+  const later =
+    deps.later ??
+    ((fn: () => void) => {
+      const timer = setTimeout(fn, MOVE_RETRY_MS);
+      return () => clearTimeout(timer);
+    });
   const session: DocSession | undefined = engine.docs.current();
 
   let device: string | undefined;
+  let unavailable: UnavailableDetails | undefined;
   let keptKnown = false;
   const kept = new Map<string, ObjectHomeEntry>();
+  /** WO mend A (A5): keys whose kept entry fieldd sent and this build could not read: left alone */
+  let unreadKept = new Set<string>();
   /** every key a scan has looked at, this session */
   const seen = new Set<string>();
-  /** keys made here while the desktop was not known yet, and whether their staying props go back to defaults: stamped
-   * once it is */
-  const awaiting = new Map<
-    string,
-    { readonly clears: boolean; readonly stays?: Readonly<Record<string, unknown>> }
-  >();
+  /** WO mend A (A6): the id this window stamps a making with while its desktop is not known */
+  const provisional = `pending-${randomId()}`;
+  /** keys made here while the desktop was not known yet (stamped with `provisional`), and what their maker handed over:
+   * stamped again once it is */
+  const awaiting = new Map<string, { readonly stays?: Readonly<Record<string, unknown>> }>();
   /** WO-5 (2026-11-27): this window's writes of what stays that fieldd has not answered yet, by key (the newest write's
    * number, so an older answer never takes a newer write away) */
   const inFlight = new Map<
@@ -142,11 +244,19 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const settling = new Set<string>();
   const stood = new Set<string>();
   const lost = new Set<string>();
+  /** WO mend A: a move, a drop or a gone mark in flight, by key; a put-back made this session */
+  const moving = new Set<string>();
+  const dropping = new Set<string>();
+  const marking = new Set<string>();
+  const restored = new Set<string>();
   const states = new Map<string, HomeState>();
+  /** WO mend A (A12): the desktop each object living elsewhere lives on, as last judged */
+  const elsewhereOn = new Map<string, string>();
   const listeners = new Set<() => void>();
   let pending: { local: boolean; other: boolean } | null = null;
   let disposed = false;
   const offs: (() => void)[] = [];
+  let retry: (() => void) | null = null;
 
   const live = (): DocSession | undefined => {
     const current = engine.docs.current();
@@ -160,6 +270,10 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       schedule(scan);
     }
     pending[origin] = true;
+  };
+
+  const tell = (): void => {
+    for (const fn of [...listeners]) fn();
   };
 
   /** Each object of a where-made kind the board holds, with its durable key. */
@@ -179,32 +293,40 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     });
   };
 
-  const homeNow = (how: ObjectHome["how"]): ObjectHome | undefined =>
-    device === undefined ? undefined : { device, at: new Date(now()).toISOString(), how };
+  /** `e`'s kind as the board's catalog and the window read it, or undefined: no where-made kind. */
+  const kindOf = (e: Entity) => {
+    const type = typeOfEntity(world, e);
+    const widget = type === undefined ? undefined : engine.catalog.widget(type);
+    const kind = type === undefined ? undefined : whereMade(type);
+    return widget === undefined || kind === undefined
+      ? undefined
+      : { widget, travels: kind.travels };
+  };
+
+  const homeAs = (how: ObjectHome["how"], as: string): ObjectHome => ({
+    device: as,
+    at: new Date(now()).toISOString(),
+    how,
+  });
 
   /** One transaction, no undo's: stamp each making (its staying props put back where it says so), claim each claim. */
   const write = (
     s: DocSession,
-    stamps: readonly { readonly e: Entity; readonly clears: boolean }[],
+    stamps: readonly { readonly e: Entity; readonly clears: boolean; readonly as: string }[],
     claims: readonly Entity[],
   ): void => {
-    const madeHome = homeNow("made");
-    const claimHome = homeNow("claimed");
-    if (madeHome === undefined || claimHome === undefined) return;
     guardedTransaction(
       s.store,
       world,
       (tx) => {
-        for (const { e, clears } of stamps) {
-          writeHome(tx, world, e, madeHome);
+        for (const { e, clears, as } of stamps) {
+          writeHome(tx, world, e, homeAs("made", as));
           if (!clears) continue;
-          const type = typeOfEntity(world, e);
-          const widget = type === undefined ? undefined : engine.catalog.widget(type);
-          const kind = type === undefined ? undefined : whereMade(type);
-          if (widget !== undefined && kind !== undefined)
-            clearStays(tx, world, e, widget, kind.travels);
+          const kind = kindOf(e);
+          if (kind !== undefined) clearStays(tx, world, e, kind.widget, kind.travels);
         }
-        for (const e of claims) writeHome(tx, world, e, claimHome);
+        if (device !== undefined)
+          for (const e of claims) writeHome(tx, world, e, homeAs("claimed", device));
       },
       { undoable: false, meta: META },
     );
@@ -234,61 +356,180 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     });
   };
 
-  const lose = (key: string): void => {
-    if (lost.has(key)) return;
-    lost.add(key);
-    stood.delete(key);
-    deps.onLost?.(key);
-    inFlight.delete(key);
-    if (kept.has(key))
-      door.set({ docId, key, drop: true }).catch(() => {
-        lost.delete(key); // asked again at the next scan
-      });
+  const failed = (key: string, cause: unknown): void => {
+    deps.onMoveFailed?.(key, cause);
+    if (retry !== null || disposed) return;
+    retry = later(() => {
+      retry = null;
+      queue("other");
+    });
   };
 
-  /** Where each object lives now; a late loss cleaned up; a claim of an earlier session settled again. What it hands
-   * out (`onStood`, `onLost`, a settle) is handed after the world's walk, never inside it. */
+  const drop = (key: string): void => {
+    if (dropping.has(key)) return;
+    dropping.add(key);
+    door.set({ docId, key, drop: true }).then(
+      () => dropping.delete(key),
+      () => dropping.delete(key), // asked again at the next scan
+    );
+  };
+
+  /** WO mend A (A1): put back on the board what this desktop's own move took, with its `restored` mark, once a session. */
+  const restore = (
+    s: DocSession,
+    key: string,
+    e: Entity,
+    props: Readonly<Record<string, unknown>>,
+  ): void => {
+    const kind = kindOf(e);
+    if (kind === undefined || device === undefined || s.readOnly || restored.has(key)) return;
+    restored.add(key);
+    const self = device;
+    try {
+      guardedTransaction(
+        s.store,
+        world,
+        (tx) => {
+          restoreStays(tx, world, e, kind.widget, kind.travels, props);
+          writeMoveMark(tx, world, e, { device: self, how: "restored" });
+        },
+        { undoable: false, meta: RESTORE_META },
+      );
+    } catch (cause) {
+      // a value the board refuses stays in the store, never dropped; it is not put back again this session
+      deps.onMoveFailed?.(key, cause);
+    }
+  };
+
+  /** A late loss (the header): the face handed over once; what this desktop keeps, given back or dropped. */
+  const lose = (s: DocSession, key: string, e: Entity, home: ObjectHome): void => {
+    if (!lost.has(key)) {
+      lost.add(key);
+      stood.delete(key);
+      inFlight.delete(key);
+      deps.onLost?.(key);
+    }
+    if (unreadKept.has(key)) return; // what fieldd keeps for it cannot be read here: left alone
+    const entry = kept.get(key);
+    if (entry === undefined) return;
+    const kind = kindOf(e);
+    if (kind === undefined || keptAtDefaults(kind.widget, kind.travels, entry.props)) {
+      drop(key); // its kind's defaults alone: nothing worth keeping
+      return;
+    }
+    if (entry.moved !== true) return; // never moved off the board: what it keeps may be its only copy, left alone
+    const mark = moveMarkOf(world, e);
+    if (mark !== "unreadable" && mark?.how === "moved" && mark.device === home.device) {
+      drop(key); // the desktop it lives on moved them itself: it holds its own
+      return;
+    }
+    // its only copy may be this one: put back, then kept until the desktop it lives on has moved it
+    if (mark === undefined || mark === "unreadable" || mark.how === "moved")
+      restore(s, key, e, entry.props);
+  };
+
+  /** WO mend A (A10): on the desktop the object lives on, its staying props off the board (the move first, for a claim
+   * whose move has not landed). */
+  const tidy = (s: DocSession, key: string, e: Entity, how: ObjectHome["how"]): void => {
+    if (s.readOnly || moving.has(key) || unreadKept.has(key) || device === undefined) return;
+    const kind = kindOf(e);
+    if (kind === undefined) return;
+    if (how === "claimed" && kept.get(key)?.moved !== true) {
+      moving.add(key);
+      moveStays({ engine, docId, key, door, whereMade }).then(
+        () => moving.delete(key),
+        (cause: unknown) => {
+          moving.delete(key);
+          failed(key, cause);
+        },
+      );
+      return;
+    }
+    if (!staysAway(world, e, kind.widget, kind.travels)) return;
+    const self = device;
+    try {
+      guardedTransaction(
+        s.store,
+        world,
+        (tx) => {
+          clearStays(tx, world, e, kind.widget, kind.travels);
+          if (how === "claimed") writeMoveMark(tx, world, e, { device: self, how: "moved" });
+        },
+        { undoable: false, meta: TIDY_META },
+      );
+    } catch (cause) {
+      failed(key, cause);
+    }
+  };
+
+  /** WO mend A (A11): each kept entry whose object the board no longer holds marked gone, and the mark taken back when it
+   * holds it again (an undo). */
+  const markGone = (s: DocSession): void => {
+    if (s.readOnly) return;
+    for (const [key, entry] of kept) {
+      if (marking.has(key) || unreadKept.has(key)) continue;
+      const e = s.store.resolve(key as never) as Entity | undefined;
+      const gone = e === undefined || !world.isAlive(e);
+      if (gone === (entry.gone === true)) continue;
+      marking.add(key);
+      door.set({ docId, key, gone }).then(
+        () => marking.delete(key),
+        () => marking.delete(key),
+      );
+    }
+  };
+
+  /** Where each object lives now; a late loss cleaned up; the board kept clear of what stays here; a claim of an earlier
+   * session settled again. What it hands out (`onLost`, a settle, a write) is handed after the world's walk, never inside
+   * it. */
   const judge = (s: DocSession): void => {
     const present = new Set<string>();
-    const nowStood: { key: string; e: Entity }[] = [];
-    const nowLost: string[] = [];
+    const losers: { key: string; e: Entity; home: ObjectHome }[] = [];
+    const here: { key: string; e: Entity; how: ObjectHome["how"] }[] = [];
     const toSettle: string[] = [];
     let changed = false;
     const set = (key: string, state: HomeState): void => {
       present.add(key);
+      if (state !== "elsewhere") elsewhereOn.delete(key);
       if (states.get(key) === state) return;
       states.set(key, state);
       changed = true;
     };
     eachWhereMade(s, (e, key) => {
-      const home = homeOf(world, e);
-      if (home === undefined) return set(key, "unhomed");
+      const read = readHome(world, e);
+      if (read.is === "none") return set(key, "unhomed");
+      // A2: a home this build cannot read is left alone: neither claimed, nor run, nor lost
+      if (read.is === "unreadable") return set(key, "unreadable");
+      const home = read.home;
       if (device === undefined || !keptKnown) return set(key, "settling");
       if (home.device !== device) {
-        if (stood.has(key) || kept.has(key)) nowLost.push(key);
-        return set(key, "elsewhere");
+        if (stood.has(key) || kept.has(key)) losers.push({ key, e, home });
+        // A12: a covered face names the desktop it lives on, so a move between two others is told
+        if (elsewhereOn.get(key) !== home.device) changed = true;
+        set(key, "elsewhere");
+        elsewhereOn.set(key, home.device);
+        return;
       }
-      if (home.how === "made" || stood.has(key)) return set(key, "here");
-      // this desktop's claim: stood in an earlier session once the move's store write landed (its board half is run
-      // again, a move interrupted between its two halves finished), else settled again
-      if (kept.get(key)?.moved === true && !settling.has(key)) {
-        stood.add(key);
-        nowStood.push({ key, e });
+      if (home.how === "made" || stood.has(key)) {
+        here.push({ key, e, how: home.how });
         return set(key, "here");
       }
+      // this desktop's claim, standing its settle (one written in an earlier session settles again: A1)
       toSettle.push(key);
       return set(key, "settling");
     });
     for (const key of [...states.keys()])
       if (!present.has(key)) {
         states.delete(key);
+        elsewhereOn.delete(key);
         changed = true;
       }
-    for (const key of nowLost) lose(key);
-    for (const { key, e } of nowStood) deps.onStood?.(key, e);
-    // a claim this window wrote waits for its save; one found from an earlier session, for the sync round alone
+    for (const { key, e, home } of losers) lose(s, key, e, home);
+    for (const { key, e, how } of here) tidy(s, key, e, how);
+    // a claim this window wrote waits for its save; one found from an earlier session, for a round after `now`
     for (const key of toSettle) startSettle(key, now(), !claimedOnce.has(key));
-    if (changed) for (const fn of [...listeners]) fn();
+    if (keptKnown) markGone(s);
+    if (changed) tell();
   };
 
   function scan(): void {
@@ -299,29 +540,45 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     world.sync();
     const writable = !s.readOnly;
     const onlyLocal = asked.local && !asked.other;
-    const stamps: { e: Entity; clears: boolean }[] = [];
+    const known = device;
+    const stamps: { e: Entity; clears: boolean; as: string }[] = [];
     const claims: Entity[] = [];
-    /** WO-5: the props that stay a host's maker handed over for an object stamped now */
+    /** WO-5: the props that stay a host's maker handed over for an object stamped with its desktop's id now */
     const handed: { key: string; stays: Readonly<Record<string, unknown>> }[] = [];
+    const stamped: string[] = [];
     eachWhereMade(s, (e, key) => {
       const fresh = !seen.has(key);
       seen.add(key);
-      if (homeOf(world, e) !== undefined) return;
-      // made here: by ICE's makers now (its staying props put back), or while the desktop was not known yet
-      const making = (fresh && onlyLocal ? { clears: true } : undefined) ?? awaiting.get(key);
-      if (making !== undefined) {
-        if (!writable) return;
-        if (device === undefined) awaiting.set(key, making);
-        else stamps.push({ e, clears: making.clears });
+      const read = readHome(world, e);
+      if (read.is === "unreadable") return;
+      const waiting = awaiting.get(key);
+      if (read.is === "home") {
+        // A6: stamped provisionally while this desktop was not known: stamped again with its id now
+        if (
+          waiting !== undefined &&
+          read.home.device === provisional &&
+          known !== undefined &&
+          writable
+        ) {
+          stamps.push({ e, clears: false, as: known });
+          stamped.push(key);
+        }
         return;
       }
-      if (writable && device !== undefined && keptKnown && !claimedOnce.has(key)) claims.push(e);
+      // made here: by ICE's makers now (its staying props put back), or while the desktop was not known yet
+      if ((fresh && onlyLocal) || waiting !== undefined) {
+        if (!writable) return;
+        stamps.push({ e, clears: fresh && onlyLocal, as: known ?? provisional });
+        if (known === undefined) awaiting.set(key, waiting ?? {});
+        else stamped.push(key);
+        return;
+      }
+      if (writable && known !== undefined && keptKnown && !claimedOnce.has(key)) claims.push(e);
     });
     if (stamps.length > 0 || claims.length > 0) {
       write(s, stamps, claims);
       const since = now();
-      for (const { e } of stamps) {
-        const key = s.store.keyOf(e) as string;
+      for (const key of stamped) {
         const stays = awaiting.get(key)?.stays;
         if (stays !== undefined) handed.push({ key, stays });
         awaiting.delete(key);
@@ -337,20 +594,29 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     for (const { key, stays } of handed) keepHanded(key, stays);
   }
 
-  const tell = (): void => {
-    for (const fn of [...listeners]) fn();
-  };
-
-  /** WO-5 (2026-11-27): what this desktop keeps for `key`: fieldd's last word, this window's writes in flight over it. */
+  /** WO-5 (2026-11-27): what this desktop keeps for `key`: fieldd's last word, this window's writes in flight over it.
+   * WO mend A (A9): a claim of this desktop's whose move has not landed reads the board's own staying values under them,
+   * so its page is never the sample's while its move runs, nor after one fails. */
   const keptNow = (key: string): ObjectHomeEntry | undefined => {
     const said = kept.get(key);
     const writing = inFlight.get(key);
-    if (writing === undefined) return said;
-    const props: Record<string, unknown> = { ...(said?.props ?? {}) };
-    for (const [name, value] of Object.entries(writing.props))
+    const board = said?.moved === true || states.get(key) !== "here" ? undefined : boardStays(key);
+    if (writing === undefined && board === undefined) return said;
+    const props: Record<string, unknown> = { ...(board ?? {}), ...(said?.props ?? {}) };
+    for (const [name, value] of Object.entries(writing?.props ?? {}))
       if (value === null) delete props[name];
       else props[name] = value;
     return { ...(said ?? { key, version: 0 }), key, props };
+  };
+
+  /** The staying values a claimed object of this desktop's still carries on its board, or undefined: none, or it was made. */
+  const boardStays = (key: string): Record<string, unknown> | undefined => {
+    const s = live();
+    const e = s?.store.resolve(key as never) as Entity | undefined;
+    if (e === undefined || !world.isAlive(e) || homeOf(world, e)?.how !== "claimed")
+      return undefined;
+    const kind = kindOf(e);
+    return kind === undefined ? undefined : staysOnBoard(world, e, kind.widget, kind.travels);
   };
 
   const keepHere = async (key: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
@@ -379,29 +645,68 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     offs.push(session.store.subscribeOutbound(() => queue("local")));
     offs.push(session.subscribeRemote(() => queue("other")));
   }
+
+  // ── fieldd's word: the desktop this is, and what it keeps (WO mend A, A5: asked again on CP-3's pattern) ──────────
   let offFrames: (() => void) | undefined;
+  /** the subscription was refused as the socket closed under it, or ended: asked again once the client reconnects */
+  let again = false;
   /** WO-4: what fieldd last said this desktop keeps, by key and version: a frame that moved it is told to listeners */
   let keptSaid = "";
-  door
-    .subscribe(docId, (frame) => {
-      device = frame.device;
-      kept.clear();
-      for (const entry of frame.entries) kept.set(entry.key, entry);
-      keptKnown = true;
-      queue("other");
-      const said = JSON.stringify([frame.device, frame.entries.map((e) => [e.key, e.version])]);
-      if (said !== keptSaid) {
-        keptSaid = said;
-        tell();
-      }
-    })
-    .then(
-      (off) => {
-        if (disposed) off();
-        else offFrames = off;
-      },
-      () => undefined, // fieldd away: the desktop is not known, so nothing is stamped or claimed, and nothing runs
-    );
+  /** a reading taken: fieldd's frame, or the window's last one (a restart's homes begin from it) */
+  const takeReading = (reading: HomeReading): void => {
+    device = reading.device;
+    kept.clear();
+    for (const entry of reading.entries) kept.set(entry.key, entry);
+    unreadKept = new Set(reading.unread);
+    keptKnown = true;
+  };
+  const remembered = deps.memory?.get(docId);
+  if (remembered !== undefined) takeReading(remembered);
+  const onFrame = (frame: HomeFrame): void => {
+    const wasUnavailable = unavailable !== undefined;
+    unavailable = undefined;
+    const reading = { device: frame.device, entries: frame.entries, unread: frame.unread ?? [] };
+    takeReading(reading);
+    deps.memory?.set(docId, reading);
+    queue("other");
+    const said = JSON.stringify([
+      frame.device,
+      frame.entries.map((e) => [e.key, e.version]),
+      frame.unread ?? [],
+    ]);
+    if (said !== keptSaid || wasUnavailable) {
+      keptSaid = said;
+      tell();
+    }
+  };
+  const refused = (refusal: unknown, ended: boolean): void => {
+    if (disposed) return;
+    // A8: a reading taken once stands (the objects living here stay live); fieldd's refusal is said only where nothing
+    // is known, and the subscription is asked again once the client reconnects
+    if (!keptKnown) unavailable = unavailableOf(refusal);
+    if (ended) offFrames = undefined;
+    again = ended || askAgain(refusal);
+    queue("other");
+    tell();
+  };
+  const watch = (): void => {
+    if (disposed) return;
+    again = false;
+    door
+      .subscribe(docId, onFrame, (ended) => refused(ended, true))
+      .then(
+        (off) => {
+          if (disposed) off();
+          else offFrames = off;
+        },
+        (refusal: unknown) => refused(refusal, false),
+      );
+  };
+  const offReconnected = door.onReconnected?.(() => {
+    if (again) watch();
+  });
+  if (offReconnected !== undefined) offs.push(offReconnected);
+  watch();
   queue("other");
 
   const stateOf = (key: string): HomeState | undefined => {
@@ -423,9 +728,14 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
         case "elsewhere":
           return "WO-2: the object lives on another desktop";
         case "settling":
-          return "WO-2: where the object lives is not settled yet";
         case "unhomed":
-          return "WO-2: the object has no home on this desktop";
+          if (unavailable !== undefined)
+            return `UNAVAILABLE ${unavailable.service}: ${unavailable.state} — where the object lives cannot be known on this desktop`;
+          return stateOf(key) === "settling"
+            ? "WO-2: where the object lives is not settled yet"
+            : "WO-2: the object has no home on this desktop";
+        case "unreadable":
+          return "WO mend A: the object's home is written in a form this build cannot read";
         default:
           return undefined;
       }
@@ -440,20 +750,19 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       seen.add(key);
       const handing =
         stays !== undefined && Object.keys(stays).length > 0 ? { ...stays } : undefined;
-      if (homeOf(world, e) !== undefined) {
+      if (readHome(world, e).is !== "none") {
         if (handing !== undefined) keepHanded(key, handing);
         return;
       }
-      if (device === undefined) {
-        awaiting.set(key, { clears: false, ...(handing === undefined ? {} : { stays: handing }) });
-        return;
-      }
-      write(s, [{ e, clears: false }], []);
+      // A6: not known yet: stamped provisionally now, so no other desktop claims it; again with its id once known
+      if (device === undefined) awaiting.set(key, handing === undefined ? {} : { stays: handing });
+      write(s, [{ e, clears: false, as: device ?? provisional }], []);
       world.sync();
       judge(s);
-      if (handing !== undefined) keepHanded(key, handing);
+      if (device !== undefined && handing !== undefined) keepHanded(key, handing);
     },
     device: () => device,
+    unavailable: () => unavailable,
     kept: keptNow,
     homeOf: (key) => {
       const s = live();
@@ -469,6 +778,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       disposed = true;
       for (const off of offs.splice(0)) off();
       offFrames?.();
+      retry?.();
+      retry = null;
       listeners.clear();
     },
   };

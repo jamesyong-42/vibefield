@@ -172,6 +172,20 @@ export class ObjectsStore {
     if (!parsed.success) return this.#setAside(path, "unreadable");
     // signed for another object: a record copied into this ref's name
     if (parsed.data.ref !== `${REF_PREFIX}${id}`) return this.#setAside(path, "forged");
+    // WO mend A, 2026-11-28 (A3): a `home` this build cannot read reads as none (contracts' `.catch`): the record keeps
+    // its name and grants, and the problem is said by the object's ref and key, never a value
+    const raw = read.body as { readonly home?: unknown } | null;
+    if (
+      typeof raw === "object" &&
+      raw !== null &&
+      raw.home !== undefined &&
+      parsed.data.home === undefined
+    )
+      this.#logger.warn(
+        "fieldd.objects.home_unreadable",
+        "A desk object's kept props cannot be read; it keeps none here",
+        { file: basename(path), key: parsed.data.key },
+      );
     return parsed.data;
   }
 

@@ -249,6 +249,26 @@ export function coveredReadout(desktop: {
   };
 }
 
+/** WO mend A (2026-11-28): what a covered pane's film says while where it lives is not settled (DESIGN.md §9 ‹draft›):
+ * "Checking where this runs", or "Can't check where this runs" while the desk cannot know, over "Browser". */
+export const WAITING_WORDS = {
+  settling: "Checking",
+  unavailable: "Can't check",
+  verb: "where this runs",
+  caption: "Browser",
+} as const;
+
+/** What a covered pane's film says while where it lives is not settled. */
+export function waitingReadout(
+  why: { readonly why: "settling" | "unavailable" } | undefined,
+): NoticeReadout {
+  return {
+    name: why?.why === "unavailable" ? WAITING_WORDS.unavailable : WAITING_WORDS.settling,
+    verb: WAITING_WORDS.verb,
+    caption: WAITING_WORDS.caption,
+  };
+}
+
 /** The readout's figure on a page (DESIGN.md §8, "An object that lives on another desktop"). */
 export const READOUT = {
   /** The words' size, a share of the page's width (a sixteenth: 80 CSS px on a laptop's 1280). */

@@ -183,3 +183,37 @@ describe("an agent and an object that lives on another desktop (WO-4)", () => {
     expect(unnamed.livesOn).toEqual({ device: "local-a", name: "Another desktop", online: true });
   });
 });
+
+describe("an agent and an object whose home is settling (WO mend A, 2026-11-28, A7)", () => {
+  it("answers a typed wait for its reads, acts and open, never ok against its kind's defaults; remove stays the board's", async () => {
+    // a pane made before homes: this desktop's claim on it stands its settle
+    const c = desktop("c");
+    opened.push(c);
+    iceMakes(c, PANE);
+    const [pane] = keysOf(c, PANE);
+    if (pane === undefined) throw new Error("no pane");
+    c.start();
+    for (let i = 0; i < 3; i += 1) await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.homes.stateOf(pane)).toBe("settling");
+    offs.push(publishHomes(c.homes));
+    const applier = createDeskApplier(mountOf(c), {
+      halves: () => HALF,
+      handOn: () => false,
+      onCanvas: () => false,
+      roster: createHomeRoster(),
+    });
+    for (const ask of [
+      { op: "read", key: pane, tool: "look", input: {} },
+      { op: "act", key: pane, tool: "go", input: {}, doing: "going" },
+      { op: "open", key: pane },
+    ]) {
+      const answer = applier.apply(intent(ask));
+      expect(answer, ask.op).toMatchObject({ ok: false, fact: "unavailable" });
+      expect((answer as { text: string }).text).toContain("not settled on this desktop yet");
+    }
+    expect(ran).toEqual([]);
+    // the board's own act is anyone's: a remove is taken
+    expect(applier.apply(intent({ op: "remove", key: pane })).ok).toBe(true);
+  });
+});

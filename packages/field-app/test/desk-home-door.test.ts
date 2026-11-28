@@ -81,3 +81,35 @@ describe("the window's door to the per-Mac store (WO-3)", () => {
     );
   });
 });
+
+describe("the door's frames, whole and entry by entry (WO mend A, 2026-11-28, A5)", () => {
+  it("takes a reconnect's fresh snapshot as a whole frame, never throwing it away", async () => {
+    const snapshot = fixture("objects-home.snapshot.json") as ObjectsHomeSnapshot;
+    let push: ((payload: unknown, kind?: "delta" | "snapshot") => void) | undefined;
+    const client = {
+      request: async () => undefined,
+      subscribe: async (_m: string, _p: unknown, onEvent: typeof push) => {
+        push = onEvent;
+        return { snapshot, unsubscribe: () => undefined };
+      },
+    };
+    const seen: ObjectsHomeSnapshot[] = [];
+    await homeDoorOver(client as never).subscribe("doc-main", (frame) => seen.push(frame));
+    // the client reconnected while fieldd stayed up: it replays the subscription with a fresh snapshot
+    push?.({ ...snapshot, entries: [] }, "snapshot");
+    expect(seen.map((frame) => frame.entries.length)).toEqual([2, 0]);
+  });
+
+  it("drops one entry that does not parse, never the frame, and names its key", async () => {
+    const snapshot = fixture("objects-home.snapshot.json") as ObjectsHomeSnapshot;
+    const bad = { key: "k-bad", version: 0, props: {} };
+    const { client } = clientOf({
+      "objects.home.subscribe": { ...snapshot, entries: [...snapshot.entries, bad] },
+    });
+    const seen: { entries: unknown[]; unread?: readonly string[] }[] = [];
+    await homeDoorOver(client).subscribe("doc-main", (frame) => seen.push(frame));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.entries).toHaveLength(snapshot.entries.length);
+    expect(seen[0]?.unread).toEqual(["k-bad"]);
+  });
+});

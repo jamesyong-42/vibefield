@@ -28,9 +28,14 @@ import { typeDefinition } from "../../../plugin-host/build-widget";
 // behavior can be named into it.
 //
 // Who may write it: this window's homes service alone (homes.ts), at a making on this desktop and at the one-time claim.
-// A plugin imports no ICE (wall R10), so it holds no transaction to write a cell with; its kind writes props, and ICE's
-// `setWidgetProps` refuses a name its type does not declare. An agent's tools reach the board through the applier,
-// whose place (`widgetSpawnInits`) and acts (`setWidgetProps`, the kind's declared props) refuse any other name.
+// An agent's tools reach the board through the applier, whose place (`widgetSpawnInits`) and acts (`setWidgetProps`, the
+// kind's declared props) refuse any other name. A plugin's kind writes its props, and ICE's `setWidgetProps` refuses a
+// name its type does not declare.
+// *Corrected WO mend A, 2026-11-28 (E9):* this said "a plugin holds no transaction to write a cell with". It does: a
+// kind writes cells through its host's documents (the pane's hand), and the SDK re-exports `defineBehavior`. ICE 0.23.0
+// does not refuse a second `defineBehavior` of a name already defined with the same shape: it hands back the defined
+// handle, whose component is this cell. So the SDK's `defineBehavior` (plugin-sdk `behavior.ts`) refuses a name whose
+// namespace no plugin id can hold, and a plugin is never handed this cell's handle by name.
 
 /** The home's behavior name: `<namespace>:<name>`, its namespace no plugin id can hold. */
 export const HOME_BEHAVIOR = "vibefield_host:home";
@@ -45,12 +50,79 @@ export const HomeCell = defineBehavior(HOME_BEHAVIOR, {
   },
 });
 
-/** An object's home as its cell holds it, or undefined: no cell, or one this build cannot read (no home). */
-export function homeOf(world: World, e: Entity): ObjectHome | undefined {
+/** An object's home as this build reads its cell: none written (`none`), a home (`home`), or a cell this build cannot read
+ * (`unreadable`: a later build's, a peer's or a plugin's that is no home this build knows). WO mend A, 2026-11-28 (A2): an
+ * unreadable home is left alone, never read as no home: it is not claimed, not run, and nothing kept for it is dropped. */
+export type HomeRead =
+  | { readonly is: "none" }
+  | { readonly is: "home"; readonly home: ObjectHome }
+  | { readonly is: "unreadable" };
+
+export function readHome(world: World, e: Entity): HomeRead {
   const raw = world.get(e, HomeCell.component);
-  if (raw === undefined) return undefined;
+  if (raw === undefined) return { is: "none" };
   const read = ObjectHome.safeParse(raw);
-  return read.success ? read.data : undefined;
+  return read.success ? { is: "home", home: read.data } : { is: "unreadable" };
+}
+
+/** An object's home as its cell holds it, or undefined: no cell, or one this build cannot read (`readHome` tells the two
+ * apart; a reader that writes on it must). */
+export function homeOf(world: World, e: Entity): ObjectHome | undefined {
+  const read = readHome(world, e);
+  return read.is === "home" ? read.home : undefined;
+}
+
+// WO mend A, 2026-11-28 (A1) — THE MOVE'S MARK: a second host cell, written in the transaction that clears an object's
+// staying props off the board (home-move.ts) and in the one that puts them back (`restoreStays`), so a desktop that reads
+// the board knows whose move left its staying props at their defaults. `moved`: that desktop's move took them (into its
+// own store); `restored`: a desktop whose claim lost late put back what its own move took. A desktop whose move finds
+// ANOTHER desktop's `moved` mark keeps nothing as moved: the board's staying props are that desktop's clear, not the
+// object's values, and the desktop that holds them puts them back (homes.ts). The same host namespace and the same
+// reasons as the home's cell (above); an older build skips it.
+
+/** The mark's behavior name. */
+export const MOVE_MARK_BEHAVIOR = "vibefield_host:moved";
+
+/** The mark's cell: the data component of a durable behavior no engine runs. */
+export const MoveMarkCell = defineBehavior(MOVE_MARK_BEHAVIOR, {
+  store: "durable",
+  schema: {
+    device: p.string(),
+    how: p.enum(["moved", "restored"]),
+  },
+});
+
+export interface MoveMark {
+  readonly device: string;
+  readonly how: "moved" | "restored";
+}
+
+/** The mark `e` carries: none, a mark, or one this build cannot read (read as another desktop's move: nothing is kept as
+ * moved over it, so a value is never lost to it; at worst a move waits). */
+export function moveMarkOf(world: World, e: Entity): MoveMark | "unreadable" | undefined {
+  const raw = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
+  if (raw === undefined) return undefined;
+  const { device, how } = raw;
+  return typeof device === "string" && device.length > 0 && (how === "moved" || how === "restored")
+    ? { device, how }
+    : "unreadable";
+}
+
+/** Whether `e`'s staying props are at their defaults by ANOTHER desktop's move (its `moved` mark, or a mark this build
+ * cannot read): a desktop `device` keeps none of them as moved. */
+export function clearedByAnother(world: World, e: Entity, device: string): boolean {
+  const mark = moveMarkOf(world, e);
+  return mark === "unreadable" || (mark?.how === "moved" && mark.device !== device);
+}
+
+/** Write `mark` into `e`'s mark cell inside the caller's transaction (unless it holds it already). */
+export function writeMoveMark(tx: GuardedTx, world: World, e: Entity, mark: MoveMark): void {
+  const was = moveMarkOf(world, e);
+  if (was !== "unreadable" && was?.device === mark.device && was.how === mark.how) return;
+  const cell = { device: mark.device, how: mark.how };
+  if (world.get(e, MoveMarkCell.component) === undefined)
+    tx.addComponent(e, MoveMarkCell.component, cell);
+  else tx.edit(e).set(MoveMarkCell.component, cell);
 }
 
 /** Write `home` into `e`'s cell inside the caller's transaction: added, or set whole where the object holds one. */
@@ -127,6 +199,58 @@ const parseOr = (text: string): unknown => {
     return text;
   }
 };
+
+/** A staying prop's value as its group cell holds it: a json prop as its string, as the board keeps it. */
+const rawOf = (field: { readonly kind?: string } | undefined, value: unknown): unknown =>
+  field?.kind === "json" && typeof value !== "string" ? JSON.stringify(value) : value;
+
+/** Whether every value in `values` (a kind's reading: a json prop parsed) is its staying prop's default. A name its kind
+ * does not declare as staying counts for nothing. */
+export function keptAtDefaults(
+  widget: WidgetType,
+  travels: readonly string[],
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  for (const { group, names } of staysOf(widget, travels)) {
+    const defaults = rawDefaults(widget, group);
+    for (const name of names)
+      if (Object.hasOwn(values, name) && rawOf(group.fields[name], values[name]) !== defaults[name])
+        return false;
+  }
+  return true;
+}
+
+/**
+ * WO mend A, 2026-11-28 (A1) — put back on the board what a move took, inside the caller's transaction: each staying prop
+ * `values` names whose board value is at its default now (what the clear left) is set to it, raw as its cell keeps it;
+ * every other field is copied as the cell holds it, byte for byte, as `clearStays` does. Answers the names it put back.
+ */
+export function restoreStays(
+  tx: GuardedTx,
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  values: Readonly<Record<string, unknown>>,
+): string[] {
+  const restored: string[] = [];
+  for (const { group, names } of staysOf(widget, travels)) {
+    const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
+    if (cell === undefined) continue;
+    const defaults = rawDefaults(widget, group);
+    const back = names.filter((name) => {
+      if (!Object.hasOwn(values, name)) return false;
+      const raw = rawOf(group.fields[name], values[name]);
+      return cell[name] === defaults[name] && raw !== defaults[name];
+    });
+    if (back.length === 0) continue;
+    const next: Record<string, unknown> = { ...cell };
+    for (const name of back) next[name] = rawOf(group.fields[name], values[name]);
+    tx.edit(e).set(group.component, next);
+    restored.push(...back);
+  }
+  return restored;
+}
 
 /** Whether any staying prop of `e` differs from its kind's default on the board. */
 export function staysAway(

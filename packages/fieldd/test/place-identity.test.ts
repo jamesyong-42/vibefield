@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PlaceFacts } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { DeviceService, localDeviceIdAt } from "../src/device-service";
+import { DeviceService, keptLocalDeviceIdAt, localDeviceIdAt } from "../src/device-service";
 import type { MeshClient } from "../src/mesh-client";
 import {
   type PlaceCatalog,
@@ -91,6 +91,33 @@ describe("PJ-2 §0 — the id a placeId hashes", () => {
     // a restart reads the same persisted id, linked or not
     expect(devicesOf(dataDir, meshOf().mesh).localDeviceId()).toBe(local);
     expect(localDeviceIdAt(dataDir)).toBe(local);
+  });
+
+  it("an unwritable data folder gives a per-boot id, which is served to nothing that keeps it (WO mend A, A4)", async () => {
+    const dataDir = scratch();
+    // the id's folder cannot be made: a file stands where it would be
+    writeFileSync(join(dataDir, "fieldd"), "not a folder");
+    const first = keptLocalDeviceIdAt(dataDir);
+    expect(first.kept).toBe(false);
+    expect(keptLocalDeviceIdAt(dataDir).id).not.toBe(first.id);
+    const { mesh, state } = meshOf();
+    const published: Record<string, unknown>[] = [];
+    Object.assign(mesh, {
+      setSlice: async (_store: string, slice: Record<string, unknown>) => {
+        published.push(slice);
+      },
+    });
+    const devices = devicesOf(dataDir, mesh);
+    expect(devices.durableLocalDeviceId()).toBeUndefined();
+    state.ulid = "01JA0000000000000000000001";
+    await devices.sync();
+    expect(published.length).toBeGreaterThan(0);
+    for (const slice of published) expect(slice).not.toHaveProperty("localDeviceId");
+    // a folder that keeps it serves it, the same id each boot
+    const kept = scratch();
+    const id = keptLocalDeviceIdAt(kept);
+    expect(id.kept).toBe(true);
+    expect(devicesOf(kept, meshOf().mesh).durableLocalDeviceId()).toBe(id.id);
   });
 
   it("keyed by the roster id a folder had three placeIds; keyed by the local id it keeps one", async () => {

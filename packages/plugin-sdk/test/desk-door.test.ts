@@ -170,7 +170,11 @@ describe("the SDK's /desk door", () => {
     }
     expectTypeOf(door.DESK_HOMES).toEqualTypeOf<iceKit.ServiceKey<door.DeskHomes>>();
     expectTypeOf<keyof door.DeskHomes>().toEqualTypeOf<
-      "livesHere" | "homeOf" | "homeProps" | "setHomeProps" | "subscribe"
+      "livesHere" | "homeOf" | "homeProps" | "setHomeProps" | "subscribe" | "waiting"
+    >();
+    // WO mend A (2026-11-28): why an object waits, settling or unavailable with fieldd's words (optional: older hosts)
+    expectTypeOf<door.DeskHomes["waiting"]>().toEqualTypeOf<
+      ((key: string) => door.DeskHomeWait | null) | undefined
     >();
     expectTypeOf<door.DeskHomes["livesHere"]>().toEqualTypeOf<(key: string) => boolean>();
     expectTypeOf<door.DeskHomes["homeOf"]>().toEqualTypeOf<

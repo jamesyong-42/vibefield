@@ -117,7 +117,40 @@ describe("the per-Mac store's doors (WO-3)", () => {
       home: { version: 2, props: { url: "https://a.example/" }, moved: true },
     });
     expect(kept.home).toEqual({ version: 2, props: { url: "https://a.example/" }, moved: true });
-    expect(ObjectRecord.safeParse({ ...base, home: { version: 0, props: {} } }).success).toBe(
+    // WO mend A, 2026-11-28 (A3): a home that does not parse reads as none, and the record keeps its name and grants
+    const unreadable = ObjectRecord.safeParse({ ...base, home: { version: 0, props: {} } });
+    expect(unreadable.success).toBe(true);
+    expect(unreadable.success && unreadable.data.home).toBeUndefined();
+    const fixed = ObjectRecord.parse(fixture("object-record.home-unreadable.json"));
+    expect(fixed).toMatchObject({ ref: "vf:obj/7hk2qx4m", key: "peer-a-7" });
+    expect(fixed.home).toBeUndefined();
+  });
+
+  it("marks an entry gone, and takes the mark back, changing nothing else (WO mend A, A11)", () => {
+    const at = { docId: "doc-1", key: "k1" };
+    expect(ObjectsHomeSetParams.safeParse({ ...at, gone: true }).success).toBe(true);
+    expect(ObjectsHomeSetParams.safeParse({ ...at, gone: false }).success).toBe(true);
+    expect(ObjectsHomeSetParams.safeParse({ ...at, drop: true, gone: true }).success).toBe(false);
+    expect(
+      ObjectRecord.parse({
+        format: 1,
+        ref: "vf:obj/7hk2qx4m",
+        docId: "doc-1",
+        key: "k1",
+        home: { version: 3, props: {}, gone: true },
+      }).home?.gone,
+    ).toBe(true);
+  });
+
+  it("bounds the entries one board keeps on one desktop, and so one frame (WO mend A, A11)", () => {
+    const entry = (i: number) => ({ key: `k${i}`, version: 1, props: {} });
+    const frame = (n: number) => ({
+      docId: "doc-1",
+      device: "local-a",
+      entries: Array.from({ length: n }, (_, i) => entry(i)),
+    });
+    expect(ObjectsHomeSnapshot.safeParse(frame(OBJECT_HOME_LIMITS.ENTRIES)).success).toBe(true);
+    expect(ObjectsHomeSnapshot.safeParse(frame(OBJECT_HOME_LIMITS.ENTRIES + 1)).success).toBe(
       false,
     );
   });

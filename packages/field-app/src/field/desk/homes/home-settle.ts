@@ -15,7 +15,12 @@ import type { DocSyncDocState } from "@vibefield/contracts";
 //     statement, contracts' docsync.ts), so there is no claim to wait for, and the acknowledgement alone stands it;
 //  3. bounded: at `SETTLE_MAX_MS` the claim stands anyway, so a peer that is offline or slow never holds the object.
 //     A claim such a peer made is the late merge (homes.ts): the desktop whose claim lost then hands its face over to be
-//     closed, refuses it a new one, and drops what it kept.
+//     closed, refuses it a new one, and gives back what its move took before it drops what it kept.
+// A claim this desktop wrote in an EARLIER session (`saved`): fieldd holds it already, so no save is waited for, only a
+// sync round that began after this session found it: an `in-step` word newer than `since`. A word fieldd said before
+// `since` is a round that may have run before another desktop's claim reached it, and does not count.
+// *Corrected WO mend A, 2026-11-28 (A1, A13):* a `saved` claim stood on ANY `in-step` word, even one older than `since`,
+// against the comment above `Settle`; it now waits for a newer one.
 
 /** The bound on a claim's settle: an autosave's quiet period (800 ms) and a sync round with the peers, many times over. */
 export const SETTLE_MAX_MS = 15_000;
@@ -55,11 +60,11 @@ export function settleOver(sources: SettleSources, opts: SettleOptions = {}): Se
     set: (fn: () => void, ms: number) => setTimeout(fn, ms),
     clear: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   };
-  return (docId, _since, how) =>
+  return (docId, since, how) =>
     new Promise<SettleOutcome>((resolve) => {
-      // a claim fieldd holds already: its word now (in step, or none) is a round that holds it
+      // a claim fieldd holds already: a round that began after `since` holds it (in step after it, or no peers)
       let phase: "save" | "ack" | "step" = how?.saved === true ? "step" : "save";
-      let ackedAt = 0;
+      let ackedAt = how?.saved === true ? since : 0;
       let done = false;
       const offs: (() => void)[] = [];
       const finish = (how: SettleOutcome): void => {
@@ -79,8 +84,13 @@ export function settleOver(sources: SettleSources, opts: SettleOptions = {}): Se
         }
         if (phase !== "step") return;
         const sync = sources.syncOf(docId);
-        if (sync === null || (sync.state === "in-step" && sync.updatedAt >= ackedAt))
+        if (sync === null) {
           finish("stood");
+          return;
+        }
+        // an acknowledgement's round: a word at or after it; an earlier session's claim: a word newer than `since`
+        const fresh = how?.saved === true ? sync.updatedAt > ackedAt : sync.updatedAt >= ackedAt;
+        if (sync.state === "in-step" && fresh) finish("stood");
       };
       offs.push(sources.onSave(check), sources.onSync(check));
       const timer = timers.set(() => finish("bounded"), maxMs);

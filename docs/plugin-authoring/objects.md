@@ -279,6 +279,14 @@ export interface DeskHomeDesktop {
   readonly online: boolean;
 }
 
+/** WO mend A (2026-11-28): why an object of a kind that lives where it is made is not run here yet, while where it lives
+ * is not settled: `settling` (its home is being settled: this desktop's claim standing its settle, or this desktop's id
+ * still being asked), or `unavailable` (this desktop cannot say where it lives: fieldd's UNAVAILABLE `{service, state}`,
+ * or a home written in a form this build cannot read). DESIGN.md §8 "An object that lives on another desktop", §9. */
+export type DeskHomeWait =
+  | { readonly why: "settling" }
+  | { readonly why: "unavailable"; readonly service: string; readonly state: string };
+
 /** What the host lends under `DESK_HOMES`. */
 export interface DeskHomes {
   /** True when this desktop runs the object: its kind lives everywhere, or its home is this desktop, settled. */
@@ -291,6 +299,9 @@ export interface DeskHomes {
   homeProps(key: string): Readonly<Record<string, unknown>> | undefined;
   /** Merge `patch` into them (null takes a prop out). Rejects where the object does not live: nothing is written. */
   setHomeProps(key: string, patch: Readonly<Record<string, unknown>>): Promise<void>;
+  /** WO mend A (2026-11-28): why the object is not run here while `homeOf` is null and `livesHere` false, or null: it
+   * lives here or elsewhere, or its kind lives everywhere. Absent on a host before it (read it as `settling`). */
+  waiting?(key: string): DeskHomeWait | null;
   /** Told when an object's home, its desktop's name or state, or its kept props change. Returns the unsubscribe. */
   subscribe(fn: () => void): () => void;
 }

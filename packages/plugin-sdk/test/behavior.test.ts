@@ -179,3 +179,23 @@ describe("mock host behavior binding", () => {
     ).rejects.toThrow(/descriptor does not match/);
   });
 });
+
+describe("the behavior door holds the host's namespace (WO mend A, 2026-11-28, E9)", () => {
+  it("refuses a behavior named in a namespace no plugin id can hold, the host's own among them", () => {
+    // ICE hands back an already defined handle for a second definition of the same name and shape: the door refuses first
+    const home = {
+      store: "durable",
+      schema: { device: p.string(), at: p.string(), how: p.enum(["made", "claimed"]) },
+    };
+    expect(() => defineBehavior("vibefield_host:home", home as never)).toThrowError(
+      /namespace "vibefield_host" is no plugin's/,
+    );
+    expect(() =>
+      defineBehavior("vibefield_host:moved", { store: "durable", schema: {} } as never),
+    ).toThrowError(/no plugin's/);
+    // a plugin's own namespace is the door's, as before
+    expect(defineBehavior("com.example.sdk:own-cell", { store: "durable", schema: {} }).name).toBe(
+      "com.example.sdk:own-cell",
+    );
+  });
+});

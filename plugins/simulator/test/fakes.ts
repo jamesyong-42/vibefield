@@ -11,6 +11,7 @@ import {
   DESK_HOMES,
   type DeskHold,
   type DeskHomes,
+  type DeskHomeWait,
   type Entity,
   type KindHost,
   kindPalette,
@@ -386,6 +387,8 @@ export function fakeHomes(at: {
   here: boolean;
   kept?: Record<string, unknown>;
   home?: { device: string; name: string; online: boolean } | null;
+  /** WO mend A (2026-11-28): why it waits, as the desk says it */
+  waiting?: DeskHomeWait | null;
 }) {
   const listeners = new Set<() => void>();
   const written: { key: string; patch: Readonly<Record<string, unknown>> }[] = [];
@@ -394,6 +397,7 @@ export function fakeHomes(at: {
     livesHere: () => state.here,
     homeOf: () => (state.here ? null : (state.home ?? null)),
     homeProps: () => (state.here ? { ...(state.kept ?? {}) } : undefined),
+    waiting: () => (state.here || state.home ? null : (state.waiting ?? null)),
     setHomeProps: async (key, patch) => {
       if (!state.here) throw new Error("not here");
       written.push({ key, patch });

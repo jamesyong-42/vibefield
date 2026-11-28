@@ -59,8 +59,9 @@ export interface ObjectDoorsDeps {
   /** a window's own token, by its id */
   isWindowToken(tokenId: string): boolean;
   /** WO-3 (2026-11-27): this desktop's stable id (`DeviceService.localDeviceId`, which no link, unlink or relink moves),
-   * as the `objects.home.*` doors tell the window: it is what the window's home stamp names */
-  device(): string;
+   * as the `objects.home.*` doors tell the window: it is what the window's home stamp names. WO mend A, 2026-11-28 (A4):
+   * undefined when the data folder does not keep it (`durableLocalDeviceId`): the doors then say UNAVAILABLE. */
+  device(): string | undefined;
   /** WO-3: where the per-Mac store's changes are said, by the board, the key and the props' names (never a value) */
   readonly logger?: Logger;
   /** the product API's stream floor on `objects.presence.subscribe` (tests) */
@@ -249,6 +250,19 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
   const knownBoard = (docId: string): void => {
     if (!boardKnown(docId)) throw new RpcCallError("NOT_FOUND", `no such board: ${docId}`, false);
   };
+  /** WO mend A, 2026-11-28 (A4): the desktop a home names, or UNAVAILABLE (the honest state): a data folder that keeps no
+   * id mints a new one each boot, and a home stamped with it would read as another desktop's after a restart */
+  const deviceKept = (): string => {
+    const device = deps.device();
+    if (device === undefined)
+      throw new RpcCallError(
+        "UNAVAILABLE",
+        "this desktop's id is not kept in its data folder, so where-made objects cannot be homed here",
+        false,
+        { service: "objects.home", state: "device-id-not-kept" },
+      );
+    return device;
+  };
 
   api.register("objects.home.get", (ctx, params) => {
     windowToken(ctx, "objects.home.get");
@@ -256,16 +270,18 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
     if (!parsed.success) throw bad("{ docId, key }");
     const { docId, key } = parsed.data;
     knownBoard(docId);
+    const device = deviceKept();
     objects.registry.readable();
-    return { device: deps.device(), entry: objects.registry.homeOf(docId, key) ?? null };
+    return { device, entry: objects.registry.homeOf(docId, key) ?? null };
   });
 
   api.register("objects.home.set", (ctx, params) => {
     windowToken(ctx, "objects.home.set");
     const parsed = ObjectsHomeSetParams.safeParse(params);
     if (!parsed.success) throw bad("{ docId, key, patch?, moved? } or { docId, key, drop: true }");
-    const { docId, key, patch, moved, drop } = parsed.data;
+    const { docId, key, patch, moved, drop, gone } = parsed.data;
     knownBoard(docId);
+    deviceKept();
     objects.registry.readable();
     if (drop === true) {
       if (objects.registry.dropHome(docId, key))
@@ -279,9 +295,22 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
         );
       return { entry: null };
     }
+    // WO mend A, 2026-11-28 (A11): the gone mark alone changes nothing else; it is refused for an object kept nothing for
+    if (patch === undefined && moved === undefined && gone !== undefined) {
+      const entry = objects.registry.markHomeGone(docId, key, gone);
+      if (entry === undefined)
+        throw new RpcCallError("NOT_FOUND", "this desktop keeps nothing for that object", false);
+      homeLog.info("fieldd.objects.home_gone", "A where-made object's kept props were marked", {
+        docId,
+        key,
+        gone,
+      });
+      return { entry };
+    }
     const entry = objects.registry.setHome(docId, key, {
       ...(patch !== undefined ? { patch } : {}),
       ...(moved === true ? { moved } : {}),
+      ...(gone !== undefined ? { gone } : {}),
     });
     homeLog.info("fieldd.objects.home_set", "A where-made object's kept props changed", {
       docId,
@@ -301,10 +330,11 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
     if (!parsed.success) throw bad("{ docId }");
     const { docId } = parsed.data;
     knownBoard(docId);
+    const device = deviceKept();
     objects.registry.readable();
     const frame = () => ({
       docId,
-      device: deps.device(),
+      device,
       entries: objects.registry.homesOn(docId),
     });
     let off: (() => void) | undefined;

@@ -19,6 +19,7 @@ import {
   link,
   microtasks,
   PANE,
+  WHERE_MADE,
 } from "./desk-homes-fixture";
 import { HOME_CELL, metaWordsOf, rawCellsOf } from "./desk-kinds-bundled";
 
@@ -48,19 +49,27 @@ function pair(later = false) {
   return { a, b, net: link([a, b]) };
 }
 
-/** One pane laid on the host's own road (a link card's drop, the applier): its props as given, stamped at once. */
+/** One pane laid on the host's own road (a link card's drop, the applier), as WO-5's makers lay one: spawned with what
+ * travels, and what stays handed to `madeHere`, which keeps it in this desktop's store once the stamp is written. */
 function hostMakes(d: Desktop, props: Record<string, unknown>): string {
   const widget = d.ce.catalog.widget(PANE);
   if (widget === undefined) throw new Error("no pane");
+  const travels = WHERE_MADE(PANE)?.travels ?? [];
+  const board = Object.fromEntries(
+    Object.entries(props).filter(([name]) => travels.includes(name)),
+  );
+  const stays = Object.fromEntries(
+    Object.entries(props).filter(([name]) => !travels.includes(name)),
+  );
   const e = d.ce.ops.spawnWidget(PANE, {
     x: 400,
     y: 40,
     w: widget.defaultSize.w,
     h: widget.defaultSize.h,
-    props,
+    props: board,
     undoable: false,
   });
-  d.homes.madeHere(e);
+  d.homes.madeHere(e, stays);
   return d.keyOf(e);
 }
 
@@ -139,9 +148,11 @@ describe("the home stamp: an object made on this desktop (WO-2)", () => {
     expect(a.homeOf(copy)).toMatchObject({ device: "local-a", how: "made" });
     expect(cellOf(a, copy, "page")["url"]).toBe("https://lumen.example/");
     expect(cellOf(a, copy, "props")).toMatchObject({ scheme: "dark", muted: false });
-    // the original, b's, is untouched here: a wrote nothing of it
+    // the original, b's, is untouched here: a wrote nothing of it, and its address is b's alone
     expect(a.homeOf(original)).toMatchObject({ device: "local-b" });
-    expect(cellOf(a, original, "page")["url"]).toBe(SECRET);
+    expect(a.store.entries.has(original)).toBe(false);
+    expect(b.store.entries.get(original)?.props).toMatchObject({ url: SECRET, muted: true });
+    expect(cellOf(a, original, "props")).toMatchObject({ scheme: "dark" });
   });
 
   it("an undo then a redo of a making brings the object back with its home on the making desktop", async () => {
@@ -170,8 +181,10 @@ describe("the home stamp: an object made on this desktop (WO-2)", () => {
     const key = hostMakes(a, { agentRun: RUN, runAddress: RUN_PAGE });
     expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "made" });
     await microtasks();
-    expect(cellOf(a, key, "props")["agentRun"]).toBe(RUN);
-    expect(cellOf(a, key, "page")["runAddress"]).toBe(RUN_PAGE);
+    // WO-5's makers (brought to their shape by WO mend A): kept in this desktop's store, never on the board
+    expect(a.store.entries.get(key)?.props).toEqual({ agentRun: RUN, runAddress: RUN_PAGE });
+    expect(cellOf(a, key, "props")["agentRun"]).toBe("");
+    expect(cellOf(a, key, "page")["runAddress"]).toBe("");
   });
 
   it("writes the home where an older build skips it: one cell of the object's own map, no word in the board's meta", async () => {

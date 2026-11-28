@@ -7,8 +7,9 @@ import { homesFor } from "./homes";
 // its board's travelling props, and the props that stay read from this desktop's store where it lives here, never from
 // the board. The kinds read the same through `DESK_HOMES` (the plugins' home.ts), so the host and a kind never read an
 // object two ways.
-//  - No homes running for the desk (no fieldd yet, a harness), a kind that lives everywhere, or an object no document
-//    keys: its board's props, as before.
+//  - A kind that lives everywhere, or an object no document keys: its board's props, as before.
+//  - WO mend A (2026-11-28, A8): no homes running for the desk (they start with its mount): what stays at its kind's
+//    defaults, never the board's (it fails closed, as `DESK_HOMES` does).
 //  - Here: what stays at its kind's defaults, with what this desktop keeps over them (its writes in flight included).
 //  - Elsewhere, or where it lives is not settled: what stays at its kind's defaults. A board that still carries a value
 //    (an older build's, before the desktop it lives on moved it) is never read here.
@@ -50,12 +51,11 @@ export function propsHere(
   const widget = type === undefined ? undefined : engine.catalog.widget(type);
   const homes = homesFor(engine);
   const key = engine.docs.current()?.store.keyOf(e) as string | undefined;
-  const state = key === undefined ? undefined : homes?.stateOf(key);
-  if (kind === undefined || widget === undefined || homes === null || state === undefined)
-    return { ...board };
+  const state = key === undefined ? undefined : (homes?.stateOf(key) ?? "settling");
+  if (kind === undefined || widget === undefined || state === undefined) return { ...board };
   const stays = staysAtDefaults(widget, kind.travels);
   const out: Record<string, unknown> = { ...board, ...stays };
-  if (state === "here" && key !== undefined)
+  if (state === "here" && key !== undefined && homes !== null)
     for (const [name, value] of Object.entries(homes.kept(key)?.props ?? {}))
       if (Object.hasOwn(stays, name)) out[name] = value;
   return out;
@@ -63,7 +63,9 @@ export function propsHere(
 
 /** `props` split for a maker of a `type` object: what the board takes (what travels, and anything the kind does not
  * declare, which the spawn refuses as before) and what this desktop keeps. A kind that lives everywhere, or a desk with
- * no homes running (its kinds then read their board's props, as before WO-5): the board's all. */
+ * no homes running: the board's all. WO mend A (2026-11-28, A8): an object made so is a pre-homes object (no stamp is
+ * written without homes), so the first desktop whose homes run claims it and moves what stays off the board into its
+ * store, as for any made before homes; it is read covered until then (`propsHere`, `DESK_HOMES`, the gate). */
 export function splitForMaking(
   engine: CanvasEngine,
   type: string,

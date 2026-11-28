@@ -59,7 +59,21 @@ export function fakeDoor(device: string) {
       }
       sets.push(params);
       if (params.drop === true) entries.delete(params.key);
-      else {
+      else if (
+        params.patch === undefined &&
+        params.moved === undefined &&
+        params.gone !== undefined
+      ) {
+        // WO mend A (A11): the gone mark alone, as fieldd's door takes it (refused for an object kept nothing for)
+        const was = entries.get(params.key);
+        if (was === undefined) throw new Error("this desktop keeps nothing for that object");
+        const { gone: _was, ...rest } = was;
+        entries.set(params.key, {
+          ...rest,
+          version: was.version + 1,
+          ...(params.gone ? { gone: true as const } : {}),
+        });
+      } else {
         const was = entries.get(params.key);
         const props: Record<string, unknown> = { ...(was?.props ?? {}) };
         for (const [name, value] of Object.entries(params.patch ?? {})) {

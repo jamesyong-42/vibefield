@@ -408,6 +408,9 @@ export const OBJECT_HOME_LIMITS = {
   PROP_NAME_CHARS: 64,
   /** One object's kept values as JSON: an address, a run, a binding and its settings. */
   ENTRY_BYTES: 64_000,
+  /** WO mend A, 2026-11-28 (A11): the objects one board keeps props for on one desktop, and so the entries one
+   * `objects.home.subscribe` frame carries: the where-made objects of a board that live on this Mac. */
+  ENTRIES: 256,
 } as const;
 
 /** WO-2 — how an object's home was written: by the desktop that made it (`made`), or, for an object made before homes
@@ -443,12 +446,15 @@ const HomeProps = z.record(HomePropName, z.unknown()).superRefine((props, ctx) =
 
 /** WO-3 — a where-made object's staying props as fieldd keeps them, on the object's own record (`ObjectRecord.home`).
  * `version` rises with every change; `moved` marks the one-time move of a claimed object's values off the board. A json
- * prop is kept as its value, never the board's string of it. */
+ * prop is kept as its value, never the board's string of it. `gone` (WO mend A, 2026-11-28, A11): the window found the
+ * object no longer on its board; fieldd drops a gone entry's values at its next start, when no undo of this desktop's
+ * can bring the object back (a window's ⌘Z dies with its session, an agent's undo with fieldd's memory). */
 export const ObjectHomeKept = z
   .object({
     version: z.number().int().min(1),
     props: HomeProps,
     moved: z.boolean().optional(),
+    gone: z.literal(true).optional(),
   })
   .passthrough();
 export type ObjectHomeKept = z.infer<typeof ObjectHomeKept>;
@@ -468,7 +474,10 @@ export const ObjectsHomeGetResult = z
 export type ObjectsHomeGetResult = z.infer<typeof ObjectsHomeGetResult>;
 
 /** WO-3 — `objects.home.set`: a patch of one object's kept props (each named prop's value; `null` takes it out), the
- * move's mark, or the whole entry dropped (a desktop whose claim lost keeps nothing). A drop carries nothing else. */
+ * move's mark, or the whole entry dropped (a desktop whose claim lost keeps nothing). A drop carries nothing else.
+ * `gone` (WO mend A, 2026-11-28, A11): `true` marks an entry whose object the board no longer holds, `false` takes the
+ * mark back (an undo brought it back); it changes nothing else, and is refused for an object this desktop keeps nothing
+ * for. */
 export const ObjectsHomeSetParams = z
   .object({
     docId: DeskDocId,
@@ -476,13 +485,25 @@ export const ObjectsHomeSetParams = z
     patch: HomeProps.optional(),
     moved: z.literal(true).optional(),
     drop: z.literal(true).optional(),
+    gone: z.boolean().optional(),
   })
   .passthrough()
   .superRefine((set, ctx) => {
-    if (set.drop === true && (set.patch !== undefined || set.moved !== undefined))
+    if (
+      set.drop === true &&
+      (set.patch !== undefined || set.moved !== undefined || set.gone !== undefined)
+    )
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a drop carries nothing else" });
-    if (set.drop !== true && set.patch === undefined && set.moved === undefined)
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a patch, the move's mark or a drop" });
+    if (
+      set.drop !== true &&
+      set.patch === undefined &&
+      set.moved === undefined &&
+      set.gone === undefined
+    )
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "a patch, the move's mark, the gone mark or a drop",
+      });
   });
 export type ObjectsHomeSetParams = z.infer<typeof ObjectsHomeSetParams>;
 export const ObjectsHomeSetResult = z.object({ entry: ObjectHomeEntry.nullable() }).passthrough();
@@ -492,7 +513,11 @@ export type ObjectsHomeSetResult = z.infer<typeof ObjectsHomeSetResult>;
  * desktop this fieldd is (what the window's home stamp names). */
 export const ObjectsHomeSubscribeParams = z.object({ docId: DeskDocId }).passthrough();
 export const ObjectsHomeSnapshot = z
-  .object({ docId: DeskDocId, device: HomeDevice, entries: z.array(ObjectHomeEntry) })
+  .object({
+    docId: DeskDocId,
+    device: HomeDevice,
+    entries: z.array(ObjectHomeEntry).max(OBJECT_HOME_LIMITS.ENTRIES),
+  })
   .passthrough();
 export type ObjectsHomeSnapshot = z.infer<typeof ObjectsHomeSnapshot>;
 
@@ -523,8 +548,11 @@ export const ObjectRecord = z
     /** absent until the window has told fieldd what it is */
     kind: KindId.optional(),
     /** WO-3 (2026-11-27) — a where-made object's staying props, kept on this desktop alone (`objects.home.*`). Absent
-     * on a record that keeps none, as every record written before it is; the format stays 1. */
-    home: ObjectHomeKept.optional(),
+     * on a record that keeps none, as every record written before it is; the format stays 1.
+     * WO mend A, 2026-11-28 (A3): read tolerantly — a `home` that does not parse reads as none, so the record keeps its
+     * name and its grants (fieldd's store says the problem in its log, `fieldd.objects.home_unreadable`); it is never a
+     * reason to set the whole record aside. */
+    home: ObjectHomeKept.optional().catch(undefined),
   })
   .passthrough();
 export type ObjectRecord = z.infer<typeof ObjectRecord>;

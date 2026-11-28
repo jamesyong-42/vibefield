@@ -41,6 +41,7 @@ import {
   faceWords,
   NO_FACE,
   VIEW_ONLY,
+  waitingWords,
 } from "./face";
 import { PHONE_ON_ITS_BOARD, type PhoneWhere, phoneProps } from "./home";
 import { DEFAULT_MODEL, PROP, SIMULATOR_KIND } from "./ids";
@@ -216,7 +217,7 @@ export function heldPartAt(
  * WO-5 (2026-11-27) — A COVERED PHONE (DESIGN.md §8 "An object that lives on another desktop", WO-D1 A): its own body, its
  * screen off (the dark panel), and over it, where it lives on another desktop, the readout naming that desktop (§9: "‹Mac›
  * runs this", "‹Mac› is offline" while the roster says so, over "iOS Simulator"). One whose home is not settled yet says
- * nothing. It never asks for a face; one it held while it lived here (a claim that lost late: the host has closed it) is
+ * so (WO mend A, 2026-11-28: "Checking where this runs"). It never asks for a face; one it held while it lived here (a claim that lost late: the host has closed it) is
  * let go. It offers no act, and takes no input (the local's `held`).
  */
 function coveredRecord(
@@ -228,11 +229,9 @@ function coveredRecord(
 ): PhoneInstance {
   if (local?.screen(ctx.entity) !== undefined) local.drop(ctx.entity);
   local?.offer(ctx.entity, undefined);
-  const said = where.is === "elsewhere" ? coveredWords(where.desktop, look) : undefined;
-  const notice =
-    said === undefined
-      ? undefined
-      : local?.notice(ctx.entity, G.shape.points, said.words, said.ink);
+  const said =
+    where.is === "elsewhere" ? coveredWords(where.desktop, look) : waitingWords(where.why, look);
+  const notice = local?.notice(ctx.entity, G.shape.points, said.words, said.ink);
   return {
     geometry: G,
     finish: G.finish,

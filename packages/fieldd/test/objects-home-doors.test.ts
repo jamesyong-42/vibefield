@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CallerContext } from "@vibefield/contracts";
-import { ObjectsHomeSetParams, ObjectsHomeSnapshot } from "@vibefield/contracts";
+import {
+  OBJECT_HOME_LIMITS,
+  ObjectsHomeSetParams,
+  ObjectsHomeSnapshot,
+} from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DeskObjects } from "../src/objects/desk-objects";
 import {
@@ -38,7 +42,11 @@ const ctxOf = (principal: CallerContext["principal"]): CallerContext => ({
 });
 const WINDOW = ctxOf({ kind: "local-token", tokenId: "tok-window", scopes: ["objects.window"] });
 
-function doors(desk: DeskObjects, events: LoggedEvents = []) {
+function doors(
+  desk: DeskObjects,
+  events: LoggedEvents = [],
+  device: () => string | undefined = () => DEVICE,
+) {
   const rows = new Map<string, Handler>();
   const subs = new Map<string, SubHandler>();
   const audited: unknown[] = [];
@@ -55,7 +63,7 @@ function doors(desk: DeskObjects, events: LoggedEvents = []) {
     audit: { required: record, revoke: record },
     isWindowToken: (id) => id === "tok-window",
     boardKnown: (docId) => docId === DOC,
-    device: () => DEVICE,
+    device,
     logger: capture(events),
   });
   const ask = async (method: string, ctx: CallerContext, params: unknown) => {
@@ -310,5 +318,70 @@ describe("the per-Mac store's doors (WO-3)", () => {
     }
     // the fixture ends on a drop
     expect(h.desk.registry.homeOf(DOC, "peer-a-7")).toBeUndefined();
+  });
+
+  // ── WO mend A, 2026-11-28 ──────────────────────────────────────────────────────────────────────────────────────
+  it("says UNAVAILABLE at every door while this desktop's id is not kept in its data folder, and keeps nothing (A4)", async () => {
+    const h = world();
+    const { ask, subs } = doors(h.desk, [], () => undefined);
+    const unavailable = {
+      kind: "UNAVAILABLE",
+      details: { service: "objects.home", state: "device-id-not-kept" },
+    };
+    await expect(ask("objects.home.get", WINDOW, { docId: DOC, key: "k1" })).rejects.toMatchObject(
+      unavailable,
+    );
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", patch: { url: SECRET } }),
+    ).rejects.toMatchObject(unavailable);
+    expect(() => subs.get("objects.home.subscribe")?.(WINDOW, { docId: DOC }, () => {})).toThrow(
+      expect.objectContaining(unavailable),
+    );
+    expect(h.desk.registry.homeOf(DOC, "k1")).toBeUndefined();
+    expect(h.desk.registry.find(DOC, "k1")).toBeUndefined();
+  });
+
+  it("marks a kept entry gone and takes the mark back; a fieldd start drops a gone entry's values and keeps its name (A11)", async () => {
+    const h = world();
+    const { ask } = doors(h.desk);
+    await ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", patch: { url: SECRET } });
+    await ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", patch: { url: RUN_ADDRESS } });
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", gone: true }),
+    ).resolves.toMatchObject({ entry: { key: "k1", gone: true, props: { url: SECRET } } });
+    // an undo brought k2 back after it was marked: the mark is taken back, nothing else changed
+    await ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", gone: true });
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", gone: false }),
+    ).resolves.toEqual({ entry: { key: "k2", version: 3, props: { url: RUN_ADDRESS } } });
+    // the mark is refused for an object kept nothing for, and names none
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k9", gone: true }),
+    ).rejects.toMatchObject({ kind: "NOT_FOUND" });
+    expect(h.desk.registry.find(DOC, "k9")).toBeUndefined();
+    // within this fieldd's life a gone entry is kept: an undo here may still bring its object back
+    expect(h.desk.registry.homeOf(DOC, "k1")?.props).toEqual({ url: SECRET });
+    const again = h.reopen();
+    expect(again.registry.homeOf(DOC, "k1")).toBeUndefined();
+    expect(again.registry.find(DOC, "k1")).toBeDefined();
+    expect(again.registry.homeOf(DOC, "k2")?.props).toEqual({ url: RUN_ADDRESS });
+    // and the drop is on disk: a second start finds the name alone
+    expect(h.reopen().registry.homeOf(DOC, "k1")).toBeUndefined();
+  });
+
+  it("keeps props for no more objects of one board than its bound, and a frame says no more than that (A11)", async () => {
+    const h = world();
+    const { ask } = doors(h.desk);
+    for (let i = 0; i < OBJECT_HOME_LIMITS.ENTRIES; i += 1)
+      h.desk.registry.setHome(DOC, `k${i}`, { patch: { muted: true } });
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "one-more", patch: { muted: true } }),
+    ).rejects.toMatchObject({ kind: "RESOURCE_EXHAUSTED" });
+    expect(h.desk.registry.find(DOC, "one-more")).toBeUndefined();
+    // one already kept still changes
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k0", patch: { muted: false } }),
+    ).resolves.toMatchObject({ entry: { key: "k0", version: 2 } });
+    expect(h.desk.registry.homesOn(DOC)).toHaveLength(OBJECT_HOME_LIMITS.ENTRIES);
   });
 });

@@ -62,7 +62,7 @@ import {
 } from "./layout";
 import { paneAddressOf } from "./live";
 import { createPaneLocal, type PaneLocal } from "./local";
-import { coveredReadout } from "./notice";
+import { coveredReadout, waitingReadout } from "./notice";
 import { PanePass } from "./pass";
 import { pageTexels } from "./sample-page";
 import { paneShaders } from "./shaders";
@@ -236,7 +236,7 @@ function headPlanOf(key: string, bitmap: HeadPlan["bitmap"]): HeadPlan {
  * glass in its finish, its device's cut, its head with its size readout and an empty capsule — and its screen covered: no
  * page, the film's black, and over it, where it lives on another desktop, the readout naming that desktop (§9's words: "‹Mac›
  * runs this", "‹Mac› is offline" while the roster says so, over "Browser · open it on ‹Mac›"). A pane whose home is not
- * settled yet says nothing over its film. It never asks for a face; one it held while it lived here (a claim that lost
+ * settled yet says so over its film (WO mend A, 2026-11-28: "Checking where this runs"). It never asks for a face; one it held while it lived here (a claim that lost
  * late: the host has closed it) is let go. It takes no input (the local's `held`), and is never laid in hand.
  */
 function coveredRecord(
@@ -251,10 +251,12 @@ function coveredRecord(
   const state = headStateOf("", S, undefined, null, undefined, false, { covered: true });
   const tpu = bandDensity(S, bandFor(ctx.view.zoom * ctx.view.dpr));
   const laid = local?.head(ctx.entity, S, state, tpu);
-  const notice =
-    where.is === "elsewhere"
-      ? local?.notice(ctx.entity, S, coveredReadout(where.desktop), inkOf(look))
-      : undefined;
+  const notice = local?.notice(
+    ctx.entity,
+    S,
+    where.is === "elsewhere" ? coveredReadout(where.desktop) : waitingReadout(where.why),
+    inkOf(look),
+  );
   return {
     geometry: G,
     finish: paneFinish(look, stringProp(ctx.props, "finish", "low-iron")),

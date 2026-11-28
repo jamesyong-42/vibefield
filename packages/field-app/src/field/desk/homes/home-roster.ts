@@ -1,5 +1,6 @@
 import { DeviceInfo, type ObjectLivesOn } from "@vibefield/contracts";
 import type { FielddClient } from "@vibefield/fieldd-client";
+import { askAgain, onReconnectedOver } from "../../../reconnect";
 
 // WO-4 (2026-11-27) — THE DESKTOPS A HOME NAMES. A where-made object's home names the desktop it lives on by that desktop's
 // STABLE id (fieldd's `localDeviceId`), and each desktop's slice says its stable id beside the roster's own key
@@ -85,54 +86,79 @@ export function desktopOf(roster: HomeRoster | null, device: string): ObjectLive
     : { device, name: named.name, online: named.online };
 }
 
-type RosterClient = Pick<FielddClient, "subscribe">;
+type RosterClient = Pick<FielddClient, "subscribe"> &
+  Partial<Pick<FielddClient, "onStatusChange" | "status">>;
 
 /** Follow fieldd's roster into `roster`: the snapshot first, then each whole list (a frame that arrives before the
- * snapshot is answered is held behind it, never overwritten by it). Returns the stop; fieldd away names nothing. */
+ * snapshot is answered is held behind it, never overwritten by it), and a reconnect's fresh snapshot (WO mend A,
+ * 2026-11-28, A5: the client replays the subscription with one, a whole list as any). A subscription that ended (a
+ * replay fieldd refused), or a subscribe refused as the socket closed under it, is asked again once the client is
+ * connected again (CP-3's `reconnect.ts`); meanwhile nothing is named. Returns the stop; fieldd away names nothing. */
 export function followRoster(
   client: RosterClient,
   roster: FedHomeRoster = windowRoster,
 ): () => void {
   let stopped = false;
   let off: (() => void) | undefined;
+  let again = false;
   const list = (payload: unknown): readonly unknown[] | undefined =>
     Array.isArray(payload) ? payload : undefined;
-  let ready = false;
-  const early: unknown[] = [];
-  client
-    .subscribe(
-      "device.subscribe",
-      {},
-      (payload, kind) => {
-        if (kind === "snapshot") return;
-        if (!ready) {
-          early.push(payload);
-          return;
-        }
-        const rows = list(payload);
-        if (rows !== undefined && !stopped) roster.take(rows);
-      },
-      { onEnded: () => roster.clear() },
-    )
-    .then(
-      (subscription) => {
-        if (stopped) {
-          subscription.unsubscribe();
-          return;
-        }
-        off = () => subscription.unsubscribe();
-        const first = list(subscription.snapshot);
-        if (first !== undefined) roster.take(first);
-        ready = true;
-        for (const payload of early.splice(0)) {
+  const follow = (): void => {
+    again = false;
+    let ready = false;
+    const early: unknown[] = [];
+    client
+      .subscribe(
+        "device.subscribe",
+        {},
+        (payload) => {
+          if (!ready) {
+            early.push(payload);
+            return;
+          }
           const rows = list(payload);
-          if (rows !== undefined) roster.take(rows);
-        }
-      },
-      () => roster.clear(), // fieldd away: nothing is named, and every home reads as "Another desktop"
-    );
+          if (rows !== undefined && !stopped) roster.take(rows);
+        },
+        {
+          onEnded: () => {
+            off = undefined;
+            again = !stopped;
+            roster.clear();
+          },
+        },
+      )
+      .then(
+        (subscription) => {
+          if (stopped) {
+            subscription.unsubscribe();
+            return;
+          }
+          off = () => subscription.unsubscribe();
+          const first = list(subscription.snapshot);
+          if (first !== undefined) roster.take(first);
+          ready = true;
+          for (const payload of early.splice(0)) {
+            const rows = list(payload);
+            if (rows !== undefined) roster.take(rows);
+          }
+        },
+        // fieldd away: nothing is named, and every home reads as "Another desktop"
+        (refusal: unknown) => {
+          again = !stopped && askAgain(refusal);
+          roster.clear();
+        },
+      );
+  };
+  const offReconnected =
+    typeof client.onStatusChange === "function"
+      ? onReconnectedOver(client as FielddClient)(() => {
+          if (again && !stopped) follow();
+        })
+      : undefined;
+  follow();
   return () => {
     stopped = true;
+    offReconnected?.();
     off?.();
     roster.clear();
   };

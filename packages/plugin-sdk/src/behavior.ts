@@ -2,9 +2,16 @@
 // §12.7 / PRC-4d). Definition modules are imported by manifest generation, so
 // this file must never reach the SDK root, ./canvas, React, or renderer hooks.
 
-import { type BehaviorHandle, describeBehavior } from "@vibecook/ice";
+import {
+  type BehaviorHandle,
+  describeBehavior,
+  defineBehavior as iceDefineBehavior,
+} from "@vibecook/ice";
 import type { BehaviorContribution } from "@vibefield/contracts";
-import { BehaviorContribution as BehaviorContributionSchema } from "@vibefield/contracts";
+import {
+  BehaviorContribution as BehaviorContributionSchema,
+  isWellFormedPluginId,
+} from "@vibefield/contracts";
 
 export type {
   AnyBehaviorAttachSpec,
@@ -35,7 +42,6 @@ export type {
 export {
   CameraLimits,
   ChildOf,
-  defineBehavior,
   describeBehavior,
   Position,
   PrefabId,
@@ -49,6 +55,22 @@ export {
   WireTo,
 } from "@vibecook/ice";
 export type { BehaviorContribution } from "@vibefield/contracts";
+
+/**
+ * ICE's `defineBehavior`, refused for a name whose namespace no plugin id can hold (WO mend A, 2026-11-28, E9). Behavior
+ * names are process-global, and ICE 0.23.0 hands back the defined handle for a second definition of a name with the same
+ * shape, so a plugin that named the host's own behaviors (`vibefield_host:home`, the home of a where-made object, and
+ * `vibefield_host:moved`) would be handed their cells. A plugin's behaviors live in its own namespace, which the
+ * manifest's law already holds a declared row to; this holds the door itself.
+ */
+export const defineBehavior: typeof iceDefineBehavior = ((name: string, spec: never) => {
+  const namespace = name.includes(":") ? name.slice(0, name.indexOf(":")) : name;
+  if (!isWellFormedPluginId(namespace))
+    throw new Error(
+      `defineBehavior("${name}"): its namespace "${namespace}" is no plugin's; name a behavior in your plugin's own`,
+    );
+  return iceDefineBehavior(name, spec);
+}) as typeof iceDefineBehavior;
 
 export interface BehaviorDeclarationOptions {
   /** Required by manifest validation when the behavior declares a tick hook. */

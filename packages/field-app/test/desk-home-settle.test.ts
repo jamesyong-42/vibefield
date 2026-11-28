@@ -126,11 +126,26 @@ describe("the claim's settle (WO-2)", () => {
   });
 
   it("waits for the sync round alone for a claim fieldd holds already (one written in an earlier session)", async () => {
+    // *Corrected WO mend A, 2026-11-28 (A1, A13):* this row asserted that a saved claim stands on an in-step word OLDER
+    // than `since` (said at 10, found at 5 000). Such a word is a round that may have run before another desktop's claim
+    // reached fieldd: only a word newer than `since` stands it
     const s = sources();
     s.syncIs({ state: "in-step", updatedAt: 10 });
     const seen = outcome(s.settle("doc-1", 5_000, { saved: true }));
     await microtasks();
+    expect(seen.value).toBeUndefined();
+    s.syncIs({ state: "in-step", updatedAt: 5_000 });
+    await microtasks();
+    expect(seen.value).toBeUndefined();
+    s.syncIs({ state: "in-step", updatedAt: 5_001 });
+    await microtasks();
     expect(seen.value).toBe("stood");
+    // no peers (fieldd says nothing of the board): nothing to wait for
+    const s0 = sources();
+    s0.syncIs(null);
+    const alone = outcome(s0.settle("doc-1", 5_000, { saved: true }));
+    await microtasks();
+    expect(alone.value).toBe("stood");
     const s2 = sources();
     s2.syncIs({ state: "pending", updatedAt: 10 });
     const later = outcome(s2.settle("doc-1", 5_000, { saved: true }));

@@ -199,4 +199,29 @@ describe("the person's acts on who holds what (OB-L1, OB-D9)", () => {
     chmodSync(fileOf(h.root, ref), 0o644);
     expect(h.reopen().registry.get(ref)).toBeUndefined();
   });
+
+  it("keeps a record whose kept props it cannot read: its name and grants stay, the props read as none, and the log says so (WO mend A, A3)", () => {
+    const events: { event: string; attrs: LogFields | undefined }[] = [];
+    const h = world({ logger: capture(events) });
+    const ref = h.refOf("k1");
+    h.desk.hand(ref, "run-a");
+    // a signed record whose `home` this build cannot read (a later build's, or a damaged write)
+    const { signature: _was, ...body } = JSON.parse(readFileSync(fileOf(h.root, ref), "utf8"));
+    const malformed = { ...body, home: { version: 0, props: "not props" } };
+    const signer = new RecordSigner({ keyPath: join(h.root, "objects.key") });
+    writeFileSync(
+      fileOf(h.root, ref),
+      JSON.stringify({ ...malformed, signature: signer.sign(malformed) }),
+      { mode: 0o600 },
+    );
+    const again = h.reopen();
+    expect(again.registry.get(ref)).toMatchObject({ ref, docId: DOC, key: "k1" });
+    expect(again.registry.get(ref)?.home).toBeUndefined();
+    expect(again.registry.grantOf(ref, "run-a")?.how).toBe("handed");
+    expect(again.registry.homeOf(DOC, "k1")).toBeUndefined();
+    expect(events.filter((e) => e.event === "fieldd.objects.set_aside")).toEqual([]);
+    const said = events.filter((e) => e.event === "fieldd.objects.home_unreadable");
+    expect(said).toHaveLength(1);
+    expect(JSON.stringify(said[0]?.attrs)).not.toContain("not props");
+  });
 });
