@@ -1326,6 +1326,59 @@ const CASES: readonly ThreadCase[] = [
       ]),
     },
   },
+  {
+    name: "cleared-later",
+    about:
+      "Spark history was cleared on Nov 26, and two conversations began after it (S20.4 as amended 2026-11-28): folded, the later one is shown, at work with no reply yet, and the earlier one is behind Earlier conversations (1). The cleared line has left: the next conversation after the clear had its first reply, and it does not come back at the start of the one after",
+    spark: sparkInput({
+      spark: { historyClearedAt: "2026-11-26T09:12:00.000Z" },
+      row: { status: "working" },
+    }),
+    runs: [
+      run("run-cl1", "2026-11-26T10:00:00.000Z", true),
+      run(RUN, "2026-11-27T11:58:00.000Z", true),
+    ],
+    raw: {
+      "run-cl1": [
+        runLine(run("run-cl1", "2026-11-26T10:00:00.000Z", true)),
+        moved(2, "2026-11-26T10:00:01.000Z", "s-cl1"),
+        said(3, "2026-11-26T10:00:30.000Z", {
+          text: "Start fresh",
+          input: "in-cl1",
+          state: "delivered",
+        }),
+        outcome(4, "2026-11-26T10:00:31.000Z", "in-cl1"),
+      ],
+      [RUN]: [
+        runLine(run(RUN, "2026-11-27T11:58:00.000Z", true)),
+        moved(2, "2026-11-27T11:58:01.000Z", "s-cl2"),
+        said(3, "2026-11-27T11:59:00.000Z", {
+          text: "Now the next part",
+          input: "in-cl2",
+          state: "delivered",
+        }),
+        outcome(4, "2026-11-27T11:59:01.000Z", "in-cl2"),
+      ],
+    },
+    turns: {
+      "s-cl1": turnsOf("s-cl1", [
+        {
+          key: "t-cl1",
+          prompt: "Start fresh",
+          at: "2026-11-26T10:00:31.000Z",
+          parts: [{ reply: "Started over.", at: "2026-11-26T10:02:00.000Z" }],
+        },
+      ]),
+      "s-cl2": turnsOf("s-cl2", [
+        {
+          key: "t-cl2",
+          prompt: "Now the next part",
+          at: "2026-11-27T11:59:01.000Z",
+          state: "open",
+        },
+      ]),
+    },
+  },
 ];
 
 /** `receipts`' spark, read four ways: idle, at work, waiting on you in its pane, and holding an item. */
@@ -1662,6 +1715,7 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
         "failed-unheld",
         "member-prompt",
         "failed-moved",
+        "cleared-later",
       ]),
     );
   });

@@ -654,6 +654,16 @@ export function sparkWorking(entry: SparkEntry): boolean {
   return entry.awake && entry.run?.alive === true && entry.run.status === "working";
 }
 
+/** Whether a conversation of the record other than the latest began at or after `since` (epoch ms): the spine lists
+ * every conversation, folded too (S20.4 as amended 2026-11-28). After a clear, the cleared line stands only while none
+ * did: the next conversation after it has had its first reply once another began, and the line never comes back at the
+ * start of a later one. `threadTopOf` and `threadFlowOf` read it alike. */
+export function laterConversationSince(spine: ThreadSpine, since: number): boolean {
+  return spine.conversations
+    .slice(0, -1)
+    .some((conversation) => lineTime(conversation.startedAt) >= since);
+}
+
 /** Whether a turn of the chain holds a reply at or after `since` (epoch ms): a reply row's own time, else its turn's. */
 function replyAtOrAfter(
   chain: readonly string[],
@@ -741,7 +751,10 @@ export function threadFlowOf(
   if (reading.dropped > 0)
     flow.push({ kind: "honest", key: "dropped", which: "dropped", words: FLOW_WORDS.dropped });
   const clearedAt = entry.spark.historyClearedAt ?? null;
-  const cleared = clearedAt !== null && !replyAtOrAfter(spine.chain, turns, lineTime(clearedAt));
+  const cleared =
+    clearedAt !== null &&
+    !laterConversationSince(spine, lineTime(clearedAt)) &&
+    !replyAtOrAfter(spine.chain, turns, lineTime(clearedAt));
   if (cleared && clearedAt !== null)
     flow.push({
       kind: "cleared",
