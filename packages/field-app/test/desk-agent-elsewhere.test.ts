@@ -251,9 +251,14 @@ describe("an agent's undo of a remove puts the object back where it lived (WO me
     });
     expect((undone as { text: string }).text).toContain("Studio Mac");
     expect((undone as { text: string }).text).toContain("left as it is");
+    // WO mend B2: the words name the person's ⌘Z only to say it does not reach an agent's change: it does not, here
+    expect((undone as { text: string }).text).toContain("⌘Z does not undo an agent's change");
     await microtasks();
     expect(keysOf(t.b, PANE)).toEqual([]);
     expect(t.b.store.sets).toEqual([]);
+    t.b.ce.docs.undo();
+    await microtasks();
+    expect(keysOf(t.b, PANE)).toEqual([]);
   });
 
   it("where it lives, restores its home too, and what it kept follows it to the new key", async () => {

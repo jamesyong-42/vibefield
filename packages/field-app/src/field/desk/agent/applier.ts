@@ -210,9 +210,11 @@ const WORDS = {
   elsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
   // WO mend B2 (2026-11-28): an agent's undo of a change to an object that lives on another desktop: what it keeps is
-  // kept there alone, so it would come back here without it (a run's pane as a person's)
+  // kept there alone, so it would come back here without it (a run's pane as a person's). The person's ⌘Z is named so
+  // nobody is sent to it: an agent's change is written outside the board's undo (`undoable: false`, OB-D11), so ⌘Z
+  // reaches it on no desktop.
   undoElsewhere: (livesOn: ObjectLivesOn): string =>
-    `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and what it keeps is kept on that desktop alone. Undone from this desktop, it would come back without it, so it was left as it is.`,
+    `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and what it keeps is kept on that desktop alone. Undone from this desktop, it would come back without it, so it was left as it is. The user's ⌘Z does not undo an agent's change, on this desktop or that one.`,
 } as const;
 
 const refused = (intent: ObjectIntent, fact: Fact, text: string): ObjectIntentAnswer => ({

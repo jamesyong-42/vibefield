@@ -6232,7 +6232,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   takes a run's custody, its run and its run's address: the copy is yours. **⌘D** and the **⌥-drag copy** are ICE's own
   and do not tell VibeField which object they copied, so their copies start as a new one does here until ICE names the
   source (petition BP-2). *Corrected 2026-11-28 (WO mend B2)* ‹draft›: **⌘D** is VibeField's own over ICE's keymap and
-  copies as Duplicate does. Only the **⌥-drag copy** waits on ICE naming its source (petition BP-2).
+  copies as Duplicate does, the desk's selection alone: never from a text field, the terminal or a pane's page, and
+  never while another view covers the desk. Only the **⌥-drag copy** waits on ICE naming its source (petition BP-2).
   **An agent at work on it** (WO-D3 A, "your own Macs") shows on your other desktops as on its own: the stroke and the
   stickers of "At work on the mat" (above), drawn there from the rows of the desktop where it lives, moving and saying
   what they say there, in **the neutral pearl** (`--vf-atwork-neutral`, §2.9) whatever its project. A project's

@@ -220,32 +220,59 @@ function spyKind(over: { readonly kind?: ObjectKind } = {}) {
 }
 
 describe("each service that names an object is scoped to the kind that asks (WO mend B2)", () => {
-  it("another kind never opens, navigates, picks up or puts down a pane, and is handed no host verb", async () => {
+  /** another plugin's kind on `a`'s desk, lent the desk's fakes */
+  async function stranger() {
     const { a, paneKey } = await board();
     const f = fakes();
     const host = spyKind().local(deskHost(a, f.lent));
-    const pane = a.entity(paneKey) as Entity;
-    // LIVE: a face the desk may not open, and nothing asked of the pages
-    const live = host.use?.(LIVE);
-    expect(Object.keys(live ?? {})).toEqual(["open"]);
-    const face = live?.open(paneKey, { url: PAGE }, () => {});
+    return { a, paneKey, f, host, pane: a.entity(paneKey) as Entity };
+  }
+
+  it("LIVE: another kind's open of a pane is a face the desk may not open, and nothing reaches the pages", async () => {
+    const { paneKey, f, host } = await stranger();
+    const face = host.use?.(LIVE)?.open(paneKey, { url: PAGE }, () => {});
     expect(face?.state()).toEqual({
       is: "failed",
       reason: "may-not: that object is not of this kind",
     });
+    expect(face?.texture()).toBeUndefined();
     expect(f.opens).toEqual([]);
-    // BROWSER_NAVIGATION: nothing sent
+  });
+
+  it("LIVE: is handed as the SDK says it, open alone, never the host's own verbs", async () => {
+    const { host } = await stranger();
+    expect(Object.keys(host.use?.(LIVE) ?? {})).toEqual(["open"]);
+  });
+
+  it("BROWSER_NAVIGATION: another kind's navigate of a pane answers false, and nothing is sent", async () => {
+    const { paneKey, f, host } = await stranger();
     const nav = host.use?.(BROWSER_NAVIGATION);
     expect(nav?.navigate(paneKey, { action: "go", url: "https://evil.example/" })).toBe(false);
-    expect(nav?.respec(paneKey, {})).toBe(false);
-    expect(nav?.evict?.(paneKey)).toBe(false);
     expect(f.sent).toEqual([]);
-    // DESK_HOLD: neither picked up nor put down
+  });
+
+  it("BROWSER_NAVIGATION: another kind's respec of a pane answers false, and nothing is sent", async () => {
+    const { paneKey, f, host } = await stranger();
+    expect(host.use?.(BROWSER_NAVIGATION)?.respec(paneKey, { viewport: [1, 1] })).toBe(false);
+    expect(f.sent).toEqual([]);
+  });
+
+  it("BROWSER_NAVIGATION: another kind's evict of a pane's texture answers false, and nothing is let go", async () => {
+    const { paneKey, f, host } = await stranger();
+    expect(host.use?.(BROWSER_NAVIGATION)?.evict?.(paneKey)).toBe(false);
+    expect(f.sent).toEqual([]);
+  });
+
+  it("DESK_HOLD: another kind neither picks a pane up nor puts it down", async () => {
+    const { f, host, pane } = await stranger();
     const hold = host.use?.(DESK_HOLD);
     expect(hold?.pickUp(pane)).toBe(false);
     expect(hold?.putDown?.(pane)).toBe(false);
     expect(f.held).toEqual([]);
-    // the devices and the byte store as the SDK says them: never the host's own verbs, never the keyed shelf
+  });
+
+  it("SIMULATOR_DEVICES and BLOB_STORE: handed as the SDK says them, never the host's own verbs nor the keyed shelf", async () => {
+    const { host } = await stranger();
     expect(Object.keys(host.use?.(SIMULATOR_DEVICES) ?? {})).toEqual(["attachable"]);
     expect(Object.keys(host.use?.(BLOB_STORE) ?? {}).sort()).toEqual(["get", "put"]);
   });
