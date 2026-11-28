@@ -1,15 +1,14 @@
+import { MEDIA_GRANT_MAX_CHARS, readMediaGrant } from "@vibefield/contracts";
 import type { Session } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
   createMediaGrantDoor,
   decideMediaGrant,
   type HeldMediaGrant,
-  MEDIA_GRANT_MAX_CHARS,
   MEDIA_GRANT_URLS,
   MediaGrantHolder,
   type MediaGrantSender,
   type MediaRequestDetails,
-  readMediaGrant,
 } from "../src/main/media-grant";
 
 // HR-V5 (2026-11-28, S19.5) — a video's address in the packaged app, main's half: the decision that puts the window's

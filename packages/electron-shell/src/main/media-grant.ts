@@ -1,4 +1,4 @@
-import { IndexEndpointSet } from "@vibefield/contracts";
+import { type MediaGrant, type MediaGrantRefusal, readMediaGrant } from "@vibefield/contracts";
 
 // HR-V5 (2026-11-28, S19.5) — A VIDEO'S ADDRESS IN THE PACKAGED APP, main's half. A video in Chat's thread plays in
 // place from History's service's own asset route (S8): its address carries no credential, and a `<video>` cannot add
@@ -8,7 +8,8 @@ import { IndexEndpointSet } from "@vibefield/contracts";
 // own request, and the service answers the window directly.
 //
 // Pure, like security-policy.ts: no Electron import, so the suite proves every refusal without Electron. security.ts
-// installs the hook over `decideMediaGrant`; the door that holds the grant is `createMediaGrantDoor`.
+// installs the hook over `decideMediaGrant`; the door that holds the grant is `createMediaGrantDoor`. What a window
+// hands the door is the contracts' `MediaGrantMessage`, read by their `readMediaGrant` (the preload reads it the same).
 //
 // Why each rule (a loose filter leaks the grant to another origin, or opens the route to any page):
 //  · `resourceType === "media"`: a video's or an audio's own fetches, never a script's (a page's fetch carries its
@@ -28,15 +29,8 @@ export const MEDIA_ASSET_PATH = /^\/api\/assets\/[0-9a-f]{64}\.(?:mp4|mov)$/;
 /** The hook's URL filter (S19.5): every request to the loopback address, any port; the decision does the rest. */
 export const MEDIA_GRANT_URLS: readonly string[] = ["http://127.0.0.1/*"];
 
-/** A grant as the window hands it over: the loopback origin it was minted for, the grant, when it expires (epoch
- * ms). The shape of `FieldMediaGrant` (field-app's `host.ts`). */
-export interface MediaGrant {
-  readonly origin: string;
-  readonly grant: string;
-  readonly expiresAt: number;
-}
-
-/** The one grant main holds, and the window that gave it. */
+/** The one grant main holds (the contracts' `MediaGrant`: its origin, the grant, its expiry), and the window that
+ * gave it. */
 export interface HeldMediaGrant extends MediaGrant {
   readonly webContentsId: number;
 }
@@ -77,45 +71,6 @@ export function decideMediaGrant(
     if (name.toLowerCase() === "authorization") return null;
   }
   return { ...details.requestHeaders, Authorization: `Rosetta-Grant ${held.grant}` };
-}
-
-/** The service's loopback origin, exactly as a window's ticket names it: `http://127.0.0.1:<port>`, port 1–65535,
- * no path (the contracts' own grammar, `IndexEndpointSet.restUrl`). */
-const LOOPBACK_ORIGIN = IndexEndpointSet.shape.restUrl;
-
-/** A grant fit for a header: RFC 7235's token68 (the service's `<payload>.<mac>` in base64url is one), so no space,
- * comma, quote or line break can reach the header's value. */
-const GRANT_TOKEN = /^[A-Za-z0-9._~+/-]+=*$/;
-
-/** The longest grant the door takes; the service's grants are a few hundred characters. */
-export const MEDIA_GRANT_MAX_CHARS = 4096;
-
-/** Why the door refused what a window handed it. */
-export type MediaGrantRefusal = "not-an-object" | "origin" | "grant" | "expires-at";
-
-/** Read what a window hands the door: a grant, `null` (clear it), or a refusal. Only the three fields are kept. */
-export function readMediaGrant(
-  raw: unknown,
-):
-  | { readonly ok: true; readonly grant: MediaGrant | null }
-  | { readonly ok: false; readonly refusal: MediaGrantRefusal } {
-  if (raw === null) return { ok: true, grant: null };
-  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, refusal: "not-an-object" };
-  const { origin, grant, expiresAt } = raw as Record<string, unknown>;
-  if (typeof origin !== "string" || !LOOPBACK_ORIGIN.safeParse(origin).success) {
-    return { ok: false, refusal: "origin" };
-  }
-  if (
-    typeof grant !== "string" ||
-    grant.length > MEDIA_GRANT_MAX_CHARS ||
-    !GRANT_TOKEN.test(grant)
-  ) {
-    return { ok: false, refusal: "grant" };
-  }
-  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= 0) {
-    return { ok: false, refusal: "expires-at" };
-  }
-  return { ok: true, grant: { origin, grant, expiresAt } };
 }
 
 /** Main's one grant. A new one replaces it, whichever window gives it; a window's `null` clears it when that window

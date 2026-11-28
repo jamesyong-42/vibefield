@@ -15,6 +15,7 @@ import type {
   FrameViewState,
   FrameZoomAct,
   GodviewDeckState,
+  MediaGrant,
   PictureSaveResult,
   RendererReplaceReason,
   ScreenshotCaptureResult,
@@ -200,10 +201,11 @@ declare global {
         save(bytes: Uint8Array<ArrayBuffer>): Promise<PictureSaveResult>;
       };
       /** HR-V5 (S19.5) — the window's video door: main adds the newest grant to this window's media requests for
-       * History's asset route; `null` clears it. A grant whose origin is not the service's loopback origin, or that
-       * is not fit for a header, throws here and is never sent. */
+       * History's asset route; `null` clears it. The grant is the contracts' `MediaGrant` (`MediaGrantMessage`'s three
+       * fields): one whose origin is not the service's loopback origin, or that is not fit for a header, throws here
+       * and is never sent. */
       media: {
-        setGrant(grant: { origin: string; grant: string; expiresAt: number } | null): void;
+        setGrant(grant: MediaGrant | null): void;
       };
       /** Godview round 3 — the deck's state said by name; main owns the
        * window's lights (GV-D11) and lends ⌘W by the same word. */

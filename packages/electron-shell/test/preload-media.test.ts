@@ -1,4 +1,7 @@
-import { IPC_CHANNELS } from "@vibefield/contracts";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { IPC_CHANNELS, readMediaGrant } from "@vibefield/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // HR-V5 (2026-11-28, S19.5) — the window's video door as the PAGE sees it and as main takes it: one preload method,
@@ -91,6 +94,39 @@ describe("the preload's video door (S19.5)", () => {
     expect(thrown).toBeInstanceOf(Error);
     expect(String((thrown as Error).message)).not.toContain(GRANT);
     expect(stub.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("the door's reading is the contracts' own (S19.5)", () => {
+  const PRELOAD = fileURLToPath(new URL("../src/preload/", import.meta.url));
+
+  it("refuses by the contracts' reading of the message: the preload's refusal word is the reader's", () => {
+    for (const raw of [
+      { ...grant, origin: "http://localhost:51234" },
+      { ...grant, grant: `${GRANT} x` },
+      { ...grant, expiresAt: 0 },
+      GRANT,
+    ]) {
+      const read = readMediaGrant(raw);
+      if (read.ok) throw new Error("the contracts' reader took a case the door must refuse");
+      expect(() => media().setGrant(raw)).toThrow(`(${read.refusal})`);
+    }
+    expect(stub.send).not.toHaveBeenCalled();
+  });
+
+  it("the preload imports Electron, the contracts and its own bridge files alone, never main (ESR §8.1)", () => {
+    const named: string[] = [];
+    for (const file of readdirSync(PRELOAD).filter((name) => name.endsWith(".ts"))) {
+      const source = readFileSync(join(PRELOAD, file), "utf8");
+      for (const match of source.matchAll(/\b(?:from\s+|import\(\s*|require\(\s*)"([^"]+)"/gu)) {
+        named.push(`${file}: ${match[1]}`);
+      }
+    }
+    expect(named.length).toBeGreaterThan(0);
+    const outside = named.filter(
+      (entry) => !/: (?:electron|@vibefield\/contracts(?:\/[a-z-]+)?|\.\/[a-z-]+)$/u.test(entry),
+    );
+    expect(outside).toEqual([]);
   });
 });
 
