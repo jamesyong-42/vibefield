@@ -27,6 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AGENT_CATALOG,
+  type AgentCatalogEntry,
   type IndexDiscoveriesResult,
   type IndexEnrollmentRecord,
   type IndexEnrollmentRecordV2,
@@ -35,6 +36,7 @@ import {
   LAYOUT,
   SOCKETS,
 } from "@vibefield/contracts";
+import { PROTOCOL_VERSION } from "@vibefield/rosetta-protocol/protocol-version";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import {
@@ -43,8 +45,10 @@ import {
   type FielddHealth,
   ROSETTAD_UNCONFIGURED,
   type RosettadHealth,
+  RosettadSupervisor,
 } from "../src/index";
 import { MockMgmtServer } from "../src/testing/mock-mgmt";
+import { SCRIPTED_ROW } from "./agent-catalog-fixture";
 import { nativeEndpoint } from "./native-harness";
 import { helloAs, until, WsRpc } from "./ws-rpc";
 
@@ -91,6 +95,10 @@ async function setup(
     /** HR-V2 (vfs-3b): a record of stores the daemon refuses at its start, written before boot: a profile's source
      * over the kind's own root (S1 `source-root-own`), which this build never writes */
     refusedRecord?: boolean;
+    /** HR-V2 (vf-fieldd.2's mend): a record of stores written before boot, as this build writes them */
+    stores?: IndexEnrollmentRecordV2;
+    /** AC-3: the catalog the doors and the record answer from (default: THE table) */
+    catalog?: readonly AgentCatalogEntry[];
   } = {},
 ): Promise<{ dataDir: string; mock: MockMgmtServer; daemon: FielddDaemon }> {
   const dataDir = mkdtempSync(join(tmpdir(), "vf-rosettad-daemon-"));
@@ -117,6 +125,13 @@ async function setup(
 `,
     );
   }
+  if (config.stores !== undefined) {
+    mkdirSync(join(dataDir, ...LAYOUT.INDEX_DIR), { recursive: true });
+    writeFileSync(
+      join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
+      `${JSON.stringify(config.stores)}\n`,
+    );
+  }
   const mock = new MockMgmtServer(nativeEndpoint(dataDir, SOCKETS.MGMT));
   await mock.start();
   cleanup.push(() => mock.stop());
@@ -131,6 +146,7 @@ async function setup(
     rosettadBin: config.rosettadBin ?? "/stand-in/rosettad",
     ...(config.onFatal === undefined ? {} : { onFatal: config.onFatal }),
     ...(config.real ? {} : { rosettadSpawn: fakeSpawner(config.mode ?? "ok") }),
+    ...(config.catalog !== undefined ? { agentCatalog: config.catalog } : {}),
     // an EMPTY home: even the real daemon discovers nothing installed here
     // and never reads the developer's own vendor roots
     rosettadHome: home,
@@ -829,6 +845,57 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       expect(profile?.sources).toMatchObject([{ kind: "claude-code", root }]);
     }, 120_000);
 
+    it("AC-D8 in format 2: a kind the catalog names and rosetta's binary lacks is refused at the start in rosetta's words; the kind's source leaves `sources` for `withheld`, its store stays, and the daemon comes up ready", async () => {
+      // the format-2 successor of agent-runtime.test.ts's "AC-D8 against the real daemon" (vf-fieldd.2's mend,
+      // 2026-11-28; the review's finding 3): fieldd keeps History up by reading rosetta's own line, `store "…" source #n
+      // (kind "…", root "…"): unknown agent kind`. The catalog is THE table and one row whose kind no binary registers,
+      // brought in before this boot; its store names the kind's own root, which the render writes as a source
+      const catalog = [
+        ...AGENT_CATALOG,
+        {
+          ...SCRIPTED_ROW,
+          id: "unregistered",
+          label: "Unregistered",
+          seams: { puppeteer: { provider: "unregistered" }, rosetta: { kind: "nope-agent" } },
+          layoutRoot: "~/.nope-agent",
+          offers: { ...SCRIPTED_ROW.offers, history: true },
+        },
+      ];
+      const { dataDir, daemon } = await setup({
+        rosettadBin: REAL_BIN as string,
+        real: true,
+        catalog,
+        stores: {
+          format: 2,
+          stores: [
+            {
+              name: "out-nope-agent",
+              bulk: { of: "outside", kind: "nope-agent" },
+              sources: [{ kind: "nope-agent" }],
+            },
+          ],
+          delete: [],
+          brought_in: [{ kind: "nope-agent", at: "2026-11-28T00:00:00.000Z" }],
+        },
+      });
+      const store = () =>
+        recordOnDisk(dataDir).stores.find((held) => held.name === "out-nope-agent");
+      await until(() => (store()?.withheld ?? []).length > 0, 60_000);
+      await steadyReady(daemon, 60_000);
+      // (1) the kind's source left `sources` for `withheld`, whole; (2) its store stays, with the decision
+      expect(store()?.sources).toEqual([]);
+      expect(store()?.withheld).toEqual([expect.objectContaining({ kind: "nope-agent" })]);
+      expect(store()?.bulk).toEqual({ of: "outside", kind: "nope-agent" });
+      expect(recordOnDisk(dataDir).brought_in).toEqual([
+        expect.objectContaining({ kind: "nope-agent" }),
+      ]);
+      // (3) the daemon serves the record: the store is listed, and History is up
+      expect((await daemon.index.stores()).stores.map((row) => row.name)).toContain(
+        "out-nope-agent",
+      );
+      expect((await daemon.index.status()).rosettad.phase).toBe("ready");
+    }, 120_000);
+
     it.fails("the record the scripted daemon refuses at start (a source over the kind's own root) is refused by rosetta too, and takes the lost-record road (KNOWN DEFECT above: the road ends on a record of no store)", async () => {
       const { dataDir, daemon } = await setup({
         rosettadBin: REAL_BIN as string,
@@ -843,5 +910,89 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       expect(aside).toHaveLength(1);
       expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
     }, 120_000);
+  },
+);
+
+// LEAD-DECISIONS-2 §11.4 (owed by vf-fieldd.2; built by its mend, 2026-11-28): the scripted daemon's format-2 lines had
+// met no real daemon. Each row of contracts' record fixture (every refusal case and every record it accepts) and the
+// record as this build writes it is read by the scripted daemon and by rosetta's own, over the home `/home/u` both judge
+// `source-root-own` by (the supervisor rows' home, which need not exist): both reach ready, or both refuse it before
+// ready in one `--enroll` line naming the same `<where>`, the part of the line fieldd reads; an unknown kind in the
+// same words. Each pair of lines is printed (`RECORD_ROW`).
+const CONTRACT_FIXTURES = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "contracts",
+  "fixtures",
+);
+type RecordRow = { case: string; accepted?: boolean; record: unknown };
+const RECORD_ROWS: readonly RecordRow[] = [
+  ...(JSON.parse(
+    readFileSync(join(CONTRACT_FIXTURES, "index-enrollment.format2.refusals.json"), "utf8"),
+  ) as RecordRow[]),
+  {
+    case: "the record as this build writes it",
+    accepted: true,
+    record: JSON.parse(
+      readFileSync(join(CONTRACT_FIXTURES, "index-enrollment.format2.vibefield.json"), "utf8"),
+    ),
+  },
+];
+/** S1's `<where>` at the head of a refusal: a store, a store's source, or a delete entry; absent for the whole record */
+const WHERE_RE =
+  /^(store "(?:[^"\\]|\\.)*"(?: source #\d+ \(kind "(?:[^"\\]|\\.)*", root "(?:[^"\\]|\\.)*"\))?|delete #\d+ \("(?:[^"\\]|\\.)*"\)): /;
+
+/** One daemon's read of `record`: whether it came up ready, and the one line it said instead, after `--enroll <file>: `. */
+async function readBy(
+  record: unknown,
+  spawnProcess: typeof spawn | undefined,
+): Promise<{ ready: boolean; said: string | null }> {
+  const root = mkdtempSync(join(tmpdir(), "vf-rosettad-row-"));
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  const enrollFile = join(root, ...LAYOUT.INDEX_ENROLLMENT_FILE);
+  mkdirSync(dirname(enrollFile), { recursive: true });
+  writeFileSync(enrollFile, JSON.stringify(record));
+  const sup = new RosettadSupervisor({
+    bin: spawnProcess === undefined ? (REAL_BIN as string) : "/stand-in/rosettad",
+    dbPath: join(root, ...LAYOUT.INDEX_DB),
+    announceDir: join(root, ...LAYOUT.INDEX_DAEMONS_DIR),
+    tokenFile: join(root, ...LAYOUT.INDEX_TOKEN_FILE),
+    grantKeyFile: join(root, ...LAYOUT.INDEX_GRANT_KEY_FILE),
+    home: "/home/u",
+    enrollFile,
+    expectedProtocolVersion: PROTOCOL_VERSION,
+    ...(spawnProcess !== undefined ? { spawnProcess } : {}),
+    timings: { RESTART_MAX: 0, STARTUP_TIMEOUT_MS: 30_000 },
+  });
+  cleanup.push(() => sup.stop());
+  const origin = await sup.start();
+  if (origin === null) await until(() => sup.state().phase === "failed", 30_000);
+  const head = `rosettad: --enroll ${enrollFile}: `;
+  const line = sup.state().enrollRefusals[0];
+  return {
+    ready: origin !== null,
+    said: line === undefined ? null : line.startsWith(head) ? line.slice(head.length) : line,
+  };
+}
+
+describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BIN))(
+  "the scripted daemon and rosetta read a record of stores alike (HR-V2, S1) — against the real rosettad (opt-in via FIELDD_ROSETTAD_BIN)",
+  () => {
+    for (const row of RECORD_ROWS) {
+      it(`${row.case}: ${row.accepted === true ? "both reach ready" : "both refuse it before ready, naming the same place"}`, async () => {
+        const scripted = await readBy(row.record, fakeSpawner("ok"));
+        const rosetta = await readBy(row.record, undefined);
+        console.log(`RECORD_ROW ${JSON.stringify({ case: row.case, scripted, rosetta })}`);
+        expect(scripted.ready, "the scripted daemon").toBe(row.accepted === true);
+        expect(rosetta.ready, `rosetta: ${rosetta.said}`).toBe(row.accepted === true);
+        if (row.accepted === true) return;
+        const where = (said: string | null) => WHERE_RE.exec(said ?? "")?.[1] ?? null;
+        expect(rosetta.said, "rosetta said one --enroll line").not.toBeNull();
+        expect(where(rosetta.said)).toBe(where(scripted.said));
+        if (scripted.said?.endsWith(": unknown agent kind") === true)
+          expect(rosetta.said).toBe(scripted.said);
+      }, 90_000);
+    }
   },
 );
