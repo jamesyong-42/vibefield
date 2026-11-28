@@ -934,9 +934,8 @@ describe("clearing spark history (S16 item 8)", () => {
   });
 
   // HR-V4 (2026-11-28): the record names no sparks store and its try stands (a record port that answers no
-  // refusal for a bulk it holds no store of). There is no store to read and no tomb to write, so nothing would commit
-  // such a clear: it is refused `reading` as `bulk-unknown` is, before any stop, and the sparks' own half never runs
-  // without tombs.
+  // refusal for a bulk it holds no store of). There is no store to read: such a clear is refused `reading` as
+  // `bulk-unknown` is, before any stop, and nothing of the sparks is touched.
   it("with no sparks store in the record and a try that stands, still refused reading before any stop: no clear runs with no store to tomb", async () => {
     const e = env({ store: null, sparkMarks: false, live: ["run-vela"] });
     e.record.wouldPublish = (bulk, rows) => {
@@ -1002,6 +1001,131 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
     await e.clearer.clear();
     expect(runFiles(e)[e.vela.id]).toEqual([]);
+  });
+
+  // HR-V4 (2026-11-28): the record names the sparks' store and the store lists nothing, and no live mark is the
+  // sparks' (after any Sparks clear, until a spark talks again): the plan tombs nothing and no tomb is written, so
+  // nothing commits the clear and I8 has nothing to finish. The sparks' own half still ran as if committed: every
+  // spark's lines moved aside first, then the records, and a record the disk would not take held the publish and
+  // answered `clearing`. That spark kept its session, and the next ready removed its lines.
+  it("a clear whose store lists nothing writes no tomb: a spark's record the disk will not take keeps that spark's session and its lines together, the others are cleared and the record published; answered clearing, and the next clear finishes it", async () => {
+    const e = env({ listed: [], sparkMarks: false });
+    const real = e.sparkStore.clearHistory.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.clearHistory = (id, at) => {
+      if (fail && id === e.vela.id) throw new Error("ENOSPC: no space left on device");
+      return real(id, at);
+    };
+    expect(await refusedWith(e.clearer.clear())).toEqual(CLEARING);
+    // no tomb: the store listed nothing and no live mark is the sparks'
+    expect(e.tombs).toEqual([]);
+    expect(e.log.some((line) => line.startsWith("tombstone"))).toBe(false);
+    // each spark's record before its lines; Vela's, refused, keeps her session and her lines
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBeUndefined();
+    expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
+    // Orion's record says the clear (its own time: no tomb gave one) and his lines are gone, a deleted spark's too
+    expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
+    expect(e.sparkStore.get(e.orion.id)?.historyClearedAt).toBe(AT);
+    expect(e.files()[e.orion.id]).toEqual(["kept.json", "notes.txt"]);
+    expect(e.files()["sp-gone0003"]).toEqual(["kept.json", "notes.txt"]);
+    // no tomb names a session a spark could revive, so the record is published all the same
+    expect(e.log.filter((line) => /^(clear|apply)/.test(line))).toEqual(["clear sparks", "apply"]);
+    // nothing reads the clear as under way or unfinished, and I8 has nothing to finish: Vela as she was
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    expect(e.bulks.sparksUnfinishedAt()).toBeUndefined();
+    expect((await e.bulks.list()).bulks.find((bulk) => bulk.id === "sparks")?.state).toBe("kept");
+    expect(await e.bulks.finishInterrupted()).toEqual([]);
+    expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    // the disk back: the next clear finishes Vela
+    fail = false;
+    expect(await e.clearer.clear()).toEqual({
+      cleared: { conversations: 0, bytes: 4096 },
+      sparks: 2,
+      stopped: 0,
+    });
+    expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
+  });
+
+  // HR-V4 (2026-11-28): with no tomb and the sparks unread, the own half moved every spark's lines aside all the same
+  // and wrote no record, and the next ready removed them while every spark kept its session.
+  it("a clear whose store lists nothing and the sparks unread: refused clear-failed, retryable, before anything changed: no record written, no line moved, nothing published", async () => {
+    const e = env({ listed: [], sparkMarks: false });
+    const filesBefore = e.files();
+    const real = e.sparkStore.list.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.list = () => {
+      if (fail) throw new Error("EIO: the sparks could not be read");
+      return real();
+    };
+    expect(await refusedWith(e.clearer.clear())).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "clear-failed" },
+    });
+    fail = false;
+    expect(e.tombs).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.log.filter((line) => /^(record|clear|apply)/.test(line))).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
+    expect(await e.bulks.finishInterrupted()).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+  });
+
+  // HR-V4 (2026-11-28): the same clear, its own half done and its record not published (thrown, or refused): no tomb
+  // stands, so I8 has nothing to finish and the next publish carries the record's clear; every spark's record says
+  // the clear, and the next ready lets the lines it moved aside go.
+  it("a clear whose store lists nothing and whose record is not published: answered clearing, every spark's record written; nothing is unfinished, and the next ready removes the lines it moved aside", async () => {
+    for (const fault of ["throw", "rolled-back"] as const) {
+      const e = env({ listed: [], sparkMarks: false });
+      e.faults.apply = fault;
+      expect(await refusedWith(e.clearer.clear()), fault).toEqual(CLEARING);
+      expect(e.tombs, fault).toEqual([]);
+      expect(
+        e.log.filter((line) => /^(clear|apply)/.test(line)),
+        fault,
+      ).toEqual(["clear sparks", "apply"]);
+      for (const spark of [e.vela, e.orion]) {
+        expect(e.sparkStore.get(spark.id)?.session, fault).toBeUndefined();
+        expect(e.sparkStore.get(spark.id)?.historyClearedAt, fault).toBe(AT);
+      }
+      expect(runFiles(e), fault).toEqual({ "sp-gone0003": [], [e.orion.id]: [], [e.vela.id]: [] });
+      expect(e.bulks.clearing("sparks"), fault).toBe(false);
+      expect(e.bulks.sparksUnfinishedAt(), fault).toBeUndefined();
+      expect(await e.bulks.finishInterrupted(), fault).toEqual([]);
+      expect(e.files(), fault).toEqual({
+        "sp-gone0003": ["kept.json", "notes.txt"],
+        [e.orion.id]: ["kept.json", "notes.txt"],
+        [e.vela.id]: ["kept.json", "notes.txt"],
+      });
+    }
+  });
+
+  it("a clear whose store lists nothing answers done with no conversation: each spark's record says the clear, its lines are removed, the record is published", async () => {
+    const e = env({ listed: [], sparkMarks: false, live: ["run-vela"] });
+    expect(await e.clearer.clear()).toEqual({
+      cleared: { conversations: 0, bytes: 4096 },
+      sparks: 2,
+      stopped: 1,
+    });
+    expect(e.tombs).toEqual([]);
+    expect(e.log.filter((line) => /^(clear|apply)/.test(line))).toEqual(["clear sparks", "apply"]);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(AT);
+    }
+    expect(e.files()).toEqual({
+      "sp-gone0003": ["kept.json", "notes.txt"],
+      [e.orion.id]: ["kept.json", "notes.txt"],
+      [e.vela.id]: ["kept.json", "notes.txt"],
+    });
   });
 
   // HR-V4 (2026-11-28; S16 item 8 step 10): a lost record leaves an older generation of the

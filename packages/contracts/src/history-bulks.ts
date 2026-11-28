@@ -268,8 +268,8 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * In order, as fieldd runs it (HR-V4, 2026-11-28; the comment gave an earlier order): it refuses `splitting` and
  * `reading`, and tries the record it would publish before it stops anything, with no condition (S15.7 as amended,
  * 2026-11-28: a refusal there answers as every clear's try does and stops no run; with no sparks store in the record
- * the try answers that the record holds no store of the bulk, and the clear is refused `reading`, since it would
- * write no tomb and nothing would commit it). Then it waits, for a bounded time, for the sparks' wakes under way;
+ * the try answers that the record holds no store of the bulk, and the clear is refused `reading`, since there is no
+ * store to read). Then it waits, for a bounded time, for the sparks' wakes under way;
  * stops every live run of the sparks; reads what the sparks store holds and looks at the sparks' runs once more;
  * tries the record again with what it would tombstone; tombstones what the store holds with the sparks' live marks.
  * Then, before the record changes, it moves each spark's run files aside (keeping `kept.json`) and for each spark
@@ -285,7 +285,15 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * History, a spark's record could not be written, a spark's lines were left in place) answers `clearing` of `index`,
  * NOT retryable (2026-11-28; it answered `clear-failed` or `records-unreadable` of `compose`), with the sparks'
  * sessions already dropped where their records were written. It is finished at the next ready; lines left in place
- * after the record was published are moved by the next Sparks clear. */
+ * after the record was published are moved by the next Sparks clear.
+ *
+ * A sparks store that lists nothing, with no live mark of the sparks' (after any Sparks clear, until a spark talks
+ * again), is tombstoned with nothing: no tomb is written, so nothing commits the clear and nothing is left for the
+ * next ready to finish (2026-11-28). At the same point each spark's record is written first, and its run files are
+ * moved aside only once its record is written: a spark whose record could not be written keeps its session and its
+ * lines together, the record is published all the same (no tomb names a session a spark could revive), and the
+ * clear answers `clearing`; the next Sparks clear finishes that spark. With the sparks unread it writes and moves
+ * nothing, publishes nothing, and answers `clear-failed`. */
 export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
 export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
 
