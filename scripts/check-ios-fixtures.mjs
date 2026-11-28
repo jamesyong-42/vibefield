@@ -368,6 +368,8 @@ const sparkFixtures = [
   "compose-sparks-list.valid.json",
   "compose-sparks-list.merged.json",
   "compose-sparks-list.turned.json",
+  // HR-V7 (2026-11-28; S16 item 9) — a spark's summary says when its history was cleared (`historyClearedAt`)
+  "compose-sparks-list.cleared.json",
   "needs-list.valid.json",
   "needs-list.merged.json",
   "needs-item.question.json",
