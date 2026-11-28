@@ -140,19 +140,26 @@ public final class HistoryCache: @unchecked Sendable {
   /// HR-V7 (2026-11-27, DESIGN.md §9 "History on the phone") — the sessions this cache keeps a document of for a
   /// desktop, read from the documents themselves (a file's name is a hash). Reading them is not a use: the LRU's
   /// order stands. A document that will not decode is passed over here, and goes at its next read.
+  ///
+  /// HR-V7 (mend, 2026-11-27) — the names are listed under the lock and each file is read under it alone; the
+  /// decoding (up to the whole bound's worth of JSON) is done outside it, so a main-actor read or write of the cache
+  /// never waits on the scan. A file that leaves between the listing and its read is passed over.
   public func keptSessions(device: String) -> Set<String> {
-    lock.withLock {
-      let dir = deviceURL(device)
-      guard let names = try? files.contentsOfDirectory(atPath: dir.path) else { return [] }
-      var sessions = Set<String>()
-      for name in names where name.hasSuffix(".json") && name != "ledger.json" && name != Self.clearedName {
-        guard let data = try? Data(contentsOf: dir.appendingPathComponent(name)),
-          let kept = try? JSONDecoder().decode(KeptDocument.self, from: data)
-        else { continue }
-        sessions.insert(kept.document.id)
+    let dir = deviceURL(device)
+    let names: [String] = lock.withLock {
+      ((try? files.contentsOfDirectory(atPath: dir.path)) ?? []).filter {
+        $0.hasSuffix(".json") && $0 != "ledger.json" && $0 != Self.clearedName
       }
-      return sessions
     }
+    var sessions = Set<String>()
+    for name in names {
+      let url = dir.appendingPathComponent(name)
+      guard let data = lock.withLock({ try? Data(contentsOf: url) }),
+        let kept = try? JSONDecoder().decode(KeptDocument.self, from: data)
+      else { continue }
+      sessions.insert(kept.document.id)
+    }
+    return sessions
   }
 
   /// HR-V7 — every kept document of one session of a desktop, whatever its stamp: the session was cleared there.
