@@ -165,6 +165,19 @@ describe("the thread's plates (TH-1; HR-V5: the shipping thread over History, st
     );
   });
 
+  it("draws a reply as it arrives at the foot, in Thinking…'s place, in the view's own prose", async () => {
+    // 2026-11-28 (S18; DESIGN.md §8 "A reply as it arrives"): the plate's record holds one frame of a reply half
+    // written, and History's demo holds its turn at work with no reply yet
+    await plate("thread-arriving");
+    expect($(".tr-conv")?.dataset.convState).toBe("ready");
+    const prose = $('[data-conv-row="tail"] [data-row="preview"] .tr-conv__prose');
+    expect(words(prose)).toBe(
+      "The composer's fix holds on both desks. Next I'll run the phone's suite and",
+    );
+    expect(prose?.querySelector("strong")?.textContent).toBe("both");
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).toBeNull();
+  });
+
   it("says the honest lines", async () => {
     await plate("thread-honest");
     expect($$('[data-row="honest"]').map((row) => row.dataset.honest)).toEqual([

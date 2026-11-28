@@ -31,6 +31,7 @@ import { type SparkEntry, sparkEntriesOf } from "../chat/spark-status";
 import type { SparksReading } from "../chat/sparks-feed";
 import { type StartersReading, startersOf } from "../chat/starters";
 import { ThreadLedger, type ThreadMark, threadMarksOf } from "../chat/thread-marks";
+import { type TranscriptStream, transcriptStream } from "../chat/thread-stream";
 import type { PendingSay } from "../chat/transcript-items";
 import { type TranscriptReading, transcriptReadingOf } from "../chat/transcript-port";
 import { paneTextOf } from "../frame/cards/card-text";
@@ -273,6 +274,7 @@ export const CHAT_STATES = [
   "thread-earlier",
   "thread-receipts",
   "thread-thinking",
+  "thread-arriving",
   "thread-honest",
   "thread-reading",
   "thread-unreadable",
@@ -313,12 +315,13 @@ export const CHAT_STATE_LABEL: Record<ChatState, string> = {
   "not-started": "Not started",
   waiting: "Waiting on you",
   thread: "A thread, two runs joined",
-  "thread-tools": "Its tools opened",
-  "thread-long": "A long reply",
+  "thread-tools": "Its tools, a press opens them",
+  "thread-long": "A long conversation",
   "thread-asleep": "Asleep, drawn",
   "thread-earlier": "Every conversation",
   "thread-receipts": "Receipts",
   "thread-thinking": "Thinking",
+  "thread-arriving": "A reply as it arrives",
   "thread-honest": "Honest lines",
   "thread-reading": "Reading",
   "thread-unreadable": "Can't read",
@@ -363,6 +366,7 @@ export function chatReadingOf(state: ChatState): SparksReading {
     case "thread-unreadable":
       return { state: "ready", entries: sparkEntriesOf(SPARKS, ROWS) };
     case "thread-thinking":
+    case "thread-arriving":
       return {
         state: "ready",
         entries: sparkEntriesOf(
@@ -499,6 +503,7 @@ export const CHAT_CHOSEN: Record<ChatState, string | null> = {
   "thread-earlier": "sp-juno0001",
   "thread-receipts": "sp-juno0001",
   "thread-thinking": "sp-juno0001",
+  "thread-arriving": "sp-juno0001",
   "thread-honest": "sp-juno0001",
   "thread-reading": "sp-juno0001",
   "thread-unreadable": "sp-juno0001",
@@ -932,14 +937,31 @@ const RECEIPT_LINES = [
   said(9, "session", minutesAgo(40), { session: "c1" }),
 ];
 
-/** What a plate's flow reads: the record as the reader holds it, this window's sends it does not show yet, whether
- * the earlier conversations are asked for, and the tool lines opened. */
+/** What a plate's flow reads: the record as the reader holds it (a reply as it arrives in its stream), this window's
+ * sends it does not show yet, and whether the earlier conversations are asked for. *Amended 2026-11-28:* the tool
+ * lines it opened (`opened`) went: the shared view opens its own, on a press. */
 export interface FlowPlate {
   readonly reading: TranscriptReading;
   readonly pending?: readonly PendingSay[];
   readonly earlier?: boolean;
-  readonly opened?: readonly string[];
 }
+
+/** A reading with the reader's stream of a reply as it arrives (S18), as the transcript reader hands it. */
+function streamedOf(reading: TranscriptReading, stream: TranscriptStream): TranscriptReading {
+  return reading.state === "ready" ? { ...reading, stream } : reading;
+}
+
+/** Juno's reply as it arrives: one frame of the record's socket, its run's message half written (S18). */
+const ARRIVING = transcriptStream();
+ARRIVING.heard({
+  type: "partial",
+  run: "run-juno",
+  message: "msg-arriving",
+  turnAt: minutesAgo(1),
+  index: 0,
+  text: "The composer's fix holds on **both** desks. Next I'll run the phone's suite and",
+  at: minutesAgo(0),
+});
 
 const READ_JUNO = transcriptReadingOf(JUNO_RUNS, JUNO_LINES);
 const READ_JUNO_WHOLE = transcriptReadingOf(JUNO_RUNS, JUNO_LINES, { whole: true });
@@ -990,7 +1012,7 @@ const READ_VELA = transcriptReadingOf(
 /** The plates whose thread is drawn (TH-1), each through the product's own reading of fixture lines. */
 export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
   thread: { reading: READ_JUNO },
-  "thread-tools": { reading: READ_JUNO, opened: ["tools:run-juno-2:5"], earlier: false },
+  "thread-tools": { reading: READ_JUNO, earlier: false },
   "thread-long": {
     reading: transcriptReadingOf(
       [run("run-juno", HATCH, true)],
@@ -1014,6 +1036,31 @@ export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
     ),
   },
   "thread-asleep": { reading: READ_KIWI },
+  // Juno at work on your ask, its newest turn with no reply yet: the reply as it arrives stands in Thinking…'s place
+  "thread-arriving": {
+    reading: streamedOf(
+      transcriptReadingOf(
+        [run("run-juno", HATCH, true)],
+        new Map([
+          [
+            "run-juno",
+            [
+              said(1, "run", minutesAgo(30), { runtimeRunId: "run-juno", fresh: true }),
+              said(2, "you", minutesAgo(1), {
+                via: "chat",
+                text: "Is the composer's fix in on both desks?",
+                input: "in-a",
+                state: "queued",
+              }),
+              said(3, "outcome", minutesAgo(1), { of: "in-a", state: "delivered" }),
+              said(4, "session", minutesAgo(30), { session: "c1" }),
+            ],
+          ],
+        ]),
+      ),
+      ARRIVING,
+    ),
+  },
   "thread-earlier": { reading: READ_JUNO_WHOLE, earlier: true },
   "thread-receipts": {
     reading: transcriptReadingOf(

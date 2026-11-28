@@ -43,6 +43,8 @@ const HISTORY_OF_PLATE: Partial<Record<ChatState, HistoryOf>> = {
   "thread-long": { ago: 12, demo: { turns: 24, seed: 9, media: true } },
   "thread-receipts": { ago: 45, demo: { turns: 2, seed: 3 } },
   "thread-thinking": { ago: 3, demo: { turns: 3, seed: 11, live: true } },
+  // its newest turn at work with no reply yet: the reply as it arrives stands at the foot (S18)
+  "thread-arriving": { ago: 3, demo: { turns: 3, seed: 11, live: true } },
 };
 
 const NO_HISTORY: HistoryOf = { ago: 0, demo: { turns: 0 } };
