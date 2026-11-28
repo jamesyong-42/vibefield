@@ -1417,12 +1417,16 @@ async function realWorld(
   cleanup.push(() => daemon.stop());
   await until(() => daemon.health().rosettad.phase === "ready", 30_000);
   const win = await windowOf(daemon, ["index.read", "index.search", "index.manage"], "real");
+  // the session indexed, not only listed, as index-timeline's world waits for it (HR-V2, vfs-3b, 2026-11-28): on a
+  // record that holds the store from the first start, a snapshot asked as soon as the row was listed failed inside
+  // rosetta once in a whole suite ("internal: snapshot read failed")
   let sid = "";
   await untilAsync(async () => {
     const found = (await win.call("index.sessions", {
       nativeSessionIds: [FIXTURE_NATIVE_ID],
     })) as IndexSessionsResult;
-    sid = found.rows[0]?.sessionId ?? "";
+    const row = found.rows[0];
+    sid = row?.streamState === "indexed" ? row.sessionId : "";
     return sid !== "";
   }, 90_000);
   return { daemon, win, sid, mock };
