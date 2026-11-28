@@ -42,6 +42,9 @@ public struct ChatThreadFeed: Sendable, Equatable {
   public private(set) var reads: [String: Read] = [:]
   /// whether a session holds turns older than its first held one
   public private(set) var moreBefore: [String: Bool] = [:]
+  /// the sessions whose last first page said `withheld` and no turn has changed since: History still holds them behind
+  /// their first read, so a socket live again with no snapshot (a resume that replayed nothing) does not make them live
+  private var withheldNow: Set<String> = []
 
   public init() {}
 
@@ -54,6 +57,7 @@ public struct ChatThreadFeed: Sendable, Equatable {
   /// its socket live; `withheld`: the service holds the session behind its first read. A first page replaces what was
   /// held of the session: it is the session as it is.
   public mutating func snapshot(_ session: String, turns page: [ChatThreadTurn], moreBefore more: Bool, withheld: Bool) {
+    if withheld { withheldNow.insert(session) } else { withheldNow.remove(session) }
     if withheld, page.isEmpty {
       reads[session] = .withheld
       return
@@ -73,6 +77,7 @@ public struct ChatThreadFeed: Sendable, Equatable {
       held.append(turn)
     }
     turns[session] = held
+    withheldNow.remove(session)
     if reads[session] == .catchingUp || reads[session] == .withheld || reads[session] == .asked {
       reads[session] = .live
     }
@@ -103,9 +108,10 @@ public struct ChatThreadFeed: Sendable, Equatable {
   }
 
   /// The socket is live again with no snapshot to say so (a resume that replayed nothing, then caught up): a read that
-  /// said Catching up… is live, what is held unchanged.
+  /// said Catching up… is live, what is held unchanged; a session History still withholds behind its first read is
+  /// withheld again, never live and empty (S11; HR-V7, 2026-11-28).
   public mutating func live(_ session: String) {
-    if reads[session] == .catchingUp { reads[session] = .live }
+    if reads[session] == .catchingUp { reads[session] = withheldNow.contains(session) ? .withheld : .live }
   }
 
   /// The read could not be had: what is held stays.
@@ -125,6 +131,7 @@ public struct ChatThreadFeed: Sendable, Equatable {
   public func heldAgain() -> ChatThreadFeed {
     var held = self
     held.reads = [:]
+    held.withheldNow = []
     return held
   }
 

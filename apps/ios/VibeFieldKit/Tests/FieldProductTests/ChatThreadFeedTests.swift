@@ -70,6 +70,34 @@ struct ChatThreadFeedTests {
     #expect(feed.turns(of: ["s0", "s1"]).keys.sorted() == ["s1"], "the flow reads the chain's sessions it holds")
   }
 
+  @Test("a session withheld behind its first read stays withheld through a drop: the socket live again keeps it so")
+  func withheldThroughADrop() {
+    var feed = ChatThreadFeed()
+    feed.asked("s1")
+    feed.snapshot("s1", turns: [], moreBefore: false, withheld: true)
+    feed.catchingUp("s1")
+    feed.live("s1")
+    #expect(feed.reads["s1"] == .withheld, "History still withholds it: never drawn as an empty session")
+    #expect(!feed.answeredEmpty("s1"))
+    // turns held and withheld: the same
+    var held = ChatThreadFeed()
+    held.snapshot("s2", turns: [Self.turn("t1", 10)], moreBefore: false, withheld: true)
+    held.catchingUp("s2")
+    held.live("s2")
+    #expect(held.reads["s2"] == .withheld && held.turns["s2"]?.count == 1)
+    // a first page that is not withheld, or a turn changed, ends the withholding: the next live is live
+    held.snapshot("s2", turns: [Self.turn("t1", 10)], moreBefore: false, withheld: false)
+    held.catchingUp("s2")
+    held.live("s2")
+    #expect(held.reads["s2"] == .live)
+    var changed = ChatThreadFeed()
+    changed.snapshot("s3", turns: [], moreBefore: false, withheld: true)
+    changed.changed("s3", Self.turn("t1", 10))
+    changed.catchingUp("s3")
+    changed.live("s3")
+    #expect(changed.reads["s3"] == .live)
+  }
+
   @Test("the next read: the newest first; an older one only at the top, the newest older first, three at once at most")
   func next() {
     let chain = ["s1", "s2", "s3", "s4", "s5"]

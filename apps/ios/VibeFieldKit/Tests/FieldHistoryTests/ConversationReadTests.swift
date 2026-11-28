@@ -394,6 +394,27 @@ struct ConversationReadTests {
     withExtendedLifetime(read) {}
   }
 
+  @Test("a drop on a session History still withholds: the socket live again leaves it withheld, never live and empty")
+  func dropOnAWithheldSession() async throws {
+    let source = ScriptedConversationSource()
+    let fed = ConversationFed()
+    let read = ConversationRead(
+      sessionId: "s1", open: { _ in .success(source) }, sink: fed.sink, renewEvery: .seconds(3_600))
+    await read.start()
+    let handlers = try #require(source.handlers)
+    handlers.onSnapshot?(([], "w1", false, true))
+    handlers.onStatus?(.live)
+    #expect(fed.feed.reads["s1"] == .withheld)
+    handlers.onStatus?(.connecting)
+    #expect(fed.feed.reads["s1"] == .catchingUp)
+    handlers.onStatus?(.syncing)
+    // rosetta answers a resume whose ring gap is empty with caught_up alone, withheld session or not
+    handlers.onStatus?(.live)
+    #expect(fed.feed.reads["s1"] == .withheld, "History still withholds it: not live, not an empty session")
+    #expect(!fed.feed.answeredEmpty("s1"))
+    withExtendedLifetime(read) {}
+  }
+
   @Test("one renewal for the GETs in flight at one expiry: each asks it, one grant is asked of the home")
   func oneRenewalInFlight() async throws {
     let plane = CountingTickets()

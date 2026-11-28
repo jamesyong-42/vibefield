@@ -207,6 +207,28 @@ struct ChatThreadModelTests {
     #expect(catching.rows.last == .catchingUp(key: "tail", words: "Catching up…"))
   }
 
+  @Test("a session History still withholds, after a drop and a resume that replayed nothing: the reading hold stays")
+  func withheldAfterAResume() {
+    var feed = ChatThreadFeed()
+    feed.asked("s1")
+    feed.snapshot("s1", turns: [], moreBefore: false, withheld: true)
+    let before = Self.model(feed: feed)
+    feed.catchingUp("s1")
+    feed.live("s1")
+    let after = Self.model(feed: feed)
+    #expect(before.hold == .reading(line: "Reading Vela's conversation…"))
+    #expect(after.hold == before.hold, "never the rows of an empty session")
+    var held = ChatThreadFeed()
+    held.asked("s1")
+    held.snapshot("s1", turns: [Self.turn("t1")], moreBefore: false, withheld: true)
+    held.catchingUp("s1")
+    let catching = Self.model(feed: held)
+    held.live("s1")
+    let live = Self.model(feed: held)
+    #expect(catching.rows.last == .catchingUp(key: "tail", words: "Catching up…"))
+    #expect(live.rows.last == catching.rows.last, "Catching up… leaves the foot only when History stops withholding")
+  }
+
   @Test("a new spark whose record names no session yet: its hello, from the record alone, with no read asked")
   func hello() {
     let model = Self.model(reading: Self.reading(session: nil), spark: Self.spark(new: true, live: Self.run))
