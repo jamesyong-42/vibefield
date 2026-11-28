@@ -15,7 +15,7 @@ import { HistoryBulks } from "../src/history-bulks";
 import { admitHistoryWindow, ClearedSessions, liveRunsOver } from "../src/history-doors";
 import type { BulkRecordPort, MarksPort, StoreClientPort } from "../src/history-ports";
 import { RpcCallError } from "../src/native-link";
-import { testRecord } from "./index-record-fixture";
+import { recordEnv, testRecord } from "./index-record-fixture";
 
 // HR-V4 (vh-6, 2026-11-28; S16, S15.7) — History's doors, wired: who they answer (EL7), the runs live now by the bulk
 // their session belongs to (`LiveRunsPort` over the runtime), a cleared session's NOT_FOUND, and the bulks' answers
@@ -274,9 +274,121 @@ describe("a cleared session's NOT_FOUND says so (S16, the third settle's row)", 
   });
 });
 
-// ── the bulks over the real record's model (settle-4 AFTER vf-doors.1 row 4) ──
+// ── the bulks over the real record's model (HR-V4, vh-6, 2026-11-28; S15.7 as amended: the try's answers) ──
+
+const AT = "2026-11-28T12:00:00.000Z";
+const failure = (work: Promise<unknown>) =>
+  work.then(
+    () => undefined,
+    (error: unknown) => error as RpcCallError,
+  );
 
 describe("History's bulks over the real record's model (S15.7 as amended, vh-6)", () => {
+  /** A written record that keeps the Agent Profile "work": one sign-in root of the catalog's first kind, published
+   * and taken. rosetta's list names the profile's store live and read. `refused` is the kinds the daemon refuses now
+   * (the record's env), `homes` the sparks' homes the render takes in. */
+  function profileWorld() {
+    const dir = mkdtempSync(join(tmpdir(), "vf-history-doors-"));
+    dirs.push(dir);
+    const refused = new Set<string>();
+    const homes = [...HOMES];
+    const record = testRecord(join(dir, "enrollment.json"), {
+      env: () => recordEnv({ homes, refusedKinds: refused }),
+      seeded: true,
+    });
+    record.enrollRoot({
+      kind: KIND,
+      dataRoot: join(dir, "profiles", "work", "sign-in-1a2b3c4d"),
+      set: "work",
+    });
+    record.publish();
+    record.accept();
+    const store = record.bulks().find((bulk) => bulk.id === "profile:work")?.store;
+    const applied: string[] = [];
+    const tombed: string[] = [];
+    const deleted: string[] = [];
+    const bulks = new HistoryBulks({
+      record: {
+        ...portOf(record),
+        apply: async () => {
+          applied.push("apply");
+          record.publish();
+          return { state: "deferred" };
+        },
+      },
+      client: {
+        stores: async () => ({
+          format: 2,
+          stores:
+            store === undefined
+              ? []
+              : [
+                  {
+                    name: store,
+                    state: "live",
+                    named: true,
+                    sources: [],
+                    sessions: 3,
+                    bytes: 3000,
+                    canonical_ready: true,
+                  },
+                ],
+          legacy: null,
+          split: null,
+        }),
+        storeSessions: async () => [],
+        reloadEnrollment: async () => {
+          throw new Error("reloaded outside the record");
+        },
+        deleteStore: async (name) => {
+          deleted.push(name);
+          throw new Error("a store was deleted");
+        },
+      },
+      census: async () => [],
+      sparks: () => [],
+      homes: HOMES,
+      marks: {
+        live: () => [],
+        tombs: () => [],
+        tombstone: (rows) => {
+          tombed.push(...rows.map((row) => row.session));
+          return rows.length;
+        },
+        isMarked: () => false,
+      },
+      runs: {
+        settled: () => true,
+        liveIn: () => [],
+        stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+      },
+      now: () => new Date(AT),
+    });
+    return { record, bulks, store, refused, homes, applied, tombed, deleted };
+  }
+
+  it("a kept profile whose kind the daemon refuses now: its clear is refused reading, retryable, and nothing changes", async () => {
+    const w = profileWorld();
+    expect(w.store).toBeDefined();
+    // read now, the clear's record stands the try
+    expect(w.record.wouldPublish("profile:work", [], AT)).toBeUndefined();
+    // the kind excused: the profile's store holds a source it takes in by folder that is not read now
+    w.refused.add(KIND);
+    w.record.publish();
+    expect(w.record.wouldPublish("profile:work", [], AT)?.rule).toBe("not-read");
+    const error = await failure(w.bulks.clear("profile:work"));
+    expect(error).toMatchObject({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "index", state: "reading" },
+    });
+    // no tomb, no record applied, no store deleted, the profile's bulk on the store it had
+    expect(w.tombed).toEqual([]);
+    expect(w.applied).toEqual([]);
+    expect(w.deleted).toEqual([]);
+    expect(w.record.bulks().find((bulk) => bulk.id === "profile:work")?.store).toBe(w.store);
+  });
+
   function world() {
     const dir = mkdtempSync(join(tmpdir(), "vf-history-doors-"));
     dirs.push(dir);
