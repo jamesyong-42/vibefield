@@ -946,6 +946,13 @@ ink, closing 7 past its start on the star with no tail, its glow 0.8 of an agent
 where the nib ran dry; by night it is light, and lights the mat beside it. No project is dealt white, so a white line
 says "a spark" before the face is read; the neutral pearl (§2.9) is a grey at the ink's lightness, never this white. As
 dealt it reads 6.3:1 by day and 9.2:1 and 13.3:1 by night.
+*Corrected 2026-11-28 (WO mend B2; VF-PM's ruling, kept for James's eye)* ‹draft›: **on another of the person's
+desktops a spark's line is not starlight.** An object of a kind that lives where it is made shows its agents there from
+the rows the desktop it lives on shares (§8 "An object that lives on another desktop"), and every one of those rows is
+drawn in the neutral pearl, a spark's own included. Starlight says a spark is at work on this desk; what is drawn there
+is a report of work on another Mac, which nothing here runs, and the pearl says that alike for every agent and every
+spark. Its star and its words still say which spark it is. "The same for every spark" holds on the desktop the
+object lives on.
 
 **The nineteen statuses.** These are a spark's. Coding and Debugging are an agent's work and never a
 spark's face.
@@ -6072,7 +6079,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   exception; §2.9's rules on the mat), and beside it, down the object's right side, a die-cut sticker per agent, its
   catalog mark on foil (§2.8). A spark at work there is its own live star, free, drawing its line in starlight (§2.10);
   an agent a spark started wears that spark's star printed on its sticker. Colour says whose; motion and words say what
-  (§2.5, §2.6).
+  (§2.5, §2.6). *Corrected 2026-11-28 (WO mend B2; VF-PM's ruling, kept for James's eye)* ‹draft›: on a desktop the
+  object does not live on, a spark's line is drawn in the neutral pearl, as every agent's there is ("An object that
+  lives on another desktop", below; §2.10's correction says why).
   **Where.** VibeField's own WebGL2 overlay, one `.vf-atwork` layer in the desk's box, below `.vf-peers`, the bar and
   the line. ICE 0.17.0 offers a host no pass of its own, so the overlay stands over ICE's canvas, ICE's own marks
   included: it is not one of the mat's marks (the desk's chrome, above) and not chrome either, but a mark VibeField
@@ -6222,7 +6231,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   address, its mute and the Custom device's settings, a phone its binding, so a bound phone's copy is bound. It never
   takes a run's custody, its run and its run's address: the copy is yours. **⌘D** and the **⌥-drag copy** are ICE's own
   and do not tell VibeField which object they copied, so their copies start as a new one does here until ICE names the
-  source (petition BP-2).
+  source (petition BP-2). *Corrected 2026-11-28 (WO mend B2)* ‹draft›: **⌘D** is VibeField's own over ICE's keymap and
+  copies as Duplicate does. Only the **⌥-drag copy** waits on ICE naming its source (petition BP-2).
   **An agent at work on it** (WO-D3 A, "your own Macs") shows on your other desktops as on its own: the stroke and the
   stickers of "At work on the mat" (above), drawn there from the rows of the desktop where it lives, moving and saying
   what they say there, in **the neutral pearl** (`--vf-atwork-neutral`, §2.9) whatever its project. A project's
