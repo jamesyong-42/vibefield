@@ -184,6 +184,9 @@ export interface TerminalAgentHost extends AgentHost {
    * executable in its forwarder role, else none, and puppeteer's own script
    * runner decides. Chosen once, when the host is made. */
   forwarderRuntime: AgentForwarderRuntime | undefined;
+  /** puppeteer's `AgentHost.terminalInputSeen` (0.4.16, S13 item 5), declared here as well so this host always
+   * answers it: whether a person's input has reached the terminal since its spawn, never the host's own writes. */
+  terminalInputSeen(runtimeSessionId: string): boolean;
 }
 
 /** puppeteer's `AgentHost` over the floor's agent cell. */
@@ -194,6 +197,21 @@ export function createTerminalAgentHost(options: TerminalAgentHostOptions): Term
   const forwarderRuntime =
     options.forwarderRuntime ?? chooseForwarderRuntime(ownForwarderRuntimeFacts());
   let lastRefusal: RpcCallError | undefined;
+  // HR-V1b (vf-doors.1, 2026-11-28; S13 item 5 as amended, Q30) — `terminalInputSeen`: the terminals this host has
+  // written to itself (a prompt, a paste, an interrupt), and those a person's input had reached before the host's
+  // first write. The floor's `inputUsed` says that input was written to the terminal since its spawn, the host's own
+  // automation included (`terminal.automate` sets it), so it is a person's input only on a terminal the host has not
+  // written to; on one it has, only what the floor said before that first write counts.
+  const hostWrote = new Set<string>();
+  const personTyped = new Set<string>();
+  const inputUsed = (runtimeSessionId: string): boolean => {
+    try {
+      return options.terminals()?.get(runtimeSessionId)?.inputUsed === true;
+    } catch {
+      // the floor not observed yet: nothing is known to have been typed
+      return false;
+    }
+  };
   const noHost = (): RpcCallError =>
     new RpcCallError(
       "UNAVAILABLE",
@@ -246,10 +264,26 @@ export function createTerminalAgentHost(options: TerminalAgentHostOptions): Term
     ): Promise<TerminalAutomationResult> {
       const terminals = options.terminals();
       if (terminals === null) return { accepted: false, reason: "no-terminal-host" };
+      if (!hostWrote.has(runtimeSessionId)) {
+        if (inputUsed(runtimeSessionId)) personTyped.add(runtimeSessionId);
+        hostWrote.add(runtimeSessionId);
+      }
       const result = await terminals.automate(runtimeSessionId, operation);
       return result.accepted
         ? { accepted: true }
         : { accepted: false, reason: result.reason ?? "human-input-conflict" };
+    },
+    // HR-V1b (vf-doors.1, 2026-11-28; S13 item 5, LEAD-DECISIONS-3 §E) — whether a PERSON's input has reached the
+    // run's terminal since its spawn: true once it has, and from then on. Never for the host's own writes: a run
+    // whose prompt echo timed out must not bind a session someone started elsewhere in its folder. A terminal the
+    // host wrote to answers only by what the floor said before that write (a person who types after it is not told
+    // apart, so the run stays unbound: the closed side). Asked at every poll of an adapter that binds by elimination,
+    // so it reads the inventory the terminal service already holds, and nothing else.
+    terminalInputSeen: (runtimeSessionId) => {
+      if (personTyped.has(runtimeSessionId)) return true;
+      if (hostWrote.has(runtimeSessionId) || !inputUsed(runtimeSessionId)) return false;
+      personTyped.add(runtimeSessionId);
+      return true;
     },
     // EL7 — no floor is involved: the adapter spawns the helper itself, under
     // exactly what this answers
@@ -258,6 +292,8 @@ export function createTerminalAgentHost(options: TerminalAgentHostOptions): Term
     born: (sessionId) => births.get(sessionId),
     forget: (sessionId) => {
       births.delete(sessionId);
+      hostWrote.delete(sessionId);
+      personTyped.delete(sessionId);
     },
     lastRefusal: () => lastRefusal,
   };

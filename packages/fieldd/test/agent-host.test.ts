@@ -137,3 +137,81 @@ describe("forwarderRuntime — what a managed agent's hooks and status lines run
     expect(host().forwarderRuntime).toBeUndefined();
   });
 });
+
+// HR-V1b (vf-doors.1, 2026-11-28; S13 item 5 as amended, LEAD-DECISIONS-3 §E, ruling Q30) — `terminalInputSeen`: whether
+// a PERSON's input has reached the run's terminal since its spawn. A Kimi run on This Mac with no host prompt waiting
+// binds the one new session in its folder only once this answers true (puppeteer's Kimi driver asks it at every poll,
+// as `host.terminalInputSeen?.(runtimeSessionId) ?? false`, for the terminal the run was adopted into). The floor's
+// `inputUsed` counts the host's own automation too (`terminal.automate` sets it: terminal-seam.test.ts), so a terminal
+// the host wrote to answers only by what the floor said before that first write.
+describe("terminalInputSeen — a person's input in the run's own terminal, never the host's own writes (Q30)", () => {
+  /** a terminal service as the host reads it: the inventory's `get`, and `automate`, which sets `inputUsed` as the
+   * floor does for any write */
+  function floor(observed = true) {
+    const rows = new Map<string, { sessionId: string; inputUsed?: boolean }>();
+    const automated: string[] = [];
+    const service = {
+      get: (sessionId: string) => {
+        if (!observed) throw new Error("the floor is not observed yet");
+        return rows.get(sessionId);
+      },
+      automate: async (sessionId: string) => {
+        automated.push(sessionId);
+        const row = rows.get(sessionId);
+        if (row !== undefined) row.inputUsed = true;
+        return { accepted: true };
+      },
+    };
+    return {
+      rows,
+      automated,
+      host: createTerminalAgentHost({
+        terminals: () => service as never,
+        environment: DAEMON_ENV,
+        home: "/home/agent",
+      }),
+    };
+  }
+  /** the Kimi driver's own read of the host's answer */
+  const asKimiAsks = (
+    h: { terminalInputSeen?: (id: string) => boolean | Promise<boolean> },
+    id: string,
+  ) => h.terminalInputSeen?.(id) ?? false;
+
+  it("false until the floor reports input in that terminal, then true from then on; another terminal's input is not it", async () => {
+    const f = floor();
+    f.rows.set("pty-kimi", { sessionId: "pty-kimi", inputUsed: false });
+    f.rows.set("pty-other", { sessionId: "pty-other", inputUsed: true });
+    expect(await asKimiAsks(f.host, "pty-kimi")).toBe(false);
+    // the person types in the run's pane: the floor's next inventory says so, and the run may bind
+    f.rows.set("pty-kimi", { sessionId: "pty-kimi", inputUsed: true });
+    expect(await asKimiAsks(f.host, "pty-kimi")).toBe(true);
+    // true from then on, whatever the inventory says later
+    f.rows.delete("pty-kimi");
+    expect(await asKimiAsks(f.host, "pty-kimi")).toBe(true);
+    // a terminal the floor does not list, and a floor not observed yet, have seen nothing
+    expect(asKimiAsks(f.host, "pty-unknown")).toBe(false);
+    expect(asKimiAsks(floor(false).host, "pty-kimi")).toBe(false);
+  });
+
+  it("the host's own prompt is never a person's input: a terminal it wrote to answers by what the floor said before", async () => {
+    const f = floor();
+    f.rows.set("pty-prompted", { sessionId: "pty-prompted", inputUsed: false });
+    expect(
+      await f.host.automateTerminal("pty-prompted", { kind: "paste", text: "hello", submit: true }),
+    ).toEqual({ accepted: true });
+    expect(f.automated).toEqual(["pty-prompted"]);
+    // the floor now says input was used, by the host's own paste: still not seen (a prompt whose echo timed out
+    // must not bind a session started elsewhere in its folder)
+    expect(f.rows.get("pty-prompted")?.inputUsed).toBe(true);
+    expect(asKimiAsks(f.host, "pty-prompted")).toBe(false);
+    // a person who typed BEFORE the host's first write is seen, and stays seen after it
+    f.rows.set("pty-typed", { sessionId: "pty-typed", inputUsed: true });
+    await f.host.automateTerminal("pty-typed", { kind: "text", text: "more" });
+    expect(asKimiAsks(f.host, "pty-typed")).toBe(true);
+    // a terminal forgotten (its session gone) starts again from nothing
+    f.host.forget("pty-typed");
+    f.rows.set("pty-typed", { sessionId: "pty-typed", inputUsed: false });
+    expect(asKimiAsks(f.host, "pty-typed")).toBe(false);
+  });
+});
