@@ -95,6 +95,60 @@ final class ConversationFrames {
   }
 }
 
+/// What a read said, taken into the thread's own feed: what the thread holds as the frames arrive.
+@MainActor
+final class ConversationFed {
+  private(set) var feed = ChatThreadFeed()
+
+  var sink: ConversationSink {
+    ConversationSink(
+      snapshot: { [weak self] turns, more, withheld in
+        self?.feed.snapshot("s1", turns: turns, moreBefore: more, withheld: withheld)
+      },
+      turn: { [weak self] turn in self?.feed.changed("s1", turn) },
+      older: { [weak self] turns, more in self?.feed.older("s1", turns: turns, moreBefore: more) },
+      catchingUp: { [weak self] in self?.feed.catchingUp("s1") },
+      unsupported: { [weak self] in self?.feed.unsupported("s1") },
+      refused: { [weak self] refusal in self?.feed.refused("s1", refusal.said) })
+  }
+}
+
+extension ConversationSink {
+  /// Every frame said to both sinks, in order.
+  @MainActor
+  static func both(_ one: ConversationSink, _ other: ConversationSink) -> ConversationSink {
+    ConversationSink(
+      snapshot: { turns, more, withheld in
+        one.snapshot(turns, more, withheld)
+        other.snapshot(turns, more, withheld)
+      },
+      turn: { turn in
+        one.turn(turn)
+        other.turn(turn)
+      },
+      older: { turns, more in
+        one.older(turns, more)
+        other.older(turns, more)
+      },
+      catchingUp: {
+        one.catchingUp()
+        other.catchingUp()
+      },
+      unsupported: {
+        one.unsupported()
+        other.unsupported()
+      },
+      refused: { refusal in
+        one.refused(refusal)
+        other.refused(refusal)
+      },
+      raw: { turn in
+        one.raw(turn)
+        other.raw(turn)
+      })
+  }
+}
+
 @MainActor
 private func reader(
   _ source: ScriptedConversationSource, _ said: ConversationFrames, logs: ConversationLogLines? = nil
@@ -164,6 +218,37 @@ struct ConversationReadTests {
     try #require(old.handlers).onTurn?(conversationWireTurn("t9", first: 90, at: 9))
     #expect(heard.frames == ["unsupported"])
     withExtendedLifetime((first, second)) {}
+  }
+
+  @Test("the socket drops after the read was live: Catching up… while it dials again, what is held stays, then live")
+  func dropAfterLive() async throws {
+    let source = ScriptedConversationSource()
+    let said = ConversationFrames()
+    let fed = ConversationFed()
+    let read = ConversationRead(
+      sessionId: "s1", open: { _ in .success(source) }, sink: ConversationSink.both(said.sink, fed.sink),
+      renewEvery: .seconds(3_600))
+    await read.start()
+    let handlers = try #require(source.handlers)
+    // the socket's first dial says nothing of catching up: nothing was live yet
+    handlers.onStatus?(.connecting)
+    handlers.onStatus?(.syncing)
+    #expect(said.frames.isEmpty)
+    handlers.onSnapshot?(([conversationWireTurn("t1", first: 10, at: 1)], "w1", false, false))
+    handlers.onStatus?(.live)
+    #expect(fed.feed.reads["s1"] == .live)
+    // History's service restarts, or the road to it breaks: the subscription dials again
+    handlers.onStatus?(.connecting)
+    #expect(said.frames.last == "catching up")
+    #expect(fed.feed.reads["s1"] == .catchingUp && fed.feed.turns["s1"]?.map(\.key) == ["t1"])
+    handlers.onStatus?(.syncing)
+    #expect(said.frames.filter { $0 == "catching up" }.count == 1, "said once a drop")
+    // back: the next snapshot is the session as it is, live again, and nothing held was dropped between
+    handlers.onSnapshot?(
+      ([conversationWireTurn("t1", first: 10, at: 1), conversationWireTurn("t2", first: 20, at: 2)], "w2", false, false))
+    handlers.onStatus?(.live)
+    #expect(fed.feed.reads["s1"] == .live && fed.feed.turns["s1"]?.map(\.key) == ["t1", "t2"])
+    withExtendedLifetime(read) {}
   }
 
   @Test("a source not to be had is said as its refusal, and nothing is subscribed; fieldd's words never reach a log")

@@ -121,6 +121,8 @@ public final class ConversationRead {
   private var renewal: Task<Void, Never>?
   private var watermark: String?
   private var oldest: Int64?
+  /// the socket has given the session (a snapshot, or its live word): a drop after it is said as catching up
+  private var connected = false
   private var closed = false
 
   /// `open` gives the read its source (in the app `ConversationRead.opened(_:plane:)`); `renewEvery` how often the
@@ -170,6 +172,7 @@ public final class ConversationRead {
 
   private func snapshot(_ turns: [ConversationTurn], watermark: String, moreBefore: Bool, withheld: Bool) {
     guard !closed else { return }
+    connected = true
     self.watermark = watermark
     oldest = turns.first?.firstOrdinal
     turns.forEach(sink.raw)
@@ -189,12 +192,24 @@ public final class ConversationRead {
     sink.catchingUp()
   }
 
+  /// The socket's word. Once it has given the session, any word but live says Catching up… (HR-D5; the shared view's
+  /// feed, `statused`): the socket dropped and dials again (History's service restarts, or the road to it broke), or
+  /// the session is read again. What is held stays; the next snapshot or turn is live again (HR-V7, 2026-11-28).
   private func heard(_ status: SubscriptionStatus) {
     guard !closed else { return }
     switch status {
-    case .resyncing: sink.catchingUp()
-    case .closed: end(.away)
-    case .connecting, .syncing, .live: break
+    case .live:
+      connected = true
+    case .closed:
+      end(.away)
+    case .resyncing:
+      connected = false
+      sink.catchingUp()
+    case .connecting, .syncing:
+      // the socket's first dial says nothing: nothing was live yet
+      guard connected else { return }
+      connected = false
+      sink.catchingUp()
     }
   }
 
