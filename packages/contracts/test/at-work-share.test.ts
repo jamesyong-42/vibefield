@@ -18,9 +18,9 @@ import {
 
 // WO mend B (2026-11-28; B8, B7 and B6) — contracts first for what the windows of the person's desktops
 // tell each other through the board's presence room, and for the room's word on who sent it.
-//  - E5: the facet's name, its value, the shared rows, their bounds and the home cell's name live here, with a fixture.
-//  - E11a: a shared row carries no `run` (a run's pane's run is a prop that stays on its Mac): a mark is the home's id.
-//  - E4: every string a peer's row carries is bounded, and the room hands the window the peer a snapshot came from.
+//  - B8: the facet's name, its value, the shared rows, their bounds and the home cell's name live here, with a fixture.
+//  - B7: a shared row carries no `run` (a run's pane's run is a prop that stays on its Mac): a mark is the home's id.
+//  - B6: every string a peer's row carries is bounded, and the room hands the window the peer a snapshot came from.
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "../fixtures");
 const FACET = JSON.parse(readFileSync(join(FIXTURES, "at-work-here.valid.json"), "utf8"));

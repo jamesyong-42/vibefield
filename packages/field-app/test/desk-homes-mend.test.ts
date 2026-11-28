@@ -427,6 +427,8 @@ describe("a desk fails closed only where nothing is known (A8)", () => {
       service: "objects.home",
       state: "not-started",
     });
+    // and the view a kind is handed says it as the whole does (WO mend B's per-kind view, B5)
+    expect(service.forKind(PANE).waiting?.(key)).toEqual(service.waiting?.(key));
     const gate = createLiveGate({
       engine: a.ce,
       registry: buildRegistry(),

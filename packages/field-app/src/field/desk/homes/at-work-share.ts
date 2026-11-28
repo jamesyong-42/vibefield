@@ -31,15 +31,15 @@ import type { DeskHomes } from "./homes";
 //    in the neutral pearl: its project's name kept, its deal's ids dropped (DESIGN.md §2.9, amended 2026-11-27).
 //  - NOTHING OF IT IS WRITTEN TO THE BOARD: it rides presence, which no save keeps, and it is bounded so a pointer's
 //    presence is never dropped for marks.
-// WO mend B (2026-11-28), after the panel:
-//  - E5: the facet's name, its value, the shared rows and their bounds are contracts' (`AT_WORK_SHARE_LIMITS`).
-//  - E11a: a shared row carries no `run` (a run's pane's run is a prop that stays on its Mac, WO-D2 A). The home window
+// WO mend B (2026-11-28):
+//  - B8: the facet's name, its value, the shared rows and their bounds are contracts' (`AT_WORK_SHARE_LIMITS`).
+//  - B7: a shared row carries no `run` (a run's pane's run is a prop that stays on its Mac, WO-D2 A). The home window
 //    deals each run a mark for the share's life (`m1`, `m2`…), and the reader tells agents apart by it.
-//  - E4: the device a facet names is the room's word, not the facet's: fieldd hands each inbound snapshot with the peer
+//  - B6: the device a facet names is the room's word, not the facet's: fieldd hands each inbound snapshot with the peer
 //    whose lane carried it (presence-senders.ts), and a row is admitted only where the roster's row for that device names
 //    that peer. A window that writes another desktop's id into its own presence is refused; so is a facet the room
 //    named no sender for.
-//  - K7: a mark says what it says there. A spark's own session and a crew run keep their spark ids, so their words read
+//  - B11: a mark says what it says there. A spark's own session and a crew run keep their spark ids, so their words read
 //    as on the home ("‹spark›'s crew"), and the row is drawn in the neutral pearl (`elsewhere`), a spark's own included.
 
 /** The facet the rows ride on a window's own presence peer (contracts' `AtWorkHereFacet`): the desktop that says it sends
