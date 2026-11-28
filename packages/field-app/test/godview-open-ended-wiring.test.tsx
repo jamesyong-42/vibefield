@@ -17,12 +17,20 @@
  *   the view is never mounted twice (M195);
  * - and the real timeline view, mounted in the stage, offers an ended run as a
  *   control that opens it — the two halves meeting in one tree.
+ * - HR-V3 (2026-11-28, the unseen line): over the door's OWN port, as the deck
+ *   lends it (`recordedLanesPortOver`), a run with no recorded session whose
+ *   agent's sessions from outside wait to be brought in is said as the unseen
+ *   line with its one act; brought in, or History unable to say, today's
+ *   refusal.
  *
  * Read at the prop the stage hands the view host (`viewHost.commands`, the
  * SDK's own host passed through) and at what the SDK's slot then gives the
  * mounted view. Times are NOW-relative: the past is read over a wall-clock day.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   AgentRecordedLanesResult,
   type FrameView,
@@ -43,6 +51,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getStatusNotice, resetStatusLineForTest, statusLineSaid } from "../src/frame/status-line";
 import { resetActiveViewForTest, subscribeActiveView } from "../src/frame/view-state";
 import { GodviewMonitor } from "../src/godview/GodviewMonitor";
+import { type DoorClient, recordedLanesPortOver } from "../src/godview/monitor/doors";
 import type { AgentSessionSummary } from "../src/godview/monitor/facet-types";
 import { GodviewAgentsProvider } from "../src/godview/monitor/GodviewAgentsProvider";
 import {
@@ -53,11 +62,17 @@ import {
   openEndedLane,
   type RecordedSessionRow,
   resetOpenEndedLaneForTest,
+  UNSEEN_NOTICE_ID,
+  UNSEEN_WORDS,
 } from "../src/godview/monitor/open-ended-lane";
 import type { MonitorDoor } from "../src/godview/monitor/remote-door";
 import { getHistoryOpenAt, resetHistoryOpenAtForTest } from "../src/history/open-at";
 import { type FieldHost, setHost } from "../src/host";
 import type { RendererLogger } from "../src/logging";
+import {
+  onHistorySettingsAsked,
+  takeHistorySettingsFocus,
+} from "../src/panels/history-settings-focus";
 import { nextTask } from "./chrome-clock-fixture";
 import { managedSummary } from "./managed-session-fixture";
 import { type ScriptedModelBoard, scriptedModelBoard } from "./model-board-fixture";
@@ -86,6 +101,10 @@ const NOW = Date.now();
 const GONE = {
   id: "ended-lane:gone",
   text: "Could not open — this run is no longer in the timeline",
+};
+const UNRECORDED = {
+  id: "ended-lane:unrecorded",
+  text: "Could not open — no session is recorded for this run",
 };
 
 const claudeSaying = (reply: string): AgentSessionSummary =>
@@ -449,5 +468,119 @@ describe("TV-8 — the real timeline, mounted in the stage: the two halves meet"
     expect(getHistoryOpenAt()).toEqual({ sessionId: "ses-only", timelineId: null });
     expect(viewAsked.map((asked) => asked.view)).toEqual(["history"]);
     expect(statusLineSaid()).toEqual([]);
+  });
+});
+
+describe("HR-V3 — the unseen line over the door's own port, as the deck lends it (`recordedLanesPortOver`)", () => {
+  /** The contract's own `index.bulks` answer: Claude Code's sessions from outside are brought in
+   * (`out:claude-code` kept), Codex's wait to be (`out:codex` waiting). */
+  const BULKS = JSON.parse(
+    readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "..",
+        "contracts",
+        "fixtures",
+        "history-bulks.valid.json",
+      ),
+      "utf8",
+    ),
+  ) as { bulks: Array<{ id: string; state: string }> };
+  /** the fixture with Codex's outside bulk rewritten, or left out */
+  const codexOutside = (state: string | null) => ({
+    ...BULKS,
+    bulks: BULKS.bulks.flatMap((bulk) =>
+      bulk.id !== "out:codex" ? [bulk] : state === null ? [] : [{ ...bulk, state }],
+    ),
+  });
+  /** a Codex run that ended an hour ago, named by the label fieldd reads off the catalog */
+  const CODEX = {
+    ...lane("nat-codex", 1),
+    id: "past:codex:nat-codex",
+    provider: { id: "codex", label: "Codex" },
+  };
+
+  /** fieldd's client as the deck's door holds it: the past, a lookup that finds no session, and `index.bulks`
+   * answered by the case. */
+  function clientWith(bulks: () => Promise<unknown>): { client: DoorClient; asked: string[] } {
+    const asked: string[] = [];
+    return {
+      asked,
+      client: {
+        request: async (method, params) => {
+          asked.push(method);
+          if (method === "agent.recordedLanes") return pastOf(CODEX);
+          if (method === "index.sessions") return { rows: [] };
+          if (method === "index.bulks") {
+            expect(params).toEqual({});
+            return bulks();
+          }
+          throw new Error(`no answer for ${method}`);
+        },
+        subscribe: async () => ({ snapshot: undefined, unsubscribe: () => undefined }),
+      },
+    };
+  }
+
+  let opened: Array<string | null> = [];
+  let stopAsked: (() => void) | undefined;
+  beforeEach(() => {
+    opened = [];
+    // the frame's chrome, as it answers the door (ChromeLayer): Settings → History, about the agent asked
+    stopAsked = onHistorySettingsAsked(() =>
+      opened.push(takeHistorySettingsFocus()?.agent ?? null),
+    );
+  });
+  afterEach(() => {
+    stopAsked?.();
+    takeHistorySettingsFocus();
+  });
+
+  it("no session recorded and Codex's sessions from outside waiting: the unseen line, by the agent's label, and its one act opens Settings → History on Codex", async () => {
+    const { client, asked } = clientWith(async () => BULKS);
+    const { recording, entry } = pastProbe();
+    await mountStage(entry, doorWith(recordedLanesPortOver(client)));
+    expect(recording.lastInput?.capabilities.history?.ended.map((ended) => ended.id)).toEqual([
+      CODEX.id,
+    ]);
+    const openEnded = lentTo(recording).openEnded as (id: string) => void;
+    await act(async () => openEnded(CODEX.id));
+    await settle();
+    expect(asked).toEqual(["agent.recordedLanes", "index.sessions", "index.bulks"]);
+    const notice = getStatusNotice();
+    expect(notice?.id).toBe(UNSEEN_NOTICE_ID);
+    expect(notice?.text).toBe(UNSEEN_WORDS.says("Codex"));
+    expect(notice?.act?.label).toBe(UNSEEN_WORDS.act);
+    expect(getHistoryOpenAt()).toBeNull();
+    expect(viewAsked).toEqual([]);
+    notice?.act?.run();
+    expect(opened).toEqual(["codex"]);
+    expect(getStatusNotice()).toBeNull();
+  });
+
+  it.each([
+    [
+      "Codex's sessions from outside brought in (`out:codex` kept)",
+      async () => codexOutside("kept"),
+    ],
+    ["no outside bulk names Codex", async () => codexOutside(null)],
+    [
+      "an older fieldd answers METHOD_NOT_FOUND",
+      async () => {
+        throw Object.assign(new Error("index.bulks is not a method"), { kind: "METHOD_NOT_FOUND" });
+      },
+    ],
+    ["an answer this window cannot read", async () => ({ bulks: "not a list" })],
+  ])("%s: today's refusal, no session is recorded", async (_name, bulks) => {
+    const { client, asked } = clientWith(bulks);
+    const { recording, entry } = pastProbe();
+    await mountStage(entry, doorWith(recordedLanesPortOver(client)));
+    const openEnded = lentTo(recording).openEnded as (id: string) => void;
+    await act(async () => openEnded(CODEX.id));
+    await settle();
+    expect(asked).toEqual(["agent.recordedLanes", "index.sessions", "index.bulks"]);
+    expect(getStatusNotice()).toEqual(UNRECORDED);
+    expect(opened).toEqual([]);
   });
 });

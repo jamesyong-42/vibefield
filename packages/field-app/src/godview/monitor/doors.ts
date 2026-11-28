@@ -6,6 +6,7 @@ import {
   AgentsProfileSetsListResult,
   type AgentsUsageParams,
   DeviceInfo,
+  IndexBulksResult,
   IndexSearchResult,
   IndexSessionsResult,
   IndexStatus,
@@ -502,7 +503,15 @@ export function modelBoardOver(client: DoorClient): ModelBoardPort {
  * they are: the find sheet's `facts` drops `provider`, which an opening reads
  * when a row names it. A refusal propagates in fieldd's own words (they are
  * the status line's detail); an answer the window cannot read is one too, in a
- * person's words rather than the parser's. */
+ * person's words rather than the parser's.
+ *
+ * HR-V3 (2026-11-28, the unseen line) — and whether an agent's sessions from
+ * outside VibeField are brought in (`index.bulks`: its `outside` bulk
+ * `waiting` is not), asked when an ended lane has no recorded session
+ * (`open-ended-lane.ts`). Where History cannot say — the agent has no outside
+ * bulk, or the answer is one the window cannot read — it answers `undefined`;
+ * a refusal (an older fieldd's METHOD_NOT_FOUND among them) propagates. The
+ * opening keeps today's refusal for both. */
 export function recordedLanesPortOver(client: DoorClient): RecordedLanesPort {
   return {
     read: async (window) =>
@@ -520,6 +529,14 @@ export function recordedLanesPortOver(client: DoorClient): RecordedLanesPort {
         throw new Error("The agent index answered sessions this window cannot read");
       }
       return answer.data.rows;
+    },
+    broughtIn: async (agent) => {
+      const answer = IndexBulksResult.safeParse(await client.request("index.bulks", {}));
+      if (!answer.success) return undefined;
+      const outside = answer.data.bulks.find(
+        (bulk) => bulk.kind === "outside" && bulk.agent === agent,
+      );
+      return outside === undefined ? undefined : outside.state !== "waiting";
     },
   };
 }
