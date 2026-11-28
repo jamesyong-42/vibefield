@@ -106,13 +106,15 @@ export interface SparksBulkSteps {
    * must not wait for the publish, since a spark woken on the session the tombs name would revive it (S14.1) and
    * the next render would read it back (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs
    * (the latest), which the sparks' records take as the clear's date, so I8's finish can tell a spark this clear
-   * recorded from one it did not (`SparksOwnHalf.committed`). When `afterTombs` throws, a spark may still hold a
-   * session the tombs name: the record is not changed, the clear answers `clear-failed` and stays committed, and I8
-   * finishes it (HR-V4, 2026-11-27). With no sparks store and no sparks' live mark, History has nothing to clear
-   * and `afterTombs` runs at once with `at`. */
+   * recorded from one it did not (`SparksOwnHalf.committed`); `tombed` is true. When `afterTombs` throws, a spark may
+   * still hold a session the tombs name: the record is not changed, the clear answers `clearing` and stays committed,
+   * and I8 finishes it (HR-V4, 2026-11-27, 2026-11-28). With no sparks store and no sparks' live mark, History has
+   * nothing to clear and writes no tomb: `afterTombs` runs at once with `at` and `tombed` false, nothing commits the
+   * clear and nothing finishes a part of it, so the sparks' own half is all of it and what it could not do is the
+   * Sparks clear's to answer, as a refusal (HR-V4, 2026-11-28). */
   commit(
     at: string,
-    afterTombs: (tombedAt: string) => void,
+    afterTombs: (tombedAt: string, tombed: boolean) => void,
     beforeTombs?: () => void,
   ): Promise<IndexClearedFigures>;
 }
@@ -450,7 +452,9 @@ export class HistoryBulks {
             const { stores, def } = ready;
             if (def === undefined) {
               beforeTombs?.();
-              this.#afterTombs(() => afterTombs(at));
+              // no tomb: nothing commits this clear, and what its own half could not do is answered by the Sparks
+              // clear (HR-V4, 2026-11-28)
+              afterTombs(at, false);
               return { sessions: 0, bytes: 0 };
             }
             const plan = await this.#plan(def, stores);
@@ -470,7 +474,7 @@ export class HistoryBulks {
               );
             }
             try {
-              afterTombs(tombedAt);
+              afterTombs(tombedAt, true);
             } catch (error) {
               // a spark may still hold a session the tombs name: the record does not change, and I8 finishes it
               throw this.#committed("the sparks' own half did not finish", error);
@@ -547,19 +551,6 @@ export class HistoryBulks {
   /** `spark-history-clear.ts` registers the Sparks bulk's own half, which I8's finish of a Sparks clear runs. */
   setSparksOwnHalf(half: SparksOwnHalf): void {
     this.#sparksHalf = half;
-  }
-
-  #afterTombs(afterTombs: () => void): void {
-    try {
-      afterTombs();
-    } catch (error) {
-      // the clear is committed: what failed of the sparks' own half is the Sparks clear's to say
-      this.#logger.warn(
-        "fieldd.history.sparks_half_unfinished",
-        "The sparks' own half of a committed clear did not finish",
-        { reason: reasonOf(error) },
-      );
-    }
   }
 
   async #clearOne(bulk: BulkId): Promise<IndexClearedFigures> {

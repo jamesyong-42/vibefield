@@ -282,7 +282,12 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * changed nothing. From the tombs on the clear is committed: one that does not finish (its record did not reach
  * History, a spark's record could not be written, a spark's lines were left in place) answers `clearing` of `index`,
  * NOT retryable (2026-11-28; it answered `clear-failed` or `records-unreadable` of `compose`), with the sparks'
- * sessions already dropped where their records were written; it is finished at the next ready. */
+ * sessions already dropped where their records were written; it is finished at the next ready. With no sparks store
+ * in the record (no spark's session marked yet) History has nothing to clear and no tomb is written, so nothing
+ * commits the clear: each spark's record is written first and its run files moved only then, and a record that could
+ * not be written, sparks that could not be read, or lines left in place answer UNAVAILABLE `records-unreadable` of
+ * `compose`, retryable, a spark whose record was not written keeping its session and its lines; clearing again
+ * finishes it (2026-11-28). */
 export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
 export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
 

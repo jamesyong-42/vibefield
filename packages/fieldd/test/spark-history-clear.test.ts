@@ -485,6 +485,15 @@ const CLEARING = {
   details: { service: "index", state: "clearing" },
 } as const;
 
+/** The own half of a Sparks clear that wrote no tomb (the record names no sparks store) that did not finish: nothing
+ * commits such a clear and nothing finishes it, so it is refused, retryable, and never `clearing` (HR-V4,
+ * 2026-11-28). */
+const UNFINISHED_UNTOMBED = {
+  kind: "UNAVAILABLE",
+  retryable: true,
+  details: { service: "compose", state: "records-unreadable" },
+} as const;
+
 const refusedWith = async (work: Promise<unknown>) => {
   const error = await work.then(
     () => undefined,
@@ -839,6 +848,91 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
     expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
     expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
+  });
+
+  // HR-V4 (2026-11-28): with no sparks store in the record the clear writes no tomb, so nothing commits it and nothing
+  // finishes a part of it (I8 reads the tombs). It moved every spark's lines aside, then a record the disk would not
+  // take left that spark its session, the lines were removed all the same, and it answered `clearing`: the row read
+  // `kept` at once, and the spark's next wake resumed the conversation the person cleared, which History then took in
+  // whole once its session was marked.
+  it("with no sparks store in the record, a spark's record the disk will not take: refused retryable, never clearing; that spark keeps its session and its lines together, the others' go, and the next clear finishes it", async () => {
+    const e = env({ store: null, sparkMarks: false });
+    const real = e.sparkStore.clearHistory.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.clearHistory = (id, at) => {
+      if (fail && id === e.vela.id) throw new Error("ENOSPC: no space left on device");
+      return real(id, at);
+    };
+    expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
+    // no tomb names a store: nothing reads `clearing`, and nothing is left for I8
+    expect(e.tombs).toEqual([]);
+    expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    expect(e.bulks.sparksUnfinishedAt()).toBeUndefined();
+    // Vela as she was: her session, no date, her lines in place
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBeUndefined();
+    expect(e.files()[e.vela.id]).toEqual([
+      "kept.json",
+      "notes.txt",
+      "run-vela-2.jsonl",
+      "run-vela.jsonl",
+    ]);
+    // Orion's history cleared, and the lines of the spark that was deleted gone
+    expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
+    expect(e.sparkStore.get(e.orion.id)?.historyClearedAt).toBe(AT);
+    expect(e.files()[e.orion.id]).toEqual(["kept.json", "notes.txt"]);
+    expect(e.files()["sp-gone0003"]).toEqual(["kept.json", "notes.txt"]);
+    // the disk answers again: the next clear finishes Vela
+    fail = false;
+    expect(await e.clearer.clear()).toEqual({
+      cleared: { conversations: 0, bytes: 0 },
+      sparks: 2,
+      stopped: 0,
+    });
+    expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
+    expect(e.sparkStore.get(e.vela.id)?.historyClearedAt).toBe(AT);
+    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
+  });
+
+  it("with no sparks store in the record and the sparks unread: refused retryable, never clearing; no record written and no line moved", async () => {
+    const e = env({ store: null, sparkMarks: false });
+    const filesBefore = e.files();
+    const real = e.sparkStore.list.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.list = () => {
+      if (fail) throw new Error("EIO: the sparks could not be read");
+      return real();
+    };
+    expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
+    fail = false;
+    expect(e.tombs).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
+  });
+
+  it("with no sparks store in the record, lines it could not move aside: refused retryable, never clearing, every spark's record written; the next clear moves what was left", async () => {
+    const e = env({ store: null, sparkMarks: false });
+    const vela = join(e.filesDir, e.vela.id);
+    chmodSync(vela, 0o555);
+    try {
+      expect(await refusedWith(e.clearer.clear())).toEqual(UNFINISHED_UNTOMBED);
+    } finally {
+      chmodSync(vela, 0o755);
+    }
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(AT);
+    }
+    expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
+    await e.clearer.clear();
+    expect(runFiles(e)[e.vela.id]).toEqual([]);
   });
 
   // HR-V4 (2026-11-28): while a lost record is not yet written again it names no sparks store, and rosetta serves the
