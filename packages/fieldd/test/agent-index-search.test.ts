@@ -38,6 +38,7 @@ import { MockMgmtServer } from "../src/testing/mock-mgmt";
 import { TEST_LOGIN, writeLinkFixture } from "./link-fixture";
 import { nativeEndpoint } from "./native-harness";
 import { peerRoster } from "./peer-roster";
+import { writeBroughtIn } from "./real-rosettad";
 import { helloAs, until, WsRpc } from "./ws-rpc";
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "fake-rosettad.mjs");
@@ -184,6 +185,8 @@ async function setup(
     rosettadBin?: string;
     real?: boolean;
     seedClaudeHome?: string;
+    /** HR-V2 (vfs-3b, 2026-11-28): kinds the root brought in before this boot (test/real-rosettad.ts) */
+    broughtIn?: readonly string[];
   } = {},
 ): Promise<World> {
   // a SHORT root: the mock mgmt socket must stay inside macOS's 104-byte
@@ -225,6 +228,7 @@ async function setup(
   if (config.seedClaudeHome !== undefined) {
     cpSync(config.seedClaudeHome, join(home, ".claude"), { recursive: true });
   }
+  if (config.broughtIn !== undefined) writeBroughtIn(dataDir, config.broughtIn);
   const daemon = await bootstrap({
     dataDir,
     controlPort: 0,
@@ -837,6 +841,10 @@ describe.skipIf(
       rosettadBin: REAL_BIN as string,
       real: true,
       seedClaudeHome: GROUNDTRUTH,
+      // the root brought claude-code in before this boot, so the daemon serves its store from its first start; this
+      // row is the find doors over an indexed session, and the road from a fresh root (whose record names no store
+      // until a bring-in) is rosettad-daemon.test.ts's own row (test/real-rosettad.ts)
+      broughtIn: ["claude-code"],
     });
     await until(() => world.daemon.health().rosettad.phase === "ready", 30_000);
     const win = await windowToken(
@@ -844,9 +852,6 @@ describe.skipIf(
       ["index.read", "index.search", "index.manage"],
       "real1",
     );
-    // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
-    // record's own change, published and reloaded (S15.6), and the daemon then reads the kind's store live
-    await win.call("index.enroll", { kinds: ["claude-code"] });
     let phase = "";
     await untilAsync(
       () =>

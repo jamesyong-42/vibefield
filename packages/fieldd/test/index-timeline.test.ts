@@ -44,6 +44,7 @@ import { projectTimelineRow } from "../src/index-timeline";
 import { MockMgmtServer } from "../src/testing/mock-mgmt";
 import { productDoorPath, TEST_LOGIN, writeLinkFixture } from "./link-fixture";
 import { nativeEndpoint } from "./native-harness";
+import { writeBroughtIn } from "./real-rosettad";
 import { helloAs, until, WsRpc } from "./ws-rpc";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1185,6 +1186,10 @@ async function realWorld(): Promise<{
   const home = join(dataDir, "home");
   mkdirSync(home, { recursive: true });
   cpSync(GROUNDTRUTH, join(home, ".claude"), { recursive: true });
+  // HR-V2 (vfs-3b, 2026-11-28): the root brought claude-code in before this boot, so the daemon serves its store from
+  // its first start; these rows are the doors over an indexed session, and the road from a fresh root (whose record
+  // names no store until a bring-in) is rosettad-daemon.test.ts's own row (test/real-rosettad.ts)
+  writeBroughtIn(dataDir, ["claude-code"]);
   const mock = new MockMgmtServer(nativeEndpoint(dataDir, SOCKETS.MGMT));
   await mock.start();
   cleanup.push(() => mock.stop());
@@ -1199,9 +1204,6 @@ async function realWorld(): Promise<{
   cleanup.push(() => daemon.stop());
   await until(() => daemon.health().rosettad.phase === "ready", 30_000);
   const win = await windowOf(daemon, ["index.read", "index.search", "index.manage"]);
-  // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
-  // record's own change, published and reloaded (S15.6), and the session is waited for here
-  await win.call("index.enroll", { kinds: ["claude-code"] });
   const sid = await untilIndexed(win, FIXTURE_NATIVE_ID, 90_000);
   return { daemon, mock, win, sid, home };
 }
