@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { LAYOUT } from "@vibefield/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -112,7 +112,10 @@ describe("browserProfilesPlacement — §3·8's layouts", () => {
 describe("sayBrowserProfilesPlacement — said once, never silent", () => {
   const logger = () => ({ info: vi.fn(), warn: vi.fn() });
 
-  it("a placement that cannot keep sign-ins is a warning that names both folders", () => {
+  // BP mend 3 (2026-11-28; BP mend 1's rule): it named both folders at every start — a path under the data root names the
+  // account (its folder is the user's id), and userData lies under the person's home. It says the state and its problem
+  // by a code alone.
+  it("a placement that cannot keep sign-ins is a warning that says its problem by a code, never a folder", () => {
     const log = logger();
     sayBrowserProfilesPlacement(
       { signIns: "until-quit", profilesRoot: "/d/users/1/browser/profiles", userData: "/u" },
@@ -123,7 +126,21 @@ describe("sayBrowserProfilesPlacement — said once, never silent", () => {
     const [event, message, attrs] = log.warn.mock.calls[0] ?? [];
     expect(event).toBe("desktop.live_surfaces.browser_sign_ins_until_quit");
     expect(message).toContain("the desk browser can't keep sign-ins here");
-    expect(attrs).toEqual({ profilesRoot: "/d/users/1/browser/profiles", userData: "/u" });
+    expect(attrs).toEqual({ signIns: "until-quit", problem: "profiles-outside-user-data" });
+  });
+
+  it("no line holds the home folder, the user's id or either path — kept or not", () => {
+    const home = homedir();
+    for (const signIns of ["kept", "until-quit"] as const) {
+      const log = logger();
+      const userData = join(home, "Library", "Application Support", "VibeField");
+      const profilesRoot = join(userData, "users", "u-0123456789abcdef", "browser", "profiles");
+      sayBrowserProfilesPlacement({ signIns, profilesRoot, userData }, log);
+      const said = JSON.stringify([...log.info.mock.calls, ...log.warn.mock.calls]);
+      expect(said, signIns).not.toContain(home);
+      expect(said, signIns).not.toContain("u-0123456789abcdef");
+      expect(said, signIns).not.toContain(profilesRoot);
+    }
   });
 
   it("a placement that keeps them is said as a fact", () => {

@@ -390,7 +390,7 @@ describe("BP-1c's honest state, moved from Settings › General's card (BP-S6)",
     expect(rows.notice("surface.browser")).toEqual({
       title: "The desk browser can't keep sign-ins here",
       description:
-        "Sites on your desk stay signed in only until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins to disk only inside it. To keep them, start VibeField with its data inside that folder; the log in Settings › Diagnostics names both.",
+        "Sites on your desk stay signed in only until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins to disk only inside it. To keep them, start VibeField with its data inside that folder.",
     });
     expect(rows.notice("surface.browser")).toEqual(SIGN_INS_UNTIL_QUIT);
     // a desktop that keeps them, or said nothing, says nothing; nor does another power

@@ -302,8 +302,10 @@ function reloaded(pages: number): string {
  * it; a packaged VibeField on its own folders never does. */
 export const SIGN_INS_UNTIL_QUIT = {
   title: "The desk browser can't keep sign-ins here",
+  /** (BP mend 3, 2026-11-28: it ended "the log in Settings › Diagnostics names both". The log names no folder now, by
+   * BP mend 1's rule, so it no longer says so.) */
   description:
-    "Sites on your desk stay signed in only until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins to disk only inside it. To keep them, start VibeField with its data inside that folder; the log in Settings › Diagnostics names both.",
+    "Sites on your desk stay signed in only until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins to disk only inside it. To keep them, start VibeField with its data inside that folder.",
 } as const;
 
 /** Discover's shelf (MK-4e; DESIGN.md §8 "Discover", §9 "The popup"'s MK-4e block). A tile's act is "Install" (§9

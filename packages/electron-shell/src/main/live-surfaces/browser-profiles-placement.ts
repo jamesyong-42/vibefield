@@ -14,12 +14,16 @@ import type { Logger } from "@vibefield/logging";
 // Settings › General's Browsing data card says in the person's words. Never silent, and nothing refuses: the pages work,
 // their sign-ins last until VibeField quits (§3·8's shape (c), the honest UX where (a) cannot hold).
 // Corrected 2026-11-27 (BP-S6): the card went; the Browser's page in Plugins… says it, over its rows, in its words.
+// BP mend 3 (2026-11-28; BP mend 1's rule): the line says the state and its problem by a code, NEVER the two folders. A
+// path under the data root names the account (its folder is the user's id) and the userData is under the person's home,
+// so neither goes in a log line, at any start; nor does any path a person would need, which the honest state says in
+// words instead (no path at all).
 
 export interface BrowserProfilesPlacement {
   /** `kept`: the profiles root lies inside userData, and the desk keeps its sign-ins across restarts. `until-quit`: it does
    * not, and they last until VibeField quits. */
   readonly signIns: DesktopBrowserSignIns;
-  /** The two paths as checked (the log says them; the renderer is told only `signIns`). */
+  /** The two paths as checked (main's alone: the log names neither, BP mend 3; the renderer is told only `signIns`). */
   readonly profilesRoot: string;
   readonly userData: string;
 }
@@ -67,23 +71,23 @@ export function browserProfilesPlacement(
   return { signIns: inside ? "kept" : "until-quit", profilesRoot, userData };
 }
 
-/** The log's line for a placement, once, at start: a warning when the desk cannot keep sign-ins, a fact when it can. */
+/** The log's line for a placement, once, at start: a warning when the desk cannot keep sign-ins, a fact when it can. It
+ * names the state and its problem by a code (BP mend 3, 2026-11-28), never a folder. */
 export function sayBrowserProfilesPlacement(
   placement: BrowserProfilesPlacement,
   logger: Pick<Logger, "info" | "warn">,
 ): void {
-  const attrs = { profilesRoot: placement.profilesRoot, userData: placement.userData };
   if (placement.signIns === "kept") {
     logger.info(
       "desktop.live_surfaces.browser_sign_ins_kept",
       "the desk browser's profiles lie inside Electron's userData: its sign-ins are kept across restarts",
-      attrs,
+      { signIns: placement.signIns },
     );
     return;
   }
   logger.warn(
     "desktop.live_surfaces.browser_sign_ins_until_quit",
     "the desk browser can't keep sign-ins here: its profiles lie outside Electron's userData, where Chromium writes no cookie database, so sites stay signed in only until VibeField quits (BP-D9; a FIELDD_DATA_DIR or --user-data-dir set apart)",
-    attrs,
+    { signIns: placement.signIns, problem: "profiles-outside-user-data" },
   );
 }

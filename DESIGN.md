@@ -14495,7 +14495,10 @@ plugins a new VibeField would leave incompatible); and "consent" is never on scr
     until VibeField quits. This copy keeps its data outside its browser's own folder, and the browser saves sign-ins
     to disk only inside it. To keep them, start VibeField with its data inside that folder; the log in Settings ›
     Diagnostics names both." ‹draft›: it says "the desk browser" and "Sites on your desk" where the rows say "browser
-    profile".
+    profile". *Corrected 2026-11-28 (BP mend 3; BP mend 1's rule):* its last clause, "the log in
+    Settings › Diagnostics names both", is gone: the log names neither folder now (a path under the data root names the
+    account), only the state and its problem by a code. It ends "To keep them, start VibeField with its data inside
+    that folder." ‹draft›.
   - *Going with the card (BP-D21 A; ruled, to be built, BP-S6):* Settings › General's "Browsing data", "The pages on
     your desk share one browser. Its cookies, site storage and cache stay on this Mac.", "Clear browsing data", "Signs
     you out of every site on your desk, and reloads the pages that are open.", **Clear browsing data…**, **Clear and
