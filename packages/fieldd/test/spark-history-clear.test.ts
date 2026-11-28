@@ -1290,6 +1290,34 @@ describe("a spark's wake and the Sparks clear (HR-V4, 2026-11-27)", () => {
     });
   });
 
+  // HR-V4 (2026-11-28): the wake writes the clear on the record of a spark that has NO session too. Left unrecorded,
+  // such a spark is one I8's finish takes as due (born by the tombs' time, its record not saying the clear), and the
+  // finish would drop the session the spark began after the clear.
+  it("a spark with no session, woken while a Sparks clear is committed and unfinished, has the clear written on its record first: I8 leaves the conversation it then began", async () => {
+    const e = env();
+    const TOMBED = "2026-11-27T06:00:00.000Z";
+    e.tombs.push({ agent: CLAUDE, session: "v1", bulk: "sparks", store: "sparks", at: TOMBED });
+    const restarted = e.bulksOver();
+    e.clearerOn(restarted);
+    const lyra = e.addSpark("sp-lyra0005", "Lyra");
+    // Lyra never talked: her record names no session
+    const { session: _none, ...bare } = e.sparkStore.get(lyra.id) as SparkRecord;
+    e.sparkStore.write(bare);
+    expect(e.sparkStore.get(lyra.id)?.session).toBeUndefined();
+    const calls: string[] = [];
+    const sparks = service(e, calls, undefined, { over: restarted, now: AFTER });
+    await sparks.open(lyra.id, principal);
+    expect(calls).toEqual(["spawn"]);
+    expect(e.sparkStore.get(lyra.id)?.session).toEqual({ runtimeRunId: "run-fresh" });
+    expect(e.sparkStore.get(lyra.id)?.historyClearedAt).toBe(TOMBED);
+    // the person talks, the run sleeps; the next ready finishes the clear and leaves what she began since
+    e.runFile(lyra.id, "run-fresh", AFTER);
+    expect(await restarted.finishInterrupted()).toEqual([{ bulk: "sparks", store: "sparks" }]);
+    expect(e.sparkStore.get(lyra.id)?.session).toEqual({ runtimeRunId: "run-fresh" });
+    expect(e.sparkStore.get(lyra.id)?.historyClearedAt).toBe(TOMBED);
+    expect(e.files()[lyra.id]).toEqual(["run-fresh.jsonl"]);
+  });
+
   it("the tombs of an unfinished Sparks clear unread: a wake is refused, never a resume; with no clear unfinished a wake resumes as ever", async () => {
     const e = env();
     const calls: string[] = [];
