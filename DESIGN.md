@@ -5341,7 +5341,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   what goes, what comes back, and that the agent's own files stay. The question is a box ringed by the strong
   hairline, corners 12, padded 10 12, 8 between its lines, at 12.5/18 in the primary ink, its first line the
   question at 600, its acts 6 apart: the danger pill, which says "Clearing…" while it runs (§7's running press),
-  then **Cancel**. Under a kind's row it stands 40 in, under the agent's label; under a section's own row, at the
+  then **Cancel**. A clear begun and not yet finished keeps its pill's "Clearing…" until it has: the page reads
+  again every 2 s, and the question closes once the row it clears no longer says it is clearing (*Amended
+  2026-11-28 (track HR; the lead, a clear that committed and did not finish)*). Under a kind's row it stands 40 in,
+  under the agent's label; under a section's own row, at the
   section's edge. Clearing removes History's copy and remembers which sessions it removed, so a standing bring-in
   does not read them straight back; a session that runs in VibeField again is read whole again, and each question
   says what comes back. *This said the page held the History pane's rows, each agent with its switch, then Look
@@ -5423,7 +5426,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       When History holds none of the profile's sessions, the box that asks about them is not drawn, and the question
       is today's (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
       With its box ticked the delete gains one refusal: while History is still sorting what it kept before into its
-      kinds, it deletes nothing and says, where the profile's page says its refusals,
+      kinds, it refuses before anything else, so no session stops and no sign-in is signed out, and says, where
+      the profile's page says its refusals (*Amended 2026-11-27 (track HR; the lead, after ds-1b's third review)*),
       "History is still reading this. You can delete ‹profile› when it's done."
       (‹profile› the profile's name; *Q33, ruled at its lean*). Sessions running under it stop first, as the
       question says. One that will not stop refuses the delete as it does today, ticked or not (`deleteSet`'s
@@ -5439,6 +5443,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       When History cannot read the sparks' kind just now, the row keeps its name; its small line says
       "Not available right now."
       and no act stands on it, **Sparks settings** among them (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
+      With one spark the title reads "1 spark's conversations". When no spark conversation is kept, the row keeps
+      its glyph and **Sparks settings**, and in place of its two figure lines says the page's own
+      "No spark conversations are kept on this Mac."
+      (*Amended 2026-11-27 (track HR; the lead, after ds-1b's third review)*). When no spark is left and
+      conversations of the sparks you deleted are still kept, the title drops its count and reads
+      "Deleted sparks' conversations"
+      over the same figures (*Waiting on James's ruling, put to him 2026-11-27; drawn at the lead's lean*).
     - *Retires with HR-V4 (marked 2026-11-26; HR-D8, HR-D15):* the entry under this line is today's switch. The code
       says its line until each row has its own act; delete the entry with it.
       **A switch that is on stays on** (track HD, HD-2; James, 2026-11-24, on HD-1's finding that no single agent's
@@ -5555,8 +5566,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     lead).
     (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
-    **Clear spark history…** is off. Before any spark, the page says the same line, its act off. When the page
-    cannot be read, the section says, in place of the total and the rows,
+    **Clear spark history…** is off. Before any spark, and whenever no spark conversation is kept (`total` counts
+    none, the sparks you deleted included), the page says the same line, its act off (*Amended 2026-11-27 (track
+    HR; the lead, after ds-1b's third review)*). When the page cannot be read, an older fieldd's METHOD_NOT_FOUND
+    included, the section says, in place of the total and the rows,
     "Couldn't read spark history."
     (*amended 2026-11-26, track HR: two states the page did not draw; Q33, ruled at its lean*).
     While the page cannot be read, **Clear spark history…** is off, and nothing is said beside it: the section
