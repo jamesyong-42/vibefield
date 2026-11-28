@@ -3,7 +3,7 @@
 // key BEFORE fieldd's remap lands (its `madeHere`, or the kind's own write as its face mounts), which mints a second
 // record for the key. The remap MERGES that record's kept props into the ref that follows the object, and the stray ref
 // goes: one record per key, so the frame never carries a stale entry back and a drop takes every value.
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OBJECT_RECORD_FORMAT, type ObjectRecord, type ObjectRef } from "@vibefield/contracts";
@@ -239,4 +239,53 @@ describe("an undo's remap keeps what each entry says (WO mend B2)", () => {
     expect(events).toContain("fieldd.objects.forget_failed");
     store.close();
   });
+});
+
+// WO mend B3 (2026-11-28) — a failed forget never shadows the merged record. A remap whose stray name the disk would not
+// let go leaves two records for one key; at fieldd's next start the one whose kept props are the newer (the merge's
+// version is past both) holds the key, and the other is forgotten again. On a real store, both read orders.
+describe("a failed forget never shadows the merged record at the next start (WO mend B3)", () => {
+  for (const [merged, stray] of [
+    ["vf:obj/aaaa0001", "vf:obj/zzzz0002"],
+    ["vf:obj/zzzz0001", "vf:obj/aaaa0002"],
+  ] as const)
+    it(`the merged record holds its key, read ${merged < stray ? "first" : "last"}, and the stray goes`, () => {
+      const root = mkdtempSync(join(tmpdir(), "vf-twins-"));
+      onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+      const dir = join(root, "objects");
+      const keyPath = join(root, "objects.key");
+      const before = new ObjectsStore({ dir, keyPath });
+      before.boot();
+      // what the disk holds after a remap whose forget failed: the stray minted for the new key, and the merge
+      before.write({
+        format: OBJECT_RECORD_FORMAT,
+        ref: stray,
+        docId: DOC,
+        key: "new-key",
+        kind: PANE,
+        grants: [],
+        home: { version: 1, props: { muted: true } },
+      } as never);
+      before.write({
+        format: OBJECT_RECORD_FORMAT,
+        ref: merged,
+        docId: DOC,
+        key: "new-key",
+        kind: PANE,
+        grants: [],
+        home: { version: 3, props: { url: "https://a.example/", muted: true } },
+      } as never);
+      before.close();
+      const store = new ObjectsStore({ dir, keyPath });
+      const r = new ObjectsRegistry({ store });
+      r.boot();
+      expect(r.find(DOC, "new-key")).toBe(merged);
+      expect(r.homeOf(DOC, "new-key")).toMatchObject({
+        version: 3,
+        props: { url: "https://a.example/", muted: true },
+      });
+      expect(r.get(stray as ObjectRef)).toBeUndefined();
+      expect(existsSync(join(dir, `${stray.slice("vf:obj/".length)}.json`))).toBe(false);
+      store.close();
+    });
 });

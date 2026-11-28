@@ -94,6 +94,7 @@ export class ObjectsRegistry {
         this.#hold(record);
       }
     }
+    this.#twinsSettled();
     return records.length;
   }
 
@@ -388,6 +389,43 @@ export class ObjectsRegistry {
   #hold(record: ObjectRecord): void {
     this.#records.set(record.ref, record);
     this.#places.set(placeOf(record.docId, record.key), record.ref);
+  }
+
+  /** WO mend B3, 2026-11-28: ONE RECORD A KEY after the boot read. An undo's remap whose stray name the disk would not
+   * let go (`ObjectsStore.forget` false) leaves two records naming one object, and the read lets the last read win,
+   * which can be the stray: the merged props would then read as defaults, and the next write land on the stray. So the
+   * record whose kept props are the newer (the merge's version is past both) holds the key, any grant on the other is
+   * handed to it as the remap hands them, and the other is forgotten again (said in the log if the disk still refuses).
+   * Two of one version are left as read: neither is the merge. The boot never throws: a grant the disk will not take
+   * leaves the pair as read. */
+  #twinsSettled(): void {
+    const byPlace = new Map<string, ObjectRecord[]>();
+    for (const record of this.#records.values()) {
+      const place = placeOf(record.docId, record.key);
+      byPlace.set(place, [...(byPlace.get(place) ?? []), record]);
+    }
+    for (const [place, twins] of byPlace) {
+      if (twins.length < 2) continue;
+      const versionOf = (record: ObjectRecord): number => record.home?.version ?? 0;
+      const [held, ...rest] = [...twins].sort((a, b) => versionOf(b) - versionOf(a));
+      if (held === undefined || rest.some((other) => versionOf(other) === versionOf(held)))
+        continue;
+      try {
+        for (const other of rest) {
+          for (const grant of this.#grants.on(other.ref))
+            if (this.#grants.of(held.ref, grant.holder) === undefined)
+              this.#grants.give({ ...grant, ref: held.ref });
+          this.#grants.take((grant) => grant.ref === other.ref);
+        }
+      } catch {
+        continue;
+      }
+      this.#places.set(place, held.ref);
+      for (const other of rest) {
+        this.#records.delete(other.ref);
+        this.opts.store.forget(other.ref);
+      }
+    }
   }
 }
 
