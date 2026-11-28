@@ -282,14 +282,12 @@ describe("the legacy claim: an object made before homes (WO-2)", () => {
   });
 
   it("a claim that stood offline and lost at a later merge hands its face over to be closed and drops its store entry", async () => {
-    const started = (d: Desktop, key: string): void => {
-      // what the winner does once its claim stood: its face, and the move of the staying props (WO-3)
-      void d.store.door.set({ docId: "doc-homes", key, patch: { url: SECRET }, moved: true });
-    };
-    const a = open("a", undefined, { onStood: (d, key) => started(d, key) });
-    iceMakes(a, PANE);
+    // WO mend A (2026-11-28): each desktop's homes run the move themselves once its claim stood (no stand-in for it, so
+    // what each move took is kept as the real move keeps it)
+    const a = open("a");
+    iceMakes(a, PANE, { url: SECRET });
     await microtasks();
-    const b = open("b", a.session.exportEnvelope(1), { onStood: (d, key) => started(d, key) });
+    const b = open("b", a.session.exportEnvelope(1));
     b.clock += 60_000;
     const net = link([a, b]);
     const [key] = keysOf(a, PANE);
@@ -301,7 +299,7 @@ describe("the legacy claim: an object made before homes (WO-2)", () => {
     // offline, each claim stood: each desktop started the object
     a.settles.standAll();
     b.settles.standAll();
-    await microtasks();
+    for (let i = 0; i < 4; i += 1) await microtasks();
     expect(a.stood).toEqual([key]);
     expect(b.stood).toEqual([key]);
     expect(a.store.entries.has(key)).toBe(true);

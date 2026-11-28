@@ -76,8 +76,11 @@ import type { Settle } from "./home-settle";
 //  - kept by a move of its own (`moved`, values that are not its kind's defaults): they may be the object's ONLY copy,
 //    since its move cleared them off the board. It keeps them until the board says the desktop the object lives on
 //    moved them itself (that desktop's `moved` mark, home-cell.ts). Until then, unless a put-back is on the board already
-//    (a `restored` mark), it puts them back on the board, once a session, with its own `restored` mark: the desktop the
-//    object lives on then moves them into its own store. A value written there meanwhile wins over the put-back;
+//    (a `restored` mark), it puts back on the board, once a session, with its own `restored` mark, what its move TOOK
+//    (`took`: the board's own values from before the claim, never a write it made after them): the desktop the object
+//    lives on then moves them into its own store, and its mark lifts the put-back. A value written there meanwhile wins
+//    over the put-back. The put-back is bounded (ruled 2026-11-28; DESIGN.md §8): only where the winning home is a
+//    legacy claim, never a desktop's stamp of an object made after homes;
 //  - never moved off the board (values this desktop kept for an object it made, or a write made while its claim stood
 //    and its move had not landed): they may be the only copy, and are left alone, never dropped; they go with the
 //    object (A11) or are read again if it comes back to live here;
@@ -423,9 +426,18 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       drop(key); // the desktop it lives on moved them itself: it holds its own
       return;
     }
+    // the put-back, bounded (ruled 2026-11-28): only in a LEGACY claim's late-loss race (the winning home is a claim,
+    // never a desktop's stamp of an object made after homes), and only what its move took, the board's own values from
+    // before the claim. Without either, what it keeps is left alone, never dropped and never put on the board.
+    const took = entry.took;
+    if (home.how !== "claimed" || took === undefined) return;
+    if (keptAtDefaults(kind.widget, kind.travels, took)) {
+      drop(key); // the board held its kind's defaults before the claim: nothing of the board's to give back
+      return;
+    }
     // its only copy may be this one: put back, then kept until the desktop it lives on has moved it
     if (mark === undefined || mark === "unreadable" || mark.how === "moved")
-      restore(s, key, e, entry.props);
+      restore(s, key, e, took);
   };
 
   /** WO mend A (A10): on the desktop the object lives on, its staying props off the board (the move first, for a claim

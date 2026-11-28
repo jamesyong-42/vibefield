@@ -85,6 +85,12 @@ export function fakeDoor(device: string) {
           version: (was?.version ?? 0) + 1,
           props,
           ...(params.moved === true || was?.moved === true ? { moved: true } : {}),
+          // WO mend A: what a move took, kept once with its mark (fieldd's registry)
+          ...(was?.took !== undefined
+            ? { took: was.took }
+            : params.moved === true && params.took !== undefined
+              ? { took: { ...params.took } }
+              : {}),
         });
       }
       for (const fn of frames) fn(frame());

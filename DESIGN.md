@@ -6220,7 +6220,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   and the Custom device's own settings (its user agent and its input); a phone's simulator binding. ‹draft›: that mute
   and the Custom device's settings stay is a lean, not his ruling (they are behaviour, not shape). What stays is kept in
   that desktop's own store, never on the board, so no address reaches a desktop it does not live on, and the board's ⌘Z
-  cannot reach it (BP-D17 B follows). Where it lives is written into the board once, by the desktop that makes it, never
+  cannot reach it (BP-D17 B follows). *Corrected 2026-11-28 (WO mend A)* ‹draft›: **one bounded exception**, in the
+  late-loss race of an object made before homes: two desktops claim it apart, the one whose claim stood first moves its
+  staying values into its own store, and its claim then loses at the merge. That desktop puts back on the board what its
+  move took, the board's own values from before the claim and nothing written since, until the winning desktop's move
+  takes them into its store; the winner's mark then lifts it, and the board holds none of them again. So the board is
+  never worse than it was before homes. It never happens for an object made after homes. **Each Mac keeps what stays for
+  at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac); a removed object's
+  entry goes at that Mac's next daemon start, when no undo there can bring it back.
+  Where it lives is written into the board once, by the desktop that makes it, never
   by a plugin or an agent. **Objects made before this carry no desktop:** the first desktop that shows one after the
   update keeps it, once. It can be the wrong Mac, as the page said. The move takes a pre-change object's staying props
   off the board's state and out of a shallow export. A full snapshot's history keeps values written before the move

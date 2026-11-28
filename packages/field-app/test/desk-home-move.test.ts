@@ -109,12 +109,24 @@ describe("the move of a claimed object's staying props (WO-3)", () => {
         navigatorPlatform: "",
         inputMode: "device",
       },
+      // WO mend A (the put-back, bounded): what it took, the board's own values before the claim, kept once
+      took: {
+        url: SECRET,
+        runAddress: RUN_PAGE,
+        agentRun: RUN,
+        muted: true,
+        userAgent: "Mozilla/5.0 (test)",
+        userAgentMode: "device",
+        navigatorPlatform: "",
+        inputMode: "device",
+      },
     });
     expect(a.store.entries.get(phone)).toEqual({
       key: phone,
       version: 1,
       moved: true,
       props: { binding: BINDING },
+      took: { binding: BINDING },
     });
     expect(cellOf(a, pane, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
     expect(cellOf(a, pane, "props")).toMatchObject({ agentRun: "", muted: false, userAgent: "" });

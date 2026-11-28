@@ -279,7 +279,7 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
     windowToken(ctx, "objects.home.set");
     const parsed = ObjectsHomeSetParams.safeParse(params);
     if (!parsed.success) throw bad("{ docId, key, patch?, moved? } or { docId, key, drop: true }");
-    const { docId, key, patch, moved, drop, gone } = parsed.data;
+    const { docId, key, patch, moved, drop, gone, took } = parsed.data;
     knownBoard(docId);
     deviceKept();
     objects.registry.readable();
@@ -311,6 +311,7 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
       ...(patch !== undefined ? { patch } : {}),
       ...(moved === true ? { moved } : {}),
       ...(gone !== undefined ? { gone } : {}),
+      ...(took !== undefined ? { took } : {}),
     });
     homeLog.info("fieldd.objects.home_set", "A where-made object's kept props changed", {
       docId,

@@ -218,6 +218,65 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     expect(a.store.entries.has(key)).toBe(false);
   });
 
+  // the put-back, bounded (ruled 2026-11-28): a legacy claim's late-loss race alone, the board's own values from before the
+  // claim alone, and lifted when the winner's mark lands
+  it("puts back the board's own values from before the claim, never a write the loser made after it", async () => {
+    const { a, b, net, key } = await race();
+    // the person navigates on a while a's claim stood offline: kept on a, newer than the board's value
+    await a.homes.keep(key, { url: NEWER });
+    expect(a.store.entries.get(key)?.props["url"]).toBe(NEWER);
+    net.connect();
+    await net.settleDown();
+    expect(a.homeOf(key)?.device).toBe("local-b");
+    // the board gets back what it held before the claim, and nothing written since
+    expect(cellOf(b, key, "page")["url"]).toBe(SECRET);
+    expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+    b.settles.standAll();
+    await net.settleDown();
+    expect(b.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(a.store.entries.has(key)).toBe(false);
+  });
+
+  it("lifts the put-back once the winner's mark lands: the board holds none of it again, on every desktop", async () => {
+    const { a, b, net, key } = await race();
+    net.connect();
+    await net.settleDown();
+    expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+    b.settles.standAll();
+    await net.settleDown();
+    for (const d of [a, b]) {
+      expect(markOn(d, key)).toEqual({ device: "local-b", how: "moved" });
+      expect(cellOf(d, key, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
+    }
+    expect(a.store.entries.has(key)).toBe(false);
+  });
+
+  it("never puts back for an object made after homes: a winning home that is a desktop's stamp gets nothing back", async () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    a.start();
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    const sent = a.sent.length;
+    // the board now says another desktop MADE it (a stamp, never a legacy claim)
+    peerWrites(a, key, HOME_CELL, {
+      device: "local-b",
+      at: "2026-11-28T00:00:00.000Z",
+      how: "made",
+    });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.homes.stateOf(key)).toBe("elsewhere");
+    expect(a.lost).toEqual([key]);
+    // nothing is put back on the board, and what a keeps is left alone, never dropped
+    expect(a.sent.length).toBe(sent);
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+    expect(markOn(a, key)).toEqual({ device: "local-a", how: "moved" });
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(a.store.sets.some((set) => set.drop === true)).toBe(false);
+  });
+
   it("a loser that moved only its kind's defaults keeps nothing, and puts nothing back", async () => {
     const a = open("a");
     const key = legacyPane(a, {});

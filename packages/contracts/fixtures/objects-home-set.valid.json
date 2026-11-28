@@ -8,7 +8,8 @@
     "docId": "doc-main",
     "key": "peer-a-7",
     "patch": { "url": "https://mail.example.com/inbox", "runAddress": "", "agentRun": "" },
-    "moved": true
+    "moved": true,
+    "took": { "url": "https://mail.example.com/inbox", "runAddress": "", "agentRun": "" }
   },
   {
     "docId": "doc-main",

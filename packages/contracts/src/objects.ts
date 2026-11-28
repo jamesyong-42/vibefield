@@ -455,6 +455,10 @@ export const ObjectHomeKept = z
     props: HomeProps,
     moved: z.boolean().optional(),
     gone: z.literal(true).optional(),
+    /** WO mend A, 2026-11-28 (the put-back, bounded): the staying props the move took off the board, as the board held
+     * them before the claim, kept once and never changed. A desktop whose legacy claim lost late puts back these alone,
+     * never a write it made after them. */
+    took: HomeProps.optional(),
   })
   .passthrough();
 export type ObjectHomeKept = z.infer<typeof ObjectHomeKept>;
@@ -486,14 +490,21 @@ export const ObjectsHomeSetParams = z
     moved: z.literal(true).optional(),
     drop: z.literal(true).optional(),
     gone: z.boolean().optional(),
+    /** WO mend A (the put-back, bounded): what the move took off the board; with the move's mark alone, kept once */
+    took: HomeProps.optional(),
   })
   .passthrough()
   .superRefine((set, ctx) => {
     if (
       set.drop === true &&
-      (set.patch !== undefined || set.moved !== undefined || set.gone !== undefined)
+      (set.patch !== undefined ||
+        set.moved !== undefined ||
+        set.gone !== undefined ||
+        set.took !== undefined)
     )
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a drop carries nothing else" });
+    if (set.took !== undefined && set.moved !== true)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "what a move took rides its mark" });
     if (
       set.drop !== true &&
       set.patch === undefined &&

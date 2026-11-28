@@ -39,7 +39,9 @@ import type { HomeDoor } from "./home-door";
 //    are that desktop's clear, never the object's values, and that desktop, whose claim lost, puts them back (homes.ts);
 //    the homes run the move again when the board changes;
 //  - the store's write patches only the props the store does not hold yet: a write made here while the move waited (a
-//    navigation) is newer than the board's value, and is never put back over by it.
+//    navigation) is newer than the board's value, and is never put back over by it;
+//  - it keeps beside its mark what it took (`took`), the board's own staying values as it read them, once: a desktop
+//    whose claim then lost late puts back these alone (homes.ts).
 // The homes run it (homes.ts `tidy`) on the desktop the object lives on, at each scan until it has moved.
 
 export interface MoveDeps {
@@ -90,7 +92,8 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
     const patch: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(values))
       if (!Object.hasOwn(held, name)) patch[name] = value;
-    await door.set({ docId, key, patch, moved: true });
+    // what it took is kept beside its mark, once: the board's own values, before the claim (a late loss puts back these)
+    await door.set({ docId, key, patch, moved: true, took: values });
   }
   deps.between?.();
   const after = now();

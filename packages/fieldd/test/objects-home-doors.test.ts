@@ -369,6 +369,40 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(h.reopen().registry.homeOf(DOC, "k1")).toBeUndefined();
   });
 
+  it("keeps what a move took once, with its mark, and never changes it after; a frame carries it (the put-back, bounded)", async () => {
+    const h = world();
+    const { ask, subs } = doors(h.desk);
+    await ask("objects.home.set", WINDOW, {
+      docId: DOC,
+      key: "k1",
+      patch: { url: SECRET },
+      moved: true,
+      took: { url: SECRET },
+    });
+    // a navigation after the move changes what is kept, never what was taken; a second take is not kept
+    await ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", patch: { url: RUN_ADDRESS } });
+    await ask("objects.home.set", WINDOW, {
+      docId: DOC,
+      key: "k1",
+      patch: {},
+      moved: true,
+      took: { url: RUN_ADDRESS },
+    });
+    expect(h.desk.registry.homeOf(DOC, "k1")).toMatchObject({
+      props: { url: RUN_ADDRESS },
+      moved: true,
+      took: { url: SECRET },
+    });
+    await expect(
+      ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", patch: {}, took: { url: SECRET } }),
+    ).rejects.toMatchObject({ kind: "PRECONDITION_FAILED" });
+    const frame = subs.get("objects.home.subscribe")?.(WINDOW, { docId: DOC }, () => {});
+    expect(
+      ObjectsHomeSnapshot.parse(frame?.snapshot).entries.find((e) => e.key === "k1")?.took,
+    ).toEqual({ url: SECRET });
+    expect(h.reopen().registry.homeOf(DOC, "k1")?.took).toEqual({ url: SECRET });
+  });
+
   it("keeps props for no more objects of one board than its bound, and a frame says no more than that (A11)", async () => {
     const h = world();
     const { ask } = doors(h.desk);

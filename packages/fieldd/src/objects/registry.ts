@@ -207,6 +207,8 @@ export class ObjectsRegistry {
       readonly patch?: Readonly<Record<string, unknown>>;
       readonly moved?: true;
       readonly gone?: boolean;
+      /** WO mend A (the put-back, bounded): what the move took off the board, kept once with its mark, never changed */
+      readonly took?: Readonly<Record<string, unknown>>;
     },
   ): ObjectHomeEntry {
     const known = this.#places.get(placeOf(docId, key));
@@ -227,11 +229,15 @@ export class ObjectsRegistry {
       else props[name] = value;
     }
     const gone = change.gone ?? record.home?.gone === true;
+    const took =
+      record.home?.took ??
+      (change.moved === true && change.took !== undefined ? change.took : undefined);
     const kept = ObjectHomeKept.safeParse({
       version: (record.home?.version ?? 0) + 1,
       props,
       ...(change.moved === true || record.home?.moved === true ? { moved: true } : {}),
       ...(gone ? { gone: true } : {}),
+      ...(took !== undefined ? { took: { ...took } } : {}),
     });
     if (!kept.success)
       throw new RpcCallError("PRECONDITION_FAILED", "more than one object may keep", false);

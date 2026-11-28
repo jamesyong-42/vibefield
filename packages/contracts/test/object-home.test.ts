@@ -142,6 +142,25 @@ describe("the per-Mac store's doors (WO-3)", () => {
     ).toBe(true);
   });
 
+  it("carries what a move took off the board with its mark alone, and never with a drop (WO mend A, the put-back)", () => {
+    const at = { docId: "doc-1", key: "k1" };
+    const took = { url: "https://a.example/" };
+    expect(ObjectsHomeSetParams.safeParse({ ...at, patch: took, moved: true, took }).success).toBe(
+      true,
+    );
+    expect(ObjectsHomeSetParams.safeParse({ ...at, patch: took, took }).success).toBe(false);
+    expect(ObjectsHomeSetParams.safeParse({ ...at, drop: true, took }).success).toBe(false);
+    expect(
+      ObjectRecord.parse({
+        format: 1,
+        ref: "vf:obj/7hk2qx4m",
+        docId: "doc-1",
+        key: "k1",
+        home: { version: 1, props: { url: "https://b.example/" }, moved: true, took },
+      }).home?.took,
+    ).toEqual(took);
+  });
+
   it("bounds the entries one board keeps on one desktop, and so one frame (WO mend A, A11)", () => {
     const entry = (i: number) => ({ key: `k${i}`, version: 1, props: {} });
     const frame = (n: number) => ({
