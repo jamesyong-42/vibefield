@@ -11,8 +11,9 @@ import SwiftUI
 // SwiftUI draws no background behind part of a Text, so a marked run carries `ChatInkMark` and `ChatInkRenderer`
 // fills its box before the glyphs. HR-V5b (vfp-9, 2026-11-28; DESIGN.md §8 "The phone's Chat", a reply as it arrives):
 // the caret that ends a growing reply is a mark too, drawn by the renderer 1 after the last word, 2 wide and 17 tall,
-// corners 1, its foot 2 under the baseline, in the words' own ink. Its side padding is room in the line itself: an en space at twice the padding's
-// size (an en is half an em), held to the run by word joiners so a line never breaks between a mark and its room.
+// corners 1, its foot 2 under the baseline, in tertiary ink, the Mac's. Its side padding is room in the line itself:
+// an en space at twice the padding's size (an en is half an em), held to the run by word joiners so a line never
+// breaks between a mark and its room.
 
 /// A marked run of a Text: a chip you sent, or a spark's inline code. `index` keeps two marks side by side apart.
 struct ChatInkMark: TextAttribute {
@@ -118,7 +119,7 @@ public struct ChatInkRenderer: TextRenderer {
           context.fill(shape, with: .color(ChromePalette.fill))
         }
       }
-      // the caret: 1 after the last word, its foot 2 under the line's baseline, in the words' ink
+      // the caret: 1 after the last word, its foot 2 under the line's baseline, in tertiary ink, the Mac's
       if let caret = boxes.first(where: { $0.mark.kind == .caret }) {
         let baseline = line.typographicBounds.origin.y
         let rect = CGRect(
@@ -126,7 +127,7 @@ public struct ChatInkRenderer: TextRenderer {
           width: ChatInk.caretSize.width, height: ChatInk.caretSize.height)
         context.fill(
           Path(roundedRect: rect, cornerRadius: ChatInk.caretCorners, style: .continuous),
-          with: .color(ChromePalette.ink))
+          with: .color(ChromePalette.inkTertiary))
       }
     }
     for line in layout {
