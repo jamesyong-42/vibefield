@@ -471,7 +471,7 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(h.reopen().registry.unreadOn(DOC)).toEqual(["k1"]);
   });
 
-  it("names no more unread keys in a frame than the contract's bound, and still refuses a write over one it leaves out (WO mend A3, 2026-11-28, T7)", async () => {
+  it("names every unread key in a frame, past the live entries' bound, and refuses a write over each (WO mend A3, 2026-11-28, T7)", async () => {
     const h = world();
     const signer = new RecordSigner({ keyPath: join(h.root, "objects.key") });
     const later = { version: 3, props: { url: SECRET }, moved: "a later word" };
@@ -492,8 +492,8 @@ describe("the per-Mac store's doors (WO-3)", () => {
     const { ask, subs } = doors(again);
     const frame = subs.get("objects.home.subscribe")?.(WINDOW, { docId: DOC }, () => {});
     const snapshot = ObjectsHomeSnapshot.parse(frame?.snapshot);
-    expect(snapshot.unread).toEqual(keys.slice(0, OBJECT_HOME_LIMITS.ENTRIES));
-    // the one left out of the frame is refused all the same
+    expect(snapshot.unread).toEqual(keys);
+    // the 257th as the first: nothing is written over it
     await expect(
       ask("objects.home.set", WINDOW, {
         docId: DOC,

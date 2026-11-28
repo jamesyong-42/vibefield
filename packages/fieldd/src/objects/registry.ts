@@ -229,12 +229,12 @@ export class ObjectsRegistry {
     const out: string[] = [];
     for (const record of this.#records.values())
       if (record.docId === docId && this.opts.store.homeUnread(record.ref)) out.push(record.key);
-    // WO mend A3, 2026-11-28 (T7): a frame names at most the contract's bound. What grows is the kept entries of one
-    // board this build cannot read (a later build's, or a file edited by hand); this build never makes one and the bound
-    // counts none, so nothing here bounds how many there are. One past the bound is not named, and is safe all the same:
-    // every write over it is still refused here (`#unreadRefused`), so a window that takes it for "kept nothing" is
-    // refused and holds the object (homes.ts `failed`)
-    return out.sort().slice(0, OBJECT_HOME_LIMITS.ENTRIES);
+    // WO mend A3, 2026-11-28 (T7): every one is named, never cut at the live entries' bound: a key left out reads in the
+    // window as "kept nothing" (a made pane at its defaults, a claimed one sending its refused move again). What grows is
+    // the kept entries of one board this build cannot read (a later build's, or a file edited by hand); this build never
+    // makes one and `ENTRIES` counts none. The contract's sanity bound is `UNREAD`, and the window reads a list past it
+    // all the same
+    return out.sort();
   }
 
   /** R7: refused for an object whose kept props this build cannot read: nothing is written over them. */

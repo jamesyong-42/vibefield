@@ -177,24 +177,36 @@ async function trial(seed: number) {
   return out;
 }
 
+/** A standing seeded row (WO mend A3, 2026-11-28): the same schedules at every run, seeds `SEED` on, `TRIALS` of them,
+ * about 7 s on a developer's Mac. A failure names its seeds; one runs again alone with HOMES_STRESS_SEED=<seed>
+ * HOMES_STRESS_TRIALS=1, and others by hand the same way. */
+const SEED = 1;
+const TRIALS = 100;
+
 describe("R1 under random schedules", () => {
   it("never loses the address, never leaves one on the board", async () => {
-    const bad: unknown[] = [];
-    const left: unknown[] = [];
+    const lost: number[] = [];
+    const left: number[] = [];
+    let first: unknown;
     const stats = { late: 0, moves: 0 };
-    const base = Number(process.env.HOMES_STRESS_SEED ?? 1);
-    const count = Number(process.env.HOMES_STRESS_TRIALS ?? 100);
+    const base = Number(process.env.HOMES_STRESS_SEED ?? SEED);
+    const count = Number(process.env.HOMES_STRESS_TRIALS ?? TRIALS);
     for (let i = 0; i < count; i += 1) {
       const r = await trial(base + i);
       if (r.lateLosses > 0) stats.late += 1;
       stats.moves += r.putBacks;
-      if (r.lost || !r.agree) bad.push(r);
-      else if (r.boardHolds) left.push(r);
+      if (r.lost || !r.agree) lost.push(r.seed);
+      else if (r.boardHolds) left.push(r.seed);
+      else continue;
+      first ??= r;
     }
-    // the schedules reach the late loss and its put-back, and none loses the address or leaves it on a board
+    // none loses the address or leaves it on a board: a failure prints the seeds, and the first one's whole trial
+    expect({ lost, left }, first === undefined ? undefined : JSON.stringify(first)).toEqual({
+      lost: [],
+      left: [],
+    });
+    // and the schedules reach the late loss and its put-back
     expect(stats.late).toBeGreaterThan(0);
     expect(stats.moves).toBeGreaterThan(0);
-    expect(bad).toEqual([]);
-    expect(left).toEqual([]);
   }, 600_000);
 });

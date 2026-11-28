@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ObjectsHomeSnapshot } from "@vibefield/contracts";
+import { OBJECT_HOME_LIMITS, type ObjectsHomeSnapshot } from "@vibefield/contracts";
 import { describe, expect, it } from "vitest";
 import { homeDoorOver } from "../src/field/desk/homes/home-door";
 
@@ -135,7 +135,7 @@ describe("the keys fieldd names unread (WO mend A2, 2026-11-28, R7)", () => {
 
   it("never drops a frame for its unread list: one past the contract's bound, or with a key that is none (WO mend A3, T7)", async () => {
     const snapshot = fixture("objects-home.snapshot.json") as ObjectsHomeSnapshot;
-    const many = Array.from({ length: 300 }, (_, i) => `k-later-${i}`);
+    const many = Array.from({ length: OBJECT_HOME_LIMITS.UNREAD + 44 }, (_, i) => `k-later-${i}`);
     const over = clientOf({
       "objects.home.subscribe": { ...snapshot, unread: [...many, 7] },
     });

@@ -180,6 +180,17 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(OBJECT_HOME_LIMITS.GONE_KEEP_MS).toBe(30 * 24 * 60 * 60 * 1000);
     const frame = { docId: "doc-1", device: "local-a", entries: [], unread: ["k9"] };
     expect(ObjectsHomeSnapshot.parse(frame).unread).toEqual(["k9"]);
+    // WO mend A3 (T7): the keys a frame names unread have a sanity bound of their own, far above the live entries'
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `k${i}`);
+    expect(OBJECT_HOME_LIMITS.UNREAD).toBeGreaterThan(OBJECT_HOME_LIMITS.ENTRIES);
+    expect(ObjectsHomeSnapshot.safeParse({ ...frame, unread: many(257) }).success).toBe(true);
+    expect(
+      ObjectsHomeSnapshot.safeParse({ ...frame, unread: many(OBJECT_HOME_LIMITS.UNREAD) }).success,
+    ).toBe(true);
+    expect(
+      ObjectsHomeSnapshot.safeParse({ ...frame, unread: many(OBJECT_HOME_LIMITS.UNREAD + 1) })
+        .success,
+    ).toBe(false);
   });
 
   it("bounds the entries one board keeps on one desktop, and so one frame (WO mend A, A11)", () => {

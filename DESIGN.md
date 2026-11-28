@@ -6251,7 +6251,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   On the desktop it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is
   taken into that desktop's store and then cleared, unless that desktop changed the same value itself since it last
   cleared it, and never a value a put-back carries (it is older than the move). **Each Mac keeps what stays for
-  at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac). *Corrected
+  at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac). *Added
+  2026-11-28 (WO mend A3)* ‹draft›: what another VibeField kept there in a form this one cannot read is left as it is and
+  never counted in the 256; its daemon names each such object to the window (up to **4,096** a board as a sanity bound,
+  and the window reads a longer list all the same), so the window leaves it alone. *Corrected
   2026-11-28 (WO mend A2)* ‹draft›: a removed object's entry is kept 30 days, should an undo on another desktop bring it
   back, and goes sooner only oldest first, when that board's 256 are needed (it went at the Mac's next daemon start).
   A making on a desktop that does not know its own id yet is stamped "not known yet" and stamped again with the id once

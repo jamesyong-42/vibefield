@@ -414,6 +414,11 @@ export const OBJECT_HOME_LIMITS = {
   /** WO mend A2, 2026-11-28 (cost 4): how long an entry whose object left the board is kept, should an undo on another
    * desktop bring the object back; sooner, oldest first, where the board's entries are needed. */
   GONE_KEEP_MS: 30 * 24 * 60 * 60 * 1000,
+  /** WO mend A3, 2026-11-28 (T7): the keys one frame names unread (kept entries this build cannot read: a later build's,
+   * or a file edited by hand), at most. A sanity bound, far above `ENTRIES`: this build never makes such an entry and
+   * `ENTRIES` counts none, so a board may hold more than 256. A frame past it is still read (the window reads the list
+   * apart, key by key: home-door.ts `readHomeFrame`). */
+  UNREAD: 4_096,
 } as const;
 
 /** WO-2 — how an object's home was written: by the desktop that made it (`made`), or, for an object made before homes
@@ -553,7 +558,7 @@ export const ObjectsHomeSnapshot = z
     entries: z.array(ObjectHomeEntry).max(OBJECT_HOME_LIMITS.ENTRIES),
     /** WO mend A2, 2026-11-28 (R7): the objects whose kept props this fieldd cannot read: left alone by the window, and
      * every write over them refused */
-    unread: z.array(DeskObjectKey).max(OBJECT_HOME_LIMITS.ENTRIES).optional(),
+    unread: z.array(DeskObjectKey).max(OBJECT_HOME_LIMITS.UNREAD).optional(),
   })
   .passthrough();
 export type ObjectsHomeSnapshot = z.infer<typeof ObjectsHomeSnapshot>;
