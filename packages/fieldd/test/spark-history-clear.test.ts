@@ -800,6 +800,84 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
+  // HR-V4 (2026-11-28): the other two causes that leave a spark holding a session the tombs name, each held as the
+  // unwritten record is above. Published all the same, every spark would keep its old session, a wake would resume
+  // it, its mark would revive the tomb, and I8 would have nothing left to finish.
+  it("the sparks unread at the commit point keep the clear from publishing: no record is written, every spark keeps its session, and I8 finishes it once they read", async () => {
+    const e = env();
+    const real = e.sparkStore.list.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.list = () => {
+      if (fail) throw new Error("EIO: the sparks could not be read");
+      return real();
+    };
+    const published = () => e.log.filter((line) => /^(clear|apply)/.test(line));
+    expect(await refusedWith(e.clearer.clear())).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "compose", state: "records-unreadable" },
+    });
+    fail = false;
+    expect(e.tombs.map((t) => t.session)).toEqual(["v1", "v0", "c1"]);
+    expect(published()).toEqual([]);
+    expect(e.writes).toEqual([]);
+    expect(e.bulks.clearing("sparks")).toBe(true);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
+    // the next ready, the sparks readable again: each record written first, then the record published
+    expect(await e.bulks.finishInterrupted()).toEqual([{ bulk: "sparks", store: "sparks" }]);
+    expect(e.log.filter((line) => /^(record|clear|apply)/.test(line)).slice(-2)).toEqual([
+      "clear sparks",
+      "apply",
+    ]);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(TOMBS_AT);
+    }
+    expect(e.bulks.clearing("sparks")).toBe(false);
+  });
+
+  it("I8 with the sparks' live runs unread leaves a Sparks clear unfinished and unpublished: it cannot tell a spark talking now, and waits for a ready that can", async () => {
+    const e = env();
+    const real = e.sparkStore.clearHistory.bind(e.sparkStore);
+    let fail = true;
+    e.sparkStore.clearHistory = (id, at) => {
+      if (fail && id === e.vela.id) throw new Error("EIO: the disk did not answer");
+      return real(id, at);
+    };
+    await refusedWith(e.clearer.clear());
+    fail = false;
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    // fieldd starts again; its runtime does not answer for the sparks' live runs
+    let answers = false;
+    const restarted = e.bulksOver();
+    new SparkHistoryClear({
+      bulks: restarted,
+      runs: {
+        settled: () => true,
+        liveIn: () => {
+          if (!answers) throw new Error("the runtime did not answer");
+          return [];
+        },
+        stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+      },
+      store: e.sparkStore,
+      filesDir: e.filesDir,
+      now: () => new Date(AT),
+    });
+    e.log.length = 0;
+    expect(await restarted.finishInterrupted()).toEqual([]);
+    expect(e.log.filter((line) => /^(clear|apply)/.test(line))).toEqual([]);
+    expect(e.sparkStore.get(e.vela.id)?.session).toEqual({ runtimeRunId: "run-vela" });
+    expect(restarted.clearing("sparks")).toBe(true);
+    answers = true;
+    expect(await restarted.finishInterrupted()).toEqual([{ bulk: "sparks", store: "sparks" }]);
+    expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
+    expect(restarted.clearing("sparks")).toBe(false);
+  });
+
   // HR-V4 (2026-11-27): a fieldd started again finishes clears before the Sparks clear is built on its bulks. It
   // published the sparks' clear with nobody to drop the sparks' sessions; the tombs then named a store no longer
   // listed, no later ready saw the clear, and a wake resumed what was cleared.
