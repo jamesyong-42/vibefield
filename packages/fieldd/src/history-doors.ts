@@ -1,15 +1,27 @@
 import {
+  type AgentCatalogReaders,
   type AgentSessionSummary,
   type CallerContext,
   type IndexCatalogSession,
+  type IndexDiscovery,
   profileSetOfRun,
   type SessionTombFacts,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
-import { within } from "./history-bulks";
-import type { BulkId, LiveRunsPort } from "./history-ports";
+import type { ProfileHistoryPort } from "./agent-profiles";
+import { HistoryBulks, within } from "./history-bulks";
+import type {
+  BulkId,
+  BulkRecordPort,
+  LiveRunsPort,
+  MarksPort,
+  ReloadOutcome,
+  StoreClientPort,
+} from "./history-ports";
 import { placeOf } from "./index-sets";
 import { RpcCallError } from "./native-link";
+import { SparkHistoryClear } from "./spark-history-clear";
+import { SparkService, type SparkServiceOptions, type SparkStore } from "./tool-plane/sparks";
 
 // HR-V4 (vh-6, 2026-11-28; S16, S15.7): HISTORY'S DOORS, WIRED. What the daemon's four new doors (`index.bulks`,
 // `index.bulks.clear`, `compose.sparks.history`, `compose.sparks.history.clear`), the rewired `index.clear` and a
@@ -19,7 +31,9 @@ import { RpcCallError } from "./native-link";
 //   - `LiveRunsPort` over the runtime's live runs: which bulk each run's CURRENT session belongs to (`placeOf`, by the
 //     run's own facts: its agent, its folder, its set, its spark), and the stop the Sparks clear asks;
 //   - a cleared session's NOT_FOUND (S16, the third settle's row): `index.session`, `index.timeline` and
-//     `index.session.subscribe` say `{reason: "cleared"}` when a standing tomb names the session, and nothing else.
+//     `index.session.subscribe` say `{reason: "cleared"}` when a standing tomb names the session, and nothing else;
+//   - the wiring itself (`wireHistory`): History's bulks, the Sparks clear and the sparks' service built together,
+//     each guard handed to the part that needs it, and the hooks that finish a clear a fieldd left (I8).
 
 /** The client kinds of a desktop's own window (a renderer's token): the person's act at this desktop. */
 const WINDOW_CLIENT = "renderer";
@@ -219,4 +233,163 @@ export class ClearedSessions {
       if (oldest !== undefined) this.#remembered.delete(oldest);
     }
   }
+}
+
+// ── the wiring ──
+
+/** The record's model as the wiring reads it: `IndexRecord`, which implements the clears' port but for its
+ * publish-and-reload (the index service's `apply`). */
+export type HistoryRecordModel = Omit<BulkRecordPort, "apply">;
+
+export interface HistoryWiringOptions {
+  readonly record: HistoryRecordModel;
+  /** the record published and reloaded (`IndexService.apply`) */
+  apply(): Promise<ReloadOutcome>;
+  /** rosetta's store routes (S2 to S4), on the index service */
+  readonly client: StoreClientPort;
+  /** the roll call (`IndexService.discoveries`) */
+  census(): Promise<readonly IndexDiscovery[]>;
+  /** the sparks' homes folder, as spelled and as realpath'd (the record's env) */
+  readonly homes: readonly string[];
+  /** the catalog (default: THE table's readers) */
+  readonly catalog?: AgentCatalogReaders;
+  /** the marks record (S14) */
+  readonly marks: MarksPort;
+  /** the runtime's runs (`AgentRuntimeService`); `LiveRunsPort` is made over them here */
+  readonly runtime: Pick<LiveRunsOptions, "rows" | "isLive" | "endRun" | "settled">;
+  /** the sparks' signed records */
+  readonly sparkStore: SparkStore;
+  /** LAYOUT.SPARK_FILES_DIR under the user root, absolute */
+  readonly sparkFilesDir: string;
+  /** the sparks' service's own options; its store, its clock, its log and History's two guards are the wiring's */
+  readonly sparkService: Omit<
+    SparkServiceOptions,
+    "store" | "sparkHistoryClear" | "sparkHistoryUnfinishedAt" | "now" | "logger"
+  >;
+  /** the profiles' service, whose delete asks History what becomes of a profile's history (S16 item 5) */
+  readonly profiles: { setHistory(history: ProfileHistoryPort): void };
+  /** the index daemon's supervisor, whose `transition` to `ready` finishes what is unfinished; null with none */
+  readonly daemon: {
+    on(event: "transition", listener: (state: { phase: string }) => void): unknown;
+  } | null;
+  /** resolves once a lost record's seed that a ready began has published (`IndexService.seeded`) */
+  seeded(): Promise<unknown>;
+  now(): Date;
+  readonly logger: Logger;
+  /** test seams: the Sparks clear's bounds on the stop and on the wakes under way */
+  readonly stopWithinMs?: number;
+  readonly wakesWithinMs?: number;
+}
+
+export interface HistoryWiring {
+  /** the two reads and the clears of Settings → History and Settings → Sparks (history-bulks.ts) */
+  readonly bulks: HistoryBulks;
+  /** the runs live now, by the bulk their current session belongs to */
+  readonly runs: LiveRunsPort;
+  /** the sparks' service: its wakes and hatches wait for a Sparks clear asked, and write a spark's record first under
+   * one committed and unfinished */
+  readonly sparks: SparkService;
+  /** the Sparks bulk's one clear (spark-history-clear.ts), its own half registered with the bulks */
+  readonly sparkHistory: SparkHistoryClear;
+  /** I8 before the boot's first publish; awaited by the boot, which fails as before if it throws */
+  finishAtBoot(): Promise<void>;
+  /** I8 once this boot's re-attach has settled (the needs queue's settle joiner); never rejects */
+  finishWhenSettled(): Promise<void>;
+}
+
+/** HR-V4 (vh-6, 2026-11-28; S15.3 I8, S15.7, S16 items 5 and 8): History's bulks, the Sparks clear and the sparks'
+ * service, wired in one place so each guard is held by a row (`test/history-doors.test.ts`):
+ *   - a spark's wake or hatch waits for a Sparks clear asked (`sparkHistoryClear`), and under one committed and
+ *     unfinished writes the spark's record first (`sparkHistoryUnfinishedAt`);
+ *   - the Sparks clear's own half is registered with the bulks before any finish can run: I8 of a Sparks clear a
+ *     fieldd left needs it, and runs once this boot's re-attach has settled (`finishWhenSettled`), at every ready of
+ *     the index daemon after a lost record's seed, and before the boot's first publish (`finishAtBoot`);
+ *   - a profile's delete asks History what becomes of its history (`profiles.setHistory`). */
+export function wireHistory(opts: HistoryWiringOptions): HistoryWiring {
+  const logger = opts.logger;
+  const record: BulkRecordPort = {
+    bulks: () => opts.record.bulks(),
+    bringIn: (kinds, at) => opts.record.bringIn(kinds, at),
+    wouldPublish: (bulk, rows, at, more) => opts.record.wouldPublish(bulk, rows, at, more),
+    written: () => opts.record.written(),
+    clear: (bulk, at) => opts.record.clear(bulk, at),
+    endProfile: (set, mode, at) => opts.record.endProfile(set, mode, at),
+    apply: () => opts.apply(),
+    members: (bulk) => opts.record.members(bulk),
+    unfinished: () => opts.record.unfinished(),
+  };
+  const runs = liveRunsOver({
+    rows: () => opts.runtime.rows(),
+    isLive: (runtimeRunId) => opts.runtime.isLive(runtimeRunId),
+    endRun: (runtimeRunId) => opts.runtime.endRun(runtimeRunId),
+    settled: () => opts.runtime.settled(),
+    homes: opts.homes,
+    sparks: () => opts.sparkStore.list(),
+    ...(opts.stopWithinMs !== undefined ? { stopWithinMs: opts.stopWithinMs } : {}),
+    logger: logger.child({ component: "history_runs" }),
+  });
+  const bulks = new HistoryBulks({
+    record,
+    client: opts.client,
+    census: () => opts.census(),
+    sparks: () => opts.sparkStore.list(),
+    homes: opts.homes,
+    ...(opts.catalog !== undefined ? { catalog: opts.catalog } : {}),
+    marks: opts.marks,
+    runs,
+    now: () => opts.now(),
+    logger: logger.child({ component: "history_bulks" }),
+  });
+  opts.profiles.setHistory({
+    refuseEnd: (set) => bulks.refuseProfileEnd(set),
+    end: (set, mode) => bulks.endProfile(set, mode),
+  });
+  const sparks = new SparkService({
+    ...opts.sparkService,
+    store: opts.sparkStore,
+    sparkHistoryClear: () => bulks.sparksClearUnderWay(),
+    sparkHistoryUnfinishedAt: () => bulks.sparksUnfinishedAt(),
+    now: () => opts.now(),
+    logger: logger.child({ component: "compose.sparks" }),
+  });
+  // built before any finish below can run, so I8 finds the sparks' own half registered
+  const sparkHistory = new SparkHistoryClear({
+    bulks,
+    runs,
+    store: opts.sparkStore,
+    filesDir: opts.sparkFilesDir,
+    wakes: () => sparks.wakesUnderWay(),
+    ...(opts.wakesWithinMs !== undefined ? { wakesWithinMs: opts.wakesWithinMs } : {}),
+    now: () => opts.now(),
+    logger: logger.child({ component: "compose.spark_history" }),
+  });
+  const unfinished = (when: string, error: unknown): void => {
+    logger.warn("fieldd.history.finish_failed", "Unfinished clears were not finished now", {
+      when,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  };
+  const finish = (when: string): Promise<void> =>
+    bulks.finishInterrupted().then(
+      () => undefined,
+      (error: unknown) => unfinished(when, error),
+    );
+  opts.daemon?.on("transition", (state) => {
+    if (state.phase !== "ready") return;
+    // the seed a ready began comes first; a seed that fails is said here, never left unhandled
+    void opts.seeded().then(
+      () => finish("ready"),
+      (error: unknown) => unfinished("ready", error),
+    );
+  });
+  return {
+    bulks,
+    runs,
+    sparks,
+    sparkHistory,
+    finishAtBoot: async () => {
+      await bulks.finishInterrupted();
+    },
+    finishWhenSettled: () => finish("settled"),
+  };
 }
