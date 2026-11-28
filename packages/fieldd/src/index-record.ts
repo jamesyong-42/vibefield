@@ -52,7 +52,9 @@ import {
 // `agents/profiles/<set>/…`, else `r<8 hex of the root>`), a root the person retired kept as a retired root (its
 // history stays readable, S16.4) and a root the daemon refused kept only among the record's `retired` rows. A format
 // above 2 is HELD: never written over, and nothing is published (a newer build wrote it). An unreadable file is set
-// aside, as format 1 did, and so is a folder at the record's path; the model then starts empty.
+// aside, as format 1 did, and so is a folder at the record's path; the model then starts empty. A format-2 file that
+// carries `seed_owed: true` is the START RECORD of a lost record (S15.5 as amended, 2026-11-27): it names no store, it
+// stays where it is, and it is read as a lost record, which publishes nothing before the seed.
 //
 // Two lines here can lose a person's history, and both are kept:
 //   - a lost `brought_in` or sign-in root would leave what it held in rosetta's remnant of today's index (S4.3): the
@@ -170,7 +172,8 @@ type Loaded =
   | { readonly from: "format-2"; readonly record: IndexEnrollmentRecordV2; readonly bytes: string }
   | { readonly from: "format-1"; readonly historyKeptOwed: boolean }
   | { readonly from: "held"; readonly format: unknown }
-  | { readonly from: "set-aside" };
+  | { readonly from: "set-aside" }
+  | { readonly from: "start-record" };
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const textOf = (record: IndexEnrollmentRecordV2): string => `${JSON.stringify(record, null, 2)}\n`;
@@ -242,7 +245,11 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       this.#accepted = loaded.bytes;
     } else if (loaded.from === "held") {
       this.#held = { format: loaded.format };
-    } else if (loaded.from === "none" || loaded.from === "set-aside") {
+    } else if (
+      loaded.from === "none" ||
+      loaded.from === "set-aside" ||
+      loaded.from === "start-record"
+    ) {
       this.#unseeded = true;
     }
   }
@@ -256,10 +263,10 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return this.#held;
   }
 
-  /** True while the record was lost (no file at boot, or one set aside) and `seedFromStores` has not taken rosetta's
-   * list of stores: `publish()` refuses (`RecordUnseeded`) until it has. A format-2 record read from disk and a
-   * format-1 migration need no seed. A fresh user root is a lost record too: its seed is rosetta's list, empty or
-   * not. */
+  /** True while the record was lost (no file at boot, one set aside, or the start record of a lost record, which
+   * carries `seed_owed: true`) and `seedFromStores` has not taken rosetta's list of stores: `publish()` refuses
+   * (`RecordUnseeded`) until it has. A format-2 record read from disk and a format-1 migration need no seed. A fresh
+   * user root is a lost record too: its seed is rosetta's list, empty or not. */
   needsSeed(): boolean {
     return this.#unseeded;
   }
@@ -521,7 +528,8 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * nothing when the bytes are the file's already, and nothing at all when the render is refused (it throws
    * `SetsRefusal`), the record is held (`RecordHeld`) or it was lost and is not seeded yet (`RecordUnseeded`). A
    * write the disk does not take whole throws, and the file stays as it was. After every render the model takes the
-   * record's `generations` and `delete` as its own. */
+   * record's `generations` and `delete` as its own. It never writes `seed_owed`: the first publish after the seed
+   * replaces the start record. */
   publish(): PublishResult {
     if (this.#held !== null) throw new RecordHeld(this.#held.format);
     if (this.#unseeded) throw new RecordUnseeded();
@@ -806,6 +814,23 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     if (format === INDEX_ENROLLMENT_FORMAT_2) {
       const record = IndexEnrollmentRecordV2.safeParse(parsed);
       if (!record.success) return this.#setAside(record.error.issues[0]?.message ?? "?");
+      // HR-V2 (vfs-3a, 2026-11-27; S15.5 as amended): the start record of a lost record. It was written at this path
+      // so the daemon could come up and list its stores, and a fieldd that died before the seed finds it here. Read
+      // as a record, it would be published over unseeded: a cleared generation named again, the live one left for
+      // rosetta to retire. It is a lost record: nothing to carry from and nothing to roll back to, and it stays where
+      // it is, the daemon's input, until the first publish after the seed replaces it. A value that is no boolean
+      // never reaches here (the contract refuses it, and the file is set aside above).
+      if (record.data.seed_owed === true) {
+        // a start record names no store and deletes none. One that does is nothing this build wrote: set aside with
+        // its bytes, never written over, and a lost record all the same
+        if (record.data.stores.length > 0 || (record.data.delete ?? []).length > 0)
+          return this.#setAside("a start record that names a store");
+        this.#logger.info(
+          "fieldd.index.enrollment_seed_owed",
+          "Enrollment record is the start record of a lost record; nothing is published before the seed",
+        );
+        return { from: "start-record" };
+      }
       return { from: "format-2", record: record.data, bytes: text };
     }
     const record = IndexEnrollmentRecordSchema.safeParse(parsed);

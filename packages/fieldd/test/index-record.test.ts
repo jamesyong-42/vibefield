@@ -523,6 +523,71 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(w3.make().needsSeed()).toBe(false);
   });
 
+  // HR-V2 (vfs-3a, 2026-11-27; S15.5 as amended): the start record of a lost record sits AT the record's path. Read
+  // as an ordinary format-2 record, a fieldd that died between it and the seed published unseeded at its next boot
+  it("F: the start record of a lost record — a format-2 file that carries seed_owed: true loads as unseeded, stays where it is until the seed, and no publish writes the key", () => {
+    const w = world();
+    const start = w.write({ format: 2, stores: [], delete: [], seed_owed: true, updated_at: AT });
+    // the case: the last clear's sessions ran here again, so no tomb holds the cleared generation's name
+    w.live = [mark(CLAUDE, "a1")];
+    const record = w.make();
+    expect(record.needsSeed()).toBe(true);
+    expect(() => record.publish()).toThrow(RecordUnseeded);
+    expect(record.wouldPublish(`ran:${CC}`, [], AT)?.rule).toBe("unseeded");
+    expect(record.record()).toBeNull();
+    expect(record.held()).toBeNull();
+    expect(record.migrationOwed()).toBeNull();
+    // it is the daemon's input until the seed: neither set aside nor written over
+    expect(w.text()).toBe(start);
+    expect(readdirSync(dirname(w.path))).toEqual(["enrollment.json"]);
+    // a fieldd that dies here finds the same at its next boot
+    expect(w.make().needsSeed()).toBe(true);
+    expect(w.text()).toBe(start);
+    record.seedFromStores(["here-claude-code", "here-claude-code-g2"]);
+    const out = record.publish().record;
+    expect(namesOf(out)).toEqual(["here-claude-code-g2"]);
+    expect(out.delete).toEqual(["here-claude-code"]);
+    expect(w.text()).not.toContain("seed_owed");
+    // the start record is no record to roll back to
+    expect(record.rollback()).toBe(false);
+    expect(w.make().needsSeed()).toBe(false);
+
+    // the seam's own row: the key alone, an empty list, and the file after the publish
+    const bare = world();
+    mkdirSync(dirname(bare.path), { recursive: true, mode: 0o700 });
+    writeFileSync(bare.path, '{"format":2,"stores":[],"delete":[],"seed_owed":true}');
+    const booted = bare.make();
+    expect(booted.needsSeed()).toBe(true);
+    expect(() => booted.publish()).toThrow(RecordUnseeded);
+    booted.seedFromStores([]);
+    booted.publish();
+    expect(bare.text()).not.toContain("seed_owed");
+    expect(bare.onDisk().stores).toEqual([]);
+
+    // seed_owed: false owes nothing: an ordinary record
+    const plain = world();
+    plain.write({ format: 2, stores: [], delete: [], seed_owed: false, updated_at: AT });
+    expect(plain.make().needsSeed()).toBe(false);
+
+    // a value that is no boolean, and a start record that names a store, are no record this build can trust: each is
+    // set aside with its bytes, which is a lost record too, never read as seeded and never written over
+    for (const odd of [
+      { format: 2, stores: [], delete: [], seed_owed: "yes" },
+      { format: 2, stores: [], delete: [], seed_owed: null },
+      { format: 2, stores: [{ name: "here-claude-code", sources: [] }], seed_owed: true },
+      { format: 2, stores: [], delete: ["here-claude-code"], seed_owed: true },
+    ]) {
+      const o = world();
+      const bytes = o.write(odd);
+      const lost = o.make();
+      expect(lost.needsSeed()).toBe(true);
+      expect(() => lost.publish()).toThrow(RecordUnseeded);
+      const aside = readdirSync(dirname(o.path)).filter((name) => name.includes(".unreadable-"));
+      expect(aside).toHaveLength(1);
+      expect(readFileSync(join(dirname(o.path), aside[0] ?? ""), "utf8")).toBe(bytes);
+    }
+  });
+
   it("F: a seed holds a bulk the model learns after it — a profile enrolled after the list was read is named at the generation the list holds", () => {
     const w = world();
     const work = profileRoot(w, "work", "claude-1a2b3c4d");
