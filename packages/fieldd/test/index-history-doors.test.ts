@@ -181,7 +181,11 @@ async function setup(opts: { mode?: string; aggregates?: unknown } = {}): Promis
         .map((line) => line.slice(line.indexOf(" ") + 1))
         // MA-3: every daemon also walks rosetta's library (`GET /api/artifacts`) into its apps table, at boot and
         // after a sessions change, on its own clock. This file pins its own reads, so the walk is left out.
-        .filter((path) => !/^\/api\/artifacts(?:\?|$)/.test(path)),
+        .filter((path) => !/^\/api\/artifacts(?:\?|$)/.test(path))
+        // HR-V2 (vfs-3b, 2026-11-28; S15.5 and S15.6 as amended): so is the record's own traffic, on its own clock
+        // too: the list of stores a lost record is seeded from (`GET /api/stores`, at a ready, and the spine's read of
+        // the sparks store under it) and the reload after a publish (`POST /api/enrollment/reload`)
+        .filter((path) => !/^\/api\/(?:stores(?:[/?]|$)|enrollment\/reload(?:\?|$))/.test(path)),
     decisions: () => lines(files.decisions),
     aggregates: (value) => writeFileSync(files.aggregates, JSON.stringify(value)),
     sessions: (value) => writeFileSync(files.sessions, JSON.stringify(value)),
