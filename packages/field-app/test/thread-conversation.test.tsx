@@ -456,7 +456,7 @@ describe("the lines at the thread's top, over the reading the window holds (thre
         repliedSince: (since) => book.repliedSince(spine.chain, since),
       }).map((top) => top.line);
     };
-    // the review's case F: t-1 with no reply, t-1 replied, t-2 with no reply, t-2 replied
+    // one conversation after the clear: t-1 with no reply, t-1 replied, t-2 with no reply, t-2 replied
     expect(topOf(told("t-1", NOW - 60_000, 0))).toEqual(["cleared"]);
     expect(topOf(told("t-1", NOW - 60_000, 1))).toEqual([]);
     expect(topOf(told("t-2", NOW - 30_000, 0))).toEqual([]);
