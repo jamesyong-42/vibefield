@@ -309,9 +309,10 @@ export class SparkSpine {
    * session that is never listed holds nothing back, and one listed later is written then, after it in the file and
    * before it by `at`, which is the chain's order (item 3). A later move whose id the run's last line already names
    * (`repeated`) waits behind the earlier ones: it says nothing now, and it is owed once one of them is written between
-   * the two. Two moves of one session that come side by side as the ones between them are written stand as the later
-   * one (the chain keeps an id's last line). The run stops at a file that holds no line yet. Answers whether the run's
-   * file was read. */
+   * the two (a line written moves the run's last line, so every later move behind it is asked again: HR-V2, vfs-6,
+   * 2026-11-28). Two moves of one session that come side by side as the ones between them are written stand as the
+   * later one (the chain keeps an id's last line). The run stops at a file that holds no line yet. Answers whether the
+   * run's file was read. */
   #drainRun(waiting: Waiting, catalog: ReadonlyMap<string, Listed>): boolean {
     let read = false;
     let at = 0;
@@ -342,6 +343,10 @@ export class SparkSpine {
         this.#named.get(waiting.spark)?.add(listed.id);
         for (let held = 0; held < at; held += 1) (waiting.moves[held] as Move).passed = true;
       }
+      // the run's last line is this one now: a later move held behind the line before it is owed again
+      if (wrote === "written")
+        for (let later = at; later < waiting.moves.length; later += 1)
+          (waiting.moves[later] as Move).behind = false;
       const before = waiting.moves[at - 1];
       const after = waiting.moves[at];
       if (

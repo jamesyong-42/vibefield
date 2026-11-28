@@ -329,6 +329,30 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     expect(chainOf(lines)).toEqual([ID("nat-b"), ID("nat-a")]);
   });
 
+  it("X, C, A, X with C never listed and A listed last: once A is written the second X is owed and written though C still waits, so the chain ends on X", () => {
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    w.catalog.push(catalogRow("nat-x"));
+    const spine = w.spine();
+    spine.bound(move("nat-x", T(1)));
+    spine.bound(move("nat-c", T(2)));
+    spine.bound(move("nat-a", T(3)));
+    spine.bound(move("nat-x", T(4)));
+    // the run's last line names X, so its second move waits behind C and A
+    expect(w.spineOf(VELA, RUN).map(({ session }) => session)).toEqual([ID("nat-x")]);
+    expect(spine.waiting()).toBe(3);
+    w.catalog.push(catalogRow("nat-a"));
+    spine.drain();
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-x"), T(1)],
+      [ID("nat-a"), T(3)],
+      [ID("nat-x"), T(4)],
+    ]);
+    expect(chainOf(lines)).toEqual([ID("nat-a"), ID("nat-x")]);
+    expect(spine.waiting(), "C waits, alone").toBe(1);
+  });
+
   it("the same id is not written twice in a row: said again at an entry, or again after its line", () => {
     const w = world();
     w.begin(VELA, RUN, T(0));
