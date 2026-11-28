@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IndexEndpointSet } from "./agent-index";
 import {
   ARTIFACT_LIMITS,
   ArtifactId,
@@ -1045,6 +1046,75 @@ export type SoundPreviewResult = z.infer<typeof SoundPreviewResult>;
 export const SoundPlayerState = z.enum(["ready", "unsupported", "missing", "failed"]);
 export type SoundPlayerState = z.infer<typeof SoundPlayerState>;
 export type AppPreferenceSetParams = z.infer<typeof AppPreferenceSetParams>;
+
+// HR-V5 (2026-11-28, S19.5) — the product window's video door, over IPC_CHANNELS.mediaGrant (renderer → main): the
+// newest grant one of Chat's thread's leases holds for History's service, or null when the thread lets its leases
+// go. Main holds it and adds it to that window's media requests for the service's asset route alone, so a video plays
+// in place from an address that carries no credential. `readMediaGrant` reads it twice: in the preload, where a
+// refusal throws and nothing is sent, and again in main, for a sender past the preload.
+
+/** The longest grant the door takes: the window's ticket's own bound (`IndexOpenTicket.grant`); the service's grants
+ * are a few hundred characters. */
+export const MEDIA_GRANT_MAX_CHARS = 4096;
+
+/** RFC 7235's token68 (the service's `<payload>.<mac>` in base64url is one), so no space, comma, quote or line break
+ * can reach the `Authorization` header main writes the grant into. */
+const MEDIA_GRANT_TOKEN68 = /^[A-Za-z0-9._~+/-]+=*$/;
+
+/** A grant as the window hands it over: the service's loopback origin it was minted for, by the window's endpoint
+ * set's own grammar (`IndexEndpointSet.restUrl`: `http://127.0.0.1:<port>`, port 1–65535, no path); the grant, fit for
+ * a header; and when it expires (epoch ms, the owner's clock, as the ticket's `expiresAt`). The grant's value is never
+ * logged. */
+export const MediaGrantHandoff = z
+  .object({
+    origin: IndexEndpointSet.shape.restUrl,
+    grant: z
+      .string()
+      .min(1)
+      .max(MEDIA_GRANT_MAX_CHARS)
+      .regex(MEDIA_GRANT_TOKEN68, "a grant fit for a header (token68)"),
+    expiresAt: z.number().finite().positive(),
+  })
+  .passthrough();
+export type MediaGrantHandoff = z.infer<typeof MediaGrantHandoff>;
+
+/** The door's message: a grant, or null, which clears the grant that window gave. */
+export const MediaGrantMessage = MediaGrantHandoff.nullable();
+export type MediaGrantMessage = z.infer<typeof MediaGrantMessage>;
+
+/** The three fields the door keeps of a handoff, and nothing else (the preload's door and main's one grant). */
+export type MediaGrant = Readonly<Pick<MediaGrantHandoff, "origin" | "grant" | "expiresAt">>;
+
+/** Why the door refused what a window handed it: the first field that failed, by name. Never the value. */
+export type MediaGrantRefusal = "not-an-object" | "origin" | "grant" | "expires-at";
+
+function mediaGrantRefusalOf(field: unknown): MediaGrantRefusal {
+  switch (field) {
+    case "origin":
+      return "origin";
+    case "grant":
+      return "grant";
+    case "expiresAt":
+      return "expires-at";
+    default:
+      return "not-an-object";
+  }
+}
+
+/** Read what a window hands the door, by `MediaGrantMessage`: a grant with its three fields alone, `null` (clear it),
+ * or a refusal that names the first field that failed and carries no value of it. */
+export function readMediaGrant(
+  raw: unknown,
+):
+  | { readonly ok: true; readonly grant: MediaGrant | null }
+  | { readonly ok: false; readonly refusal: MediaGrantRefusal } {
+  const read = MediaGrantMessage.safeParse(raw);
+  if (!read.success)
+    return { ok: false, refusal: mediaGrantRefusalOf(read.error.issues[0]?.path[0]) };
+  if (read.data === null) return { ok: true, grant: null };
+  const { origin, grant, expiresAt } = read.data;
+  return { ok: true, grant: { origin, grant, expiresAt } };
+}
 
 // AH-3 — the static Electron-main provider. These are ProductAPI contracts,
 // not renderer IPC: main registers on its existing authenticated shell link,

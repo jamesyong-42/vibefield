@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { IndexOpenTicket } from "../src/agent-index";
 import { ErrorKind } from "../src/errors";
 import {
   BROWSER_DESK_PROFILE_REF,
@@ -53,10 +54,14 @@ import {
   GodviewDeckSetRequest,
   GodviewDeckState,
   isUnambiguousLinkText,
+  MEDIA_GRANT_MAX_CHARS,
+  MediaGrantHandoff,
+  MediaGrantMessage,
   ProductInfo,
   RendererParticipantIdentity,
   RendererReplaceRequest,
   RendererReplaceResult,
+  readMediaGrant,
   resolveTheme,
   SHELL_INTERNAL_PROVIDER_METHODS,
   SHELL_PROVIDER_METHODS,
@@ -546,6 +551,103 @@ describe("a copy's refusal, typed for the page (HN-5)", () => {
     ])
       expect(ClipboardCopyRefusal.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     expect(ClipboardCopyRefusal.safeParse(new Error("the words hold 80 KB")).success).toBe(false);
+  });
+});
+
+describe("the product window's video door (HR-V5, S19.5)", () => {
+  // what Chat's thread hands main over IPC_CHANNELS.mediaGrant: the service's loopback origin, its grant (rosetta's
+  // `<payload>.<mac>` in base64url), the ticket's expiry in epoch ms
+  const ORIGIN = "http://127.0.0.1:51234";
+  const GRANT = "eyJ2IjoxfQ.c2lnbmF0dXJl";
+  const valid = { origin: ORIGIN, grant: GRANT, expiresAt: 1_700_000_000_000 };
+
+  it("takes a grant and keeps its three fields alone; null is the clear", () => {
+    expect(MediaGrantHandoff.parse(valid)).toEqual(valid);
+    // a tolerant reader: a later field rides the schema, and the door's reading keeps the three alone
+    expect(MediaGrantHandoff.parse({ ...valid, later: 1 })).toMatchObject({ later: 1 });
+    expect(readMediaGrant({ ...valid, later: 1 })).toEqual({ ok: true, grant: valid });
+    expect(MediaGrantMessage.parse(null)).toBeNull();
+    expect(readMediaGrant(null)).toEqual({ ok: true, grant: null });
+    expect(MediaGrantHandoff.safeParse(null).success).toBe(false);
+  });
+
+  it.each([
+    ["base64url with its dot", GRANT],
+    ["token68's padding", "abc+/~-_.xyz=="],
+    ["at the bound", "a".repeat(MEDIA_GRANT_MAX_CHARS)],
+  ])("takes a grant fit for a header: %s", (_case, grant) => {
+    expect(MediaGrantHandoff.safeParse({ ...valid, grant }).success).toBe(true);
+    expect(readMediaGrant({ ...valid, grant })).toEqual({ ok: true, grant: { ...valid, grant } });
+  });
+
+  it.each([
+    ["a CR and LF", `${GRANT}\r\nX-Injected: 1`],
+    ["a lone LF at its end", `${GRANT}\n`],
+    ["a space", `Rosetta-Grant ${GRANT}`],
+    ["a tab", `${GRANT}\tx`],
+    ["a comma", `${GRANT},x`],
+    ["a quote", `${GRANT}"`],
+    ["a padding before its end", "ab=c"],
+    ["empty", ""],
+    ["past the bound", "a".repeat(MEDIA_GRANT_MAX_CHARS + 1)],
+    ["not a string", 42],
+  ])("refuses a grant that is not fit for a header: %s", (_case, grant) => {
+    expect(MediaGrantHandoff.safeParse({ ...valid, grant }).success).toBe(false);
+    expect(readMediaGrant({ ...valid, grant })).toEqual({ ok: false, refusal: "grant" });
+  });
+
+  it.each([
+    "https://127.0.0.1:51234",
+    "http://localhost:51234",
+    "http://127.0.0.1:51234/api",
+    "http://127.0.0.1:51234/",
+    "http://127.0.0.1",
+    "http://127.0.0.1:0",
+    "http://127.0.0.1:65536",
+    "http://127.0.0.1:051234",
+    "http://127.0.0.2:51234",
+    "ws://127.0.0.1:51234",
+    "https://host.ts.net:9424",
+    "",
+  ])("refuses an origin that is not the service's loopback origin: %s", (origin) => {
+    expect(MediaGrantHandoff.safeParse({ ...valid, origin }).success).toBe(false);
+    expect(readMediaGrant({ ...valid, origin })).toEqual({ ok: false, refusal: "origin" });
+  });
+
+  it.each([
+    ["zero", 0],
+    ["negative", -1],
+    ["not a number", Number.NaN],
+    ["infinite", Number.POSITIVE_INFINITY],
+    ["infinite, below", Number.NEGATIVE_INFINITY],
+    ["a string", "1700000000000"],
+    ["absent", undefined],
+  ])("refuses an expiry that is not a time: %s", (_case, expiresAt) => {
+    expect(MediaGrantHandoff.safeParse({ ...valid, expiresAt }).success).toBe(false);
+    expect(readMediaGrant({ ...valid, expiresAt })).toEqual({ ok: false, refusal: "expires-at" });
+  });
+
+  it.each([
+    ["a string", GRANT],
+    ["a number", 1],
+    ["a boolean", true],
+    ["an array", [ORIGIN, GRANT, 1]],
+    ["undefined", undefined],
+  ])("refuses what is not an object: %s", (_case, raw) => {
+    expect(MediaGrantMessage.safeParse(raw).success).toBe(false);
+    expect(readMediaGrant(raw)).toEqual({ ok: false, refusal: "not-an-object" });
+  });
+
+  it("names the first field that failed, in the message's order, and never carries a value", () => {
+    const bad = { origin: "https://evil.example", grant: `${GRANT}\r\n`, expiresAt: 0 };
+    expect(readMediaGrant(bad)).toEqual({ ok: false, refusal: "origin" });
+    expect(readMediaGrant({ ...bad, origin: ORIGIN })).toEqual({ ok: false, refusal: "grant" });
+    const refused = readMediaGrant({ ...valid, grant: `${GRANT} x` });
+    expect(JSON.stringify(refused)).not.toContain(GRANT);
+  });
+
+  it("bounds a grant by the window's ticket's own bound", () => {
+    expect(IndexOpenTicket.shape.grant.maxLength).toBe(MEDIA_GRANT_MAX_CHARS);
   });
 });
 
