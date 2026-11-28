@@ -113,7 +113,19 @@ export type TranscriptBody =
       readonly crew?: CrewId | undefined;
     }
   | { readonly kind: "turn"; readonly edge: string; readonly turn?: string | undefined }
-  | { readonly kind: "gap"; readonly since: string };
+  | { readonly kind: "gap"; readonly since: string }
+  | {
+      /** HR-V2 (vfs-6, 2026-11-28; S17 item 1) — the thread's spine: rosetta's own session id, never the agent's */
+      readonly kind: "session";
+      readonly session: string;
+      /** the time of the move (ISO), never of rosetta's listing */
+      readonly at: string;
+    };
+
+/** What the recorder's `session()` did: the line `written`; nothing written since the run's lines already name it
+ * (`named`); the run's file holds no line yet, so the line waits (`absent`); or the file or the line the disk did not
+ * hand over or take (`unwritten`, said in the log). */
+export type SpineWrite = "written" | "named" | "absent" | "unwritten";
 
 /** One run's file read back: its lines that verify, in order, and how many did not; or why it could not be read. */
 export type TranscriptRead =
@@ -657,6 +669,36 @@ export class SparkTranscriptRecorder {
     const pending = recording.pending.find((each) => !each.ours);
     if (pending !== undefined) pending.ours = true;
     else recording.credits = Math.min(recording.credits + 1, PROMPTS_KEPT);
+  }
+
+  /** HR-V2 (vfs-6, 2026-11-28; S17 item 1) — the thread's spine: rosetta holds `session` (its own id, never the
+   * agent's, AR-L1) for the spark's run since `at`, the time of the move. Its `session` line is written unless the
+   * run's last `session` line names the same id (never twice in a row) or a line of the run names this same move (that
+   * id at that instant: nothing is attached twice). A line never begins a file: a run whose file holds no line that
+   * verifies answers `absent`, and the spine asks again later. Any run of the spark's, live or ended. */
+  session(spark: SparkId, runtimeRunId: string, session: string, at: string): SpineWrite {
+    const held = this.store.read(spark, runtimeRunId);
+    if ("absent" in held) return "absent";
+    if ("unavailable" in held) {
+      this.logger.warn(
+        "fieldd.transcripts.spine_unwritten",
+        "A spark's transcript file could not be read; its session line is not written",
+        { spark, run: runtimeRunId, code: held.unavailable },
+      );
+      return "unwritten";
+    }
+    if (held.lines.length === 0) return "absent";
+    const instant = Date.parse(at);
+    let last: string | undefined;
+    for (const line of held.lines) {
+      if (line.kind !== "session") continue;
+      if (line.session === session && Date.parse(line.at) === instant) return "named";
+      last = line.session;
+    }
+    if (last === session) return "named";
+    return this.store.append(spark, runtimeRunId, { kind: "session", session, at }) === undefined
+      ? "unwritten"
+      : "written";
   }
 
   /** A run ended: what it held is let go. */

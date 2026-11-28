@@ -64,6 +64,7 @@ import {
   ArtifactUpdateParams,
   appVersionOfBuildId,
   artifactRootUrlClaim,
+  bulkIdOf,
   type CallerContext,
   CONTRACTS_VERSION,
   ComposeSparksCrewsSubscribeParams,
@@ -454,6 +455,7 @@ import {
   ShellAbsence,
 } from "./shell-absence";
 import { ShellLease } from "./shell-lease";
+import { SparkSpine, withSpine } from "./spark-spine";
 import { SparkTranscriptRecorder, SparkTranscripts } from "./spark-transcripts";
 import { createSurfaceService } from "./surface-service";
 import { oweSyncQuestion } from "./sync-question";
@@ -1733,21 +1735,62 @@ export async function bootstrap(
     ...(config.agentGateway?.kill !== undefined ? { typedKill: config.agentGateway.kill } : {}),
     logger: logger.child({ component: "agent_runtime" }),
   });
+  // HR-V2 (vfs-6, 2026-11-28; S17) — THE THREAD'S SPINE: each spark run's file names the sessions rosetta holds of
+  // it (`session` lines, rosetta's id), at each move, in move order (spark-spine.ts). rosetta's id comes from a
+  // reload's `selected[]`, the sparks store's listing, or the catalog; what is not listed yet waits, and at the next
+  // boot the marks ask again. The sparks store's sessions under a spark's folder that nothing names are attached at
+  // every ready and whenever that store's listing moves.
+  const sparksBulk = bulkIdOf({ of: "sparks" });
+  const catalogKinds = createAgentCatalogReaders(recordCatalog);
+  const sparkSpine = new SparkSpine({
+    recorder: transcriptRecorder,
+    transcripts: sparkTranscripts,
+    kindOf: (agent) => catalogKinds.kindFor(agent),
+    catalogRows: () => indexCatalog.sessions.rows(),
+    sparksSessions: async () => {
+      const store = indexRecord.bulks().find((bulk) => bulk.id === sparksBulk)?.store;
+      return store === undefined ? null : await index.storeSessions(store);
+    },
+    sparks: () => sparkStore.list().map((spark) => ({ id: spark.id, folder: spark.folder })),
+    marks: () => marks.live(),
+    logger: logger.child({ component: "compose.spine" }),
+  });
+  index.onSelected((rows) => sparkSpine.selected(rows));
+  // the catalog's rows name what waits at each of their changes; the sparks store is read again only when a session
+  // joined or left the lists, never for a row's own activity
+  let catalogSessions = indexCatalog.sessions.size;
+  indexCatalog.on("changed", (change: { tables: readonly string[] }) => {
+    if (!change.tables.includes("sessions")) return;
+    sparkSpine.drain();
+    if (indexCatalog.sessions.size === catalogSessions) return;
+    catalogSessions = indexCatalog.sessions.size;
+    sparkSpine.listingChanged();
+  });
+  rosettad?.on("transition", (state: { phase: string }) => {
+    if (state.phase === "ready") sparkSpine.listingChanged();
+  });
   // TH-1 — the transcript hears a spark's own runs from their entry, a re-attach's included (before the inventory that
   // re-attaches them), and lets each go at its end
   agents.onRunEntered(({ spark, ...entered }) => {
     // D6 — a spark's OWN run alone, read by its own-session `spark`, never by `origin`
-    if (spark !== undefined) transcriptRecorder.entered({ ...entered, spark });
+    if (spark === undefined) return;
+    transcriptRecorder.entered({ ...entered, spark });
+    // HR-V2 (vfs-6) — its file now holds its first line: a move that waited for it is written
+    sparkSpine.drain();
   });
   agents.onRunEnded((runtimeRunId) => transcriptRecorder.forget(runtimeRunId));
   // HR-V1 (vfm-3, 2026-11-28; S14.2, S14.3) — every statement that a run holds an agent session is a mark (the store
   // appends one only for a session it does not hold live, and none that a standing tomb outranks); then the seed: one
   // mark for each verified session record whose bound id has no line yet, at EVERY boot, so a mark a crash lost before
   // its sync, or one a set-aside dropped, is made again (S14.1 item 7). Both before the first publish of the record.
+  // HR-V2 (vfs-6) — the same statement is the spine's move, after its mark; then every live mark of a spark's own
+  // run is a move again (`restore`), what is written already passed over.
   agents.onSessionBound((bound) => {
     marks.note(bound);
+    sparkSpine.bound(bound);
   });
   marks.seed(agents.markableRecords());
+  sparkSpine.restore();
   // PG-9 S4c — DEBUG: a recorded synthetic swarm plays this desktop's boards and monitor in place of
   // the runtime's fold and bus; the runtime above stands, unread by them (debug/swarm-replay.ts)
   const swarm =
@@ -8630,8 +8673,9 @@ export async function bootstrap(
     // TH-1 (TH-Q30 (a′), VF-PM's X2) — a ticket for the spark's transcript, read on the transcript worker's socket and
     // never over this RPC (EL2); a renderer window of this desktop alone (transcripts/tickets.ts). A read: unaudited,
     // as compose.sparks.list is
-    api.register("compose.sparks.transcript.openTicket", (ctx, params) =>
-      transcriptTickets.open(ctx, params),
+    // HR-V2 (vfs-6, S17 item 2) — and it says this desktop writes the thread's spine
+    api.register("compose.sparks.transcript.openTicket", async (ctx, params) =>
+      withSpine(await transcriptTickets.open(ctx, params)),
     );
     // CP-3 — the needs-you queue's doors (compose.ts), beside the sparks'. *Corrected 2026-11-04 (IOS-12a; PC-D4 A,
     // PC-D7 A): they were `agents.manage`, local, the window's alone. They are `sparks.use`, admitted as the spark doors
@@ -9866,6 +9910,7 @@ export async function bootstrap(
         await settleDocHolders(); // DS-5d — the holders ledger's last write, bounded (M176)
         indexTail.dispose(); // SP-6 — the session sockets close with the daemon they follow
         indexLive.dispose(); // HR-V2 (vfs-4) — no publish after the daemon it reloads
+        sparkSpine.dispose(); // HR-V2 (vfs-6) — and no line after the listing it reads
         indexCatalog.dispose();
         indexApps.dispose(); // MA-3e — no library read outlives the catalog it follows
         runtimeDiagnostics.dispose();
@@ -10686,6 +10731,7 @@ export async function bootstrap(
               "index",
               () => {
                 indexLive.dispose();
+                sparkSpine.dispose(); // HR-V2 (vfs-6) — the spine reads the same listing
                 index.dispose();
               },
             ],
