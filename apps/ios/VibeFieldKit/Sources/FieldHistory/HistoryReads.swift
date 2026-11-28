@@ -806,6 +806,9 @@ public final class HistoryDesktopReader: Identifiable {
       agentLabel: agentLabel(header.provider ?? "agent"), nextCursor: cursors[sessionId],
       watermark: watermarks[sessionId], liveSince: liveSince[sessionId], now: clock)
     corpus.documents[sessionId] = document
+    // HR-V7 (mend, 2026-11-27) — a session that left this phone (`leave`) is drawn while its page is open, and kept
+    // nowhere: a frame or a page already on its way writes no copy back, which no later sweep would remove
+    if cleared.contains(sessionId) { return }
     keepStamp()
     cache?.keep(
       document, key: HistoryCache.Key(device: deviceId, session: sessionId, stamp: stampOf(header)),

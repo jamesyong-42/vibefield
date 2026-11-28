@@ -23,6 +23,8 @@ private final class ClearDoor: HistoryDoor {
   var sessions: [String: Answer] = [:]
   private(set) var askedSessions: [String] = []
   private(set) var asked: [String] = []
+  /// the open tail's snapshot handler, so a test can land a frame late
+  private(set) var snapshot: (@MainActor (JSONValue) -> Void)?
 
   init(status: JSONValue) { self.status = status }
 
@@ -52,6 +54,7 @@ private final class ClearDoor: HistoryDoor {
     onDelta: @escaping @MainActor (JSONValue) -> Void
   ) async throws -> HistoryTailHandle {
     asked.append(method)
+    snapshot = onSnapshot
     return HistoryTailHandle {}
   }
 
@@ -216,6 +219,31 @@ struct HistoryClearedTests {
     door.sessions["s-gone"] = .held
     reader.need(.session(device: "dev-1", id: "s-gone"))
     await settle("read again") { !reader.cleared.contains("s-gone") }
+    reader.close()
+  }
+
+  @Test("a late rebuild of a session that left keeps no copy: a frame landing after the sweep writes nothing back")
+  @MainActor
+  func lateRebuildKeepsNothing() async throws {
+    let cache = HistoryCache(directory: scratch())
+    keeping(["s-open"], in: cache)
+    let door = ClearDoor(status: try Fixture.json("index-status.valid"))
+    let reader = HistoryDesktopReader(deviceId: "dev-1", name: "studio", door: door, cache: cache)
+    reader.start()
+    reader.need(.session(device: "dev-1", id: "s-open"))
+    await settle("the tail") { door.snapshot != nil }
+    door.status = try Fixture.json("index-status.cleared")
+    door.sessions["s-open"] = .cleared
+    reader.start()
+    await settle("the sweep's mark") { cache.clearedMark(device: "dev-1") == clearedMark }
+    #expect(cache.latestDocument(device: "dev-1", session: "s-open") == nil)
+    // a tail frame already on its way lands now: the page draws it, the cache does not take it back
+    let frame = try #require(try Fixture.json("index-session-tail-open.snapshot")["snapshot"])
+    door.snapshot?(frame)
+    let rows = reader.corpus.document("s-open")?.turns.count ?? 0
+    #expect(rows > 0, "the frame is drawn")
+    #expect(cache.latestDocument(device: "dev-1", session: "s-open") == nil, "no copy came back")
+    #expect(cache.keptSessions(device: "dev-1").isEmpty)
     reader.close()
   }
 
