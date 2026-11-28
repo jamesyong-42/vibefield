@@ -3,10 +3,294 @@ import Testing
 
 @testable import FieldProduct
 
-// HR-V7 (2026-11-27; S20) — the thread's two rules on the phone (`ChatThreadRules`). The goldens' suite (every
-// `chat-thread.*.golden.json` field-app writes, mirrored in `Fixtures/chat-thread/`) joins this file with the mirrors,
-// copied from VibeField's line once the Mac's mend of the spine is on it (LEAD-DECISIONS-3 §J2, §K). Until then the
-// amended halves of the two rules are held by their own cases, below.
+/// HR-V7 (2026-11-27; S20.4, S17 item 3, S10.3) — the phone's thread is the Mac's. Each golden is written by field-app's
+/// own functions (`packages/field-app/test/chat-thread-goldens.test.ts`) and copied here byte for byte
+/// (`pnpm check:ios-fixtures`): its input (the spark, its record by run, which runs the folded reading holds, the
+/// turns History's service holds of each session, this window's sends, now, en-US at UTC), what the thread reads of
+/// the spark (`entry`), the spine's figures (`spine`), and the thread top to bottom, folded (`flow`) and with the
+/// earlier conversations asked for (`opened`). The phone's rules take the same entry and the same reading, built from
+/// the raw lines as its reader builds one (`SparkTranscriptReading.of`, folded from `reading.folded` alone), and must
+/// say every row the Mac says, word for word. Every golden in the folder is read: a case the writer adds is held here
+/// the moment it is mirrored.
+///
+/// The rules as amended (2026-11-27 and 2026-11-28: S20.1's member prompt, S20.2's failed line and its session, S20.4's
+/// cleared line) are held by their goldens (`member-prompt`, `failed-unheld`, `failed-moved`, `cleared-later`) and by
+/// cases of their own, below.
+@Suite("HR-V7 — the thread's two rules on the phone, held to the Mac's goldens")
+struct ChatThreadRulesGoldenTests {
+  static let locale = Locale(identifier: "en_US_POSIX")
+  static let utc = TimeZone(identifier: "UTC") ?? .gmt
+
+  /// Every case golden in the kit's mirror of the folder, by name (`chat-thread.<case>.golden`).
+  static var cases: [String] {
+    guard let folder = Bundle.module.url(forResource: "Fixtures/chat-thread", withExtension: nil),
+      let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path)
+    else { return [] }
+    return names.filter { $0.hasPrefix("chat-thread.") && $0.hasSuffix(".golden.json") }
+      .map { String($0.dropFirst("chat-thread.".count).dropLast(".golden.json".count)) }.sorted()
+  }
+
+  @Test("the folder holds the cases S20.4 names")
+  func everyCase() {
+    let named: Set = [
+      "at-rest", "receipts", "pending", "earlier", "honest", "hello", "thinking", "cleared", "compacted", "unmatched",
+      "legacy", "unknown", "same-words", "moved-back", "upgraded", "fresh", "member-prompt", "failed-unheld",
+      "failed-moved", "cleared-later",
+    ]
+    #expect(named.isSubset(of: Set(Self.cases)), "missing: \(named.subtracting(Self.cases).sorted())")
+  }
+
+  @Test("each case's spine and rows, folded and opened", arguments: cases)
+  func flow(_ name: String) throws {
+    let golden = try Self.golden("chat-thread.\(name).golden")
+    let input = try #require(golden["input"])
+    #expect(input["locale"] == .string("en-US") && input["timeZone"] == .string("UTC"))
+    let spark = try Self.spark(try #require(golden["entry"]))
+    let pending = try (input["pending"]?.arrayValue ?? []).map(Self.pending)
+    let turns = try Self.turns(input["turns"])
+    let now = SparkEntries.time(try #require(input["now"]?.stringValue))
+    let catchingUp = input["live"]?["catchingUp"]?.boolValue ?? false
+    #expect(input["live"]?["working"]?.boolValue == spark.facts.working, "\(name): the entry's work is the live one")
+    for (key, whole) in [("flow", false), ("opened", true)] {
+      let reading = try Self.reading(try #require(input["reading"]), whole: whole)
+      let spine = ChatThreadRules.spine(reading, whole: whole, live: spark.live)
+      if !whole {
+        let figures: JSONValue = .object([
+          "chain": .array(spine.chain.map { .string($0) }), "hidden": .int(Int64(spine.hidden)),
+          "pending": .bool(spine.pending),
+        ])
+        #expect(figures == golden["spine"], "\(name): the spine says \(figures)")
+      }
+      let facts = ChatThreadRules.facts(spark: spark, reading: reading, spine: spine, pending: pending)
+      let flow = ChatThreadRules.flow(
+        ChatThreadFlowInput(
+          spark: spark, reading: reading, spine: spine, facts: facts, turns: turns, catchingUp: catchingUp, now: now,
+          locale: Self.locale, timeZone: Self.utc))
+      let said = JSONValue.array(flow.map(Self.json))
+      let wanted = try #require(golden[key])
+      #expect(said == wanted, "\(name) \(key): the phone says \(Self.differ(said, wanted))")
+    }
+  }
+
+  @Test("a receipt: every state (none, each known, one unknown) × idle, busy, waiting in its pane, holding an item")
+  func receipts() throws {
+    let golden = try Self.golden("chat-thread.receipts.golden")
+    let entries = try #require(golden["entries"]?.objectValue)
+    #expect(Set(entries.keys) == ["idle", "busy", "asks", "held"])
+    let sparks = try entries.mapValues(Self.spark)
+    let rows = try #require(golden["receipts"]?.arrayValue)
+    #expect(rows.count == 4 * 8 * 2)
+    for row in rows {
+      let name = try #require(row["entry"]?.stringValue)
+      let spark = try #require(sparks[name])
+      let state = row["state"]?.stringValue
+      let last = try #require(row["last"]?.boolValue as Bool?)
+      let said = Self.json(ChatFlows.receipt(state, spark.facts, last: last))
+      #expect(said == row["receipt"], "\(name), \(state ?? "no state"), last \(last)")
+    }
+  }
+
+  @Test("the words: a stretch's count less VibeField's own calls, a row's, an outcome's, the thread's lines, the view's")
+  func words() throws {
+    let golden = try Self.golden("chat-thread-words.golden")
+    // S20.6: the phone pins VibeField's own server through this golden
+    #expect(golden["ownServer"] == .string(ChatThreadRules.ownServer))
+    for each in try #require(golden["runs"]?.arrayValue) {
+      guard case .run(let run) = ChatThreadTurn.part(.object(["kind": .string("run"), "run": each["run"] ?? .null]))
+      else {
+        Issue.record("a stretch does not read: \(each)")
+        continue
+      }
+      let said = ChatThreadRules.usedToolsWords(run).map(JSONValue.string) ?? .null
+      #expect(said == each["words"], "\(each["run"] ?? .null)")
+    }
+    for each in try #require(golden["rows"]?.arrayValue) {
+      let entry = try #require(each["entry"])
+      let said = ChatThreadRules.rowWords(entry)
+      let words = said.map { JSONValue.string($0.words) } ?? .null
+      let detail = said?.detail.map(JSONValue.string) ?? .null
+      #expect(words == each["words"] ?? .null, "\(entry["body"]?["type"] ?? .null)")
+      #expect(detail == each["detail"] ?? .null, "\(entry["body"]?["type"] ?? .null)")
+    }
+    for each in try #require(golden["outcomes"]?.arrayValue) {
+      let state = try #require(each["state"]?.stringValue)
+      let said = ChatThreadRules.outcomeWords(state, name: "Vela").map(JSONValue.string) ?? .null
+      #expect(said == each["words"], "\(state)")
+    }
+    let lines = try #require(golden["lines"])
+    #expect(lines["compaction"] == .string(ChatFlowWords.compaction("Vela")))
+    #expect(lines["catchingUp"] == .string(ChatFlowWords.catchingUp))
+    #expect(
+      lines["unavailable"]
+        == .array([ChatFlowWords.unavailable("Vela"), ChatFlowWords.restarting, ChatFlowWords.tryAgain].map(JSONValue.string)))
+    #expect(lines["cleared"] == .string(ChatFlowWords.cleared("Vela", "Nov 26")))
+    #expect(lines["notHeld"] == .string(ChatFlowWords.notHeld("Vela")))
+    let view = try #require(golden["view"])
+    #expect(view["runReading"] == .string(ChatFlowWords.runReading))
+    #expect(view["runFailed"] == .string(ChatFlowWords.runFailed))
+    #expect(view["runEarlier"] == .string(ChatFlowWords.runEarlier))
+    #expect(view["omittedParts"] == .array([1, 3].map { .string(ChatFlowWords.omittedParts($0)) }))
+    #expect(view["mediaFailed"] == .string(ChatFlowWords.mediaFailed))
+    #expect(view["mediaRetry"] == .string(ChatFlowWords.mediaRetry))
+    #expect(view["mediaPlay"] == .string(ChatFlowWords.mediaPlay))
+  }
+
+  // MARK: - The goldens' input
+
+  static func golden(_ name: String) throws -> JSONValue {
+    guard
+      let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures/chat-thread")
+    else { throw Fixture.FixtureError.missing(name) }
+    return try JSONValue.parse(try Data(contentsOf: url))
+  }
+
+  /// What the thread reads of a spark, from the golden's `entry` (the Mac's reading of its own entry; the phone's own
+  /// reading of its entry is ChatFlowGoldenTests' rows, `ChatFlowSpark(entry:)`).
+  static func spark(_ json: JSONValue) throws -> ChatThreadSpark {
+    func flag(_ key: String) throws -> Bool { try #require(json[key]?.boolValue as Bool?) }
+    let word = try #require(json["status"]?.stringValue)
+    let status = try #require(SparkStatus(rawValue: word))
+    let seed = try #require(json["seed"]?.intValue)
+    let name = try #require(json["name"]?.stringValue)
+    let facts = ChatFlowSpark(
+      name: name, seed: UInt32(seed), status: status, turnedAt: json["turnedAt"]?.stringValue, isNew: try flag("new"),
+      awake: try flag("awake"), blocked: try flag("blocked"), waiting: try flag("waiting"), working: try flag("working"))
+    return ChatThreadSpark(
+      facts: facts, historyClearedAt: json["historyClearedAt"]?.stringValue, live: json["live"]?.stringValue)
+  }
+
+  /// The reading as the reader holds it: folded, the lines of `reading.folded`'s runs alone (the reader asks for the
+  /// latest conversation's until the earlier ones are asked for); whole, every run's.
+  static func reading(_ json: JSONValue, whole: Bool) throws -> SparkTranscriptReading {
+    let runs = try (json["runs"]?.arrayValue ?? []).map(SparkTranscriptRun.init(json:))
+    var raw = (json["raw"]?.objectValue ?? [:]).mapValues { $0.arrayValue ?? [] }
+    if !whole {
+      let folded = Set(try #require(json["folded"]?.arrayValue).compactMap(\.stringValue))
+      raw = raw.filter { folded.contains($0.key) }
+    }
+    return .of(runs: runs, raw: raw, dropped: Int(json["dropped"]?.intValue ?? 0), whole: whole)
+  }
+
+  static func pending(_ json: JSONValue) throws -> ChatPendingSay {
+    ChatPendingSay(
+      requestId: try #require(json["requestId"]?.stringValue), text: try #require(json["text"]?.stringValue),
+      chips: try (json["chips"]?.arrayValue ?? []).map(SparkTranscriptChip.init(json:)),
+      at: try #require(json["at"]?.stringValue), state: json["state"]?.stringValue)
+  }
+
+  static func turns(_ json: JSONValue?) throws -> [String: [ChatThreadTurn]] {
+    try (json?.objectValue ?? [:]).mapValues { try ($0.arrayValue ?? []).map(ChatThreadTurn.init(json:)) }
+  }
+
+  // MARK: - The flow as the Mac's JSON
+
+  static func json(_ item: ChatThreadFlowItem) -> JSONValue {
+    func ordinal(_ value: Double) -> JSONValue {
+      value.rounded() == value && abs(value) < 1e15 ? .int(Int64(value)) : .double(value)
+    }
+    var fields: [String: JSONValue] = ["key": .string(item.key)]
+    switch item {
+    case .earlier(_, let count, let words):
+      fields["kind"] = .string("earlier")
+      fields["count"] = .int(Int64(count))
+      fields["words"] = .string(words)
+    case .honest(_, let which, let words):
+      fields["kind"] = .string("honest")
+      fields["which"] = .string(which.rawValue)
+      fields["words"] = .string(words)
+    case .cleared(_, let words):
+      fields["kind"] = .string("cleared")
+      fields["words"] = .string(words)
+    case .hello(_, let seed, let status, let words, let starters):
+      fields["kind"] = .string("hello")
+      fields["face"] = .object(["seed": .int(Int64(seed)), "status": .string(status.rawValue)])
+      fields["words"] = .string(words)
+      fields["starters"] = .array(
+        starters.map { .object(["glyph": .string($0.glyph.rawValue), "words": .string($0.words)]) })
+    case .conversation(_, let words):
+      fields["kind"] = .string("conversation")
+      fields["words"] = .string(words)
+    case .day(_, let words):
+      fields["kind"] = .string("day")
+      fields["words"] = .string(words)
+    case .prompt(_, let session, let turn, let text, let say, let chips, let receipt):
+      fields["kind"] = .string("prompt")
+      fields["session"] = .string(session)
+      fields["turn"] = .string(turn)
+      fields["text"] = .string(text)
+      fields["say"] = say.map(JSONValue.string) ?? .null
+      fields["chips"] = .array(chips.map(\.json))
+      fields["receipt"] = json(receipt)
+    case .omitted(_, let session, let turn, let count, let words, let lead):
+      fields["kind"] = .string("omitted")
+      fields["session"] = .string(session)
+      fields["turn"] = .string(turn)
+      fields["count"] = .int(Int64(count))
+      fields["words"] = .string(words)
+      fields["lead"] = .bool(lead)
+    case .answer(_, let session, let turn, let row, let lead):
+      fields["kind"] = .string("answer")
+      fields["session"] = .string(session)
+      fields["turn"] = .string(turn)
+      fields["row"] = .string(row)
+      fields["lead"] = .bool(lead)
+    case .run(_, let session, let turn, let words, let first, let last, let media, let lead):
+      fields["kind"] = .string("run")
+      fields["session"] = .string(session)
+      fields["turn"] = .string(turn)
+      fields["words"] = words.map(JSONValue.string) ?? .null
+      fields["first"] = ordinal(first)
+      fields["last"] = ordinal(last)
+      fields["media"] = .int(Int64(media))
+      fields["lead"] = .bool(lead)
+    case .compaction(_, let session, let turn, let words, let lead):
+      fields["kind"] = .string("compaction")
+      fields["session"] = .string(session)
+      fields["turn"] = .string(turn)
+      fields["words"] = .string(words)
+      fields["lead"] = .bool(lead)
+    case .failed(_, let from, let words):
+      fields["kind"] = .string("failed")
+      fields["from"] = .string(from.rawValue)
+      fields["words"] = .string(words)
+    case .say(_, let text, let chips, let receipt):
+      fields["kind"] = .string("say")
+      fields["text"] = .string(text)
+      fields["chips"] = .array(chips.map(\.json))
+      fields["receipt"] = json(receipt)
+    case .act(_, let what, let words, let crew, let lead):
+      fields["kind"] = .string("act")
+      fields["what"] = .string(what)
+      fields["words"] = .string(words)
+      fields["crew"] = crew.map(JSONValue.string) ?? .null
+      fields["lead"] = .bool(lead)
+    case .thinking(_, let words, let lead):
+      fields["kind"] = .string("thinking")
+      fields["words"] = .string(words)
+      fields["lead"] = .bool(lead)
+    case .catchingUp(_, let words):
+      fields["kind"] = .string("catching-up")
+      fields["words"] = .string(words)
+    }
+    return .object(fields)
+  }
+
+  /// A receipt as the thread's data says it: its words, and whether it is said in the attention ink.
+  static func json(_ receipt: ChatReceipt?) -> JSONValue {
+    guard let receipt else { return .null }
+    return .object(["words": .string(receipt.words), "attention": .bool(receipt.attention)])
+  }
+
+  /// Where two flows first part, for the failure's words.
+  static func differ(_ said: JSONValue, _ wanted: JSONValue) -> String {
+    let a = said.arrayValue ?? []
+    let b = wanted.arrayValue ?? []
+    for index in 0..<min(a.count, b.count) where a[index] != b[index] {
+      return "item \(index): \(a[index]) where the Mac says \(b[index])"
+    }
+    return "\(a.count) items where the Mac says \(b.count)"
+  }
+}
 
 /// HR-V7 (2026-11-27 and 2026-11-28; S20.1, S20.2 and S20.4 as amended) — the rules' amended halves, each by a case of
 /// its own beside the Mac's goldens for them (`member-prompt`, `failed-unheld`, `failed-moved`, `cleared-later`).

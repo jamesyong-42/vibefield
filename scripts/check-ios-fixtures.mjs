@@ -76,6 +76,19 @@ try {
 } catch {
   // said with the problems, below
 }
+// HR-V7 (2026-11-27, S20.4) — the thread's goldens, written by field-app's own rules
+// (packages/field-app/test/chat-thread-goldens.test.ts, `VF_WRITE_GOLDENS=1`), which the kit's ChatThreadRules is
+// held to (FieldProductTests). Read from their folder, as the flow's are: a case the writer adds is a required mirror
+// the moment it is committed.
+const CHAT_THREAD = join(root, "packages/field-app/test/fixtures/chat-thread");
+let chatThreadGoldens = [];
+try {
+  chatThreadGoldens = readdirSync(CHAT_THREAD)
+    .filter((name) => name.endsWith(".golden.json"))
+    .sort();
+} catch {
+  // said with the problems, below
+}
 // MA-6a (VF-PM 2026-11-09 04:46Z) — one app's facts, written by field-app's own reading
 // (packages/field-app/test/made-app-goldens.test.ts, `VF_WRITE_GOLDENS=1`), which the kit's MadeAppFacts is held to
 // (FieldHomeTests). Read from their folder, as the flow's are.
@@ -194,6 +207,7 @@ const OTHER_ORIGINS = new Map([
   ],
   ...phoneViewGoldens.map((name) => [name, join(PHONE_GODVIEW, name)]),
   ...chatFlowGoldens.map((name) => [name, join(CHAT_FLOW, name)]),
+  ...chatThreadGoldens.map((name) => [name, join(CHAT_THREAD, name)]),
   ...madeAppGoldens.map((name) => [name, join(MADE_APPS, name)]),
   [
     "chat-starters.golden.json",
@@ -485,6 +499,8 @@ const requiredMirrors = [
   ["sparks", sparkFixtures, ["Tests/FieldProductTests"]],
   // IOS-12c (M-c1) — the phone's Chat: the Mac fold's goldens (in their own folder), and the say door's wire
   ["chat", chatFlowGoldens.map((name) => `chat-flow/${name}`), ["Tests/FieldProductTests"]],
+  // HR-V7 (S20.4) — the thread's goldens (in their own folder), which the kit's ChatThreadRules is held to
+  ["chat", chatThreadGoldens.map((name) => `chat-thread/${name}`), ["Tests/FieldProductTests"]],
   // ES-5a — the starters' golden, written by the Mac's own model, which the kit's ChatStarters is held to
   ["chat", ["chat-starters/chat-starters.golden.json"], ["Tests/FieldProductTests"]],
   ["chat", sayFixtures, ["Tests/FieldProductTests"]],
@@ -593,6 +609,11 @@ const requiredMirrors = [
 if (chatFlowGoldens.length === 0) {
   problems.push(
     `the phone's Chat goldens are missing: ${relative(root, CHAT_FLOW)} holds no *.golden.json`,
+  );
+}
+if (chatThreadGoldens.length === 0) {
+  problems.push(
+    `the thread's goldens are missing: ${relative(root, CHAT_THREAD)} holds no *.golden.json`,
   );
 }
 if (madeAppGoldens.length === 0) {
