@@ -164,13 +164,21 @@ function ThreadConversationOnce({
     learned.current = false;
     setVersion((count) => count + 1);
   });
-  const [latest, setLatest] = useState<ConversationLatest | null>(null);
+  const [told, setLatest] = useState<ConversationLatest | null>(null);
   // every newest turn the view tells goes to the book too (2026-11-28, S20.4): the view tells only its newest turn, and
   // the top lines keep a reply one of them held when a later one has none yet
   const onLatest = useCallback((newest: ConversationLatest | null) => {
     if (book.current.noteLatest(newest)) setVersion((count) => count + 1);
     setLatest(newest);
   }, []);
+  // the view's newest turn, while a view is drawn (2026-11-28, S18): with no session held the view is gone, and what an
+  // earlier conversation's view told is no turn of this thread. The view never takes back what it told as it goes, so
+  // the thread forgets it when the chain empties, and a view drawn again starts from none
+  const chainless = spine.chain.length === 0;
+  const latest = chainless ? null : told;
+  useLayoutEffect(() => {
+    if (chainless) setLatest(null);
+  }, [chainless]);
   // HR-V5b — the replies as they arrive, each message with the view's newest turn when its first frame was held
   const streamed = useStreamPreviews(
     reading.state === "ready" ? reading.stream : undefined,
@@ -347,7 +355,7 @@ function ThreadConversationOnce({
   // blank where the reply would be. Not while the hello stands: a spark that has not worked has no conversation yet.
   // 2026-11-30 (DESIGN.md §8, Not available, amended): a service that does not come back by itself (its mark at rest)
   // is not being restarted, so the state says its first line alone
-  if (spine.chain.length === 0) {
+  if (chainless) {
     const placed = [...items].sort((a, b) => a.at - b.at);
     const down = historyDownOf(history);
     const hello = items.some((item) => item.kind === "top" && item.line === "hello");

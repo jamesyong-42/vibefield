@@ -531,6 +531,69 @@ describe('a reply as it arrives (HR-V5b; S18; DESIGN.md §8 "A reply as it arriv
     expect($('[data-row="preview"]')).toBeNull();
     expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
   });
+
+  it("a later conversation History holds no session of yet: the growing reply stands, though the view of the one before told its newest turn", async () => {
+    // 2026-11-28 (S18, the baseline is the view's newest turn): the view tells its newest turn and never takes it back
+    // as it goes. Folded, a fresh conversation whose run names no session yet has no view, and a message first held
+    // then took the earlier conversation's newest turn as its baseline: Thinking… stood until the row landed
+    const demo = createConversationDemo({ turns: 2, seed: 3, now: NOW });
+    const stream = transcriptStream();
+    const streamed = (thread: ReturnType<typeof threadOf>) => ({
+      ...thread,
+      reading: { ...thread.reading, stream } as TranscriptReading,
+    });
+    const before = threadOf([
+      line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+      sessionLine(2, "c1"),
+    ]);
+    await mount(<Thread demo={demo} thread={streamed(before)} working />);
+    expect($(".tr-conv")?.getAttribute("data-conv-state")).toBe("ready");
+    expect($$('[data-conv-row="turn"]').length).toBeGreaterThan(0);
+
+    // the spark starts a fresh conversation; folded, the reader holds its run's lines alone, and none names a session
+    const next: SparkTranscriptRun = {
+      runtimeRunId: "run-02",
+      startedAt: new Date(NOW - 60_000).toISOString(),
+      fresh: true,
+    };
+    const who = entry({
+      spark: {
+        session: { runtimeRunId: next.runtimeRunId, terminalSessionId: "pty-2", live: true },
+      },
+      row: { runtimeRunId: next.runtimeRunId, status: "working" },
+    });
+    const reading = transcriptReadingOf(
+      [RUN, next],
+      new Map([
+        [
+          next.runtimeRunId,
+          [
+            line("run", {
+              seq: 1,
+              at: next.startedAt,
+              runtimeRunId: next.runtimeRunId,
+              fresh: true,
+            }),
+          ],
+        ],
+      ]),
+    );
+    const spine = threadSpineOf(reading, false, next.runtimeRunId);
+    expect(spine.chain).toEqual([]);
+    const after = { reading, spine, facts: threadFactsOf({ entry: who, reading, spine }) };
+    act(() => root?.render(<Thread demo={demo} thread={streamed(after)} who={who} working />));
+    await settle();
+    expect($(".tr-conv")).toBeNull();
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
+
+    act(() => stream.heard(partial("The next conversation's first words", { run: "run-02" })));
+    await settle();
+    expect($('[data-conv-row="tail"] [data-row="preview"]')?.textContent).toContain(
+      "The next conversation's first words",
+    );
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).toBeNull();
+    stream.dispose();
+  });
 });
 
 describe("the lines at the thread's top, over the reading the window holds (threadTopOf)", () => {
