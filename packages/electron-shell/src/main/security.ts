@@ -1,4 +1,5 @@
 import { app, type BrowserWindow, type Session, session, shell, type WebContents } from "electron";
+import { decideMediaGrant, type HeldMediaGrant, MEDIA_GRANT_URLS } from "./media-grant";
 import type { ShellMode } from "./modes";
 import { buildCsp, decideNavigation, decidePermission, decideWindowOpen } from "./security-policy";
 
@@ -12,6 +13,31 @@ export function installCsp(mode: ShellMode, importMapHashes: readonly string[] =
   session.defaultSession.webRequest.onHeadersReceived((details, cb) => {
     cb({ responseHeaders: { ...details.responseHeaders, "Content-Security-Policy": [csp] } });
   });
+}
+
+/** HR-V5 (2026-11-28, S19.5) — the ONE hook that adds the product window's grant to its media requests for History's
+ * asset route, on the session the product window loads in. Every verdict is `decideMediaGrant`'s; a request it does
+ * not take goes on untouched. The native filter takes the loopback address and media requests alone, so the
+ * window's own reads of the service (its fetches, which carry their own credential) never wait on this hook; the
+ * decision checks the type again. Installed once: a session keeps one `onBeforeSendHeaders` listener, and nothing
+ * else in main sets one on this session. */
+export function installMediaGrantHook(
+  target: Session,
+  holder: { held(): HeldMediaGrant | null },
+  now: () => number = Date.now,
+): void {
+  target.webRequest.onBeforeSendHeaders(
+    { urls: [...MEDIA_GRANT_URLS], types: ["media"] },
+    (details, callback) => {
+      let headers: Record<string, string> | null = null;
+      try {
+        headers = decideMediaGrant(details, holder.held(), now());
+      } catch {
+        headers = null;
+      }
+      callback(headers === null ? {} : { requestHeaders: headers });
+    },
+  );
 }
 
 /** Both handlers, per session (ESP §7.4). Installing only the request handler
