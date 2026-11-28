@@ -6278,6 +6278,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   A making on a desktop that does not know its own id yet is stamped "not known yet" and stamped again with the id once
   that desktop knows it, in that session or a later one; what its maker handed it is kept only within the session that
   made it.
+  *Corrected 2026-11-28 (WO mend B3)* ‹draft›: **a pane keeps an address of at most 2,048 characters**, and its run's
+  address the same. That is contracts' `PAGES_PANE_URL_MAX` (S2b), the bound fieldd's pages room places a made pane's
+  address by, and the pane's manifest declares it as each prop's `maxLength` (a fieldd row holds the two equal). A
+  page's own move past it is refused and logged by the prop and its bound, never kept, so a page past the bound reopens
+  at its last kept address. Long sign-in and app addresses do pass it; the person is shown nothing of it today.
   Where it lives is written into the board once, by the desktop that makes it, never
   by a plugin or an agent. **Objects made before this carry no desktop:** the first desktop that shows one after the
   update keeps it, once. It can be the wrong Mac, as the page said. The move takes a pre-change object's staying props

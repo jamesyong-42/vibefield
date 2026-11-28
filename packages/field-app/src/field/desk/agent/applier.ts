@@ -52,7 +52,7 @@ import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { homeOf, whereMadeOfTypes, writeHome } from "../homes/home-cell";
 import { asHost } from "../homes/home-guard";
-import { propsHere, splitForMaking } from "../homes/home-props";
+import { propsHere, type StayRefused, splitForMaking, stayRefusedWords } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { type DeskHomes, homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
@@ -203,9 +203,10 @@ const WORDS = {
   // (or cannot be known here): nothing of it is read or worked until it is, never its kind's defaults in its place
   settling:
     "Where that object lives is not settled on this desktop yet, so it is not worked here now. Try it again in a moment.",
-  // WO mend B (2026-11-28): props that stay on this desktop which the kind's schema refuses, named, never their values
-  badStays: (names: readonly string[]): string =>
-    `The desk refused ${names.length === 1 ? "that value" : "those values"} for ${names.join(", ")}: not what the kind takes.`,
+  // WO mend B (2026-11-28): props that stay on this desktop which the kind's schema refuses, named, never their values.
+  // WO mend B3 (2026-11-28): each says why, the bound named for one past it (home-props.ts `stayRefusedWords`)
+  badStays: (refused: readonly StayRefused[]): string =>
+    `The desk refused it: ${stayRefusedWords(refused)}.`,
   // WO-4 (2026-11-27): an object that lives on another of the user's desktops is worked there alone (DESIGN.md §8)
   elsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
@@ -463,7 +464,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
   ): void => {
     const session = engine.docs.current();
     if (session === undefined) return;
-    const { board, stays, bad } = splitForMaking(engine, type, values);
+    const { board, stays, refused: bad } = splitForMaking(engine, type, values);
     // WO mend B (2026-11-28): nothing is written, to the board or the store, of a change whose staying props fail the
     // kind's schema (the act or the undo is answered failed, its words naming them)
     if (bad.length > 0) throw new Error(WORDS.badStays(bad));
@@ -603,7 +604,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     // WO mend B (2026-11-28): what stays is held to the kind's schema as the spawn holds what travels; nothing is placed
     if (making.bad.length > 0) {
       if (made !== undefined) live?.declineMade(made);
-      return refused(intent, "bad-input", WORDS.badStays(making.bad));
+      return refused(intent, "bad-input", WORDS.badStays(making.refused));
     }
     const size = widget.defaultSize;
     const spot = spotFor(engine, size, placed);
@@ -800,7 +801,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       // WO-5 (2026-11-27): what it kept here goes back to this desktop's store, never to the board
       const back = splitForMaking(engine, inverse.type, inverse.props);
       // WO mend B2: what stays that its kind's schema refuses is refused, as an act's undo refuses it (`writeProps`)
-      if (back.bad.length > 0) return refused(intent, "failed", WORDS.badStays(back.bad));
+      if (back.bad.length > 0) return refused(intent, "failed", WORDS.badStays(back.refused));
       try {
         e = engine.ops.spawnWidget(inverse.type, {
           x: inverse.rect.x,

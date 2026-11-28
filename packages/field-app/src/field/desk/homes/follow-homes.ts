@@ -14,7 +14,7 @@ import {
 } from "./homes";
 
 /** The gate's words for an object living elsewhere (homes.ts `refusal`), said where none is read. */
-const LIVES_ELSEWHERE = "WO-2: the object lives on another desktop";
+const LIVES_ELSEWHERE = "the object lives on another desktop";
 
 // WO-2 (2026-11-27) — the window's homes follow the desk mounted now: one per mount and board, started on its fieldd's
 // doors, its claims settled on the window's own words for the board (the persistence controller's save state, fieldd's

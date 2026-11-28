@@ -275,7 +275,7 @@ describe("the legacy claim: an object made before homes (WO-2)", () => {
     // the gate with no homes would open the pane's page: the loser's homes refuse it
     expect(createLiveGate({ engine: loser.ce, registry })(key)).toEqual({ type: PANE });
     expect(createLiveGate({ engine: loser.ce, registry, homes: () => loser.homes })(key)).toEqual({
-      refused: "WO-2: the object lives on another desktop",
+      refused: "the object lives on another desktop",
     });
     // and while a claim settles, nothing opens either
     expect(loser.store.sets).toEqual([]);

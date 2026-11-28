@@ -83,8 +83,7 @@ export const RESERVED_HOMES: DeskHomes = Object.freeze({
   livesHere: () => false,
   homeOf: () => null,
   homeProps: () => undefined,
-  setHomeProps: () =>
-    Promise.reject(new Error("WO mend B2: where objects live is lent to each kind alone")),
+  setHomeProps: () => Promise.reject(new Error("where objects live is lent to each kind alone")),
   waiting: () => ({ why: "unavailable", service: "objects.home", state: "not-lent" }) as const,
   subscribe: () => () => {},
 });

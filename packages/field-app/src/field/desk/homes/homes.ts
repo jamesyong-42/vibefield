@@ -273,7 +273,7 @@ export interface DeskHomes {
 
 /** WO-4 (2026-11-27): why a write of what stays is refused on a desktop where the object does not live. */
 export const NOT_KEPT_HERE =
-  "WO-4: the object does not live on this desktop: nothing is kept for it here";
+  "the object does not live on this desktop: nothing is kept for it here";
 
 /** WO mend A: how long a failed move waits before it is asked again. */
 export const MOVE_RETRY_MS = 5_000;
@@ -1155,16 +1155,16 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     refusal: (key) => {
       switch (stateOf(key)) {
         case "elsewhere":
-          return "WO-2: the object lives on another desktop";
+          return "the object lives on another desktop";
         case "settling":
         case "unhomed":
           if (unavailable !== undefined)
             return `UNAVAILABLE ${unavailable.service}: ${unavailable.state} — where the object lives cannot be known on this desktop`;
           return stateOf(key) === "settling"
-            ? "WO-2: where the object lives is not settled yet"
-            : "WO-2: the object has no home on this desktop";
+            ? "where the object lives is not settled yet"
+            : "the object has no home on this desktop";
         case "unreadable":
-          return "WO mend A: the object's home is written in a form this build cannot read";
+          return "the object's home is written in a form this build cannot read";
         default:
           return undefined;
       }

@@ -64,7 +64,10 @@ function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record
 // its schema takes reads as itself, said in the log by name: a value kept before the bound was held (a page's own long
 // move, the legacy move's copy of the board) is never hidden behind its default, which the next write would make final.
 // A run's custody past its bound still reads as null ("cannot tell"). The cost: a page's own move past the bound is
-// refused and said, so after a reload the pane opens the address before it.
+// refused and said, so a page past the bound reopens at its last kept address.
+// WO mend B3, the words (2026-11-28): a refusal says its own fact (`StayRefused`). A value past its bound names the prop
+// and the bound, a prop the kind does not keep keeps its own sentence, and a value its schema does not take says so;
+// each log line says what was done with it (a run's custody read as "cannot tell", never as its default).
 
 type Field = WidgetType["groups"][number]["fields"][string];
 
@@ -79,13 +82,14 @@ function stayingFields(widget: WidgetType, travels: readonly string[]): Map<stri
   return out;
 }
 
-/** `value` as `field` takes it: a json prop's value (its board string parsed), or undefined where it fails (its schema,
- * or a string past `maxLength`, the manifest's bound). */
+/** `value` as `field` takes it: a json prop's value (its board string parsed), or undefined where its schema fails it.
+ * WO mend B3 (2026-11-28): one its schema takes that is a string past `maxLength`, the manifest's bound, carries that
+ * bound as `past`, so each caller says which it was. */
 function checked(
   field: Field,
   value: unknown,
   maxLength: number | undefined,
-): { readonly value: unknown } | undefined {
+): { readonly value: unknown; readonly past?: number } | undefined {
   let read = value;
   if (field.kind === "json" && typeof value === "string") {
     try {
@@ -94,10 +98,11 @@ function checked(
       return undefined;
     }
   }
-  if (maxLength !== undefined && typeof read === "string" && read.length > maxLength)
-    return undefined;
   const said = field["~standard"].validate(read);
-  return "issues" in said && said.issues !== undefined ? undefined : { value: read };
+  if ("issues" in said && said.issues !== undefined) return undefined;
+  return maxLength !== undefined && typeof read === "string" && read.length > maxLength
+    ? { value: read, past: maxLength }
+    : { value: read };
 }
 
 /** The manifest's `maxLength` for `type`'s prop `name` (WO mend B2), or none. */
@@ -111,9 +116,26 @@ const TOLD = {
     "renderer.desk.home_prop_unreadable",
     "A prop kept on this desktop failed its kind's schema and reads as its default",
   ],
+  // WO mend B3, the words: a run's custody reads as null, and a name the kind does not keep is not read at all
+  custody: [
+    "renderer.desk.home_prop_custody_unknown",
+    "A run's custody kept on this desktop failed its kind's schema; it reads as cannot tell",
+  ],
+  custodyLong: [
+    "renderer.desk.home_prop_custody_unknown",
+    "A run's custody kept on this desktop is past its manifest's bound; it reads as cannot tell",
+  ],
+  undeclared: [
+    "renderer.desk.home_prop_undeclared",
+    "A prop kept on this desktop is not one its kind keeps there; it is not read",
+  ],
   written: [
     "renderer.desk.home_prop_refused",
     "A prop that stays failed its kind's schema and was not kept",
+  ],
+  pastBound: [
+    "renderer.desk.home_prop_past_bound",
+    "A prop that stays is past its manifest's bound and was not kept",
   ],
   // WO mend B3: read as itself
   long: [
@@ -121,24 +143,55 @@ const TOLD = {
     "A prop kept on this desktop is longer than its manifest's bound; it reads as it was kept",
   ],
 } as const;
-function tellUnreadable(type: string, prop: string, why: keyof typeof TOLD): void {
+function tellProp(type: string, prop: string, why: keyof typeof TOLD, max?: number): void {
   const said = `${type}\u0000${prop}\u0000${why}`;
   if (told.has(said)) return;
   if (told.size > 256) told.clear();
   told.add(said);
   const [event, message] = TOLD[why];
-  getRendererLogger().child({ component: "desk.homes" }).warn(event, message, { type, prop });
+  getRendererLogger()
+    .child({ component: "desk.homes" })
+    .warn(event, message, max === undefined ? { type, prop } : { type, prop, max });
+}
+
+/** WO mend B3, the words (2026-11-28): why one prop that stays was refused at write. */
+export type StayRefused =
+  | { readonly name: string; readonly why: "undeclared" | "refused" }
+  | { readonly name: string; readonly why: "past-bound"; readonly max: number };
+
+/** What `refused` says, a fact each: "url is past its bound of 2048 characters", "not props this kind keeps on its
+ * desktop: …", "not values the kind's schema takes: …". The props by name, never their values. */
+export function stayRefusedWords(refused: readonly StayRefused[]): string {
+  const said: string[] = [];
+  for (const one of refused)
+    if (one.why === "past-bound")
+      said.push(`${one.name} is past its bound of ${one.max} characters`);
+  const named = (why: StayRefused["why"]): string =>
+    refused
+      .filter((one) => one.why === why)
+      .map((one) => one.name)
+      .join(", ");
+  const undeclared = named("undeclared");
+  if (undeclared !== "") said.push(`not props this kind keeps on its desktop: ${undeclared}`);
+  const failed = named("refused");
+  if (failed !== "") said.push(`not values the kind's schema takes: ${failed}`);
+  return said.join("; ");
 }
 
 /** `values` (props of a `type` object that stay) as its kind's schema takes them: each one that passes (a json prop as its
- * value), a `null` (taken out) as it is, and the names of the rest: one that fails, one the kind does not declare as
- * staying. A kind that lives everywhere, or one this window has no type for: none taken, every name refused. */
+ * value), a `null` (taken out) as it is, and the rest, each with why (`refused`; `bad`, their names): one its schema
+ * fails, one past its manifest's bound, one the kind does not declare as staying. A kind that lives everywhere, or one
+ * this window has no type for: none taken, every name undeclared. */
 export function checkStays(
   engine: CanvasEngine,
   type: string,
   values: Readonly<Record<string, unknown>>,
   whereMade: WhereMadeOf = whereMadeOfTypes,
-): { readonly ok: Record<string, unknown>; readonly bad: readonly string[] } {
+): {
+  readonly ok: Record<string, unknown>;
+  readonly bad: readonly string[];
+  readonly refused: readonly StayRefused[];
+} {
   const kind = whereMade(type);
   const widget = engine.catalog.widget(type);
   const fields =
@@ -146,21 +199,23 @@ export function checkStays(
       ? new Map<string, Field>()
       : stayingFields(widget, kind.travels);
   const ok: Record<string, unknown> = {};
-  const bad: string[] = [];
+  const refused: StayRefused[] = [];
   for (const [name, value] of Object.entries(values)) {
     const field = fields.get(name);
-    const read =
-      field === undefined
-        ? undefined
-        : value === null
-          ? { value }
-          : checked(field, value, maxLengthOf(type, name));
+    if (field === undefined) {
+      refused.push({ name, why: "undeclared" });
+      continue;
+    }
+    const read = value === null ? { value } : checked(field, value, maxLengthOf(type, name));
     if (read === undefined) {
-      bad.push(name);
-      if (field !== undefined) tellUnreadable(type, name, "written");
+      refused.push({ name, why: "refused" });
+      tellProp(type, name, "written");
+    } else if (read.past !== undefined) {
+      refused.push({ name, why: "past-bound", max: read.past });
+      tellProp(type, name, "pastBound", read.past);
     } else ok[name] = read.value;
   }
-  return { ok, bad };
+  return { ok, bad: refused.map((one) => one.name), refused };
 }
 
 /** What this desktop keeps for a `type` object, as its kind reads it: each value its schema takes, the rest left out
@@ -179,19 +234,24 @@ export function keptAsDeclared(
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(kept)) {
     const field = fields.get(name);
+    if (field === undefined) {
+      tellProp(type, name, "undeclared");
+      continue;
+    }
     const custody = CUSTODY_PROPS.includes(name);
-    // WO mend B3: the bound is held on read for a run's custody alone; any other value its schema takes reads as itself
-    const read =
-      field === undefined
-        ? undefined
-        : checked(field, value, custody ? maxLengthOf(type, name) : undefined);
-    if (read !== undefined) {
-      out[name] = read.value;
-      if (!custody && checked(field as Field, value, maxLengthOf(type, name)) === undefined)
-        tellUnreadable(type, name, "long");
+    const read = checked(field, value, maxLengthOf(type, name));
+    if (read === undefined) {
+      // its schema fails it: a run's custody reads as null ("cannot tell"), any other prop as its default
+      tellProp(type, name, custody ? "custody" : "kept");
+      if (custody) out[name] = null;
+    } else if (read.past !== undefined && custody) {
+      // WO mend B3: the bound is held on read for a run's custody alone
+      tellProp(type, name, "custodyLong", read.past);
+      out[name] = null;
     } else {
-      tellUnreadable(type, name, "kept");
-      if (field !== undefined && custody) out[name] = null;
+      // any other value its schema takes reads as itself, past its bound too (said)
+      if (read.past !== undefined) tellProp(type, name, "long");
+      out[name] = read.value;
     }
   }
   return out;
@@ -245,18 +305,19 @@ export function splitForMaking(
   readonly board: Record<string, unknown>;
   readonly stays: Record<string, unknown>;
   readonly bad: readonly string[];
+  readonly refused: readonly StayRefused[];
 } {
   const kind = whereMade(type);
   const widget = engine.catalog.widget(type);
   if (kind === undefined || widget === undefined || homesFor(engine) === null)
-    return { board: { ...props }, stays: {}, bad: [] };
+    return { board: { ...props }, stays: {}, bad: [], refused: [] };
   const staying = new Set(staysOf(widget, kind.travels).flatMap(({ names }) => names));
   const board: Record<string, unknown> = {};
   const stays: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props))
     (staying.has(name) ? stays : board)[name] = value;
-  const { ok, bad } = checkStays(engine, type, stays, whereMade);
-  return { board, stays: ok, bad };
+  const { ok, bad, refused } = checkStays(engine, type, stays, whereMade);
+  return { board, stays: ok, bad, refused };
 }
 
 // ── copies (WO mend B, 2026-11-28) ─────────────────────────────────────────────────────────────────────────────────────

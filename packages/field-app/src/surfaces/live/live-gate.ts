@@ -70,7 +70,7 @@ export function createLiveGate(deps: {
     if (deps.homes !== undefined) {
       const homes = deps.homes();
       if (homes === null && whereMade(type) !== undefined)
-        return { refused: "WO mend A: where the object lives is not known on this desk" };
+        return { refused: "where the object lives is not known on this desk" };
       const elsewhere = homes?.refusal(key);
       if (elsewhere !== undefined) return { refused: elsewhere };
     }

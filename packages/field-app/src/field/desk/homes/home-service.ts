@@ -3,7 +3,13 @@ import { PAGES_PANE_ADDRESS_PROP, PAGES_PANE_RUN_PROP } from "@vibefield/contrac
 import type { DeskHomeWait, DeskHomes as KindHomes } from "@vibefield/plugin-sdk/desk";
 import { getRendererLogger } from "../../../logging";
 import { typeOfEntity, type WhereMadeOf, whereMadeOfTypes } from "./home-cell";
-import { checkStays, custodyUnknown, keptAsDeclared } from "./home-props";
+import {
+  checkStays,
+  custodyUnknown,
+  keptAsDeclared,
+  type StayRefused,
+  stayRefusedWords,
+} from "./home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "./home-roster";
 import { homesFor, NOT_KEPT_HERE, subscribeHomes } from "./homes";
 
@@ -67,15 +73,25 @@ const KEPT_UNREADABLE: DeskHomeWait = {
 //  - A kind's write that is refused is logged by its kind's type, why, and the props it named, never their values: the
 //    kind's own catch says nothing (a plugin kind has no log of its own).
 
-/** WO mend B: why a kind's write of what stays is refused. */
+/** WO mend B: why a kind's write of what stays is refused. WO mend B3 (2026-11-28): each names the fact, never a label;
+ * a refused value of what stays says why for each prop (`stayRefusedWords`). */
 export const HOMES_REFUSED = {
-  notYours: "WO mend B: that object is not of this kind: nothing of it is kept or read here",
-  undeclared: (names: readonly string[]) =>
-    `WO mend B: not props this kind keeps on its desktop: ${names.join(", ")}`,
-  custody: (name: string) => `WO mend B: ${name} is set by VibeField, never by a kind`,
+  notYours: "that object is not of this kind: nothing of it is kept or read here",
+  stays: (refused: readonly StayRefused[]) => stayRefusedWords(refused),
+  custody: (name: string) => `${name} is set by VibeField, never by a kind`,
   unreadable:
-    "WO mend B2: what this desktop keeps for that object cannot be read: nothing of it is written until it can",
+    "what this desktop keeps for that object cannot be read: nothing of it is written until it can",
 } as const;
+
+/** WO mend B3, the words (2026-11-28): a write `keep` refused, with the log's word for why and the props each names. */
+class KeepRefused extends Error {
+  constructor(
+    text: string,
+    readonly told: readonly { readonly why: string; readonly props?: readonly string[] }[],
+  ) {
+    super(text);
+  }
+}
 
 /** The kinds' refused writes already said, so a kind that retries each frame is logged once for each. */
 const refusalsTold = new Set<string>();
@@ -132,12 +148,21 @@ export function deskHomesService(
   /** `patch` for `key`, held to its kind's schema; refused, nothing written, where it names what the kind does not keep */
   const keep = async (key: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
     const h = homes();
-    if (h === null) throw new Error(NOT_KEPT_HERE);
+    if (h === null) throw new KeepRefused(NOT_KEPT_HERE, [{ why: "not-here" }]);
     const type = typeOfKey(key);
-    if (type === undefined) throw new Error(NOT_KEPT_HERE);
-    if (unknownHere(key)) throw new Error(HOMES_REFUSED.unreadable);
-    const { ok, bad } = checkStays(engine, type, patch, whereMade);
-    if (bad.length > 0) throw new Error(HOMES_REFUSED.undeclared(bad));
+    if (type === undefined) throw new KeepRefused(NOT_KEPT_HERE, [{ why: "not-here" }]);
+    if (unknownHere(key)) throw new KeepRefused(HOMES_REFUSED.unreadable, [{ why: "unreadable" }]);
+    const { ok, refused } = checkStays(engine, type, patch, whereMade);
+    if (refused.length > 0)
+      throw new KeepRefused(
+        HOMES_REFUSED.stays(refused),
+        (["past-bound", "undeclared", "refused"] as const)
+          .map((why) => ({
+            why,
+            props: refused.filter((one) => one.why === why).map((one) => one.name),
+          }))
+          .filter((one) => one.props.length > 0),
+      );
     await h.keep(key, ok);
   };
   const whole: KindHomes = {
@@ -221,7 +246,10 @@ export function deskHomesService(
       try {
         await keep(key, own);
       } catch (cause) {
-        tellKeepRefused(type, "not-kept", names);
+        // WO mend B3: said by why, each with the props it names; the store's own refusal as not kept
+        if (cause instanceof KeepRefused)
+          for (const told of cause.told) tellKeepRefused(type, told.why, told.props ?? names);
+        else tellKeepRefused(type, "not-kept", names);
         throw cause;
       }
     },

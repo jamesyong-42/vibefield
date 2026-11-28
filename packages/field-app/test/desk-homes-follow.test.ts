@@ -119,6 +119,6 @@ describe("the window's homes (WO-2, WO-3)", () => {
     expect(b.homeOf(key)?.device).toBe("local-a");
     expect(homesFor(b.ce)?.stateOf(key)).toBe("elsewhere");
     expect(handOver).toHaveBeenCalledTimes(1);
-    expect(handOver).toHaveBeenCalledWith(key, "WO-2: the object lives on another desktop");
+    expect(handOver).toHaveBeenCalledWith(key, "the object lives on another desktop");
   });
 });

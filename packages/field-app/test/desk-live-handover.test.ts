@@ -21,7 +21,7 @@ import {
   stillOf,
 } from "./desk-live-fixture";
 
-const WHY = "WO-2: the object lives on another desktop";
+const WHY = "the object lives on another desktop";
 
 describe("a face handed over (WO-4)", () => {
   it("lets an open page go at once, says the gate's words on the face, and wakes its kind", () => {
