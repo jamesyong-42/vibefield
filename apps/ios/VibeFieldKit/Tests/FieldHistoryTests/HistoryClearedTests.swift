@@ -258,6 +258,29 @@ struct HistoryClearedTests {
     reader.close()
   }
 
+  @Test("a sweep with the session open: it stays on screen with the cleared line, its copy goes, the mark is kept")
+  @MainActor
+  func sweepWithTheSessionOpen() async throws {
+    let cache = HistoryCache(directory: scratch())
+    keeping(["s-open"], in: cache)
+    // the first contact says no clear: the session is opened and read from its desktop
+    let door = ClearDoor(status: try Fixture.json("index-status.valid"))
+    let reader = HistoryDesktopReader(deviceId: "dev-1", name: "studio", door: door, cache: cache)
+    reader.start()
+    reader.need(.session(device: "dev-1", id: "s-open"))
+    await settle("the tail") { door.asked.contains("index.session.subscribe") }
+    #expect(reader.corpus.document("s-open") != nil)
+    // the next contact says History cleared something, and the open session is gone from the desktop
+    door.status = try Fixture.json("index-status.cleared")
+    door.sessions["s-open"] = .cleared
+    reader.start()
+    await settle("the sweep's mark") { cache.clearedMark(device: "dev-1") == clearedMark }
+    #expect(reader.cleared.contains("s-open"), "the page says it was cleared")
+    #expect(reader.corpus.document("s-open") != nil, "and stays on screen with the page")
+    #expect(cache.latestDocument(device: "dev-1", session: "s-open") == nil, "its copy left this phone")
+    reader.close()
+  }
+
   @Test("a late rebuild of a session that left keeps no copy: a frame landing after the sweep writes nothing back")
   @MainActor
   func lateRebuildKeepsNothing() async throws {
