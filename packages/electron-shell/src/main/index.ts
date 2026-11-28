@@ -104,6 +104,7 @@ import {
   registerHandFile,
   registerHandKept,
   registerHandPicture,
+  registerMediaGrantDoor,
   registerPictureSave,
   registerRendererReplace,
   registerScreenshotCapture,
@@ -160,6 +161,7 @@ import {
 } from "./login-shell";
 import { madeAppLocalFile } from "./made-app-local";
 import { hearMainFaults } from "./main-faults";
+import { MediaGrantHolder } from "./media-grant";
 import {
   CHAT_NIGHT_FLAG,
   captureProbeHostResolverRules,
@@ -202,6 +204,7 @@ import { ScreenshotShortcutController } from "./screenshot-shortcut";
 import { checkStill, readStill } from "./screenshot-still-bytes";
 import {
   installCsp,
+  installMediaGrantHook,
   installNavigationPolicy,
   installPermissionPolicy,
   installWebContentsBackstop,
@@ -381,6 +384,9 @@ let primaryWindowOpener: (() => Promise<Electron.BrowserWindow>) | null = null;
 const shellDisposers = new Set<() => void>();
 const getSupervisor = () => supervisor;
 const registry = new WindowRegistry();
+/** HR-V5 (2026-11-28, S19.5) — main's one grant for History's service, handed over by the product window's video door
+ * and added to that window's media requests for the asset route by the one hook (media-grant.ts). */
+const mediaGrants = new MediaGrantHolder();
 /** A window's own main frame has the keyboard: the zoom haptic and the sound attention are heard only from it. */
 function windowInFront(sender: Electron.WebContents): boolean {
   return (
@@ -732,6 +738,10 @@ async function main(
     importMapHashes = [];
   }
   installCsp(RENDERER_POLICY_MODE, importMapHashes);
+  // HR-V5 (2026-11-28, S19.5): the one hook that adds the product window's grant to its media requests for History's
+  // asset route, armed with the other gates before the first window, in EVERY mode (dev too: a video plays there by
+  // the same road). It adds nothing until the window's video door (registered beside the bootstrap below) holds one.
+  installMediaGrantHook(session.defaultSession, mediaGrants);
   // The renderer's own origin. Dev serves from Vite instead, so the handler is
   // pointless there; every other mode loads vibefield-app://shell and would show
   // a blank window without it. Root is the built renderer beside dist/main.
@@ -1985,6 +1995,9 @@ async function main(
     DESKTOP_BOOT_ID,
     logger.child({ component: "ipc.bootstrap" }),
   );
+  // HR-V5 (2026-11-28, S19.5) — the product window's video door: the grant the thread hands over is held for the
+  // hook armed above (one grant; the window's own `null` or its next document clears it)
+  registerMediaGrantDoor(registry, mediaGrants, logger.child({ component: "ipc.media" }));
 
   // UA-3 — the Account page's profile write: main owns users.json (UA-D10),
   // mutates under the §3.3 lock, and refreshes the tray label in step.
