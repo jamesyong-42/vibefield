@@ -735,6 +735,58 @@ describe('a reply as it arrives (HR-V5b; S18; DESIGN.md §8 "A reply as it arriv
     expect($('[data-row="preview"]')).toBeNull();
     stream.dispose();
   });
+
+  it("the caret follows the last words of the reply's last text block, and stands after no code block or table", async () => {
+    // 2026-11-28 (DESIGN.md §8 "A reply as it arrives", amended): the view draws a list item's words as a paragraph
+    // inside it, so a caret after the item stood on a line of its own under them; a table stands in a box of its own,
+    // which the caret's `:not(table)` let through, and the caret stood under it. jsdom draws no layout: the rule's
+    // own selectors are read from the sheet, and what each matches is asserted on the elements
+    const sheet = readFileSync(join(here, "../src/chat/thread-slots.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//gu,
+      "",
+    );
+    const rule = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].find(([, , body]) =>
+      (body ?? "").includes('content: ""'),
+    );
+    const caret = (rule?.[1] ?? "").replace(/::after/gu, "").trim();
+    expect(caret).not.toBe("");
+    const stream = transcriptStream();
+    const thread = threadOf([
+      line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+    ]);
+    await mount(
+      <Thread
+        demo={createConversationDemo({ turns: 0, seed: 3, now: NOW })}
+        thread={{ ...thread, reading: { ...thread.reading, stream } as TranscriptReading }}
+        working
+      />,
+    );
+    const caretsIn = async (words: string) => {
+      act(() => stream.heard(partial(words)));
+      await settle();
+      const prose = $('[data-conv-row="tail"] [data-row="preview"] .tr-conv__prose');
+      expect(prose).not.toBeNull();
+      return [...(prose?.querySelectorAll("*") ?? [])].filter((each) => each.matches(caret));
+    };
+    // a list that ends the reply: the last paragraph of its last item, nothing else
+    const listed = await caretsIn("Then:\n\n- one\n- the last words");
+    expect(listed.map((each) => `${each.tagName} ${each.textContent}`)).toEqual([
+      "P the last words",
+    ]);
+    expect(listed[0]?.parentElement?.tagName).toBe("LI");
+    // a paragraph, a heading and a quote that end it
+    expect((await caretsIn("One.\n\nThe last words")).map((each) => each.tagName)).toEqual(["P"]);
+    expect((await caretsIn("One.\n\n## The last words")).map((each) => each.tagName)).toEqual([
+      "H2",
+    ]);
+    expect(
+      (await caretsIn("One.\n\n> the last words")).map((each) => each.parentElement?.tagName),
+    ).toEqual(["BLOCKQUOTE"]);
+    // a table or a fenced code block that ends it: none
+    expect(await caretsIn("One.\n\n| a | b |\n| - | - |\n| 1 | 2 |")).toEqual([]);
+    expect(await caretsIn("One.\n\n```ts\nconst ink = 1;\n```")).toEqual([]);
+    stream.dispose();
+  });
 });
 
 describe("the lines at the thread's top, over the reading the window holds (threadTopOf)", () => {

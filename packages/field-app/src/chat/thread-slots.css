@@ -65,8 +65,9 @@
 
 /* A reply as it arrives (HR-V5b): drawn as Vela's words are, 14 regular at 1.55 in primary ink, with a caret at its end:
    2 wide and 15 tall, corners 1, in tertiary ink, 1 after the last word, its foot 2 under the line's baseline. The
-   caret follows the last paragraph's words, or the last item of a list that ends the reply; after a code block or a
-   table there is none. */
+   caret follows the words of the reply's last text block: a paragraph or a heading that ends it, or the last paragraph
+   of the last item of a list, or of a quote, that ends it (the view draws their words as paragraphs inside them). A
+   reply that ends in a code block or a table has none (amended 2026-11-28). */
 .vf-chat-preview .tr-conv__prose {
   font-size: 14px;
   line-height: 1.55;
@@ -81,8 +82,9 @@
   min-height: auto;
 }
 
-.vf-chat-preview .tr-conv__prose > :last-child:not(ul, ol, pre, table, .tr-code)::after,
-.vf-chat-preview .tr-conv__prose > :is(ul, ol):last-child > li:last-child::after {
+.vf-chat-preview .tr-conv__prose > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+.vf-chat-preview .tr-conv__prose > blockquote:last-child > p:last-child::after,
+.vf-chat-preview .tr-conv__prose > :is(ul, ol):last-child > li:last-child > p:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;
