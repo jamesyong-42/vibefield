@@ -14,8 +14,10 @@ import { type ObjectHome, type ObjectHomeEntry, UnavailableDetails } from "@vibe
 import { askAgain } from "../../../reconnect";
 import {
   clearStays,
+  HomeCell,
   homeOf,
   keptAtDefaults,
+  MoveMarkCell,
   markOn,
   putBackMisses,
   putBackMissing,
@@ -78,7 +80,12 @@ import type { Settle } from "./home-settle";
 // its store keeps (a round with the peers that began after this session found it).
 //
 // A LATE LOSS: a desktop that keeps values for an object, or whose claim stood, and then reads another desktop's home (an
-// offline claim that lost at a later merge) has lost late: `onLost` (the face's owner closes it). What it keeps:
+// offline claim that lost at a later merge) has lost late: `onLost` (the face's owner closes it), at once. WO mend A4,
+// 2026-11-28 (cost 1): the rest (its claim let go, a put-back, a drop) only once the loss has stood `LOSS_WAIT_MS`
+// unchanged (a plugin's forge on another desktop reaches here as a peer's word, and that desktop's guard puts it back at
+// its next scan: the loss is then gone and nothing was done for it but the face, which opens again; a real one is acted
+// on those seconds later; a forge made again after each put-back is petition WO-mendA-2's).
+// What it keeps:
 //  - kept by a move of its own (`moved`, values that are not its kind's defaults): they may be the object's ONLY copy,
 //    since its move cleared them off the board. It keeps them until the board says the desktop the object lives on
 //    moved them itself (that desktop's `moved` mark, home-cell.ts). Until then, unless a put-back is on the board already
@@ -166,6 +173,9 @@ export interface DeskHomesDeps {
   readonly schedule?: (fn: () => void) => void;
   /** where a failed move is asked again (undefined: a timer of `MOVE_RETRY_MS`); answers how to call it off */
   readonly later?: (fn: () => void) => () => void;
+  /** WO mend A4, 2026-11-28 (cost 1): the late loss's window: `fn` once a loss has stood unchanged for it (undefined: a
+   * timer of `LOSS_WAIT_MS`); `false`: no window, a loss is acted on at once (rows that are not about it) */
+  readonly lossWait?: ((fn: () => void) => () => void) | false;
   /** this desktop's claim stands, now or from an earlier session (once per session): the object lives here, and its
    * staying props move off the board (WO mend A: the homes run the move themselves, home-move.ts) */
   readonly onStood?: (key: string, e: Entity) => void;
@@ -268,6 +278,11 @@ export const NOT_KEPT_HERE =
 /** WO mend A: how long a failed move waits before it is asked again. */
 export const MOVE_RETRY_MS = 5_000;
 
+/** WO mend A4, 2026-11-28 (cost 1): how long a late loss stands, unchanged, before this desktop acts on it (hands the face
+ * over, puts back, drops). A plugin on another desktop can forge one, and its own desktop's guard puts the forge back at
+ * its next scan (home-guard.ts), so the put-back arrives here a moment after the forge: one transport's round. */
+export const LOSS_WAIT_MS = 5_000;
+
 /** WO mend A2 (R1): the put-backs one window writes for one object in a session. A put-back is written again only when a
  * merge left the board's values unlike its mark, so this bounds a fight between two losers that never settles. */
 export const MAX_PUT_BACKS = 8;
@@ -306,6 +321,15 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       const timer = setTimeout(fn, MOVE_RETRY_MS);
       return () => clearTimeout(timer);
     });
+  const lossWait =
+    deps.lossWait ??
+    ((fn: () => void) => {
+      const timer = setTimeout(fn, LOSS_WAIT_MS);
+      return () => clearTimeout(timer);
+    });
+  /** WO mend A4 (cost 1): each late loss read, by key: what it read (the home and the mark), whether it has stood its
+   * window, and how to call the window off */
+  const losses = new Map<string, { reading: string; ripe: boolean; off: () => void }>();
   const session: DocSession | undefined = engine.docs.current();
   /** WO mend A4 (U2): the guard over the board's host cells (made with the session's subscriptions, below) */
   let guard: CellGuard | undefined;
@@ -578,12 +602,40 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
 
   /** A late loss (the header): the face handed over once; what this desktop keeps, given back or dropped. */
   const lose = (s: DocSession, key: string, e: Entity, home: ObjectHome): void => {
+    // the face is handed over at once: nothing of an object runs on a desktop it does not live on (WO-4)
     if (!lost.has(key)) {
       lost.add(key);
-      stood.delete(key);
-      inFlight.delete(key);
       deps.onLost?.(key);
     }
+    // WO mend A4 (cost 1): the rest of a late loss (its claim let go, a put-back, a drop) waits until the loss has stood
+    // its window unchanged. A plugin on another desktop can forge one, which reaches here as a peer's word; that
+    // desktop's guard puts it back at its next scan, and the put-back reaches here a moment later: the loss is then no
+    // loss, nothing of what this desktop keeps was touched, and its claim still stands, so the face opens again at once
+    if (lossWait !== false) {
+      const reading = JSON.stringify([
+        world.get(e, HomeCell.component) ?? null,
+        world.get(e, MoveMarkCell.component) ?? null,
+      ]);
+      const seen = losses.get(key);
+      if (seen === undefined || seen.reading !== reading) {
+        seen?.off();
+        const next: { reading: string; ripe: boolean; off: () => void } = {
+          reading,
+          ripe: false,
+          off: () => undefined,
+        };
+        losses.set(key, next);
+        next.off = lossWait(() => {
+          if (losses.get(key) !== next || disposed) return;
+          next.ripe = true;
+          queue("other");
+        });
+        return;
+      }
+      if (!seen.ripe) return;
+    }
+    stood.delete(key);
+    inFlight.delete(key);
     if (unreadKept.has(key)) return; // what fieldd keeps for it cannot be read here: left alone
     const entry = kept.get(key);
     if (entry === undefined) return;
@@ -809,6 +861,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
         elsewhereOn.set(key, home.device);
         return;
       }
+      // WO mend A4 (cost 1): lives here again (a forged loss put back): a later loss hands its face over again
+      lost.delete(key);
       if (home.how === "made" || stood.has(key)) {
         here.push({ key, e, how: home.how });
         return set(key, "here");
@@ -828,6 +882,12 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
         states.delete(key);
         elsewhereOn.delete(key);
         changed = true;
+      }
+    // WO mend A4 (cost 1): a loss read and then gone (put back) is forgotten, its window called off
+    for (const [key, seen] of losses)
+      if (!losers.some((l) => l.key === key)) {
+        seen.off();
+        losses.delete(key);
       }
     for (const { key, e, home } of losers) lose(s, key, e, home);
     for (const { key, e, how } of here) tidy(s, key, e, how);
@@ -1151,6 +1211,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       offFrames?.();
       retry?.();
       retry = null;
+      for (const seen of losses.values()) seen.off();
+      losses.clear();
       listeners.clear();
     },
   };

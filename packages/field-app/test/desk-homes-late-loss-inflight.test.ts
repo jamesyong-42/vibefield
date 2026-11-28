@@ -76,6 +76,7 @@ describe("a late loss during this desktop's own move", () => {
     };
     a.homes = startDeskHomes({
       engine: a.ce,
+      lossWait: false,
       docId: DOC,
       door,
       settle: a.settles.settle,

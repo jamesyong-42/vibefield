@@ -64,6 +64,7 @@ function startOver(
 ) {
   d.homes = startDeskHomes({
     engine: d.ce,
+    lossWait: false,
     docId: DOC,
     door,
     settle: d.settles.settle,

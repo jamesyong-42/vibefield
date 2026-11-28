@@ -47,6 +47,7 @@ async function trial(wNotes: number) {
   l.start();
   w.homes = startDeskHomes({
     engine: w.ce,
+    lossWait: false,
     docId: DOC,
     door: w.store.door,
     settle: w.settles.settle,

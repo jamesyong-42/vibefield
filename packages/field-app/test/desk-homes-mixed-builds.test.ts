@@ -52,6 +52,7 @@ async function race(aBuild: WhereMadeOf, bBuild: WhereMadeOf) {
   ] as const)
     d.homes = startDeskHomes({
       engine: d.ce,
+      lossWait: false,
       docId: DOC,
       door: d.store.door,
       settle: d.settles.settle,

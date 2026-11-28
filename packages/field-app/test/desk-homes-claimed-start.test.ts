@@ -29,6 +29,7 @@ describe("a claimed pane whose homes start again in one page over the same field
     const start = () =>
       startDeskHomes({
         engine: a.ce,
+        lossWait: false,
         docId: DOC,
         door: a.store.door,
         settle: a.settles.settle,
