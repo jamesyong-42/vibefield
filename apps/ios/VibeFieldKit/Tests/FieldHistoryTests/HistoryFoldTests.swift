@@ -862,6 +862,23 @@ struct HistoryGroupTests {
     #expect(output.lines.map(\.object) == ["one"] && output.lines.map(\.words) == ["one\ntwo"])
   }
 
+  @Test("a turn's end that says nothing draws no line and counts nothing; a failed one with its reason says why")
+  func turnEnds() throws {
+    let rows = [
+      try notice("e1", 1, "turn_ended"),
+      try tool("t1", 2, "shell", "pnpm build"),
+      try notice("e2", 3, "turn_ended", "   "),
+      try notice("e3", 4, "turn_ended", "API Error: 529 Overloaded"),
+    ]
+    let run = try #require(group(FieldHistoryModel.segments(rows, desktop: "studio").first))
+    let ids = run.lines.map(\.id)
+    #expect(ids == ["t1", "e3"], "an end with no words is no line")
+    let said = run.lines.last?.object
+    #expect(said == "turn ended · API Error: 529 Overloaded")
+    #expect(run.summary == "1 command · 1 context event", "an end with no words is no context event")
+    #expect(run.failed == 0)
+  }
+
   @Test("a summary is its purpose and opens to its words; a compaction's is its own card, always")
   func summaries() throws {
     let rows = [

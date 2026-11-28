@@ -1004,6 +1004,10 @@ extension FieldHistoryModel {
         lines.append(member(row, .thought, verb: "Thought", lead: firstLine(words), words: words, desktop: desktop))
         count("thought")
       case "notice":
+        // HR-V7 (2026-11-27, S6 as amended) — a turn's end that says nothing (finished, stopped, or failed with no
+        // reason) is no line and no context event: History records one after every turn of some agents. A failed end
+        // with its reason is drawn as any notice is.
+        if row.notice == "turn_ended", said(row.text) == nil { continue }
         let words = noticeWords(row)
         let state: HistoryLedgerLine.State = row.notice == "runtime_error" ? .failed : .ok
         lines.append(
