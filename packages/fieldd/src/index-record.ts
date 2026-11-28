@@ -21,7 +21,6 @@ import {
   IndexEnrollmentRecord as IndexEnrollmentRecordSchema,
   IndexEnrollmentRecordV2,
   type IndexRetiredRuntime,
-  type IndexStoreSource,
   LAYOUT,
   NATIVE_PROFILE_SET_ID,
   type SessionTombFacts,
@@ -29,9 +28,9 @@ import {
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
 import type { BulkDef, BulkId, BulkRecordPort, MarksPort } from "./history-ports";
 import {
-  excusedIn,
   folderKey,
   generationOfName,
+  heldSources,
   type ProfileRoot,
   placeOf,
   renderStores,
@@ -61,6 +60,10 @@ import {
 //     sign-in root) is kept in `retired` and logged, never dropped silently;
 //   - a name a clear deleted is never named again, and stays in `delete` for good (S15.4): the model takes the
 //     record's `delete` and `generations` after every render, and nothing here removes a name from either.
+// A third is kept by the record itself (S15.5 as amended, 2026-11-27): a source whose kind is not read now (refused by
+// the running daemon, or with no own root in this build) is written into its store's `withheld`, whole. The model
+// reads a profile's sign-in roots from `sources` and `withheld` alike, and every render carries from the record last
+// written or read, so such a source outlives a restart of fieldd and a rollback, and is read again when its kind is.
 // ONE spelling per sign-in root, the first published (also through the migration): a root respelled (`…/claude-1/`
 // then `…/claude-1`) would sit beside its first spelling in the sparks' store, which I7 never drops, and every render
 // would be refused `roots-nest` for good.
@@ -177,31 +180,6 @@ const rowRoot = (row: IndexRetiredRuntime): { kind: string; root: string } => ({
   kind: row.kind,
   root: row.data_root,
 });
-/** One source of a store as the renderer tells them apart: its kind and its root as spelled (absent: the own root). */
-const sameSource = (a: IndexStoreSource, b: IndexStoreSource): boolean =>
-  a.kind === b.kind && a.root === b.root;
-
-/** What a render left out of a store it still writes because the source's kind is excused (S15.3 as amended): every
- * source of `carried`'s store of that name, of an excused kind, that `record`'s store does not hold. A store `record`
- * no longer writes withholds nothing: its clear took it, and what it held with it. */
-function withheldBy(
-  carried: IndexEnrollmentRecordV2 | null,
-  record: IndexEnrollmentRecordV2,
-  excused: (kind: string) => boolean,
-): Map<string, readonly IndexStoreSource[]> {
-  const withheld = new Map<string, readonly IndexStoreSource[]>();
-  const written = new Map(record.stores.map((store) => [store.name, store]));
-  for (const store of carried?.stores ?? []) {
-    const now = written.get(store.name);
-    if (now === undefined) continue;
-    const held = store.sources.filter(
-      (source) => excused(source.kind) && !now.sources.some((there) => sameSource(there, source)),
-    );
-    if (held.length > 0) withheld.set(store.name, structuredClone(held));
-  }
-  return withheld;
-}
-
 /** A managed root's set from its folder: `…/agents/profiles/<set>/…` (LAYOUT.AGENT_PROFILE_SETS_DIR), the last such
  * run of segments, when what follows reads as a set. */
 function setFromPath(root: string): string | undefined {
@@ -236,7 +214,9 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   readonly #logger: Logger;
   readonly #now: () => Date;
   #model: Model;
-  /** the record last written or loaded, which a render carries its lists from (S15.3 I5, I7, I9) */
+  /** the record last written or loaded, which a render carries its lists from (S15.3 I5, I7, I9), the sources its
+   * stores withhold among them (S15.5 as amended): they are in the record itself, so what is read at boot or put back
+   * by a rollback carries them as what was last published does */
   #written: IndexEnrollmentRecordV2 | null = null;
   #writtenBytes: string | null = null;
   /** the bytes rosetta last took: what a 400 rolls the file back to (S15.6) */
@@ -249,14 +229,6 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   /** every store name rosetta listed to `seedFromStores`, applied again at every render: a bulk the model learns
    * after the seed (a profile's set enrolled later, a kind brought in later) is held to the same list */
   #seedNames: readonly string[] | null = null;
-  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended, I7): by store name, the sources of the record a render
-   * carried from that the last publish left out because their kind was excused (refused by the daemon, or with no
-   * own root). Every render carries from the written record WITH these, so they come back, whole, when the kind is
-   * known again: the sparks' source over a cleared profile's root among them, which nothing else holds. A store that
-   * leaves the record (its clear, its profile's end) takes what it withheld with it. In memory only: a restart while a
-   * kind is excused loses them, because the record has no key that keeps them. */
-  #withheld = new Map<string, readonly IndexStoreSource[]>();
-
   constructor(opts: IndexRecordOptions) {
     this.#opts = opts;
     this.#logger = opts.logger ?? createNoopLogger();
@@ -554,22 +526,16 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     if (this.#held !== null) throw new RecordHeld(this.#held.format);
     if (this.#unseeded) throw new RecordUnseeded();
     this.#seed(this.#model);
-    const carried = this.#carry();
-    const input = this.#input(this.#model, [], carried);
-    const record = renderStores(input);
+    // the render writes each store's `withheld` (S15.5 as amended): what is published holds it, and nothing else does
+    const record = renderStores(this.#input(this.#model, []));
     this.#model.generations = { ...(record.generations ?? {}) };
     this.#model.deleted = [...(record.delete ?? [])];
-    const withheld = withheldBy(carried, record, excusedIn(input));
     const bytes = textOf(record);
     const moved = this.#moving;
-    if (bytes === this.#writtenBytes) {
-      this.#withheld = withheld;
-      return { changed: false, record, moved: null };
-    }
+    if (bytes === this.#writtenBytes) return { changed: false, record, moved: null };
     this.#write(bytes);
     this.#written = record;
     this.#writtenBytes = bytes;
-    this.#withheld = withheld;
     this.#moving = null;
     if (moved !== null)
       this.#logger.info("fieldd.index.enrollment_migrated", "Enrollment record moved to format 2", {
@@ -585,7 +551,9 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   }
 
   /** rosetta refused what is on disk (a reload answered 400, S15.6): the last accepted bytes go back, and the next
-   * render carries from them. The model keeps its facts. Answers whether the file changed. */
+   * render carries from them, what their stores withhold included: a record taken while a kind was excused brings
+   * that kind's sources back from its own `withheld`, whatever was published since (HR-V2, vfs-3a, 2026-11-27). The
+   * model keeps its facts. Answers whether the file changed. */
   rollback(): boolean {
     const accepted = this.#accepted;
     if (accepted === null || accepted === this.#writtenBytes) return false;
@@ -645,27 +613,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return changed;
   }
 
-  /** The record a render carries its lists from: the one last written or read, with what the last publish withheld
-   * put back into its stores (a source already there stays as it is). */
-  #carry(): IndexEnrollmentRecordV2 | null {
-    const written = this.#written;
-    if (written === null || this.#withheld.size === 0) return written;
-    return {
-      ...written,
-      stores: written.stores.map((store) => {
-        const held = (this.#withheld.get(store.name) ?? []).filter(
-          (source) => !store.sources.some((there) => sameSource(there, source)),
-        );
-        return held.length === 0 ? store : { ...store, sources: [...store.sources, ...held] };
-      }),
-    };
-  }
-
-  #input(
-    model: Model,
-    extraTombs: readonly SessionTombFacts[],
-    previous: IndexEnrollmentRecordV2 | null = this.#carry(),
-  ): SetsInput {
+  #input(model: Model, extraTombs: readonly SessionTombFacts[]): SetsInput {
     const env = this.#opts.env();
     const profileRoots: ProfileRoot[] = model.roots.map((root) => ({
       kind: root.kind,
@@ -689,7 +637,8 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
             !extraTombs.some((held) => held.agent === mark.agent && held.session === mark.session),
         ),
       tombs: [...this.#opts.marks.tombs(), ...extraTombs],
-      previous,
+      // the record last written or read: the render carries from its stores' sources and from what they withhold
+      previous: this.#written,
       generations: { ...model.generations },
       deleted: [...model.deleted],
       retired: structuredClone(model.retired),
@@ -715,7 +664,9 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   }
 
   /** The model of a format-2 record: the brought-in kinds, each profile store's sign-in roots (retired when a
-   * `retired` row of the same root, not a refusal, says so), and the record's own keys. */
+   * `retired` row of the same root, not a refusal, says so), and the record's own keys. A sign-in root is read from
+   * the store's `sources` AND from its `withheld` (S15.5 as amended, 2026-11-27), with its label and profile: a root
+   * whose kind is not read now is still the profile's, and History still names and draws its profile by it. */
   #fromRecord(record: IndexEnrollmentRecordV2): Model {
     const model = this.#empty();
     for (const row of record.brought_in ?? [])
@@ -723,7 +674,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     model.retired = structuredClone(record.retired ?? []);
     for (const store of record.stores) {
       if (store.bulk?.of !== "profile" || store.bulk.set === undefined) continue;
-      for (const source of store.sources) {
+      for (const source of heldSources(store)) {
         if (source.root === undefined) continue;
         const candidate = { kind: source.kind, root: source.root };
         if (model.roots.some((held) => sameRoot(held, candidate))) continue;

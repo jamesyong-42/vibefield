@@ -1133,12 +1133,11 @@ describe("R: one spelling per sign-in root", () => {
     expect(record.bulks()).toEqual(bulksBefore);
   });
 
-  // The same sequence with a restart while the kind is excused (HR-V2, vfs-3a, 2026-11-27): the
-  // record holds no key for what an excused kind's render leaves out, so a model read back from it has neither the
-  // ended profile's root nor the sparks' sources over ended roots, and the kind's return brings neither back. Held
-  // as the loss it is, by `fails`, until the record gains such a key (S15.5); the row then turns red and is made a
-  // plain row in the open.
-  it.fails("R: (a known loss, open) a kind excused across a restart comes back whole: the ended profile's root with its label and retired flag, and the sparks' sources over ended roots", () => {
+  // The same sequence with a restart while the kind is excused (HR-V2, vfs-3a, 2026-11-27; S15.5 as amended): a store
+  // of the written record keeps what the render left out in its `withheld`, so a model read back from the file has
+  // the ended profile's root, with its label and retired flag, and the sparks' sources over ended roots. Changed in
+  // the open: while the record had no such key this row was held by `it.fails`, as the loss it was.
+  it("R: a kind excused across a restart comes back whole: the ended profile's root with its label and retired flag, and the sparks' sources over ended roots", () => {
     const w = world();
     const work = profileRoot(w, "work", "codex-1a2b3c4d");
     const home = profileRoot(w, "home", "codex-5e6f7a8b");
@@ -1155,12 +1154,210 @@ describe("R: one spelling per sign-in root", () => {
     record.endProfile("home", "keep", AT);
     const before = record.publish().record;
     const bulksBefore = record.bulks();
+    const rootsBefore = record.roots();
     w.refused.add(CX);
     record.publish();
     const reborn = w.make();
     expect(reborn.needsSeed()).toBe(false);
+    // read back while the kind is still excused: the ended profile is the one History drew before
+    expect(reborn.roots()).toEqual(rootsBefore);
+    expect(reborn.bulks()).toEqual(bulksBefore);
+    // a render over the record it read changes nothing, and a second restart reads the same
+    expect(reborn.publish().changed).toBe(false);
+    expect(w.make().roots()).toEqual(rootsBefore);
     w.refused.clear();
     expect(reborn.publish().record).toEqual(before);
     expect(reborn.bulks()).toEqual(bulksBefore);
+  });
+
+  // HR-V2 (vfs-3a, 2026-11-27; S15.5 as amended): the key, read in the file itself
+  it("R: the written file — while a kind is excused each store's withheld holds that kind's sources whole and sources holds none of them; with the kind back, the reverse, and no withheld key is left", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const home = profileRoot(w, "home", "codex-5e6f7a8b");
+    const spark = { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` };
+    w.live = [
+      mark(CODEX, "x1", { set: "work", ...spark }),
+      mark(CODEX, "x2", { set: "home", ...spark }),
+      mark(CODEX, "c1"),
+      mark(CLAUDE, "a1"),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work", label: "Work" });
+    record.enrollRoot({ kind: CX, dataRoot: home, set: "home", label: "Home" });
+    record.bringIn([CX], AT);
+    record.publish();
+    record.endProfile("work", "clear", AT);
+    record.endProfile("home", "keep", AT);
+    const before = record.publish().record;
+    expect(namesOf(before)).toEqual([
+      "sparks",
+      "profile-home",
+      "here-claude-code",
+      "here-codex",
+      "out-codex",
+    ]);
+    expect(w.text()).not.toContain("withheld");
+    w.refused.add(CX);
+    record.publish();
+    const excused = w.onDisk();
+    expect(namesOf(excused)).toEqual(namesOf(before));
+    for (const was of before.stores) {
+      const now = storeOf(excused, was.name);
+      const ofKind = was.sources.filter((held) => held.kind === CX);
+      // every source of the excused kind, whole: its root, label, set and both lists
+      expect(now.sources).toEqual(was.sources.filter((held) => held.kind !== CX));
+      expect(now.withheld ?? []).toEqual(ofKind);
+    }
+    // the sparks' source over the CLEARED profile's root, which nothing but the record holds
+    expect(
+      storeOf(excused, "sparks").withheld?.find((held) => held.root === work)?.include?.sessions,
+    ).toEqual(["x1"]);
+    expect(storeOf(excused, "profile-home").withheld?.[0]).toMatchObject({
+      root: home,
+      label: "Home",
+      set: "home",
+    });
+    // a store with nothing withheld carries no key
+    expect(storeOf(excused, "here-claude-code")).not.toHaveProperty("withheld");
+    w.refused.clear();
+    record.publish();
+    expect(w.onDisk()).toEqual(before);
+    expect(w.text()).not.toContain("withheld");
+  });
+
+  // HR-V2 (vfs-3a, 2026-11-27): what the model makes WHILE its kind is excused was in no record a render carried from,
+  // so nothing kept it: a root enrolled and ended in that window was gone at the first restart, and History drew the
+  // ended profile as a live, unnamed one
+  it("R: a root enrolled and ended while its kind is refused is kept across a restart, with its label and retired flag", () => {
+    const w = world();
+    const home = profileRoot(w, "home", "codex-5e6f7a8b");
+    w.live = [
+      mark(CODEX, "x2", { set: "home", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+    ];
+    w.refused.add(CX);
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: home, set: "home", label: "Home" });
+    record.endProfile("home", "keep", AT);
+    const out = record.publish().record;
+    expect(storeOf(out, "profile-home").sources).toEqual([]);
+    expect(storeOf(w.onDisk(), "profile-home").withheld?.map((held) => held.root)).toEqual([home]);
+    const rootsBefore = record.roots();
+    const bulksBefore = record.bulks();
+    expect(bulksBefore.find((bulk) => bulk.id === "profile:home")).toMatchObject({
+      label: "Home",
+      retired: true,
+    });
+    const reborn = w.make();
+    expect(reborn.roots()).toEqual(rootsBefore);
+    expect(reborn.bulks()).toEqual(bulksBefore);
+    w.refused.clear();
+    const back = reborn.publish().record;
+    expect(storeOf(back, "profile-home").sources.map((held) => [held.root, held.label])).toEqual([
+      [home, "Home"],
+    ]);
+    expect(storeOf(back, "profile-home")).not.toHaveProperty("withheld");
+    // the spark's session over that root is named once the kind is read
+    expect(
+      storeOf(back, "sparks").sources.find((held) => held.root === home)?.include?.sessions,
+    ).toEqual(["x2"]);
+    expect(reborn.bulks().find((bulk) => bulk.id === "profile:home")).toMatchObject({
+      label: "Home",
+      retired: true,
+    });
+  });
+
+  it("R: a format-1 managed root of a kind with no own root in this build is kept by the first format-2 write, and read again when the kind has one", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const gone = profileRoot(w, "gone", "codex-0a0b0c0d");
+    w.write({
+      format: 1,
+      enabled_kinds: [],
+      runtimes: [{ kind: CX, data_root: work, label: "Work", profile_id: "codex:work" }],
+      // a root the person retired: its history stays readable (S16.4)
+      retired: [{ kind: CX, data_root: gone, label: "Gone", retired_at: AT }],
+      updated_at: AT,
+    });
+    const full = w.env;
+    w.env = () => ({
+      ...full(),
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
+    });
+    const record = w.make();
+    const rootsBefore = record.roots();
+    expect(rootsBefore.map((root) => [root.root, root.label, root.retiredAt])).toEqual([
+      [work, "Work", undefined],
+      [gone, "Gone", AT],
+    ]);
+    const first = record.publish();
+    expect(first.moved).toEqual({ historyKeptOwed: true });
+    // the format-1 file is written over: from here on the record alone holds the two roots
+    expect(w.onDisk().format).toBe(2);
+    for (const name of ["profile-work", "profile-gone"]) {
+      expect(storeOf(first.record, name).sources).toEqual([]);
+      expect(storeOf(first.record, name).withheld).toHaveLength(1);
+    }
+    // read back, the roots stand in the record's order, each as it was: its set, label, profile and retirement
+    const reborn = w.make();
+    const byRoot = (a: { root: string }, b: { root: string }) => a.root.localeCompare(b.root);
+    expect([...reborn.roots()].sort(byRoot)).toEqual([...rootsBefore].sort(byRoot));
+    w.env = full;
+    const back = reborn.publish().record;
+    expect(storeOf(back, "profile-work").sources.map((held) => held.root)).toEqual([work]);
+    expect(storeOf(back, "profile-gone").sources.map((held) => held.root)).toEqual([gone]);
+    expect(w.text()).not.toContain("withheld");
+    expect(reborn.bulks().find((bulk) => bulk.id === "profile:gone")).toMatchObject({
+      label: "Gone",
+      retired: true,
+    });
+  });
+
+  // HR-V2 (vfs-3a, 2026-11-27; S15.6): what a render withheld went with the last publish, not with the bytes on
+  // disk. A rollback put back a record written while the kind was excused, the memory of what it withheld was already
+  // empty, and the sparks' source over a cleared profile's root was gone for good, with no restart
+  it("R: a rollback to a record written while a kind was excused still brings that kind's sources back whole", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    w.live = [
+      mark(CODEX, "x1", { set: "work", spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work", label: "Work" });
+    record.publish();
+    record.accept();
+    record.endProfile("work", "clear", AT);
+    const before = record.publish().record;
+    record.accept();
+    const overWork = (out: IndexEnrollmentRecordV2) =>
+      storeOf(out, "sparks").sources.find((held) => held.root === work);
+    expect(overWork(before)?.include?.sessions).toEqual(["x1"]);
+    // the running daemon refuses the kind: record A, which it takes
+    w.refused.add(CX);
+    const a = record.publish().record;
+    record.accept();
+    expect(overWork(a)).toBeUndefined();
+    const taken = w.text();
+    // a new daemon starts, with no refused kind yet: record B names the source again
+    w.refused.clear();
+    expect(record.publish().record).toEqual(before);
+    // that daemon refuses B (400): A goes back, and the kind is refused again
+    expect(record.rollback()).toBe(true);
+    expect(w.text()).toBe(taken);
+    w.refused.add(CX);
+    expect(record.publish().changed).toBe(false);
+    // the kind is known for good: the source over the cleared root is back, with its session
+    w.refused.clear();
+    const back = record.publish().record;
+    expect(overWork(back)?.include?.sessions).toEqual(["x1"]);
+    expect(back).toEqual(before);
+    // and the same straight after a rollback, with no refusal between
+    w.refused.add(CX);
+    record.publish();
+    record.accept();
+    w.refused.clear();
+    record.publish();
+    expect(record.rollback()).toBe(true);
+    expect(record.publish().record.stores).toEqual(before.stores);
   });
 });

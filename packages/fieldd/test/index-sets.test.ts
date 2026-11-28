@@ -2270,11 +2270,24 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
   it("S1: the renderer refuses what the daemon would — a sign-in root that nests with another, one filed twice, and a label the contract cannot read back; a kind that is not registered is not written", () => {
     // Changed in the open (vfs-3a, 2026-11-27; S15.3 as amended): a kind with no own root was refused here, and so
     // stopped every render. Now its source is not written, the profile's store stands without it, and the record is
-    // one rosetta reads.
+    // one rosetta reads. Changed again in the open (2026-11-27; S15.5 as amended): the root is not dropped either. It
+    // is kept, whole, in the store's `withheld`, which rosetta ignores.
     const stranger: ProfileRoot = { kind: "no-such-kind", root: `${DATA}/agents/x`, set: "work" };
     const unregistered = renderStores(base({ profileRoots: [stranger] }));
     expect(unregistered.stores).toEqual([
-      { name: "profile-work", bulk: { of: "profile", set: "work" }, sources: [] },
+      {
+        name: "profile-work",
+        bulk: { of: "profile", set: "work" },
+        sources: [],
+        withheld: [
+          {
+            kind: "no-such-kind",
+            root: stranger.root,
+            set: "work",
+            exclude: { projects: HOMES, sessions: [] },
+          },
+        ],
+      },
     ]);
     expect(refusalOf(unregistered, { ownRoots })).toBeUndefined();
     const inner: ProfileRoot = { kind: CX, root: `${WORK.root}/inner`, set: "side" };
@@ -2316,8 +2329,10 @@ describe("S1: everything rosetta refuses is refused here first, under its own ca
     const without = renderStores(gone);
     expect(namesOf(without)).toEqual(["here-claude-code", "here-codex"]);
     expect(storeOf(without, "here-codex").sources).toEqual([]);
+    // kept whole in `withheld`, its sessions with it (S15.5 as amended, 2026-11-27)
+    expect(storeOf(without, "here-codex").withheld).toEqual(storeOf(before, "here-codex").sources);
     expect(storeOf(without, "here-claude-code")).toEqual(storeOf(before, "here-claude-code"));
-    // the kind known again: its source is back, from the marks
+    // the kind known again: its source is back
     const back = renderStores(base({ marks, previous: without }));
     expect(back).toEqual(before);
   });
@@ -2361,10 +2376,30 @@ describe("a kind the daemon refuses (S15.3 as amended, 2026-11-27)", () => {
       storeOf(before, "sparks").sources.filter((held) => held.kind !== CX),
     );
     expect(refusalOf(refused, { ownRoots })).toBeUndefined();
+    // S15.5 as amended (2026-11-27): each store keeps the refused kind's sources, whole, in `withheld`, and a store
+    // that withholds nothing carries no such key
+    for (const was of before.stores) {
+      const ofKind = was.sources.filter((held) => held.kind === CX);
+      const now = storeOf(refused, was.name);
+      if (ofKind.length === 0) expect(now).not.toHaveProperty("withheld");
+      else expect(now.withheld).toEqual(ofKind);
+    }
+    expect(JSON.stringify(before)).not.toContain("withheld");
     // and with no record before it, a refused kind starts no here store of its own
     const fresh = renderStores({ ...opening(), refusedKinds: new Set([CX]) });
     expect(namesOf(fresh)).not.toContain("here-codex");
     expect(namesOf(fresh)).toContain("out-codex");
+    // what the model makes while the kind is refused was in no record before: it is withheld all the same
+    expect(storeOf(fresh, "out-codex").withheld).toEqual(storeOf(before, "out-codex").sources);
+    expect(storeOf(fresh, "profile-work").withheld?.map((held) => held.root)).toEqual([
+      WORK_CODEX.root,
+    ]);
+    expect(
+      storeOf(fresh, "sparks").withheld?.map((held) => [held.root, held.include?.sessions]),
+    ).toEqual([
+      [undefined, []],
+      [WORK_CODEX.root, ["sp-c"]],
+    ]);
   });
 
   it("refusedKinds: the kind known again, every source comes back from the marks and the roots", () => {
@@ -2372,9 +2407,35 @@ describe("a kind the daemon refuses (S15.3 as amended, 2026-11-27)", () => {
     const refused = renderStores({ ...opening(), refusedKinds: new Set([CX]), previous: before });
     const back = renderStores({ ...opening(), previous: refused });
     expect(back).toEqual(before);
+    // a second render while refused carries from the first, and the return from that one is the same
+    const again = renderStores({ ...opening(), refusedKinds: new Set([CX]), previous: refused });
+    expect(again).toEqual(refused);
+    expect(renderStores({ ...opening(), previous: again })).toEqual(before);
   });
 
-  it("refusedKinds: the validator excuses exactly the lost sources of a refused kind from I5 and I7, and refuses a record that still writes one", () => {
+  // S15.5 as amended (2026-11-27): what only the record holds comes back from `withheld` alone
+  it("refusedKinds: what only the previous record held comes back from its withheld — a here id whose mark is gone, and the sparks' source over a root that left its profile", () => {
+    const before = renderStores(opening());
+    // the marks record no longer names c1 nor the spark's sp-c, and the Codex sign-in root left the profile
+    const later = (): SetsInput => ({
+      ...opening(),
+      profileRoots: [WORK],
+      marks: [mark(CLAUDE, "a1"), sparkMark(CLAUDE, "sp-a")],
+    });
+    const whole = renderStores({ ...later(), previous: before });
+    expect(sourceIn(whole, "here-codex", CX).include?.sessions).toEqual(["c1"]);
+    expect(sourceIn(whole, "sparks", CX, WORK_CODEX.root).include?.sessions).toEqual(["sp-c"]);
+    const refused = renderStores({ ...later(), refusedKinds: new Set([CX]), previous: before });
+    expect(storeOf(refused, "here-codex").sources).toEqual([]);
+    expect(storeOf(refused, "sparks").sources.map((held) => held.kind)).toEqual([CC, CC]);
+    const again = renderStores({ ...later(), refusedKinds: new Set([CX]), previous: refused });
+    expect(again).toEqual(refused);
+    // the kind known again, from either: nothing but the record held these, and they are back as they were
+    for (const from of [refused, again])
+      expect(renderStores({ ...later(), previous: from })).toEqual(whole);
+  });
+
+  it("refusedKinds: the validator holds I5 and I7 over sources and withheld together, refuses a record that still writes a refused kind's source, and one that withholds what the daemon reads", () => {
     const before = renderStores(opening());
     const input = { ...opening(), refusedKinds: new Set([CX]), previous: before };
     // the record the daemon refused, written again: refused, naming the store and never a session
@@ -2387,9 +2448,56 @@ describe("a kind the daemon refuses (S15.3 as amended, 2026-11-27)", () => {
     expect(refusal).toBeInstanceOf(SetsRefusal);
     expect((refusal as SetsRefusal).rule).toBe("source-kind-unknown");
     expect((refusal as SetsRefusal).message).not.toContain("c1");
-    // the render is accepted: its lost Codex sources (here, sparks) are excused
+    // the render is accepted: its Codex sources (here, sparks) are not lost, they are withheld
     const refused = renderStores(input);
     expect(() => validateStores(refused, input)).not.toThrow();
+    // Changed in the open (2026-11-27; S15.5 as amended): a refused kind's source that is simply gone was excused
+    // from I5 and I7. With the key it is not: a record that drops what the one before held or withheld is refused
+    const sparksDropped = renderStores(input);
+    delete storeOf(sparksDropped, "sparks").withheld;
+    expect(ruleOf(() => validateStores(sparksDropped, input))).toBe("I7");
+    const sparksShort = renderStores(input);
+    for (const held of storeOf(sparksShort, "sparks").withheld ?? [])
+      held.include = { projects: HOMES, sessions: [] };
+    expect(ruleOf(() => validateStores(sparksShort, input))).toBe("I7");
+    const hereDropped = renderStores(input);
+    delete storeOf(hereDropped, "here-codex").withheld;
+    expect(ruleOf(() => validateStores(hereDropped, input))).toBe("I5");
+    // and the same against a previous record that already withheld them
+    const next = { ...input, previous: refused };
+    expect(() => validateStores(renderStores(next), next)).not.toThrow();
+    expect(ruleOf(() => validateStores(sparksDropped, next))).toBe("I7");
+    expect(ruleOf(() => validateStores(hereDropped, next))).toBe("I5");
+    // what is withheld is of a kind the daemon does not read, once: a source it reads, hidden there, would silently
+    // stop being read
+    const hidden = renderStores(input);
+    const here = storeOf(hidden, "here-claude-code");
+    here.withheld = here.sources;
+    here.sources = [];
+    expect(ruleOf(() => validateStores(hidden, input))).toBe("withheld");
+    const twice = renderStores(input);
+    const out = storeOf(twice, "out-codex");
+    out.withheld = [...(out.withheld ?? []), ...(out.withheld ?? [])];
+    expect(ruleOf(() => validateStores(twice, input))).toBe("withheld");
+    // a withheld list over S1's bound is refused as a written one is, never cut and never left for the next boot to
+    // set the record aside over
+    const over = renderStores(input);
+    const held = storeOf(over, "here-codex").withheld?.[0];
+    if (held === undefined) throw new Error("the here store withholds nothing");
+    held.include = {
+      sessions: Array.from({ length: INDEX_SETS.SESSIONS_MAX + 1 }, (_, i) => `s-${i}`),
+    };
+    let said: unknown;
+    try {
+      validateStores(over, input);
+    } catch (error) {
+      said = error;
+    }
+    expect((said as SetsRefusal).rule).toBe("bounds");
+    expect((said as SetsRefusal).message).not.toContain("s-1");
+    // S1's rules alone know nothing of the key: rosetta ignores it
+    expect(refusalOf(hidden, { ownRoots })).toBeUndefined();
+    expect(refusalOf(over, { ownRoots })).toBeUndefined();
     // a lost Claude Code id is not excused: I7 on the sparks' store, I5 on the here include
     const sparksLost = renderStores(input);
     sourceIn(sparksLost, "sparks", CC).include = { projects: HOMES, sessions: [] };
@@ -2482,7 +2590,21 @@ describe("P2: pure, stable under reordering, and a render over its own output ch
   });
 
   it("P2: a render over its own output is equal to it, byte for byte, for every case of the table", () => {
-    for (const input of [...Object.values(TABLE).map((make) => make()), story(), rich()]) {
+    // with a kind refused, and with one that has no own root: what is withheld is rendered over its own output too
+    const refusing = { ...rich(), refusedKinds: new Set([CX]) };
+    const rootless = {
+      ...rich(),
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CC)),
+    };
+    expect(JSON.stringify(renderStores(refusing))).toContain("withheld");
+    expect(JSON.stringify(renderStores(rootless))).toContain("withheld");
+    for (const input of [
+      ...Object.values(TABLE).map((make) => make()),
+      story(),
+      rich(),
+      refusing,
+      rootless,
+    ]) {
       const once = renderStores(input);
       // and the render never touches what it was given, a previous record included (vfs-3a, 2026-11-27)
       const frozenOnce = JSON.stringify(once);

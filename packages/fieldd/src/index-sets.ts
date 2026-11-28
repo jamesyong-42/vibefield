@@ -34,13 +34,15 @@ import type { BulkId } from "./history-ports";
 //     a source that would take in nothing is left out, and the render ends by validating the record as it would be
 //     written (after a JSON round trip, where an `undefined` key is gone);
 //   - an id dropped from a list changes what a store selects. So every list starts from the previous record's list of
-//     the same store, and an id leaves it only by a line of the marks record (I5, I7).
+//     the same store, and an id leaves it only by a line of the marks record (I5, I7). A source whose kind is not
+//     read now is not dropped either: it is written, whole, into its store's `withheld`, and comes back from there.
 // A list over a bound is a refusal, never a cut, and a render never returns part of a record.
 
 /** What the renderer and the validator answer instead of a record. `rule` is an S1 case name (`roots-nest`,
  * `source-root-own`, …), `bounds`, `shape` (not the record's shape), `homes` (no sparks' homes folder), `own-roots`
- * (no agent's own root is known), or one of S15.3's invariants: `I1`, `I2`, `I3`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and the store, and
- * never a session id or a path. */
+ * (no agent's own root is known), `withheld` (a store withholds a source of a kind the daemon reads, or one source
+ * twice), or one of S15.3's invariants: `I1`, `I2`, `I3`, `I4`, `I5`, `I6`, `I7`, `I9`. The message names the rule and
+ * the store, and never a session id or a path. */
 export class SetsRefusal extends Error {
   readonly rule: string;
   constructor(rule: string, detail: string) {
@@ -89,16 +91,17 @@ export interface SetsInput extends SetsEnv {
   readonly retired: readonly IndexRetiredRuntime[];
   readonly clearedAt?: string | undefined;
   readonly updatedAt: string;
-  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 as amended): rosetta kinds the running daemon refused as an unknown agent kind
-   * (rosetta's refusal line ends `unknown agent kind`; the kind is read from where it points). No source of such a
-   * kind is written, nor of a kind with no own root in `ownRoots`; a store that held one stays,
-   * without it, and the validator excuses exactly those sources from I5 and I7. They come back when the kind is known
-   * again. Nothing is purged: rosetta keeps what a store holds when a source leaves it (S3 step 3). Absent: none. */
+  /** HR-V2 (vfs-3a, 2026-11-27; S15.3 and S15.5 as amended): rosetta kinds the running daemon refused as an unknown
+   * agent kind (rosetta's refusal line ends `unknown agent kind`; the kind is read from where it points). No source
+   * of such a kind is written among a store's `sources`, nor of a kind with no own root in `ownRoots`; the store
+   * stays, and holds each such source whole in its `withheld`, which rosetta ignores. I5 and I7 are held over
+   * `sources` and `withheld` together. They come back when the kind is known again. Nothing is purged: rosetta keeps
+   * what a store holds when a source leaves it (S3 step 3). Absent: none. */
   readonly refusedKinds?: ReadonlySet<string> | undefined;
 }
 
-/** A kind whose sources are not written: refused by the running daemon, or with no own root this build knows. The
- * record's model reads the same rule to keep what a render left out (HR-V2, vfs-3a, 2026-11-27). */
+/** A kind whose sources are not written: refused by the running daemon, or with no own root this build knows
+ * (HR-V2, vfs-3a, 2026-11-27). */
 export const excusedIn =
   (input: Pick<SetsInput, "ownRoots" | "refusedKinds">) =>
   (kind: string): boolean =>
@@ -327,6 +330,22 @@ function bulkOf(store: Pick<IndexStoreSpec, "bulk">): KnownBulk | undefined {
 const sourceKey = (kind: string, root: string | undefined): string =>
   JSON.stringify([kind, root ?? null]);
 
+/** HR-V2 (vfs-3a, 2026-11-27; S15.5 as amended): every source a store HOLDS: the ones written in `sources`, and after
+ * them the ones `withheld` keeps because their kind is not read now. A source in both stands as `sources` has it.
+ * The renderer carries its lists from these, and the record's model reads a profile's sign-in roots from them, so a
+ * source that is withheld is as much the store's as one that is written. */
+export function heldSources(
+  store: Pick<IndexStoreSpec, "sources" | "withheld">,
+): readonly IndexStoreSource[] {
+  const withheld = store.withheld ?? [];
+  if (withheld.length === 0) return store.sources;
+  const written = new Set(store.sources.map((source) => sourceKey(source.kind, source.root)));
+  return [
+    ...store.sources,
+    ...withheld.filter((source) => !written.has(sourceKey(source.kind, source.root))),
+  ];
+}
+
 /** A source that reads its whole root (S1 rule 4): `include` absent, or `null`. */
 const readsWhole = (source: Pick<IndexStoreSource, "include">): boolean =>
   source.include === undefined || source.include === null;
@@ -439,7 +458,9 @@ function signInRoots(roots: readonly ProfileRoot[]): ProfileRoot[] {
 /** The stores of rosetta's enrollment record, format 2, from VibeField's own facts (S15.1, S15.2, S15.5), in
  * precedence order: `sparks`, every `profile-*`, every `here-*`, every `out-*`. It throws `SetsRefusal` rather than
  * return what `validateStores` refuses, and what it returns is the record as it would be written. A render over its
- * own output (as `previous`) gives it again. */
+ * own output (as `previous`) gives it again. Every source is worked out as if every kind were read; the ones of a
+ * kind that is not (S15.3 as amended) are then written into their store's `withheld` in place of its `sources`, and
+ * the previous record's `withheld` is carried from as its `sources` are (S15.5 as amended, 2026-11-27). */
 export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   if (input.homes.length === 0)
     throw refuse("homes", "no sparks' homes folder: nothing separates the sparks from the rest");
@@ -447,7 +468,14 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   const homes = sorted(input.homes);
   const facts = foldFacts(input, SPARKS_BULK);
   const roots = signInRoots(input.profileRoots);
-  const previous = new Map((input.previous?.stores ?? []).map((store) => [store.name, store]));
+  // the previous record's stores, each with what it withheld put back among its sources: a list is carried from a
+  // withheld source as from a written one
+  const previous = new Map(
+    (input.previous?.stores ?? []).map((store): [string, IndexStoreSpec] => [
+      store.name,
+      { ...store, sources: [...heldSources(store)] },
+    ]),
+  );
   // Every name ever deleted: the model's, the previous record's, and the names standing tombs hold (I3). Writing a
   // held name into `delete` again is idempotent (S1 rule 10), and where the record was lost while that clear was
   // unfinished it finishes the clear the person began.
@@ -504,6 +532,23 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
 
   /** a kind whose sources are not written (S15.3 as amended, 2026-11-27): its stores stay, with none of its sources */
   const excused = excusedIn(input);
+  /** A store as it is written (S15.5 as amended, 2026-11-27): of the sources it would hold were every kind read,
+   * the ones of an excused kind go to `withheld`, whole, and the rest to `sources`. Whatever such a source came from:
+   * the previous record's `sources` or `withheld`, a root or a decision the model took while the kind was excused, a
+   * mark. No key when nothing is withheld. */
+  const filed = (
+    name: string,
+    bulk: NonNullable<IndexStoreSpec["bulk"]>,
+    all: readonly IndexStoreSource[],
+  ): IndexStoreSpec => {
+    const withheld = all.filter((source) => excused(source.kind));
+    return {
+      name,
+      bulk,
+      sources: all.filter((source) => !excused(source.kind)),
+      ...(withheld.length > 0 ? { withheld } : {}),
+    };
+  };
 
   // This Mac, ran in VibeField: one store per agent, by session (S15.2). It exists once it has a session, and
   // while the previous record or the generations name it. A kind whose sources are not written starts no store.
@@ -520,37 +565,30 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   for (const kind of hereKinds) {
     const name = claim("here", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
-    const sessions = excused(kind)
-      ? []
-      : sorted([
-          ...(facts.ranHere.get(kind) ?? NONE),
-          ...carried(before?.include?.sessions, facts.tombs.get(kind)),
-        ]);
-    here.push({
-      name,
-      bulk: { of: "ran-here", kind },
-      // with no session left the store stays, and takes in nothing: never a source with an empty include
-      sources:
+    const sessions = sorted([
+      ...(facts.ranHere.get(kind) ?? NONE),
+      ...carried(before?.include?.sessions, facts.tombs.get(kind)),
+    ]);
+    here.push(
+      filed(
+        name,
+        { of: "ran-here", kind },
+        // with no session left the store stays, and takes in nothing: never a source with an empty include
         sessions.length === 0
           ? []
           : [{ kind, include: { sessions }, exclude: { projects: homes } }],
-    });
+      ),
+    );
   }
 
   // This Mac, from outside VibeField: exactly the kinds brought in, their whole root less what ran here and what
-  // was cleared. A kind whose sources are not written keeps its store (I2), with no source.
+  // was cleared. A kind whose sources are not written keeps its store (I2), with no source but the one it withholds.
   const out: IndexStoreSpec[] = [];
   for (const kind of input.broughtIn.keys()) {
     const name = claim("out", kind);
     const before = sourceOf(previous.get(name), kind, undefined);
-    if (excused(kind)) {
-      out.push({ name, bulk: { of: "outside", kind }, sources: [] });
-      continue;
-    }
-    out.push({
-      name,
-      bulk: { of: "outside", kind },
-      sources: [
+    out.push(
+      filed(name, { of: "outside", kind }, [
         {
           kind,
           exclude: {
@@ -562,8 +600,8 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
             projects: homes,
           },
         },
-      ],
-    });
+      ]),
+    );
   }
 
   // One per Agent Profile: each sign-in root whole, less the sparks' homes and what was cleared. A store the
@@ -577,29 +615,31 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
   for (const set of sets) {
     const name = claim("profile", set);
     const before = previous.get(name);
-    profiles.push({
-      name,
-      bulk: { of: "profile", set },
-      sources: roots
-        .filter((root) => root.set === set && !excused(root.kind))
-        .map((root) => ({
-          kind: root.kind,
-          root: root.root,
-          ...(root.label !== undefined ? { label: root.label } : {}),
-          ...(root.profileId !== undefined ? { profile_id: root.profileId } : {}),
-          set,
-          exclude: {
-            projects: homes,
-            sessions: sorted([
-              ...(facts.tombs.get(root.kind) ?? NONE),
-              ...carried(
-                sourceOf(before, root.kind, root.root)?.exclude?.sessions,
-                facts.live.get(root.kind),
-              ),
-            ]),
-          },
-        })),
-    });
+    profiles.push(
+      filed(
+        name,
+        { of: "profile", set },
+        roots
+          .filter((root) => root.set === set)
+          .map((root) => ({
+            kind: root.kind,
+            root: root.root,
+            ...(root.label !== undefined ? { label: root.label } : {}),
+            ...(root.profileId !== undefined ? { profile_id: root.profileId } : {}),
+            set,
+            exclude: {
+              projects: homes,
+              sessions: sorted([
+                ...(facts.tombs.get(root.kind) ?? NONE),
+                ...carried(
+                  sourceOf(before, root.kind, root.root)?.exclude?.sessions,
+                  facts.live.get(root.kind),
+                ),
+              ]),
+            },
+          })),
+      ),
+    );
   }
 
   // The sparks': the homes folder in every root a spark could have worked in, and each of the sparks' sessions by
@@ -654,13 +694,11 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
     }
     for (const held of sources.values())
       for (const id of facts.sparksTombs.get(held.kind) ?? NONE) held.excluded.add(id);
-    stores.push({
-      name: sparksName,
-      bulk: { of: "sparks" },
-      sources: [...sources.values()]
-        .filter((held) => !excused(held.kind))
-        .sort(bySource)
-        .map((held) => ({
+    stores.push(
+      filed(
+        sparksName,
+        { of: "sparks" },
+        [...sources.values()].sort(bySource).map((held) => ({
           kind: held.kind,
           ...(held.root !== undefined ? { root: held.root } : {}),
           ...(held.set !== undefined ? { set: held.set } : {}),
@@ -668,7 +706,8 @@ export function renderStores(input: SetsInput): IndexEnrollmentRecordV2 {
           include: { projects: homes, sessions: sorted(held.sessions) },
           exclude: { sessions: sorted(held.excluded) },
         })),
-    });
+      ),
+    );
   }
   const byName = (a: IndexStoreSpec, b: IndexStoreSpec): number => compare(a.name, b.name);
   stores.push(...profiles.sort(byName), ...here.sort(byName), ...out.sort(byName));
@@ -832,13 +871,39 @@ const GROUP_ORDER = { sparks: 0, profile: 1, "ran-here": 2, outside: 3 } as cons
  *       of that very store;
  *   I9  against `previous`: every store it listed is still listed or is in `delete`, and `delete` lost no name.
  * And (S15.3 as amended, vfs-3a, 2026-11-27): no source is of a kind the daemon refused or this build has no own root
- * for (`source-kind-unknown`); a previous source of such a kind is excused from I5 and I7. */
+ * for (`source-kind-unknown`). Such a source is not gone: it is in its store's `withheld` (S15.5 as amended), and I5
+ * and I7 are judged over what a store holds, `sources` and `withheld` together, in the previous record and in this
+ * one. What a store withholds is of such a kind and of no other, each source once (`withheld`), and its lists are
+ * held to S1's bounds as a written source's are (`bounds`). */
 export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput): void {
   const refused = refusalOf(record, input);
   if (refused !== undefined) throw refused;
   if (input.homes.length === 0)
     throw refuse("homes", "no sparks' homes folder: nothing separates the sparks from the rest");
   if (input.ownRoots.size === 0) throw refuse(OWN_ROOTS, OWN_ROOTS_DETAIL);
+  // S1's bounds, for what is withheld too (S15.5 as amended, 2026-11-27): a list over one is refused under `bounds`,
+  // as a written source's is, never cut, and never written for the record's own reader to set the file aside over.
+  // Read loosely, before the contract's shape is asked.
+  for (const store of record.stores as readonly unknown[]) {
+    const withheld = isObject(store) ? store["withheld"] : undefined;
+    if (!isObject(store) || !Array.isArray(withheld)) continue;
+    for (const [index, source] of withheld.entries())
+      for (const clause of ["include", "exclude"] as const) {
+        const filter = isObject(source) ? source[clause] : undefined;
+        if (!isObject(filter)) continue;
+        for (const [list, max] of [
+          ["projects", INDEX_SETS.PROJECTS_MAX],
+          ["sessions", INDEX_SETS.SESSIONS_MAX],
+        ] as const) {
+          const held = filter[list];
+          if (Array.isArray(held) && held.length > max)
+            throw refuse(
+              "bounds",
+              `store "${String(store["name"])}" withheld source #${index + 1}: ${clause}.${list} holds ${held.length}, over ${max}`,
+            );
+        }
+      }
+  }
   const shape = IndexEnrollmentRecordV2.safeParse(record);
   if (!shape.success)
     throw refuse(
@@ -866,7 +931,7 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     tombedIn.set(held.store, ofStore);
     put(ofStore, kind, held.session);
   }
-  /** S15.3 as amended: a kind whose sources are not written; such a source is excused from I5 and I7 */
+  /** S15.3 as amended: a kind whose sources are not written */
   const excused = excusedIn(input);
   for (const store of record.stores)
     for (const [index, source] of store.sources.entries())
@@ -875,6 +940,25 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
           "source-kind-unknown",
           `store "${store.name}" source #${index + 1}: "${source.kind}" is a kind the daemon does not read`,
         );
+  // S15.5 as amended (vfs-3a, 2026-11-27): what a store withholds is of a kind that is not read, and nothing else: a
+  // source of a kind the daemon reads, sitting in `withheld`, would silently stop being read. And each source is held
+  // once: not twice in `withheld`, and not there beside its written self.
+  for (const store of record.stores) {
+    const seen = new Set(store.sources.map((source) => sourceKey(source.kind, source.root)));
+    for (const [index, source] of (store.withheld ?? []).entries()) {
+      const where = `store "${store.name}" withheld source #${index + 1}`;
+      if (!excused(source.kind))
+        throw refuse("withheld", `${where}: "${source.kind}" is a kind the daemon reads`);
+      const key = sourceKey(source.kind, source.root);
+      if (seen.has(key)) throw refuse("withheld", `${where} is held twice`);
+      seen.add(key);
+    }
+  }
+  /** what a store holds, here and in the previous record: its written sources and, after them, its withheld ones */
+  const holds = (store: IndexStoreSpec): IndexStoreSource[] => [
+    ...store.sources,
+    ...(store.withheld ?? []),
+  ];
   const homes = new Set(input.homes);
   const signIns = new Set(
     input.profileRoots.map((root) => JSON.stringify([root.set, root.kind, root.root])),
@@ -997,15 +1081,17 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     const store = now.get(before.name);
     if (store === undefined) continue;
     const bulk = bulkOf(store);
+    // over what each holds, written or withheld (S15.5 as amended, 2026-11-27): a source of a kind that is not read
+    // now is excused from nothing, it must stand in `withheld` with its lists
     const sourcesNow = new Map(
-      store.sources.map((source) => [sourceKey(source.kind, source.root), source]),
+      holds(store).map((source) => [sourceKey(source.kind, source.root), source]),
     );
+    const sourcesBefore = holds(before);
 
     // I7, the sparks' store shrinks only by its own clear
     if (bulk?.of === "sparks") {
       const cleared = tombedIn.get(store.name);
-      for (const source of before.sources) {
-        if (excused(source.kind)) continue;
+      for (const source of sourcesBefore) {
         const kept = sourcesNow.get(sourceKey(source.kind, source.root));
         if (kept === undefined)
           throw refuse("I7", `store "${store.name}" lost a source of "${source.kind}"`);
@@ -1019,9 +1105,8 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
 
     // I5, no silent purge: a `here` include
     if (bulk?.of === "ran-here") {
-      const taken = new Set(store.sources.flatMap((source) => source.include?.sessions ?? []));
-      for (const source of before.sources) {
-        if (excused(source.kind)) continue;
+      const taken = new Set(holds(store).flatMap((source) => source.include?.sessions ?? []));
+      for (const source of sourcesBefore) {
         const tombed = tombedOf.get(source.kind);
         for (const id of source.include?.sessions ?? [])
           if (!taken.has(id) && tombed?.has(id) !== true)
@@ -1033,7 +1118,7 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     }
 
     // I5, no silent purge: every exclude, source by source
-    for (const source of before.sources) {
+    for (const source of sourcesBefore) {
       const kept = sourcesNow.get(sourceKey(source.kind, source.root));
       if (kept === undefined) continue;
       const left = new Set(kept.exclude?.sessions ?? []);
