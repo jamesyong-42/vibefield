@@ -3,7 +3,7 @@ import { createNoopLogger, type Logger } from "@vibefield/logging";
 import type { SystemAudit } from "./agent-runtime";
 import type { StoreClientPort } from "./history-ports";
 
-// HR-V2 (vfs-4r, 2026-11-27; S15.6, S4.3; PLAN Q2 as ruled): THE REMNANT'S GUARD. rosetta's first start on format 2
+// HR-V2 (vfs-4r, 2026-11-27; S15.6, S4.3): THE REMNANT'S GUARD. rosetta's first start on format 2
 // splits today's index into stores and keeps what it held as a remnant, `_legacy`, served read-only and never written
 // again. The remnant can hold the ONLY copy of a session whose agent file is gone, and its delete cannot be undone.
 // So fieldd deletes it (`POST /api/stores/_legacy/delete`, audited `index.legacy.removed {bytes}`) only when ONE

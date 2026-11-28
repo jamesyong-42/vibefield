@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   createAgentCatalogReaders,
   IndexEnrollmentRecordV2,
@@ -38,7 +39,13 @@ import { SCRIPTED_CATALOG } from "./agent-catalog-fixture";
 
 // The disk's faults (vfs-3a mend, 2026-11-27): `write(2)` may take part of what it is given and say so only in its
 // count (`half`), and a nearly full disk then refuses the rest (`full`). Off, every call is the real one.
-const disk = vi.hoisted(() => ({ fault: "none" as "none" | "half" | "full", calls: 0 }));
+const disk = vi.hoisted(() => ({
+  fault: "none" as "none" | "half" | "full",
+  calls: 0,
+  /** renames still to refuse (EBUSY), and whether a copy aside is refused too (the fourth harm review's F4) */
+  renameFails: 0,
+  copyFails: false,
+}));
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const real = actual.writeSync as (...args: unknown[]) => number;
@@ -54,13 +61,28 @@ vi.mock("node:fs", async (importOriginal) => {
       typeof data === "string" || typeof rest[1] !== "number" ? bytes.length - offset : rest[1];
     return actual.writeSync(fd, bytes, offset, Math.max(1, Math.floor(length / 2)));
   };
-  return { ...actual, writeSync };
+  const renameSync = (from: string, to: string): void => {
+    if (disk.renameFails > 0) {
+      disk.renameFails -= 1;
+      throw Object.assign(new Error("EBUSY: resource busy or locked, rename"), { code: "EBUSY" });
+    }
+    actual.renameSync(from, to);
+  };
+  const writeFileSync = (...args: Parameters<typeof actual.writeFileSync>): void => {
+    const options = args[2];
+    if (disk.copyFails && typeof options === "object" && options?.flag === "wx")
+      throw Object.assign(new Error("EROFS: read-only file system, open"), { code: "EROFS" });
+    actual.writeFileSync(...args);
+  };
+  return { ...actual, writeSync, renameSync, writeFileSync };
 });
 
 const roots: string[] = [];
 afterEach(() => {
   disk.fault = "none";
   disk.calls = 0;
+  disk.renameFails = 0;
+  disk.copyFails = false;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -600,6 +622,100 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(namesOf(out)).toEqual(["profile-work-g3"]);
     expect(out.delete).toEqual(["profile-work", "profile-work-g2"]);
     expect(tried.stores).toEqual(out.stores);
+  });
+
+  it("F: a set-aside whose rename fails copies the bytes aside and never writes over them; when the copy fails too the record is held (the fourth harm review's F4)", () => {
+    const w = world();
+    w.write({});
+    writeFileSync(w.path, "{ not json");
+    disk.renameFails = 1;
+    const record = w.make();
+    const aside = readdirSync(dirname(w.path)).filter((name) => name.includes(".unreadable-"));
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(dirname(w.path), aside[0] ?? ""), "utf8")).toBe("{ not json");
+    expect(record.needsSeed()).toBe(true);
+    record.seedFromStores([]);
+    record.publish();
+    expect(readFileSync(join(dirname(w.path), aside[0] ?? ""), "utf8")).toBe("{ not json");
+    // neither moved nor copied: held, and nothing is written over it
+    const v = world();
+    v.write({});
+    writeFileSync(v.path, "{ still not json");
+    disk.renameFails = 1;
+    disk.copyFails = true;
+    const held = v.make();
+    expect(held.held()).not.toBeNull();
+    disk.copyFails = false;
+    expect(() => held.publish()).toThrow(RecordHeld);
+    expect(readFileSync(v.path, "utf8")).toBe("{ still not json");
+  });
+
+  it("F: publish() answers a copy — an edit of what it answered changes neither record() nor the next render (the fourth harm review's F2)", () => {
+    const w = world();
+    w.live = [mark(CODEX, "c1")];
+    const record = w.fresh();
+    const answered = record.publish().record;
+    answered.stores.splice(0);
+    expect(namesOf(record.record())).toEqual(["here-codex"]);
+    w.live = [mark(CODEX, "c1"), mark(CODEX, "c2")];
+    const next = record.publish().record;
+    expect(storeOf(next, "here-codex").sources[0]?.include?.sessions).toEqual(["c1", "c2"]);
+  });
+
+  it("F: a loaded record with one source in both sources and withheld is read as sources has it — the first publish stands and writes the source once (the fourth harm review's F3)", () => {
+    const w = world();
+    w.live = [mark(CLAUDE, "a1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` })];
+    const twice = {
+      kind: CC,
+      include: { projects: w.homes, sessions: ["a1"] },
+      exclude: { sessions: [] },
+    };
+    w.write({
+      format: 2,
+      stores: [
+        {
+          name: "sparks",
+          bulk: { of: "sparks" },
+          sources: [twice],
+          withheld: [{ ...twice, include: { projects: w.homes, sessions: ["a1", "a2"] } }],
+        },
+      ],
+      delete: [],
+      generations: { sparks: 1 },
+    });
+    const record = w.make();
+    expect(record.needsSeed()).toBe(false);
+    const published = record.publish().record;
+    const sparks = storeOf(published, "sparks");
+    expect(sparks.sources.filter((source) => source.kind === CC)).toHaveLength(1);
+    expect(sparks.withheld ?? []).toEqual([]);
+  });
+
+  it("F: S15.5's own fixture loads through the model — no seed asked, its four bulks named by their bulk keys (the fifth contract review's 4)", () => {
+    const w = world();
+    const fixture = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "..",
+        "contracts",
+        "fixtures",
+        "index-enrollment.format2.vibefield.json",
+      ),
+      "utf8",
+    );
+    mkdirSync(dirname(w.path), { recursive: true, mode: 0o700 });
+    writeFileSync(w.path, fixture, { mode: 0o600 });
+    const record = w.make();
+    expect(record.needsSeed()).toBe(false);
+    expect(record.written()).toBe(true);
+    expect(
+      record
+        .bulks()
+        .map((bulk) => bulk.id)
+        .sort(),
+    ).toEqual(["out:codex", "profile:work", "ran:claude-code", "sparks"].sort());
+    expect(record.broughtIn().get(CX)).toBe("2026-11-24T10:00:00Z");
   });
 
   it("F: a write the disk takes in parts is finished; one it refuses part way throws, and the record on disk stays as it was, byte for byte", () => {

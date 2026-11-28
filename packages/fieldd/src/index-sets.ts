@@ -987,8 +987,17 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     if (twin !== undefined)
       throw refuse("I1", `stores "${twin}" and "${store.name}" hold one bulk`);
     bulks.set(bulk.id, store.name);
-    for (const [index, source] of store.sources.entries()) {
-      const where = `store "${store.name}" source #${index + 1}`;
+    // I1 is asked of what a store withholds too (HR-V2, vf-fieldd.2, 2026-11-28; the fifth contract review's 3): a
+    // withheld entry is read back at boot as a sign-in root, and written whole once its kind is read again
+    const held = [
+      ...store.sources.map((source, index) => ({ source, where: `source #${index + 1}` })),
+      ...(store.withheld ?? []).map((source, index) => ({
+        source,
+        where: `withheld source #${index + 1}`,
+      })),
+    ];
+    for (const { source, where: which } of held) {
+      const where = `store "${store.name}" ${which}`;
       if (readsWhole(source)) {
         const consented =
           bulk.of === "profile"
@@ -1086,7 +1095,9 @@ export function validateStores(record: IndexEnrollmentRecordV2, input: SetsInput
     const sourcesNow = new Map(
       holds(store).map((source) => [sourceKey(source.kind, source.root), source]),
     );
-    const sourcesBefore = holds(before);
+    // read as the renderer reads it (the fourth harm review's F3, 2026-11-28): a source in both `sources` and
+    // `withheld` of a loaded record stands as `sources` has it, never twice
+    const sourcesBefore = heldSources(before);
 
     // I7, the sparks' store shrinks only by its own clear
     if (bulk?.of === "sparks") {

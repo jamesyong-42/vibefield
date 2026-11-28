@@ -1031,6 +1031,22 @@ describe("I1: only a profile's or an outside store's source omits include", () =
     ).toBe("I1");
   });
 
+  it("I1: asked of what a store withholds too — a profile store's withheld entry over a root that is no sign-in root is refused (the fifth contract review's 3; red before 2026-11-28)", () => {
+    const input = base({ profileRoots: [WORK], refusedKinds: new Set([WORK.kind]) });
+    const good = renderStores(input);
+    expect(storeOf(good, "profile-work").withheld).toMatchObject([
+      { kind: WORK.kind, root: WORK.root },
+    ]);
+    expect(ruleOf(() => validateStores(good, input))).toBe("accepted");
+    const record = structuredClone(good);
+    const store = storeOf(record, "profile-work");
+    store.withheld = (store.withheld ?? []).map((held) => ({
+      ...held,
+      root: `${DATA}/agents/profiles/other/x`,
+    }));
+    expect(ruleOf(() => validateStores(record, input))).toBe("I1");
+  });
+
   it("I1: every store has a bulk this build knows, and no two stores share one", () => {
     const input = TABLE["This Mac only"]();
     const good = renderStores(input);
@@ -1315,7 +1331,7 @@ describe("I4: over a bound is a refusal, never a cut", () => {
   it("I4: 100,001 tombs of one agent are refused under bounds on its outside source and on each of its profile sources, and nothing is cut", () => {
     // Today's letter (S15.2 copies T(kind) into every profile and outside source of the kind; I4 refuses the whole
     // record), pinned so the ceiling stays in sight. S15.3 does not yet say where it lies or what a clear that would
-    // cross it does: that is the lead's to settle (2026-11-27), and this row changes with it.
+    // cross it does: HR-V2 (2026-11-27) leaves it open, and this row changes with it.
     const tombs = many(100_001).map((id) => tomb(CODEX, id, `ran:${CX}`, "here-codex"));
     const cleared = { tombs, deleted: ["here-codex"], generations: { "here-codex": 2 } };
     const refusal = (input: SetsInput): string => {
