@@ -273,6 +273,42 @@ public enum ChatFlowWords {
   }
 }
 
+// MARK: - The thread's own words (HR-V7)
+
+/// HR-V7 (2026-11-27; DESIGN.md §9 "Chat's words", the thread read from History's service) — the lines the thread
+/// says that the fold above never said, word for word the Mac's (`THREAD_WORDS`, `THREAD_VIEW_WORDS` in
+/// `packages/field-app/src/chat/thread-words.ts`), held to the thread's words golden (ChatThreadRulesGoldenTests).
+/// The fold's own words stay above for the fold, which HR-V7's last step retires.
+extension ChatFlowWords {
+  /// where the agent summarized its own conversation to keep going (HR-D7)
+  public static func compaction(_ name: String) -> String { "\(name) summarized the conversation so far" }
+  /// History's service restarts or catches up and the thread keeps what it holds (HR-D5)
+  public static let catchingUp = "Catching up…"
+  /// nothing held and the service restarting, or too old to read a conversation by its turns (HR-D5)
+  public static func unavailable(_ name: String) -> String { "\(name)'s conversation isn't available right now." }
+  public static let restarting = "VibeField is restarting it."
+  public static let tryAgain = "Try again"
+  /// at the thread's top after spark history was cleared, until the next conversation's first reply (HR-D30)
+  public static func cleared(_ name: String, _ date: String) -> String {
+    "\(name)'s earlier conversations were cleared on \(date)."
+  }
+  /// at the top of a spark that has worked whose conversation History's service does not hold
+  public static func notHeld(_ name: String) -> String { "\(name)'s earlier conversation isn't in History." }
+
+  /// A stretch's rows while they are read, when they can't be (the whole line), the row that reads older ones, a turn
+  /// whose oldest parts were not sent, a picture that can't be had and its retry, a video's play button (the shared
+  /// view's seven drawn strings, in VibeField's words).
+  public static let runReading = "Reading…"
+  public static let runFailed = "Couldn't read these steps."
+  public static let runEarlier = "Earlier steps"
+  public static func omittedParts(_ count: Int) -> String {
+    "\(count) earlier \(count == 1 ? "step" : "steps") not shown"
+  }
+  public static let mediaFailed = "Couldn't load this picture."
+  public static let mediaRetry = "Try again"
+  public static let mediaPlay = "Play video"
+}
+
 // MARK: - The receipt
 
 extension ChatFlows {
