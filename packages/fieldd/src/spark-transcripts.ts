@@ -680,7 +680,7 @@ export class SparkTranscriptRecorder {
    * id at that instant: nothing is attached twice). A line never begins a file: a run whose file holds no line that
    * verifies answers `absent`, and the spine asks again later. Any run of the spark's, live or ended.
    *
-   * HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 3, S20.2): a line earlier than the run's latest `session`
+   * HR-V2 (vfs-6, 2026-11-28; S17 items 1 and 3, S20.2): a line earlier than the run's latest `session`
    * line by the chain's order (`at`, then `seq`) is followed by that latest line again, its id and its `at`: a move
    * rosetta listed after a later one was written, or a session attached at its first activity (item 5). So the file's
    * last `session` line is always the session the run is in, for the readers that read a run's file in order: this

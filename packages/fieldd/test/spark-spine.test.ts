@@ -250,7 +250,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     // HR-V2 (vfs-6, 2026-11-28; S17 item 1 as amended): this row said B waits behind A while
     // rosetta does not list A. An earlier move that is never listed then held the run's session out of its thread
     // for good; a later move rosetta lists is written now, and the chain's order is `at`'s.
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the file ended on A's line, so the readers of the file in order (the
+    // HR-V2 (vfs-6, 2026-11-28): the file ended on A's line, so the readers of the file in order (the
     // recorder's twice-in-a-row check, a failed line's session) read the run as in A; B's line is said again after it
     const w = world();
     w.begin(VELA, RUN, T(0));
@@ -277,7 +277,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
   });
 
   it("A listed after B was written, then the run goes back to A: the move back is written, so the chain ends on A, the session the run is in (S17 item 3)", () => {
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 3): A's line, written after B's, was the file's last
+    // HR-V2 (vfs-6, 2026-11-28; S17 items 1 and 3): A's line, written after B's, was the file's last
     // `session` line, so the move back to A read as the same id twice in a row and was never written: the chain read
     // [A, B] while the run was in A
     const w = world();
@@ -300,7 +300,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
   });
 
   it("A listed after B was written: a turn the run fails while in B is B's, as the Mac and the phone read a failed line's session in file order (S20.2)", () => {
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S20.2, a failed line and its session): A's line, written after B's, stood
+    // HR-V2 (vfs-6, 2026-11-28; S20.2, a failed line and its session): A's line, written after B's, stood
     // between B's and the failed line, so both threads put B's failed turn on A
     const w = world();
     w.begin(VELA, RUN, T(0));
@@ -509,7 +509,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     spine.listingChanged();
     await spine.idle();
     const lines = w.spineOf(VELA, RUN);
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the attached line is followed by the run's latest again, so the file,
+    // HR-V2 (vfs-6, 2026-11-28): the attached line is followed by the run's latest again, so the file,
     // read in order, ends on the session the run is in as the chain does
     expect(lines.map(({ session, at }) => [session, at])).toEqual([
       [ID("nat-now"), T(7)],
@@ -615,7 +615,7 @@ describe("the sessions no line names (S17 item 5)", () => {
     spine.listingChanged();
     await spine.idle();
     const first = w.spineOf(VELA, RUN).map(({ session, at }) => [session, at]);
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): z, earlier than the untimed line before it, is followed by that line
+    // HR-V2 (vfs-6, 2026-11-28): z, earlier than the untimed line before it, is followed by that line
     // again, so the file read in order ends on the latest by the chain's order
     expect(first).toEqual([
       [ID("nat-untimed"), T(10)],
@@ -665,7 +665,7 @@ describe("the sessions no line names (S17 item 5)", () => {
   });
 
   it("a session attached at its first_at, before the run's own latest line, is followed by that line again: the run's failed line stays its own session's", async () => {
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 5, S20.2): the attached line was the file's last
+    // HR-V2 (vfs-6, 2026-11-28; S17 items 1 and 5, S20.2): the attached line was the file's last
     // `session` line, so a turn the run failed after it read as the attached conversation's
     const w = world();
     const folder = w.sparkHome(VELA);
@@ -748,7 +748,7 @@ describe("the recorder's session() (S17 item 1) and the ticket (S17 item 2)", ()
   });
 
   it("an earlier line written after a later one is followed by the run's latest line again, its id and its `at`; a line at the latest's own time or after is not; nothing is said twice in a row", () => {
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 item 1): the file's last `session` line is always the session the run
+    // HR-V2 (vfs-6, 2026-11-28; S17 item 1): the file's last `session` line is always the session the run
     // is in, the latest by the chain's order (`at`, then `seq`), for the readers that read a run's file in order
     const w = world();
     w.begin(VELA, RUN, T(0));
@@ -971,7 +971,7 @@ describe("the spine, wired into fieldd (HR-V2, vfs-6)", () => {
       "the run's two sessions",
     );
     const lines = spineOf();
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the earlier conversation's line, attached after the run's own, is
+    // HR-V2 (vfs-6, 2026-11-28): the earlier conversation's line, attached after the run's own, is
     // followed by the run's own again, so this row reads the two moves as a set and the file's last line
     expect(
       [...new Set(lines.map(({ session, at }) => JSON.stringify([session, at])))].sort(),

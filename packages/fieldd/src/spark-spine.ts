@@ -22,7 +22,7 @@ import type { SpineWrite } from "./spark-transcripts";
 //   wrote a file holds a session that is never listed): the later line is written at once at its own time, the
 //   earlier one waits and is written if it is listed, and the chain's order (`at`, S17 item 3) keeps the session the
 //   run is in now last. An earlier line written after a later one is followed by the run's latest line again (the
-//   recorder's `session()`; HR-V2, vf-fieldd.2's mend, 2026-11-28), so a reader of the file in order meets the session
+//   recorder's `session()`; HR-V2, vfs-6, 2026-11-28), so a reader of the file in order meets the session
 //   the run is in last too. The same id is never written twice in a row in one run.
 // - rosetta's id is found from the reload's `selected[]` (its `listed` rows), else from the sparks store's own
 //   listing (S2.2, read for item 5 below), else from the catalog's rows, by the agent's kind and native id. An id not
