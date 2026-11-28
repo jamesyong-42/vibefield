@@ -79,7 +79,7 @@ export const SPARKS_WORDS = {
   /** a clear refused (Settings → History's words, Q7) */
   failed: "Couldn't clear. Nothing was removed.",
   reading: "History is still reading this. You can clear it when it's done.",
-  /** a spark that would not stop (Q33); ‹N› is the refusal's `remaining` (see `refusalWords`) */
+  /** a spark that would not stop (Q33); ‹N› counts the sparks, from the refusal's `sparks` (see `refusalWords`) */
   wouldNotStop: (n: number) =>
     n === 1
       ? "Couldn't stop 1 spark. Nothing was removed."
@@ -166,21 +166,40 @@ export function sparksPageOf(
   };
 }
 
+/** The page reads again this often while it is open, and sooner while History reads or finishes a clear (2 s, as
+ * Settings → History asks `index.bulks`; HR-V4, mend of 2026-11-28). */
+export const SPARKS_ASK_EVERY_MS = 5_000;
+export const SPARKS_ASK_SOON_MS = 2_000;
+
+/** When the page asks again after an answer: soon while the Sparks bulk reads or clears, else at its pace. */
+export function sparksAskAfter(state: ComposeSparksHistoryResult["state"] | null): number {
+  return state === "reading" || state === "clearing" ? SPARKS_ASK_SOON_MS : SPARKS_ASK_EVERY_MS;
+}
+
 /** A clear refused, in the page's words (S16 item 8; HISTORY_CLEAR_REFUSALS), read structurally as every refusal
- * fieldd throws is: a spark that would not stop says how many (`remaining`, the one figure the refusal carries), a
- * History still reading says to wait, anything else is a clear that failed. */
-export function refusalWords(cause: unknown): string {
+ * fieldd throws is: a spark that would not stop says how many sparks (the refusal's `sparks`; from a fieldd that sends
+ * none, its `remaining`, which counts runs), a History still reading says to wait, anything else is a clear that
+ * failed. `null`: not refused. A clear answered `clearing` committed (its tombs stand) and finishes on its own; the
+ * page keeps its pill's "Clearing…" and reads again until the bulk no longer says so (S16 items 2, 3, 8 as amended
+ * 2026-11-28), and never says it failed. */
+export function refusalWords(cause: unknown): string | null {
   const error = cause as {
     kind?: unknown;
-    details?: { service?: unknown; state?: unknown; remaining?: unknown };
+    details?: { service?: unknown; state?: unknown; remaining?: unknown; sparks?: unknown };
   } | null;
   if (error?.kind === "UNAVAILABLE") {
     const state = error.details?.state;
+    if (state === "clearing") return null;
     if (state === "sparks-running") {
+      const sparks = error.details?.sparks;
       const remaining = error.details?.remaining;
-      return SPARKS_WORDS.wouldNotStop(
-        typeof remaining === "number" && remaining > 0 ? remaining : 1,
-      );
+      const n =
+        typeof sparks === "number" && sparks > 0
+          ? sparks
+          : typeof remaining === "number" && remaining > 0
+            ? remaining
+            : 1;
+      return SPARKS_WORDS.wouldNotStop(n);
     }
     if (state === "splitting" || state === "reading") return SPARKS_WORDS.reading;
   }

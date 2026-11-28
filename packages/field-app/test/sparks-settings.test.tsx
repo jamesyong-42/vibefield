@@ -14,6 +14,7 @@ import {
   lastActiveWords,
   refusalWords,
   SPARKS_WORDS,
+  sparksAskAfter,
   sparksPageOf,
 } from "../src/panels/sparks-settings-model";
 
@@ -152,6 +153,64 @@ describe("Settings → Sparks, its model", () => {
     );
     expect(refusalWords(new Error("anything else"))).toBe("Couldn't clear. Nothing was removed.");
   });
+
+  // HR-V4, mend of 2026-11-27 (S16 item 8 as amended): ‹N› counts the sparks, `remaining` the runs
+  it("counts the sparks that would not stop, and the runs only from a fieldd that sends no sparks' count", () => {
+    const refused = (details: Record<string, unknown>) =>
+      Object.assign(new Error("refused"), { kind: "UNAVAILABLE", retryable: true, details });
+    expect(
+      refusalWords(
+        refused({ service: "compose", state: "sparks-running", remaining: 5, sparks: 2 }),
+      ),
+    ).toBe("Couldn't stop 2 sparks. Nothing was removed.");
+    expect(
+      refusalWords(
+        refused({ service: "compose", state: "sparks-running", remaining: 3, sparks: 1 }),
+      ),
+    ).toBe("Couldn't stop 1 spark. Nothing was removed.");
+    expect(
+      refusalWords(refused({ service: "compose", state: "sparks-running", remaining: 3 })),
+    ).toBe("Couldn't stop 3 sparks. Nothing was removed.");
+  });
+
+  // HR-V4, mend of 2026-11-28 (S16 item 8 as amended): a clear that committed and did not finish
+  it("a clear answered clearing is never the failed sentence: it is not refused at all", () => {
+    const answered = Object.assign(new Error("x"), {
+      kind: "UNAVAILABLE",
+      retryable: false,
+      details: { service: "index", state: "clearing" },
+    });
+    expect(refusalWords(answered)).toBeNull();
+    expect(refusalWords(answered)).not.toBe(SPARKS_WORDS.failed);
+  });
+
+  it("reads again soon while History reads or finishes a clear, else at the page's pace", () => {
+    expect(sparksAskAfter("reading")).toBe(2_000);
+    expect(sparksAskAfter("clearing")).toBe(2_000);
+    expect(sparksAskAfter("kept")).toBe(5_000);
+    expect(sparksAskAfter(null)).toBe(5_000);
+  });
+
+  // HR-V4, mend of 2026-11-27 (ds-1b's third review): the empty line keys on what is kept, never on the sparks
+  it("with no spark left and deleted sparks' conversations kept, the rows and the act stand", () => {
+    const page = sparksPageOf(
+      {
+        ...HISTORY,
+        sparks: [],
+        deleted: { sparks: 3, conversations: 52, bytes: 120_000_000 },
+        total: { sparks: 0, conversations: 52, bytes: 120_000_000 },
+      },
+      [],
+      NOW,
+    );
+    expect(page.empty).toBe(false);
+    expect(page.shown).toEqual([]);
+    expect(page.deleted).toEqual({
+      title: "3 sparks you deleted",
+      line: "52 conversations, kept until you clear spark history",
+      size: "120 MB",
+    });
+  });
 });
 
 let root: Root | null = null;
@@ -166,7 +225,10 @@ afterEach(async () => {
 async function settled(): Promise<void> {
   for (let i = 0; i < 6; i++) {
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (vi.isFakeTimers()) {
+        for (let j = 0; j < 4; j++) await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+      } else await new Promise((resolve) => setTimeout(resolve, 0));
     });
   }
 }
@@ -309,6 +371,113 @@ describe("Settings → Sparks, the page", () => {
     expect(text()).not.toContain("a spark would not stop");
     // the rows stand: nothing was removed
     expect(names()).toContain("Vela");
+  });
+
+  // HR-V4, mend of 2026-11-28 (the review of vf-ui.1, finding 1): the page reads again while it is open
+  it("reads again while History reads: Measuring… turns into the total with no remount", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let reads = 0;
+      await mountPage(
+        fieldd({
+          history: () => {
+            reads += 1;
+            return reads === 1 ? { ...HISTORY, state: "reading" } : HISTORY;
+          },
+        }),
+      );
+      expect(text()).toContain("Measuring…");
+      expect(text()).not.toContain("5 sparks · 212 conversations");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      await settled();
+      expect(reads).toBe(2);
+      expect(text()).toContain("5 sparks · 212 conversations · 671.1 MB");
+      expect(text()).not.toContain("Measuring…");
+      // then at the page's own pace, five seconds
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_000);
+      });
+      await settled();
+      expect(reads).toBe(2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      await settled();
+      expect(reads).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // HR-V4, mend of 2026-11-28 (S16 item 8 as amended): committed and finishing, never "Couldn't clear."
+  it("a clear answered clearing keeps its pill's Clearing… across a read that still clears, and closes on the read that does not", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let stage: "kept" | "clearing" | "done" = "kept";
+      await mountPage(
+        fieldd({
+          history: () =>
+            stage === "kept"
+              ? HISTORY
+              : stage === "clearing"
+                ? { ...HISTORY, state: "clearing" }
+                : {
+                    ...HISTORY,
+                    sparks: [],
+                    deleted: { sparks: 0, conversations: 0, bytes: null },
+                    total: { sparks: 5, conversations: 0, bytes: 0 },
+                  },
+          clear: () => {
+            stage = "clearing";
+            throw Object.assign(new Error("a spark's record was not written"), {
+              kind: "UNAVAILABLE",
+              retryable: false,
+              details: { service: "index", state: "clearing" },
+            });
+          },
+        }),
+      );
+      await act(async () => button("Clear spark history…").click());
+      await act(async () => button("Clear spark history").click());
+      await settled();
+      expect(button("Clearing…").hasAttribute("data-running")).toBe(true);
+      expect(container?.querySelector('[role="alert"]')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      await settled();
+      expect(button("Clearing…").hasAttribute("data-running")).toBe(true);
+      stage = "done";
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      await settled();
+      expect(container?.querySelector(".vf-settings-ask")).toBeNull();
+      expect(container?.querySelector('[role="alert"]')).toBeNull();
+      expect(text()).not.toContain(SPARKS_WORDS.failed);
+      expect(text()).toContain("No spark conversations are kept on this Mac.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // HR-V4, mend of 2026-11-27 (ds-1b's third review): no spark left, deleted sparks' conversations kept
+  it("with no spark left and deleted sparks' conversations kept, draws their row and offers the clear", async () => {
+    await mountPage(
+      fieldd({
+        history: () => ({
+          ...HISTORY,
+          sparks: [],
+          deleted: { sparks: 3, conversations: 52, bytes: 120_000_000 },
+          total: { sparks: 0, conversations: 52, bytes: 120_000_000 },
+        }),
+      }),
+    );
+    expect(text()).not.toContain(SPARKS_WORDS.empty);
+    expect(names()).toEqual(["3 sparks you deleted"]);
+    expect(button("Clear spark history…").disabled).toBe(false);
   });
 
   it("says it could not read, with its act off and nothing said beside it", async () => {

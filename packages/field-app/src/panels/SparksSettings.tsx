@@ -7,7 +7,7 @@ import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { UiButton } from "@vibefield/design-kit/primitives";
 import { SparkFace } from "@vibefield/design-kit/spark-face";
 import { useFielddClient } from "@vibefield/fieldd-client/react";
-import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { SettingsAsk } from "./SettingsAsk";
 import { SettingsSection } from "./settings-ui";
 import {
@@ -15,6 +15,7 @@ import {
   SPARKS_WORDS,
   type SparkHistoryRowModel,
   type SparksPageModel,
+  sparksAskAfter,
   sparksPageOf,
 } from "./sparks-settings-model";
 import "./sparks-settings.css";
@@ -171,24 +172,56 @@ export function SparksSettings(): ReactElement {
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
-  const read = useCallback((): void => {
+  // the next read, one at a time: every answer schedules the one after it (HR-V4, mend of 2026-11-28)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // each read numbered, so an older answer arriving late never replaces a newer one
+  const asked = useRef(0);
+  const applied = useRef(0);
+  // a clear answered `clearing`: its pill stays until a read asked after that answer says the bulk no longer clears
+  // (the number of that first read), or null
+  const finishing = useRef<number | null>(null);
+  const read = useRef<() => void>(() => undefined);
+  read.current = (): void => {
+    clearTimeout(timer.current);
+    asked.current += 1;
+    const mine = asked.current;
     readSparks(client).then(
       ({ history, sparks }) => {
-        if (mounted.current)
-          setReading({ kind: "read", page: sparksPageOf(history, sparks, Date.now()) });
+        if (!mounted.current || mine < applied.current) return;
+        applied.current = mine;
+        setReading({ kind: "read", page: sparksPageOf(history, sparks, Date.now()) });
+        if (
+          finishing.current !== null &&
+          mine >= finishing.current &&
+          history.state !== "clearing"
+        ) {
+          finishing.current = null;
+          setClearing(false);
+          setAsking(false);
+        }
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => read.current(), sparksAskAfter(history.state));
       },
       () => {
-        if (mounted.current) setReading({ kind: "unread" });
+        if (!mounted.current || mine < applied.current) return;
+        applied.current = mine;
+        setReading({ kind: "unread" });
+        clearTimeout(timer.current);
+        timer.current = setTimeout(
+          () => read.current(),
+          sparksAskAfter(finishing.current !== null ? "clearing" : null),
+        );
       },
     );
-  }, [client]);
-  useEffect(() => read(), [read]);
+  };
+  useEffect(() => {
+    mounted.current = true;
+    read.current();
+    return () => {
+      mounted.current = false;
+      clearTimeout(timer.current);
+    };
+  }, []);
 
   const clear = (): void => {
     setClearing(true);
@@ -198,14 +231,21 @@ export function SparksSettings(): ReactElement {
         if (!mounted.current) return;
         setClearing(false);
         setAsking(false);
-        read();
+        read.current();
       },
       (cause: unknown) => {
         if (!mounted.current) return;
+        const refused = refusalWords(cause);
+        if (refused === null) {
+          // committed and finishing (S16 item 8 as amended): "Clearing…" stays, and the page reads again
+          finishing.current = asked.current + 1;
+          read.current();
+          return;
+        }
         setClearing(false);
         setAsking(false);
-        setError(refusalWords(cause));
-        read();
+        setError(refused);
+        read.current();
       },
     );
   };
