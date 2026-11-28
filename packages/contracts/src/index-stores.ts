@@ -97,12 +97,16 @@ export const IndexStoreBulk = z
 export type IndexStoreBulk = z.infer<typeof IndexStoreBulk>;
 
 /** One store (S1): a name and its sources, in precedence order with the record's other stores. A store may have no
- * source: it serves empty. */
+ * source: it serves empty. `withheld` is VibeField's own (S15.5 as amended, 2026-11-27), and rosetta ignores it: the
+ * sources left out of `sources` because their kind is not read now (the running daemon refused it, or this build has
+ * no own root for it), each one whole, as `sources` would hold it. They go back to `sources` when the kind is read
+ * again. Absent when nothing is withheld. */
 export const IndexStoreSpec = z
   .object({
     name: StoreName,
     sources: z.array(IndexStoreSource),
     bulk: IndexStoreBulk.optional(),
+    withheld: z.array(IndexStoreSource).optional(),
   })
   .passthrough();
 export type IndexStoreSpec = z.infer<typeof IndexStoreSpec>;
@@ -122,7 +126,9 @@ export const INDEX_ENROLLMENT_FORMAT_1_KEYS = [
  * first store with a source that selects it. `delete` names stores whose folders rosetta removes, at start and at every
  * reload, and a deleted name stays in it for good (S15.4). VibeField's own keys: `brought_in`, `retired` (format 1's
  * rows), `generations` (a store's base name to its generation, bumped at a clear), `cleared_at` (the last clear of any
- * bulk) and `updated_at`, all ISO.
+ * bulk) and `updated_at`, all ISO; and `seed_owed` (S15.5 as amended, 2026-11-27), which only the start record of a
+ * lost record carries: a record that names no store, written at the record's path so the daemon can come up and list
+ * its stores. A file that carries it `true` is read as a lost record, and no publish writes it.
  *
  * This holds the record's shape: the grammar and bounds of every name, root, project and session id, the format, no
  * format-1 key, no name twice and none both kept and deleted. What needs more than the record is the validator's
@@ -138,6 +144,7 @@ export const IndexEnrollmentRecordV2 = z
     generations: z.record(z.string(), z.number().int().min(1)).optional(),
     cleared_at: z.string().min(1).optional(),
     updated_at: z.string().min(1).optional(),
+    seed_owed: z.boolean().optional(),
   })
   .passthrough()
   .superRefine((record, ctx) => {

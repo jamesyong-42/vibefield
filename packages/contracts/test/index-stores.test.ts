@@ -119,6 +119,69 @@ describe("the record, format 2 (S1)", () => {
     expect(outside?.exclude).toEqual({ sessions: [], projects: [homes] });
   });
 
+  // HR-V2 (vfs-3a, 2026-11-27; S15.5 as amended): the two keys only VibeField reads that were added to the record
+  it("names a store's withheld sources and the start record's seed_owed: each read whole and written back as it was, and neither read when it is not its shape", () => {
+    const root = "/data/users/f1/agents/profiles/work/codex-9f8e7d6c";
+    const raw = {
+      format: 2,
+      stores: [
+        {
+          name: "profile-work",
+          sources: [],
+          bulk: { of: "profile", set: "work" },
+          withheld: [
+            {
+              kind: "codex",
+              root,
+              label: "Work",
+              profile_id: "codex:9f8e",
+              set: "work",
+              exclude: { projects: ["/data/users/f1/sparks"], sessions: ["9b1d"] },
+            },
+          ],
+        },
+      ],
+      delete: [],
+    };
+    const record = IndexEnrollmentRecordV2.parse(raw);
+    expect(record.stores[0]?.sources).toEqual([]);
+    expect(record.stores[0]?.withheld?.map((held) => [held.kind, held.root, held.label])).toEqual([
+      ["codex", root, "Work"],
+    ]);
+    expect(roundTrip(record)).toEqual(raw);
+    // a store that withholds nothing carries no key, and reading it adds none
+    const plain = IndexEnrollmentRecordV2.parse({
+      format: 2,
+      stores: [{ name: "alpha", sources: [] }],
+    });
+    expect(plain.stores[0]).not.toHaveProperty("withheld");
+    // a withheld entry is a source, held to a source's grammar; the key is a list
+    const withheld = (held: unknown) =>
+      IndexEnrollmentRecordV2.safeParse({
+        format: 2,
+        stores: [{ name: "alpha", sources: [], withheld: held }],
+      }).success;
+    expect(withheld([{ kind: "codex" }])).toBe(true);
+    expect(withheld([{ kind: "Not A Kind" }])).toBe(false);
+    expect(withheld([{ kind: "codex", root: "relative/root" }])).toBe(false);
+    expect(withheld({ kind: "codex" })).toBe(false);
+
+    // the start record of a lost record: no store, nothing to delete, and the seed owed
+    const start = {
+      format: 2,
+      stores: [],
+      delete: [],
+      seed_owed: true,
+      updated_at: "2026-11-27T07:00:00.000Z",
+    };
+    expect(IndexEnrollmentRecordV2.parse(start).seed_owed).toBe(true);
+    expect(roundTrip(IndexEnrollmentRecordV2.parse(start))).toEqual(start);
+    expect(IndexEnrollmentRecordV2.parse({ format: 2, stores: [] }).seed_owed).toBeUndefined();
+    // it is true or false: any other value is not the record's shape, so the file is never read as a seeded one
+    for (const odd of ["yes", 1, null])
+      expect(IndexEnrollmentRecordV2.safeParse({ ...start, seed_owed: odd }).success).toBe(false);
+  });
+
   it("keeps a field this build does not know at the record, a store, a source and a filter", () => {
     const raw = {
       format: 2,
