@@ -6,6 +6,10 @@
  * Why the room's selector narrows to the view's own (`.vf-history > .vf-history-room .ah-frame`): the sample behind
  * the glass is a SECOND rosetta room, inert, with its own `.ah-frame` under a `.vf-history-room` of its own, so
  * `.vf-history .ah-frame` matches it too, and a read that took it would pass on the demo's columns, never the person's.
+ *
+ * HR-V3 (2026-11-27; HR-D9): History has no gate. The glass stands while no session is listed, whatever the room's
+ * slot holds, so the rung reads the card whenever it stands, marker or not, and the first reading's hold in its place.
+ * The smoke's stub sessions keep transcripts now, so History lists them: projects are counted, never judged.
  */
 import { describe, expect, it } from "vitest";
 import { HISTORY_FACE, type HistoryFace, historyFaceShows } from "../src/testing/history-rung";
@@ -121,6 +125,20 @@ const glass = (card: string): Box =>
     new Box(["vf-history-glass-card"], {}, card),
   );
 const CARD = "Bring in your history Your agents keep their past on this Mac. Bring in history";
+/** The card as HR-V3 words it, before any session is listed. */
+const CARD_NOW =
+  "Your history starts here. What you run in VibeField is kept in History either way.";
+/** The view's room with no gate: nothing in its slot, its own words under the glass. */
+const ungated = (words = ""): Box =>
+  new Box(["vf-history-room"]).add(frame(new Box([], {}, words)));
+/** The view's layer with the first reading's hold in the card's place. */
+const holding = (words: string): Box =>
+  new Box(["vf-history-glass"]).add(
+    new Box(["vf-history-sample"], { inert: "", "aria-hidden": "true" }).add(
+      new Box(["vf-history-room"]).add(answered()),
+    ),
+    new Box(["vf-history-glass-hold", "vf-history-hold"], { role: "status" }, words),
+  );
 
 describe("smoke:godview's History rung (AR-8c) reads the view's own room", () => {
   it("passes a room whose index answered, by its columns", () => {
@@ -148,6 +166,37 @@ describe("smoke:godview's History rung (AR-8c) reads the view's own room", () =>
   it("never passes a blank: a room with no words, or a waiting room whose card says nothing", () => {
     expect(historyFaceShows(read(cover(new Box(["vf-history-room"]).add(frame()))))).toBe(false);
     expect(historyFaceShows(read(cover(waiting(), glass(""))))).toBe(false);
+  });
+
+  it("reads the card whenever it stands, marker or not: a room with no gate before its first session (HR-V3)", () => {
+    const page = cover(ungated(), glass(CARD_NOW));
+    const seen = face(page);
+    expect(seen.card).toBe(CARD_NOW);
+    expect(seen.columns).toBe(false);
+    expect(historyFaceShows(read(page))).toBe(true);
+    // the card says nothing and the room under it nothing: a blank, never passed
+    expect(historyFaceShows(read(cover(ungated(), glass(""))))).toBe(false);
+  });
+
+  it("reads the first reading's hold in the card's place, the room under it not shown", () => {
+    const page = cover(ungated(), holding("Reading your sessions… 12 of 40"));
+    const seen = face(page);
+    expect(seen.card).toBeNull();
+    expect(seen.hold).toBe("Reading your sessions… 12 of 40");
+    expect(historyFaceShows(read(page))).toBe(true);
+  });
+
+  it("once sessions are listed and the glass has gone: no card, no hold, and the projects counted, not judged", () => {
+    const listed = frame(
+      new Box(["ah-cols"]).add(
+        new Box(["ah-project-list-item"], {}, "vibe-field"),
+        new Box(["ah-project-list-item"], {}, "billing-api"),
+        new Box(["ah-project-list-item"], {}, "stub-home"),
+      ),
+    );
+    const page = cover(new Box(["vf-history-room"]).add(listed));
+    expect(face(page)).toMatchObject({ columns: true, projects: 3, card: null, hold: null });
+    expect(historyFaceShows(read(page))).toBe(true);
   });
 
   it("says no room before one stands, and passes no surface but the host's", () => {

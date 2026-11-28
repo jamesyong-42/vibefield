@@ -1969,7 +1969,9 @@ export async function firstRunRows(
     );
     await press(PRIMARY, "Profiles' Continue");
 
-    // 5 · History: the typed agent's one row, its switch on (its primary says so)
+    // 5 · History: the typed agent's one row, its tick on (its primary says so). HR-V3 (2026-11-27): the pane's rows
+    //      are the agents not brought in, each on a round tick, and this stage keeps no transcripts, so the row is the
+    //      census's one agent: counted as the pane's rows, never as sessions
     step("history");
     await standing("history");
     const rows = await count('ul[aria-label="Past sessions on this Mac"] > li');
