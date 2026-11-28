@@ -92,10 +92,9 @@ function pluginForges(d: Desktop, key: string, device: string, withMark = true):
 }
 
 /** `d`'s homes, as the window starts them */
-function start(d: Desktop, lossWait: ((fn: () => void) => () => void) | false = false) {
+function start(d: Desktop) {
   d.homes = startDeskHomes({
     engine: d.ce,
-    lossWait,
     docId: DOC,
     door: d.store.door,
     settle: d.settles.settle,
@@ -108,13 +107,10 @@ function start(d: Desktop, lossWait: ((fn: () => void) => () => void) | false = 
 }
 
 /** a legacy pane `d` claimed and moved: its address in `d`'s store, off the board */
-async function claimedAndMoved(
-  d: Desktop,
-  lossWait: ((fn: () => void) => () => void) | false = false,
-): Promise<string> {
+async function claimedAndMoved(d: Desktop): Promise<string> {
   const key = legacyPane(d);
   await microtasks();
-  start(d, lossWait);
+  start(d);
   await microtasks();
   d.settles.standAll();
   for (let i = 0; i < 6; i += 1) await microtasks();
@@ -196,7 +192,6 @@ describe("a plugin that writes the host's own cells", () => {
     const base = a.store.door;
     a.homes = startDeskHomes({
       engine: a.ce,
-      lossWait: false,
       docId: DOC,
       door: { ...base, subscribe: () => new Promise(() => undefined) },
       settle: a.settles.settle,
@@ -220,20 +215,36 @@ describe("a plugin that writes the host's own cells", () => {
     b.dispose();
   });
 
-  it("a forged late loss imported from a peer drops nothing here when the peer puts it back within a scan (WO mend A4, cost 1)", async () => {
+  it("a forge and its put-back ride one save: the desktop the object lives on never reads a loss (WO mend A5)", async () => {
     const a = desktop("a");
-    // a's late losses wait their window, held by the row
-    const windows: (() => void)[] = [];
-    const key = await claimedAndMoved(a, (fn) => {
-      windows.push(fn);
-      return () => undefined;
-    });
+    const key = await claimedAndMoved(a);
     const b = desktop("b", a.session.exportEnvelope(1));
     const net = link([a, b]);
     start(b);
     await net.settleDown();
     const sets = a.store.sets.length;
-    // a plugin on b forges a late loss for a's pane: b's own guard puts it back at its next scan
+    // a plugin on b forges a late loss for a's pane; b's guard puts it back in the forge's own task, so the save that
+    // carries the forge carries its put-back (the transport carries what b sent in one task, as b's autosave does)
+    pluginForges(b, key, "local-z");
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    await net.settleDown();
+    expect(a.lost).toEqual([]);
+    expect(a.homes.stateOf(key)).toBe("here");
+    expect(a.store.sets.slice(sets)).toEqual([]);
+    expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "claimed" });
+    a.dispose();
+    b.dispose();
+  });
+
+  it("a forged late loss a peer sends alone, put back in a later update, loses nothing here (WO mend A5: no window)", async () => {
+    const a = desktop("a");
+    const key = await claimedAndMoved(a);
+    const b = desktop("b", a.session.exportEnvelope(1));
+    const net = link([a, b]);
+    start(b);
+    await net.settleDown();
+    const sets = a.store.sets.length;
+    // the forge's commit and its put-back's, carried apart (no save of the window's splits them: the row does)
     net.disconnect();
     const from = b.sent.length;
     pluginForges(b, key, "local-z");
@@ -241,23 +252,22 @@ describe("a plugin that writes the host's own cells", () => {
     const [forge, ...back] = b.sent.slice(from);
     expect(forge).toBeDefined();
     expect(back.length).toBeGreaterThan(0);
-    // a hears the forge first, alone, and scans; then b's put-back
+    // a reads the loss at once: its face handed over, its claim let go; never a drop, nothing on the board
     peerImport(a, forge as Uint8Array);
     for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.lost).toEqual([key]);
+    expect(a.homes.stateOf(key)).toBe("elsewhere");
     for (const bytes of back) peerImport(a, bytes);
     for (let i = 0; i < 6; i += 1) await microtasks();
-    // the window the forge opened ends with nothing to do
-    expect(windows.length).toBeGreaterThan(0);
-    for (const fn of windows.splice(0)) fn();
+    // put back: it lives here again once its claim settles again (what the withdrawn window spared, and only here)
+    a.settles.standAll();
     for (let i = 0; i < 6; i += 1) await microtasks();
-    // a dropped nothing and put nothing on the board; its face was handed over while the board said elsewhere, and its
-    // pane lives here again at once, its claim standing (no settle again)
+    expect(a.homes.stateOf(key)).toBe("here");
     expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    expect(a.store.entries.get(key)?.gone).toBeUndefined();
     expect(a.store.sets.slice(sets).some((set) => set.drop === true)).toBe(false);
     expect(cellOf(a, key, "page")["url"]).not.toBe(SECRET);
     expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "claimed" });
-    expect(a.homes.stateOf(key)).toBe("here");
-    expect(a.lost).toEqual([key]);
     // and a later loss (a peer's word) hands the face over again
     peerWrites(a, key, "comp:behavior:vibefield_host:home", {
       device: "local-c",
@@ -270,7 +280,7 @@ describe("a plugin that writes the host's own cells", () => {
     b.dispose();
   });
 
-  it("a real late loss hands its face over at once, and puts back and keeps its copy privately once it has stood its window (WO mend A4, cost 1)", async () => {
+  it("a real late loss is acted on at once: the face handed over, what the move took put back, the copy kept privately (WO mend A5)", async () => {
     const a = desktop("a");
     const key = legacyPane(a);
     await microtasks();
@@ -280,29 +290,19 @@ describe("a plugin that writes the host's own cells", () => {
     net.disconnect();
     iceMakes(b, NOTE_TYPE, {}, { x: 900, y: 40 });
     iceMakes(b, NOTE_TYPE, {}, { x: 900, y: 400 });
-    const windows: (() => void)[] = [];
-    start(a, (fn) => {
-      windows.push(fn);
-      return () => undefined;
-    });
+    start(a);
     start(b);
     await microtasks();
     a.settles.standAll();
     for (let i = 0; i < 4; i += 1) await microtasks();
-    // the desktops meet: b's claim wins, a reads its late loss and waits its window
+    // the desktops meet: b's claim wins, and a acts on its late loss at once: it puts back what it took
     net.connect();
     await net.settleDown();
     expect(a.homes.stateOf(key)).toBe("elsewhere");
     expect(a.lost).toEqual([key]);
-    expect(cellOf(b, key, "page")["url"]).not.toBe(SECRET);
-    // the loss stood: a puts back what it took; b's move takes it, and a lets it go
-    expect(windows).toHaveLength(1);
-    for (const fn of windows.splice(0)) fn();
-    await net.settleDown();
     expect(cellOf(b, key, "page")["url"]).toBe(SECRET);
+    // b's move takes it, and a keeps its own copy privately
     b.settles.standAll();
-    await net.settleDown();
-    for (const fn of windows.splice(0)) fn();
     await net.settleDown();
     expect(b.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
     // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped

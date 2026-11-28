@@ -6266,6 +6266,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   *Added 2026-11-28 (WO mend A4)* ‹draft›: a desktop acts on a late loss (closes the face, puts back, lets its copy go)
   only once the loss has stood **5 seconds** unchanged, so a loss a plugin forged on another desktop, which that
   desktop puts back at once, costs nothing here. A real one lands those seconds later.
+  *Corrected 2026-11-28 (WO mend A5)* ‹draft›: there is no wait now. The sentence above was wrong about the face too: it
+  closed at once all along, and only the release of the claim, the put-back, the fill and the letting go waited. Now
+  nothing waits. A desktop where a loss was forged puts the forge back in the same save that carries it, so no other
+  desktop reads it alone, and where nothing puts a forge back, no wait would help. No loss lets a copy go (below), so a
+  forged loss costs a desktop at most its claim settling again (up to 15 s), and, from a same-account peer, a put-back
+  of what its move took.
   *Added 2026-11-28 (WO mend A5)* ‹draft›: **a Mac an object left may keep its last staying values, privately, up to 30
   days.** A desktop never lets go of what it kept for an object because of a loss, whoever wrote it. Once it owes no
   put-back, it keeps its copy privately: never shown there, never sent to another desktop, and never written to the board

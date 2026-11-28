@@ -133,7 +133,6 @@ function startOver(
 ) {
   d.homes = startDeskHomes({
     engine: d.ce,
-    lossWait: false,
     docId: DOC,
     door,
     settle: d.settles.settle,
@@ -653,7 +652,6 @@ describe("the homes' core, second pass (WO mend A2, 2026-11-28)", () => {
     });
     a.homes = startDeskHomes({
       engine,
-      lossWait: false,
       docId: DOC,
       door: a.store.door,
       settle: a.settles.settle,
@@ -681,7 +679,6 @@ describe("the homes' core, second pass (WO mend A2, 2026-11-28)", () => {
     let retries = 0;
     a.homes = startDeskHomes({
       engine: a.ce,
-      lossWait: false,
       docId: DOC,
       door,
       settle: a.settles.settle,
@@ -916,7 +913,6 @@ describe("the homes' core, third pass (WO mend A3, 2026-11-28)", () => {
       const key = legacyPane(a);
       a.homes = startDeskHomes({
         engine: a.ce,
-        lossWait: false,
         docId: DOC,
         door,
         settle: a.settles.settle,

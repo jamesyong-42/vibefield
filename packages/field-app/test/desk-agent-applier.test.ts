@@ -530,7 +530,6 @@ describe("an iOS Simulator an agent places (item 581 overturned, 2026-11-24)", (
     const store = fakeDoor("local-x");
     const homes = startDeskHomes({
       engine: ce,
-      lossWait: false,
       docId: "doc-1",
       door: store.door,
       settle: heldSettle().settle,

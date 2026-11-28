@@ -131,7 +131,6 @@ async function trial(seed: number) {
     else
       d.homes = startDeskHomes({
         engine: d.ce,
-        lossWait: false,
         docId: DOC,
         door: d.store.door,
         settle: d.settles.settle,

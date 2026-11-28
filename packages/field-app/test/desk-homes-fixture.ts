@@ -184,7 +184,6 @@ export function desktop(
     start: () => {
       me.homes = startDeskHomes({
         engine: ce,
-        lossWait: false,
         docId: DOC,
         door: store.door,
         settle: settles.settle,

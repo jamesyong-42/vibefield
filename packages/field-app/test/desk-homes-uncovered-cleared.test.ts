@@ -85,7 +85,6 @@ describe("a name the standing put-back's build does not keep, cleared by a third
     m.start();
     l.homes = startDeskHomes({
       engine: l.ce,
-      lossWait: false,
       docId: DOC,
       door: l.store.door,
       settle: l.settles.settle,

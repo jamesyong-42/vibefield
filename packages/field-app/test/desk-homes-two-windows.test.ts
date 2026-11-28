@@ -33,7 +33,6 @@ describe("a provisional making re-stamped by the desktop's other window", () => 
     const start = (d: typeof w1, door: HomeDoor) =>
       startDeskHomes({
         engine: d.ce,
-        lossWait: false,
         docId: DOC,
         door,
         settle: d.settles.settle,
