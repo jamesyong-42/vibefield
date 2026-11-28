@@ -16,8 +16,8 @@ import Foundation
 //   conversation yet" over "Update VibeField on ‹desktop›.". Send keeps working there (build question 13, ruled at its
 //   lean 2026-11-26);
 // - History's service too old to read a conversation by its turns, or its read not to be had, with nothing held: "‹name›'s
-//   conversation isn't available right now." over "VibeField is restarting it." and Try again (LEAD-DECISIONS-3 §B2:
-//   no sentence of its own);
+//   conversation isn't available right now." over "VibeField is restarting it." and Try again (the thread's
+//   Not available state of DESIGN.md §8, word for word, 2026-11-27: no sentence of its own);
 // - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold.
 // Catching up… stands at the flow's foot while the service reads again and the thread keeps what it holds (HR-D5).
 

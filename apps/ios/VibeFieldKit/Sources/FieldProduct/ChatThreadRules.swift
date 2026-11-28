@@ -10,7 +10,7 @@ import Foundation
 // line and held to the goldens field-app writes (`packages/field-app/test/fixtures/chat-thread/`,
 // ChatThreadRulesGoldenTests). Pure: no clock, no IO.
 //
-// THE TWO RULES (S20.1, S20.2, as the lead amended them on 2026-11-27):
+// THE TWO RULES (S20.1, S20.2, as amended on 2026-11-27 and 2026-11-28):
 // - A turn's prompt is VibeField's when its words equal a say's (a paste's wrapper taken off, every run of whitespace
 //   one space, trimmed) and it began within two minutes of the say's delivery, else of the say's own time. A prompt
 //   History keeps as a member (its text over 32 KiB) is held here only as its preview: a say matches it when the
