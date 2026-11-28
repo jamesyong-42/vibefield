@@ -1202,6 +1202,31 @@ describe("index.clear also removes the retired stores no bulk names (S16 item 3,
     ).toBe(false);
   });
 
+  // HR-V4 (2026-11-28; decided in the fourth settle, as built): a retired store deleted through the door keeps no
+  // generation. The record is not touched, so a later bring-in composes the same name again; no tomb names it (none
+  // is written for a retired store, nor for an outside bulk), so that bulk is no clear left unfinished.
+  it("a retired outside store it deleted keeps no generation: bringing that kind in again publishes the same name, no tomb names it, and nothing reads it as unfinished", async () => {
+    const lost = storeName("out", CC, 1);
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] }, extra: [retiredStore(lost, 4)] });
+    expect(w.model.bulks().map((def) => def.store)).not.toContain(lost);
+    await w.bulks.clearAll();
+    expect(w.log).toContain(`deleteStore ${lost}`);
+    expect(w.model.record.delete ?? []).not.toContain(lost);
+    // Claude Code's history from outside is brought in again, and the record published
+    w.model.broughtIn = new Map([...w.model.broughtIn, [CC, AT]]);
+    await w.model.apply();
+    const store = w.model.record.stores.find(
+      (each) => each.bulk?.of === "outside" && each.bulk.kind === CC,
+    );
+    expect(store?.name).toBe(lost);
+    expect(w.marks.tombs().some((tomb) => tomb.store === lost)).toBe(false);
+    expect(w.model.unfinished()).toEqual([]);
+    expect(w.bulks.clearing(`out:${CC}`)).toBe(false);
+    expect((await w.bulks.list()).bulks.find((bulk) => bulk.id === `out:${CC}`)?.state).toBe(
+      "kept",
+    );
+  });
+
   it("with no bulk to clear, the retired stores still go; a bulk's own store read retired, and rosetta's own names, are never deleted so", async () => {
     const log: string[] = [];
     let listed: StoreRow[] = [
