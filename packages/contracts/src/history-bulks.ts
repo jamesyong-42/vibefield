@@ -272,8 +272,9 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * sparks' runs once more; tries the record again with what it would tombstone; tombstones what the store holds with
  * the sparks' live marks. Then, before the record changes, it moves each spark's run files aside (keeping
  * `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the tombs, in one
- * signed write. Then it clears and applies, and removes the files it moved aside. Nothing else of a spark's record,
- * and neither its home nor its kept record, is touched.
+ * signed write. Then it clears and applies; deletes, through the delete door and with no tomb, every older
+ * generation of the sparks' store rosetta lists retired (2026-11-28), its figures joining `cleared`; and removes the
+ * files it moved aside. Nothing else of a spark's record, and neither its home nor its kept record, is touched.
  *
  * Refused, changing nothing (HISTORY_CLEAR_REFUSALS): `splitting`; `reading`; and `sparks-running` with `remaining`
  * (the runs, or the wakes) and `sparks` (the sparks that hold them), when a wake does not answer in its time, a run

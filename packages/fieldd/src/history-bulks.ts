@@ -459,7 +459,16 @@ export class HistoryBulks {
               // a spark may still hold a session the tombs name: the record does not change, and I8 finishes it
               throw this.#committed("the sparks' own half did not finish", error);
             }
-            return (await this.#commit([plan], at))[0] ?? { sessions: 0, bytes: 0 };
+            const [own] = await this.#commit([plan], at);
+            // S16 item 8 step 10 (2026-11-28, the fourth settle): every older generation of the sparks' store that
+            // rosetta lists retired, through the delete door and with no tomb; a lost record leaves one served while
+            // the record names a later one, and "clear all" never deletes a store by the sparks' name (I7)
+            const parts: IndexClearedFigures[] = [own ?? { sessions: 0, bytes: 0 }];
+            for (const row of olderSparksStores(stores.stores, def.store)) {
+              const gone = await this.#deleteRetired(row);
+              if (gone !== undefined) parts.push(gone);
+            }
+            return sumFigures(parts);
           },
         });
       } finally {
@@ -1399,6 +1408,16 @@ const servedUnnamed = (row: StoreRow): boolean =>
  * are other stores. */
 function isSparksStore(name: string): boolean {
   return generationOfName(name, "sparks", null) > 0;
+}
+
+/** The stores rosetta lists retired by the sparks' name at a generation below `current`'s (S16 item 8 step 10). */
+function olderSparksStores(rows: readonly StoreRow[], current: string): StoreRow[] {
+  const below = generationOfName(current, "sparks", null);
+  return rows.filter((row) => {
+    if (row.state !== "retired") return false;
+    const generation = generationOfName(row.name, "sparks", null);
+    return generation > 0 && generation < below;
+  });
 }
 
 /** Whether rosetta serves, as retired, a store of the sparks' name: with no Sparks bulk in the record, that is the

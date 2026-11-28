@@ -91,6 +91,9 @@ interface Setup {
   /** a store folder of this name that rosetta serves as retired while the record names no sparks store (`store:
    * null`): a lost record not yet written again (HR-V4, 2026-11-28) */
   orphan?: string;
+  /** store folders rosetta lists as retired beside the record's sparks store, each with its sessions; the delete
+   * door deletes these alone (HR-V4, 2026-11-28) */
+  retired?: Record<string, number>;
 }
 
 /** What History's half does wrong, when told (HR-V4, 2026-11-27). */
@@ -218,6 +221,8 @@ function env(setup: Setup = {}) {
   // and the one a clear moved the model to, which a publish makes the record's
   let storeName = setup.store === undefined ? "sparks" : setup.store;
   let next: string | null = null;
+  let deleted = "sparks";
+  const retired = new Map(Object.entries(setup.retired ?? {}));
   const listed = setup.listed ?? [row("v1", vela.folder), row("v0", join(homes, "gone"))];
   const record: BulkRecordPort = {
     bulks: () => (storeName === null ? [] : [{ id: "sparks", store: storeName } satisfies BulkDef]),
@@ -228,7 +233,10 @@ function env(setup: Setup = {}) {
       log.push(`clear ${bulk}`);
       if (faults.clearFails) throw new Error("fieldd died here");
       const deleting = storeName ?? "";
-      next = "sparks-g2";
+      // the next generation's name: `sparks`, then `sparks-g2`, `sparks-g3` …
+      const generation = /-g(\d+)$/.exec(deleting)?.[1];
+      next = `sparks-g${generation === undefined ? 2 : Number(generation) + 1}`;
+      deleted = deleting;
       return { deleting, next };
     },
     endProfile: () => {
@@ -247,7 +255,7 @@ function env(setup: Setup = {}) {
           format: 2,
           stores: [
             {
-              name: "sparks",
+              name: deleted,
               change: "deleted",
               sessions: listed.length,
               bytes: 4096,
@@ -319,6 +327,15 @@ function env(setup: Setup = {}) {
                   bytes: 4096,
                   canonical_ready: !setup.building,
                 },
+                ...[...retired].map(([name, sessions]) => ({
+                  name,
+                  state: "retired" as const,
+                  named: false,
+                  sources: [],
+                  sessions,
+                  bytes: sessions * 1000,
+                  canonical_ready: true,
+                })),
               ],
         split: setup.split ? { state: "running" } : null,
       };
@@ -331,8 +348,12 @@ function env(setup: Setup = {}) {
     reloadEnrollment: async () => {
       throw new Error("reloaded outside the record");
     },
-    deleteStore: async () => {
-      throw new Error("deleted outside the record");
+    deleteStore: async (name) => {
+      const sessions = retired.get(name);
+      if (sessions === undefined) throw new Error("deleted outside the record");
+      log.push(`deleteStore ${name}`);
+      retired.delete(name);
+      return { deleted: name, sessions, bytes: sessions * 1000, removed: true };
     },
   };
   let live = [...(setup.live ?? [])];
@@ -863,6 +884,26 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
     await e.clearer.clear();
     expect(runFiles(e)[e.vela.id]).toEqual([]);
+  });
+
+  // HR-V4 (2026-11-28; S16 item 8 step 10, the fourth settle): a lost record leaves an older generation of the
+  // sparks' store served as retired while the record names a later one, and nothing removed it: "clear all" never
+  // deletes a store by the sparks' name (I7), and the Sparks clear deleted only the bulk's own store.
+  it("deletes, after its own store, each older generation of the sparks' store rosetta lists retired: no tomb, its figures in what it cleared; a store that only looks like one stays", async () => {
+    const e = env({ store: "sparks-g2", retired: { sparks: 3, "sparks-old": 1 } });
+    const answer = await e.clearer.clear();
+    // the bulk's own store's 2 conversations and 4096 bytes, and the older generation's 3 and 3000
+    expect(answer).toEqual({
+      cleared: { conversations: 2 + 3, bytes: 4096 + 3000 },
+      sparks: 2,
+      stopped: 0,
+    });
+    expect(e.log.filter((line) => /^(clear|apply|deleteStore)/.test(line))).toEqual([
+      "clear sparks",
+      "apply",
+      "deleteStore sparks",
+    ]);
+    expect(new Set(e.tombs.map((t) => t.store))).toEqual(new Set(["sparks-g2"]));
   });
 
   it("an aside folder a clear left half-moved is removed at the next clear, its lines with it", async () => {
