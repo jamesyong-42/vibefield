@@ -23,7 +23,8 @@ import { isKeptSparkId, runOfFile } from "./spark-transcript-lines";
 //      the sparks' homes, so a crew started in a spark's own folder is one), and refuse the whole clear, changing
 //      nothing, when one will not stop: UNAVAILABLE {service: "compose", state: "sparks-running", remaining, sparks};
 //   3. S15.7 steps 3 to 7 for the Sparks bulk: what its store holds, tombstoned with the sparks' live marks, the
-//      record cleared and applied (the next generation of the store starts empty);
+//      record cleared and applied (the next generation of the store starts empty); once the store is read the
+//      sparks' runs are looked at again, and one that began meanwhile refuses the clear before the try and any tomb;
 //   4. VibeField's own lines of each spark (its run files, `<run>.jsonl` in its folder of fieldd's) moved aside
 //      together; its kept record (`kept.json`) is never touched;
 //   5. for each spark, in one signed write: its `session` dropped (its next message starts a new conversation, never a
@@ -101,17 +102,11 @@ export class SparkHistoryClear {
           "A spark's wake did not answer; spark history was not cleared",
           { wakes: unanswered },
         );
-        throw new RpcCallError(
-          "UNAVAILABLE",
+        // one spark per wake: a wake is joined per spark, and a hatch is a spark of its own
+        throw sparksRunning(
           "a spark's wake did not answer; nothing was cleared",
-          true,
-          {
-            service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE,
-            state: HISTORY_CLEAR_REFUSALS.STATE_SPARKS_RUNNING,
-            remaining: unanswered,
-            // one spark per wake: a wake is joined per spark, and a hatch is a spark of its own
-            sparks: unanswered,
-          },
+          unanswered,
+          unanswered,
         );
       }
       // 2. every spark run stopped first (ruled 2026-11-26, Q6), or nothing is removed
@@ -124,16 +119,10 @@ export class SparkHistoryClear {
         .map((run) => ({ runtimeRunId: run.runtimeRunId }));
       const left: readonly { runtimeRunId: string; spark?: string }[] = [...stop.left, ...late];
       if (stop.remaining > 0 || left.length > 0)
-        throw new RpcCallError(
-          "UNAVAILABLE",
+        throw sparksRunning(
           "a spark's run would not stop; nothing was cleared",
-          true,
-          {
-            service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE,
-            state: HISTORY_CLEAR_REFUSALS.STATE_SPARKS_RUNNING,
-            remaining: Math.max(stop.remaining, left.length),
-            sparks: sparksHolding(left),
-          },
+          Math.max(stop.remaining, left.length),
+          sparksHolding(left),
         );
       const at = this.#opts.now().toISOString();
       // 3. History's half: S15.7 steps 3 to 7 for the Sparks bulk; at its commit point (the tombs durable, the
@@ -146,13 +135,29 @@ export class SparkHistoryClear {
       };
       let figures: Awaited<ReturnType<typeof steps.commit>>;
       try {
-        figures = await steps.commit(at, (tombedAt) => {
-          Object.assign(own, { ran: true, ...this.#ownHalf(tombedAt, false) });
-          // A spark whose record could not say the clear still holds the session the tombs name: a wake would resume
-          // it and revive the tomb. The record is then not changed: the clear stays committed, and I8 retries that
-          // spark before it publishes (HR-V4, 2026-11-27).
-          if (own.held !== undefined) throw own.held;
-        });
+        figures = await steps.commit(
+          at,
+          (tombedAt) => {
+            Object.assign(own, { ran: true, ...this.#ownHalf(tombedAt, false) });
+            // A spark whose record could not say the clear still holds the session the tombs name: a wake would
+            // resume it and revive the tomb. The record is then not changed: the clear stays committed, and I8
+            // retries that spark before it publishes (HR-V4, 2026-11-27).
+            if (own.held !== undefined) throw own.held;
+          },
+          () => {
+            // History's half has read every page of the sparks' store since the look after the stop. A spark's
+            // session resumed through another door meanwhile (one the wake's wait does not hold) is live now: it
+            // would be tombstoned and its lines moved from under its run. Refused as a run that would not stop,
+            // before the try and any tomb, each such run a spark of its own (HR-V4, 2026-11-28).
+            const began = this.#opts.runs.liveIn("sparks");
+            if (began.length > 0)
+              throw sparksRunning(
+                "a spark's run began while its history was read; nothing was cleared",
+                began.length,
+                sparksHolding(began.map(() => ({}))),
+              );
+          },
+        );
       } catch (error) {
         if (own.held !== undefined) throw unfinishedRefusal(own.held);
         throw error;
@@ -372,6 +377,17 @@ export function sparksHolding(left: readonly { readonly spark?: string | undefin
     else named.add(run.spark);
   }
   return named.size + unnamed;
+}
+
+/** The Sparks clear refused, changing nothing, while a spark's run is live (S16 item 8): `remaining` counts the
+ * runs, `sparks` the sparks they are. Retryable. */
+function sparksRunning(words: string, remaining: number, sparks: number): RpcCallError {
+  return new RpcCallError("UNAVAILABLE", words, true, {
+    service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE,
+    state: HISTORY_CLEAR_REFUSALS.STATE_SPARKS_RUNNING,
+    remaining,
+    sparks,
+  });
 }
 
 /** A run file's run: `<run>.jsonl`, or such a file its store set aside (`<run>.jsonl.<why>-<ms>`, `setAsideFile`),

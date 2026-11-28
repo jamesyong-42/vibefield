@@ -262,6 +262,12 @@ function env(setup: Setup = {}) {
     },
     written: () => true,
   };
+  const hooks: {
+    stopHeld?: Promise<void>;
+    /** the sparks store's sessions are answered once this settles */
+    sessionsHeld?: Promise<void>;
+    wakes?: () => readonly Promise<unknown>[];
+  } = {};
   const client: StoreClientPort = {
     stores: async () => {
       log.push("stores");
@@ -286,6 +292,7 @@ function env(setup: Setup = {}) {
     },
     storeSessions: async (name) => {
       log.push(`storeSessions ${name}`);
+      await hooks.sessionsHeld;
       return listed;
     },
     reloadEnrollment: async () => {
@@ -295,7 +302,6 @@ function env(setup: Setup = {}) {
       throw new Error("deleted outside the record");
     },
   };
-  const hooks: { stopHeld?: Promise<void>; wakes?: () => readonly Promise<unknown>[] } = {};
   let live = [...(setup.live ?? [])];
   const stubborn = new Set(setup.stubborn ?? []);
   const late: string[] = [];
@@ -650,6 +656,34 @@ describe("clearing spark history (S16 item 8)", () => {
       sparks: 1,
     });
     expect(e.tombs).toEqual([]);
+  });
+
+  // HR-V4 (2026-11-28): the look after the stop was the last one, before History's half awaited every page of the
+  // sparks' store. A spark's session resumed through another door in that window (one the wake's wait does not hold)
+  // was tombstoned, its lines moved from under its run and its session dropped.
+  it("a spark run that goes live while the store's sessions are read refuses the clear too, before the try and any tomb: files, records and store as they were", async () => {
+    const e = env({ live: ["run-vela"] });
+    let release = () => {};
+    e.hooks.sessionsHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const filesBefore = e.files();
+    const clearing = e.clearer.clear();
+    while (!e.log.includes("storeSessions sparks")) await ticks(1);
+    e.goLive("run-orion");
+    release();
+    expect(await refusedWith(clearing)).toEqual({
+      kind: "UNAVAILABLE",
+      retryable: true,
+      details: { service: "compose", state: "sparks-running", remaining: 1, sparks: 1 },
+    });
+    expect(e.log).toEqual(["stores", "stopIn sparks", "storeSessions sparks"]);
+    expect(e.tombs).toEqual([]);
+    expect(e.files()).toEqual(filesBefore);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toEqual(spark.session);
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBeUndefined();
+    }
   });
 
   it("sparksHolding: the different sparks named, plus one for each run that names none", () => {

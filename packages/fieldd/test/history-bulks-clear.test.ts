@@ -701,6 +701,37 @@ describe("a clear refused changes nothing (S15.7 step 2)", () => {
     changedNothing(w);
   });
 
+  // HR-V4 (2026-11-28): the running rule was read once, before step 3 awaited every page of the store (for "clear
+  // all", of every store). A session of the bulk that started and was marked in that window was tombstoned under its
+  // run, the clear answered done, and none of that run's later marks revived the tomb (Q31: such a clear is refused).
+  it("`sessions-running` also for a run that goes live while step 3 reads the store: the rule is read again before the try, for one bulk and for all", async () => {
+    for (const all of [false, true]) {
+      let release = () => {};
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2")] }, hold });
+      const clearing = all ? w.bulks.clearAll() : w.bulks.clear(`ran:${CC}`);
+      while (!w.log.some((call) => call.startsWith("storeSessions")))
+        await new Promise((r) => setImmediate(r));
+      // step 2 found nothing running; now a session of the bulk starts (the person, or a spark's crew) and is marked
+      w.setLive(`ran:${CC}`, ["run-r9"]);
+      w.marks.liveMarks = [...w.marks.liveMarks, mark(CLAUDE, "r9", { at: AT })];
+      release();
+      expect(await refusedWith(clearing), String(all)).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "sessions-running", remaining: 1 },
+      });
+      changedNothing(w);
+      expect(
+        w.log.some((call) => call.startsWith("wouldPublish")),
+        String(all),
+      ).toBe(false);
+      expect(w.marks.isMarked(CLAUDE, "r9"), String(all)).toBe(true);
+    }
+  });
+
   it("`clear-failed` when the record it would publish is refused: no tomb is written (the ceiling, S15.7 as amended)", async () => {
     const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
     w.refuseTry();

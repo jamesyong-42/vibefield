@@ -96,8 +96,10 @@ export interface SparksBulkSteps {
   /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
    * ready). Changes nothing. */
   refuseUnready(): Promise<void>;
-  /** steps 3 to 7 for the Sparks bulk, at `at`. `afterTombs` runs once the tombs are durable and before the record
-   * changes: the clear is committed from there, and the sparks' own half must not wait for the publish, since a
+  /** steps 3 to 7 for the Sparks bulk, at `at`. `beforeTombs` runs once step 3 has read the store, before the try
+   * and the tombs, and from it nothing awaits until the tombs are durable: the Sparks clear looks at the sparks' runs
+   * once more there and throws its refusal, which changes nothing (HR-V4, 2026-11-28). `afterTombs` runs once the
+   * tombs are durable and before the record changes: the clear is committed from there, and the sparks' own half must not wait for the publish, since a
    * spark woken on the session the tombs name would revive it (S14.1) and the next render would read it back
    * (HR-V4, 2026-11-27). It is handed the time the marks record gave the tombs (the latest), which the
    * sparks' records take as the clear's date, so I8's finish can tell a spark this clear recorded from one it did
@@ -105,7 +107,11 @@ export interface SparksBulkSteps {
    * record is not changed, the clear answers `clear-failed` and stays committed, and I8 finishes it (HR-V4,
    * 2026-11-27). With no sparks store and no sparks' live mark, History has nothing to clear and `afterTombs` runs at
    * once with `at`. */
-  commit(at: string, afterTombs: (tombedAt: string) => void): Promise<IndexClearedFigures>;
+  commit(
+    at: string,
+    afterTombs: (tombedAt: string) => void,
+    beforeTombs?: () => void,
+  ): Promise<IndexClearedFigures>;
 }
 
 /** The Sparks bulk's own half (S16 item 8), which `spark-history-clear.ts` registers so that I8's finish of a Sparks
@@ -379,15 +385,18 @@ export class HistoryBulks {
             }
             ready = { stores, def };
           },
-          commit: async (at, afterTombs) => {
+          commit: async (at, afterTombs, beforeTombs) => {
             if (ready === undefined)
               throw new Error("the Sparks bulk's clear committed before its refusals");
             const { stores, def } = ready;
             if (def === undefined) {
+              beforeTombs?.();
               this.#afterTombs(() => afterTombs(at));
               return { sessions: 0, bytes: 0 };
             }
             const plan = await this.#plan(def, stores);
+            // the sparks' runs looked at once more, after the last await before the tombs
+            beforeTombs?.();
             this.#tryRecord([plan], at);
             this.#tombstone([plan]);
             // committed: the sparks' own half before the record changes (a spark's old session is dropped now)
@@ -463,8 +472,9 @@ export class HistoryBulks {
       const at = this.#opts.now().toISOString();
       // step 2: refuse, changing nothing
       const stores = await this.#refuseUnready([def], true);
-      // step 3, then the record tried with the tombs step 4 would write
+      // step 3, then the running rule read again (below), then the record tried with the tombs step 4 would write
       const plan = await this.#plan(def, stores);
+      this.#refuseRunning([def]);
       this.#tryRecord([plan], at);
       // step 4: the tombs, durable before the record changes
       this.#tombstone([plan]);
@@ -491,6 +501,7 @@ export class HistoryBulks {
       const retired = retiredOf(stores.stores, this.#record.bulks());
       const plans: ClearPlan[] = [];
       for (const def of defs) plans.push(await this.#plan(def, stores));
+      this.#refuseRunning(defs);
       this.#tryRecord(plans, at);
       this.#tombstone(plans);
       const figures = plans.length > 0 ? await this.#commit(plans, at) : [];
@@ -742,17 +753,22 @@ export class HistoryBulks {
       if (row === undefined || row.state !== "live" || !row.canonical_ready)
         throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
     }
-    if (running) {
-      let remaining = 0;
-      for (const def of defs) {
-        const of = bulkIdParts(def.id)?.of;
-        if (of === "ran-here" || of === "profile")
-          remaining += this.#opts.runs.liveIn(def.id).length;
-      }
-      if (remaining > 0)
-        throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SESSIONS_RUNNING, { remaining });
-    }
+    if (running) this.#refuseRunning(defs);
     return stores;
+  }
+
+  /** Step 2's running rule (S15.7; Q31), by itself: `sessions-running` with `remaining` while a run of a `ran` bulk
+   * or a kept profile's is live. Read in step 2, and read AGAIN after step 3's last await, right before the try
+   * (HR-V4, 2026-11-28): step 3 awaits every page of the store, and a session of the bulk that starts and is marked
+   * meanwhile would be tombstoned under its run, with none of that run's later marks reviving the tomb. From the
+   * second read to the tombs nothing awaits. Synchronous, and changes nothing. */
+  #refuseRunning(defs: readonly BulkDef[]): void {
+    let remaining = 0;
+    for (const def of defs) {
+      const of = bulkIdParts(def.id)?.of;
+      if (of === "ran-here" || of === "profile") remaining += this.#opts.runs.liveIn(def.id).length;
+    }
+    if (remaining > 0) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SESSIONS_RUNNING, { remaining });
   }
 
   /** Step 3 (S15.7): what the store holds, every page; and the tombs step 4 will write. */
