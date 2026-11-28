@@ -119,6 +119,7 @@ function capture(events: Logged[]): Logger {
 type Fold = {
   enter(agent: Agent, launch: Record<string, unknown>): unknown;
   onMonitorState(state: AgentMonitorState): void;
+  onMonitorRemoved(runtimeRunId: string): void;
 };
 
 interface Harness {
@@ -210,6 +211,9 @@ interface FakeRun {
       timestamp?: string;
     },
   ): void;
+  /** HR-V1b — a `session:forked` on the runtime's rail: a session forked from the run started under its own id; the
+   * run keeps its own (puppeteer revises nothing), and the envelope names the session the run observes */
+  forked(nativeSessionId: string, envelope?: { agentId?: string; timestamp?: string }): void;
 }
 
 /** A run puppeteer holds in `h`'s runtime from here (as it does from its spawn or its attach, before fieldd enters it). */
@@ -307,6 +311,27 @@ function fakeRun(
       } as unknown as RuntimeAgentEventEnvelope;
       // the Agent's listeners, then the runtime's rail, with one envelope (puppeteer's `dispatch`)
       for (const listener of [...(listeners.get("session:started") ?? [])]) listener(published);
+      h.publish(terminalSessionId, published);
+    },
+    forked(id, envelope = {}) {
+      sequence += 1;
+      const published = {
+        eventId: `${runtimeRunId}-e${sequence}`,
+        type: "session:forked",
+        category: "session",
+        runtimeRunId,
+        runtimeEpoch: 1,
+        sequence,
+        sessionId: terminalSessionId,
+        nativeSessionId: info.nativeSession.id,
+        ...(envelope.agentId !== undefined ? { agentId: envelope.agentId } : {}),
+        timestamp: envelope.timestamp ?? T0,
+        monotonicTime: sequence,
+        source: "native-hook",
+        confidence: "exact",
+        event: { type: "session:forked", nativeSessionId: id, startSource: "fork" },
+      } as unknown as RuntimeAgentEventEnvelope;
+      for (const listener of [...(listeners.get("session:forked") ?? [])]) listener(published);
       h.publish(terminalSessionId, published);
     },
   };
@@ -593,14 +618,59 @@ describe("every session the agent starts inside the run is said (HR-V1, emit poi
     expect(h.records.read("r-attach")?.continuation.nativeSessionId).toBe("sess-2");
   });
 
-  it("a start before a fresh run's first record says nothing, and the run's entry says the session it holds", () => {
+  // HR-V1b (vfm-5, 2026-11-28; S14.2) — changed in the open: a start before a fresh run's first record was said by
+  // nothing but the entry's (a), so a session the agent left before the entry was never marked. It is kept now, and
+  // said with its own time right after (a).
+  it("starts before a fresh run's first record are kept, and said after its entry, each at its own time", () => {
     const h = harness();
     const run = fakeRun(h, "r-early", "sess-0");
-    run.started("sess-1");
+    const LATER = "2026-11-26T05:40:00.000Z";
+    run.started("sess-1", { timestamp: EARLIER });
+    run.started("sess-2", { timestamp: LATER });
     expect(h.heard).toEqual([]);
     expect(h.logged.filter((line) => line.event === "fieldd.agents.started_unsaid")).toEqual([]);
+    h.fold.enter(run.agent, { ...birth, spark: SPARK });
+    expect(h.heard.map((bound) => [bound.nativeSessionId, bound.learned, bound.at])).toEqual([
+      // (a): the session the run holds as it enters, at the entry's time
+      ["sess-2", "spawn", T0],
+      // then each start heard before it, in the order heard, at the time of its move
+      ["sess-1", "started", EARLIER],
+      ["sess-2", "started", LATER],
+    ]);
+    // from the record the entry wrote: the run's folder and spark
+    expect(h.heard.every((bound) => bound.cwd === CWD && bound.spark === SPARK)).toBe(true);
+    // once entered, a start is said as it is heard, and nothing kept is said again
+    run.started("sess-3", { timestamp: LATER });
+    expect(said(h.heard.slice(3))).toEqual([["r-early", "sess-3", "started"]]);
+  });
+
+  it("at most eight starts are kept for a run before its entry, one per id, the oldest going first", () => {
+    const h = harness();
+    const run = fakeRun(h, "r-many", "sess-0");
+    for (let n = 1; n <= 10; n += 1) run.started(`sess-${n}`, { timestamp: EARLIER });
+    // the same id heard again is kept once, at its first hearing
+    run.started("sess-10", { timestamp: T0 });
     h.fold.enter(run.agent, birth);
-    expect(said(h.heard)).toEqual([["r-early", "sess-1", "spawn"]]);
+    expect(said(h.heard)).toEqual([
+      ["r-many", "sess-10", "spawn"],
+      ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => ["r-many", `sess-${n}`, "started"]),
+    ]);
+    expect(h.heard.slice(1).every((bound) => bound.at === EARLIER)).toBe(true);
+  });
+
+  it("a run puppeteer withdraws before its entry keeps nothing, and no placeholder or child start is kept", () => {
+    const h = harness();
+    const gone = fakeRun(h, "r-gone", "sess-0");
+    gone.started("sess-1");
+    h.fold.onMonitorRemoved("r-gone");
+    h.fold.enter(gone.agent, birth);
+    expect(said(h.heard)).toEqual([["r-gone", "sess-1", "spawn"]]);
+    const run = fakeRun(h, "r-held", "sess-0");
+    run.started("sess-child", { agentId: "child-7" });
+    run.started("scripted-pending-3f2a", { revise: false });
+    run.started("a/b", { revise: false });
+    h.fold.enter(run.agent, birth);
+    expect(said(h.heard.slice(1))).toEqual([["r-held", "sess-0", "spawn"]]);
   });
 
   it("a child's start is never said; a start under the run's own unwritten id waits for its binding", () => {
@@ -620,6 +690,53 @@ describe("every session the agent starts inside the run is said (HR-V1, emit poi
       ["r-child", "sess-new", "started"],
       ["r-child", "sess-late", "change"],
     ]);
+  });
+});
+
+describe("a session forked from the run is said fork (HR-V1b, emit point d)", () => {
+  it("by the fork's own id, from the run's record, with no spark; the run keeps its own session", () => {
+    const h = harness();
+    const run = fakeRun(h, "r-fork", "sess-0", {
+      profileId: "scripted:work",
+      profileSetId: "work",
+    });
+    h.fold.enter(run.agent, { ...birth, spark: SPARK });
+    run.forked("sess-fork", { timestamp: EARLIER });
+    expect(h.heard[1]).toEqual({
+      runtimeRunId: "r-fork",
+      provider: PROVIDER,
+      nativeSessionId: "sess-fork",
+      cwd: CWD,
+      profileId: "scripted:work",
+      profileSet: "work",
+      at: EARLIER,
+      learned: "fork",
+    });
+    // the run's own conversation is unchanged: its record, and what a later state says
+    expect(h.records.read("r-fork")?.continuation.nativeSessionId).toBe("sess-0");
+    h.state("r-fork");
+    expect(said(h.heard)).toEqual([
+      ["r-fork", "sess-0", "spawn"],
+      ["r-fork", "sess-fork", "fork"],
+    ]);
+  });
+
+  it("never a child's fork, a placeholder, or an id the index refuses; a fork before the entry waits for it", () => {
+    const h = harness();
+    const run = fakeRun(h, "r-forks", "sess-0");
+    // before the entry: kept, and said after it
+    run.forked("sess-early", { timestamp: EARLIER });
+    h.fold.enter(run.agent, { ...birth, spark: SPARK });
+    run.forked("sess-child-fork", { agentId: "child-7" });
+    run.forked("scripted-pending-9c");
+    run.forked("x".repeat(257));
+    expect(said(h.heard)).toEqual([
+      ["r-forks", "sess-0", "spawn"],
+      ["r-forks", "sess-early", "fork"],
+    ]);
+    expect(h.heard[1]?.at).toBe(EARLIER);
+    expect(h.heard[1]?.spark).toBeUndefined();
+    expect(h.heard[0]?.spark).toBe(SPARK);
   });
 });
 

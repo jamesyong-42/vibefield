@@ -52,6 +52,7 @@ import {
   createAgentCatalogReaders,
   type ForwardedFor,
   isAgentResumeRun,
+  isIndexSessionId,
   LAYOUT,
   type PlaceRef,
   profileSetOfRun,
@@ -988,6 +989,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
   private readonly runEnteredListeners = new Set<(entered: RunEntered) => void>();
   /** HR-V1 (2026-11-26) — each statement that a run holds an agent session (`onSessionBound`): the marks record's */
   private readonly sessionBoundListeners = new Set<(bound: SessionBound) => void>();
+  /** HR-V1b (vfm-5, 2026-11-28) — the starts heard for a fresh run before it entered, by run (`keepEarlyStart`) */
+  private readonly earlyStarts = new Map<string, EarlyStart[]>();
   /** Spark QA F12 (2026-11-25) — the runs born under this fieldd that do not take input yet (`agent-boot.ts`) */
   private readonly boots: RunBoots;
   private publishTimer: NodeJS.Timeout | null = null;
@@ -3505,6 +3508,7 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
     this.keepLedger();
     this.boots.dispose();
     this.disposed = true;
+    this.earlyStarts.clear();
     if (this.onTransition !== null) this.opts.supervisor?.off("transition", this.onTransition);
     for (const unsubscribe of this.unsubscribeMonitor) unsubscribe();
     this.distribution.dispose();
@@ -3877,6 +3881,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
         this.sessionBound(written, written.continuation.nativeSessionId, begunOf(launch), now),
       );
     }
+    // HR-V1b (vfm-5, 2026-11-28; S14.2) — then each start heard before this entry, with its own time
+    this.sayEarlyStarts(written);
     // Spark QA F12 (2026-11-25) — a run born here (spawned or resumed) takes input once its agent has said it started;
     // one that was alive before this fieldd (re-attached, adopted) always did
     if (launch.reattached === undefined && launch.adopted === undefined) this.awaitStart(agent);
@@ -6083,27 +6089,48 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
    * the run's own flags decide whether it is bound yet; any other id is held to the placeholder's shape alone. The
    * folder, spark and profile are the run's record's on disk (a re-attached run's, as the last fieldd wrote it). `at` is
    * the start's own time, the time of the move, so a replayed start keeps its place; the hearing's only when the
-   * envelope's time is unreadable. */
+   * envelope's time is unreadable.
+   *
+   * HR-V1b (vfm-5, 2026-11-28; S14.2 (d)) — (d): a session forked from the run, which started under its own id while
+   * the run keeps its own (`session:forked`), is said `fork`, by the fork's id (the event's; the envelope's names the
+   * session the run observes). It ran here, so it is marked; it is not the run's conversation, so it carries no spark
+   * (the spine never takes it as the run's move) and the run's record is not changed. A fork's id is never the one the
+   * run holds: it is held to the placeholder's shape alone.
+   *
+   * HR-V1b (vfm-5, 2026-11-28; S14.2) — a start or a fork heard for a fresh run fieldd has not entered yet (puppeteer
+   * holds the run, its first record is not written) is KEPT, at most `EARLY_STARTS_PER_RUN` per run and in memory
+   * only, and said with its own time right after the entry's (a) (`sayEarlyStarts`). So an agent that changes its
+   * session twice before the entry has its earlier session marked too. */
   private heardStart(terminalSessionId: string, envelope: RuntimeAgentEventEnvelope): void {
     if (this.disposed) return;
     const event = envelope.event;
-    if (event.type !== "session:started") return;
+    let nativeSessionId: string | undefined;
+    let learned: EarlyStart["learned"];
+    if (event.type === "session:started") {
+      nativeSessionId = event.nativeSessionId ?? envelope.nativeSessionId;
+      learned = "started";
+    } else if (event.type === "session:forked") {
+      nativeSessionId = event.nativeSessionId;
+      learned = "fork";
+    } else return;
     if (
       envelope.agentId !== undefined ||
       envelope.actorKey !== undefined ||
       envelope.actorRole !== undefined
     )
       return;
-    const nativeSessionId = event.nativeSessionId ?? envelope.nativeSessionId;
     if (nativeSessionId === undefined || nativeSessionId === "") return;
     const runtimeRunId = envelope.runtimeRunId;
     // puppeteer revises the run's info before it publishes, so this is the run as the start left it
-    const held = this.runtime.sessionInfo(terminalSessionId);
+    const held = learned === "fork" ? undefined : this.runtime.sessionInfo(terminalSessionId);
     const bound =
       held !== undefined && held.continuation.nativeSessionId === nativeSessionId
         ? isBoundSession(held)
         : isBoundContinuation({ nativeSessionId });
     if (!bound) return;
+    const at = Number.isFinite(Date.parse(envelope.timestamp))
+      ? new Date(envelope.timestamp).toISOString()
+      : this.now().toISOString();
     let record: AgentSessionRecord | undefined;
     try {
       record = this.records.read(runtimeRunId);
@@ -6111,45 +6138,77 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       this.logger.warn(
         "fieldd.agents.started_unsaid",
         "A session the run's agent started is not said: its record could not be read",
-        { runtimeRunId, reason: error instanceof Error ? error.message : String(error) },
+        { runtimeRunId, learned, reason: error instanceof Error ? error.message : String(error) },
       );
       return;
     }
     if (record === undefined) {
       if (!this.managed.has(runtimeRunId)) {
-        // a fresh run puppeteer holds before fieldd enters it and writes its first record: the entry (a) says the
-        // session the run holds then
-        this.logger.debug(
-          "fieldd.agents.started_before_entry",
-          "A session started before its run entered and was recorded; the entry says the run's session",
-          { runtimeRunId },
-        );
+        // a fresh run puppeteer holds before fieldd enters it and writes its first record: kept, and said right after
+        // the entry says the session the run holds then
+        this.keepEarlyStart(runtimeRunId, { nativeSessionId, learned, at });
         return;
       }
       this.logger.warn(
         "fieldd.agents.started_unsaid",
         "A session the run's agent started is not said: the run has no verified record",
-        { runtimeRunId },
+        { runtimeRunId, learned },
       );
       return;
     }
-    const at = Number.isFinite(Date.parse(envelope.timestamp))
-      ? new Date(envelope.timestamp).toISOString()
-      : this.now().toISOString();
-    this.sayBound(this.sessionBound(record, nativeSessionId, "started", at));
+    this.sayBound(this.sessionBound(record, nativeSessionId, learned, at));
+  }
+
+  /** HR-V1b (vfm-5, 2026-11-28) — keeps a start heard before its run entered: one line per id (its first hearing, the
+   * time of the move), at most `EARLY_STARTS_PER_RUN` per run (the oldest goes first) and `EARLY_STARTS_RUNS_MAX`
+   * runs (the one kept longest goes first). Memory only: a fieldd that stops before the entry keeps nothing. */
+  private keepEarlyStart(runtimeRunId: string, start: EarlyStart): void {
+    let kept = this.earlyStarts.get(runtimeRunId);
+    if (kept === undefined) {
+      kept = [];
+      this.earlyStarts.set(runtimeRunId, kept);
+      if (this.earlyStarts.size > EARLY_STARTS_RUNS_MAX) {
+        const longest = this.earlyStarts.keys().next().value;
+        if (longest !== undefined) this.earlyStarts.delete(longest);
+      }
+    }
+    if (
+      kept.some(
+        (one) => one.nativeSessionId === start.nativeSessionId && one.learned === start.learned,
+      )
+    )
+      return;
+    kept.push(start);
+    if (kept.length > EARLY_STARTS_PER_RUN) kept.shift();
+    this.logger.debug(
+      "fieldd.agents.started_before_entry",
+      "A session started before its run entered and was recorded; kept, and said after the entry",
+      { runtimeRunId, learned: start.learned, kept: kept.length },
+    );
+  }
+
+  /** HR-V1b (vfm-5, 2026-11-28; S14.2) — the starts kept for a run that just entered, each said as it was heard, with
+   * its own time, from the record the entry wrote, right after (a). */
+  private sayEarlyStarts(record: AgentSessionRecord): void {
+    const kept = this.earlyStarts.get(record.runtimeRunId);
+    if (kept === undefined) return;
+    this.earlyStarts.delete(record.runtimeRunId);
+    for (const start of kept)
+      this.sayBound(this.sessionBound(record, start.nativeSessionId, start.learned, start.at));
   }
 
   /** HR-V1 (2026-11-26) — what a run's record says of the session it holds: its folder, spark and profile (This Mac's
    * set for a run with no persona, `profileSetOfRun`'s rule), never an event's. Nothing for an id the index's grammar
-   * refuses (1 to 256 bytes, no `/`, no NUL): rosetta could not be told it, so it is never said. The caller has
-   * judged the id bound. */
+   * refuses (the contracts' `isIndexSessionId`: 1 to 256 bytes, no `/`, no NUL): rosetta could not be told it, so it is
+   * never said. The caller has judged the id bound. A fork (HR-V1b, 2026-11-28) carries no spark: it ran in the run's
+   * folder under the run's set, and it is not the conversation the spark's run is in. */
   private sessionBound(
     record: AgentSessionRecord,
     nativeSessionId: string,
     learned: SessionBound["learned"],
     at: string,
   ): SessionBound | undefined {
-    if (!indexableSessionId(nativeSessionId)) {
+    if (!isIndexSessionId(nativeSessionId)) {
       this.logger.warn(
         "fieldd.agents.session_unsayable",
         "A run's session id is one the index refuses; it is not said",
@@ -6165,7 +6224,7 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
       cwd: record.cwd,
       ...(record.profileId !== undefined ? { profileId: record.profileId } : {}),
       ...(profileSet !== undefined ? { profileSet } : {}),
-      ...(record.spark !== undefined ? { spark: record.spark } : {}),
+      ...(record.spark !== undefined && learned !== "fork" ? { spark: record.spark } : {}),
       at,
       learned,
     };
@@ -6242,6 +6301,8 @@ export class AgentRuntimeService implements PersonaSessions, AgentAdoption {
   }
 
   private onMonitorRemoved(runtimeRunId: string): void {
+    // HR-V1b (vfm-5) — a run puppeteer withdrew before it entered keeps nothing
+    this.earlyStarts.delete(runtimeRunId);
     const entry = this.managed.get(runtimeRunId);
     if (entry === undefined || entry.exiting) return;
     // puppeteer withdrew the run (terminal, or the runtime is disposing): the
@@ -6718,18 +6779,17 @@ function begunOf(launch: {
   return launch.resumed === true ? "resume" : "spawn";
 }
 
-/** HR-V1 (2026-11-26) — the most bytes the index takes in a session id (rosetta's enrollment record, format 2) */
-const INDEX_SESSION_ID_MAX_BYTES = 256;
+/** HR-V1b (vfm-5, 2026-11-28; S14.2) — the most starts kept for one run heard before its entry */
+const EARLY_STARTS_PER_RUN = 8;
+/** HR-V1b (vfm-5) — the most runs whose early starts are kept at once */
+const EARLY_STARTS_RUNS_MAX = 256;
 
-/** HR-V1 (2026-11-26) — whether the index can be told this session: 1 to 256 bytes, no `/`, no NUL, its grammar for a
- * session id. A run's session is said only under such an id. */
-function indexableSessionId(id: string): boolean {
-  return (
-    id !== "" &&
-    !id.includes("/") &&
-    !id.includes("\0") &&
-    Buffer.byteLength(id, "utf8") <= INDEX_SESSION_ID_MAX_BYTES
-  );
+/** HR-V1b (vfm-5) — a start, or a fork, heard before its run entered: said after the entry with its own time */
+interface EarlyStart {
+  readonly nativeSessionId: string;
+  readonly learned: "started" | "fork";
+  /** ISO: the time of the move */
+  readonly at: string;
 }
 
 /** The refusal of a replacement whose resume could not succeed: given before
