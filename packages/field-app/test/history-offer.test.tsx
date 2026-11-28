@@ -416,6 +416,37 @@ describe("History's head (the controller)", () => {
       stop();
     }
   });
+
+  it("the frame answers the door: with ChromeLayer's subscription the row draws both acts, and History Settings… opens Settings on History", async () => {
+    // HR-V3 (2026-11-27): the frame's chrome subscribes to the door exactly so, after its own Settings → History
+    const chrome = readFileSync(join(HERE, "../src/field/ChromeLayer.tsx"), "utf8");
+    expect(chrome).toContain(
+      'const openHistorySettings = useCallback(() => openSettings("history"), [openSettings]);',
+    );
+    expect(chrome).toContain(
+      "useEffect(() => onHistorySettingsAsked(openHistorySettings), [openHistorySettings]);",
+    );
+    // that subscription, as the chrome holds it: a press opens Settings on the page it names
+    const opened: string[] = [];
+    const openSettings = (page: string): void => {
+      opened.push(page);
+    };
+    const openHistorySettings = (): void => openSettings("history");
+    const stop = onHistorySettingsAsked(openHistorySettings);
+    try {
+      const client = fieldd({ ledger: ledger({ "history-kept": OWED }) });
+      await mountHead(client);
+      await settled();
+      expect(
+        Array.from(container?.querySelectorAll("button") ?? []).map((b) => b.textContent),
+      ).toEqual(["OK", "History Settings…"]);
+      await act(async () => button("History Settings…").click());
+      expect(opened).toEqual(["history"]);
+    } finally {
+      stop();
+      takeHistorySettingsFocus();
+    }
+  });
 });
 
 describe("the words are DESIGN.md's (S21)", () => {

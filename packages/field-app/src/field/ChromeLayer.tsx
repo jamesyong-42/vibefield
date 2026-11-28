@@ -56,6 +56,7 @@ import { CommandPalette } from "../hud/CommandPalette";
 import { LoadingVeil } from "../hud/LoadingVeil";
 import { PluginSurfaceHost } from "../hud/PluginSurfaceSlot";
 import { SettingsPanelMount } from "../panels";
+import { onHistorySettingsAsked } from "../panels/history-settings-focus";
 import { deskAgentDoorOver, followDeskAgent } from "./desk/agent/applier";
 import { SelectionBar } from "./desk/bar/SelectionBar";
 import { followDeskHomes } from "./desk/homes/follow-homes";
@@ -251,6 +252,8 @@ export function ChromeLayer({
   const openAgents = useCallback(() => openSettings("agents"), [openSettings]);
   // HD-1 — the import sign's History Settings…: Settings → History
   const openHistorySettings = useCallback(() => openSettings("history"), [openSettings]);
+  // HR-V3 (2026-11-27): History's update row and Godview's unseen line ask for Settings → History through the door
+  useEffect(() => onHistorySettingsAsked(openHistorySettings), [openHistorySettings]);
   // ES-2 — the first job a starter on Chat's night hands the frame as it opens the sheet, for that opening alone
   const firstJob = useFirstJob(surface);
   const carryFirstJob = firstJob.carry;
