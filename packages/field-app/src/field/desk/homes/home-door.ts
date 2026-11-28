@@ -47,10 +47,25 @@ export function readHomeFrame(payload: unknown): HomeFrame | undefined {
   // WO mend A2 (R7): fieldd names the entries it cannot read itself; the window adds those it cannot read here
   if (whole.success) return { ...whole.data, unread: whole.data.unread ?? [] };
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return undefined;
-  const { entries, ...rest } = payload as { readonly entries?: unknown };
+  const {
+    entries,
+    unread: named,
+    ...rest
+  } = payload as {
+    readonly entries?: unknown;
+    readonly unread?: unknown;
+  };
   if (!Array.isArray(entries)) return undefined;
   const envelope = ObjectsHomeSnapshot.safeParse({ ...rest, entries: [] });
   if (!envelope.success) return undefined;
+  // WO mend A3, 2026-11-28 (T7): the keys fieldd names unread are read one by one, never with the envelope: a list past
+  // the contract's bound (or one bad key) drops none of the frame, only what is not a key
+  const fielddUnread: string[] = [];
+  if (Array.isArray(named))
+    for (const raw of named) {
+      const key = DeskObjectKey.safeParse(raw);
+      if (key.success) fielddUnread.push(key.data);
+    }
   const good: ObjectHomeEntry[] = [];
   const unread: string[] = [];
   for (const raw of entries) {
@@ -62,7 +77,7 @@ export function readHomeFrame(payload: unknown): HomeFrame | undefined {
     const key = DeskObjectKey.safeParse((raw as { readonly key?: unknown } | null)?.key);
     if (key.success) unread.push(key.data);
   }
-  return { ...envelope.data, entries: good, unread: [...(envelope.data.unread ?? []), ...unread] };
+  return { ...envelope.data, entries: good, unread: [...fielddUnread, ...unread] };
 }
 
 const read = <T>(

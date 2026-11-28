@@ -82,8 +82,17 @@ export function homeOf(world: World, e: Entity): ObjectHome | undefined {
 // same reasons as the home's cell (above); an older build skips it.
 // WO mend A2, 2026-11-28 (R1): the mark and the cells it speaks of are separate keys of the object's map, each resolved
 // by its own last writer, so a merge can leave a page from one desktop's clear under another desktop's put-back mark. So
-// the mark carries `fp`, a digest of every staying value as its own transaction left them, and it is TRUE only while the
-// board's staying values match it (`markOn`): a mark that does not match says nothing (`unknown`), and a desktop reading it waits.
+// the mark carries `fp`, a digest of the staying values as its own transaction left them.
+// WO mend A3, 2026-11-28 (T1, T2): one digest PER STAYING NAME (`name=digest`, comma-joined), never one of them all, and
+// a desktop checks only the names its own build keeps (`markOn`). One digest of them all read every mark of a build with
+// another staying set as saying nothing, and any later write of one staying prop (an older build's mute) silenced a true
+// put-back, so the winner waited for a loser that might never come back. Per name, against the board now:
+//  - `kept`: the value is the one the mark's transaction left;
+//  - `edited`: a value other than its default, written after the mark (an edit, as a person's), taken as the board's;
+//  - `split`: back at its default where the mark's transaction left another value: a merge split a put-back (or a set
+//    back to the default nobody can tell from one), so a desktop reading it waits;
+//  - `uncovered`: a name this build keeps that the mark's build did not (another staying set): the mark says nothing of
+//    it, as no mark would.
 
 /** The mark's behavior name. */
 export const MOVE_MARK_BEHAVIOR = "vibefield_host:moved";
@@ -104,15 +113,25 @@ export interface MoveMark {
   readonly how: "moved" | "restored";
 }
 
-/** The mark as the board holds it now: none; a mark whose digest matches the board's staying values (`true`); or one
- * that says nothing true of them (`unknown`: its digest does not match, or this build cannot read it). */
+/** The mark as the board holds it now, read name by name (WO mend A3): none; one this build cannot read (`unknown`, a
+ * desktop reading it waits); or a mark, with each staying name this build keeps sorted by what the board holds for it. */
 export type MarkReading =
   | { readonly is: "none" }
-  | { readonly is: "true"; readonly mark: MoveMark }
-  | { readonly is: "unknown"; readonly mark?: MoveMark };
+  | { readonly is: "unknown"; readonly mark?: MoveMark }
+  | {
+      readonly is: "mark";
+      readonly mark: MoveMark;
+      readonly kept: readonly string[];
+      readonly edited: readonly string[];
+      readonly split: readonly string[];
+      readonly uncovered: readonly string[];
+    };
 
 const MARK_DEVICE_CHARS = 128;
-const MARK_FP_CHARS = 32;
+/** the mark's names and digests together, at most (a kind's staying names are few and short) */
+const MARK_FP_CHARS = 4_096;
+const MARK_NAME = /^[A-Za-z_$][\w$]{0,63}$/;
+const MARK_DIGEST = /^[0-9a-z]{1,16}$/;
 
 /** The mark `e` carries, whatever the board's values: none, a mark, or one this build cannot read. */
 export function moveMarkOf(world: World, e: Entity): MoveMark | "unreadable" | undefined {
@@ -127,7 +146,23 @@ export function moveMarkOf(world: World, e: Entity): MoveMark | "unreadable" | u
     : "unreadable";
 }
 
-/** The mark read against the board's staying values now (R1). */
+/** The mark's digests by name, or undefined where `fp` is not one this build reads. */
+function printsOf(fp: unknown): ReadonlyMap<string, string> | undefined {
+  if (typeof fp !== "string" || fp.length > MARK_FP_CHARS) return undefined;
+  const out = new Map<string, string>();
+  if (fp === "") return out;
+  for (const entry of fp.split(",")) {
+    const at = entry.indexOf("=");
+    const name = entry.slice(0, at);
+    const print = entry.slice(at + 1);
+    if (at < 1 || !MARK_NAME.test(name) || !MARK_DIGEST.test(print) || out.has(name))
+      return undefined;
+    out.set(name, print);
+  }
+  return out;
+}
+
+/** The mark read against the board's staying values now, name by name (R1; WO mend A3, T1). */
 export function markOn(
   world: World,
   e: Entity,
@@ -137,18 +172,37 @@ export function markOn(
   const raw = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
   if (raw === undefined) return { is: "none" };
   const mark = moveMarkOf(world, e);
+  const prints = printsOf(raw["fp"]);
   if (mark === "unreadable" || mark === undefined) return { is: "unknown" };
-  const fp = raw["fp"];
-  return typeof fp === "string" &&
-    fp.length <= MARK_FP_CHARS &&
-    fp === staysPrint(world, e, widget, travels)
-    ? { is: "true", mark }
-    : { is: "unknown", mark };
+  // a mark whose digests this build cannot read still says whose it is
+  if (prints === undefined) return { is: "unknown", mark };
+  const kept: string[] = [];
+  const edited: string[] = [];
+  const split: string[] = [];
+  const uncovered: string[] = [];
+  for (const { group, names } of staysOf(widget, travels)) {
+    const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
+    const defaults = rawDefaults(widget, group);
+    for (const name of names) {
+      const print = prints.get(name);
+      const value = cell?.[name];
+      if (print === undefined) uncovered.push(name);
+      else if (print === valuePrint(value)) kept.push(name);
+      else if (value === undefined || value === defaults[name]) split.push(name);
+      else edited.push(name);
+    }
+  }
+  return { is: "mark", mark, kept, edited, split, uncovered };
 }
 
+/** WO mend A3 (T1, T2): whether the board holds a put-back that stands: a `restored` mark none of whose names is split
+ * (an edit since is the board's own, and a name the mark's build did not keep is none of its business). */
+export const putBackStands = (read: MarkReading): boolean =>
+  read.is === "mark" && read.mark.how === "restored" && read.split.length === 0;
+
 /** Whether a desktop `device` may keep the board's staying values of `e` as the object's own (its move's store half):
- * no move has spoken of them, or a true mark says they are a put-back, or this desktop's own clear. Another desktop's
- * true `moved` mark (its clear's defaults), and any mark that says nothing true, wait. */
+ * no move has spoken of them, a put-back stands, its own clear, or every value another desktop's clear left has been
+ * written over since. A mark this build cannot read, a split, and another desktop's clear still standing, wait. */
 export function boardValuesOwn(
   world: World,
   e: Entity,
@@ -158,8 +212,10 @@ export function boardValuesOwn(
 ): boolean {
   const read = markOn(world, e, widget, travels);
   if (read.is === "none") return true;
-  if (read.is === "unknown") return false;
-  return read.mark.how === "restored" || read.mark.device === device;
+  if (read.is === "unknown" || read.split.length > 0) return false;
+  if (read.mark.how === "restored" || read.mark.device === device) return true;
+  // another desktop's clear: what it left (its kind's defaults) may stand for values only its store holds
+  return read.kept.length === 0;
 }
 
 /** cyrb53: a 53-bit digest, as base 36 (a fingerprint the board's own values are told by, never a secret's guard). */
@@ -176,8 +232,11 @@ function digest(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** The digest of `e`'s staying values as the board holds them, raw, with `written` (what the caller's transaction writes:
- * a name to its raw value) laid over them. */
+/** One staying value's digest, as the board holds it (raw: a json prop's string). */
+const valuePrint = (raw: unknown): string => digest(JSON.stringify(raw ?? null));
+
+/** The mark's `fp` for `e`'s staying values as the board holds them, raw, with `written` (what the caller's transaction
+ * writes: a name to its raw value) laid over them: each name's digest, by name. */
 export function staysPrint(
   world: World,
   e: Entity,
@@ -185,17 +244,18 @@ export function staysPrint(
   travels: readonly string[],
   written: Readonly<Record<string, unknown>> = {},
 ): string {
-  const values = staysOf(widget, travels).map(({ group, names }) => {
+  const entries: string[] = [];
+  for (const { group, names } of staysOf(widget, travels)) {
     const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
-    return [
-      group.name,
-      names.map((name) => (Object.hasOwn(written, name) ? written[name] : cell?.[name]) ?? null),
-    ];
-  });
-  return digest(JSON.stringify(values));
+    for (const name of names)
+      entries.push(
+        `${name}=${valuePrint(Object.hasOwn(written, name) ? written[name] : cell?.[name])}`,
+      );
+  }
+  return entries.sort().join(",");
 }
 
-/** Write `mark` into `e`'s mark cell inside the caller's transaction, its digest the board's staying values with
+/** Write `mark` into `e`'s mark cell inside the caller's transaction, its digests the board's staying values with
  * `written` (what the same transaction writes) laid over them. Answers whether it wrote (false: it held that mark). */
 export function writeMoveMark(
   tx: GuardedTx,
@@ -414,6 +474,17 @@ export function staysDefaults(
   return out;
 }
 
-/** WO mend A2 (cost 2): whether two staying values are the same, as a kind reads them. */
-export const sameValue = (a: unknown, b: unknown): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+/** A value's JSON with every object's keys in order (WO mend A3, T3: a json prop re-serialized by another build is the
+ * same value). */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(value ?? null);
+}
+
+/** WO mend A2 (cost 2): whether two staying values are the same, as a kind reads them (canonical: WO mend A3, T3). */
+export const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);

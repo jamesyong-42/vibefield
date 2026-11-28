@@ -2,12 +2,14 @@
 // WO mend A2, 2026-11-28 (R2) — a late loss that arrives while this desktop's own move is between its store write and
 // its board clear: the winner must never be left on the sample page.
 import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
+import { LoroDoc } from "loro-crdt";
 import { describe, expect, it } from "vitest";
-import { moveMarkOf } from "../src/field/desk/homes/home-cell";
+import { MOVE_MARK_BEHAVIOR, moveMarkOf } from "../src/field/desk/homes/home-cell";
 import type { HomeDoor } from "../src/field/desk/homes/home-door";
 import { startDeskHomes } from "../src/field/desk/homes/homes";
 import {
   cellOf,
+  type Desktop,
   DOC,
   desktop,
   iceMakes,
@@ -18,6 +20,26 @@ import {
 } from "./desk-homes-fixture";
 
 const SECRET = "https://mail.example.com/inbox?account=7";
+
+/** How many times `d`'s board's history set the move's mark to `mark`'s desktop and word. */
+function marksWritten(d: Desktop, mark: { device: string; how: string }): number {
+  const doc = new LoroDoc();
+  doc.import(d.session.store.exportSnapshot());
+  let n = 0;
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) for (const item of node) walk(item);
+    else if (node !== null && typeof node === "object") {
+      const o = node as Record<string, unknown>;
+      if (o["key"] === `comp:behavior:${MOVE_MARK_BEHAVIOR}`) {
+        const value = o["value"] as Record<string, unknown> | undefined;
+        if (value?.["device"] === mark.device && value["how"] === mark.how) n += 1;
+      }
+      for (const item of Object.values(o)) walk(item);
+    }
+  };
+  walk(doc.exportJsonUpdates());
+  return n;
+}
 
 describe("a late loss during this desktop's own move", () => {
   it("still gets the values to the winner", async () => {
@@ -70,9 +92,12 @@ describe("a late loss during this desktop's own move", () => {
     net.connect();
     await net.settleDown();
     expect(a.homeOf(key)?.device).toBe("local-b");
-    // a's fieldd answers; the move goes on to its clear
+    // a's fieldd answers; the move reads the home again and clears nothing
     for (const fn of held.splice(0)) fn();
     await net.settleDown();
+    // WO mend A3, 2026-11-28 (T6): the loser never wrote a `moved` mark of its own: its move's clear was held when it
+    // lost, so any such write in its board's whole history came after the loss (R2's re-check alone)
+    expect(marksWritten(a, { device: "local-a", how: "moved" })).toBe(0);
     b.settles.standAll();
     await net.settleDown(8);
     const out = {

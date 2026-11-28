@@ -6244,10 +6244,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   takes them into its store; the winner's mark then lifts it, and the board holds none of them again. So the board is
   never worse than it was before homes. It never happens for an object made after homes. *Corrected 2026-11-28 (WO mend
   A2)* ‹draft›: it was put back once a session. With three or more desktops a merge can leave part of one put-back
-  under another desktop's clear, so a desktop puts back again while the board's values are not those its put-back
-  wrote, a few times a session at most, and the winner keeps nothing from the board while they disagree. On the desktop
-  it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is taken into
-  that desktop's store and then cleared, unless that desktop changed the same value itself meanwhile. **Each Mac keeps what stays for
+  under another desktop's clear, so a desktop puts back again while a value its put-back wrote is back at its default, a
+  few times a session at most, and the winner keeps nothing from the board while one is. *Corrected 2026-11-28 (WO mend
+  A3)* ‹draft›: a value changed since to another (an older VibeField's mute) is the board's own and stops nothing: the
+  winner takes it with the rest, and a VibeField that keeps another set of values on its Mac reads only those it keeps.
+  On the desktop it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is
+  taken into that desktop's store and then cleared, unless that desktop changed the same value itself since it last
+  cleared it, and never a value a put-back carries (it is older than the move). **Each Mac keeps what stays for
   at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac). *Corrected
   2026-11-28 (WO mend A2)* ‹draft›: a removed object's entry is kept 30 days, should an undo on another desktop bring it
   back, and goes sooner only oldest first, when that board's 256 are needed (it went at the Mac's next daemon start).

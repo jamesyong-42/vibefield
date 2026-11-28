@@ -470,4 +470,36 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(JSON.parse(readFileSync(file, "utf8")).home).toEqual(later);
     expect(h.reopen().registry.unreadOn(DOC)).toEqual(["k1"]);
   });
+
+  it("names no more unread keys in a frame than the contract's bound, and still refuses a write over one it leaves out (WO mend A3, 2026-11-28, T7)", async () => {
+    const h = world();
+    const signer = new RecordSigner({ keyPath: join(h.root, "objects.key") });
+    const later = { version: 3, props: { url: SECRET }, moved: "a later word" };
+    const keys = Array.from(
+      { length: OBJECT_HOME_LIMITS.ENTRIES + 1 },
+      (_, i) => `k${String(i).padStart(3, "0")}`,
+    );
+    for (const key of keys) {
+      const ref = h.refOf(key);
+      const file = join(h.root, "objects", `${ref.slice("vf:obj/".length)}.json`);
+      const { signature: _was, ...body } = JSON.parse(readFileSync(file, "utf8"));
+      const malformed = { ...body, home: later };
+      writeFileSync(file, JSON.stringify({ ...malformed, signature: signer.sign(malformed) }), {
+        mode: 0o600,
+      });
+    }
+    const again = h.reopen();
+    const { ask, subs } = doors(again);
+    const frame = subs.get("objects.home.subscribe")?.(WINDOW, { docId: DOC }, () => {});
+    const snapshot = ObjectsHomeSnapshot.parse(frame?.snapshot);
+    expect(snapshot.unread).toEqual(keys.slice(0, OBJECT_HOME_LIMITS.ENTRIES));
+    // the one left out of the frame is refused all the same
+    await expect(
+      ask("objects.home.set", WINDOW, {
+        docId: DOC,
+        key: keys.at(-1),
+        patch: { url: RUN_ADDRESS },
+      }),
+    ).rejects.toMatchObject({ kind: "PRECONDITION_FAILED" });
+  });
 });

@@ -33,6 +33,7 @@ import {
   link,
   microtasks,
   PANE,
+  PHONE,
   WHERE_MADE,
 } from "./desk-homes-fixture";
 import { HOME_CELL } from "./desk-kinds-bundled";
@@ -330,7 +331,9 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
       for (let r = 0; r < 4; r += 1) await microtasks();
       putBack.push(cellOf(a, key, "page")["url"] === SECRET);
     }
-    // the first put-back was one of the bound's: seven more, then it stops
+    // it puts back again (WO mend A3, T6: a bound of one would put back none of these), and the first put-back was one
+    // of the bound's: the bound's rest, then it stops
+    expect(putBack.filter(Boolean).length).toBeGreaterThan(1);
     expect(putBack.filter(Boolean)).toHaveLength(MAX_PUT_BACKS - 1);
     expect(putBack.slice(MAX_PUT_BACKS - 1).some(Boolean)).toBe(false);
   });
@@ -774,6 +777,159 @@ describe("the homes' core, second pass (WO mend A2, 2026-11-28)", () => {
     for (let i = 0; i < 4; i += 1) await microtasks();
     expect(a.store.sets).toEqual([]);
     expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+  });
+});
+
+describe("the homes' core, third pass (WO mend A3, 2026-11-28)", () => {
+  /** a legacy pane `d` claimed and moved: its home here, its address in the store, its board at the sample */
+  async function movedHere(d: Desktop, door: HomeDoor = d.store.door) {
+    const key = legacyPane(d);
+    startOver(d, door);
+    await microtasks();
+    d.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(d.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    expect(cellOf(d, key, "page")["url"]).toBe(SAMPLE_URL);
+    return key;
+  }
+
+  it("T3: a value a true put-back carries is never taken over the store: a put-back is older than the move", async () => {
+    const a = open("a");
+    const key = await movedHere(a);
+    // another desktop's put-back lands late (its own `took`, older than this desktop's move), under its true mark
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: OLDER, runAddress: "" });
+    a.ce.world.sync();
+    const e = a.entity(key) as Entity;
+    const widget = a.ce.catalog.widget(PANE);
+    if (widget === undefined) throw new Error("no pane");
+    peerWrites(a, key, "comp:behavior:vibefield_host:moved", {
+      device: "local-c",
+      how: "restored",
+      fp: staysPrint(a.ce.world, e, widget, WHERE_MADE(PANE)?.travels ?? []),
+    });
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+  });
+
+  it("T3: a json prop an older build writes back in another key order is a re-assert, never a fresh write", async () => {
+    const a = open("a");
+    const widget = a.ce.catalog.widget(PHONE);
+    if (widget === undefined) throw new Error("no phone");
+    const binding = { deviceType: "iPhone-17", runtime: "iOS-26-0" };
+    const key = a.keyOf(
+      a.ce.ops.spawnWidget(PHONE, {
+        x: 40,
+        y: 40,
+        w: widget.defaultSize.w,
+        h: widget.defaultSize.h,
+        props: { binding },
+        undoable: false,
+      }),
+    );
+    startOver(a, a.store.door);
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { binding } });
+    const sets = a.store.sets.length;
+    // an older build's ⌘Z puts the binding back, serialized with its keys the other way round
+    peerWrites(a, key, "comp:vibefield.simulator:props", {
+      ...cellOf(a, key, "props"),
+      binding: '{"runtime":"iOS-26-0","deviceType":"iPhone-17"}',
+    });
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.sets.length).toBe(sets);
+    expect(a.store.entries.get(key)?.props["binding"]).toEqual(binding);
+    expect(cellOf(a, key, "props")["binding"]).not.toContain("iPhone-17");
+  });
+
+  it("T5: a refused move is not sent again at every scan; one fieldd may still take is sent again at the retry alone", async () => {
+    for (const kind of ["RESOURCE_EXHAUSTED", "UNAVAILABLE"] as const) {
+      const a = open("a");
+      const base = a.store.door;
+      let moves = 0;
+      let refuse = true;
+      const door: HomeDoor = {
+        ...base,
+        set: (params) => {
+          if (params.moved !== true) return base.set(params);
+          moves += 1;
+          return refuse
+            ? Promise.reject({ kind, retryable: kind === "UNAVAILABLE" })
+            : base.set(params);
+        },
+      };
+      let retry: (() => void) | undefined;
+      const key = legacyPane(a);
+      a.homes = startDeskHomes({
+        engine: a.ce,
+        docId: DOC,
+        door,
+        settle: a.settles.settle,
+        whereMade: WHERE_MADE,
+        now: () => a.clock,
+        later: (fn) => {
+          retry = fn;
+          return () => undefined;
+        },
+      });
+      await microtasks();
+      a.settles.standAll();
+      for (let i = 0; i < 4; i += 1) await microtasks();
+      expect(moves).toBe(1);
+      // the board changes three times: three scans, no move sent again
+      for (let i = 0; i < 3; i += 1) {
+        iceMakes(a, NOTE_TYPE, {}, { x: 900, y: 40 + 300 * i });
+        for (let r = 0; r < 3; r += 1) await microtasks();
+      }
+      expect(moves).toBe(1);
+      refuse = false;
+      retry?.();
+      for (let i = 0; i < 4; i += 1) await microtasks();
+      if (kind === "RESOURCE_EXHAUSTED") {
+        expect(retry).toBeUndefined();
+        expect(moves).toBe(1);
+      } else {
+        expect(moves).toBe(2);
+        expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+      }
+      a.homes.dispose();
+    }
+  });
+
+  it("T8: a fresh write taken into the store is not cleared off the board when the object went to another desktop meanwhile", async () => {
+    const a = open("a");
+    const base = a.store.door;
+    const held: (() => void)[] = [];
+    let hold = false;
+    const door: HomeDoor = {
+      ...base,
+      set: (params) =>
+        hold && params.patch !== undefined && params.moved !== true
+          ? new Promise((resolve, reject) =>
+              held.push(() => void base.set(params).then(resolve, reject)),
+            )
+          : base.set(params),
+    };
+    const key = await movedHere(a, door);
+    // an older build navigates: its fresh address is being taken into the store ...
+    hold = true;
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: NEWER, runAddress: "" });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(held).toHaveLength(1);
+    // ... when a claim of another desktop's wins at a merge
+    peerWrites(a, key, HOME_CELL, {
+      device: "local-b",
+      at: "2026-11-28T00:00:00.000Z",
+      how: "claimed",
+    });
+    hold = false;
+    for (const fn of held.splice(0)) fn();
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    // the board keeps the address, for the desktop the object lives on now to move
+    expect(a.homes.stateOf(key)).toBe("elsewhere");
+    expect(cellOf(a, key, "page")["url"]).toBe(NEWER);
   });
 });
 

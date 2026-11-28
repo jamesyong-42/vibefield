@@ -132,4 +132,17 @@ describe("the keys fieldd names unread (WO mend A2, 2026-11-28, R7)", () => {
     await homeDoorOver(mixed.client).subscribe("doc-main", (frame) => seen.push(frame));
     expect(seen[1]?.unread).toEqual(["k-later", "k-bad"]);
   });
+
+  it("never drops a frame for its unread list: one past the contract's bound, or with a key that is none (WO mend A3, T7)", async () => {
+    const snapshot = fixture("objects-home.snapshot.json") as ObjectsHomeSnapshot;
+    const many = Array.from({ length: 300 }, (_, i) => `k-later-${i}`);
+    const over = clientOf({
+      "objects.home.subscribe": { ...snapshot, unread: [...many, 7] },
+    });
+    const seen: ObjectsHomeSnapshot[] = [];
+    await homeDoorOver(over.client).subscribe("doc-main", (frame) => seen.push(frame));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.entries).toEqual(snapshot.entries);
+    expect(seen[0]?.unread).toEqual(many);
+  });
 });

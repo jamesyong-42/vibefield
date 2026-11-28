@@ -89,8 +89,9 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
     // the board as it stands after the wait
     const read = now();
     if (read === undefined) return "nothing";
-    // WO mend A2 (R1): only values no move has spoken of, a true put-back's, or this desktop's own clear are kept as the
-    // object's: another desktop's clear, and a mark the board's values do not match, wait
+    // WO mend A2 (R1): only values no move has spoken of, a put-back that stands, or this desktop's own clear are kept as
+    // the object's: another desktop's clear still standing, a split, and a mark this build cannot read, wait (read name by
+    // name: WO mend A3, T1, T2)
     if (!boardValuesOwn(world, read.e, read.widget, read.travels, self)) return "waiting";
     const values = staysOnBoard(world, read.e, read.widget, read.travels);
     const held = kept.entry?.props ?? {};
