@@ -415,6 +415,26 @@ describe("History's bulks over the real record's model (S15.7 as amended, vh-6)"
     expect(w.record.bulks().find((bulk) => bulk.id === "profile:work")?.store).toBe(w.store);
   });
 
+  // HR-V4 (vh-6, 2026-11-28; S15.7 as amended, S16 item 5): a profile's delete with its history tries the record
+  // `endProfile(set, "clear")` would publish, in its own ending mode, before anything of the profile changes
+  it("a profile's delete with its history is tried in its ending mode: a kind not read now passes it, a render refusal refuses clear-failed, changing nothing", async () => {
+    const w = profileWorld();
+    w.refused.add(KIND);
+    w.record.publish();
+    // the clear's own try says not-read here; the ending mode never does: no next generation takes the root in
+    expect(w.record.wouldPublish("profile:work", [], AT)?.rule).toBe("not-read");
+    await expect(w.bulks.refuseProfileEnd("work")).resolves.toBeUndefined();
+    // a render refusal: no sparks' homes for the sparks' store to take in
+    w.homes.length = 0;
+    expect(await failure(w.bulks.refuseProfileEnd("work"))).toMatchObject({
+      kind: "UNAVAILABLE",
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(w.applied).toEqual([]);
+    expect(w.tombed).toEqual([]);
+    expect(w.record.bulks().find((bulk) => bulk.id === "profile:work")?.store).toBe(w.store);
+  });
+
   function world() {
     const dir = mkdtempSync(join(tmpdir(), "vf-history-doors-"));
     dirs.push(dir);
@@ -1117,6 +1137,20 @@ describe("a profile's delete with its history, wired (S16 item 5)", () => {
     expect(w.record.record()?.delete).toContain(w.store);
     expect(w.record.roots().some((root) => root.set === "work")).toBe(false);
     expect(existsSync(w.work.dataRoot)).toBe(false);
+  });
+
+  it("a render refusal in the ending mode refuses the delete before anything: no account retired, no session stopped, nothing signed out or deleted", async () => {
+    const w = profileWiring();
+    w.homes.length = 0;
+    expect(await refusalOf(w.profiles.deleteSet("work", "clear"))).toMatchObject({
+      kind: "UNAVAILABLE",
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(w.calls).toEqual([]);
+    expect(w.state.profiles[0]?.retiredAt).toBeUndefined();
+    expect(w.state.sets).toHaveLength(1);
+    expect(existsSync(w.work.dataRoot)).toBe(true);
+    expect(w.def()?.store).toBe(w.store);
   });
 
   // HR-V4 (vh-6, 2026-11-28; S16 item 5): the delete's own try passed, and the clear then fails before the record's
