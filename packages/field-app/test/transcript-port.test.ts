@@ -248,6 +248,78 @@ describe("the reader (TH-Q30 (a′))", () => {
   });
 });
 
+describe("a reply as it arrives (HR-V5b, S18): the record's socket carries it, never as a line", () => {
+  const partial = (over: Record<string, unknown> = {}) => ({
+    ...fixture("spark-transcript-frame.partial"),
+    run: LATEST.runtimeRunId,
+    ...over,
+  });
+  const streamOf = (reading: TranscriptReading | undefined) =>
+    reading?.state === "ready" ? reading.stream : undefined;
+
+  it("holds each run's newest frame in the reading's stream, apart from its lines: a frame publishes no reading", async () => {
+    const { door, sockets } = doorOf();
+    const published: TranscriptReading[] = [];
+    const stop = readTranscript(SPARK, door, false, (reading) => published.push(reading));
+    await flush();
+    await caughtUp(sockets[0], [[LATEST.runtimeRunId, line("run")]]);
+    const count = published.length;
+    const stream = streamOf(published.at(-1));
+    expect(stream?.current().size).toBe(0);
+    const heard = vi.fn();
+    stream?.subscribe(heard);
+    sockets[0]?.fire("message", partial({ text: "The badge" }));
+    sockets[0]?.fire("message", partial({ text: "The badge took its ink" }));
+    await flush();
+    expect(published.length).toBe(count);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(stream?.current().get(LATEST.runtimeRunId)).toMatchObject({
+      message: "msg_01",
+      text: "The badge took its ink",
+      clearedAt: null,
+    });
+    expect(linesIn(published.at(-1), LATEST.runtimeRunId)).toEqual([1]);
+    // the run's turn ended: what streamed is cleared, and leaves 2 s later
+    sockets[0]?.fire("message", {
+      ...fixture<Record<string, unknown>>("spark-transcript-frame.partial-clear"),
+      run: LATEST.runtimeRunId,
+    });
+    expect(stream?.current().get(LATEST.runtimeRunId)?.clearedAt).toBe(Date.now());
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(stream?.current().size).toBe(0);
+    stop();
+  });
+
+  it("a socket that drops clears what streamed on it, and a stopped reader holds none", async () => {
+    const { door, sockets } = doorOf();
+    const published: TranscriptReading[] = [];
+    const stop = readTranscript(SPARK, door, false, (reading) => published.push(reading));
+    await flush();
+    await caughtUp(sockets[0], [[LATEST.runtimeRunId, line("run")]]);
+    const stream = streamOf(published.at(-1));
+    sockets[0]?.fire("message", partial());
+    sockets[0]?.fire("close");
+    expect(stream?.current().get(LATEST.runtimeRunId)?.clearedAt).toBe(Date.now());
+    sockets[0]?.fire("message", partial({ text: "heard after the drop" }));
+    expect(stream?.current().get(LATEST.runtimeRunId)?.text).not.toBe("heard after the drop");
+    // the next socket's frames are held again (the worker sends the newest to a late opener after caught-up)
+    await vi.advanceTimersByTimeAsync(SPARK_TRANSCRIPT.RETRY_MIN_MS);
+    await caughtUp(sockets[1], []);
+    sockets[1]?.fire("message", partial({ text: "after the open" }));
+    expect(stream?.current().get(LATEST.runtimeRunId)).toMatchObject({
+      text: "after the open",
+      clearedAt: null,
+    });
+    stop();
+    expect(stream?.current().size).toBe(0);
+  });
+
+  it("a reading built from lines alone (the catalog's) has no stream", () => {
+    const reading = transcriptReadingOf([LATEST], new Map([[LATEST.runtimeRunId, [line("run")]]]));
+    expect(streamOf(reading)).toBeUndefined();
+  });
+});
+
 describe("the conversation's runs (TH0-Q6 (c))", () => {
   it("is the runs from the last fresh start", () => {
     const a = { runtimeRunId: "a", startedAt: "2026-11-01T00:00:00.000Z", fresh: true };

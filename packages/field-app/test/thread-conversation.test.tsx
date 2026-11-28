@@ -8,7 +8,12 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AgentFieldRow, SparkSummary, SparkTranscriptRun } from "@vibefield/contracts";
+import {
+  type AgentFieldRow,
+  type SparkSummary,
+  SparkTranscriptPartial,
+  type SparkTranscriptRun,
+} from "@vibefield/contracts";
 import { IndexStatus } from "@vibefield/contracts/agent-index";
 import type { ConversationTurn } from "@vibefield/rosetta-protocol";
 import type {
@@ -26,6 +31,7 @@ import { type ThreadFact, threadFactsOf } from "../src/chat/thread-facts";
 import { ThreadBook, threadTopOf } from "../src/chat/thread-host";
 import { ThreadCatchingUp } from "../src/chat/thread-slots";
 import { threadSpineOf } from "../src/chat/thread-spine";
+import { transcriptStream } from "../src/chat/thread-stream";
 import { THREAD_WORDS } from "../src/chat/thread-words";
 import { type TranscriptReading, transcriptReadingOf } from "../src/chat/transcript-port";
 import { standConversationLayout } from "./conversation-layout";
@@ -463,6 +469,67 @@ describe("Chat's thread with no session held while History's service is down (pr
     );
     expect($('[data-row="hello"]')).not.toBeNull();
     expect($('[data-row="unavailable"]')).toBeNull();
+  });
+});
+
+describe('a reply as it arrives (HR-V5b; S18; DESIGN.md §8 "A reply as it arrives")', () => {
+  const partial = (text: string, over: Record<string, unknown> = {}) =>
+    SparkTranscriptPartial.parse({
+      ...fixture("spark-transcript-frame.partial"),
+      run: RUN.runtimeRunId,
+      text,
+      at: new Date(NOW).toISOString(),
+      ...over,
+    });
+
+  it("stands at the foot in Thinking…'s place as it grows, in the view's own prose, and gives way when its reply lands", async () => {
+    const demo = createConversationDemo({ turns: 2, seed: 3, now: NOW, live: true });
+    const stream = transcriptStream();
+    const thread = threadOf([
+      line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+      sessionLine(2, "c1"),
+    ]);
+    const streamed = { ...thread, reading: { ...thread.reading, stream } as TranscriptReading };
+    await mount(<Thread demo={demo} thread={streamed} working />);
+    // the view has told its newest turn (still at work, no reply yet): Thinking… stands
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
+    act(() => stream.heard(partial("The badge")));
+    act(() => stream.heard(partial("The badge took its **ink**")));
+    await settle();
+    const preview = $('[data-conv-row="tail"] [data-row="preview"]');
+    expect(preview?.querySelector(".tr-conv__prose")?.textContent).toContain(
+      "The badge took its ink",
+    );
+    // drawn as the view draws a landed reply's words: its markdown read
+    expect(preview?.querySelector(".tr-conv__prose strong")?.textContent).toBe("ink");
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).toBeNull();
+    // the reply lands from History's service: the render that draws it draws no growing one
+    act(() => demo.append("and then?"));
+    await settle();
+    expect($('[data-row="preview"]')).toBeNull();
+    stream.dispose();
+  });
+
+  it("a spark whose run History holds no session of yet: the growing reply stands at the foot of the thread's own items", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    const stream = transcriptStream();
+    const thread = threadOf([
+      line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+    ]);
+    await mount(
+      <Thread
+        demo={demo}
+        thread={{ ...thread, reading: { ...thread.reading, stream } as TranscriptReading }}
+        working
+      />,
+    );
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
+    act(() => stream.heard(partial("First words")));
+    expect($('[data-conv-row="tail"] [data-row="preview"]')?.textContent).toContain("First words");
+    stream.dispose();
+    await settle();
+    expect($('[data-row="preview"]')).toBeNull();
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
   });
 });
 

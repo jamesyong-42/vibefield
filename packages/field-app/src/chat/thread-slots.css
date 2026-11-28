@@ -62,3 +62,25 @@
   align-items: center;
   gap: 10px;
 }
+
+/* A reply as it arrives (HR-V5b): drawn as Vela's words are, 14 regular at 1.55 in primary ink, with a caret at its end:
+   2 wide and 15 tall, corners 1, in tertiary ink, 1 after the last word, its foot 2 under the line's baseline. The
+   caret follows the last paragraph's words, or the last item of a list that ends the reply; after a code block or a
+   table there is none. */
+.vf-chat-preview .tr-conv__prose {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--vf-text-primary);
+}
+
+.vf-chat-preview .tr-conv__prose > :last-child:not(ul, ol, pre, table, .tr-code)::after,
+.vf-chat-preview .tr-conv__prose > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 15px;
+  margin-left: 1px;
+  border-radius: 1px;
+  background: var(--vf-text-tertiary);
+  vertical-align: -2px;
+}

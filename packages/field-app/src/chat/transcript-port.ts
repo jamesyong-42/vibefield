@@ -11,6 +11,7 @@ import type { FielddClient } from "@vibefield/fieldd-client";
 import { useEffect, useRef, useState } from "react";
 import { getRendererLogger } from "../logging";
 import { onReconnectedOver } from "../reconnect";
+import { type TranscriptStream, transcriptStream } from "./thread-stream";
 
 // THE SPARK'S TRANSCRIPT, READ (TH-1; TH-Q30 (a′), EL2; DESIGN.md §8 "Chat's thread", the spark's transcript). The
 // window asks fieldd for a ticket (`compose.sparks.transcript.openTicket`) and dials the transcript worker's loopback
@@ -20,6 +21,10 @@ import { onReconnectedOver } from "../reconnect";
 // `ready` not heard in time asks for a fresh ticket after a backoff, and the lines held stay drawn meanwhile. A ticket
 // fieldd refuses is said in fieldd's words, and asked again when the window's client is connected again. Every effect
 // comes through the door, so a test drives it without a window.
+// HR-V5b (2026-11-27, S18): the same socket carries a reply as the spark writes it (`partial`, then `partial-clear` when
+// its turn or its run ends), never stored and never a line. The reader keeps each run's newest frame in the reading's
+// `stream` (`thread-stream.ts`), apart from its lines, so a frame redraws the thread's foot and nothing else; a dropped
+// socket clears what it held (the worker sends the newest to the next open). A build before HR-V5b passed both over.
 
 /** What the flow reads of the spark's record. */
 export type TranscriptReading =
@@ -37,6 +42,9 @@ export type TranscriptReading =
       readonly dropped: number;
       /** whether every run was asked for, the earlier conversations' too */
       readonly whole: boolean;
+      /** HR-V5b (S18) — the runs' replies as they arrive; the same for the reader's life. Absent from a reading built
+       * from lines alone (the catalog's plates). */
+      readonly stream?: TranscriptStream;
     };
 
 /** A WebSocket as the reader uses one: the window's own, or a test's. */
@@ -131,6 +139,7 @@ export function readTranscript(
   let caught = held.state === "ready";
   let skipped = 0;
   let pending = false;
+  const stream = transcriptStream();
 
   const ready = (): TranscriptReading => ({
     state: "ready",
@@ -138,6 +147,7 @@ export function readTranscript(
     lines: new Map([...lines].map(([run, each]) => [run, [...each]])),
     dropped,
     whole,
+    stream,
   });
   // the lines of one catch-up arrive in a burst: one reading for the burst
   const changed = () => {
@@ -160,6 +170,8 @@ export function readTranscript(
     const was = socket;
     socket = null;
     was?.close();
+    // what streamed on it is not heard ending: it leaves as a cleared stream does
+    stream.clearedAll();
   };
 
   async function ask(): Promise<void> {
@@ -260,6 +272,12 @@ export function readTranscript(
             runs.push(frame.run);
           changed();
           return;
+        case "partial":
+          stream.heard(frame);
+          return;
+        case "partial-clear":
+          stream.cleared(frame.run);
+          return;
         case "refused":
           log().info(
             "renderer.chat.transcript_open_refused",
@@ -276,6 +294,7 @@ export function readTranscript(
       if (socket !== open) return;
       clearTimeout(deadline);
       socket = null;
+      stream.clearedAll();
       later();
     };
     open.addEventListener("close", closed);
@@ -295,6 +314,7 @@ export function readTranscript(
     stopReconnect();
     if (timer !== null) clearTimeout(timer);
     drop();
+    stream.dispose();
   };
 }
 

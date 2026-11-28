@@ -22,6 +22,7 @@ import {
   type NeedsItem,
   type SparkSummary,
   type SparkTranscriptRun,
+  SparkTranscriptServerFrame,
   VIBEFIELD_MCP_SERVER,
 } from "@vibefield/contracts";
 import type {
@@ -42,6 +43,17 @@ import {
 } from "../src/chat/thread-facts";
 import { sparkIsNew } from "../src/chat/thread-items";
 import { threadSpineOf } from "../src/chat/thread-spine";
+import {
+  PREVIEW_LINGER_MS,
+  type StreamHeld,
+  type StreamLatest,
+  type StreamPreviews,
+  streamAt,
+  streamCleared,
+  streamHeard,
+  streamPreviewOf,
+  streamPreviewsOf,
+} from "../src/chat/thread-stream";
 import {
   receiptOf,
   THREAD_VIEW_WORDS,
@@ -1684,6 +1696,132 @@ function wordsGolden() {
   };
 }
 
+// ── a reply as it arrives: the handoff (S18; HR-V5b) ──
+
+/** One step of a streamed reply: the time, the frame of the record's socket heard then (or none), and the view's
+ * newest turn in that render (its session and its newest reply's ordinal). Out: what the thread's foot draws. */
+interface StreamStep {
+  readonly at: string;
+  readonly heard: Record<string, unknown> | null;
+  readonly latest: StreamLatest | null;
+}
+
+const PARTIAL = fixture("spark-transcript-frame.partial");
+const STREAM_T = Date.parse("2026-11-27T10:00:02.000Z");
+const tick = (ms: number): string => new Date(STREAM_T + ms).toISOString();
+const partialAt = (ms: number, text: string, over: Record<string, unknown> = {}) => ({
+  ...PARTIAL,
+  at: tick(ms),
+  text,
+  ...over,
+});
+const clearOf = (run: string) => ({ type: "partial-clear", run });
+const S1 = (lastReplyOrdinal: number | null): StreamLatest => ({
+  sessionId: "s1",
+  lastReplyOrdinal,
+});
+
+const STREAM_CASES: readonly {
+  readonly name: string;
+  readonly about: string;
+  readonly steps: readonly StreamStep[];
+}[] = [
+  {
+    name: "grows-then-lands",
+    about:
+      "a reply grows at the foot; the render whose newest turn holds a reply past the baseline draws its row and no preview; the next message takes its own baseline",
+    steps: [
+      { at: tick(0), heard: null, latest: S1(845) },
+      { at: tick(1_000), heard: partialAt(1_000, "The badge"), latest: S1(845) },
+      { at: tick(1_100), heard: partialAt(1_100, "The badge took its ink"), latest: S1(845) },
+      { at: tick(1_200), heard: null, latest: S1(845) },
+      { at: tick(3_000), heard: null, latest: S1(846) },
+      {
+        at: tick(4_000),
+        heard: partialAt(4_000, "Then the scrubber", { message: "msg_02", index: 1 }),
+        latest: S1(846),
+      },
+      { at: tick(4_500), heard: null, latest: S1(847) },
+    ],
+  },
+  {
+    name: "cleared-lingers",
+    about:
+      "the turn ends before its reply lands: the growing reply stays 2 s after the clear, then leaves",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "Almost done"), latest: S1(null) },
+      { at: tick(500), heard: clearOf("r1"), latest: S1(null) },
+      { at: tick(500 + PREVIEW_LINGER_MS - 1), heard: null, latest: S1(null) },
+      { at: tick(500 + PREVIEW_LINGER_MS), heard: null, latest: S1(null) },
+    ],
+  },
+  {
+    name: "another-session",
+    about:
+      "the view's newest turn names another session: the conversation moved on, and nothing is drawn",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "Reading the file"), latest: S1(845) },
+      { at: tick(200), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: null } },
+    ],
+  },
+  {
+    name: "late-opener",
+    about:
+      "a message first held before the view told any newest turn: drawn until the view tells one, never beside a row the view may already hold",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "Halfway through"), latest: null },
+      { at: tick(300), heard: partialAt(300, "Halfway through it"), latest: null },
+      { at: tick(600), heard: null, latest: S1(845) },
+    ],
+  },
+  {
+    name: "newest-run",
+    about:
+      "two runs stream: the newest frame is the one drawn, and when it leaves the other stands",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "From the first run"), latest: S1(845) },
+      {
+        at: tick(100),
+        heard: partialAt(100, "From the second run", { run: "r2" }),
+        latest: S1(845),
+      },
+      { at: tick(200), heard: clearOf("r2"), latest: S1(845) },
+      { at: tick(200 + PREVIEW_LINGER_MS), heard: null, latest: S1(845) },
+    ],
+  },
+];
+
+/** The steps through the product's own functions: each frame heard as the reader holds it, the previews with their
+ * baselines as the thread keeps them, and what its foot draws in that render. */
+function streamGolden() {
+  return {
+    "//": GENERATED,
+    about:
+      "S18's handoff: frames of the record's socket and the view's newest turn, step by step, and what the thread's foot draws",
+    lingerMs: PREVIEW_LINGER_MS,
+    cases: STREAM_CASES.map((streamCase) => {
+      let held: ReadonlyMap<string, StreamHeld> = new Map();
+      let previews: StreamPreviews = new Map();
+      return {
+        name: streamCase.name,
+        about: streamCase.about,
+        steps: streamCase.steps.map((step) => {
+          const now = Date.parse(step.at);
+          if (step.heard !== null) {
+            const frame = SparkTranscriptServerFrame.parse(step.heard);
+            if (frame.type === "partial") held = streamHeard(held, frame);
+            else if (frame.type === "partial-clear") held = streamCleared(held, frame.run, now);
+          }
+          held = streamAt(held, now);
+          previews = streamPreviewsOf(held, previews, step.latest);
+          const drawn = streamPreviewOf(previews, step.latest, now);
+          return { ...step, draws: drawn === null ? null : { run: drawn.run, text: drawn.text } };
+        }),
+      };
+    }),
+  };
+}
+
 // ── the rows ──
 
 const NAMED = CASES.map((threadCase) => [threadCase.name, threadCase] as const);
@@ -1726,5 +1864,9 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
 
   it("the words", () => {
     holds("chat-thread-words.golden.json", wordsGolden());
+  });
+
+  it("a reply as it arrives (S18): the handoff, step by step", () => {
+    holds("chat-thread-stream.golden.json", streamGolden());
   });
 });

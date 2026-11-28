@@ -221,6 +221,26 @@ export function ThreadThinking({
   );
 }
 
+/** A reply as it arrives (HR-V5b; DESIGN.md §8 "A reply as it arrives"): at the flow's foot in Thinking…'s place, drawn
+ * as the spark's words are, beside its face, its words the shared view's own prose (handed in by the thread's one
+ * module, the only one that imports the view), a caret at their end (thread-slots.css). */
+export function ThreadPreview({
+  lead,
+  face,
+  children,
+}: {
+  lead: boolean;
+  face: { readonly seed: number; readonly status: SparkStatus };
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <div className="vf-chat-msg" data-row="preview">
+      {leadOf(lead, face)}
+      <div className="vf-chat-msg-body vf-chat-preview">{children}</div>
+    </div>
+  );
+}
+
 /** The living mark's width beside Catching up… and over Not available (DESIGN.md §8 "The thread's states"). */
 export const THREAD_MARK_WIDTH = { catchingUp: 36, unavailable: 60 } as const;
 

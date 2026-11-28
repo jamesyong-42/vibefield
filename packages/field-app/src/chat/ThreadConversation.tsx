@@ -4,6 +4,7 @@ import type { TurnOutcome, TurnRun } from "@vibefield/rosetta-protocol";
 import {
   type ConversationLatest,
   type ConversationPrompt,
+  ConversationProse,
   type ConversationSessionPort,
   type ConversationTurnFacts,
   type ConversationUnavailable,
@@ -19,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { CrewCard } from "./crew-card";
 import type { SparkEntry } from "./spark-status";
@@ -31,6 +33,7 @@ import {
   ThreadFailed,
   ThreadLead,
   ThreadNotAvailable,
+  ThreadPreview,
   ThreadRunLead,
   ThreadThinking,
   ThreadTop,
@@ -38,6 +41,14 @@ import {
   ThreadYou,
 } from "./thread-slots";
 import { lineTime, type ThreadSpine } from "./thread-spine";
+import {
+  type StreamHeld,
+  type StreamLatest,
+  type StreamPreviews,
+  streamPreviewOf,
+  streamPreviewsOf,
+  type TranscriptStream,
+} from "./thread-stream";
 import {
   dateWords,
   dayWords,
@@ -61,6 +72,9 @@ import "./thread-conversation.css";
 // prompts the view has drawn), a say still queued, a wake, an answer, a notify and a crew's start with its card, the
 // record's failed line after a turn History's service says nothing of (S20.2), the lines at the thread's top, the
 // hello, Thinking…, Catching up… and Not available. A link in a reply is inert (EL7).
+// HR-V5b (2026-11-27, S18): a reply the spark is writing stands at the foot as it grows, drawn with the view's own
+// prose (`ConversationProse`, so nothing changes look when it lands) and a caret, in Thinking…'s place; the render
+// that draws its landed row draws no growing one (`thread-stream.ts`, the handoff).
 
 export interface ThreadConversationProps {
   /** the thread's own ports: a session port over History's lease, and the asset source over it (S19.1, S19.2) */
@@ -157,6 +171,11 @@ function ThreadConversationOnce({
     if (book.current.noteLatest(newest)) setVersion((count) => count + 1);
     setLatest(newest);
   }, []);
+  // HR-V5b — the replies as they arrive, each message with the view's newest turn when its first frame was held
+  const streamed = useStreamPreviews(
+    reading.state === "ready" ? reading.stream : undefined,
+    latest,
+  );
 
   const says = useMemo(() => saysOf(facts), [facts]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
@@ -293,15 +312,29 @@ function ThreadConversationOnce({
       ),
     [name, onRetry],
   );
-  // Thinking… leads with the face unless the newest turn already ended on the spark's own row
+  // the foot: the reply as it arrives where one is drawn (S18's handoff, over the view's newest turn of this same
+  // render), else Thinking… while the spark's own run works; each leads with the face unless the newest turn already
+  // ended on the spark's own row
+  const foot = useCallback(
+    (newest: ConversationLatest | null, lead: boolean): ReactNode => {
+      const preview = streamPreviewOf(streamed, newest, Date.now());
+      if (preview !== null)
+        return (
+          <ThreadPreview lead={lead} face={face}>
+            <ConversationProse text={preview.text} links="inert" />
+          </ThreadPreview>
+        );
+      return working ? <ThreadThinking lead={lead} face={face} /> : null;
+    },
+    [working, face, streamed],
+  );
   const tail = useMemo(
     () =>
-      working
-        ? (newest: ConversationLatest | null) => (
-            <ThreadThinking lead={newest === null || newest.replies === 0} face={face} />
-          )
+      working || streamed.size > 0
+        ? (newest: ConversationLatest | null) =>
+            foot(newest, newest === null || newest.replies === 0)
         : undefined,
-    [working, face],
+    [working, streamed, foot],
   );
   const agentLead = useMemo(() => <ThreadLead face={face} />, [face]);
 
@@ -341,11 +374,11 @@ function ThreadConversationOnce({
               />
             </div>
           )}
-          {working ? (
+          {tail === undefined ? null : (
             <div data-conv-row="tail" data-key="tail">
-              <ThreadThinking lead={side !== "agent"} face={face} />
+              {foot(null, side !== "agent")}
             </div>
-          ) : null}
+          )}
         </div>
       </div>
     );
@@ -382,4 +415,24 @@ function ThreadConversationOnce({
       />
     </div>
   );
+}
+
+const NO_HELD: ReadonlyMap<string, StreamHeld> = new Map();
+const NO_PREVIEWS: StreamPreviews = new Map();
+const hearNothing = (): (() => void) => () => undefined;
+const holdNothing = (): ReadonlyMap<string, StreamHeld> => NO_HELD;
+
+/** The thread's growing replies: what the reading's stream holds, each message with its baseline (the view's newest
+ * turn as this thread knew it when the message's first frame was held). */
+function useStreamPreviews(
+  stream: TranscriptStream | undefined,
+  latest: StreamLatest | null,
+): StreamPreviews {
+  const held = useSyncExternalStore(
+    stream?.subscribe ?? hearNothing,
+    stream?.current ?? holdNothing,
+  );
+  const previews = useRef<StreamPreviews>(NO_PREVIEWS);
+  previews.current = streamPreviewsOf(held, previews.current, latest);
+  return previews.current;
 }
