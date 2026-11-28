@@ -176,7 +176,9 @@ export class HistoryBulks {
   readonly #logger: Logger;
   readonly #opts: HistoryBulksOptions;
   /** the bulks a clear is working on now */
-  readonly #clearing = new Set<BulkId>();
+  /** the bulks a clear is asked of or at work on, each counted by how many hold it (HR-V4, 2026-11-28: from the ask,
+   * so a clear queued behind another reads `clearing` too) */
+  readonly #clearing = new Map<BulkId, number>();
   /** one bulk's clear under way, which a second ask for that bulk joins */
   readonly #joins = new Map<BulkId, Promise<IndexClearedFigures>>();
   /** the clears' one lock: the last one asked */
@@ -358,7 +360,11 @@ export class HistoryBulks {
       );
     const under = this.#joins.get(bulk);
     if (under !== undefined) return under;
-    const work = this.#serial(() => this.#clearOne(bulk)).finally(() => this.#joins.delete(bulk));
+    this.#hold([bulk]);
+    const work = this.#serial(() => this.#clearOne(bulk)).finally(() => {
+      this.#joins.delete(bulk);
+      this.#release([bulk]);
+    });
     this.#joins.set(bulk, work);
     return work;
   }
@@ -367,7 +373,18 @@ export class HistoryBulks {
    * retired that no bulk names (as amended 2026-11-27), and every bring-in ends. The same refusals as one bulk's
    * clear, for the whole. */
   clearAll(): Promise<IndexClearedFigures> {
-    return this.#serial(() => this.#clearEvery());
+    // the bulks it will clear, said `clearing` from the ask; the clear reads them again at its turn
+    let asked: BulkId[] = [];
+    try {
+      asked = this.#record
+        .bulks()
+        .map((def) => def.id)
+        .filter((id) => id !== "sparks" && bulkIdParts(id) !== undefined);
+    } catch {
+      // the clear itself says what the record could not
+    }
+    this.#hold(asked);
+    return this.#serial(() => this.#clearEvery()).finally(() => this.#release(asked));
   }
 
   /** A profile's delete asks what becomes of its history (S16 item 5): `keep` keeps its store and its sessions;
@@ -388,7 +405,6 @@ export class HistoryBulks {
    * the Sparks bulk said `clearing`, and is handed its two steps. Nothing else calls this. */
   sparksClear<T>(work: (steps: SparksBulkSteps) => Promise<T>): Promise<T> {
     const asked = this.#serial(async () => {
-      this.#clearing.add("sparks");
       try {
         let ready: { stores: StoresResponse; def: BulkDef | undefined } | undefined;
         return await work({
@@ -472,9 +488,10 @@ export class HistoryBulks {
           },
         });
       } finally {
-        this.#clearing.delete("sparks");
+        this.#release(["sparks"]);
       }
     });
+    this.#hold(["sparks"]);
     this.#sparksAsked.add(asked);
     void asked.then(
       () => this.#sparksAsked.delete(asked),
@@ -515,7 +532,9 @@ export class HistoryBulks {
         "The record could not say which clears are unfinished",
         { reason: reasonOf(error) },
       );
-      return undefined;
+      // the record reads the tombs itself: "nothing unfinished" here would let the wake resume what a clear tombed
+      // (HR-V4, 2026-11-28)
+      throw error;
     }
     for (const { bulk, store } of left) {
       if (bulk !== "sparks") continue;
@@ -547,7 +566,7 @@ export class HistoryBulks {
     const def = this.#record.bulks().find((each) => each.id === bulk);
     if (def === undefined || bulkIdParts(bulk) === undefined)
       throw new RpcCallError("NOT_FOUND", "History keeps no such bulk", false, { bulk });
-    this.#clearing.add(bulk);
+    this.#hold([bulk]);
     try {
       const at = this.#opts.now().toISOString();
       // step 2: refuse, changing nothing
@@ -562,7 +581,7 @@ export class HistoryBulks {
       const [figures] = await this.#commit([plan], at);
       return figures ?? { sessions: 0, bytes: null };
     } finally {
-      this.#clearing.delete(bulk);
+      this.#release([bulk]);
     }
   }
 
@@ -570,7 +589,7 @@ export class HistoryBulks {
     const defs = this.#record
       .bulks()
       .filter((def) => def.id !== "sparks" && bulkIdParts(def.id) !== undefined);
-    for (const def of defs) this.#clearing.add(def.id);
+    this.#hold(defs.map((def) => def.id));
     try {
       const at = this.#opts.now().toISOString();
       const stores = await this.#refuseUnready(defs, true);
@@ -611,7 +630,7 @@ export class HistoryBulks {
       }
       return sumFigures(figures);
     } finally {
-      for (const def of defs) this.#clearing.delete(def.id);
+      this.#release(defs.map((def) => def.id));
     }
   }
 
@@ -653,7 +672,7 @@ export class HistoryBulks {
     }
     if (stores.split?.state === "running") throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SPLITTING);
     const row = stores.stores.find((each) => each.name === def.store);
-    this.#clearing.add(id);
+    this.#hold([id]);
     try {
       let deleting: string | null;
       try {
@@ -677,7 +696,7 @@ export class HistoryBulks {
       });
       return { state: "cleared", sessions: figures.sessions, bytes: figures.bytes };
     } finally {
-      this.#clearing.delete(id);
+      this.#release([id]);
     }
   }
 
@@ -695,6 +714,10 @@ export class HistoryBulks {
       );
       return [];
     }
+    // No Sparks clear unfinished: the lines a committed one moved aside are let go, also when another publish carried
+    // that clear to rosetta and no finish of it will run (HR-V4, 2026-11-28). Under the lock, so no clear is in
+    // flight; nothing restores an aside folder.
+    if (!left.some((each) => each.bulk === "sparks")) this.#sparksPublished();
     if (left.length === 0) return [];
     const at = this.#opts.now().toISOString();
     const finished: { bulk: BulkId; store: string }[] = [];
@@ -720,7 +743,7 @@ export class HistoryBulks {
         finished.push({ bulk, store });
         continue;
       }
-      this.#clearing.add(bulk);
+      this.#hold([bulk]);
       try {
         const { deleting } = this.#record.clear(bulk, at);
         finished.push({ bulk, store: deleting });
@@ -734,7 +757,7 @@ export class HistoryBulks {
           },
         );
       } finally {
-        this.#clearing.delete(bulk);
+        this.#release([bulk]);
       }
     }
     if (finished.length === 0) return [];
@@ -748,9 +771,10 @@ export class HistoryBulks {
       );
       return undefined;
     });
-    if (outcome?.state === "rolled-back") return [];
-    if (outcome !== undefined && finished.some((each) => each.bulk === "sparks"))
-      this.#sparksPublished();
+    // nothing reached rosetta: a publish rosetta refused, or one that could not be written (HR-V4, 2026-11-28: the
+    // second was answered finished); the next ready tries again
+    if (outcome === undefined || outcome.state === "rolled-back") return [];
+    if (finished.some((each) => each.bulk === "sparks")) this.#sparksPublished();
     this.#logger.info(
       "fieldd.history.unfinished_finished",
       "Clears a fieldd left unfinished were finished",
@@ -1190,6 +1214,19 @@ export class HistoryBulks {
     return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
   }
 
+  /** `ids` said `clearing` (counted: a bulk an earlier ask holds stays so until every ask has let go). */
+  #hold(ids: readonly BulkId[]): void {
+    for (const id of ids) this.#clearing.set(id, (this.#clearing.get(id) ?? 0) + 1);
+  }
+
+  #release(ids: readonly BulkId[]): void {
+    for (const id of ids) {
+      const held = (this.#clearing.get(id) ?? 0) - 1;
+      if (held > 0) this.#clearing.set(id, held);
+      else this.#clearing.delete(id);
+    }
+  }
+
   /** Every clear on one lock, in the order asked. */
   #serial<T>(work: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(work, work);
@@ -1201,7 +1238,7 @@ export class HistoryBulks {
 
   /** The bulks being cleared now: a clear in flight here, or one a fieldd that died left to finish (I8). */
   #busy(): Clearing {
-    const busy = new Set<BulkId>(this.#clearing);
+    const busy = new Set<BulkId>(this.#clearing.keys());
     try {
       for (const left of this.#record.unfinished()) busy.add(left.bulk);
     } catch (error) {

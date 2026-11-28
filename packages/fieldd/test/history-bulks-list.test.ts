@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   AGENT_CATALOG_READERS,
+  type AgentCatalogReaders,
   ComposeSparksHistoryResult,
+  createAgentCatalogReaders,
   IndexBulksResult,
   type IndexDiscovery,
   type StoreRow,
@@ -85,6 +87,8 @@ interface World {
   census?: IndexDiscovery[] | Error;
   sparks?: SparkFacts[] | Error;
   reading?: Record<string, number>;
+  /** the catalog the bulks read (default: THE table's readers) */
+  catalog?: AgentCatalogReaders;
 }
 
 /** The fakes of the ports, recording every call; anything that would change the record or a store throws. */
@@ -150,6 +154,7 @@ function harness(world: World) {
     ...(world.reading !== undefined
       ? { readingOf: (name: string) => world.reading?.[name] ?? null }
       : {}),
+    ...(world.catalog !== undefined ? { catalog: world.catalog } : {}),
   };
   return { bulks: new HistoryBulks(options), calls };
 }
@@ -280,6 +285,27 @@ describe("index.bulks (S16 item 1)", () => {
     ]);
     // a waiting bulk keeps nothing: the kept figure is the sparks' empty store alone
     expect(answer.keptBytes).toBe(0);
+  });
+
+  // HR-V4 (2026-11-28, a minor of the third and fourth reviews): the waiting row's "visible" rule had no row.
+  it("a kind whose catalog row is not shown is never waiting, though it is installed and offers history", async () => {
+    const codex = CATALOG.table.find((row) => row.seams.rosetta?.kind === CODEX);
+    expect(codex?.offers.history).toBe(true);
+    const hidden = createAgentCatalogReaders(
+      CATALOG.table.map((row) => (row === codex ? { ...row, status: "declined" as const } : row)),
+    );
+    const world: World = {
+      defs: [],
+      census: [discovery(CODEX, { bytes: 5, files: 2, newestModifiedMs: 7 })],
+      catalog: hidden,
+    };
+    const answer = await harness(world).bulks.list();
+    expect(answer.bulks.filter((bulk) => bulk.kind === "outside")).toEqual([]);
+    // the same census with the table as it is: waiting
+    const shown = await harness({ ...world, catalog: CATALOG }).bulks.list();
+    expect(shown.bulks.filter((bulk) => bulk.kind === "outside").map((bulk) => bulk.id)).toEqual([
+      `out:${CODEX}`,
+    ]);
   });
 
   it("a brought-in kind is listed once, from the record, never again as waiting", async () => {

@@ -276,9 +276,11 @@ function env(setup: Setup = {}) {
           session,
           ...(set !== undefined ? { set } : {}),
         })),
-    // I8: the sparks' store the record still lists, named by a tomb of the Sparks bulk
+    // I8: the sparks' store the record still lists, named by a tomb of the Sparks bulk; the tombs read from the
+    // marks, as the record's model reads them (HR-V4, 2026-11-28)
     unfinished: () =>
-      storeName !== null && tombs.some((t) => t.bulk === "sparks" && t.store === storeName)
+      storeName !== null &&
+      markPort.tombs().some((t) => t.bulk === "sparks" && t.store === storeName)
         ? [{ bulk: "sparks", store: storeName }]
         : [],
     wouldPublish: (bulk, rows) => {
@@ -382,8 +384,9 @@ function env(setup: Setup = {}) {
       };
     },
   };
-  // History's bulks over these fakes: one per fieldd, so a restart is a new one over the same record and marks
-  const bulksOver = () =>
+  // History's bulks over these fakes: one per fieldd, so a restart is a new one over the same record and marks (its
+  // runs as `over` says, where it says)
+  const bulksOver = (over: Partial<LiveRunsPort> = {}) =>
     new HistoryBulks({
       record,
       client,
@@ -391,7 +394,7 @@ function env(setup: Setup = {}) {
       sparks: () => sparkStore.list(),
       homes: [homes],
       marks: markPort,
-      runs,
+      runs: { ...runs, ...over },
       now: () => new Date(AT),
     });
   const bulks = bulksOver();
@@ -425,6 +428,8 @@ function env(setup: Setup = {}) {
     homes,
     filesDir,
     log,
+    /** the record's model, for a publish that comes by another path */
+    record,
     sparkStore,
     vela,
     orion,
@@ -1037,6 +1042,74 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(await restarted.finishInterrupted()).toEqual([{ bulk: "sparks", store: "sparks" }]);
     expect(e.sparkStore.get(e.vela.id)?.session).toBeUndefined();
     expect(restarted.clearing("sparks")).toBe(false);
+  });
+
+  // HR-V4 (2026-11-28, a minor of the fourth reviews): the two waits of I8's half that had no row.
+  it("I8 leaves a Sparks clear a fieldd left unfinished, its lines where they are, while the runs cannot say they are settled or which are live", async () => {
+    for (const fault of ["settled", "liveIn"] as const) {
+      const e = env();
+      // the Sparks clear's tombs stand; nothing of the sparks' own half ran
+      e.tombs.push(
+        { agent: CLAUDE, session: "v1", bulk: "sparks", store: "sparks", at: TOMBS_AT },
+        { agent: CLAUDE, session: "c1", bulk: "sparks", store: "sparks", at: TOMBS_AT },
+      );
+      const filesBefore = e.files();
+      // History's bulks ask the runtime whether its runs are settled; the sparks' own half, which are live
+      const restarted = e.bulksOver(
+        fault === "settled"
+          ? {
+              settled: () => {
+                throw new Error("the runtime did not answer");
+              },
+            }
+          : {},
+      );
+      new SparkHistoryClear({
+        bulks: restarted,
+        runs: {
+          settled: () => true,
+          liveIn: () => {
+            if (fault === "liveIn") throw new Error("the runtime did not answer");
+            return [];
+          },
+          stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+        },
+        store: e.sparkStore,
+        filesDir: e.filesDir,
+        now: () => new Date(AT),
+      });
+      e.log.length = 0;
+      expect(await restarted.finishInterrupted(), fault).toEqual([]);
+      expect(
+        e.log.filter((line) => /^(record|clear|apply)/.test(line)),
+        fault,
+      ).toEqual([]);
+      expect(e.files(), fault).toEqual(filesBefore);
+      for (const spark of [e.vela, e.orion])
+        expect(e.sparkStore.get(spark.id)?.session, fault).toEqual(spark.session);
+      expect(restarted.clearing("sparks"), fault).toBe(true);
+    }
+  });
+
+  // HR-V4 (2026-11-28, a minor of the fourth harm review): a committed Sparks clear whose own publish failed was
+  // carried to rosetta by another publish; its tombs then named a store no longer listed, I8 never saw it, and the
+  // lines it had moved aside stayed on disk until the next Sparks clear.
+  it("the lines a committed clear moved aside go at the next ready once no Sparks clear is unfinished, the clear published by another path", async () => {
+    const e = env();
+    e.faults.apply = "throw";
+    expect(await refusedWith(e.clearer.clear())).toEqual(CLEARING);
+    const asides = () =>
+      Object.values(e.files()).flatMap((names) =>
+        names.filter((name) => name.startsWith(CLEARED_ASIDE_PREFIX)),
+      );
+    expect(asides().length).toBeGreaterThan(0);
+    // another path publishes the model, which holds the clear
+    e.faults.apply = "applied";
+    await e.record.apply();
+    expect(e.bulks.clearing("sparks")).toBe(false);
+    expect(await e.bulks.finishInterrupted()).toEqual([]);
+    expect(asides()).toEqual([]);
+    expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
   });
 
   // HR-V4 (2026-11-28): in the folder of a spark whose record did not yet say the clear, I8 moved EVERY run file. The

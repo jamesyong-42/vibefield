@@ -989,6 +989,28 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     expect(log).toEqual(["apply"]);
   });
 
+  // HR-V4 (2026-11-28, a minor of the third and fourth reviews): the finish's two publishes that did not reach
+  // rosetta. A rolled-back one already answered nothing finished, with no row; one that threw was answered finished.
+  it("I8 whose own publish rosetta refuses, or that could not be written, answers nothing finished and says so; the next ready finishes it", async () => {
+    for (const answer of ["rolled-back", "throw"] as const) {
+      const events: string[] = [];
+      const w = world({ listed: { [HERE]: [row(CC, "r1")] }, logger: logged(events) });
+      w.model.failClear = true;
+      await refusedWith(w.bulks.clear(`ran:${CC}`));
+      w.model.failClear = false;
+      w.model.answer = answer;
+      events.length = 0;
+      expect(await w.bulks.finishInterrupted(), answer).toEqual([]);
+      expect(events, answer).not.toContain("fieldd.history.unfinished_finished");
+      expect(w.model.unfinished(), answer).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
+      w.model.answer = "applied";
+      expect(await w.bulks.finishInterrupted(), answer).toEqual([
+        { bulk: `ran:${CC}`, store: HERE },
+      ]);
+      expect(events, answer).toContain("fieldd.history.unfinished_finished");
+    }
+  });
+
   it("nothing unfinished: finishInterrupted() does nothing", async () => {
     const w = world();
     w.log.length = 0;
@@ -1517,6 +1539,33 @@ describe("a clear in flight reads `clearing`", () => {
     await new Promise((r) => setImmediate(r));
     expect(w.bulks.clearing("sparks")).toBe(false);
     expect(w.bulks.sparksClearUnderWay()).toBe(undefined);
+  });
+});
+
+// HR-V4 (2026-11-28, a minor of the third and fourth reviews): a clear queued behind another read `kept`, and
+// `clearing(bulk)` answered false, until its turn on the one lock came; only the Sparks clear was said from its ask.
+describe("a clear asked behind another reads `clearing` from its ask", () => {
+  it("one bulk's clear, and every bulk of “clear all”, while an earlier clear holds the lock; none once each has answered", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const w = world({ listed: { [HERE]: [row(CC, "r1")] }, hold: held });
+    const first = w.bulks.clear(`ran:${CC}`);
+    while (!w.log.includes(`storeSessions ${HERE}`)) await new Promise((r) => setImmediate(r));
+    const outside = w.bulks.clear("out:codex");
+    const all = w.bulks.clearAll();
+    for (const bulk of ["out:codex", "profile:work"] as const) {
+      expect(w.bulks.clearing(bulk), bulk).toBe(true);
+      expect((await w.bulks.list()).bulks.find((each) => each.id === bulk)?.state, bulk).toBe(
+        "clearing",
+      );
+    }
+    expect(w.bulks.clearing("sparks")).toBe(false);
+    release();
+    await Promise.all([first, outside, all]);
+    for (const bulk of [`ran:${CC}`, "out:codex", "profile:work"] as const)
+      expect(w.bulks.clearing(bulk), bulk).toBe(false);
   });
 });
 
