@@ -5,6 +5,10 @@
  * (`focusDeck`'s comment; run92b, 2026-11-01). The rung focuses the window and its contents first, then PLACES the focus
  * on the draft, and never presses it. Since TH-1 Send goes the send road (no pane, no Return pressed for it), and since
  * TH-2 the rung presses the head's Jump to after a split and focuses the shell's pane again before 11h.
+ * HR-V5 (2026-11-28; S10.5, S17, S23.3): the thread follows History. The rung reads the shared conversation view's rows
+ * (rosetta's own reply row, the pictures' figures, the videos' tiles, its session rows), counts a row by its key, and
+ * after the card clears the session and sends the media line, then holds the thread to both sessions in order and
+ * fieldd's index to both, with no bring-in asked anywhere in the rung.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -71,5 +75,61 @@ describe("11m on the send road, then the head's Jump to (TH-1; TH-2)", () => {
     expect(refocus).toBeGreaterThan(mirrored);
     // the spark's floor session is fieldd's word for its run, never the deck's
     expect(rung).toContain('opts.handle.client.request("agent.list", {})');
+  });
+});
+
+describe("11m follows the thread: the shared view's rows, counted by key (HR-V5)", () => {
+  const rung = rung11m(smoke);
+
+  it("reads the view's own rows: its state, rosetta's reply row, your bubble either way, the session rows and the media", () => {
+    for (const selector of [
+      ".tr-conv[data-conv-state]",
+      ".tr-conv__reply",
+      '[data-row="you"], .tr-conv__you',
+      '[data-conv-row="boundary"][data-key^="b:"]',
+      "figure.tr-conv-media",
+      "figure.tr-conv-video",
+    ])
+      expect(rung, selector).toContain(selector);
+    // the record's reply row is no longer what the person reads: the view's is
+    expect(rung).not.toContain('[data-row="reply"] .vf-chat-reply-text');
+  });
+
+  it("counts a row by its key, never by how many elements stand (a re-attach may draw a turn again)", () => {
+    expect(rung).toContain('closest("[data-conv-row][data-key]")');
+    expect(rung).toContain("const byKey = (rows) =>");
+    expect(rung).toMatch(/byKey\(\[\.\.\.flow\.querySelectorAll\("\.tr-conv__reply"\)\]/u);
+  });
+
+  it("after the card and before Jump to: /clear, then the media line carrying this rung's nonce, by fieldd's own door", () => {
+    const card = rung.indexOf('chatThread["the card"]');
+    const cleared = rung.indexOf('await givenLine("/clear", "/clear")');
+    const media = rung.indexOf('await givenLine("media line", mediaLine)');
+    const followed = rung.indexOf("const followed = await untilThread(");
+    const jump = rung.indexOf("// 6. Jump to");
+    expect(card).toBeGreaterThanOrEqual(0);
+    expect(cleared).toBeGreaterThan(card);
+    expect(media).toBeGreaterThan(cleared);
+    expect(followed).toBeGreaterThan(media);
+    expect(jump).toBeGreaterThan(followed);
+    expect(rung).toContain("const mediaLine = `${TYPED_AGENT_MEDIA} ${nonce}`;");
+    expect(rung).toContain('opts.handle.client.request("compose.sparks.say", {');
+  });
+
+  it("holds the thread to both sessions in order, each with its reply, one picture and one video tile", () => {
+    expect(rung).toContain("new Set(facts.sessions).size >= 2");
+    expect(rung).toContain("facts.replySessions[0] !== facts.replySessions[1]");
+    expect(rung).toMatch(
+      /facts\.sessions\.indexOf\(facts\.replySessions\[0\] \?\? ""\) <\s+facts\.sessions\.indexOf\(facts\.replySessions\[1\] \?\? ""\)/u,
+    );
+    expect(rung).toContain("followed.pictures !== 1 || followed.videos.length !== 1");
+  });
+
+  it("asks fieldd's index for the sessions under the spark's folder, and asks no bring-in anywhere in the rung", () => {
+    expect(rung).toContain(
+      'opts.handle.client.request("index.sessions", { scope: "local", limit: 500 })',
+    );
+    expect(rung).toContain('opts.handle.client.request("compose.sparks.list", {})');
+    expect(rung).not.toContain("index.enroll");
   });
 });

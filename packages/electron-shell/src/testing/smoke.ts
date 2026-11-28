@@ -245,6 +245,7 @@ import {
   type StagedTypedAgent,
   startupFilesRead,
   TYPED_AGENT_ANSWERED,
+  TYPED_AGENT_MEDIA,
   TYPED_AGENT_REFUSED_ARGUMENT,
   type TypedAgentCall,
   typedAgentAnswer,
@@ -11028,6 +11029,19 @@ export async function runSmokeGodview(opts: {
     //      pane, Send pasted into it by the road ⌘V takes and said "Pasted into …'s pane
     //      — Return sends it", and the harness pressed the pane's Return before the stub
     //      was given the line. Those steps retired with the pane; they are in git.
+    //      *HR-V5 (2026-11-28; S10.5, S17, S23.3): the thread follows History.* Chat's
+    //      thread is drawn by the shared conversation view from what History holds of the
+    //      spark's sessions (the chain its record's spine names), so the rung reads that
+    //      view's rows: the reply is rosetta's own row (`.tr-conv__reply`), read from the
+    //      transcript the stub keeps where the agent would, and a row is counted by its KEY
+    //      (`data-key`), never by how many elements stand (a re-attach may draw a turn
+    //      again). After the card, the spine: `/clear` starts a new session of the run and
+    //      a line carrying the stub's media mark sends a picture and a video in it; the
+    //      thread then shows both sessions in order, the picture's figure and the video's
+    //      tile, and fieldd's `index.sessions` lists both under the spark's folder with no
+    //      bring-in asked (a session run in VibeField is always kept, HR-D1). Those two
+    //      lines go to the spark through fieldd's own door, `compose.sparks.say`, as Send
+    //      does: the composer itself was proven above. Its real run is the landing's.
     const stubLines = opts.typedAgent?.lines;
     if (stubLines === undefined) {
       // Honest, never a silent pass: the hatch needs the staged stub, as the typed-agent rows do
@@ -11047,12 +11061,23 @@ export async function runSmokeGodview(opts: {
         status: string | null;
         /** the flow's state: reading, unreadable or ready (null: no flow drawn) */
         flow: string | null;
+        /** HR-V5: the shared view's own state (`.tr-conv[data-conv-state]`; null: no view drawn, a thread with no
+         * session History holds yet) */
+        conv: string | null;
+        /** HR-V5: the sessions the view draws, in order, read off its session rows' keys (`b:<session>`) */
+        sessions: string[];
+        /** HR-V5: the session of each reply row that carries this rung's nonce, in order, one per row key */
+        replySessions: string[];
+        /** HR-V5: the pictures' figures (their `data-count` summed) and the videos' tiles (their `data-video`) */
+        pictures: number;
+        videos: string[];
         /** the hello stands as the flow's first row */
         hello: boolean;
-        /** your bubbles in the flow that carry this rung's nonce, and the last one's receipt */
+        /** your bubbles in the thread that carry this rung's nonce, one per row key, and the last one's receipt */
         bubbles: number;
         receipt: string | null;
-        /** the agent's reply rows in the flow that carry this rung's nonce, and the last one's words (item 227) */
+        /** the agent's reply rows in the thread that carry this rung's nonce, one per row key (the view's turn), and the
+         * last one's words (item 227; HR-V5: rosetta's own reply row) */
         replies: number;
         reply: string | null;
         /** the head's Jump to: ready, waiting while it runs, or absent (null) */
@@ -11072,18 +11097,52 @@ export async function runSmokeGodview(opts: {
       const THREAD_FACTS = `(() => {
         const thread = document.querySelector(".vf-chat-thread");
         const flow = thread === null ? null : thread.querySelector(".vf-chat-flow");
+        const conv = flow === null ? null : flow.querySelector(".tr-conv[data-conv-state]");
+        const carries = (row) => (row.textContent ?? "").includes(${JSON.stringify(nonce)});
+        // HR-V5: one per row KEY (the view's \`data-key\`, the thread's own items' \`i:\` keys among them): an
+        // element drawn twice for one row is one row
+        const byKey = (rows) => {
+          const kept = new Map();
+          rows.forEach((row, index) => {
+            const key = row.closest("[data-conv-row][data-key]")?.getAttribute("data-key") ?? "n:" + index;
+            kept.set(key, row);
+          });
+          return [...kept.entries()];
+        };
         const yours =
           flow === null
             ? []
-            : [...flow.querySelectorAll('[data-row="you"]')].filter((row) =>
-                (row.textContent ?? "").includes(${JSON.stringify(nonce)}),
+            : byKey([...flow.querySelectorAll('[data-row="you"], .tr-conv__you')].filter(carries)).map(
+                ([, row]) => row,
               );
         const last = yours.length === 0 ? null : yours[yours.length - 1];
-        const replies =
+        const replyRows =
+          flow === null ? [] : byKey([...flow.querySelectorAll(".tr-conv__reply")].filter(carries));
+        const replies = replyRows.map(([, row]) => row);
+        const bounds =
+          flow === null ? [] : [...flow.querySelectorAll('[data-conv-row="boundary"][data-key^="b:"]')];
+        const sessions = bounds.map((row) => (row.getAttribute("data-key") ?? "").slice(2));
+        // a reply's session: the session row it stands after (the view draws each session's rows after its own)
+        const sessionOf = (row) => {
+          let at = "none";
+          bounds.forEach((bound, index) => {
+            if (bound.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) at = sessions[index];
+          });
+          return at;
+        };
+        const replySessions = replies.map(sessionOf);
+        const pictures =
+          flow === null
+            ? 0
+            : [...flow.querySelectorAll("figure.tr-conv-media")].reduce(
+                (sum, figure) => sum + (Number(figure.getAttribute("data-count")) || 0),
+                0,
+              );
+        const videos =
           flow === null
             ? []
-            : [...flow.querySelectorAll('[data-row="reply"] .vf-chat-reply-text')].filter((row) =>
-                (row.textContent ?? "").includes(${JSON.stringify(nonce)}),
+            : [...flow.querySelectorAll("figure.tr-conv-video")].map(
+                (figure) => figure.getAttribute("data-video") ?? "",
               );
         const jump =
           thread === null ? null : thread.querySelector('.vf-chat-thread-acts button[data-act="jump"]');
@@ -11103,6 +11162,11 @@ export async function runSmokeGodview(opts: {
           name: thread?.querySelector(".vf-chat-thread-name")?.textContent ?? null,
           status: thread?.querySelector(".vf-chat-thread-status")?.textContent ?? null,
           flow: flow === null ? null : flow.getAttribute("data-flow-state"),
+          conv: conv === null ? null : conv.getAttribute("data-conv-state"),
+          sessions,
+          replySessions,
+          pictures,
+          videos,
           hello: flow !== null && flow.querySelector('[data-row="hello"]') !== null,
           bubbles: yours.length,
           receipt: last?.querySelector(".vf-chat-receipt")?.textContent ?? null,
@@ -11454,7 +11518,7 @@ export async function runSmokeGodview(opts: {
         );
         // item 227: read again once the steps above have passed: a second copy drawn late would show by now
         const settled = await threadFacts();
-        if (settled.replies !== 1) throw new Error(`the flow drew ${settled.replies} replies`);
+        if (settled.replies !== 1) throw new Error(`the thread drew ${settled.replies} reply rows`);
         const emptied = (await win.webContents.executeJavaScript(
           "globalThis.__vfCards.clear()",
           true,
@@ -11462,6 +11526,91 @@ export async function runSmokeGodview(opts: {
         chatThread["the card"] =
           `${play.played?.note ?? "?"} (${play.answer?.label ?? "?"}): a chip in the draft, the ` +
           `card still in the hand; ${emptied} card(s) cleared`;
+        // 5b. The spine (HR-V5; S17, S23.3): `/clear` ends the spark's session and starts another of the same run, and a
+        // line with the stub's media mark sends a picture and a video in the new one. The thread follows History: both
+        // sessions drawn in order, the second's reply after the first's, the picture's figure and the video's tile; and
+        // fieldd's index lists both under the spark's folder, with no bring-in asked anywhere in this rung. The two
+        // lines go by fieldd's own door, as Send sends (the composer was proven in 4).
+        const spark = evidence.spark;
+        if (spark === null) throw new Error("11m hatched no spark to clear");
+        const sayToSpark = async (text: string): Promise<void> => {
+          await opts.handle.client.request("compose.sparks.say", {
+            spark,
+            text,
+            requestId: `smoke11m${Math.random().toString(36).slice(2, 12)}`,
+          });
+        };
+        const givenLine = async (label: string, line: string): Promise<void> => {
+          const by = Date.now() + 30_000;
+          const was = readTypedAgentLines(lines).filter((entry) => entry.line === line).length;
+          await sayToSpark(line);
+          while (
+            readTypedAgentLines(lines).filter((entry) => entry.line === line).length === was &&
+            Date.now() < by
+          )
+            await sleep(100);
+          if (readTypedAgentLines(lines).filter((entry) => entry.line === line).length === was) {
+            throw new Error(`${name}'s agent was given no ${label} within 30000ms`);
+          }
+        };
+        const before5b = await threadFacts();
+        await givenLine("/clear", "/clear");
+        const mediaLine = `${TYPED_AGENT_MEDIA} ${nonce}`;
+        await givenLine("media line", mediaLine);
+        const followed = await untilThread(
+          `${name}'s thread following its spine: two sessions in order, the media line's reply in the second, a picture and a video`,
+          (facts) =>
+            new Set(facts.sessions).size >= 2 &&
+            facts.replies === 2 &&
+            facts.replySessions.length === 2 &&
+            facts.replySessions[0] !== facts.replySessions[1] &&
+            facts.sessions.indexOf(facts.replySessions[0] ?? "") <
+              facts.sessions.indexOf(facts.replySessions[1] ?? "") &&
+            facts.pictures >= 1 &&
+            facts.videos.length >= 1,
+          90_000,
+        );
+        if (followed.pictures !== 1 || followed.videos.length !== 1) {
+          throw new Error(
+            `the media line drew ${followed.pictures} picture(s) and ${followed.videos.length} video tile(s), not one of each`,
+          );
+        }
+        // the index lists both sessions under the spark's own folder: a session run in VibeField is always kept
+        const sparkRows = (await opts.handle.client.request("compose.sparks.list", {})) as {
+          sparks?: Array<{ id?: string; folder?: string }>;
+        };
+        const folder = (sparkRows.sparks ?? []).find((row) => row.id === spark)?.folder;
+        if (folder === undefined)
+          throw new Error(`compose.sparks.list names no folder for ${name}`);
+        // the folder as fieldd spells it and as the OS names it (the stub runs there, so its cwd is the OS's)
+        const places = [folder];
+        try {
+          places.push(realpathSync(folder));
+        } catch {
+          // a folder gone is said by the count below
+        }
+        const indexed = IndexSessionsResult.parse(
+          await opts.handle.client.request("index.sessions", { scope: "local", limit: 500 }),
+        ).rows.filter((row) =>
+          places.some(
+            (place) =>
+              row.cwd !== undefined && (row.cwd === place || row.cwd.startsWith(`${place}/`)),
+          ),
+        );
+        const indexedIds = new Set(indexed.map((row) => row.sessionId));
+        const drawnSessions = [...new Set(followed.replySessions)];
+        const unlisted = drawnSessions.filter((session) => !indexedIds.has(session));
+        if (unlisted.length > 0) {
+          throw new Error(
+            `index.sessions lists ${indexedIds.size} session(s) under ${name}'s folder and not ${unlisted.join(", ")}, which the thread draws`,
+          );
+        }
+        chatThread["the spine"] =
+          `/clear, then the media line: ${followed.sessions.length} session(s) drawn in order ` +
+          `(${followed.replySessions.join(" → ")}), each with its reply; ${followed.pictures} picture and ` +
+          `${followed.videos.length} video tile (${followed.videos.join(", ")}); the view ${followed.conv ?? "not drawn"} ` +
+          `(it was ${before5b.conv ?? "not drawn"}); index.sessions lists ${indexedIds.size} under the spark's folder, ` +
+          "no bring-in asked";
         // 6. Jump to (TH-2; DESIGN.md §8 "Chat's thread", the head's act): the spark's own session in Godview by Jump
         // to's path, in the FOCUSED pane — a split's, so the session is not there already — the pane count unchanged
         // (GV-D4, "Mirror it"). Its floor session is fieldd's word for the spark's own run (the harness's own client,
