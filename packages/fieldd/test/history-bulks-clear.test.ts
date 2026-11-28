@@ -1554,6 +1554,9 @@ describe("a clear asked behind another reads `clearing` from its ask", () => {
     const first = w.bulks.clear(`ran:${CC}`);
     while (!w.log.includes(`storeSessions ${HERE}`)) await new Promise((r) => setImmediate(r));
     const outside = w.bulks.clear("out:codex");
+    // the bulk asked, and no other, until "clear all" is asked too
+    expect(w.bulks.clearing("out:codex")).toBe(true);
+    expect(w.bulks.clearing("profile:work")).toBe(false);
     const all = w.bulks.clearAll();
     for (const bulk of ["out:codex", "profile:work"] as const) {
       expect(w.bulks.clearing(bulk), bulk).toBe(true);
