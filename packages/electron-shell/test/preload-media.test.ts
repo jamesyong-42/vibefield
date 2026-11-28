@@ -130,6 +130,61 @@ describe("the door's reading is the contracts' own (S19.5)", () => {
   });
 });
 
+describe("the video door is wired (S19.5): main arms it and the product host hands it on", () => {
+  // HR-V5 (2026-11-28) — every piece above is built and tested alone, and `FieldHost.media` is optional: drop one of
+  // these three calls and every typecheck and row stays green while a video quietly stays a tile. So main's
+  // composition root and the product host are read here, as main's other wiring rows read index.ts. Each call must
+  // stand as a statement of its own line (a commented-out call is no call).
+  const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+  const source = (relative: string): string => readFileSync(join(SRC, relative), "utf8");
+  const statements = (text: string, statement: RegExp): number[] =>
+    [...text.matchAll(new RegExp(statement.source, "gmu"))].map((match) => match.index);
+  const first = (text: string, statement: RegExp): number => {
+    const found = statements(text, statement);
+    if (found.length === 0) throw new Error(`no statement ${statement.source}`);
+    return found[0] as number;
+  };
+  const BOOTSTRAP = /^ +windowRendererBoundary = registerWindowBootstrap\($/;
+  const FIRST_WINDOW = /\bcreateMainWindow\(\{$/;
+
+  it("main holds ONE grant, shared by the hook and the door", () => {
+    const index = source("main/index.ts");
+    expect(statements(index, /^const mediaGrants = new MediaGrantHolder\(\);$/)).toHaveLength(1);
+    expect(index.split("new MediaGrantHolder(")).toHaveLength(2);
+  });
+
+  it("main arms the hook on the product window's session after the page policy, before the door and any window", () => {
+    const index = source("main/index.ts");
+    const hook = statements(
+      index,
+      /^ +installMediaGrantHook\(session\.defaultSession, mediaGrants\);$/,
+    );
+    expect(hook).toHaveLength(1);
+    expect(hook[0]).toBeGreaterThan(first(index, /^ +installCsp\(RENDERER_POLICY_MODE, /));
+    expect(hook[0]).toBeLessThan(first(index, BOOTSTRAP));
+    expect(hook[0]).toBeLessThan(first(index, FIRST_WINDOW));
+  });
+
+  it("main registers the window's video door after its bootstrap, on the same grant, before the first window", () => {
+    const index = source("main/index.ts");
+    const door = statements(index, /^ +registerMediaGrantDoor\(registry, mediaGrants, /);
+    expect(door).toHaveLength(1);
+    expect(door[0]).toBeGreaterThan(first(index, BOOTSTRAP));
+    expect(door[0]).toBeLessThan(first(index, FIRST_WINDOW));
+  });
+
+  it("the product host hands the preload's door to field-app as `host.media`", () => {
+    const host = source("renderer-host/product-host.ts");
+    const mount = first(host, /^ +mountFieldApp\(\{$/);
+    const member = statements(
+      host,
+      /^( +)media: \{\n\1 {2}setGrant: \(grant\) => window\.vibefield\.media\.setGrant\(grant\),\n\1\},$/,
+    );
+    expect(member).toHaveLength(1);
+    expect(member[0]).toBeGreaterThan(mount + first(host.slice(mount), /^ +host: \{$/));
+  });
+});
+
 describe("the video door, main's half (S19.5)", () => {
   function setup(registered: readonly object[]) {
     const holder = new MediaGrantHolder();
