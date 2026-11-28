@@ -764,6 +764,7 @@ function sparksWorld() {
         : [],
     wouldPublish: () => undefined,
     written: () => true,
+    roots: () => [],
   };
   const apply = async (): Promise<ReloadOutcome> => {
     log.push("apply");
@@ -957,6 +958,7 @@ function profileWiring() {
   record.accept();
   const store = record.bulks().find((bulk) => bulk.id === "profile:work")?.store as string;
   const faults = { listFails: false, applyFails: 0 };
+  const hooks: { signedOut?: () => void } = {};
   const calls: string[] = [];
   const apply = async (): Promise<ReloadOutcome> => {
     if (faults.applyFails > 0) {
@@ -1026,6 +1028,7 @@ function profileWiring() {
     },
     signOutProfile: async () => {
       calls.push("signOutProfile");
+      hooks.signedOut?.();
       return { ran: true };
     },
     removeProfile: async () => true,
@@ -1078,7 +1081,20 @@ function profileWiring() {
     parts.options({ record, apply, client, marks: NO_MARKS, homes, profiles }),
   );
   const def = () => record.bulks().find((bulk) => bulk.id === "profile:work");
-  return { record, store, faults, calls, profiles, work, history, refused, homes, state, def };
+  return {
+    record,
+    store,
+    faults,
+    hooks,
+    calls,
+    profiles,
+    work,
+    history,
+    refused,
+    homes,
+    state,
+    def,
+  };
 }
 
 describe("a profile's delete with its history, wired (S16 item 5)", () => {
@@ -1101,5 +1117,40 @@ describe("a profile's delete with its history, wired (S16 item 5)", () => {
     expect(w.record.record()?.delete).toContain(w.store);
     expect(w.record.roots().some((root) => root.set === "work")).toBe(false);
     expect(existsSync(w.work.dataRoot)).toBe(false);
+  });
+
+  // HR-V4 (vh-6, 2026-11-28; S16 item 5): the delete's own try passed, and the clear then fails before the record's
+  // model took it (here rosetta's list, unread once the sign-outs ran). The profile is gone either way: a record that
+  // kept reading its roots as a live profile's would name a folder deleted a moment later.
+  it("a clear that fails at the end before the record took it ends the profile kept, said kept: its roots retired, its store kept", async () => {
+    const w = profileWiring();
+    w.hooks.signedOut = () => {
+      w.faults.listFails = true;
+    };
+    await expect(w.profiles.deleteSet("work", "clear")).resolves.toEqual({
+      deleted: true,
+      stopped: 1,
+      history: { state: "kept" },
+    });
+    expect(w.def()).toMatchObject({ store: w.store, retired: true });
+    expect(w.record.record()?.delete ?? []).not.toContain(w.store);
+    const roots = w.record.roots().filter((root) => root.set === "work");
+    expect(roots.length).toBeGreaterThan(0);
+    expect(roots.every((root) => root.retiredAt !== undefined)).toBe(true);
+    expect(existsSync(w.work.dataRoot)).toBe(false);
+  });
+
+  it("a clear the record's model took, whose publish then failed, is never said kept: the model holds the clear and the next publish carries it", async () => {
+    const w = profileWiring();
+    w.faults.applyFails = 1;
+    await expect(w.profiles.deleteSet("work", "clear")).resolves.toEqual({
+      deleted: true,
+      stopped: 1,
+      history: { state: "unknown" },
+    });
+    expect(w.record.roots().some((root) => root.set === "work")).toBe(false);
+    w.record.publish();
+    expect(w.def()).toBeUndefined();
+    expect(w.record.record()?.delete).toContain(w.store);
   });
 });

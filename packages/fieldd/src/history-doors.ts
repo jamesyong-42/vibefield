@@ -18,6 +18,7 @@ import type {
   ReloadOutcome,
   StoreClientPort,
 } from "./history-ports";
+import type { IndexRecord } from "./index-record";
 import { placeOf } from "./index-sets";
 import { RpcCallError } from "./native-link";
 import { SparkHistoryClear } from "./spark-history-clear";
@@ -238,8 +239,8 @@ export class ClearedSessions {
 // ── the wiring ──
 
 /** The record's model as the wiring reads it: `IndexRecord`, which implements the clears' port but for its
- * publish-and-reload (the index service's `apply`). */
-export type HistoryRecordModel = Omit<BulkRecordPort, "apply">;
+ * publish-and-reload (the index service's `apply`), and the sign-in roots it reads now. */
+export type HistoryRecordModel = Omit<BulkRecordPort, "apply"> & Pick<IndexRecord, "roots">;
 
 export interface HistoryWiringOptions {
   readonly record: HistoryRecordModel;
@@ -340,9 +341,28 @@ export function wireHistory(opts: HistoryWiringOptions): HistoryWiring {
     now: () => opts.now(),
     logger: logger.child({ component: "history_bulks" }),
   });
+  // A profile's end once its sessions stopped and it is unregistered (S16 item 5). A clear that fails BEFORE the
+  // record's model took it (rosetta's list unread, a split begun or the record refusing the end, met after the
+  // delete's own try passed) still ends the profile, kept: its folder is deleted next, and a record that kept reading
+  // its roots as a live profile's would name a folder no longer there. Answered `kept`, what became of it. A clear the
+  // model took (its publish failed or was refused) is never said kept: the model holds it, the next publish carries
+  // it, and the failure is the answer (the model no longer holds a root of the set). HR-V4, vh-6, 2026-11-28.
+  const endProfile = async (set: string, mode: "clear" | "keep") => {
+    try {
+      return await bulks.endProfile(set, mode);
+    } catch (error) {
+      if (mode !== "clear" || !opts.record.roots().some((root) => root.set === set)) throw error;
+      logger.warn(
+        "fieldd.history.profile_end_kept",
+        "A deleted profile's history could not be cleared now; the profile is ended with its history kept",
+        { set, reason: error instanceof Error ? error.message : String(error) },
+      );
+      return await bulks.endProfile(set, "keep");
+    }
+  };
   opts.profiles.setHistory({
     refuseEnd: (set) => bulks.refuseProfileEnd(set),
-    end: (set, mode) => bulks.endProfile(set, mode),
+    end: (set, mode) => endProfile(set, mode),
   });
   const sparks = new SparkService({
     ...opts.sparkService,
