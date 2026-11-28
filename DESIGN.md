@@ -6207,8 +6207,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   *Corrected 2026-11-28 (WO mend A2)* ‹draft›: this said a pane stays live "through a bounce", a daemon restart. A
   restart replaces the window's document, and every live page with it. The desktop then reads where its objects live
   again, and no claimed object waits its settle: what lives here, made here or claimed and moved, runs as soon as its
-  daemon answers. Only a claim the restart caught before its move reached this Mac's store (in the seconds after it was
-  first written) settles as a new claim does.
+  daemon answers. A claim a restart caught before its move reached this Mac's store settles again, up to 15 s (seconds
+  wide, once per claim of an object made before homes: running one that has not stood could run it on the wrong Mac).
   **Nothing of it runs here, and nothing takes input:** the kind's live face is never mounted (no page, no simulator,
   and nothing that carries a press or a key to either), and the desk refuses to open one for it. **The bar** on it
   carries the board's acts alone, **Make a card**, **Duplicate**, **Tape it down**, **More** and **Delete** (§8 "The
