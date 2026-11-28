@@ -322,16 +322,20 @@ function ThreadConversationOnce({
   );
   // the foot: the reply as it arrives where one is drawn (S18's handoff, over the view's newest turn of this same
   // render), else Thinking… while the spark's own run works; each leads with the face unless the newest turn already
-  // ended on the spark's own row
+  // ended on the spark's own row. With no view drawn (`alone`), the reply's words stand under the view's root class of
+  // their own (2026-11-28, S10.1): the view's sheet scopes every prose rule under it, and the words wear the landed
+  // reply's look as they grow
   const foot = useCallback(
-    (newest: ConversationLatest | null, lead: boolean): ReactNode => {
+    (newest: ConversationLatest | null, lead: boolean, alone: boolean): ReactNode => {
       const preview = streamPreviewOf(streamed, newest, Date.now());
-      if (preview !== null)
+      if (preview !== null) {
+        const prose = <ConversationProse text={preview.text} links="inert" />;
         return (
           <ThreadPreview lead={lead} face={face}>
-            <ConversationProse text={preview.text} links="inert" />
+            {alone ? <div className="tr-conv vf-chat-preview-scope">{prose}</div> : prose}
           </ThreadPreview>
         );
+      }
       return working ? <ThreadThinking lead={lead} face={face} /> : null;
     },
     [working, face, streamed],
@@ -340,7 +344,7 @@ function ThreadConversationOnce({
     () =>
       working || streamed.size > 0
         ? (newest: ConversationLatest | null) =>
-            foot(newest, newest === null || newest.replies === 0)
+            foot(newest, newest === null || newest.replies === 0, false)
         : undefined,
     [working, streamed, foot],
   );
@@ -384,7 +388,7 @@ function ThreadConversationOnce({
           )}
           {tail === undefined ? null : (
             <div data-conv-row="tail" data-key="tail">
-              {foot(null, side !== "agent")}
+              {foot(null, side !== "agent", true)}
             </div>
           )}
         </div>

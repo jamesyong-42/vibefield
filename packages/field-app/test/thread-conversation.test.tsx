@@ -6,6 +6,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -130,6 +131,36 @@ async function mount(node: ReactElement): Promise<void> {
 const $ = (selector: string) => host?.querySelector<HTMLElement>(selector) ?? null;
 const $$ = (selector: string) => [...(host?.querySelectorAll<HTMLElement>(selector) ?? [])];
 const text = () => host?.textContent?.replace(/\s+/gu, " ") ?? "";
+
+/** The shared view's sheet as the thread loads it, its imports inlined (a test's document loads no `@import`). */
+function viewSheet(): string {
+  const inline = (file: string): string =>
+    readFileSync(file, "utf8").replace(/@import\s+"([^"]+)";/gu, (_, name: string) =>
+      inline(join(dirname(file), name)),
+    );
+  return inline(
+    createRequire(import.meta.url).resolve("@vibefield/rosetta-room/styles/conversation.css"),
+  );
+}
+
+/** What a reply's words look like, element by element: each block's box and type, as the sheets compute them. */
+const LOOK = [
+  "display",
+  "margin-top",
+  "margin-bottom",
+  "margin-left",
+  "padding-top",
+  "padding-bottom",
+  "padding-left",
+  "font-size",
+  "font-weight",
+  "line-height",
+] as const;
+const looksOf = (prose: Element | null): string[] =>
+  [...(prose?.querySelectorAll("*") ?? [])].map((each) => {
+    const style = getComputedStyle(each);
+    return `${each.tagName.toLowerCase()} ${LOOK.map((name) => `${name}=${style.getPropertyValue(name)}`).join(" ")}`;
+  });
 
 /** The record as the window reads it, and the thread's facts and spine over it. */
 function threadOf(lines: Record<string, unknown>[], who: SparkEntry = entry()) {
@@ -530,6 +561,78 @@ describe('a reply as it arrives (HR-V5b; S18; DESIGN.md §8 "A reply as it arriv
     await settle();
     expect($('[data-row="preview"]')).toBeNull();
     expect($('[data-conv-row="tail"] [data-row="thinking"]')).not.toBeNull();
+  });
+
+  it("with no view drawn, the growing reply wears the view's own prose, as it does in the view: nothing changes look when it lands", async () => {
+    // 2026-11-28 (S10.1, S18; DESIGN.md §8 "A reply as it arrives", amended 2026-11-27): the view's sheet scopes every
+    // prose rule under its root's class, and with no session held no view is drawn, so the growing reply stands under
+    // that class of its own. Its look is read from the sheets the thread wears, in the order the chunk loads them
+    const sheet = document.createElement("style");
+    sheet.textContent = [
+      viewSheet(),
+      ...["thread-flow.css", "thread-slots.css", "thread-conversation.css"].map((name) =>
+        readFileSync(join(here, "../src/chat", name), "utf8"),
+      ),
+    ].join("\n");
+    document.head.appendChild(sheet);
+    const words =
+      "## The badge\n\nIt took its **ink** and `the frame`.\n\nThen:\n\n- one\n- two\n\n```ts\nconst ink = 1;\n```\n\nAnd the last words";
+    const proseOf = () => $('[data-conv-row="tail"] [data-row="preview"] .tr-conv__prose');
+    try {
+      // in the view: the view has told its newest turn, still at work with no reply yet
+      const demo = createConversationDemo({ turns: 2, seed: 3, now: NOW, live: true });
+      const viewed = transcriptStream();
+      const inView = threadOf([
+        line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+        sessionLine(2, "c1"),
+      ]);
+      await mount(
+        <Thread
+          demo={demo}
+          thread={{
+            ...inView,
+            reading: { ...inView.reading, stream: viewed } as TranscriptReading,
+          }}
+          working
+        />,
+      );
+      act(() => viewed.heard(partial(words)));
+      await settle();
+      expect(proseOf()?.closest(".tr-conv")?.getAttribute("data-conv-state")).toBe("ready");
+      const drawnInView = looksOf(proseOf());
+      expect(drawnInView.length).toBeGreaterThan(6);
+      viewed.dispose();
+      act(() => root?.unmount());
+      host?.remove();
+
+      // no view: a spark whose run History holds no session of yet
+      const stream = transcriptStream();
+      const alone = threadOf([
+        line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+      ]);
+      await mount(
+        <Thread
+          demo={createConversationDemo({ turns: 0, seed: 3, now: NOW })}
+          thread={{ ...alone, reading: { ...alone.reading, stream } as TranscriptReading }}
+          working
+        />,
+      );
+      expect($(".tr-conv[data-conv-state]")).toBeNull();
+      act(() => stream.heard(partial(words)));
+      await settle();
+      expect(looksOf(proseOf())).toEqual(drawnInView);
+      // the view's root class over the reply's words alone, its layout taken off: no view is drawn, and nothing else of
+      // the thread stands under it
+      const scope = proseOf()?.closest<HTMLElement>(".tr-conv") ?? null;
+      expect(scope).not.toBeNull();
+      expect(scope?.hasAttribute("data-conv-state")).toBe(false);
+      expect(scope?.closest('[data-row="preview"]')).not.toBeNull();
+      expect(scope === null ? null : getComputedStyle(scope).display).toBe("block");
+      expect($$(".tr-conv")).toHaveLength(1);
+      stream.dispose();
+    } finally {
+      sheet.remove();
+    }
   });
 
   it("a later conversation History holds no session of yet: the growing reply stands, though the view of the one before told its newest turn", async () => {

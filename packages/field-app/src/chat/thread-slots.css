@@ -73,6 +73,14 @@
   color: var(--vf-text-primary);
 }
 
+/* With no view drawn (no session held yet), the growing reply's words stand under the view's root class of their own,
+   since the view's sheet scopes every prose rule under it (2026-11-28, S10.1); the root's own layout is taken off */
+.vf-chat-preview-scope.tr-conv {
+  display: block;
+  flex: none;
+  min-height: auto;
+}
+
 .vf-chat-preview .tr-conv__prose > :last-child:not(ul, ol, pre, table, .tr-code)::after,
 .vf-chat-preview .tr-conv__prose > :is(ul, ol):last-child > li:last-child::after {
   content: "";
