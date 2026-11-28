@@ -216,8 +216,8 @@
   transform: translateX(16px);
 }
 
-/* DESIGN.md §8 "The tick" (HR-D22, 2026-11-26): off, no fill and a ring of 1.5 drawn inside; on, the foreground's fill
-   and the check in the inverse ink. No motion: the paragraph names none. */
+/* DESIGN.md §8 "The tick", HR-V3 (2026-11-26, HR-D22): off, no fill and a ring of 1.5 drawn inside; on, the
+   foreground's fill and the check in the inverse ink. No motion: the paragraph names none. */
 .vf-ui-tick {
   display: inline-flex;
   align-items: center;

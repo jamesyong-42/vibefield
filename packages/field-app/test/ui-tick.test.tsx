@@ -162,10 +162,20 @@ describe("UiTick — the numbers are DESIGN.md's", () => {
   });
 
   it("owns no hex literal and no new colour token, and joins the kit's focus and off rules", () => {
-    const own = CSS.split("\n")
-      .filter((line) => line.includes("vf-ui-tick"))
-      .join("\n");
-    expect(own).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    // every rule body the tick's selectors open, not its selector lines (HR-V3, mend of 2026-11-27)
+    const bodies = [...CSS.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter((m) => (m[1] ?? "").includes(".vf-ui-tick"))
+      .map((m) => m[2] ?? "");
+    expect(bodies.length).toBeGreaterThanOrEqual(5);
+    const own = bodies.join("\n");
+    expect(own).not.toMatch(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|lab|lch|color-mix)\(/i);
+    // the kit's own tokens alone; `--vf-select` is the shared focus rule's
+    expect([...new Set([...own.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].sort()).toEqual([
+      "--vf-foreground",
+      "--vf-foreground-inverse",
+      "--vf-hairline-strong",
+      "--vf-select",
+    ]);
     const block = (selector: string): string => {
       const found = new RegExp(
         `(?:^|\\n)([^{}]*${selector.replace(/[.:]/g, "\\$&")}[^{}]*) \\{`,

@@ -93,9 +93,9 @@ export function UiSwitch({
 
 export type UiTickShape = "round" | "box";
 
-// The tick (DESIGN.md §8 "The tick", HR-D22, 2026-11-26): the control a pane that only asks chooses with, never a
-// switch. Round (22) for a row's choice, a box (18, corners 6) for a choice inside a question; one look. The check is
-// drawn only while it is on (13 in the round tick, 12 in the box), and the row's words name it.
+// The tick, HR-V3 (2026-11-26, HR-D22; DESIGN.md §8 "The tick"): the control a pane that only asks chooses with,
+// never a switch. Round (22) for a row's choice, a box (18, corners 6) for a choice inside a question; one look. The
+// check is drawn only while it is on (13 in the round tick, 12 in the box), and the row's words name it.
 export function UiTick({
   checked,
   onChange,
