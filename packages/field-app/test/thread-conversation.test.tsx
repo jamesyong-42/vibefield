@@ -328,7 +328,7 @@ describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spar
 
 describe("the lines at the thread's top, over the reading the window holds (threadTopOf)", () => {
   it("folded, an earlier conversation not read is behind the row, and says nothing of what History holds", () => {
-    // 2026-11-27 (vf-chat.1's review, finding 1, in the product's own top lines): folded, the reader holds the latest
+    // 2026-11-27 (in the product's own top lines): folded, the reader holds the latest
     // conversation's lines alone, so an earlier one's runs name no session; read as unbound, they said "isn't in
     // History" at a new conversation's start, though History holds it
     const earlier: SparkTranscriptRun = {
@@ -367,7 +367,7 @@ describe("the lines at the thread's top, over the reading the window holds (thre
   });
 
   it("after a clear, a later conversation does not start under the cleared line, with no view or one (S20.4 as amended 2026-11-28)", () => {
-    // vf-chat.2 review 2, finding 4 (its case C): two conversations after the clear, folded, the later one live with no
+    // 2026-11-28 (S20.4 as amended): two conversations after the clear, folded, the later one live with no
     // reply yet. The line said the earlier conversations were cleared at the later one's start, beside "Earlier
     // conversations (1)", which holds a conversation that was not cleared
     const clearedAt = new Date(NOW - 5 * 60 * 60_000).toISOString();
@@ -440,7 +440,7 @@ describe("the record's failed line, over the turns the view drew (S20.2 as amend
     lastAt,
   });
 
-  // 2026-11-27 (vf-chat.1's review, finding 2; S20.2 amended): this drew a line two spans hold after the FIRST of
+  // 2026-11-27 (S20.2 as amended): this drew a line two spans hold after the FIRST of
   // them; the seam gives it to the later turn alone
   it("draws a line two turns' spans hold once, after the later of them", () => {
     const book = new ThreadBook();
