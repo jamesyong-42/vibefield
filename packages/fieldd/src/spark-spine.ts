@@ -17,8 +17,11 @@ import type { SpineWrite } from "./spark-transcripts";
 //
 // - A move is a statement that the run holds a session (`SessionBound`): its start, each change of its id, a session
 //   its agent started inside it. Its line's `at` is the time of the move, never of rosetta's listing, and the moves of
-//   one run are written in the order they came: a later id's line waits behind an earlier one rosetta does not list
-//   yet, so `seq` follows the moves. The same id is never written twice in a row in one run.
+//   one run are written in the order they came while rosetta lists each. A move rosetta does not list does not hold
+//   back a later one it lists (vf-fieldd.2's mend, 2026-11-28: a run bound at its spawn that moved on before its agent
+//   wrote a file holds a session that is never listed): the later line is written at once at its own time, the
+//   earlier one waits and is written if it is listed, and the chain's order (`at`, S17 item 3) keeps the session the
+//   run is in now last. The same id is never written twice in a row in one run.
 // - rosetta's id is found from the reload's `selected[]` (its `listed` rows), else from the sparks store's own
 //   listing (S2.2, read for item 5 below), else from the catalog's rows, by the agent's kind and native id. An id not
 //   listed yet waits in memory, and at the next boot it is asked again from the marks (session-marks.ts): every live
@@ -56,6 +59,10 @@ interface Move {
   readonly at: string;
   /** a session record's id at its birth, not the time of a move */
   readonly seeded: boolean;
+  /** listed, but the run's last line names its id while an earlier move waits: owed once one of those is written */
+  behind: boolean;
+  /** a later move of the run was written while this one waited: the same session said again is a move again */
+  passed: boolean;
 }
 
 interface Waiting {
@@ -174,6 +181,8 @@ export class SparkSpine {
   #later: NodeJS.Immediate | null = null;
   #flight: Promise<void> | null = null;
   #queued = false;
+  /** a drain was asked while a pass was under way: one more pass after it */
+  #again = false;
   #disposed = false;
 
   constructor(opts: SparkSpineOptions) {
@@ -259,46 +268,102 @@ export class SparkSpine {
     }, this.#spacingMs);
   }
 
-  /** Every waiting run's moves, written as far as rosetta lists them: a run stops at its first move that is not
-   * listed, or whose file holds no line yet. Cheap when nothing waits; at most DRAIN_RUNS_MAX runs' files are read
-   * before the loop is given back, and the rest are drained on the next turn of it. */
+  /** Every waiting run's moves, written as far as rosetta lists them (`#drainRun`). Cheap when nothing waits; at most
+   * DRAIN_RUNS_MAX runs' files are read before the loop is given back, and the pass goes on from the next run on the
+   * loop's next turn (never from the first again: a run whose move cannot be written yet would hold the rest). A drain
+   * asked while a pass is under way runs one more pass after it. */
   drain(): void {
     if (this.#disposed || this.#waiting.size === 0) return;
+    if (this.#later !== null) {
+      this.#again = true;
+      return;
+    }
+    this.#pass([...this.#waiting.keys()], 0);
+  }
+
+  #pass(keys: readonly string[], from: number): void {
     const catalog = this.#fromCatalog();
     let read = 0;
-    for (const [key, waiting] of this.#waiting) {
+    for (let at = from; at < keys.length; at += 1) {
       if (read >= DRAIN_RUNS_MAX) {
-        this.#later ??= setImmediate(() => {
+        this.#later = setImmediate(() => {
           this.#later = null;
-          this.drain();
+          if (!this.#disposed) this.#pass(keys, at);
         });
         return;
       }
-      let touched = false;
-      for (;;) {
-        const move = waiting.moves[0];
-        if (move === undefined) break;
-        const pair = pairOf(move.kind, move.native);
-        // a seeded move's time is the record's birth, not the move's: it waits for a listing that times the session
-        // (the sparks store's, or the catalog's), never a reload's row alone
-        const listed = move.seeded
-          ? (this.#stored.get(pair) ?? catalog.get(pair))
-          : (this.#selected.get(pair) ?? this.#stored.get(pair) ?? catalog.get(pair));
-        if (listed === undefined) break;
-        touched = true;
-        const wrote = this.#opts.recorder.session(
-          waiting.spark,
-          waiting.run,
-          listed.id,
-          this.#atOf(move, listed),
-        );
-        if (wrote === "absent") break;
-        waiting.moves.shift();
-        if (wrote !== "unwritten") this.#named.get(waiting.spark)?.add(listed.id);
-      }
-      if (touched) read += 1;
+      const key = keys[at] as string;
+      const waiting = this.#waiting.get(key);
+      if (waiting === undefined) continue;
+      if (this.#drainRun(waiting, catalog)) read += 1;
       if (waiting.moves.length === 0) this.#waiting.delete(key);
     }
+    if (this.#again) {
+      this.#again = false;
+      this.drain();
+    }
+  }
+
+  /** One run's moves (S17 item 1; vf-fieldd.2's mend, 2026-11-28): written in their order while rosetta lists each. A
+   * move it does not list waits, and a later move it lists is written all the same, at its own time: an earlier
+   * session that is never listed holds nothing back, and one listed later is written then, after it in the file and
+   * before it by `at`, which is the chain's order (item 3). A later move whose id the run's last line already names
+   * (`repeated`) waits behind the earlier ones: it says nothing now, and it is owed once one of them is written between
+   * the two. Two moves of one session that come side by side as the ones between them are written stand as the later
+   * one (the chain keeps an id's last line). The run stops at a file that holds no line yet. Answers whether the run's
+   * file was read. */
+  #drainRun(waiting: Waiting, catalog: ReadonlyMap<string, Listed>): boolean {
+    let read = false;
+    let at = 0;
+    while (at < waiting.moves.length) {
+      const move = waiting.moves[at] as Move;
+      // every move before `at` waits: not listed, or behind one that is not
+      const earlier = at > 0;
+      const listed = earlier && move.behind ? undefined : this.#listedOf(move, catalog);
+      if (listed === undefined) {
+        at += 1;
+        continue;
+      }
+      read = true;
+      const wrote = this.#opts.recorder.session(
+        waiting.spark,
+        waiting.run,
+        listed.id,
+        this.#atOf(move, listed),
+      );
+      if (wrote === "absent") break;
+      if (wrote === "repeated" && earlier) {
+        move.behind = true;
+        at += 1;
+        continue;
+      }
+      waiting.moves.splice(at, 1);
+      if (wrote !== "unwritten") {
+        this.#named.get(waiting.spark)?.add(listed.id);
+        for (let held = 0; held < at; held += 1) (waiting.moves[held] as Move).passed = true;
+      }
+      const before = waiting.moves[at - 1];
+      const after = waiting.moves[at];
+      if (
+        before !== undefined &&
+        after !== undefined &&
+        before.kind === after.kind &&
+        before.native === after.native
+      ) {
+        waiting.moves.splice(at - 1, 1);
+        at -= 1;
+      }
+    }
+    return read;
+  }
+
+  /** rosetta's id of a waiting move. A seeded move's time is the record's birth, not the move's: it waits for a
+   * listing that times the session (the sparks store's, or the catalog's), never a reload's row alone. */
+  #listedOf(move: Move, catalog: ReadonlyMap<string, Listed>): Listed | undefined {
+    const pair = pairOf(move.kind, move.native);
+    return move.seeded
+      ? (this.#stored.get(pair) ?? catalog.get(pair))
+      : (this.#selected.get(pair) ?? this.#stored.get(pair) ?? catalog.get(pair));
   }
 
   /** Resolves once no read of the listing and no drain waits or runs. */
@@ -327,6 +392,7 @@ export class SparkSpine {
     if (this.#later !== null) clearImmediate(this.#later);
     this.#later = null;
     this.#queued = false;
+    this.#again = false;
     this.#waiting.clear();
   }
 
@@ -367,9 +433,15 @@ export class SparkSpine {
       waiting = { spark, run, moves: [] };
       this.#waiting.set(key, waiting);
     }
+    const moved: Move = { kind, native, at, seeded, behind: false, passed: false };
     const last = waiting.moves[waiting.moves.length - 1];
-    if (last !== undefined && last.kind === kind && last.native === native) return;
-    waiting.moves.push({ kind, native, at, seeded });
+    if (last !== undefined && last.kind === kind && last.native === native) {
+      // the same session said again (at an entry, a reattach) is no move; once a later move of the run was written
+      // while it waited, it is one again, and the later of the two stands for both (the chain keeps an id's last line)
+      if (last.passed) waiting.moves[waiting.moves.length - 1] = moved;
+      return;
+    }
+    waiting.moves.push(moved);
     if (waiting.moves.length > MOVES_PER_RUN_MAX) {
       waiting.moves.shift();
       this.#logger.warn(
@@ -506,7 +578,8 @@ export class SparkSpine {
         const place = placeOf(runs, row.first_at);
         if (place === undefined) break;
         const wrote = this.#opts.recorder.session(spark.id, place.run, row.session_id, place.at);
-        if (wrote === "written" || wrote === "named") named.add(row.session_id);
+        if (wrote === "written" || wrote === "named" || wrote === "repeated")
+          named.add(row.session_id);
       }
     }
   }

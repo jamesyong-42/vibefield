@@ -128,6 +128,18 @@ function world() {
   };
 }
 
+/** S17 item 3 — a run's chain: its lines by `at`, then `seq`, each id at its last line. */
+const chainOf = (lines: readonly { session: string; at: string; seq: number }[]): string[] => {
+  const ordered = [...lines].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.seq - b.seq);
+  const chain: string[] = [];
+  for (const line of ordered) {
+    const held = chain.indexOf(line.session);
+    if (held !== -1) chain.splice(held, 1);
+    chain.push(line.session);
+  }
+  return chain;
+};
+
 /** A spark's own run moved to `native` at `at`. */
 function move(
   native: string,
@@ -212,24 +224,109 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     expect(spine.waiting()).toBe(0);
   });
 
-  it("B listed before A still writes A first: a later id waits behind an earlier one rosetta does not list yet", () => {
+  it("B listed before A is written at once, at its own time; A, listed later, is written after it in the file and before it by `at`, so the chain ends on B", () => {
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 item 1 as the lead amends it): this row said B waits behind A while
+    // rosetta does not list A. An earlier move that is never listed then held the run's session out of its thread
+    // for good (the review's finding 2); a later move rosetta lists is written now, and the chain's order is `at`'s
     const w = world();
     w.begin(VELA, RUN, T(0));
     const spine = w.spine();
     spine.bound(move("nat-a", T(1)));
     spine.bound(move("nat-b", T(2)));
     spine.selected([listed("nat-b")]);
-    expect(w.spineOf(VELA, RUN), "B waits behind A").toEqual([]);
-    expect(spine.waiting()).toBe(2);
-    // a row rosetta has not listed yet names nothing
-    spine.selected([listed("nat-a", "pending")]);
-    expect(w.spineOf(VELA, RUN)).toEqual([]);
-    spine.selected([listed("nat-a")]);
     expect(w.spineOf(VELA, RUN).map(({ session, at }) => [session, at])).toEqual([
-      [ID("nat-a"), T(1)],
       [ID("nat-b"), T(2)],
     ]);
+    expect(spine.waiting(), "A waits").toBe(1);
+    // a row rosetta has not listed yet names nothing
+    spine.selected([listed("nat-a", "pending")]);
+    expect(w.spineOf(VELA, RUN)).toHaveLength(1);
+    spine.selected([listed("nat-a")]);
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(1)],
+    ]);
     expect(spine.waiting()).toBe(0);
+    expect(chainOf(lines)).toEqual([ID("nat-a"), ID("nat-b")]);
+  });
+
+  it("a run bound to A at its spawn that moved to B before A was ever written: B's line is written now, and again at a boot that restores both from the marks; A holds nothing back", () => {
+    // the review's finding 2 (vf-fieldd.2, 2026-11-28): A is never listed (no file of it was ever written), so it
+    // stayed at the head of the run's moves, B's line was never written, and every boot's restore put A back first
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    const live = w.spine();
+    live.bound(move("nat-a", T(1), { learned: "spawn" }));
+    live.bound(move("nat-b", T(2)));
+    live.selected([listed("nat-b")]);
+    expect(w.spineOf(VELA, RUN).map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+    ]);
+    expect(live.waiting(), "A waits, alone").toBe(1);
+    live.dispose();
+    // a boot whose run file holds no line of B yet (the fieldd before it ended first): restore writes it
+    const fresh = world();
+    fresh.begin(VELA, RUN, T(0));
+    fresh.marks.push(
+      mark("nat-a", T(1), { spark: VELA, learned: "spawn" }),
+      mark("nat-b", T(2), { spark: VELA }),
+    );
+    fresh.catalog.push(catalogRow("nat-b"));
+    const boot = fresh.spine();
+    boot.restore();
+    expect(fresh.spineOf(VELA, RUN).map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+    ]);
+    expect(boot.waiting()).toBe(1);
+    boot.dispose();
+    // and a boot over the file that holds it writes nothing twice
+    const again = fresh.spine();
+    again.restore();
+    expect(fresh.spineOf(VELA, RUN)).toHaveLength(1);
+    expect(again.waiting()).toBe(1);
+  });
+
+  it("A, B, A with B not listed yet: the second A waits behind B (its id is the run's last line), and once B is listed both are written, so the chain ends on A", () => {
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    w.catalog.push(catalogRow("nat-a"));
+    const spine = w.spine();
+    spine.bound(move("nat-a", T(1)));
+    spine.bound(move("nat-b", T(2)));
+    spine.bound(move("nat-a", T(3)));
+    expect(w.spineOf(VELA, RUN).map(({ session }) => session)).toEqual([ID("nat-a")]);
+    expect(spine.waiting()).toBe(2);
+    w.catalog.push(catalogRow("nat-b"));
+    spine.drain();
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-a"), T(1)],
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(3)],
+    ]);
+    expect(chainOf(lines)).toEqual([ID("nat-b"), ID("nat-a")]);
+    expect(spine.waiting()).toBe(0);
+  });
+
+  it("A, B, A with A not listed yet: B is written, the two moves of A stand as the later one, and A is written at its last move once listed", () => {
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    w.catalog.push(catalogRow("nat-b"));
+    const spine = w.spine();
+    spine.bound(move("nat-a", T(1)));
+    spine.bound(move("nat-b", T(2)));
+    spine.bound(move("nat-a", T(3)));
+    expect(w.spineOf(VELA, RUN).map(({ session }) => session)).toEqual([ID("nat-b")]);
+    expect(spine.waiting(), "one move of A waits").toBe(1);
+    w.catalog.push(catalogRow("nat-a"));
+    spine.drain();
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(3)],
+    ]);
+    expect(chainOf(lines)).toEqual([ID("nat-b"), ID("nat-a")]);
   });
 
   it("the same id is not written twice in a row: said again at an entry, or again after its line", () => {
@@ -378,6 +475,26 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     expect(spine.waiting()).toBe(0);
   });
 
+  it("runs whose files hold no line yet do not hold the drain: a pass reads each once and ends, and once they enter the next drain writes them all", async () => {
+    // vf-fieldd.2's mend (2026-11-28): a pass's rest went on from the first run again on the loop's next turn, so more
+    // than DRAIN_RUNS_MAX runs whose moves could not be written yet were read again and again, the loop never idle
+    const w = world();
+    const runs = Array.from({ length: 40 }, (_, at) => `run-vela-early-${at}`);
+    for (const run of runs) {
+      w.marks.push(mark(`nat-${run}`, T(1), { spark: VELA, run }));
+      w.catalog.push(catalogRow(`nat-${run}`));
+    }
+    const spine = w.spine();
+    spine.restore();
+    await spine.idle();
+    expect(spine.waiting()).toBe(40);
+    for (const run of runs) w.begin(VELA, run, T(0));
+    spine.drain();
+    await spine.idle();
+    expect(runs.filter((run) => w.spineOf(VELA, run).length === 1)).toHaveLength(40);
+    expect(spine.waiting()).toBe(0);
+  });
+
   it("each spark's runs are their own: a move names the run and the spark it came from", () => {
     const w = world();
     w.begin(VELA, RUN, T(0));
@@ -499,12 +616,12 @@ describe("the sessions no line names (S17 item 5)", () => {
 });
 
 describe("the recorder's session() (S17 item 1) and the ticket (S17 item 2)", () => {
-  it("writes a signed line the contract reads, and answers named for the same move or the same id twice in a row", () => {
+  it("writes a signed line the contract reads, and answers named for the same move and repeated for the same id twice in a row", () => {
     const w = world();
     expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(1)), "no file yet").toBe("absent");
     w.begin(VELA, RUN, T(0));
     expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(1))).toBe("written");
-    expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(2)), "twice in a row").toBe("named");
+    expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(2)), "twice in a row").toBe("repeated");
     expect(w.recorder.session(VELA, RUN, ID("nat-b"), T(3))).toBe("written");
     expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(1)), "the same move").toBe("named");
     expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(4))).toBe("written");
