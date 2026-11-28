@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type IndexEnrollmentRecordV2, LAYOUT } from "@vibefield/contracts";
 import { createNoopLogger } from "@vibefield/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -222,6 +222,113 @@ describe("AC-D8, HR-V2 — the daemon's refusal is read in full and the kind is 
     index.dispose();
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).not.toHaveBeenCalled();
+  });
+});
+
+// S15.6 and S15.5 as amended (HR-V2, vfs-3b, 2026-11-28): a record the daemon refuses at a start for anything but an
+// unknown kind. Before the daemon took a record in this process (the boot's start) that is the lost-record road;
+// later in the process the bytes it took are known, and the file goes back to them as after a reload's 400.
+describe("HR-V2 — a record the daemon refuses at a start: the lost-record road at the boot, a rollback after a take", () => {
+  /** rosetta's refusal of a record at its start that names no unknown kind (S1 `source-root-own`) */
+  const refusalOf = (path: string) =>
+    `--enroll ${path}: store "out-codex" source #1 (kind "codex", root "/stand-in/home/.codex"): is the kind's own root or inside it; leave \`root\` out`;
+  const asideIn = (path: string) =>
+    readdirSync(dirname(path)).filter((name) => name.includes(".refused-"));
+
+  it("a record taken, a later change whose reload was deferred, then refused at the next start: the file holds the taken bytes again, nothing is set aside, and what was brought in is kept", async () => {
+    const { events, requestRestart, index, transition, store, enrollPath } = setup();
+    // a generation launched on the record and came up ready: the daemon took it
+    events.emit("transition", transition({ phase: "starting", detail: null }));
+    events.emit("transition", transition({ phase: "ready", detail: null }));
+    const taken = readFileSync(enrollPath, "utf8");
+    // a later change on disk that the daemon did not take now (its reload deferred)
+    expect(store.bringIn(["codex"], "2026-11-28T10:00:00.000Z")).toBe(true);
+    expect(store.publish().changed).toBe(true);
+    expect(readFileSync(enrollPath, "utf8")).not.toBe(taken);
+    // a crash restart, a 409's restart or `system.index.restart`: the next start refuses it
+    events.emit(
+      "transition",
+      transition({
+        phase: "restarting",
+        detail: "rosettad exited (2)",
+        enrollRefusals: [refusalOf(enrollPath)],
+      }),
+    );
+    expect(readFileSync(enrollPath, "utf8")).toBe(taken);
+    expect(asideIn(enrollPath)).toEqual([]);
+    expect(store.needsSeed()).toBe(false);
+    expect([...store.broughtIn().keys()]).toEqual(["codex"]);
+    expect(index.refusedRecord()).toEqual({ by: "daemon", rule: "start" });
+    // the supervisor's own retry relaunches on the bytes put back
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requestRestart).not.toHaveBeenCalled();
+    index.dispose();
+  });
+
+  it("the supervisor's real order after a take: `restarting` refuses and is rolled back, then `failed` repeats the same lines: nothing is set aside, the taken bytes stay, and ONE restart is asked; a new generation's refusal is its own", async () => {
+    const { events, requestRestart, index, transition, store, enrollPath } = setup();
+    events.emit("transition", transition({ phase: "starting", detail: null }));
+    events.emit("transition", transition({ phase: "ready", detail: null }));
+    const taken = readFileSync(enrollPath, "utf8");
+    store.bringIn(["codex"], "2026-11-28T10:00:00.000Z");
+    store.publish();
+    const lines = [refusalOf(enrollPath)];
+    events.emit("transition", transition({ phase: "restarting", enrollRefusals: lines }));
+    events.emit("transition", transition({ phase: "failed", enrollRefusals: lines }));
+    expect(readFileSync(enrollPath, "utf8")).toBe(taken);
+    expect(asideIn(enrollPath)).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requestRestart).toHaveBeenCalledTimes(1);
+    // the restart's generation (its spawn clears the lines) refuses the bytes the daemon took: nothing to roll back
+    // to, so the lost-record road
+    events.emit(
+      "transition",
+      transition({ phase: "restarting", detail: null, enrollRefusals: [] }),
+    );
+    events.emit("transition", transition({ phase: "restarting", enrollRefusals: lines }));
+    expect(asideIn(enrollPath)).toHaveLength(1);
+    expect(store.needsSeed()).toBe(true);
+    index.dispose();
+  });
+
+  it("before the daemon took a record in this process, the same refusal takes the lost-record road: set aside with its bytes, the start record, and the seed owed", async () => {
+    const { events, index, transition, store, enrollPath } = setup();
+    const refused = readFileSync(enrollPath, "utf8");
+    events.emit(
+      "transition",
+      transition({
+        phase: "restarting",
+        detail: "rosettad exited (2)",
+        enrollRefusals: [refusalOf(enrollPath)],
+      }),
+    );
+    const aside = asideIn(enrollPath);
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(dirname(enrollPath), aside[0] as string), "utf8")).toBe(refused);
+    expect(store.needsSeed()).toBe(true);
+    expect(JSON.parse(readFileSync(enrollPath, "utf8"))).toMatchObject({
+      format: 2,
+      stores: [],
+      seed_owed: true,
+    });
+    index.dispose();
+  });
+
+  it("a later start that refuses the very bytes the daemon took (nothing to roll back to) takes the lost-record road, once per boot", async () => {
+    const { events, index, transition, store, enrollPath } = setup();
+    events.emit("transition", transition({ phase: "starting", detail: null }));
+    events.emit("transition", transition({ phase: "ready", detail: null }));
+    events.emit(
+      "transition",
+      transition({
+        phase: "restarting",
+        detail: "rosettad exited (2)",
+        enrollRefusals: [refusalOf(enrollPath)],
+      }),
+    );
+    expect(asideIn(enrollPath)).toHaveLength(1);
+    expect(store.needsSeed()).toBe(true);
+    index.dispose();
   });
 });
 

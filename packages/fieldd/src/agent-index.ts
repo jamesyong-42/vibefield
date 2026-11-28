@@ -556,9 +556,14 @@ export class IndexService implements StoreClientPort {
   /** §J2 — the `cleared_at` of the last record the daemon TOOK (a reload answered 200, or a start on it came up
    * ready), epoch ms: what `index.status` says as `clearedAt`. Absent until one is taken. */
   private takenClearedAt: number | undefined;
-  /** S15.6 — the last record refused, by the render (over a bound, S15.3) or by the daemon (a reload's 400, after
-   * which the file holds the last accepted bytes again): logged, readable here, and cleared once a record is taken */
+  /** S15.6 — the last record refused, by the render (over a bound, S15.3) or by the daemon (a reload's 400, or a
+   * later start's refusal, after which the file holds the last accepted bytes again): logged, readable here, and
+   * cleared once a record is taken */
   private refused: { readonly by: "render" | "daemon"; readonly rule: string } | null = null;
+  /** S15.6 (HR-V2, vfs-3b, 2026-11-28) — the daemon took a record in this process (a reload's 200, or a generation
+   * that came up ready on what it was launched on): from then on the bytes it took are known, and a start that
+   * refuses the file rolls back to them rather than taking the lost-record road */
+  private tookOne = false;
   /** S17 — the reload's `selected[]` rows go to the spine */
   private readonly selectedListeners = new Set<(rows: readonly ReloadSelectedRow[]) => void>();
   /** the seed of a lost record at a ready, in flight */
@@ -567,6 +572,9 @@ export class IndexService implements StoreClientPort {
   private flight: Promise<unknown> = Promise.resolve();
   /** §Q5.3 item 3 — this boot already set aside a record the daemon refused at its start (once per boot) */
   private refusedAtStart = false;
+  /** S15.6 — the refusal lines on the daemon's state were answered by a rollback; cleared when a new generation
+   * launches (its transition carries no refusal), so the `failed` that repeats them is not read as a new refusal */
+  private rolledBack = false;
 
   constructor(private readonly opts: IndexServiceOptions) {
     this.logger = opts.logger ?? createNoopLogger();
@@ -706,7 +714,8 @@ export class IndexService implements StoreClientPort {
   }
 
   /** S15.6 — the last record refused and not yet followed by one the daemon took: the render's (`by: "render"`, its
-   * rule) or the daemon's (`by: "daemon"`, `rule: "reload"`). Null while the record stands. */
+   * rule) or the daemon's (`by: "daemon"`, `rule: "reload"` for a reload's 400, `"start"` for a later start's refusal
+   * that was rolled back). Null while the record stands. */
   refusedRecord(): { readonly by: "render" | "daemon"; readonly rule: string } | null {
     return this.refused === null ? null : { ...this.refused };
   }
@@ -803,6 +812,7 @@ export class IndexService implements StoreClientPort {
   private taken(): void {
     const record = this.opts.record;
     record.accept();
+    this.tookOne = true;
     const at = record.record()?.cleared_at;
     const ms = at === undefined ? Number.NaN : Date.parse(at);
     this.takenClearedAt = Number.isFinite(ms) && ms >= 0 ? ms : undefined;
@@ -955,6 +965,8 @@ export class IndexService implements StoreClientPort {
     // then the detail itself for a supervisor that carries none
     const text = [...(state.enrollRefusals ?? []), state.detail ?? ""].join("\n");
     const phase = state.phase;
+    // a new generation launched (the supervisor clears the lines at each spawn): a refusal after this is its own
+    if ((state.enrollRefusals ?? []).length === 0) this.rolledBack = false;
     if (!text.includes("unknown agent kind")) {
       this.loseRefusedRecord(state);
       return;
@@ -1032,10 +1044,13 @@ export class IndexService implements StoreClientPort {
     }
   }
 
-  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §Q5.3 item 3, at the lean put to the person) — the daemon refused
-   * the record on disk at its start with any refusal but an unknown kind: the record takes the lost-record road. It
-   * is set aside with its bytes, the start record is written in its place, and the daemon is started again on it; its
-   * ready takes the seed (`seedNow`). Once per boot: a start record refused too stays the daemon's honest `failed`. */
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.6 and S15.5 as amended) — the daemon refused the record on disk at a start with
+   * any refusal but an unknown kind. Before the daemon took a record in this process (the boot's start), the record
+   * takes the lost-record road: it is set aside with its bytes, the start record is written in its place, and the
+   * daemon is started again on it; its ready takes the seed (`seedNow`). Once per boot: a start record refused too
+   * stays the daemon's honest `failed`. Later in the process (a crash restart, a 409's restart, `system.index.restart`
+   * after a reload that was deferred) the file goes back to the last bytes the daemon took instead, as after a
+   * reload's 400, and nothing is set aside or lost; only when the file already holds those bytes is the road taken. */
   private loseRefusedRecord(state: RosettadState): void {
     const refusal = (state.enrollRefusals ?? []).find(
       (line) => !line.includes("unknown agent kind"),
@@ -1043,28 +1058,25 @@ export class IndexService implements StoreClientPort {
     if (refusal === undefined) return;
     let changed = false;
     const record = this.opts.record;
-    if (!this.refusedAtStart && !record.needsSeed()) {
-      this.refusedAtStart = true;
-      try {
-        if (record.setAsideRefused()) {
-          record.writeStartRecord();
-          changed = true;
-          this.logger.warn(
-            "fieldd.index.record_refused_at_start",
-            "The index daemon refused the enrollment record at its start; it is set aside and the record is seeded again",
-            { detail: refusal.slice(0, 512) },
-          );
-        }
-      } catch (error) {
-        this.logger.error(
-          "fieldd.index.refused_record_not_replaced",
-          "The refused enrollment record could not be replaced by the start record",
-          error,
-        );
+    if (this.rolledBack) {
+      // the lines a rollback already answered, carried again (`failed` right after `restarting`): only the restart
+      // owed below
+    } else if (this.tookOne) {
+      // S15.6 (HR-V2, vfs-3b, 2026-11-28): later in a process the bytes the daemon took are known, and the file goes
+      // back to them as after a reload's 400, losing nothing. When the file already holds them (the daemon refuses
+      // what it took before) there is nothing to roll back to, and the lost-record road below is taken
+      const back = this.rollBackRefused(refusal);
+      if (back === "rolled-back") {
+        changed = true;
+        this.rolledBack = true;
       }
+      if (back === "nothing" && !this.refusedAtStart && !record.needsSeed())
+        changed = this.setAsideRefused(refusal);
+    } else if (!this.refusedAtStart && !record.needsSeed()) {
+      changed = this.setAsideRefused(refusal);
     }
-    // as for a refused kind: the supervisor's own retry launches on the start record, or, the window closed, the
-    // one restart owed is asked once
+    // as for a refused kind: the supervisor's own retry launches on the record put back or the start record, or,
+    // the window closed, the one restart owed is asked once
     if (changed && state.phase === "restarting") this.pendingRestart = true;
     if (state.phase === "failed" && (changed || this.pendingRestart)) {
       this.pendingRestart = false;
@@ -1077,6 +1089,55 @@ export class IndexService implements StoreClientPort {
           );
         });
       }, 0);
+    }
+  }
+
+  /** S15.6 — a later start refused the file: it goes back to the last bytes the daemon took (`record.rollback()`).
+   * `rolled-back` when the file changed; `nothing` when it already holds them; `failed` when the write threw (logged:
+   * the file is left as it was, and the next refusal asks again). */
+  private rollBackRefused(refusal: string): "rolled-back" | "nothing" | "failed" {
+    let back: boolean;
+    try {
+      back = this.opts.record.rollback();
+    } catch (error) {
+      this.logger.error(
+        "fieldd.index.rollback_failed",
+        "The refused enrollment record could not be rolled back",
+        error,
+      );
+      return "failed";
+    }
+    if (!back) return "nothing";
+    this.refused = { by: "daemon", rule: "start" };
+    this.logger.warn(
+      "fieldd.index.record_refused",
+      "The index daemon refused the enrollment record at a start; the last one it took is back on disk",
+      { by: "daemon", rolledBack: true, detail: refusal.slice(0, 512) },
+    );
+    return "rolled-back";
+  }
+
+  /** S15.5 as amended — the lost-record road, once per boot: the refused record set aside with its bytes and the
+   * start record written in its place. Answers whether the file changed. */
+  private setAsideRefused(refusal: string): boolean {
+    const record = this.opts.record;
+    this.refusedAtStart = true;
+    try {
+      if (!record.setAsideRefused()) return false;
+      record.writeStartRecord();
+      this.logger.warn(
+        "fieldd.index.record_refused_at_start",
+        "The index daemon refused the enrollment record at its start; it is set aside and the record is seeded again",
+        { detail: refusal.slice(0, 512) },
+      );
+      return true;
+    } catch (error) {
+      this.logger.error(
+        "fieldd.index.refused_record_not_replaced",
+        "The refused enrollment record could not be replaced by the start record",
+        error,
+      );
+      return false;
     }
   }
 
