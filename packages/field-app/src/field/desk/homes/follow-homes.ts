@@ -5,7 +5,13 @@ import { currentDesk, type MountedDesk, subscribeDesk } from "../desk-door";
 import { readAtWorkElsewhere, shareAtWork } from "./at-work-share";
 import type { HomeDoor } from "./home-door";
 import { type Settle, type SettleSources, settleOver } from "./home-settle";
-import { type DeskHomesDeps, type HomeReadings, publishHomes, startDeskHomes } from "./homes";
+import {
+  type DeskHomesDeps,
+  type HomeReadings,
+  publishHomes,
+  startDeskHomes,
+  windowPendingHomes,
+} from "./homes";
 
 /** The gate's words for an object living elsewhere (homes.ts `refusal`), said where none is read. */
 const LIVES_ELSEWHERE = "WO-2: the object lives on another desktop";
@@ -28,8 +34,10 @@ export const windowSettleSources: SettleSources = {
   onSync: (fn) => subscribeDocSync(fn),
 };
 
-/** WO mend A, 2026-11-28 (A8): the window's last reading of each board's homes, kept for the window's life: a fieldd
- * restart gives the window a new client, and the homes followed over it begin from this, never from nothing. */
+/** WO mend A, 2026-11-28 (A8): the window's last reading of each board's homes, kept for the page's life: homes started
+ * again in it (a board switched away and back, a desk remounted, a new client of the same fieldd) begin from this, never
+ * from nothing. *Corrected WO mend A2, 2026-11-28 (R4):* this said it lasts across a fieldd restart; a restart replaces
+ * the page. */
 export const windowHomeReadings: HomeReadings = new Map();
 
 export function followDeskHomes(
@@ -55,6 +63,15 @@ export function followDeskHomes(
       door,
       settle,
       memory,
+      pending: windowPendingHomes,
+      // WO mend A2 (R10): what stays that fieldd refused to keep is said, never swallowed
+      onKeepFailed: (_key, cause) => {
+        getRendererLogger()
+          .child({ component: "desk.homes" })
+          .warn("renderer.desk.home_keep_refused", "What an object keeps here was not kept", {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          });
+      },
       ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
       // WO-3: a claim that stands moves the object's staying props off the board, once (home-move.ts). WO mend A
       // (2026-11-28): the homes run the move themselves, at each scan until it has landed; a move that did not finish

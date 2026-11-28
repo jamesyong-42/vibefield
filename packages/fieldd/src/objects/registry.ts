@@ -37,10 +37,13 @@ function mergedHome(
   newer: NonNullable<ObjectRecord["home"]>,
 ): NonNullable<ObjectRecord["home"]> {
   const moved = older?.moved === true || newer.moved === true;
+  // WO mend A2 (2026-11-28): what a move took is kept once, the older word's first
+  const took = older?.took ?? newer.took;
   return {
     version: Math.max(older?.version ?? 0, newer.version) + 1,
     props: { ...(older?.props ?? {}), ...newer.props },
     ...(moved ? { moved: true } : {}),
+    ...(took !== undefined ? { took } : {}),
   };
 }
 
@@ -66,21 +69,27 @@ export class ObjectsRegistry {
     this.#mint = opts.mint ?? mintRef;
   }
 
-  /** The store's one read, and how many records it served. Never throws (ObjectsStore.boot). WO mend A, 2026-11-28
-   * (A11): a kept entry the window marked gone is dropped now, at this start, when no undo of this desktop's can bring
-   * its object back (a window's ⌘Z dies with its session, which a fieldd start ends; an agent's undo lives in this
-   * fieldd's memory, `undo.ts`). Its name stays, as a drop's does. A record the store cannot write keeps its entry,
-   * dropped at a later start. */
+  /** The store's one read, and how many records it served. Never throws (ObjectsStore.boot). WO mend A2, 2026-11-28
+   * (cost 4): a kept entry the window marked gone more than `OBJECT_HOME_LIMITS.GONE_KEEP_MS` ago is dropped now, its
+   * name kept; one marked before `goneAt` was kept is given this start's time. A gone entry is never dropped wholesale
+   * at a start: another desktop's undo can still bring its object back. A record the store cannot write is held as read.
+   * *Corrected 2026-11-28:* WO mend A dropped every gone entry at fieldd's next start. */
   boot(): number {
     const records = this.opts.store.boot();
+    const now = this.#now();
     for (const record of records) {
-      if (record.home?.gone !== true) {
+      const home = record.home;
+      if (
+        home?.gone !== true ||
+        (home.goneAt !== undefined && now - home.goneAt <= OBJECT_HOME_LIMITS.GONE_KEEP_MS)
+      ) {
         this.#hold(record);
         continue;
       }
       const { home: _gone, ...name } = record;
+      const next = home.goneAt === undefined ? { ...record, home: { ...home, goneAt: now } } : name;
       try {
-        this.#keep(name);
+        this.#keep(next);
       } catch {
         this.#hold(record);
       }
@@ -197,6 +206,7 @@ export class ObjectsRegistry {
   /** One object's kept props, or undefined when this desktop keeps none for it. */
   homeOf(docId: string, key: string): ObjectHomeEntry | undefined {
     const ref = this.#places.get(placeOf(docId, key));
+    if (ref !== undefined && this.opts.store.homeUnread(ref)) return undefined;
     const home = ref === undefined ? undefined : this.#records.get(ref)?.home;
     return home === undefined ? undefined : { key, ...home };
   }
@@ -205,9 +215,32 @@ export class ObjectsRegistry {
   homesOn(docId: string): ObjectHomeEntry[] {
     const out: ObjectHomeEntry[] = [];
     for (const record of this.#records.values())
-      if (record.docId === docId && record.home !== undefined)
+      if (
+        record.docId === docId &&
+        record.home !== undefined &&
+        !this.opts.store.homeUnread(record.ref)
+      )
         out.push({ key: record.key, ...record.home });
     return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  }
+
+  /** WO mend A2, 2026-11-28 (R7): the keys of a board whose kept props this build cannot read (kept as read). */
+  unreadOn(docId: string): string[] {
+    const out: string[] = [];
+    for (const record of this.#records.values())
+      if (record.docId === docId && this.opts.store.homeUnread(record.ref)) out.push(record.key);
+    return out.sort();
+  }
+
+  /** R7: refused for an object whose kept props this build cannot read: nothing is written over them. */
+  #unreadRefused(docId: string, key: string): void {
+    const ref = this.#places.get(placeOf(docId, key));
+    if (ref !== undefined && this.opts.store.homeUnread(ref))
+      throw new RpcCallError(
+        "PRECONDITION_FAILED",
+        "this desktop keeps props for that object that this VibeField cannot read; they are left as they are",
+        false,
+      );
   }
 
   /** Patch one object's kept props (a `null` takes a prop out) and, once, mark its move; the version rises. Refused
@@ -224,16 +257,9 @@ export class ObjectsRegistry {
       readonly took?: Readonly<Record<string, unknown>>;
     },
   ): ObjectHomeEntry {
+    this.#unreadRefused(docId, key);
     const known = this.#places.get(placeOf(docId, key));
-    if (
-      (known === undefined || this.#records.get(known)?.home === undefined) &&
-      this.homesOn(docId).length >= OBJECT_HOME_LIMITS.ENTRIES
-    )
-      throw new RpcCallError(
-        "RESOURCE_EXHAUSTED",
-        "this desktop keeps props for as many objects of this board as it may",
-        false,
-      );
+    if (known === undefined || this.#records.get(known)?.home === undefined) this.#roomFor(docId);
     const ref = this.refFor(docId, key);
     const record = this.#required(ref);
     const props: Record<string, unknown> = { ...(record.home?.props ?? {}) };
@@ -242,6 +268,7 @@ export class ObjectsRegistry {
       else props[name] = value;
     }
     const gone = change.gone ?? record.home?.gone === true;
+    const goneAt = gone ? (change.gone === true ? this.#now() : record.home?.goneAt) : undefined;
     const took =
       record.home?.took ??
       (change.moved === true && change.took !== undefined ? change.took : undefined);
@@ -250,6 +277,7 @@ export class ObjectsRegistry {
       props,
       ...(change.moved === true || record.home?.moved === true ? { moved: true } : {}),
       ...(gone ? { gone: true } : {}),
+      ...(goneAt !== undefined ? { goneAt } : {}),
       ...(took !== undefined ? { took: { ...took } } : {}),
     });
     if (!kept.success)
@@ -262,6 +290,7 @@ export class ObjectsRegistry {
   /** WO mend A, 2026-11-28 (A11): set or take back one kept entry's gone mark, nothing else changed (the version rises
    * when it moves). Undefined when this desktop keeps nothing for the object: no name is minted. */
   markHomeGone(docId: string, key: string, gone: boolean): ObjectHomeEntry | undefined {
+    this.#unreadRefused(docId, key);
     const ref = this.#places.get(placeOf(docId, key));
     const home = ref === undefined ? undefined : this.#records.get(ref)?.home;
     if (ref === undefined || home === undefined) return undefined;
@@ -271,6 +300,7 @@ export class ObjectsRegistry {
 
   /** Take one object's kept props away, leaving its name. False when this desktop kept none (no name is minted). */
   dropHome(docId: string, key: string): boolean {
+    this.#unreadRefused(docId, key);
     const ref = this.#places.get(placeOf(docId, key));
     const record = ref === undefined ? undefined : this.#records.get(ref);
     if (record?.home === undefined) return false;
@@ -278,6 +308,28 @@ export class ObjectsRegistry {
     this.#keep(name);
     this.#homeChanged(docId);
     return true;
+  }
+
+  /** WO mend A2, 2026-11-28 (R10, cost 4): room for one more kept entry on a board. The bound counts the entries of
+   * objects on the board alone: a gone entry never refuses one; the oldest gone entries go first to make room. */
+  #roomFor(docId: string): void {
+    const homes = [...this.#records.values()].filter(
+      (record) => record.docId === docId && record.home !== undefined,
+    );
+    if (homes.length < OBJECT_HOME_LIMITS.ENTRIES) return;
+    const gone = homes
+      .filter((record) => record.home?.gone === true)
+      .sort((a, b) => (a.home?.goneAt ?? 0) - (b.home?.goneAt ?? 0));
+    if (homes.length - gone.length >= OBJECT_HOME_LIMITS.ENTRIES)
+      throw new RpcCallError(
+        "RESOURCE_EXHAUSTED",
+        "this desktop keeps props for as many objects of this board as it may",
+        false,
+      );
+    for (const record of gone.slice(0, homes.length - OBJECT_HOME_LIMITS.ENTRIES + 1)) {
+      const { home: _gone, ...name } = record;
+      this.#keep(name);
+    }
   }
 
   /** Hear each board whose kept props change. */

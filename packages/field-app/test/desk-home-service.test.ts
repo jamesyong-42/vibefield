@@ -138,6 +138,35 @@ describe("the roster across a dropped subscription (WO mend A, 2026-11-28, A5)",
   });
 });
 
+describe("the roster in the client's own order (WO mend A2, 2026-11-28, R8)", () => {
+  it("asks again at once when its subscription ends right after the client said it is connected again", async () => {
+    const roster = createHomeRoster();
+    let ended: (() => void) | undefined;
+    const statuses = new Set<() => void>();
+    const client = {
+      status: "ready",
+      onStatusChange: (fn: () => void) => {
+        statuses.add(fn);
+        return () => statuses.delete(fn);
+      },
+      subscribe: vi.fn(
+        async (_m: string, _p: unknown, _on: unknown, opts?: { onEnded?: () => void }) => {
+          ended = opts?.onEnded;
+          return { snapshot: [row(STABLE, "Studio Mac")], unsubscribe: vi.fn() };
+        },
+      ),
+    };
+    offs.push(followRoster(client as never, roster));
+    await microtasks();
+    // the socket drops and comes back: ready is said first, then the replay is refused and the subscription ends
+    for (const fn of [...statuses]) fn();
+    ended?.();
+    await microtasks();
+    expect(client.subscribe).toHaveBeenCalledTimes(2);
+    expect(desktopOf(roster, STABLE).name).toBe("Studio Mac");
+  });
+});
+
 describe("where objects live, as the desk lends it to kinds (WO-4, DESK_HOMES)", () => {
   /** A made A's pane (it lives on A); B shows the board. The roster names A "Studio Mac". */
   async function board() {

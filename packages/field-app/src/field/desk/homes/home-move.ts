@@ -1,7 +1,8 @@
 import { type CanvasEngine, type Entity, guardedTransaction } from "@vibecook/ice";
 import {
-  clearedByAnother,
+  boardValuesOwn,
   clearStays,
+  homeOf,
   staysAway,
   staysOnBoard,
   typeOfEntity,
@@ -43,6 +44,8 @@ import type { HomeDoor } from "./home-door";
 //  - it keeps beside its mark what it took (`took`), the board's own staying values as it read them, once: a desktop
 //    whose claim then lost late puts back these alone (homes.ts).
 // The homes run it (homes.ts `tidy`) on the desktop the object lives on, at each scan until it has moved.
+// WO mend A2, 2026-11-28: a mark is read against the board's values (R1, home-cell.ts `markOn`), and the home is read
+// again before the clear (R2): a move whose object went to another desktop meanwhile clears nothing.
 
 export interface MoveDeps {
   readonly engine: CanvasEngine;
@@ -86,7 +89,9 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
     // the board as it stands after the wait
     const read = now();
     if (read === undefined) return "nothing";
-    if (clearedByAnother(world, read.e, self)) return "waiting";
+    // WO mend A2 (R1): only values no move has spoken of, a true put-back's, or this desktop's own clear are kept as the
+    // object's: another desktop's clear, and a mark the board's values do not match, wait
+    if (!boardValuesOwn(world, read.e, read.widget, read.travels, self)) return "waiting";
     const values = staysOnBoard(world, read.e, read.widget, read.travels);
     const held = kept.entry?.props ?? {};
     const patch: Record<string, unknown> = {};
@@ -98,6 +103,9 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   deps.between?.();
   const after = now();
   if (after === undefined) return "nothing";
+  // WO mend A2 (R2): the object may have gone to another desktop while the store's half was out (a late loss): its board
+  // keeps the values, for the desktop it lives on to move, and nothing is cleared
+  if (homeOf(world, after.e)?.device !== self) return "waiting";
   // the mark goes with a clear that changes the board, and only then: a board this move found at its defaults says
   // nothing of who moved
   if (staysAway(world, after.e, after.widget, after.travels))
@@ -105,8 +113,16 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
       session.store,
       world,
       (tx) => {
-        clearStays(tx, world, after.e, after.widget, after.travels);
-        writeMoveMark(tx, world, after.e, { device: self, how: "moved" });
+        const written = clearStays(tx, world, after.e, after.widget, after.travels);
+        writeMoveMark(
+          tx,
+          world,
+          after.e,
+          after.widget,
+          after.travels,
+          { device: self, how: "moved" },
+          written,
+        );
       },
       { undoable: false, meta: { label: "vibefield.home.move" } },
     );

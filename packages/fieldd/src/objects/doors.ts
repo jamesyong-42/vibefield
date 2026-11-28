@@ -333,11 +333,16 @@ export function registerObjectDoors(api: ObjectDoorsApi, deps: ObjectDoorsDeps):
     knownBoard(docId);
     const device = deviceKept();
     objects.registry.readable();
-    const frame = () => ({
-      docId,
-      device,
-      entries: objects.registry.homesOn(docId),
-    });
+    const frame = () => {
+      // WO mend A2 (R7): the objects whose kept props this build cannot read, named so the window leaves them alone
+      const unread = objects.registry.unreadOn(docId);
+      return {
+        docId,
+        device,
+        entries: objects.registry.homesOn(docId),
+        ...(unread.length > 0 ? { unread } : {}),
+      };
+    };
     let off: (() => void) | undefined;
     return {
       snapshot: frame(),

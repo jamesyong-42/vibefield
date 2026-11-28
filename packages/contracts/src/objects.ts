@@ -411,6 +411,9 @@ export const OBJECT_HOME_LIMITS = {
   /** WO mend A, 2026-11-28 (A11): the objects one board keeps props for on one desktop, and so the entries one
    * `objects.home.subscribe` frame carries: the where-made objects of a board that live on this Mac. */
   ENTRIES: 256,
+  /** WO mend A2, 2026-11-28 (cost 4): how long an entry whose object left the board is kept, should an undo on another
+   * desktop bring the object back; sooner, oldest first, where the board's entries are needed. */
+  GONE_KEEP_MS: 30 * 24 * 60 * 60 * 1000,
 } as const;
 
 /** WO-2 — how an object's home was written: by the desktop that made it (`made`), or, for an object made before homes
@@ -447,24 +450,44 @@ const HomeProps = z.record(HomePropName, z.unknown()).superRefine((props, ctx) =
 /** WO-3 — a where-made object's staying props as fieldd keeps them, on the object's own record (`ObjectRecord.home`).
  * `version` rises with every change; `moved` marks the one-time move of a claimed object's values off the board. A json
  * prop is kept as its value, never the board's string of it. `gone` (WO mend A, 2026-11-28, A11): the window found the
- * object no longer on its board; fieldd drops a gone entry's values at its next start, when no undo of this desktop's
- * can bring the object back (a window's ⌘Z dies with its session, an agent's undo with fieldd's memory). */
-export const ObjectHomeKept = z
-  .object({
-    version: z.number().int().min(1),
-    props: HomeProps,
-    moved: z.boolean().optional(),
-    gone: z.literal(true).optional(),
-    /** WO mend A, 2026-11-28 (the put-back, bounded): the staying props the move took off the board, as the board held
-     * them before the claim, kept once and never changed. A desktop whose legacy claim lost late puts back these alone,
-     * never a write it made after them. */
-    took: HomeProps.optional(),
-  })
-  .passthrough();
+ * object no longer on its board.
+ * *Corrected WO mend A2, 2026-11-28 (cost 4):* this said fieldd drops a gone entry at its next start. A fieldd start
+ * replaces the window's document, so this desktop's own undo cannot bring the object back after it, but another
+ * desktop's can; so a gone entry is kept `GONE_KEEP_MS` from `goneAt`, and goes sooner only oldest first, where the
+ * board's `ENTRIES` are needed for an object on the board. */
+const homeKeptShape = {
+  version: z.number().int().min(1),
+  props: HomeProps,
+  moved: z.boolean().optional(),
+  gone: z.literal(true).optional(),
+  /** WO mend A2, 2026-11-28 (cost 4): when the entry was marked gone (fieldd's clock, ms) */
+  goneAt: z.number().int().min(0).optional(),
+  /** WO mend A, 2026-11-28 (the put-back, bounded): the staying props the move took off the board, as the board held
+   * them before the claim, kept once and never changed. A desktop whose legacy claim lost late puts back these alone,
+   * never a write it made after them. */
+  took: HomeProps.optional(),
+};
+
+/** WO mend A2 (R14): one object's kept values and what its move took, together within the entry's bound. */
+const withinEntry = (
+  kept: { readonly props: unknown; readonly took?: unknown },
+  ctx: z.RefinementCtx,
+): void => {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([kept.props, kept.took ?? null]),
+  ).byteLength;
+  if (bytes > OBJECT_HOME_LIMITS.ENTRY_BYTES)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "more than one object may keep" });
+};
+
+export const ObjectHomeKept = z.object(homeKeptShape).passthrough().superRefine(withinEntry);
 export type ObjectHomeKept = z.infer<typeof ObjectHomeKept>;
 
 /** WO-3 — one object's kept props on the wire: its key on the board beside them. */
-export const ObjectHomeEntry = ObjectHomeKept.extend({ key: DeskObjectKey }).passthrough();
+export const ObjectHomeEntry = z
+  .object({ ...homeKeptShape, key: DeskObjectKey })
+  .passthrough()
+  .superRefine(withinEntry);
 export type ObjectHomeEntry = z.infer<typeof ObjectHomeEntry>;
 
 /** WO-3 — `objects.home.get`: one object's kept props, and the desktop this fieldd is. */
@@ -528,6 +551,9 @@ export const ObjectsHomeSnapshot = z
     docId: DeskDocId,
     device: HomeDevice,
     entries: z.array(ObjectHomeEntry).max(OBJECT_HOME_LIMITS.ENTRIES),
+    /** WO mend A2, 2026-11-28 (R7): the objects whose kept props this fieldd cannot read: left alone by the window, and
+     * every write over them refused */
+    unread: z.array(DeskObjectKey).max(OBJECT_HOME_LIMITS.ENTRIES).optional(),
   })
   .passthrough();
 export type ObjectsHomeSnapshot = z.infer<typeof ObjectsHomeSnapshot>;

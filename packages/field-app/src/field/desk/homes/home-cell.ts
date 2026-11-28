@@ -46,7 +46,10 @@ export const HomeCell = defineBehavior(HOME_BEHAVIOR, {
   schema: {
     device: p.string(),
     at: p.string(),
-    how: p.enum(["made", "claimed"]),
+    // WO mend A2, 2026-11-28 (R3): a string the contract (`ObjectHome`) classifies, never an enum strata decodes: a later
+    // build's word must read as a home this build cannot read, never as no cell at all (strata drops a cell whose enum
+    // value it does not know)
+    how: p.string(),
   },
 });
 
@@ -74,11 +77,13 @@ export function homeOf(world: World, e: Entity): ObjectHome | undefined {
 
 // WO mend A, 2026-11-28 (A1) — THE MOVE'S MARK: a second host cell, written in the transaction that clears an object's
 // staying props off the board (home-move.ts) and in the one that puts them back (`restoreStays`), so a desktop that reads
-// the board knows whose move left its staying props at their defaults. `moved`: that desktop's move took them (into its
-// own store); `restored`: a desktop whose claim lost late put back what its own move took. A desktop whose move finds
-// ANOTHER desktop's `moved` mark keeps nothing as moved: the board's staying props are that desktop's clear, not the
-// object's values, and the desktop that holds them puts them back (homes.ts). The same host namespace and the same
-// reasons as the home's cell (above); an older build skips it.
+// the board knows whose move left its staying props as they are. `moved`: that desktop's move took them (into its own
+// store); `restored`: a desktop whose claim lost late put back what its own move took. The same host namespace and the
+// same reasons as the home's cell (above); an older build skips it.
+// WO mend A2, 2026-11-28 (R1): the mark and the cells it speaks of are separate keys of the object's map, each resolved
+// by its own last writer, so a merge can leave a page from one desktop's clear under another desktop's put-back mark. So
+// the mark carries `fp`, a digest of every staying value as its own transaction left them, and it is TRUE only while the
+// board's staying values match it (`markOn`): a mark that does not match says nothing (`unknown`), and a desktop reading it waits.
 
 /** The mark's behavior name. */
 export const MOVE_MARK_BEHAVIOR = "vibefield_host:moved";
@@ -88,7 +93,9 @@ export const MoveMarkCell = defineBehavior(MOVE_MARK_BEHAVIOR, {
   store: "durable",
   schema: {
     device: p.string(),
-    how: p.enum(["moved", "restored"]),
+    // R3: a string this build classifies, as the home's `how`
+    how: p.string(),
+    fp: p.string(),
   },
 });
 
@@ -97,32 +104,119 @@ export interface MoveMark {
   readonly how: "moved" | "restored";
 }
 
-/** The mark `e` carries: none, a mark, or one this build cannot read (read as another desktop's move: nothing is kept as
- * moved over it, so a value is never lost to it; at worst a move waits). */
+/** The mark as the board holds it now: none; a mark whose digest matches the board's staying values (`true`); or one
+ * that says nothing true of them (`unknown`: its digest does not match, or this build cannot read it). */
+export type MarkReading =
+  | { readonly is: "none" }
+  | { readonly is: "true"; readonly mark: MoveMark }
+  | { readonly is: "unknown"; readonly mark?: MoveMark };
+
+const MARK_DEVICE_CHARS = 128;
+const MARK_FP_CHARS = 32;
+
+/** The mark `e` carries, whatever the board's values: none, a mark, or one this build cannot read. */
 export function moveMarkOf(world: World, e: Entity): MoveMark | "unreadable" | undefined {
   const raw = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
   if (raw === undefined) return undefined;
   const { device, how } = raw;
-  return typeof device === "string" && device.length > 0 && (how === "moved" || how === "restored")
+  return typeof device === "string" &&
+    device.length > 0 &&
+    device.length <= MARK_DEVICE_CHARS &&
+    (how === "moved" || how === "restored")
     ? { device, how }
     : "unreadable";
 }
 
-/** Whether `e`'s staying props are at their defaults by ANOTHER desktop's move (its `moved` mark, or a mark this build
- * cannot read): a desktop `device` keeps none of them as moved. */
-export function clearedByAnother(world: World, e: Entity, device: string): boolean {
+/** The mark read against the board's staying values now (R1). */
+export function markOn(
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+): MarkReading {
+  const raw = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
+  if (raw === undefined) return { is: "none" };
   const mark = moveMarkOf(world, e);
-  return mark === "unreadable" || (mark?.how === "moved" && mark.device !== device);
+  if (mark === "unreadable" || mark === undefined) return { is: "unknown" };
+  const fp = raw["fp"];
+  return typeof fp === "string" &&
+    fp.length <= MARK_FP_CHARS &&
+    fp === staysPrint(world, e, widget, travels)
+    ? { is: "true", mark }
+    : { is: "unknown", mark };
 }
 
-/** Write `mark` into `e`'s mark cell inside the caller's transaction (unless it holds it already). */
-export function writeMoveMark(tx: GuardedTx, world: World, e: Entity, mark: MoveMark): void {
-  const was = moveMarkOf(world, e);
-  if (was !== "unreadable" && was?.device === mark.device && was.how === mark.how) return;
-  const cell = { device: mark.device, how: mark.how };
-  if (world.get(e, MoveMarkCell.component) === undefined)
-    tx.addComponent(e, MoveMarkCell.component, cell);
+/** Whether a desktop `device` may keep the board's staying values of `e` as the object's own (its move's store half):
+ * no move has spoken of them, or a true mark says they are a put-back, or this desktop's own clear. Another desktop's
+ * true `moved` mark (its clear's defaults), and any mark that says nothing true, wait. */
+export function boardValuesOwn(
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  device: string,
+): boolean {
+  const read = markOn(world, e, widget, travels);
+  if (read.is === "none") return true;
+  if (read.is === "unknown") return false;
+  return read.mark.how === "restored" || read.mark.device === device;
+}
+
+/** cyrb53: a 53-bit digest, as base 36 (a fingerprint the board's own values are told by, never a secret's guard). */
+function digest(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** The digest of `e`'s staying values as the board holds them, raw, with `written` (what the caller's transaction writes:
+ * a name to its raw value) laid over them. */
+export function staysPrint(
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  written: Readonly<Record<string, unknown>> = {},
+): string {
+  const values = staysOf(widget, travels).map(({ group, names }) => {
+    const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
+    return [
+      group.name,
+      names.map((name) => (Object.hasOwn(written, name) ? written[name] : cell?.[name]) ?? null),
+    ];
+  });
+  return digest(JSON.stringify(values));
+}
+
+/** Write `mark` into `e`'s mark cell inside the caller's transaction, its digest the board's staying values with
+ * `written` (what the same transaction writes) laid over them. Answers whether it wrote (false: it held that mark). */
+export function writeMoveMark(
+  tx: GuardedTx,
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  mark: MoveMark,
+  written: Readonly<Record<string, unknown>>,
+): boolean {
+  const cell = {
+    device: mark.device,
+    how: mark.how,
+    fp: staysPrint(world, e, widget, travels, written),
+  };
+  const was = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
+  if (was?.["device"] === cell.device && was["how"] === cell.how && was["fp"] === cell.fp)
+    return false;
+  if (was === undefined) tx.addComponent(e, MoveMarkCell.component, cell);
   else tx.edit(e).set(MoveMarkCell.component, cell);
+  return true;
 }
 
 /** Write `home` into `e`'s cell inside the caller's transaction: added, or set whole where the object holds one. */
@@ -223,7 +317,8 @@ export function keptAtDefaults(
 /**
  * WO mend A, 2026-11-28 (A1) — put back on the board what a move took, inside the caller's transaction: each staying prop
  * `values` names whose board value is at its default now (what the clear left) is set to it, raw as its cell keeps it;
- * every other field is copied as the cell holds it, byte for byte, as `clearStays` does. Answers the names it put back.
+ * every other field is copied as the cell holds it, byte for byte, as `clearStays` does. Answers what it wrote: each name
+ * it put back, to its raw value.
  */
 export function restoreStays(
   tx: GuardedTx,
@@ -232,8 +327,8 @@ export function restoreStays(
   widget: WidgetType,
   travels: readonly string[],
   values: Readonly<Record<string, unknown>>,
-): string[] {
-  const restored: string[] = [];
+): Record<string, unknown> {
+  const restored: Record<string, unknown> = {};
   for (const { group, names } of staysOf(widget, travels)) {
     const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
     if (cell === undefined) continue;
@@ -245,9 +340,11 @@ export function restoreStays(
     });
     if (back.length === 0) continue;
     const next: Record<string, unknown> = { ...cell };
-    for (const name of back) next[name] = rawOf(group.fields[name], values[name]);
+    for (const name of back) {
+      next[name] = rawOf(group.fields[name], values[name]);
+      restored[name] = next[name];
+    }
     tx.edit(e).set(group.component, next);
-    restored.push(...back);
   }
   return restored;
 }
@@ -273,7 +370,7 @@ export function staysAway(
  * A group cell is one whole value in the document (strata keeps a component as one cell), so a cell is written only when
  * one of its staying props differs, and is written as the value it holds now with those fields alone at their defaults:
  * every other field, a travelling prop included, is copied raw, as the cell holds it (a json prop's string untouched),
- * so it stays byte for byte. Answers the names it put back.
+ * so it stays byte for byte. Answers what it wrote: each name it put back, to its raw default.
  */
 export function clearStays(
   tx: GuardedTx,
@@ -281,8 +378,8 @@ export function clearStays(
   e: Entity,
   widget: WidgetType,
   travels: readonly string[],
-): string[] {
-  const cleared: string[] = [];
+): Record<string, unknown> {
+  const cleared: Record<string, unknown> = {};
   for (const { group, names } of staysOf(widget, travels)) {
     const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
     if (cell === undefined) continue;
@@ -290,9 +387,33 @@ export function clearStays(
     const off = names.filter((name) => cell[name] !== defaults[name]);
     if (off.length === 0) continue;
     const next: Record<string, unknown> = { ...cell };
-    for (const name of off) next[name] = defaults[name];
+    for (const name of off) {
+      next[name] = defaults[name];
+      cleared[name] = defaults[name];
+    }
     tx.edit(e).set(group.component, next);
-    cleared.push(...off);
   }
   return cleared;
 }
+
+/** WO mend A2, 2026-11-28 (R13): the props of `widget` that stay, each at its kind's default, as a kind reads it (a json
+ * prop parsed). */
+export function staysDefaults(
+  widget: WidgetType,
+  travels: readonly string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { group, names } of staysOf(widget, travels)) {
+    const defaults = rawDefaults(widget, group);
+    for (const name of names) {
+      const raw = defaults[name];
+      out[name] =
+        group.fields[name]?.kind === "json" && typeof raw === "string" ? parseOr(raw) : raw;
+    }
+  }
+  return out;
+}
+
+/** WO mend A2 (cost 2): whether two staying values are the same, as a kind reads them. */
+export const sameValue = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);

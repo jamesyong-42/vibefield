@@ -13,11 +13,10 @@ import { onReconnectedOver } from "../../../reconnect";
 // desktop's own windows alone. Each answer is read as the contract says (the tolerant reader): one that does not parse
 // is refused here, never handed on as a value.
 
-/** WO mend A, 2026-11-28 (A5): a frame as the window takes it: its entries that parse, and the keys of those that do not
- * (each left alone: never read as kept nothing, never written over, never dropped). */
-export interface HomeFrame extends ObjectsHomeSnapshot {
-  readonly unread?: readonly string[];
-}
+/** WO mend A, 2026-11-28 (A5): a frame as the window takes it: its entries that parse, and in `unread` the keys of those
+ * that do not, fieldd's own (WO mend A2, R7) and the window's (each left alone: never read as kept nothing, never written
+ * over, never dropped). */
+export type HomeFrame = ObjectsHomeSnapshot;
 
 export interface HomeDoor {
   /** One object's kept props, and the desktop this fieldd is. */
@@ -45,7 +44,8 @@ type DoorClient = Pick<FielddClient, "request" | "subscribe"> &
  * key reads). */
 export function readHomeFrame(payload: unknown): HomeFrame | undefined {
   const whole = ObjectsHomeSnapshot.safeParse(payload);
-  if (whole.success) return { ...whole.data, unread: [] };
+  // WO mend A2 (R7): fieldd names the entries it cannot read itself; the window adds those it cannot read here
+  if (whole.success) return { ...whole.data, unread: whole.data.unread ?? [] };
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return undefined;
   const { entries, ...rest } = payload as { readonly entries?: unknown };
   if (!Array.isArray(entries)) return undefined;
@@ -62,7 +62,7 @@ export function readHomeFrame(payload: unknown): HomeFrame | undefined {
     const key = DeskObjectKey.safeParse((raw as { readonly key?: unknown } | null)?.key);
     if (key.success) unread.push(key.data);
   }
-  return { ...envelope.data, entries: good, unread };
+  return { ...envelope.data, entries: good, unread: [...(envelope.data.unread ?? []), ...unread] };
 }
 
 const read = <T>(

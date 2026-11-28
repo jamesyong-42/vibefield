@@ -32,6 +32,11 @@ const NO_HOMES: DeskHomeWait = {
   service: "objects.home",
   state: "not-started",
 };
+const READ_ONLY: DeskHomeWait = {
+  why: "unavailable",
+  service: "objects.home",
+  state: "board-read-only",
+};
 const UNREADABLE: DeskHomeWait = {
   why: "unavailable",
   service: "objects.home",
@@ -121,7 +126,11 @@ export function deskHomesService(
       // never starts them): nothing is known, so it is closed, in UNAVAILABLE's words
       if (h === null) return madeWhere(key) ? NO_HOMES : null;
       const unavailable = h.unavailable();
-      switch (h.stateOf(key)) {
+      const state = h.stateOf(key);
+      // WO mend A2, 2026-11-28 (R12): a homeless object on a board open read-only here is never claimed: a state that
+      // does not end, said as one, never "Checking" forever
+      if (state === "unhomed" && h.boardReadOnly()) return READ_ONLY;
+      switch (state) {
         case "settling":
         case "unhomed":
           return unavailable === undefined

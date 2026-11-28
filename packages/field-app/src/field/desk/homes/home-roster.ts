@@ -119,6 +119,8 @@ export function followRoster(
   let stopped = false;
   let off: (() => void) | undefined;
   let again = false;
+  /** the client connected again and has not replayed this subscription yet (R8) */
+  let freshConnection = false;
   const list = (payload: unknown): readonly unknown[] | undefined =>
     Array.isArray(payload) ? payload : undefined;
   const follow = (): void => {
@@ -134,6 +136,7 @@ export function followRoster(
             early.push(payload);
             return;
           }
+          freshConnection = false;
           const rows = list(payload);
           if (rows !== undefined && !stopped) roster.take(rows);
         },
@@ -142,6 +145,14 @@ export function followRoster(
             off = undefined;
             again = !stopped;
             roster.clear();
+            // WO mend A2 (R8): ended right after the client said it is connected again (it replays after that word):
+            // asked again now, once
+            if (again && freshConnection) {
+              freshConnection = false;
+              void Promise.resolve().then(() => {
+                if (again && !stopped) follow();
+              });
+            }
           },
         },
       )
@@ -170,6 +181,7 @@ export function followRoster(
   const offReconnected =
     typeof client.onStatusChange === "function"
       ? onReconnectedOver(client as FielddClient)(() => {
+          freshConnection = true;
           if (again && !stopped) follow();
         })
       : undefined;

@@ -18,6 +18,7 @@ function memoryStore() {
   const store = {
     boot: () => [],
     readable: () => undefined,
+    homeUnread: () => false,
     write: (record: ObjectRecord) => {
       held.set(record.ref, record);
     },
@@ -91,15 +92,21 @@ describe("an agent's undo of a remove: fieldd's registry names one record per ke
     const memory = memoryStore();
     const r = registryOver(memory);
     const r1 = r.refFor(DOC, "old-key", PANE);
-    r.setHome(DOC, "old-key", { patch: { url: "https://a.example/" }, moved: true });
+    r.setHome(DOC, "old-key", {
+      patch: { url: "https://a.example/" },
+      moved: true,
+      took: { url: "https://a.example/" },
+    });
     r.setHome(DOC, "new-key", { patch: { muted: true } });
     const stray = r.find(DOC, "new-key");
     if (stray === undefined) throw new Error("no stray ref was minted");
     r.grant(stray, "run-2", "handed", 5);
     r.remap(r1, "new-key");
+    // WO mend A2, 2026-11-28: what the move took is kept through the merge, for a late loss's put-back
     expect(r.homeOf(DOC, "new-key")).toMatchObject({
       props: { url: "https://a.example/", muted: true },
       moved: true,
+      took: { url: "https://a.example/" },
     });
     expect(r.grantOf(r1, "run-2")).toMatchObject({ how: "handed" });
     expect(r.grantsOn(stray)).toEqual([]);

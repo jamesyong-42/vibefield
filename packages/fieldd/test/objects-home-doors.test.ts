@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CallerContext } from "@vibefield/contracts";
@@ -14,6 +14,7 @@ import {
   type ObjectDoorsAudit,
   registerObjectDoors,
 } from "../src/objects/doors";
+import { RecordSigner } from "../src/signed-record";
 import { capture, cleanupWorlds, DOC, type LoggedEvents, world } from "./desk-fixtures";
 
 // WO-3 (2026-11-27) — the per-Mac store: a where-made object's props that stay on this desktop, kept on the object's own
@@ -341,14 +342,17 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(h.desk.registry.find(DOC, "k1")).toBeUndefined();
   });
 
-  it("marks a kept entry gone and takes the mark back; a fieldd start drops a gone entry's values and keeps its name (A11)", async () => {
-    const h = world();
+  it("marks a kept entry gone and takes the mark back; a gone entry is kept GONE_KEEP_MS from its mark, never dropped wholesale at a start (A11; WO mend A2, cost 4)", async () => {
+    const clock = { now: 1_000_000 };
+    const h = world({ now: () => clock.now });
     const { ask } = doors(h.desk);
     await ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", patch: { url: SECRET } });
     await ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", patch: { url: RUN_ADDRESS } });
     await expect(
       ask("objects.home.set", WINDOW, { docId: DOC, key: "k1", gone: true }),
-    ).resolves.toMatchObject({ entry: { key: "k1", gone: true, props: { url: SECRET } } });
+    ).resolves.toMatchObject({
+      entry: { key: "k1", gone: true, goneAt: 1_000_000, props: { url: SECRET } },
+    });
     // an undo brought k2 back after it was marked: the mark is taken back, nothing else changed
     await ask("objects.home.set", WINDOW, { docId: DOC, key: "k2", gone: true });
     await expect(
@@ -359,13 +363,15 @@ describe("the per-Mac store's doors (WO-3)", () => {
       ask("objects.home.set", WINDOW, { docId: DOC, key: "k9", gone: true }),
     ).rejects.toMatchObject({ kind: "NOT_FOUND" });
     expect(h.desk.registry.find(DOC, "k9")).toBeUndefined();
-    // within this fieldd's life a gone entry is kept: an undo here may still bring its object back
-    expect(h.desk.registry.homeOf(DOC, "k1")?.props).toEqual({ url: SECRET });
+    // a start within the keep finds it: another desktop's undo may still bring its object back
+    clock.now += OBJECT_HOME_LIMITS.GONE_KEEP_MS;
+    expect(h.reopen().registry.homeOf(DOC, "k1")?.props).toEqual({ url: SECRET });
+    // a start past it drops its values and keeps its name
+    clock.now += 1;
     const again = h.reopen();
     expect(again.registry.homeOf(DOC, "k1")).toBeUndefined();
     expect(again.registry.find(DOC, "k1")).toBeDefined();
     expect(again.registry.homeOf(DOC, "k2")?.props).toEqual({ url: RUN_ADDRESS });
-    // and the drop is on disk: a second start finds the name alone
     expect(h.reopen().registry.homeOf(DOC, "k1")).toBeUndefined();
   });
 
@@ -403,8 +409,9 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(h.reopen().registry.homeOf(DOC, "k1")?.took).toEqual({ url: SECRET });
   });
 
-  it("keeps props for no more objects of one board than its bound, and a frame says no more than that (A11)", async () => {
-    const h = world();
+  it("keeps props for no more objects of one board than its bound, counting no gone entry: the oldest gone go first (A11; WO mend A2, R10)", async () => {
+    const clock = { now: 5_000 };
+    const h = world({ now: () => clock.now });
     const { ask } = doors(h.desk);
     for (let i = 0; i < OBJECT_HOME_LIMITS.ENTRIES; i += 1)
       h.desk.registry.setHome(DOC, `k${i}`, { patch: { muted: true } });
@@ -416,6 +423,51 @@ describe("the per-Mac store's doors (WO-3)", () => {
     await expect(
       ask("objects.home.set", WINDOW, { docId: DOC, key: "k0", patch: { muted: false } }),
     ).resolves.toMatchObject({ entry: { key: "k0", version: 2 } });
+    // two leave the board, k7 first: a new object's props are kept, and the oldest gone entry goes for them
+    h.desk.registry.markHomeGone(DOC, "k7", true);
+    clock.now += 10;
+    h.desk.registry.markHomeGone(DOC, "k3", true);
+    await ask("objects.home.set", WINDOW, { docId: DOC, key: "one-more", patch: { muted: true } });
+    expect(h.desk.registry.homeOf(DOC, "k7")).toBeUndefined();
+    expect(h.desk.registry.homeOf(DOC, "k3")?.gone).toBe(true);
+    expect(h.desk.registry.homeOf(DOC, "one-more")?.props).toEqual({ muted: true });
     expect(h.desk.registry.homesOn(DOC)).toHaveLength(OBJECT_HOME_LIMITS.ENTRIES);
+  });
+
+  it("leaves kept props it cannot read as they are: never served, every write over them refused, named in the frame's unread, kept through other writes (WO mend A2, R7)", async () => {
+    const h = world();
+    const ref = h.refOf("k1");
+    const file = join(h.root, "objects", `${ref.slice("vf:obj/".length)}.json`);
+    const { signature: _was, ...body } = JSON.parse(readFileSync(file, "utf8"));
+    const later = { version: 3, props: { url: SECRET }, moved: "a later word" };
+    const malformed = { ...body, home: later };
+    const signer = new RecordSigner({ keyPath: join(h.root, "objects.key") });
+    writeFileSync(file, JSON.stringify({ ...malformed, signature: signer.sign(malformed) }), {
+      mode: 0o600,
+    });
+    const again = h.reopen();
+    const { ask, subs } = doors(again);
+    await expect(ask("objects.home.get", WINDOW, { docId: DOC, key: "k1" })).resolves.toMatchObject(
+      {
+        entry: null,
+      },
+    );
+    for (const set of [
+      { docId: DOC, key: "k1", patch: { url: RUN_ADDRESS } },
+      { docId: DOC, key: "k1", gone: true },
+      { docId: DOC, key: "k1", drop: true },
+    ])
+      await expect(ask("objects.home.set", WINDOW, set)).rejects.toMatchObject({
+        kind: "PRECONDITION_FAILED",
+      });
+    const frame = subs.get("objects.home.subscribe")?.(WINDOW, { docId: DOC }, () => {});
+    expect(ObjectsHomeSnapshot.parse(frame?.snapshot)).toMatchObject({
+      entries: [],
+      unread: ["k1"],
+    });
+    // a write of the record's name (its kind) keeps the kept props as they were read
+    again.registry.setKind(ref, "vibefield.browser-pane");
+    expect(JSON.parse(readFileSync(file, "utf8")).home).toEqual(later);
+    expect(h.reopen().registry.unreadOn(DOC)).toEqual(["k1"]);
   });
 });

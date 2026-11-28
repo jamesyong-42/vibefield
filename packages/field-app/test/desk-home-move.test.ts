@@ -205,18 +205,17 @@ describe("the move of a claimed object's staying props (WO-3)", () => {
     a.settles.waits.splice(0);
     await a.store.door.set({ docId: DOC, key: pane, patch: { url: SECRET }, moved: true });
     expect(cellOf(a, pane, "page")["url"]).toBe(SECRET);
-    // the next show: this desktop again, its fieldd's store as it was. A claim of an earlier session counts as stood only
-    // after its own settle (A1), whatever the store keeps: both claims settle again, a round after this show alone
+    // the next show: this desktop again, its fieldd's store as it was. Both claims settle again, a round after this show
+    // alone (A1); WO mend A2 (R5): the pane, whose move already landed, runs meanwhile, and its board's half is finished
     a.start();
     await microtasks();
-    expect(a.homes.stateOf(pane)).toBe("settling");
     expect(a.settles.waits.map((wait) => wait.saved)).toEqual([true, true]);
-    expect(cellOf(a, pane, "page")["url"]).toBe(SECRET);
+    expect(a.homes.stateOf(pane)).toBe("here");
+    expect(cellOf(a, pane, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
     a.settles.standAll();
     await microtasks();
     await microtasks();
     expect(a.homes.stateOf(pane)).toBe("here");
-    expect(cellOf(a, pane, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
     // the store's half was not written again: the move found it moved, and finished the board's half
     expect(a.store.entries.get(pane)).toMatchObject({
       version: 1,

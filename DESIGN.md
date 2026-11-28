@@ -6196,12 +6196,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   started. It is covered as it is elsewhere, its own body with its screen covered, in the same figure: **Checking**,
   then **where this runs**, over the kind's caption alone (**Browser** on a pane, **iOS Simulator** on a phone). While this
   desktop cannot know where it lives (its daemon's UNAVAILABLE: its data folder keeps no id, the object's home is
-  written in a form this build cannot read, or the desk has no homes), the first word is **Can't check** instead. Never
+  written in a form this build cannot read, or the desk has no homes; *added 2026-11-28 (WO mend A2)* ‹draft›: or the
+  board is open read-only here, so an object made before homes is never claimed on it), the first word is **Can't
+  check** instead. Never
   dark with nothing said, and never the sample page. Nothing of it runs or takes input, and **the bar** carries the
   board's acts alone, as for one that lives elsewhere: no act of its kind's and no Open, since none of them would write
   anything here. An agent's tool on it is answered with a wait (§9), never with its kind's defaults. A desktop that has
-  read where its objects live keeps that reading while its daemon is away or restarting, so a pane on its own Mac stays
-  live through a bounce; only a desktop that has never read it shows them covered.
+  read where its objects live keeps that reading while its daemon's connection drops and comes back, so a pane on its own
+  Mac stays live through it; only a desktop that has never read it shows them covered.
+  *Corrected 2026-11-28 (WO mend A2)* ‹draft›: this said a pane stays live "through a bounce", a daemon restart. It does
+  not: a restart replaces the window's document, and every live page with it. The desktop then reads where its objects
+  live again, and what lives here runs as soon as its daemon answers: an object made here, and one an earlier claim
+  already moved, without waiting out a claim's settle again. Only a claim whose move has not landed waits.
   **Nothing of it runs here, and nothing takes input:** the kind's live face is never mounted (no page, no simulator,
   and nothing that carries a press or a key to either), and the desk refuses to open one for it. **The bar** on it
   carries the board's acts alone, **Make a card**, **Duplicate**, **Tape it down**, **More** and **Delete** (§8 "The
@@ -6235,9 +6241,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   staying values into its own store, and its claim then loses at the merge. That desktop puts back on the board what its
   move took, the board's own values from before the claim and nothing written since, until the winning desktop's move
   takes them into its store; the winner's mark then lifts it, and the board holds none of them again. So the board is
-  never worse than it was before homes. It never happens for an object made after homes. **Each Mac keeps what stays for
-  at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac); a removed object's
-  entry goes at that Mac's next daemon start, when no undo there can bring it back.
+  never worse than it was before homes. It never happens for an object made after homes. *Corrected 2026-11-28 (WO mend
+  A2)* ‹draft›: it was put back once a session. With three or more desktops a merge can leave part of one put-back
+  under another desktop's clear, so a desktop puts back again while the board's values are not those its put-back
+  wrote, a few times a session at most, and the winner keeps nothing from the board while they disagree. On the desktop
+  it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is taken into
+  that desktop's store and then cleared, unless that desktop changed the same value itself meanwhile. **Each Mac keeps what stays for
+  at most 256 objects of one board** ‹draft› (the where-made objects of a board that live on that Mac). *Corrected
+  2026-11-28 (WO mend A2)* ‹draft›: a removed object's entry is kept 30 days, should an undo on another desktop bring it
+  back, and goes sooner only oldest first, when that board's 256 are needed (it went at the Mac's next daemon start).
+  A making on a desktop that does not know its own id yet is stamped "not known yet" and stamped again with the id once
+  that desktop knows it, in that session or a later one; what its maker handed it is kept only within the session that
+  made it.
   Where it lives is written into the board once, by the desktop that makes it, never
   by a plugin or an agent. **Objects made before this carry no desktop:** the first desktop that shows one after the
   update keeps it, once. It can be the wrong Mac, as the page said. The move takes a pre-change object's staying props

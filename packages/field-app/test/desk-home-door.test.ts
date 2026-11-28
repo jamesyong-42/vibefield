@@ -106,10 +106,30 @@ describe("the door's frames, whole and entry by entry (WO mend A, 2026-11-28, A5
     const { client } = clientOf({
       "objects.home.subscribe": { ...snapshot, entries: [...snapshot.entries, bad] },
     });
-    const seen: { entries: unknown[]; unread?: readonly string[] }[] = [];
+    const seen: { entries: unknown[]; unread?: readonly string[] | undefined }[] = [];
     await homeDoorOver(client).subscribe("doc-main", (frame) => seen.push(frame));
     expect(seen).toHaveLength(1);
     expect(seen[0]?.entries).toHaveLength(snapshot.entries.length);
     expect(seen[0]?.unread).toEqual(["k-bad"]);
+  });
+});
+
+describe("the keys fieldd names unread (WO mend A2, 2026-11-28, R7)", () => {
+  it("hands them on in the frame, beside those the window cannot read itself", async () => {
+    const snapshot = fixture("objects-home.snapshot.json") as ObjectsHomeSnapshot;
+    const bad = { key: "k-bad", version: 0, props: {} };
+    const whole = clientOf({ "objects.home.subscribe": { ...snapshot, unread: ["k-later"] } });
+    const seen: ObjectsHomeSnapshot[] = [];
+    await homeDoorOver(whole.client).subscribe("doc-main", (frame) => seen.push(frame));
+    expect(seen[0]?.unread).toEqual(["k-later"]);
+    const mixed = clientOf({
+      "objects.home.subscribe": {
+        ...snapshot,
+        entries: [...snapshot.entries, bad],
+        unread: ["k-later"],
+      },
+    });
+    await homeDoorOver(mixed.client).subscribe("doc-main", (frame) => seen.push(frame));
+    expect(seen[1]?.unread).toEqual(["k-later", "k-bad"]);
   });
 });

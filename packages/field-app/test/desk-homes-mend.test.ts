@@ -10,11 +10,17 @@ import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
 import { SAMPLE_URL } from "@vibefield/plugin-browser-pane";
 import { LoroDoc, LoroMap } from "loro-crdt";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { moveMarkOf } from "../src/field/desk/homes/home-cell";
+import { moveMarkOf, staysPrint } from "../src/field/desk/homes/home-cell";
 import type { HomeDoor } from "../src/field/desk/homes/home-door";
 import { propsHere } from "../src/field/desk/homes/home-props";
 import { deskHomesService } from "../src/field/desk/homes/home-service";
-import { type HomeReadings, publishHomes, startDeskHomes } from "../src/field/desk/homes/homes";
+import {
+  type HomeReadings,
+  MAX_PUT_BACKS,
+  type PendingHomes,
+  publishHomes,
+  startDeskHomes,
+} from "../src/field/desk/homes/homes";
 import { buildRegistry } from "../src/field-engine";
 import { createLiveGate } from "../src/surfaces/live/live-gate";
 import {
@@ -33,6 +39,7 @@ import { HOME_CELL } from "./desk-kinds-bundled";
 
 const SECRET = "https://mail.example.com/inbox?account=7";
 const NEWER = "https://mail.example.com/inbox?account=8";
+const OLDER = "https://mail.example.com/inbox?account=6";
 
 const opened: Desktop[] = [];
 const offs: (() => void)[] = [];
@@ -116,7 +123,11 @@ function handDoor(d: Desktop) {
 function startOver(
   d: Desktop,
   door: HomeDoor,
-  extra: { memory?: HomeReadings; later?: (fn: () => void) => () => void } = {},
+  extra: {
+    memory?: HomeReadings;
+    later?: (fn: () => void) => () => void;
+    pending?: PendingHomes;
+  } = {},
 ) {
   d.homes = startDeskHomes({
     engine: d.ce,
@@ -275,6 +286,53 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     expect(markOn(a, key)).toEqual({ device: "local-a", how: "moved" });
     expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
     expect(a.store.sets.some((set) => set.drop === true)).toBe(false);
+  });
+
+  it("a loser leaves a true put-back of another loser's standing: it never writes its own over it (WO mend A2, R11)", async () => {
+    const { a, b, net, key } = await race();
+    net.connect();
+    await net.settleDown();
+    expect(markOn(a, key)).toEqual({ device: "local-a", how: "restored" });
+    // another loser's put-back lands over a's (its own values, its own true mark)
+    const e = a.entity(key) as Entity;
+    const widget = a.ce.catalog.widget(PANE);
+    const travels = WHERE_MADE(PANE)?.travels ?? [];
+    if (widget === undefined) throw new Error("no pane");
+    const other = "https://mail.example.com/inbox?account=9";
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: other, runAddress: "" });
+    a.ce.world.sync();
+    peerWrites(a, key, "comp:behavior:vibefield_host:moved", {
+      device: "local-c",
+      how: "restored",
+      fp: staysPrint(a.ce.world, e, widget, travels),
+    });
+    const sent = a.sent.length;
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(markOn(a, key)).toEqual({ device: "local-c", how: "restored" });
+    expect(a.sent.length).toBe(sent);
+    void b;
+  });
+
+  it("a loser puts back again whenever its put-back is overwritten, up to its bound a session (WO mend A2, R1, R11)", async () => {
+    const { a, net, key } = await race();
+    net.connect();
+    await net.settleDown();
+    expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+    const putBack: boolean[] = [];
+    for (let i = 0; i < MAX_PUT_BACKS + 3; i += 1) {
+      // a clear of another desktop's, its mark not true of the values it left: a's put-back was overwritten
+      peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: SAMPLE_URL, runAddress: "" });
+      peerWrites(a, key, "comp:behavior:vibefield_host:moved", {
+        device: "local-c",
+        how: "moved",
+        fp: `x${i}`,
+      });
+      for (let r = 0; r < 4; r += 1) await microtasks();
+      putBack.push(cellOf(a, key, "page")["url"] === SECRET);
+    }
+    // the first put-back was one of the bound's: seven more, then it stops
+    expect(putBack.filter(Boolean)).toHaveLength(MAX_PUT_BACKS - 1);
+    expect(putBack.slice(MAX_PUT_BACKS - 1).some(Boolean)).toBe(false);
   });
 
   it("a loser that moved only its kind's defaults keeps nothing, and puts nothing back", async () => {
@@ -466,7 +524,7 @@ describe("a desk fails closed only where nothing is known (A8)", () => {
     expect(homes.kept(key)?.props["url"]).toBe(NEWER);
   });
 
-  it("a fieldd bounce: the homes started again stay live on the last reading, then read fieldd's", async () => {
+  it("homes started again in the same page (a board switched away and back) stay live on the last reading, then read fieldd's", async () => {
     const memory: HomeReadings = new Map();
     const a = open("a");
     const first = startOver(a, a.store.door, { memory });
@@ -491,6 +549,259 @@ describe("a desk fails closed only where nothing is known (A8)", () => {
     await microtasks();
     expect(again.kept(key)?.props["url"]).toBe(NEWER);
     expect(memory.get(DOC)?.device).toBe("local-a");
+  });
+});
+
+describe("the homes' core, second pass (WO mend A2, 2026-11-28)", () => {
+  it("R11: a late loser never drops values it did not move: what it kept for an object made here stays", async () => {
+    const a = open("a");
+    a.start();
+    await microtasks();
+    iceMakes(a, PANE);
+    await microtasks();
+    const [key] = keysOf(a, PANE);
+    if (key === undefined) throw new Error("no pane");
+    await a.homes.keep(key, { url: SECRET });
+    // a write it did not make names another desktop's claim (a misbehaving peer)
+    peerWrites(a, key, HOME_CELL, {
+      device: "local-b",
+      at: "2026-11-28T00:00:00.000Z",
+      how: "claimed",
+    });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.homes.stateOf(key)).toBe("elsewhere");
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(a.store.sets.some((set) => set.drop === true)).toBe(false);
+  });
+
+  it("R9: a late loser leaves what it keeps alone while its kind is not in this window's catalog", async () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    // this desktop moved the pane in an earlier session; now another desktop's claim names it
+    await a.store.door.set({
+      docId: DOC,
+      key,
+      patch: { url: SECRET },
+      moved: true,
+      took: { url: SECRET },
+    });
+    peerWrites(a, key, HOME_CELL, {
+      device: "local-b",
+      at: "2026-11-28T00:00:00.000Z",
+      how: "claimed",
+    });
+    // this window's catalog lacks the pane's kind (its plugin off), while the window still reads it as where-made
+    const catalog = { ...a.ce.catalog, widget: () => undefined };
+    const engine = new Proxy(a.ce, {
+      get: (target, name) =>
+        name === "catalog"
+          ? catalog
+          : (target as unknown as Record<string | symbol, unknown>)[name],
+    });
+    a.homes = startDeskHomes({
+      engine,
+      docId: DOC,
+      door: a.store.door,
+      settle: a.settles.settle,
+      whereMade: WHERE_MADE,
+      onLost: (k) => a.lost.push(k),
+    });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.lost).toEqual([key]);
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(a.store.sets.some((set) => set.drop === true)).toBe(false);
+  });
+
+  it("R10: a keep fieldd refuses at its bound is said, and a move it refuses so is never asked again every few seconds", async () => {
+    const full = {
+      kind: "RESOURCE_EXHAUSTED",
+      retryable: false,
+      message: "as many objects as it may",
+    };
+    const a = open("a");
+    const key = legacyPane(a);
+    const base = a.store.door;
+    const door: HomeDoor = { ...base, set: () => Promise.reject(full) };
+    const keepFailed: string[] = [];
+    const moveFailed: string[] = [];
+    let retries = 0;
+    a.homes = startDeskHomes({
+      engine: a.ce,
+      docId: DOC,
+      door,
+      settle: a.settles.settle,
+      whereMade: WHERE_MADE,
+      now: () => a.clock,
+      later: () => {
+        retries += 1;
+        return () => undefined;
+      },
+      onKeepFailed: (k) => keepFailed.push(k),
+      onMoveFailed: (k) => moveFailed.push(k),
+    });
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    // the claim's move was refused: said, and not asked again
+    expect(moveFailed).toEqual([key]);
+    expect(retries).toBe(0);
+    // a maker's handed address, refused: said, never swallowed
+    const widget = a.ce.catalog.widget(PANE);
+    if (widget === undefined) throw new Error("no pane");
+    const e = a.ce.ops.spawnWidget(PANE, {
+      x: 900,
+      y: 40,
+      w: widget.defaultSize.w,
+      h: widget.defaultSize.h,
+      props: {},
+      undoable: false,
+    }) as Entity;
+    a.homes.madeHere(e, { url: NEWER });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(keepFailed).toEqual([a.keyOf(e)]);
+  });
+
+  it("R12: a homeless object on a board open read-only here says a state that does not end, never Checking", () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    offs.push(
+      publishHomes({
+        engine: a.ce,
+        stateOf: (k: string) => (k === key ? "unhomed" : undefined),
+        unavailable: () => undefined,
+        boardReadOnly: () => true,
+        subscribe: () => () => undefined,
+      } as never),
+    );
+    expect(deskHomesService(a.ce, undefined, WHERE_MADE).waiting?.(key)).toEqual({
+      why: "unavailable",
+      service: "objects.home",
+      state: "board-read-only",
+    });
+  });
+
+  it("R13: a prop taken out while a claim's move waits is never brought back from the board, agentRun above all", async () => {
+    const a = open("a");
+    const key = legacyPane(a, { url: SECRET, agentRun: "run-7" });
+    a.start();
+    await microtasks();
+    a.store.fail.beforeNext = true; // the first move fails: it waits
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    await a.homes.keep(key, { agentRun: null });
+    expect(a.homes.kept(key)?.props["agentRun"]).toBe("");
+    a.homes.dispose();
+    a.start();
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.entries.get(key)).toMatchObject({ moved: true });
+    expect(a.store.entries.get(key)?.props["agentRun"]).toBe("");
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(cellOf(a, key, "props")["agentRun"]).toBe("");
+  });
+
+  it("cost 2: an older build's fresh write of a claimed object's staying prop is taken into the store; a re-assert is cleared", async () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    a.start();
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    // a re-assert of what the move took: cleared, the store unchanged
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: SECRET, runAddress: "" });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    // an older build navigates: its fresh address is taken, then cleared off the board
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: NEWER, runAddress: "" });
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.entries.get(key)?.props["url"]).toBe(NEWER);
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+    // and again: each fresh write is taken, never only the first
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: OLDER, runAddress: "" });
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.entries.get(key)?.props["url"]).toBe(OLDER);
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+    // a newer word of this desktop's wins over an older build's not yet cleared: never taken over it
+    const mine = "https://mail.example.com/inbox?account=5";
+    await a.homes.keep(key, { url: mine });
+    peerWrites(a, key, "comp:vibefield.browser-pane:page", { url: NEWER, runAddress: "" });
+    for (let i = 0; i < 6; i += 1) await microtasks();
+    expect(a.store.entries.get(key)?.props["url"]).toBe(mine);
+    expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+  });
+
+  it("cost 3: a making stamped provisionally in a session that closed is stamped again in a later one, once the desktop is known", async () => {
+    const kept = new Map<string, readonly string[]>();
+    const pending = {
+      load: (docId: string) => kept.get(docId) ?? [],
+      save: (docId: string, ids: readonly string[]) => void kept.set(docId, [...ids]),
+    };
+    const a = open("a");
+    const hand = handDoor(a);
+    hand.set({ is: "hold" });
+    startOver(a, hand.door, { pending });
+    await microtasks();
+    iceMakes(a, PANE);
+    await microtasks();
+    const [key] = keysOf(a, PANE);
+    if (key === undefined) throw new Error("no pane");
+    const first = a.homeOf(key)?.device;
+    expect(first).toMatch(/^pending-/);
+    expect(kept.get(DOC)).toEqual([first]);
+    // that window closes before its desktop is known; a later session of this desktop opens the board
+    a.homes.dispose();
+    startOver(a, a.store.door, { pending });
+    for (let i = 0; i < 3; i += 1) await microtasks();
+    expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "made" });
+    expect(a.homes.stateOf(key)).toBe("here");
+    expect(kept.get(DOC)).toEqual([]);
+  });
+
+  it("R7: what fieldd names unread is left alone: neither moved, nor dropped, nor written", async () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    const base = a.store.door;
+    const door: HomeDoor = {
+      ...base,
+      subscribe: (docId, onFrame) =>
+        base.subscribe(docId, (frame) => onFrame({ ...frame, unread: [key] })),
+    };
+    startOver(a, door);
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.store.sets).toEqual([]);
+    expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+  });
+});
+
+describe("a fieldd restart replaces the window's document (WO mend A2, 2026-11-28, R4, R5)", () => {
+  it("reads where its objects live again on the new document, and runs a claim whose move landed at once, never after its settle", async () => {
+    const a = open("a");
+    const key = legacyPane(a);
+    a.start();
+    await microtasks();
+    a.settles.standAll();
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    // fieldd restarts: main replaces the window's document; the new one opens the saved board, over the same fieldd
+    const saved = a.session.exportEnvelope(2);
+    a.homes.dispose();
+    const again = open("a", saved);
+    const homes = startOver(again, a.store.door);
+    await microtasks();
+    // what this desktop already moved runs as soon as fieldd answers; its claim settles again meanwhile
+    expect(homes.stateOf(key)).toBe("here");
+    expect(again.settles.waits.map((wait) => wait.saved)).toEqual([true]);
+    expect(homes.kept(key)?.props["url"]).toBe(SECRET);
+    expect(
+      createLiveGate({ engine: again.ce, registry: buildRegistry(), homes: () => homes })(key),
+    ).toEqual({
+      type: PANE,
+    });
+    expect(cellOf(again, key, "page")["url"]).toBe(SAMPLE_URL);
   });
 });
 

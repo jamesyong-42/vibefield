@@ -7,6 +7,8 @@ import { METHODS } from "../src/methods";
 import {
   OBJECT_HOME_LIMITS,
   ObjectHome,
+  ObjectHomeEntry,
+  ObjectHomeKept,
   ObjectRecord,
   ObjectsHomeGetResult,
   ObjectsHomeSetParams,
@@ -160,6 +162,24 @@ describe("the per-Mac store's doors (WO-3)", () => {
         home: { version: 1, props: { url: "https://b.example/" }, moved: true, took },
       }).home?.took,
     ).toEqual(took);
+  });
+
+  it("holds what a move took within the entry's own bound, beside its props (WO mend A2, 2026-11-28, R14)", () => {
+    const half = "x".repeat(OBJECT_HOME_LIMITS.ENTRY_BYTES / 2);
+    const entry = { key: "k1", version: 1, props: { url: half }, moved: true, took: { url: half } };
+    expect(ObjectHomeEntry.safeParse(entry).success).toBe(false);
+    const { key: _key, ...kept } = entry;
+    expect(ObjectHomeKept.safeParse(kept).success).toBe(false);
+    expect(ObjectHomeEntry.safeParse({ ...entry, took: { url: "x" } }).success).toBe(true);
+  });
+
+  it("carries when an entry went, and the keys fieldd cannot read in a frame (WO mend A2, cost 4, R7)", () => {
+    expect(
+      ObjectHomeEntry.parse({ key: "k1", version: 2, props: {}, gone: true, goneAt: 1_700 }).goneAt,
+    ).toBe(1_700);
+    expect(OBJECT_HOME_LIMITS.GONE_KEEP_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    const frame = { docId: "doc-1", device: "local-a", entries: [], unread: ["k9"] };
+    expect(ObjectsHomeSnapshot.parse(frame).unread).toEqual(["k9"]);
   });
 
   it("bounds the entries one board keeps on one desktop, and so one frame (WO mend A, A11)", () => {

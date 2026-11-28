@@ -72,6 +72,8 @@ export class ObjectsStore {
   readonly #signer: RecordSigner;
   readonly #guard: StoreGuard;
   readonly #logger: Logger;
+  /** WO mend A2 (R7): each record's kept props this build cannot read, as read, by ref */
+  readonly #unreadHomes = new Map<string, unknown>();
 
   constructor(private readonly opts: ObjectsStoreOptions) {
     this.#logger = opts.logger ?? createNoopLogger();
@@ -143,7 +145,10 @@ export class ObjectsStore {
     this.#guard.writable(record.ref);
     this.grants.ensure();
     const parsed = ObjectRecord.parse(record) as ObjectRecord & { signature?: string };
-    const { signature: _previous, grants: _moved, ...unsigned } = parsed;
+    const { signature: _previous, grants: _moved, ...read } = parsed;
+    // WO mend A2, 2026-11-28 (R7): kept props this build cannot read are written back as they were read, never erased
+    const raw = read.home === undefined ? this.#unreadHomes.get(record.ref) : undefined;
+    const unsigned = raw === undefined ? read : { ...read, home: raw };
     const path = join(this.opts.dir, `${record.ref.slice(REF_PREFIX.length)}.json`);
     const temp = `${path}.${process.pid}.tmp`;
     try {
@@ -155,6 +160,11 @@ export class ObjectsStore {
     } catch (error) {
       throw unwritten(codeOf(error));
     }
+  }
+
+  /** WO mend A2, 2026-11-28 (R7): whether the record `ref` holds kept props this build cannot read (kept as read). */
+  homeUnread(ref: ObjectRef): boolean {
+    return this.#unreadHomes.has(ref);
   }
 
   /** WO mend B (2026-11-28) — forget a name the registry merged into another (an undo's remap): its file goes, so a
@@ -194,12 +204,15 @@ export class ObjectsStore {
       raw !== null &&
       raw.home !== undefined &&
       parsed.data.home === undefined
-    )
+    ) {
+      // WO mend A2 (R7): kept aside as read, so no write erases it (`write`, `unreadHome`)
+      this.#unreadHomes.set(parsed.data.ref, raw.home);
       this.#logger.warn(
         "fieldd.objects.home_unreadable",
         "A desk object's kept props cannot be read; it keeps none here",
         { file: basename(path), key: parsed.data.key },
       );
+    }
     return parsed.data;
   }
 
