@@ -2,9 +2,11 @@
 /**
  * HR-V5b (2026-11-27; S18; DESIGN.md §8 "A reply as it arrives") — A REPLY AS IT ARRIVES, the rule (`chat/thread-stream.ts`).
  * What the window holds of each run's streamed reply (the newest frame, a newer message included; a cleared stream
- * leaving 2 s later), and the handoff: a message's baseline is the view's newest turn when its first frame was held,
- * and the growing reply is drawn until the view's newest turn names another session or a reply past it, or 2 s after
- * its stream was cleared. The preview and its row are never both drawn. The frames are the contracts' own fixtures.
+ * leaving 2 s later), and the handoff (S18 as amended 2026-11-28): a message's baseline is the view's newest turn when
+ * its first frame was held, or none; in each render, a newest turn of another session with no reply yet takes the
+ * message, one of another session that holds a reply hides it, the baseline's session hides it once a reply past the
+ * baseline lands, no newest turn draws it, and 2 s after its stream was cleared it leaves. A message the handoff hid is
+ * never drawn again. The preview and its row are never both drawn. The frames are the contracts' own fixtures.
  */
 
 import { readFileSync } from "node:fs";
@@ -100,8 +102,87 @@ describe("the handoff (S18): the preview and its row are never both drawn", () =
     if (preview === undefined) throw new Error("no preview");
     expect(previewShown(preview, S1, T0)).toBe(true);
     expect(previewShown(preview, { sessionId: "s1", lastReplyOrdinal: 846 }, T0)).toBe(false);
-    // another session: the conversation moved on
-    expect(previewShown(preview, { sessionId: "s2", lastReplyOrdinal: null }, T0)).toBe(false);
+    // another session whose newest turn holds a reply: the conversation moved on (S18 as amended 2026-11-28, rule 2;
+    // this read `{s2, null}` while any other session hid it, and a new session's first reply now stands, rule 1)
+    expect(previewShown(preview, { sessionId: "s2", lastReplyOrdinal: 3 }, T0)).toBe(false);
+  });
+
+  it("a new session takes the message: drawn in the render the view names it with no reply, and gone once its reply lands", () => {
+    // (a) a baseline in s1, then the view's newest turn is s2's, which holds no reply yet
+    const held = streamHeard(NONE, frame());
+    let previews = streamPreviewsOf(held, new Map(), S1);
+    const s2 = { sessionId: "s2", lastReplyOrdinal: null };
+    // judged in that same render, against its own newest turn, before the thread keeps anything of it
+    expect(streamPreviewOf(previews, s2, T0)?.text).toBe(PARTIAL.text);
+    previews = streamPreviewsOf(held, previews, s2);
+    expect(previews.get(PARTIAL.run)?.baseline).toEqual({
+      sessionId: "s2",
+      lastReplyOrdinal: null,
+    });
+    expect(streamPreviewOf(previews, s2, T0)?.text).toBe(PARTIAL.text);
+    const landed = { sessionId: "s2", lastReplyOrdinal: 3 };
+    expect(streamPreviewOf(previews, landed, T0)).toBeNull();
+  });
+
+  it("a message held while no view is drawn stands when the view first names a turn with no reply, and leaves when its reply lands", () => {
+    // (b) a baseline of none, then `{s1, null}`, then `{s1, 5}`
+    const held = streamHeard(NONE, frame());
+    let previews = streamPreviewsOf(held, new Map(), null);
+    expect(previews.get(PARTIAL.run)?.baseline).toEqual(baselineOf(null));
+    expect(streamPreviewOf(previews, null, T0)?.text).toBe(PARTIAL.text);
+    const first = { sessionId: "s1", lastReplyOrdinal: null };
+    expect(streamPreviewOf(previews, first, T0)?.text).toBe(PARTIAL.text);
+    previews = streamPreviewsOf(held, previews, first);
+    expect(streamPreviewOf(previews, first, T0)?.text).toBe(PARTIAL.text);
+    expect(streamPreviewOf(previews, { sessionId: "s1", lastReplyOrdinal: 5 }, T0)).toBeNull();
+  });
+
+  it("a message the handoff hid is never drawn again: not when the view goes, not as it grows; only a newer message starts afresh", () => {
+    // (c) a baseline of none, then the view names a turn that holds a reply: its row may already be drawn
+    let held = streamHeard(NONE, frame());
+    let previews = streamPreviewsOf(held, new Map(), null);
+    const replied = { sessionId: "s1", lastReplyOrdinal: 845 };
+    expect(streamPreviewOf(previews, replied, T0)).toBeNull();
+    previews = streamPreviewsOf(held, previews, replied);
+    // the view goes (no chain drawn): still hidden
+    previews = streamPreviewsOf(held, previews, null);
+    expect(streamPreviewOf(previews, null, T0)).toBeNull();
+    // the same message grows: still hidden
+    held = streamHeard(held, frame({ text: `${PARTIAL.text}, and more` }));
+    previews = streamPreviewsOf(held, previews, null);
+    expect(streamPreviewOf(previews, null, T0)).toBeNull();
+    previews = streamPreviewsOf(held, previews, replied);
+    expect(streamPreviewOf(previews, replied, T0)).toBeNull();
+    // a newer message of the run is judged afresh
+    held = streamHeard(held, frame({ message: "msg_02", index: 1, text: "Then" }));
+    previews = streamPreviewsOf(held, previews, replied);
+    expect(streamPreviewOf(previews, replied, T0)?.text).toBe("Then");
+  });
+
+  it("a message first held before the row of the one before it lands is hidden when that row lands (the accepted limit)", () => {
+    // (e) review 2's case M, as the thread composes the functions: one session, one turn
+    const at = (ms: number) => new Date(T0 + ms).toISOString();
+    const draws: (string | null)[] = [];
+    let held: ReadonlyMap<string, StreamHeld> = NONE;
+    let previews: ReturnType<typeof streamPreviewsOf> = new Map();
+    const step = (latest: { sessionId: string; lastReplyOrdinal: number | null }) => {
+      previews = streamPreviewsOf(held, previews, latest);
+      draws.push(streamPreviewOf(previews, latest, T0)?.text ?? null);
+    };
+    held = streamHeard(held, frame({ message: "msg_01", text: "First message", at: at(0) }));
+    step({ sessionId: "s1", lastReplyOrdinal: 10 });
+    held = streamHeard(held, frame({ message: "msg_02", index: 1, text: "Second", at: at(100) }));
+    step({ sessionId: "s1", lastReplyOrdinal: 10 });
+    // msg_01's row lands
+    step({ sessionId: "s1", lastReplyOrdinal: 11 });
+    held = streamHeard(
+      held,
+      frame({ message: "msg_02", index: 1, text: "Second, grown", at: at(200) }),
+    );
+    step({ sessionId: "s1", lastReplyOrdinal: 11 });
+    // msg_02's row lands
+    step({ sessionId: "s1", lastReplyOrdinal: 12 });
+    expect(draws).toEqual(["First message", "Second", null, null, null]);
   });
 
   it("a newest turn with no reply yet keeps it drawn until its first reply lands", () => {
@@ -112,12 +193,14 @@ describe("the handoff (S18): the preview and its row are never both drawn", () =
     expect(previewShown(preview, { sessionId: "s1", lastReplyOrdinal: 12 }, T0)).toBe(false);
   });
 
-  it("a message first held before the view told its newest turn is drawn until it tells one, never beside a row it may hold", () => {
+  it("a message first held before the view told its newest turn is drawn while it tells none, and never beside a row it may hold", () => {
+    // S18 as amended 2026-11-28: this said a turn with no reply hid it too; such a turn now takes it (rule 1)
     const [preview] = streamPreviewsOf(streamHeard(NONE, frame()), new Map(), null).values();
     if (preview === undefined) throw new Error("no preview");
     expect(preview.baseline).toEqual(baselineOf(null));
     expect(previewShown(preview, null, T0)).toBe(true);
-    expect(previewShown(preview, { sessionId: "s1", lastReplyOrdinal: null }, T0)).toBe(false);
+    expect(previewShown(preview, { sessionId: "s1", lastReplyOrdinal: null }, T0)).toBe(true);
+    expect(previewShown(preview, { sessionId: "s1", lastReplyOrdinal: 845 }, T0)).toBe(false);
   });
 
   it("a cleared stream is drawn 2 s more while its row has not landed", () => {

@@ -176,7 +176,7 @@
     },
     {
       "name": "another-session",
-      "about": "the view's newest turn names another session: the conversation moved on, and nothing is drawn",
+      "about": "the view's newest turn is another session's, and it holds a reply: the conversation moved on, and nothing is drawn",
       "steps": [
         {
           "at": "2026-11-27T10:00:02.000Z",
@@ -204,7 +204,7 @@
           "heard": null,
           "latest": {
             "sessionId": "s2",
-            "lastReplyOrdinal": null
+            "lastReplyOrdinal": 3
           },
           "draws": null
         }
@@ -212,7 +212,7 @@
     },
     {
       "name": "late-opener",
-      "about": "a message first held before the view told any newest turn: drawn until the view tells one, never beside a row the view may already hold",
+      "about": "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold, and the same message's next frame is not drawn either",
       "steps": [
         {
           "at": "2026-11-27T10:00:02.000Z",
@@ -253,6 +253,24 @@
         {
           "at": "2026-11-27T10:00:02.600Z",
           "heard": null,
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 845
+          },
+          "draws": null
+        },
+        {
+          "at": "2026-11-27T10:00:02.900Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "Halfway through it all",
+            "at": "2026-11-27T10:00:02.900Z"
+          },
           "latest": {
             "sessionId": "s1",
             "lastReplyOrdinal": 845
@@ -333,6 +351,225 @@
             "run": "r1",
             "text": "From the first run"
           }
+        }
+      ]
+    },
+    {
+      "name": "new-session",
+      "about": "a baseline in s1, then the view's newest turn is s2's with no reply yet: the new session takes the message and it stands as it grows; s2's reply lands: nothing is drawn",
+      "steps": [
+        {
+          "at": "2026-11-27T10:00:02.000Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "Starting over",
+            "at": "2026-11-27T10:00:02.000Z"
+          },
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 845
+          },
+          "draws": {
+            "run": "r1",
+            "text": "Starting over"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.200Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s2",
+            "lastReplyOrdinal": null
+          },
+          "draws": {
+            "run": "r1",
+            "text": "Starting over"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.400Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "Starting over from the top",
+            "at": "2026-11-27T10:00:02.400Z"
+          },
+          "latest": {
+            "sessionId": "s2",
+            "lastReplyOrdinal": null
+          },
+          "draws": {
+            "run": "r1",
+            "text": "Starting over from the top"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.600Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s2",
+            "lastReplyOrdinal": 3
+          },
+          "draws": null
+        }
+      ]
+    },
+    {
+      "name": "no-view",
+      "about": "held while no view is drawn: it stands; the view first names a turn with no reply: it still stands; the reply lands: nothing is drawn",
+      "steps": [
+        {
+          "at": "2026-11-27T10:00:02.000Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "First words",
+            "at": "2026-11-27T10:00:02.000Z"
+          },
+          "latest": null,
+          "draws": {
+            "run": "r1",
+            "text": "First words"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.300Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": null
+          },
+          "draws": {
+            "run": "r1",
+            "text": "First words"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.500Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "First words, and more",
+            "at": "2026-11-27T10:00:02.500Z"
+          },
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": null
+          },
+          "draws": {
+            "run": "r1",
+            "text": "First words, and more"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.800Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 5
+          },
+          "draws": null
+        }
+      ]
+    },
+    {
+      "name": "second-message-early",
+      "about": "the accepted limit: one session, one turn; msg_02's first frame is held before msg_01's row lands, and takes the foot; msg_01's row lands: msg_02 is hidden, and nothing is drawn until the end",
+      "steps": [
+        {
+          "at": "2026-11-27T10:00:02.000Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "First message",
+            "at": "2026-11-27T10:00:02.000Z"
+          },
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 10
+          },
+          "draws": {
+            "run": "r1",
+            "text": "First message"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.100Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_02",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 1,
+            "text": "Second",
+            "at": "2026-11-27T10:00:02.100Z"
+          },
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 10
+          },
+          "draws": {
+            "run": "r1",
+            "text": "Second"
+          }
+        },
+        {
+          "at": "2026-11-27T10:00:02.300Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 11
+          },
+          "draws": null
+        },
+        {
+          "at": "2026-11-27T10:00:02.400Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_02",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 1,
+            "text": "Second, grown",
+            "at": "2026-11-27T10:00:02.400Z"
+          },
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 11
+          },
+          "draws": null
+        },
+        {
+          "at": "2026-11-27T10:00:02.700Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s1",
+            "lastReplyOrdinal": 12
+          },
+          "draws": null
         }
       ]
     }

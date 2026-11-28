@@ -1756,22 +1756,27 @@ const STREAM_CASES: readonly {
     ],
   },
   {
+    // S18 as amended 2026-11-28: the other session's newest turn holds a reply (it held none, which now takes the
+    // message: `new-session`)
     name: "another-session",
     about:
-      "the view's newest turn names another session: the conversation moved on, and nothing is drawn",
+      "the view's newest turn is another session's, and it holds a reply: the conversation moved on, and nothing is drawn",
     steps: [
       { at: tick(0), heard: partialAt(0, "Reading the file"), latest: S1(845) },
-      { at: tick(200), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: null } },
+      { at: tick(200), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: 3 } },
     ],
   },
   {
+    // S18 as amended 2026-11-28: the turn the view tells holds a reply, so the handoff hides the message for good, and
+    // its next frame is not drawn either (a turn with no reply now takes it: `no-view`)
     name: "late-opener",
     about:
-      "a message first held before the view told any newest turn: drawn until the view tells one, never beside a row the view may already hold",
+      "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold, and the same message's next frame is not drawn either",
     steps: [
       { at: tick(0), heard: partialAt(0, "Halfway through"), latest: null },
       { at: tick(300), heard: partialAt(300, "Halfway through it"), latest: null },
       { at: tick(600), heard: null, latest: S1(845) },
+      { at: tick(900), heard: partialAt(900, "Halfway through it all"), latest: S1(845) },
     ],
   },
   {
@@ -1787,6 +1792,52 @@ const STREAM_CASES: readonly {
       },
       { at: tick(200), heard: clearOf("r2"), latest: S1(845) },
       { at: tick(200 + PREVIEW_LINGER_MS), heard: null, latest: S1(845) },
+    ],
+  },
+  {
+    name: "new-session",
+    about:
+      "a baseline in s1, then the view's newest turn is s2's with no reply yet: the new session takes the message and it stands as it grows; s2's reply lands: nothing is drawn",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "Starting over"), latest: S1(845) },
+      { at: tick(200), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: null } },
+      {
+        at: tick(400),
+        heard: partialAt(400, "Starting over from the top"),
+        latest: { sessionId: "s2", lastReplyOrdinal: null },
+      },
+      { at: tick(600), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: 3 } },
+    ],
+  },
+  {
+    name: "no-view",
+    about:
+      "held while no view is drawn: it stands; the view first names a turn with no reply: it still stands; the reply lands: nothing is drawn",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "First words"), latest: null },
+      { at: tick(300), heard: null, latest: S1(null) },
+      { at: tick(500), heard: partialAt(500, "First words, and more"), latest: S1(null) },
+      { at: tick(800), heard: null, latest: S1(5) },
+    ],
+  },
+  {
+    name: "second-message-early",
+    about:
+      "the accepted limit: one session, one turn; msg_02's first frame is held before msg_01's row lands, and takes the foot; msg_01's row lands: msg_02 is hidden, and nothing is drawn until the end",
+    steps: [
+      { at: tick(0), heard: partialAt(0, "First message"), latest: S1(10) },
+      {
+        at: tick(100),
+        heard: partialAt(100, "Second", { message: "msg_02", index: 1 }),
+        latest: S1(10),
+      },
+      { at: tick(300), heard: null, latest: S1(11) },
+      {
+        at: tick(400),
+        heard: partialAt(400, "Second, grown", { message: "msg_02", index: 1 }),
+        latest: S1(11),
+      },
+      { at: tick(700), heard: null, latest: S1(12) },
     ],
   },
 ];

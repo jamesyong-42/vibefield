@@ -179,7 +179,9 @@ function ThreadConversationOnce({
   useLayoutEffect(() => {
     if (chainless) setLatest(null);
   }, [chainless]);
-  // HR-V5b — the replies as they arrive, each message with the view's newest turn when its first frame was held
+  // HR-V5b — the replies as they arrive, each message with what the handoff kept of it (S18 as amended 2026-11-28):
+  // judged in the view's render against the newest turn it hands `tail`, then kept here against the same turn as the
+  // view told it (null while no chain is drawn), so a new session that takes a message never draws Thinking… between
   const streamed = useStreamPreviews(
     reading.state === "ready" ? reading.stream : undefined,
     latest,
@@ -434,8 +436,9 @@ const NO_PREVIEWS: StreamPreviews = new Map();
 const hearNothing = (): (() => void) => () => undefined;
 const holdNothing = (): ReadonlyMap<string, StreamHeld> => NO_HELD;
 
-/** The thread's growing replies: what the reading's stream holds, each message with its baseline (the view's newest
- * turn as this thread knew it when the message's first frame was held). */
+/** The thread's growing replies: what the reading's stream holds, each message with what the handoff kept of it (its
+ * baseline, the view's newest turn as this thread knew it when the first frame was held or a new session took it, and
+ * whether the handoff hid it). */
 function useStreamPreviews(
   stream: TranscriptStream | undefined,
   latest: StreamLatest | null,

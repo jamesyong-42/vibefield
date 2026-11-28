@@ -8,11 +8,17 @@ import type { SparkTranscriptPartial } from "@vibefield/contracts";
 //
 // - What the window holds (`StreamHeld`, by run): each run's newest frame, a newer `message` included, and when its
 //   stream was cleared (`partial-clear`: its turn or its run ended). A cleared stream leaves `PREVIEW_LINGER_MS` later.
-// - The handoff (`StreamPreview`): when a message's first frame is held, the baseline is the session and the newest
-//   reply's ordinal of the view's newest turn (`ConversationLatest`). The preview is drawn until the view's newest turn
-//   names another session or a reply past the baseline (rosetta's row has landed: the same render that draws the row
-//   draws no preview), or `PREVIEW_LINGER_MS` after its stream was cleared. A message first held before the view told
-//   any newest turn has no session in its baseline: once the view tells one, it is not drawn (its row may be held).
+// - The handoff (`StreamPreview`; S18 as amended 2026-11-28): a message's baseline is the session and the newest
+//   reply's ordinal of the view's newest turn (`ConversationLatest`) in the render that first holds it, or none when no
+//   view is drawn or it told no newest turn. In every render, against THAT render's newest turn (`previewShown`): a
+//   turn of another session (none included) that holds no reply yet takes the message (drawn, and its baseline from
+//   then on); one of another session that holds a reply hides it; in the baseline's session it is drawn until a reply
+//   past the baseline lands (rosetta's row has landed: the render that draws the row draws no preview); with no newest
+//   turn it is drawn; `PREVIEW_LINGER_MS` after its stream was cleared it leaves. A message the handoff hid is never
+//   drawn again; only a newer message of its run is judged afresh. The judgement is the render's, and the thread keeps
+//   its outcome after (`streamPreviewsOf`), so no render draws Thinking… in between. The frame's turn and index are not
+//   read: a message first held before the row of the message before it lands (one session) is hidden when that row
+//   lands, and Thinking… stands until its own row does (the accepted limit). Never both drawn.
 // - The thread draws the newest frame among the runs it holds; the transcript reader keeps them (`transcriptStream`).
 //
 // Six agents report a reply as it grows (Claude Code, Codex, Grok, Hermes, Kimi Code, OpenCode); for the others no
@@ -43,15 +49,16 @@ export interface StreamLatest {
   readonly lastReplyOrdinal: number | null;
 }
 
-/** The view's newest turn when a message's first frame was held. */
+/** The view's newest turn when a message's first frame was held, or the newest turn of a new session that took it. */
 export interface StreamBaseline {
   readonly sessionId: string | null;
   readonly lastReplyOrdinal: number | null;
 }
 
-/** A held stream with the baseline of its message. */
+/** A held stream with the baseline of its message, and whether the handoff has hidden it (for good). */
 export interface StreamPreview extends StreamHeld {
   readonly baseline: StreamBaseline;
+  readonly hidden: boolean;
 }
 
 /** What the thread holds of the streamed replies, by run: each with its message's baseline. */
@@ -112,8 +119,35 @@ export function baselineOf(latest: StreamLatest | null): StreamBaseline {
     : { sessionId: latest.sessionId, lastReplyOrdinal: latest.lastReplyOrdinal };
 }
 
+/** What the handoff keeps of a message. */
+interface Handoff {
+  readonly baseline: StreamBaseline;
+  readonly hidden: boolean;
+}
+
+/** What the handoff keeps of a message after a render that read the view's newest turn `latest` (S18 as amended
+ * 2026-11-28): a new session that holds no reply yet takes it as its baseline, a reply that hides it hides it for
+ * good, and anything else leaves it as it was (the same object). */
+function handoffAfter(was: Handoff, latest: StreamLatest | null): Handoff {
+  if (was.hidden || latest === null) return was;
+  const ordinal = latest.lastReplyOrdinal;
+  if (latest.sessionId !== was.baseline.sessionId)
+    return ordinal === null
+      ? { baseline: baselineOf(latest), hidden: false }
+      : { ...was, hidden: true };
+  return replyPast(ordinal, was.baseline) ? { ...was, hidden: true } : was;
+}
+
+/** Whether the newest reply's ordinal is past the baseline's: a baseline's none is passed by any reply. */
+function replyPast(ordinal: number | null, baseline: StreamBaseline): boolean {
+  return (
+    ordinal !== null && (baseline.lastReplyOrdinal === null || ordinal > baseline.lastReplyOrdinal)
+  );
+}
+
 /** The thread's previews after what the window holds changed, or the view's newest turn did: a run's message keeps
- * the baseline its first frame was held at; a new message takes `latest` as its baseline; a run no longer held leaves. */
+ * what the handoff kept of it, judged again against `latest`; a new message takes `latest` as its baseline; a run no
+ * longer held leaves. */
 export function streamPreviewsOf(
   held: ReadonlyMap<string, StreamHeld>,
   previous: StreamPreviews,
@@ -124,13 +158,18 @@ export function streamPreviewsOf(
   let same = held.size === previous.size;
   for (const [run, each] of held) {
     const was = previous.get(run);
-    const baseline =
-      was !== undefined && was.message === each.message ? was.baseline : baselineOf(latest);
-    if (was !== undefined && was.message === each.message && sameHeld(was, each))
-      next.set(run, was);
+    const kept = was !== undefined && was.message === each.message ? was : undefined;
+    const handoff = handoffAfter(kept ?? { baseline: baselineOf(latest), hidden: false }, latest);
+    if (
+      kept !== undefined &&
+      sameHeld(kept, each) &&
+      handoff.baseline === kept.baseline &&
+      handoff.hidden === kept.hidden
+    )
+      next.set(run, kept);
     else {
       same = false;
-      next.set(run, { ...each, baseline });
+      next.set(run, { ...each, baseline: handoff.baseline, hidden: handoff.hidden });
     }
   }
   return same ? previous : next;
@@ -147,25 +186,23 @@ function sameHeld(a: StreamHeld, b: StreamHeld): boolean {
   );
 }
 
-/** Whether `preview` is drawn in the render that reads the view's newest turn `latest` at `now` (S18). */
+/** Whether `preview` is drawn in the render that reads the view's newest turn `latest` at `now` (S18 as amended
+ * 2026-11-28, its rules (1) to (5)), judged against that render's own newest turn. */
 export function previewShown(
   preview: StreamPreview,
   latest: StreamLatest | null,
   now: number,
 ): boolean {
+  // (5) its stream cleared 2 s ago or more; and a message the handoff hid is never drawn again
   if (preview.clearedAt !== null && now - preview.clearedAt >= PREVIEW_LINGER_MS) return false;
-  const { baseline } = preview;
-  // the view's newest turn names another session: the conversation moved on, or the view told its first after the
-  // message was first held, and its row may already be drawn
-  if ((latest?.sessionId ?? null) !== baseline.sessionId) return false;
-  // a reply past the baseline: rosetta's row has landed, and the render that draws it draws no preview
-  const ordinal = latest?.lastReplyOrdinal ?? null;
-  if (
-    ordinal !== null &&
-    (baseline.lastReplyOrdinal === null || ordinal > baseline.lastReplyOrdinal)
-  )
-    return false;
-  return true;
+  if (preview.hidden) return false;
+  // (4) no newest turn: no view is drawn, or it told none
+  if (latest === null) return true;
+  // (1) a new session with no reply yet takes the message; (2) one that holds a reply: the conversation moved on, and
+  // the row may already be drawn
+  if (latest.sessionId !== preview.baseline.sessionId) return latest.lastReplyOrdinal === null;
+  // (3) a reply past the baseline: rosetta's row has landed, and the render that draws it draws no preview
+  return !replyPast(latest.lastReplyOrdinal, preview.baseline);
 }
 
 /** The growing reply the thread draws in this render: the newest frame of the runs held, when it is shown. */

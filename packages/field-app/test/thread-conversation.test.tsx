@@ -697,6 +697,44 @@ describe('a reply as it arrives (HR-V5b; S18; DESIGN.md §8 "A reply as it arriv
     expect($('[data-conv-row="tail"] [data-row="thinking"]')).toBeNull();
     stream.dispose();
   });
+
+  it("a new spark's first reply stands while no view is drawn, still stands when the view first names its session with no reply, and leaves in the render that draws the row", async () => {
+    // 2026-11-28 (S18 as amended, rule 1: a new session takes the message): the reply fell back to Thinking… in the
+    // render the view first named the new session's turn, though its row had not landed
+    const demo = createConversationDemo({ turns: 1, seed: 3, now: NOW, live: true });
+    const stream = transcriptStream();
+    const streamed = (thread: ReturnType<typeof threadOf>) => ({
+      ...thread,
+      reading: { ...thread.reading, stream } as TranscriptReading,
+    });
+    const runLine = line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true });
+    const alone = threadOf([runLine]);
+    expect(alone.spine.chain).toEqual([]);
+    await mount(<Thread demo={demo} thread={streamed(alone)} working />);
+    act(() => stream.heard(partial("The first words")));
+    await settle();
+    expect($(".tr-conv[data-conv-state]")).toBeNull();
+    expect($('[data-conv-row="tail"] [data-row="preview"]')?.textContent).toContain(
+      "The first words",
+    );
+
+    // the run names its session: the view is drawn, its newest turn still at work with no reply
+    const held = threadOf([runLine, sessionLine(2, "c1")]);
+    act(() => root?.render(<Thread demo={demo} thread={streamed(held)} working />));
+    await settle();
+    expect($(".tr-conv")?.getAttribute("data-conv-state")).toBe("ready");
+    expect($('[data-conv-row="tail"] [data-row="preview"]')?.textContent).toContain(
+      "The first words",
+    );
+    expect($('[data-conv-row="tail"] [data-row="thinking"]')).toBeNull();
+
+    // the reply lands from History's service: the render that draws it draws no growing one
+    act(() => demo.append("and then?"));
+    await settle();
+    expect(text()).toContain("and then?");
+    expect($('[data-row="preview"]')).toBeNull();
+    stream.dispose();
+  });
 });
 
 describe("the lines at the thread's top, over the reading the window holds (threadTopOf)", () => {
