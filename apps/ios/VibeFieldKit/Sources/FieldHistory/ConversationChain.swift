@@ -173,7 +173,8 @@ public final class ConversationChain {
         self?.reads[session] = nil
       },
       refused: { [weak self] refusal in
-        self?.feed.refused(session, refusal.said)
+        // what the thread says of it (fieldd's own words for a refused grant); the feed is never logged
+        self?.feed.refused(session, refusal.words)
         self?.reads[session] = nil
       },
       raw: { [weak self] turn in self?.held[session, default: [:]][turn.key] = turn })

@@ -503,7 +503,7 @@ struct ChatFeedTests {
     var asked: [String] = []
     let road: ChatFeed.ConversationRoad = { device in
       asked.append(device)
-      return { _ in .failure(.off) }
+      return { _ in .failure(.noPages) }
     }
     feed.attach(door, home: "dev-01HQ9S7UD1", conversation: road, names: ["dev-01HQ9S7XZ2": "loft"])
     let turn = feed.doorTurn

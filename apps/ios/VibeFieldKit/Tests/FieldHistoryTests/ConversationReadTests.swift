@@ -166,12 +166,39 @@ struct ConversationReadTests {
     withExtendedLifetime((first, second)) {}
   }
 
-  @Test("a source not to be had is said as its refusal, and nothing is subscribed")
+  @Test("a source not to be had is said as its refusal, and nothing is subscribed; fieldd's words never reach a log")
   func refusedOpen() async {
     let said = ConversationFrames()
-    let read = ConversationRead(sessionId: "s1", open: { _ in .failure(.off) }, sink: said.sink)
+    let lines = ConversationLogLines()
+    let words = "studio has not published its doors"
+    let read = ConversationRead(
+      sessionId: "s1", open: { _ in .failure(.ticket(words)) }, sink: said.sink, log: { lines.add($0) })
     await read.start()
-    #expect(said.frames == ["refused the desktop's History is not open to this phone"])
+    #expect(said.frames == ["refused the home refused this session's grant"])
+    #expect(ConversationRefusal.ticket(words).words == words, "the thread says fieldd's own words")
+    #expect(ConversationRefusal.ticket("").words == "the home refused this session's grant")
+    #expect(ConversationRefusal.noPages.words == "the desktop's History gives no pages")
+    #expect(!lines.all.isEmpty && lines.all.allSatisfy { !$0.contains(words) }, "\(lines.all)")
+  }
+
+  @Test("the road in the app: a grant fieldd refuses keeps its words; an answer that is not fieldd's is no ticket")
+  func openedRefusals() async {
+    func plane(_ refusal: any Error) -> HistoryDirectPlane {
+      HistoryDirectPlane(ticket: { _ in throw refusal }, session: { nil })
+    }
+    let off = FieldProductError(
+      kind: "UNAVAILABLE", message: "the desktop's direct read is off",
+      details: .object(["service": .string("index"), "state": .string("direct-plane-off")]))
+    guard case .failure(let refused) = await ConversationRead.opened("s1", plane: plane(off)) else {
+      Issue.record("a refused grant opened a read")
+      return
+    }
+    #expect(refused == .ticket("the desktop's direct read is off"))
+    guard case .failure(let other) = await ConversationRead.opened("s1", plane: plane(CancellationError())) else {
+      Issue.record("a failed ask opened a read")
+      return
+    }
+    #expect(other == .noTicket)
   }
 
   @Test("an older page: below the oldest turn held, with the snapshot's watermark; an expired grant renews once")

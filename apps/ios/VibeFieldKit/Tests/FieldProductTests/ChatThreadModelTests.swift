@@ -30,6 +30,17 @@ struct ChatThreadModelTests {
       raw: [run: raw])
   }
 
+  /// A record of one fresh run whose `session` lines name each of `sessions` in turn: a chain of them, oldest first.
+  static func chain(_ sessions: [String]) -> SparkTranscriptReading {
+    var raw: [JSONValue] = [line(1, "run", ["runtimeRunId": .string(run), "fresh": .bool(true)])]
+    for (index, session) in sessions.enumerated() {
+      raw.append(line(Int64(index + 2), "session", ["session": .string(session)]))
+    }
+    return .of(
+      runs: [SparkTranscriptRun(runtimeRunId: run, startedAt: "2026-11-27T10:00:00.000Z", fresh: true)],
+      raw: [run: raw])
+  }
+
   static func spark(new: Bool = false, live: String? = nil) -> ChatThreadSpark {
     ChatThreadSpark(
       facts: ChatFlowSpark(
@@ -97,20 +108,39 @@ struct ChatThreadModelTests {
     #expect(model.rows.isEmpty && model.spine == .empty)
   }
 
-  @Test("History's service can't give the conversation and nothing is held: not available, both lines and Try again")
+  @Test("History's service too old to read by turns and nothing held: not available, both lines and Try again")
   func unavailable() {
     var old = ChatThreadFeed()
     old.unsupported("s1")
     let expected = ChatThreadHold.unavailable(
       line: "Vela's conversation isn't available right now.", under: "VibeField is restarting it.", act: "Try again")
     #expect(Self.model(feed: old).hold == expected)
-    var refused = ChatThreadFeed()
-    refused.refused("s1", "the service restarts")
-    #expect(Self.model(feed: refused).hold == expected)
     // with what is held, the rows stand instead
     var kept = Self.held()
     kept.unsupported("s1")
     #expect(Self.model(feed: kept).hold == nil)
+    var keptRefused = Self.held()
+    keptRefused.refused("s1", "studio has not published its doors")
+    #expect(Self.model(feed: keptRefused).hold == nil)
+  }
+
+  @Test("a read refused with nothing held says the first read's second line, in its words, and offers no Try again")
+  func refusedSaysItsWords() {
+    var refused = ChatThreadFeed()
+    refused.refused("s1", "studio has not published its doors")
+    let model = Self.model(feed: refused)
+    #expect(model.hold == .unreadable(line: "Couldn't read Vela's conversation: studio has not published its doors"))
+    #expect(model.hold?.moving == false)
+    // two sessions, both stuck: the newest's answer is the one said
+    var two = ChatThreadFeed()
+    two.unsupported("s1")
+    two.refused("s2", "the desktop does not answer")
+    let chained = ChatThreadModels.model(
+      ChatThreadModelInput(
+        spark: Self.spark(), desktop: "studio", standing: .answering, reading: Self.chain(["s1", "s2"]),
+        writesSpine: true, feed: two, now: Self.at, locale: Locale(identifier: "en_US_POSIX"),
+        timeZone: TimeZone(identifier: "UTC") ?? .gmt))
+    #expect(chained.hold == .unreadable(line: "Couldn't read Vela's conversation: the desktop does not answer"))
   }
 
   @Test("a session still read, or withheld behind its first read, with nothing held: the reading hold, never empty")

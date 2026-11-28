@@ -15,9 +15,12 @@ import Foundation
 // - a desktop whose ticket says no spine (a VibeField from before this change): "‹desktop› can't show this
 //   conversation yet" over "Update VibeField on ‹desktop›.". Send keeps working there (build question 13, ruled at its
 //   lean 2026-11-26);
-// - History's service too old to read a conversation by its turns, or its read not to be had, with nothing held: "‹name›'s
-//   conversation isn't available right now." over "VibeField is restarting it." and Try again (the thread's
-//   Not available state of DESIGN.md §8, word for word, 2026-11-27: no sentence of its own);
+// - nothing held and every read of the chain ended, the newest's answer said: History's service too old to read a
+//   conversation by its turns gives "‹name›'s conversation isn't available right now." over "VibeField is
+//   restarting it." and Try again (the thread's Not available state of DESIGN.md §8, word for word, 2026-11-27: no
+//   sentence of its own); a read refused for any other reason gives the first read's second line, "Couldn't read
+//   ‹name›'s conversation: ‹its words›" (fieldd's, for a grant fieldd refused), with no Try again (HR-V7,
+//   2026-11-28: DESIGN.md §8 "The thread's states" keeps Not available for a service restarting or too old);
 // - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold.
 // Catching up… stands at the flow's foot while the service reads again and the thread keeps what it holds (HR-D5).
 
@@ -156,7 +159,11 @@ public enum ChatThreadModels {
         default: false
         }
       }
-      if stuck {
+      // every read ended with nothing held: the newest session's answer is said
+      if stuck, let newest = chain.reversed().lazy.compactMap({ input.feed.reads[$0] }).first {
+        if case .refused(let words) = newest {
+          return hold(.unreadable(line: ChatFlowWords.unreadable(name, words)))
+        }
         return hold(
           .unavailable(
             line: ChatFlowWords.unavailable(name), under: ChatFlowWords.restarting, act: ChatFlowWords.tryAgain))

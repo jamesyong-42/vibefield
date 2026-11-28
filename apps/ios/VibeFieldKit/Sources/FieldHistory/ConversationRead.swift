@@ -42,24 +42,33 @@ public protocol ConversationSubscription: AnyObject {
 
 extension TurnsSubscription: ConversationSubscription {}
 
-/// Why a session's read could not be had. Its words are fixed: a refusal's own message never reaches a log.
+/// Why a session's read could not be had. `said` is a fixed word, the only one a log line carries; what the thread
+/// says of it is `words`, which for a grant fieldd refused are fieldd's own (HR-V7, 2026-11-28; DESIGN.md §8
+/// "The thread's states": a refusal of another kind says the first read's second line, in fieldd's words).
 public enum ConversationRefusal: Error, Equatable, Sendable {
   /// the phone has no road to the desktop now (the mesh is down, its socket did not answer)
   case away
-  /// the desktop's direct read is not built or turned off
-  case off
-  /// the home gave no ticket, or one this build cannot read
+  /// the home answered with no ticket this build can read
   case noTicket
   /// the desktop's History service gives no pages (no REST address in its ticket)
   case noPages
+  /// fieldd refused the session's grant (its direct read off or not built, its doors not published, no egress, or
+  /// any other refusal), in its own words; never logged
+  case ticket(String)
 
   public var said: String {
     switch self {
     case .away: "the desktop does not answer"
-    case .off: "the desktop's History is not open to this phone"
     case .noTicket: "no grant for this session"
     case .noPages: "the desktop's History gives no pages"
+    case .ticket: "the home refused this session's grant"
     }
+  }
+
+  /// What the thread says of it: fieldd's own words for a grant it refused, else the fixed word.
+  public var words: String {
+    if case .ticket(let message) = self, !message.isEmpty { return message }
+    return said
   }
 }
 
@@ -310,13 +319,9 @@ extension ConversationRead {
     do {
       answer = try await plane.ticket(sessionId)
     } catch {
-      guard let refusal = error as? FieldProductError, let ticket = IndexTicketRefusal(error: refusal) else {
-        return .failure(.noTicket)
-      }
-      switch ticket {
-      case .directPlaneUnbuilt, .directPlaneOff: return .failure(.off)
-      default: return .failure(.away)
-      }
+      // fieldd's refusal keeps its words for the thread to say (HR-V7, 2026-11-28); anything else is no ticket
+      guard let refusal = error as? FieldProductError else { return .failure(.noTicket) }
+      return .failure(.ticket(refusal.message))
     }
     guard let ticket = try? IndexOpenTicket(json: answer) else { return .failure(.noTicket) }
     guard let base = ticket.restUrl else { return .failure(.noPages) }
