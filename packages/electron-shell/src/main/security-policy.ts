@@ -81,13 +81,22 @@ export function buildCsp(mode: ShellMode, importMapHashes: readonly string[] = [
   // in its own byte store (OPFS) and hands an <img> as a `blob:` URL it minted itself; a `blob:` URL
   // is this document's alone, so the token admits nothing from outside it. `img-src` only: workers,
   // scripts and connections gain nothing.
+  // HR-V5 (2026-11-28, S19.5): and `media-src` beside it, by the same reasoning — a video the History
+  // room read whole with a grant is played from an object URL this document made. `media-src` also
+  // admits the service's loopback origin: a video in Chat's thread is played by its address, and the
+  // address carries no credential. Main adds the window's grant to that window's media requests for
+  // the asset route of the one origin the grant was minted for (`media-grant.ts`), and the service
+  // refuses every route without a credential, so the open port plays nothing from any other loopback
+  // listener that it could not already reach without one. Scripts, styles, frames and connections
+  // gain nothing.
+  const media = "media-src 'self' blob: http://127.0.0.1:*; ";
   return (
     `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${pluginModules}${hashes}; ` +
     `style-src 'self' 'unsafe-inline' ${pluginModules}; ` +
     // AR-8c: `blob:` — an image in the History room is READ through a session's
     // client with its grant (an `<img src>` cannot carry a credential) into an
     // object URL this document made itself (AR-D40 (a), `history/asset-source.ts`).
-    `img-src 'self' data: blob: https://*.ts.net:* ${SCREENSHOT_STILL_SCHEME}:; ${workers}connect-src ${connect}; base-uri 'none'; object-src 'none'`
+    `img-src 'self' data: blob: https://*.ts.net:* ${SCREENSHOT_STILL_SCHEME}:; ${media}${workers}connect-src ${connect}; base-uri 'none'; object-src 'none'`
   );
 }
 

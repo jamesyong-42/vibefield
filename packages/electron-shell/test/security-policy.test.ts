@@ -128,17 +128,51 @@ describe("buildCsp", () => {
   });
 
   it.each(NON_DEV)(
-    "%s admits blob: images — the explorer's own stills — and blob: nowhere else (DK-4)",
+    "%s admits blob: images — the explorer's own stills — and blob: videos, and blob: nowhere else (DK-4, HR-V5)",
     (mode) => {
       const directives = (buildCsp(mode) as string).split(";").map((d) => d.trim());
       const img = directives.find((d) => d.startsWith("img-src "));
       expect(img?.split(" ")).toContain("blob:");
       for (const directive of directives) {
         if (directive.startsWith("img-src ")) continue;
+        // HR-V5 (2026-11-28, S19.5), changed in the open: `media-src` gains blob: too — a video the
+        // History room read whole with a grant plays from an object URL this document made, as its
+        // images do. Its own row is below.
+        if (directive.startsWith("media-src ")) continue;
         // smoke-like modes keep their blob: WORKERS (TP-S3a, above); nothing else gains blob:
         if (mode !== "production" && directive.startsWith("worker-src ")) continue;
         expect(directive.split(" "), directive).not.toContain("blob:");
       }
+    },
+  );
+
+  it.each(NON_DEV)(
+    "%s plays a video from the app, from its own object URLs and from a loopback listener on any port, and from nothing else (HR-V5)",
+    (mode) => {
+      const directives = (buildCsp(mode) as string).split(";").map((d) => d.trim());
+      const media = directives.filter((d) => d.startsWith("media-src "));
+      // HR-V5 (2026-11-28, S19.5): one directive, exactly these sources. The port is open for the reason
+      // connect-src's is (the service binds a new port at every start; the policy is fixed before the
+      // first window). No host off the device, no tailnet, no plain https.
+      expect(media).toEqual(["media-src 'self' blob: http://127.0.0.1:*"]);
+    },
+  );
+
+  it.each(NON_DEV)(
+    "%s keeps every directive it had before media-src, unchanged (HR-V5)",
+    (mode) => {
+      // The one directive HR-V5 adds is media-src: the policy with it taken out is the policy before.
+      const before =
+        `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' vibefield-plugin:; ` +
+        `style-src 'self' 'unsafe-inline' vibefield-plugin:; ` +
+        `img-src 'self' data: blob: https://*.ts.net:* vibefield-still:; ` +
+        `${mode === "production" ? "" : "worker-src 'self' blob:; "}` +
+        `connect-src ws://127.0.0.1:* http://127.0.0.1:*; base-uri 'none'; object-src 'none'`;
+      const without = (buildCsp(mode) as string)
+        .split("; ")
+        .filter((d) => !d.startsWith("media-src "))
+        .join("; ");
+      expect(without).toBe(before);
     },
   );
 
