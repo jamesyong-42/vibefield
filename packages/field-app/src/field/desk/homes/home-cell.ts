@@ -200,22 +200,37 @@ export function markOn(
 export const putBackStands = (read: MarkReading): boolean =>
   read.is === "mark" && read.mark.how === "restored" && read.split.length === 0;
 
-/** Whether a desktop `device` may keep the board's staying values of `e` as the object's own (its move's store half):
- * no move has spoken of them, a put-back stands, its own clear, or every value another desktop's clear left has been
- * written over since. A mark this build cannot read, a split, and another desktop's clear still standing, wait. */
-export function boardValuesOwn(
+/** What a desktop `device` may keep of the board's staying values of `e` as the object's own (its move's store half):
+ * none (`take: false`, it waits), or all but `leaveOut`. It waits for a mark this build cannot read, and for another
+ * desktop's clear still standing on a name (what it left may stand for values only that desktop's store holds).
+ * WO mend A4, 2026-11-28 (V1, V3): under a put-back or its own clear it never waits. It leaves out a name that is split
+ * (back at its default where the mark left a value: a merge, or a set back to the default), and a name the mark does not
+ * cover that is at its default: the desktop that holds such a value is a loser, and puts it back before it drops (homes.ts
+ * `lose`). A name left out is neither kept nor named in this desktop's mark, so the loser reads it as its own to supply. */
+export function boardTake(
   world: World,
   e: Entity,
   widget: WidgetType,
   travels: readonly string[],
   device: string,
-): boolean {
+): { readonly take: false } | { readonly take: true; readonly leaveOut: ReadonlySet<string> } {
   const read = markOn(world, e, widget, travels);
-  if (read.is === "none") return true;
-  if (read.is === "unknown" || read.split.length > 0) return false;
-  if (read.mark.how === "restored" || read.mark.device === device) return true;
-  // another desktop's clear: what it left (its kind's defaults) may stand for values only its store holds
-  return read.kept.length === 0;
+  if (read.is === "none") return { take: true, leaveOut: new Set() };
+  if (read.is === "unknown") return { take: false };
+  if (read.mark.how === "moved" && read.mark.device !== device && read.kept.length > 0)
+    return { take: false };
+  const leaveOut = new Set(read.split);
+  if (read.uncovered.length > 0) {
+    const uncovered = new Set(read.uncovered);
+    for (const { group, names } of staysOf(widget, travels)) {
+      const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
+      const defaults = rawDefaults(widget, group);
+      for (const name of names)
+        if (uncovered.has(name) && (cell?.[name] === undefined || cell[name] === defaults[name]))
+          leaveOut.add(name);
+    }
+  }
+  return { take: true, leaveOut };
 }
 
 /** cyrb53: a 53-bit digest, as base 36 (a fingerprint the board's own values are told by, never a secret's guard). */
@@ -243,14 +258,16 @@ export function staysPrint(
   widget: WidgetType,
   travels: readonly string[],
   written: Readonly<Record<string, unknown>> = {},
+  omit: ReadonlySet<string> = new Set(),
 ): string {
   const entries: string[] = [];
   for (const { group, names } of staysOf(widget, travels)) {
     const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
     for (const name of names)
-      entries.push(
-        `${name}=${valuePrint(Object.hasOwn(written, name) ? written[name] : cell?.[name])}`,
-      );
+      if (!omit.has(name))
+        entries.push(
+          `${name}=${valuePrint(Object.hasOwn(written, name) ? written[name] : cell?.[name])}`,
+        );
   }
   return entries.sort().join(",");
 }
@@ -265,11 +282,13 @@ export function writeMoveMark(
   travels: readonly string[],
   mark: MoveMark,
   written: Readonly<Record<string, unknown>>,
+  /** WO mend A4 (V1, V3): names the mark does not speak of (a move that left them to a loser to supply) */
+  omit: ReadonlySet<string> = new Set(),
 ): boolean {
   const cell = {
     device: mark.device,
     how: mark.how,
-    fp: staysPrint(world, e, widget, travels, written),
+    fp: staysPrint(world, e, widget, travels, written, omit),
   };
   const was = world.get(e, MoveMarkCell.component) as Record<string, unknown> | undefined;
   if (was?.["device"] === cell.device && was["how"] === cell.how && was["fp"] === cell.fp)
@@ -374,18 +393,20 @@ export function keptAtDefaults(
   return true;
 }
 
-/** WO mend A3, 2026-11-28 (T1): whether a put-back that stands still leaves out a value of `values` (what this desktop's
- * move took): a name the standing mark's build did not keep, at its default on the board, where `values` holds another.
- * A build keeping fewer props on its Mac put that put-back back; this build keeps that name, and puts it back itself. */
-export function putBackMisses(
+/** WO mend A3, 2026-11-28 (T1): the values of `values` (what this desktop's move took) a standing mark leaves out: each
+ * name the mark does not cover, at its default on the board, where `values` holds another. A build keeping fewer props on
+ * its Mac put that put-back back, or (WO mend A4, V1, V2, V3) the home's move left that name to the desktop that holds
+ * it; this desktop keeps that name, and puts it back itself. */
+export function putBackMissing(
   world: World,
   e: Entity,
   widget: WidgetType,
   travels: readonly string[],
   read: MarkReading,
   values: Readonly<Record<string, unknown>>,
-): boolean {
-  if (read.is !== "mark" || read.uncovered.length === 0) return false;
+): ReadonlySet<string> {
+  const missing = new Set<string>();
+  if (read.is !== "mark" || read.uncovered.length === 0) return missing;
   const uncovered = new Set(read.uncovered);
   for (const { group, names } of staysOf(widget, travels)) {
     const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
@@ -397,10 +418,20 @@ export function putBackMisses(
         cell?.[name] === defaults[name] &&
         rawOf(group.fields[name], values[name]) !== defaults[name]
       )
-        return true;
+        missing.add(name);
   }
-  return false;
+  return missing;
 }
+
+/** Whether a standing mark leaves out a value of `values` (`putBackMissing`). */
+export const putBackMisses = (
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  read: MarkReading,
+  values: Readonly<Record<string, unknown>>,
+): boolean => putBackMissing(world, e, widget, travels, read, values).size > 0;
 
 /**
  * WO mend A, 2026-11-28 (A1) — put back on the board what a move took, inside the caller's transaction: each staying prop
@@ -415,6 +446,8 @@ export function restoreStays(
   widget: WidgetType,
   travels: readonly string[],
   values: Readonly<Record<string, unknown>>,
+  /** WO mend A4 (V1, V2): these names alone, where given */
+  only?: ReadonlySet<string>,
 ): Record<string, unknown> {
   const restored: Record<string, unknown> = {};
   for (const { group, names } of staysOf(widget, travels)) {
@@ -422,7 +455,7 @@ export function restoreStays(
     if (cell === undefined) continue;
     const defaults = rawDefaults(widget, group);
     const back = names.filter((name) => {
-      if (!Object.hasOwn(values, name)) return false;
+      if (!Object.hasOwn(values, name) || (only !== undefined && !only.has(name))) return false;
       const raw = rawOf(group.fields[name], values[name]);
       return cell[name] === defaults[name] && raw !== defaults[name];
     });

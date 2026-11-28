@@ -1,9 +1,10 @@
-import { type CanvasEngine, type Entity, guardedTransaction } from "@vibecook/ice";
+import { type CanvasEngine, type Entity, guardedTransaction, type WidgetType } from "@vibecook/ice";
 import {
-  boardValuesOwn,
+  boardTake,
   clearStays,
   homeOf,
   staysAway,
+  staysOf,
   staysOnBoard,
   typeOfEntity,
   type WhereMadeOf,
@@ -47,6 +48,9 @@ import { asHost } from "./home-guard";
 // The homes run it (homes.ts `tidy`) on the desktop the object lives on, at each scan until it has moved.
 // WO mend A2, 2026-11-28: a mark is read against the board's values (R1, home-cell.ts `markOn`), and the home is read
 // again before the clear (R2): a move whose object went to another desktop meanwhile clears nothing.
+// WO mend A4, 2026-11-28 (V1, V3): under a put-back or its own clear the move never waits: it leaves out a split name and
+// an uncovered one at its default (home-cell.ts `boardTake`), keeps the rest, and its mark speaks only of what this
+// desktop's store holds, so the loser that holds a name left out reads it as its own to supply before it drops.
 
 export interface MoveDeps {
   readonly engine: CanvasEngine;
@@ -62,6 +66,18 @@ export interface MoveDeps {
  * board this window may not write; `waiting` (WO mend A): another desktop's move left the board's staying props at their
  * defaults, so nothing is kept as moved until that desktop puts them back. */
 export type MoveOutcome = "moved" | "nothing" | "waiting";
+
+/** WO mend A4 (V1, V3): the staying names of a kind not in `holds` (a mark leaves them unspoken). */
+export function notHeld(
+  widget: WidgetType,
+  travels: readonly string[],
+  holds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const { names } of staysOf(widget, travels))
+    for (const name of names) if (!holds.has(name)) out.add(name);
+  return out;
+}
 
 export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   const { engine, docId, key, door } = deps;
@@ -86,6 +102,8 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   const kept = await door.get(docId, key);
   // fieldd's word names this desktop: the mark this move writes, and the one it reads as another's
   const self = kept.device;
+  /** WO mend A4 (V1, V3): the staying names this desktop's store holds once the move lands: its mark speaks of those */
+  const holds = new Set(Object.keys(kept.entry?.props ?? {}));
   if (kept.entry?.moved !== true) {
     // the board as it stands after the wait
     const read = now();
@@ -93,8 +111,15 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
     // WO mend A2 (R1): only values no move has spoken of, a put-back that stands, or this desktop's own clear are kept as
     // the object's: another desktop's clear still standing, a split, and a mark this build cannot read, wait (read name by
     // name: WO mend A3, T1, T2)
-    if (!boardValuesOwn(world, read.e, read.widget, read.travels, self)) return "waiting";
-    const values = staysOnBoard(world, read.e, read.widget, read.travels);
+    const decided = boardTake(world, read.e, read.widget, read.travels, self);
+    if (!decided.take) return "waiting";
+    // WO mend A4 (V1, V3): a name left out is neither kept nor named in the mark: the loser that holds it supplies it
+    const values = Object.fromEntries(
+      Object.entries(staysOnBoard(world, read.e, read.widget, read.travels)).filter(
+        ([name]) => !decided.leaveOut.has(name),
+      ),
+    );
+    for (const name of Object.keys(values)) holds.add(name);
     const held = kept.entry?.props ?? {};
     const patch: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(values))
@@ -126,6 +151,7 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
             after.travels,
             { device: self, how: "moved" },
             written,
+            notHeld(after.widget, after.travels, holds),
           );
         },
         { undoable: false, meta: { label: "vibefield.home.move" } },

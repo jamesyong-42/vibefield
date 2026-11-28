@@ -8,16 +8,31 @@
 import { type Entity, setWidgetProps } from "@vibecook/ice";
 import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
 import { describe, expect, it } from "vitest";
-import { moveMarkOf } from "../src/field/desk/homes/home-cell";
+import { moveMarkOf, type WhereMadeOf } from "../src/field/desk/homes/home-cell";
+import { startDeskHomes } from "../src/field/desk/homes/homes";
 import {
   cellOf,
   type Desktop,
+  DOC,
   desktop,
   iceMakes,
   keysOf,
   microtasks,
   PANE,
+  PHONE,
+  WHERE_MADE,
 } from "./desk-homes-fixture";
+
+/** WO mend A4, 2026-11-28: a build that lets the pane's mute travel (one keeping fewer props on its Mac). With
+ * HOMES_STRESS_MIXED=1, each desktop runs this build or the shipping one at random; the default run draws nothing for
+ * it, so its seeded schedules stay as they were. */
+const FEWER: WhereMadeOf = (type) =>
+  type === PANE
+    ? { travels: [...(WHERE_MADE(PANE)?.travels ?? []), "muted"] }
+    : type === PHONE
+      ? { travels: ["model", "finish"] }
+      : undefined;
+const MIXED = process.env.HOMES_STRESS_MIXED === "1";
 
 const SAMPLE = "https://lumen.example/";
 const U0 = "https://mail.example.com/inbox?account=0";
@@ -110,7 +125,18 @@ async function trial(seed: number) {
       setWidgetProps(d.session.store, d.ce.world, d.entity(key) as Entity, { muted: rand() < 0.5 });
   }
   const carry = relay(ds);
-  for (const d of ds) d.start();
+  for (const d of ds)
+    if (!MIXED || rand() < 0.5) d.start();
+    else
+      d.homes = startDeskHomes({
+        engine: d.ce,
+        docId: DOC,
+        door: d.store.door,
+        settle: d.settles.settle,
+        whereMade: FEWER,
+        now: () => d.clock,
+        onLost: (key) => d.lost.push(key),
+      });
   await microtasks();
   const events = 6 + Math.floor(rand() * 8);
   for (let i = 0; i < events; i += 1) {

@@ -289,6 +289,23 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     expect(a.store.sets.some((set) => set.drop === true)).toBe(false);
   });
 
+  it("a late loser never drops on a home's mark whose names this build cannot read (WO mend A4, 2026-11-28, V1)", async () => {
+    const { a, b, net, key } = await race();
+    net.connect();
+    await net.settleDown();
+    expect(a.lost).toEqual([key]);
+    // the home's mark arrives in a form this build cannot read name by name (a later build's)
+    peerWrites(a, key, "comp:behavior:vibefield_host:moved", {
+      device: "local-b",
+      how: "moved",
+      fp: "a later;form",
+    });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    expect(a.store.entries.get(key)?.props["url"]).toBe(SECRET);
+    expect(a.store.sets.some((x) => x.drop === true)).toBe(false);
+    void b;
+  });
+
   it("a loser leaves a true put-back of another loser's standing: it never writes its own over it (WO mend A2, R11)", async () => {
     const { a, b, net, key } = await race();
     net.connect();

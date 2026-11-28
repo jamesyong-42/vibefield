@@ -6248,6 +6248,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   few times a session at most, and the winner keeps nothing from the board while one is. *Corrected 2026-11-28 (WO mend
   A3)* ‹draft›: a value changed since to another (an older VibeField's mute) is the board's own and stops nothing: the
   winner takes it with the rest, and a VibeField that keeps another set of values on its Mac reads only those it keeps.
+  *Corrected 2026-11-28 (WO mend A4)* ‹draft›: the winner no longer waits while a value is back at its default: it takes
+  the rest and leaves that value, and any it cannot know, to the desktop that holds it, which puts it back before it lets
+  its own copy go, also where the winner's VibeField does not keep that value at all. So an older VibeField's set back to
+  a default over a put-back (an unmute) is undone when that desktop comes back: it cannot be told from a merge.
   On the desktop it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is
   taken into that desktop's store and then cleared, unless that desktop changed the same value itself since it last
   cleared it, and never a value a put-back carries (it is older than the move). **Each Mac keeps what stays for

@@ -18,6 +18,7 @@ import {
   keptAtDefaults,
   markOn,
   putBackMisses,
+  putBackMissing,
   putBackStands,
   readHome,
   restoreStays,
@@ -34,7 +35,7 @@ import {
 } from "./home-cell";
 import type { HomeDoor, HomeFrame } from "./home-door";
 import { asHost, type CellGuard, guardCells } from "./home-guard";
-import { moveStays } from "./home-move";
+import { moveStays, notHeld } from "./home-move";
 import type { Settle } from "./home-settle";
 
 // WO-2 (2026-11-27) — THE DESK'S HOMES: for each object of a kind that lives where it is made (WO-1), where it lives,
@@ -114,6 +115,12 @@ import type { Settle } from "./home-settle";
 // both (an edit since: an older build's mute) is the board's own and silences nothing, so a put-back under it still
 // stands and the desktop it lives on moves it; a name the mark's build did not keep is none of the mark's business.
 // What holds R1 is unchanged: no reading keeps a clear's defaults as moved where the mark says a value stood there.
+// *Corrected WO mend A4, 2026-11-28 (V1, V2, V3):* (2) the move no longer waits on a split: it leaves a split name, and an
+// uncovered one at its default, out of what it keeps and out of its mark (home-cell.ts `boardTake`), and its mark speaks
+// only of what its store holds; (3) a loser drops on the home's mark only once every name it took as a value, that the
+// mark does not speak of and the board holds at its default, is put back on the board (`lose`'s fill), and never on a
+// home's mark it cannot read name by name. So a value only a loser holds reaches the board before that loser lets it go,
+// whatever the home's build keeps; the split rows hold by (2)'s leave-out with (3), and by (4) for the losers still away.
 //
 // ON THE DESKTOP IT LIVES ON (WO mend A, A10): at each scan, for every object that lives here, made or claimed, the
 // board's staying props are put back to their kind's defaults wherever they differ (an older build's write, a write
@@ -536,6 +543,39 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     }
   };
 
+  /** WO mend A4 (V1, V2, V3): put back `names` of what this desktop's move took, values alone (the home's mark stands),
+   * within the put-backs' bound; one that writes nothing spends nothing. */
+  const fill = (
+    s: DocSession,
+    key: string,
+    e: Entity,
+    took: Readonly<Record<string, unknown>>,
+    names: ReadonlySet<string>,
+  ): void => {
+    const kind = kindOf(e);
+    if (kind === undefined || s.readOnly) return;
+    const n = putBacks.get(key) ?? 0;
+    if (n >= MAX_PUT_BACKS) return;
+    let wrote = false;
+    try {
+      asHost(() =>
+        guardedTransaction(
+          s.store,
+          world,
+          (tx) => {
+            const written = restoreStays(tx, world, e, kind.widget, kind.travels, took, names);
+            wrote = Object.keys(written).length > 0;
+          },
+          { undoable: false, meta: RESTORE_META },
+        ),
+      );
+      if (wrote) putBacks.set(key, n + 1);
+    } catch (cause) {
+      putBacks.set(key, MAX_PUT_BACKS);
+      deps.onMoveFailed?.(key, cause);
+    }
+  };
+
   /** A late loss (the header): the face handed over once; what this desktop keeps, given back or dropped. */
   const lose = (s: DocSession, key: string, e: Entity, home: ObjectHome): void => {
     if (!lost.has(key)) {
@@ -560,6 +600,19 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     const read = markOn(world, e, kind.widget, kind.travels);
     // the desktop it lives on moved them itself (its mark, whatever the board's values: its store's half came first)
     if (read.is !== "none" && read.mark?.how === "moved" && read.mark.device === home.device) {
+      // WO mend A4, 2026-11-28 (V1, V2, V3): only on a mark it can read name by name (one it cannot is left alone, never
+      // dropped on), and only once what this desktop took that the home's mark does not speak of stands on the board:
+      // such a name, at its default there, is put back first (its value alone, under the home's mark), since the home's
+      // build does not keep it, or its move left it to this desktop to supply
+      if (read.is !== "mark") return;
+      const missing =
+        took === undefined || home.how !== "claimed"
+          ? new Set<string>()
+          : putBackMissing(world, e, kind.widget, kind.travels, read, took);
+      if (missing.size > 0 && took !== undefined) {
+        fill(s, key, e, took, missing);
+        return;
+      }
       drop(key);
       return;
     }
@@ -624,7 +677,7 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
         // WO mend A3 (T8): as the move does, the home is read again before the clear: one that went to another desktop
         // while the store's half was out keeps its board, for the desktop it lives on to move
         if (homeOf(world, at)?.device !== device) return;
-        clearHere(now, key, at, how);
+        clearHere(now, key, at, how, Object.keys(fresh));
       },
       (cause: unknown) => {
         moving.delete(key);
@@ -658,7 +711,13 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   };
 
   /** One transaction, no undo's: `e`'s staying props back to their defaults, a claimed object's clear marked. */
-  const clearHere = (s: DocSession, key: string, e: Entity, how: ObjectHome["how"]): void => {
+  const clearHere = (
+    s: DocSession,
+    key: string,
+    e: Entity,
+    how: ObjectHome["how"],
+    taken: Iterable<string> = [],
+  ): void => {
     const kind = kindOf(e);
     if (kind === undefined || device === undefined || s.readOnly) return;
     if (!staysAway(world, e, kind.widget, kind.travels)) return;
@@ -681,6 +740,12 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
                 kind.travels,
                 { device: self, how: "moved" },
                 written,
+                // WO mend A4 (V1, V3): the mark speaks only of what this desktop's store holds
+                notHeld(
+                  kind.widget,
+                  kind.travels,
+                  new Set([...Object.keys(kept.get(key)?.props ?? {}), ...taken]),
+                ),
               );
           },
           { undoable: false, meta: TIDY_META },
