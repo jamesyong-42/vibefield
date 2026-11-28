@@ -138,12 +138,17 @@ function ThreadConversationOnce({
     () => ownPromptOf(book.current.promptsIn(spine.chain), says),
     [says, spine.chain, version],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is what the book learned since
   const items = useMemo<readonly ThreadHostItem[]>(
     () => [
       ...threadTopOf({ entry, reading, spine, facts, latest, starters, locale }),
-      ...threadItemsOf(facts, matched),
+      ...(threadItemsOf(
+        facts,
+        matched,
+        book.current.failedPlaces(spine.chain, facts).items,
+      ) as readonly ThreadHostItem[]),
     ],
-    [entry, reading, spine, facts, latest, starters, locale, matched],
+    [entry, reading, spine, facts, latest, starters, locale, matched, version],
   );
 
   const renderPrompt = useCallback(
@@ -160,7 +165,7 @@ function ThreadConversationOnce({
   const renderAfterTurn = useCallback(
     (turn: ConversationTurnFacts): ReactNode => {
       if (book.current.noteTurn(turn)) learned.current = true;
-      const failed = book.current.failedAfter(turn, facts);
+      const failed = book.current.failedAfter(turn, spine.chain, facts);
       return failed.length === 0 ? null : (
         <>
           {failed.map((fact) => (
@@ -169,7 +174,7 @@ function ThreadConversationOnce({
         </>
       );
     },
-    [facts, version],
+    [facts, spine.chain, version],
   );
   const renderItem = useCallback(
     (item: ThreadHostItem, place: { lead: boolean }): ReactNode => {
@@ -187,6 +192,8 @@ function ThreadConversationOnce({
           );
         case "say":
           return <ThreadYou text={item.text} chips={item.chips} receipt={item.receipt} />;
+        case "failed":
+          return <ThreadFailed words={item.words} />;
         case "act":
           return (
             <ThreadAct

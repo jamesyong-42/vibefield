@@ -367,43 +367,65 @@ describe("the lines at the thread's top, over the reading the window holds (thre
   });
 });
 
-describe("the record's failed line, over the turns the view drew (S20.2)", () => {
+describe("the record's failed line, over the turns the view drew (S20.2 as amended 2026-11-27)", () => {
+  const CHAIN = ["c1"];
   const failed = (at: number): ThreadFact => ({
     kind: "failed",
     key: `failed:run-01:${at}`,
     at,
-    side: "agent",
+    side: "none",
     words: "Vela couldn't finish — what happened is in Vela's terminal",
+    session: "c1",
   });
-  const turn = (key: string, firstAt: number, lastAt: number) => ({
+  const turn = (key: string, firstAt: number, lastAt: number, state = "unknown", index = 0) => ({
     sessionId: "c1",
     turnKey: key,
-    index: 0,
-    outcome: { state: "unknown" } as ConversationTurn["outcome"],
+    index,
+    outcome: { state } as ConversationTurn["outcome"],
     tools: 0,
     mcp: [],
     firstAt,
     lastAt,
   });
 
-  it("draws a line two turns' spans hold once, after the first of them", () => {
+  // 2026-11-27 (vf-chat.1's review, finding 2; S20.2 amended): this drew a line two spans hold after the FIRST of
+  // them; the seam gives it to the later turn alone
+  it("draws a line two turns' spans hold once, after the later of them", () => {
     const book = new ThreadBook();
     const first = turn("t-1", 1_000, 10_000);
-    const second = turn("t-2", 9_000, 20_000);
+    const second = turn("t-2", 9_000, 20_000, "unknown", 1);
     const facts = [failed(9_500)];
     book.noteTurn(first);
     book.noteTurn(second);
-    expect(book.failedAfter(first, facts).map((fact) => fact.at)).toEqual([9_500]);
-    expect(book.failedAfter(second, facts)).toEqual([]);
+    expect(book.failedAfter(first, CHAIN, facts)).toEqual([]);
+    expect(book.failedAfter(second, CHAIN, facts).map((fact) => fact.at)).toEqual([9_500]);
+  });
+
+  it("draws the line after the newest turn, still open, of an agent whose ends History does not record", () => {
+    const book = new ThreadBook();
+    const open = turn("t-1", 1_000, 2_000, "open");
+    book.noteTurn(open);
+    expect(book.failedAfter(open, CHAIN, [failed(60_000)]).map((fact) => fact.at)).toEqual([
+      60_000,
+    ]);
   });
 
   it("draws nothing after a turn whose end History's service says", () => {
     const book = new ThreadBook();
-    const ended = {
-      ...turn("t-1", 1_000, 10_000),
-      outcome: { state: "failed" } as ConversationTurn["outcome"],
-    };
+    const ended = turn("t-1", 1_000, 10_000, "failed");
     book.noteTurn(ended);
-    expect(book.failedAfter(ended, [failed(5_000)])).toEqual([]);
+    expect(book.failedAfter(ended, CHAIN, [failed(5_000)])).toEqual([]);
+    // a line written past its span stands as nothing either: History's own line said it
+    expect(book.failedPlaces(CHAIN, [failed(30_000)]).items).toEqual([]);
+  });
+
+  it("places a line no drawn span holds as an item, once a turn at or before it is drawn", () => {
+    const book = new ThreadBook();
+    const late = failed(30_000);
+    const early = failed(500);
+    book.noteTurn(turn("t-1", 1_000, 10_000));
+    const places = book.failedPlaces(CHAIN, [early, late]);
+    expect(places.items.map((fact) => fact.at)).toEqual([30_000]);
+    expect([...places.after.keys()]).toEqual([]);
   });
 });

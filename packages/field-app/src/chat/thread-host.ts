@@ -10,11 +10,12 @@ import {
   type FailedFact,
   notHeldOf,
   type PromptFacts,
-  recordFailedOf,
+  type RecordFailedPlaces,
+  recordFailedPlacesOf,
   type SayFact,
   saysOf,
   type ThreadFact,
-  threadTurnState,
+  type TurnSpan,
 } from "./thread-facts";
 import { helloWords, STARTERS, type Starter, sparkIsNew } from "./thread-items";
 import { lineTime, type ThreadSpine } from "./thread-spine";
@@ -31,7 +32,8 @@ import type { TranscriptReading } from "./transcript-port";
 //   placed before every turn (`TOP_AT`): S10.3 stands them after the chain's first opening, or alone when the chain
 //   holds no session.
 // - The view draws only the prompts and turns in reach, so the prompt rule (S20.1) and the record's failed line (S20.2)
-//   are judged over the ones it has drawn (`ThreadBook`): what it has not drawn takes no say away from an item.
+//   are judged over the ones it has drawn (`ThreadBook`): what it has not drawn takes no say away from an item. A record
+//   failed line no drawn turn's span holds is an item once the view has drawn a turn at or before its time.
 // - What the top lines read of History's conversation they read from the chain's newest turn as the view tells it
 //   (`ConversationLatest`): a reply History holds is the newest turn's.
 
@@ -50,8 +52,9 @@ export interface TopItem extends ConversationHostItem {
   readonly starters: readonly Starter[];
 }
 
-/** An item the thread hands the view: a top line, a say no prompt matched, or an act. */
-export type ThreadHostItem = TopItem | SayFact | ActFact;
+/** An item the thread hands the view: a top line, a say no prompt matched, an act, or a record failed line no turn's
+ * span holds (S20.2 as amended 2026-11-27). */
+export type ThreadHostItem = TopItem | SayFact | ActFact | FailedFact;
 
 export interface ThreadTopInput {
   readonly entry: SparkEntry;
@@ -108,14 +111,6 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
   return out;
 }
 
-/** A turn's foot as the book keeps it. */
-interface TurnSpan {
-  readonly key: string;
-  readonly firstAt: number | null;
-  readonly lastAt: number | null;
-  readonly state: string;
-}
-
 /** The prompts and turns the view has drawn, for the two rules that need more than one of them (S20.1, S20.2). A note
  * that changes what the book holds says so (`note…` answers true), and the host draws again with what it learned. */
 export class ThreadBook {
@@ -123,7 +118,7 @@ export class ThreadBook {
     string,
     { readonly session: string; readonly facts: PromptFacts }
   >();
-  private readonly turns = new Map<string, TurnSpan>();
+  private readonly turns = new Map<string, TurnSpan & { readonly index: number }>();
 
   /** A prompt the view drew: true when the book learned something. */
   notePrompt(prompt: ConversationPrompt): boolean {
@@ -149,7 +144,14 @@ export class ThreadBook {
       was.state === state
     )
       return false;
-    this.turns.set(key, { key, firstAt: turn.firstAt, lastAt: turn.lastAt, state });
+    this.turns.set(key, {
+      key,
+      session: turn.sessionId,
+      firstAt: turn.firstAt,
+      lastAt: turn.lastAt,
+      state,
+      index: turn.index,
+    });
     return true;
   }
 
@@ -161,28 +163,32 @@ export class ThreadBook {
     );
   }
 
-  /** The record's failed lines drawn after `turn` (S20.2): those its span holds while it reads `unknown`, less any an
-   * earlier drawn turn's span holds too, so a line two spans hold is drawn once, after the first. */
-  failedAfter(turn: ConversationTurnFacts, facts: readonly ThreadFact[]): readonly FailedFact[] {
-    const mine = recordFailedOf(turn, facts);
-    if (mine.length === 0 || turn.firstAt === null) return mine;
-    const firstAt = turn.firstAt;
-    const earlier = [...this.turns.values()].filter(
-      (other) =>
-        other.key !== `${turn.sessionId}\u0000${turn.turnKey}` &&
-        other.firstAt !== null &&
-        other.firstAt < firstAt &&
-        threadTurnState(other.state) === "unknown",
+  /** Where the record's failed lines are drawn among the turns drawn of `chain` (S20.2 as amended 2026-11-27): the turns
+   * in the chain's order, each session's by its place. A line no drawn span holds is an item only once the view has
+   * drawn a turn at or before it, so a line of a turn not yet in reach never stands at the thread's top meanwhile. */
+  failedPlaces(chain: readonly string[], facts: readonly ThreadFact[]): RecordFailedPlaces {
+    const order = new Map(chain.map((session, place) => [session, place]));
+    const drawn = [...this.turns.values()]
+      .filter((turn) => order.has(turn.session))
+      .sort(
+        (a, b) => (order.get(a.session) ?? 0) - (order.get(b.session) ?? 0) || a.index - b.index,
+      );
+    const places = recordFailedPlacesOf(drawn, facts);
+    const firsts = drawn.flatMap((turn) => (turn.firstAt === null ? [] : [turn.firstAt]));
+    if (firsts.length === 0) return places;
+    const from = Math.min(...firsts);
+    return { after: places.after, items: places.items.filter((fact) => fact.at >= from) };
+  }
+
+  /** The record's failed line drawn after `turn`, if any (S20.2). */
+  failedAfter(
+    turn: ConversationTurnFacts,
+    chain: readonly string[],
+    facts: readonly ThreadFact[],
+  ): readonly FailedFact[] {
+    const fact = this.failedPlaces(chain, facts).after.get(
+      `${turn.sessionId}\u0000${turn.turnKey}`,
     );
-    return mine.filter(
-      (fact) =>
-        !earlier.some(
-          (other) =>
-            recordFailedOf(
-              { firstAt: other.firstAt, lastAt: other.lastAt, outcome: { state: other.state } },
-              [fact],
-            ).length > 0,
-        ),
-    );
+    return fact === undefined ? [] : [fact];
   }
 }

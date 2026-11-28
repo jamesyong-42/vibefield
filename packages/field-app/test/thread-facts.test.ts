@@ -2,7 +2,9 @@
  * HR-V5 (2026-11-27; S20.1, S20.2) — the thread's facts and the two rules the phone is held to. Says, acts and a
  * failed turn come from the record; reply, tool, gap, a turn's start and end and words typed in the terminal never
  * do. A prompt is VibeField's by its words and its time, pairs nearest first, each matched once (build question 29, ruled 2026-11-26). The
- * record's failed line is drawn after the turn whose span holds it, only while that turn reads `unknown`.
+ * record's failed line is drawn after the turn whose span holds it while that turn reads `unknown` or `open`, the
+ * later turn's where two spans hold it, at most one a turn; a line no span holds stands as an item by its time (S20.2
+ * as amended 2026-11-27).
  */
 
 import { readFileSync } from "node:fs";
@@ -14,19 +16,22 @@ import { describe, expect, it } from "vitest";
 import { type SparkEntry, sparkEntriesOf } from "../src/chat/spark-status";
 import {
   FAILED_LINE_GRACE_MS,
+  type FailedFact,
   ownPromptOf,
   PROMPT_MATCH_MS,
   type PromptFacts,
   promptFactsOf,
   promptWords,
-  recordFailedOf,
+  recordFailedPlacesOf,
   type SayFact,
   saysOf,
   type ThreadFact,
+  type TurnSpan,
   threadFactsOf,
   threadItemsOf,
   threadTurnState,
   turnSidesOf,
+  turnSpanHolds,
 } from "../src/chat/thread-facts";
 import { threadSpineOf } from "../src/chat/thread-spine";
 import type { PendingSay } from "../src/chat/transcript-items";
@@ -113,14 +118,21 @@ describe("the thread's facts (S20.2)", () => {
       line("act", { seq: 9, at: "2026-11-27T10:00:26.000Z" }),
       line("turn", { seq: 10, at: "2026-11-27T10:00:27.000Z", edge: "failed" }),
       line("session", { seq: 11, at: "2026-11-27T10:00:28.000Z" }),
+      line("turn", { seq: 12, at: "2026-11-27T10:00:29.000Z", edge: "failed" }),
     ]);
+    // 2026-11-27 (S20.2 amended): a failed line leads nothing (it draws no face) and names its run's session
     expect(facts.map((fact) => [fact.kind, fact.key, fact.side])).toEqual([
       ["say", "say:run-01:2", "person"],
       ["act", "act:run-01:9", "agent"],
-      ["failed", "failed:run-01:10", "agent"],
+      ["failed", "failed:run-01:10", "none"],
+      ["failed", "failed:run-01:12", "none"],
     ]);
     expect(facts[2]).toMatchObject({
       words: "Vela couldn't finish — what happened is in Vela's terminal",
+      session: null,
+    });
+    expect(facts[3]).toMatchObject({
+      session: fixture("spark-transcript-line.session").session,
     });
   });
 
@@ -307,7 +319,7 @@ describe("the prompt rule (S20.1; build question 29, ruled 2026-11-26): words an
     expect(ownPromptOf([prompt("p", "   ", T0)], [sayFact("s", " ", T0)]).size).toBe(0);
   });
 
-  it("leaves the matched says out of the items, keeps the rest and every act, and places no failed line", () => {
+  it("leaves the matched says out of the items, keeps the rest and every act, and places only a failed line no span holds", () => {
     const facts: ThreadFact[] = [
       sayFact("say:r:2", "go", T0),
       sayFact("say:r:3", "and", T0 + 1),
@@ -320,51 +332,102 @@ describe("the prompt rule (S20.1; build question 29, ruled 2026-11-26): words an
         words: "w",
         crew: null,
       },
-      { kind: "failed", key: "failed:r:5", at: T0 + 3, side: "agent", words: "f" },
+      { kind: "failed", key: "failed:r:5", at: T0 + 3, side: "none", words: "f", session: "s1" },
+      { kind: "failed", key: "failed:r:6", at: T0 + 4, side: "none", words: "f", session: "s1" },
     ];
     const matched = new Map([["t:s1:a", facts[0] as SayFact]]);
     expect(threadItemsOf(facts, matched).map((item) => item.key)).toEqual(["say:r:3", "act:r:4"]);
+    // 2026-11-27 (S20.2 amended): a failed line no turn's span holds stands as an item by its time
+    expect(threadItemsOf(facts, matched, [facts[4] as FailedFact]).map((item) => item.key)).toEqual(
+      ["say:r:3", "act:r:4", "failed:r:6"],
+    );
   });
 });
 
 // ── a turn ──
 
-const failed = (at: number): ThreadFact => ({
+const failed = (at: number, session: string | null = "s1"): FailedFact => ({
   kind: "failed",
   key: `failed:r:${at}`,
   at,
-  side: "agent",
+  side: "none",
   words: "Vela couldn't finish — what happened is in Vela's terminal",
+  session,
 });
 
-describe("the record's failed line (S20.2)", () => {
-  const turn = (state: string) => ({ firstAt: T0, lastAt: T0 + 60_000, outcome: { state } });
+// 2026-11-27 (vf-chat.1's review, finding 2; S20.2 amended by the lead): the line was drawn only while its turn read
+// `unknown`, and a row here asserted that a turn reading `open` draws none. For an agent whose ends History's service
+// does not record, the turn that just failed is the newest and reads `open`: the thread said nothing until the person
+// sent something else. The rows below are the amended rule.
+describe("the record's failed line (S20.2 as amended 2026-11-27)", () => {
+  const turn = (
+    key: string,
+    state: string,
+    firstAt: number | null = T0,
+    lastAt: number | null = T0 + 60_000,
+    session = "s1",
+  ): TurnSpan => ({ key: `${session}\u0000${key}`, session, firstAt, lastAt, state });
+  const afterOf = (turns: TurnSpan[], facts: ThreadFact[]) =>
+    [...recordFailedPlacesOf(turns, facts).after].map(([key, fact]) => [key, fact.at]);
+  const itemsOf = (turns: TurnSpan[], facts: ThreadFact[]) =>
+    recordFailedPlacesOf(turns, facts).items.map((fact) => fact.at);
 
-  it("is drawn after the turn whose span holds it while that turn reads unknown", () => {
+  it("is drawn after the turn whose span holds it while that turn reads unknown or open, at most one a turn", () => {
     const facts = [failed(T0 + 30_000), failed(T0 + 60_000 + FAILED_LINE_GRACE_MS)];
-    expect(recordFailedOf(turn("unknown"), facts)).toHaveLength(2);
+    expect(afterOf([turn("t", "unknown")], facts)).toEqual([["s1\u0000t", T0 + 30_000]]);
+    expect(afterOf([turn("t", "open")], facts)).toEqual([["s1\u0000t", T0 + 30_000]]);
+    // the line the turn does not draw stands nowhere: its span held it
+    expect(itemsOf([turn("t", "unknown")], facts)).toEqual([]);
   });
 
-  it("is never drawn outside the span, nor for a turn the service says anything of", () => {
-    expect(
-      recordFailedOf(turn("unknown"), [
-        failed(T0 - 1),
-        failed(T0 + 60_000 + FAILED_LINE_GRACE_MS + 1),
-      ]),
-    ).toEqual([]);
-    for (const state of ["failed", "finished", "stopped", "cut_off", "open"])
-      expect(recordFailedOf(turn(state), [failed(T0 + 1)]), state).toEqual([]);
+  it("an open turn is its session's newest: its span has no upper bound", () => {
+    expect(turnSpanHolds(turn("t", "open"), T0 + 3_600_000)).toBe(true);
+    expect(turnSpanHolds(turn("t", "unknown"), T0 + 60_000 + FAILED_LINE_GRACE_MS + 1)).toBe(false);
+    expect(afterOf([turn("t", "open")], [failed(T0 + 3_600_000)])).toEqual([
+      ["s1\u0000t", T0 + 3_600_000],
+    ]);
+  });
+
+  it("a line two spans hold is the later turn's alone", () => {
+    const first = turn("t-1", "unknown", T0, T0 + 10_000);
+    const second = turn("t-2", "unknown", T0 + 9_000, T0 + 20_000);
+    expect(afterOf([first, second], [failed(T0 + 9_500)])).toEqual([["s1\u0000t-2", T0 + 9_500]]);
+    // the later turn's state decides: one History says finished draws none, and the earlier one does not take it
+    const finished = turn("t-2", "finished", T0 + 9_000, T0 + 20_000);
+    expect(afterOf([first, finished], [failed(T0 + 9_500)])).toEqual([]);
+    expect(itemsOf([first, finished], [failed(T0 + 9_500)])).toEqual([]);
+  });
+
+  it("is never drawn for a turn History says failed, cut off, stopped or finished", () => {
+    for (const state of ["failed", "finished", "stopped", "cut_off"]) {
+      expect(afterOf([turn("t", state)], [failed(T0 + 1)]), state).toEqual([]);
+      expect(itemsOf([turn("t", state)], [failed(T0 + 1)]), state).toEqual([]);
+    }
   });
 
   it("reads a state this build does not know as unknown", () => {
     expect(threadTurnState("teleported")).toBe("unknown");
-    expect(recordFailedOf(turn("teleported"), [failed(T0 + 1)])).toHaveLength(1);
+    expect(afterOf([turn("t", "teleported")], [failed(T0 + 1)])).toHaveLength(1);
+  });
+
+  it("a line no span holds stands as an item by its time, unless the last turn before it in its session failed", () => {
+    // before any row of its turn (a crash at its start), and after a closed span
+    const unknown = turn("t-1", "unknown", T0, T0 + 10_000);
+    expect(itemsOf([unknown], [failed(T0 - 1), failed(T0 + 60_000)])).toEqual([
+      T0 - 1,
+      T0 + 60_000,
+    ]);
+    const failedTurn = turn("t-1", "failed", T0, T0 + 10_000);
+    expect(itemsOf([failedTurn], [failed(T0 + 60_000)])).toEqual([]);
+    // the turn before it is another session's: it is an item still
+    expect(itemsOf([failedTurn], [failed(T0 + 60_000, "s2")])).toEqual([T0 + 60_000]);
+    // a line of a run that names no session yet: no turn is before it in its session
+    expect(itemsOf([failedTurn], [failed(T0 + 60_000, null)])).toEqual([T0 + 60_000]);
   });
 
   it("is held by no turn with no time", () => {
-    expect(
-      recordFailedOf({ firstAt: null, lastAt: null, outcome: { state: "unknown" } }, [failed(T0)]),
-    ).toEqual([]);
+    expect(turnSpanHolds(turn("t", "unknown", null, null), T0)).toBe(false);
+    expect(itemsOf([turn("t", "unknown", null, null)], [failed(T0)])).toEqual([T0]);
   });
 });
 

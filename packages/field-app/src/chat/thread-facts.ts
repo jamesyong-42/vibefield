@@ -37,9 +37,12 @@ import type { TranscriptReading } from "./transcript-port";
 //   one space, trimmed) and it began within two minutes of the say's delivery, else of the say's own time. Pairs are
 //   taken nearest first, a tie going to the older prompt; a say matches one prompt, a prompt one say. No prompt id is
 //   used: the record holds none (build question 29, ruled 2026-11-26).
-// - A say not matched, and an act, stand as items by their time (S10.3's placement). The record's failed line is
-//   drawn after the turn whose span holds its time, only while that turn reads `unknown` (an agent whose ends History's
-//   service does not record); when the service says the turn failed, its outcome draws the line once.
+// - A say not matched, and an act, stand as items by their time (S10.3's placement). The record's failed line
+//   (S20.2 as amended 2026-11-27) is drawn after the turn whose span holds its time while that turn reads `unknown` or
+//   `open` (an agent whose ends History's service does not record: its newest turn reads `open`, and an open turn's
+//   span has no upper bound); a line two spans hold is the later turn's; a turn draws at most one failed line,
+//   History's own when the service says the turn failed; a turn cut off, stopped or finished draws none. A line no
+//   span holds stands as an item by its time, unless the last turn before it in its session reads `failed`.
 //
 // `threadFlowOf` writes the whole thread top to bottom as data, from these and the placement the shared view draws by
 // (`conversationRowsOf`, `conversationLeads`, handed in: the view's entry is the thread's chunk's alone, S19.3). It is
@@ -72,11 +75,14 @@ export interface ActFact extends ConversationHostItem {
   readonly crew: CrewId | null;
 }
 
-/** A turn the record says failed (item 230). */
+/** A turn the record says failed (item 230). Drawn in the honest lines' look, with no face: placed as an item it leads
+ * nothing (`side` none). */
 export interface FailedFact extends ConversationHostItem {
   readonly kind: "failed";
-  readonly side: "agent";
+  readonly side: "none";
   readonly words: string;
+  /** the session its run held when the record wrote it (the run's last `session` line before it), else null */
+  readonly session: string | null;
 }
 
 export type ThreadFact = SayFact | ActFact | FailedFact;
@@ -173,9 +179,14 @@ export function threadFactsOf({
     const facts: (ThreadFact | Omit<SayFact, "receipt">)[] = [];
     const crews = new Map<string, number>();
     for (const run of conversation.runs) {
+      // the session the run holds as its lines go (S17): a failed line is its session's (S20.2)
+      let session: string | null = null;
       for (const line of reading.lines.get(run) ?? []) {
         const at = lineTime(line.at);
         switch (line.kind) {
+          case "session":
+            session = line.session;
+            break;
           case "you": {
             // words typed into the terminal are never drawn from the record (S20.1)
             if (line.via === "terminal") break;
@@ -225,8 +236,9 @@ export function threadFactsOf({
                 kind: "failed",
                 key: `failed:${run}:${line.seq}`,
                 at,
-                side: "agent",
+                side: "none",
                 words: FLOW_WORDS.failed(name),
+                session,
               });
             break;
           default:
@@ -320,16 +332,21 @@ export function promptFactsOf(sessionId: string, turn: ConversationTurn): Prompt
   return { key: `t:${sessionId}:${turn.key}`, text, at: row.at };
 }
 
-/** The items the view places among the turns (S20.2): every act, and every say no prompt matched. A failed line is
- * drawn after its turn (`recordFailedOf`), never placed. */
+/** The items the view places among the turns (S20.2): every act, every say no prompt matched, and each record failed
+ * line no turn's span holds (`recordFailedPlacesOf`'s `items`), in the facts' order. A failed line a span holds is
+ * drawn after its turn, never placed. */
 export function threadItemsOf(
   facts: readonly ThreadFact[],
   matched: ReadonlyMap<string, SayFact>,
-): readonly (SayFact | ActFact)[] {
+  failedItems: readonly FailedFact[] = [],
+): readonly ThreadFact[] {
   const taken = new Set([...matched.values()].map((say) => say.key));
+  const placed = new Set(failedItems.map((fact) => fact.key));
   return facts.filter(
-    (fact): fact is SayFact | ActFact =>
-      fact.kind === "act" || (fact.kind === "say" && !taken.has(fact.key)),
+    (fact) =>
+      fact.kind === "act" ||
+      (fact.kind === "say" && !taken.has(fact.key)) ||
+      (fact.kind === "failed" && placed.has(fact.key)),
   );
 }
 
@@ -349,23 +366,88 @@ export function threadTurnState(state: string): string {
   return TURN_STATES.has(state) ? state : "unknown";
 }
 
-/** The record's failed lines a turn holds, drawn after it (S20.2): only while History's service says nothing of how it
- * ended (`unknown`), each whose time is in the turn's span, from its first activity to its last and five seconds
- * after. */
-export function recordFailedOf(
-  turn: {
-    readonly firstAt: number | null;
-    readonly lastAt: number | null;
-    readonly outcome: { readonly state: string };
-  },
+/** A turn as the record's failed line reads it (S20.2): its key (`<session>\u0000<turn>`), its session, its span's
+ * times and its state as History's service reads it. */
+export interface TurnSpan {
+  readonly key: string;
+  readonly session: string;
+  readonly firstAt: number | null;
+  readonly lastAt: number | null;
+  readonly state: string;
+}
+
+/** Whether a turn's span holds the time `at` (S20.2): from its first activity to its last and five seconds after; a
+ * turn that reads `open` is its session's newest, and its span has no upper bound. A turn with no time holds nothing. */
+export function turnSpanHolds(turn: TurnSpan, at: number): boolean {
+  if (turn.firstAt === null || at < turn.firstAt) return false;
+  if (threadTurnState(turn.state) === "open") return true;
+  return at <= (turn.lastAt ?? turn.firstAt) + FAILED_LINE_GRACE_MS;
+}
+
+/** Where the record's failed lines are drawn. */
+export interface RecordFailedPlaces {
+  /** by turn key, the one record line drawn after that turn */
+  readonly after: ReadonlyMap<string, FailedFact>;
+  /** the lines no turn's span holds, which stand as items by their time */
+  readonly items: readonly FailedFact[];
+}
+
+/** Where the record's failed lines are drawn, over the turns given in their order (S20.2 as amended 2026-11-27, after
+ * vf-chat.1's review, finding 2). A line belongs to the LATEST turn whose span holds it (by first activity, then the
+ * turns' order). A turn that reads `unknown` or `open` (History's service has not said how it ended: for an agent
+ * whose ends it does not record, its newest turn is open) draws the first line it holds; a turn that reads `failed`
+ * draws History's own line and none of the record's; one cut off, stopped or finished draws none. A line no span holds
+ * stands as an item by its time, unless the last turn before it in its session reads `failed`. */
+export function recordFailedPlacesOf(
+  turns: readonly TurnSpan[],
   facts: readonly ThreadFact[],
-): readonly FailedFact[] {
-  if (threadTurnState(turn.outcome.state) !== "unknown" || turn.firstAt === null) return [];
-  const from = turn.firstAt;
-  const to = (turn.lastAt ?? turn.firstAt) + FAILED_LINE_GRACE_MS;
-  return facts.filter(
-    (fact): fact is FailedFact => fact.kind === "failed" && fact.at >= from && fact.at <= to,
-  );
+): RecordFailedPlaces {
+  const after = new Map<string, FailedFact>();
+  const items: FailedFact[] = [];
+  const later = (a: { turn: TurnSpan; place: number }, b: { turn: TurnSpan; place: number }) =>
+    (a.turn.firstAt ?? 0) - (b.turn.firstAt ?? 0) || a.place - b.place;
+  const placed = turns.map((turn, place) => ({ turn, place }));
+  const failed = facts
+    .map((fact, order) => ({ fact, order }))
+    .filter((each): each is { fact: FailedFact; order: number } => each.fact.kind === "failed")
+    .sort((a, b) => a.fact.at - b.fact.at || a.order - b.order);
+  for (const { fact } of failed) {
+    let owner: { turn: TurnSpan; place: number } | null = null;
+    for (const each of placed)
+      if (turnSpanHolds(each.turn, fact.at) && (owner === null || later(each, owner) > 0))
+        owner = each;
+    if (owner !== null) {
+      const state = threadTurnState(owner.turn.state);
+      // at most one a turn: the first its span holds
+      if ((state === "unknown" || state === "open") && !after.has(owner.turn.key))
+        after.set(owner.turn.key, fact);
+      continue;
+    }
+    // no span holds it: an item by its time, unless History's service says the turn before it failed
+    let before: { turn: TurnSpan; place: number } | null = null;
+    for (const each of placed)
+      if (
+        each.turn.session === fact.session &&
+        each.turn.firstAt !== null &&
+        each.turn.firstAt <= fact.at &&
+        (before === null || later(each, before) > 0)
+      )
+        before = each;
+    if (before !== null && threadTurnState(before.turn.state) === "failed") continue;
+    items.push(fact);
+  }
+  return { after, items };
+}
+
+/** A turn of History's service as the record's failed line reads it. */
+export function turnSpanOf(sessionId: string, turn: ConversationTurn): TurnSpan {
+  return {
+    key: `${sessionId}\u0000${turn.key}`,
+    session: sessionId,
+    firstAt: turn.first_at,
+    lastAt: turn.last_at,
+    state: turn.outcome.state,
+  };
 }
 
 const KNOWN_PARTS: ReadonlySet<string> = new Set(["reply", "request", "compaction", "run"]);
@@ -566,14 +648,18 @@ export function threadFlowOf(
   const says = saysOf(facts);
   const turnOf = new Map<string, ConversationTurn>();
   const prompts: PromptFacts[] = [];
+  const spans: TurnSpan[] = [];
   for (const session of spine.chain)
     for (const turn of turns.get(session) ?? []) {
-      turnOf.set(`${session}\u0000${turn.key}`, turn);
+      const key = `${session}\u0000${turn.key}`;
+      turnOf.set(key, turn);
+      spans.push(turnSpanOf(session, turn));
       const prompt = promptFactsOf(session, turn);
       if (prompt !== null) prompts.push(prompt);
     }
   const matched = ownPromptOf(prompts, says);
-  const items = threadItemsOf(facts, matched);
+  const failedPlaces = recordFailedPlacesOf(spans, facts);
+  const items = threadItemsOf(facts, matched, failedPlaces.items);
   const itemOf = new Map(items.map((item) => [item.key, item]));
   const working = sparkWorking(entry);
   const catchingUp = input.catchingUp === true;
@@ -659,7 +745,6 @@ export function threadFlowOf(
   // ── the rows ──
   const many =
     new Set(spine.chain.map((session) => spine.conversationOf.get(session)?.index)).size > 1;
-  const failedDrawn = new Set<string>();
   let before: string | null = null;
   for (const row of rows) {
     switch (row.kind) {
@@ -765,20 +850,17 @@ export function threadFlowOf(
             from: "history",
             words: outcome,
           });
-        for (const fact of recordFailedOf(
-          { firstAt: turn.first_at, lastAt: turn.last_at, outcome: turn.outcome },
-          facts,
-        )) {
-          if (failedDrawn.has(fact.key)) continue;
-          failedDrawn.add(fact.key);
-          flow.push({ kind: "failed", key: fact.key, from: "record", words: fact.words });
-        }
+        const record = failedPlaces.after.get(`${session}\u0000${turn.key}`);
+        if (record !== undefined)
+          flow.push({ kind: "failed", key: record.key, from: "record", words: record.words });
         break;
       }
       case "item": {
         const item = itemOf.get(row.itemKey ?? "");
         if (item === undefined) break;
-        if (item.kind === "say")
+        if (item.kind === "failed")
+          flow.push({ kind: "failed", key: item.key, from: "record", words: item.words });
+        else if (item.kind === "say")
           flow.push({
             kind: "say",
             key: item.key,

@@ -719,7 +719,7 @@ const CASES: readonly ThreadCase[] = [
   {
     name: "honest",
     about:
-      "A part of VibeField's own lines that failed its check (dropped), said once at the top; a turn History says failed, its line drawn once from History though the record says so too; a turn History says nothing of (unknown), the record's failed line after it; the newest turn still open, the record's line not drawn; the record's gap line never drawn",
+      "A part of VibeField's own lines that failed its check (dropped), said once at the top; a turn History says failed, its line drawn once from History though the record says so too; a turn History says nothing of (unknown), the record's failed line after it; the newest turn still open (an agent whose ends History does not record), the record's failed line after it too (S20.2 as amended 2026-11-27); the record's gap line never drawn",
     spark: sparkInput(),
     runs: [ONLY],
     dropped: 2,
@@ -760,6 +760,57 @@ const CASES: readonly ThreadCase[] = [
           prompt: "Once more",
           at: "2026-11-27T10:40:00.000Z",
           parts: [{ tools: 1, at: "2026-11-27T10:40:02.000Z" }],
+          state: "open",
+        },
+      ]),
+    },
+  },
+  {
+    name: "failed-unheld",
+    about:
+      "The record's failed lines (S20.2 as amended 2026-11-27): a line two turns' spans hold is the later turn's, and a turn draws one; a line no span holds stands as an item by its time; one past the span of a turn History says failed is not drawn again; the newest turn, open, draws the line written long after it began",
+    spark: sparkInput(),
+    runs: [ONLY],
+    raw: {
+      [RUN]: [
+        runLine(ONLY),
+        moved(2, "2026-11-27T10:00:00.500Z", "s-u1"),
+        failedLine(3, "2026-11-27T10:00:13.000Z"),
+        failedLine(4, "2026-11-27T10:00:14.000Z"),
+        failedLine(5, "2026-11-27T10:01:00.000Z"),
+        failedLine(6, "2026-11-27T10:03:00.000Z"),
+        failedLine(7, "2026-11-27T10:09:30.000Z"),
+      ],
+    },
+    turns: {
+      "s-u1": turnsOf("s-u1", [
+        {
+          key: "t-u1",
+          prompt: "Build it",
+          at: "2026-11-27T10:00:01.000Z",
+          parts: [{ tools: 2, at: "2026-11-27T10:00:02.000Z", until: "2026-11-27T10:00:10.000Z" }],
+          state: "unknown",
+        },
+        {
+          key: "t-u2",
+          prompt: "And the docs",
+          at: "2026-11-27T10:00:12.000Z",
+          parts: [{ tools: 1, at: "2026-11-27T10:00:13.000Z", until: "2026-11-27T10:00:20.000Z" }],
+          state: "unknown",
+        },
+        {
+          key: "t-u3",
+          prompt: "Ship it",
+          at: "2026-11-27T10:02:00.000Z",
+          parts: [{ tools: 1, at: "2026-11-27T10:02:01.000Z", until: "2026-11-27T10:02:05.000Z" }],
+          state: "failed",
+          reason: "the model's rate limit was reached",
+        },
+        {
+          key: "t-u4",
+          prompt: "Once more",
+          at: "2026-11-27T10:05:00.000Z",
+          parts: [{ tools: 1, at: "2026-11-27T10:05:02.000Z" }],
           state: "open",
         },
       ]),
@@ -1513,6 +1564,7 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
         "same-words",
         "moved-back",
         "upgraded",
+        "failed-unheld",
       ]),
     );
   });
