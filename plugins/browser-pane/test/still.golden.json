@@ -21,6 +21,16 @@
       "height": 2524,
       "sha256": "711587fe8608d38111158b48bcbc03f16df00a56058bd3dc8fe85f7466053d2b"
     },
+    "vibefield.browser-pane:covered:day": {
+      "width": 2996,
+      "height": 2524,
+      "sha256": "a5b62069d57f0e52ae7c1880ce08fe1a27ef1d12c51f4576fb157cab5e9c3dcf"
+    },
+    "vibefield.browser-pane:covered:night": {
+      "width": 2996,
+      "height": 2524,
+      "sha256": "6012e34c443ed492357d23a46b2a1ab3cf1b4fdda6c08ff2db0db48b4a921b28"
+    },
     "vibefield.browser-pane:default:day": {
       "width": 2996,
       "height": 2524,

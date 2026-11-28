@@ -29,6 +29,7 @@
           "kind": "browserPane"
         },
         "description": "A pane of glass cut to its page: resize it and its page re-lays out; switch its device and it is re-cut to that screen's size",
+        "elsewhere": "own",
         "groups": {
           "page": [
             "url",
@@ -41,6 +42,7 @@
           "selectable": true,
           "snap": "both"
         },
+        "lives": "where-made",
         "minSize": {
           "h": 146.35,
           "w": 165.39
@@ -147,6 +149,12 @@
           "radius": 6
         },
         "title": "Browser",
+        "travels": [
+          "device",
+          "deviceScaleFactor",
+          "finish",
+          "scheme"
+        ],
         "tray": {
           "category": "portals",
           "hang": {

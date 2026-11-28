@@ -6,6 +6,7 @@ import {
   PROP,
   SIMULATOR_BINDING_EXPORT,
   SIMULATOR_CATEGORY,
+  SIMULATOR_TRAVELS,
   SIMULATOR_TYPE,
   UNBOUND,
 } from "./ids";
@@ -52,6 +53,8 @@ const HANG = 0.4;
  * `surface.attach` and `surface.simulator` — a bound device's own display, never another app's window: the desk's
  * `LIVE` service opens a Simulator only for an object whose plugin is granted both. The settings sheet reads compatible
  * models and installed runtimes from the host on demand.
+ * WHERE IT LIVES (WO-5, 2026-11-27): on the desktop that made it. Its model and its finish travel with the board; its
+ * binding stays on that Mac, in its own store (home.ts), and every other desktop draws the phone covered.
  * The code half is the export `binding.kind` names (object.ts). Emitted to
  * `vibefield.plugin.json` by `pnpm gen:manifest`.
  */
@@ -81,8 +84,15 @@ export const simulatorManifest: PluginManifestV1 = {
         interaction: { selectable: true, movable: true, resizable: false, snap: "both" },
         // the SDK's DESK_OBJECT (test/manifest.test.ts holds it equal): it lies on the desk, by what it provides (K8a)
         provides: [SIMULATOR_TYPE, "desk.object"],
-        // the props in ONE cell: the model, its finish and the binding are each a desk edit, an undo step, and nothing writes
-        // one outside the undo stack — no prop needs a cell of its own (the pane's url does, PT-3 ruling 9)
+        // WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D1 A and WO-D2 A): it lives on the
+        // desktop that made it, and every other desktop draws its own body covered (kind.ts), naming that desktop. Its
+        // model and finish travel with the board; its binding stays on its Mac, in that desktop's store (home.ts)
+        lives: "where-made",
+        elsewhere: "own",
+        travels: [...SIMULATOR_TRAVELS],
+        // the props in ONE cell: the model and its finish are each a desk edit, an undo step, and nothing writes one outside
+        // the undo stack — no prop needs a cell of its own (the pane's url does, PT-3 ruling 9). WO-5 (2026-11-27): the
+        // binding is declared here as before (an older build reads it off the board), and is kept in the desktop's store
         groups: {},
         props: {
           [PROP.model]: { kind: "string", default: DEFAULT_MODEL, maxLength: MODEL_ID_MAX },

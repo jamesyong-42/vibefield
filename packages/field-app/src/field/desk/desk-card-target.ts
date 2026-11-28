@@ -32,6 +32,7 @@ import { type FieldHost, peekHost } from "../../host";
 import { getRendererLogger } from "../../logging";
 import { deskBlobs } from "./desk-blobs";
 import { currentDesk, type MountedDesk, subscribeDesk } from "./desk-door";
+import { splitForMaking } from "./homes/home-props";
 import { homesFor } from "./homes/homes";
 import { lookAtObject } from "./look-at-object";
 import { trayOf } from "./pegboard/board-door";
@@ -210,16 +211,18 @@ function pageOnto(
 ): CardPlayed {
   const size = desk.engine.catalog.widget(BROWSER_PANE_TYPE)?.defaultSize;
   if (size === undefined) return { ok: false, note: LANDING_WORDS.deskNoPage };
+  // WO-5 (2026-11-27): the address it opens stays on this desktop, in its store, never on the board
+  const { board, stays } = splitForMaking(desk.engine, BROWSER_PANE_TYPE, { url: link.url });
   try {
     const pane = desk.engine.ops.spawnWidget(BROWSER_PANE_TYPE, {
       x: at.x - size.w / 2,
       y: at.y - size.h / 2,
       w: size.w,
       h: size.h,
-      props: { url: link.url },
+      props: board,
     });
-    // WO-2 (2026-11-27): a pane lives on the desktop it is made on: stamped at once, keeping the address it opens
-    homesFor(desk.engine)?.madeHere(pane);
+    // WO-2 (2026-11-27): a pane lives on the desktop it is made on: stamped at once, the address it opens kept here
+    homesFor(desk.engine)?.madeHere(pane, stays);
     desk.engine.ops.setSelection([pane]);
     return { ok: true, note: OUTCOME_WORDS.placedPage };
   } catch (cause) {

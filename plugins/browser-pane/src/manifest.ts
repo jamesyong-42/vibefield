@@ -5,6 +5,7 @@ import {
   BROWSER_PANE_TYPE,
   PANE_FINISHES,
   PANE_SCHEMES,
+  PANE_TRAVELS,
   SAMPLE_URL,
   URL_MAX,
 } from "./ids";
@@ -52,6 +53,13 @@ export const browserPaneManifest: PluginManifestV1 = {
         interaction: { selectable: true, movable: true, resizable: true, snap: "both" },
         // the SDK's DESK_OBJECT (test/manifest.test.ts holds it equal): it lies on the desk, by what it provides (K8a)
         provides: [BROWSER_PANE_TYPE, "desk.object"],
+        // WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D1 A and WO-D2 A): a pane runs on the
+        // desktop that made it. Every other desktop draws the pane's own body with its screen covered (`own`: kind.ts), from
+        // what travels: its device and the device's scale, its glass and its page's scheme. Its address, its run's address,
+        // its run, its mute and the Custom device's settings stay on its Mac (home.ts), never on the board
+        lives: "where-made",
+        elsewhere: "own",
+        travels: [...PANE_TRAVELS],
         // the props in one cell (a device switch writes the device beside the size it cuts, one transaction — device.ts) but
         // the URL in a cell of its own (PT-3 ruling 9): strata's undo re-asserts a WHOLE cell as it stood before the undone
         // edit, so an undo of the desk's edit to the props (a finish, a device switch) would take back with it a page's later

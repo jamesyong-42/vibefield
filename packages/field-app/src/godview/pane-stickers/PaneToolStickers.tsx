@@ -19,6 +19,7 @@ import {
   plainWords,
   subscribeDesk,
 } from "../../field/desk/desk-door";
+import { propsHere } from "../../field/desk/homes/home-props";
 import { showOnDesk } from "../../field/desk/look-at-object";
 import { useDeckAgentFacts } from "../monitor/GodviewAgentsProvider";
 import {
@@ -232,7 +233,10 @@ function onTheDesk(
   const entity = engine.docs.current()?.store.resolve(item.key as never) as Entity | undefined;
   if (entity === undefined || !engine.world.isAlive(entity)) return undefined;
   const kind = engine.world.get(entity, PrefabId)?.id;
-  return typeof kind === "string" ? { kind, props: declaredProps(engine, entity) } : undefined;
+  // WO-5 (2026-11-27): what a where-made object keeps on this desktop is read here, never off the board
+  return typeof kind === "string"
+    ? { kind, props: propsHere(engine, entity, declaredProps(engine, entity)) }
+    : undefined;
 }
 
 /** The face a sticker wears: its art (painted from the object's props), its name, its words. */

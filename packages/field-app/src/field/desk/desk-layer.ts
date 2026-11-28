@@ -1,4 +1,4 @@
-import { type CanvasEngine, type Entity, selectedEntities } from "@vibecook/ice";
+import { type CanvasEngine, type Entity, heldEntity, selectedEntities } from "@vibecook/ice";
 import {
   DEFAULT_MAT_CONFIG,
   type DeskLayerFactory,
@@ -127,6 +127,9 @@ export interface FieldDeskLayerOptions {
  * or another object is in hand — `open` throws before it writes, as the bar's Open is refused, bar-acts.ts).
  * WO-4 (2026-11-27): and an object that does not live on this desktop (`livesHere`, the mounted desk's homes: DESIGN.md
  * §8, "A double-click does not pick it up"), before core is asked.
+ * WO-5 (2026-11-27): and its put-down, core's own (`ops.putDown`), of the object in hand alone: a kind puts down an object of
+ * its own that this desktop does not run, which ICE's double-tap and ⏎ picked up all the same (their check is per type:
+ * petition WO-4). Nothing else is put down, and nothing is asked of the selection.
  */
 export function deskHold(
   engine: CanvasEngine,
@@ -143,6 +146,11 @@ export function deskHold(
       }
       // `open` selected it alone as it took it up; said again for an object already in hand, which `open` leaves as it is
       engine.ops.setSelection([entity]);
+      return true;
+    },
+    putDown(entity) {
+      if (heldEntity(engine.world) !== entity) return false;
+      engine.ops.putDown();
       return true;
     },
   };

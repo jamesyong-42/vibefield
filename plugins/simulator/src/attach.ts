@@ -66,6 +66,9 @@ export const phoneDrivers: DriverFactory = (h) => {
     const hand = h.hand();
     return hand && !hand.landing && h.isKind(hand.entity) ? hand.entity : undefined;
   };
+  /** WO-5 (2026-11-27): a phone in hand that this desktop does not run (it lives elsewhere, or where is not settled) */
+  const away = (e: Entity | undefined): e is Entity =>
+    e !== undefined && local.where(e).is !== "here";
   const desk: PhoneDesk = {
     local,
     cell: undefined,
@@ -128,6 +131,16 @@ export const phoneDrivers: DriverFactory = (h) => {
   const driver: PhoneDriver = {
     follow() {
       const entity = heldPhone();
+      // WO-5 (2026-11-27): a phone that does not live here is not the hand's. ICE's double-tap and ⏎ picked it up all the
+      // same (their check is per type: petition WO-4), so it is put down at once through the desk's hold, and no sheet rises
+      // on it: the pick-up comes to nothing (DESIGN.md §8). A host older than WO-5 lends no put-down: it stays in hand, and
+      // still nothing of it is opened or sent
+      if (away(entity)) {
+        local.hold()?.putDown?.(entity);
+        setup?.follow(undefined);
+        pending = undefined;
+        return;
+      }
       setup?.follow(entity);
       if (previouslyHeld !== entity) {
         release();
@@ -155,13 +168,15 @@ export const phoneDrivers: DriverFactory = (h) => {
     },
     // An open sheet follows the phone every frame: Simulator settings… on the bar opens it while the phone is still rising
     // into the hand, and a driver that idled there left it where the rise was (track OM, OM-2, 2026-11-26).
+    // (an away phone in hand is owed its put-down, where the host lends one)
     idle: () =>
+      !(away(heldPhone()) && local.hold()?.putDown !== undefined) &&
       pending === undefined &&
       heldPhone() === previouslyHeld &&
       !setupProblem(previouslyHeld) &&
       !(setup?.showing() ?? false),
     join(dom) {
-      setup = mountSimulatorSetup(dom, local.devices());
+      setup = mountSimulatorSetup(dom, local.devices(), local);
       desk.cell = dom.object.groups.find(
         (group) => group.name === dom.object.propToGroup[PROP.finish],
       )?.component;

@@ -15,7 +15,17 @@ export {
   headBitmap,
   headRaster,
 } from "./head-canvas";
-export { packRuns, type StillHead, stillHead, stillSplit, unpackHead } from "./head-still";
+export {
+  packRuns,
+  type StillHead,
+  type StillNotice,
+  stillHead,
+  stillNotice,
+  stillSplit,
+  unpackHead,
+  unpackNotice,
+} from "./head-still";
+export * from "./home";
 export * from "./ids";
 export * from "./kind";
 export * from "./law";
@@ -29,7 +39,13 @@ export {
 } from "./local";
 export { browserPaneManifest } from "./manifest";
 export * from "./notice";
-export { drawNotice, type NoticeContext, noticeBytes, wrapTwo } from "./notice-canvas";
+export {
+  drawNotice,
+  drawReadout,
+  type NoticeContext,
+  noticeBytes,
+  wrapTwo,
+} from "./notice-canvas";
 export { browserPane } from "./object";
 export { PageTexture } from "./page";
 export { PAGE_REMAKE_MS, PanePass, type PaneStats, PaneSurface } from "./pass";

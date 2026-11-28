@@ -13,6 +13,10 @@ import { iosLabel } from "./setup";
 // stream requested at native size. The held phone routes touch, keyboard and Home to its own guest when device input is
 // available. An unconfigured phone opens its model and iOS picker on pickup, a sheet on its glass; in hand its tools are
 // Home, Simulator settings… and Finish (acts.ts; track OM, OM-2, 2026-11-25).
+// WHERE IT LIVES (track WO, WO-5, 2026-11-27; DESIGN.md §8 "An object that lives on another desktop"): on the desktop that
+// made it. There its binding is read from that desktop's store (home.ts), never the board. On every other desktop it is
+// drawn COVERED: its own body in its model and finish, which travel, its screen off and over it the readout naming that
+// desktop (§9's words); it never asks for a face, takes no input, offers no act and says no word in hand.
 
 import {
   type HeldToolDef,
@@ -29,7 +33,16 @@ import {
   stringProp,
 } from "@vibefield/plugin-sdk/desk";
 import { type Binding, bindingOf } from "./binding";
-import { deviceName, type FacePlan, facePlan, faceWords, NO_FACE, VIEW_ONLY } from "./face";
+import {
+  coveredWords,
+  deviceName,
+  type FacePlan,
+  facePlan,
+  faceWords,
+  NO_FACE,
+  VIEW_ONLY,
+} from "./face";
+import { PHONE_ON_ITS_BOARD, type PhoneWhere, phoneProps } from "./home";
 import { DEFAULT_MODEL, PROP, SIMULATOR_KIND } from "./ids";
 import {
   castPhone,
@@ -146,10 +159,14 @@ export function simulatorOpening(): OpenBinding {
     escape: "desk",
     // the face's act is a part in hand: a pointer over it
     cursor: ({ part }) => (part === "act" ? "pointer" : undefined),
-    // the device's name: the host's word for it, else the phone's
+    // the device's name: the host's word for it, else the phone's. WO-5 (2026-11-27): a phone that does not live here says
+    // no word (its device is not here to name)
     readout: ({ props, entity, local }) => {
-      const p = props();
-      const said = liveSimulatorFace((local as SimulatorLocal | undefined)?.screen(entity)?.info);
+      const phone = local as SimulatorLocal | undefined;
+      const where = phone?.where(entity) ?? PHONE_ON_ITS_BOARD;
+      if (where.is !== "here") return undefined;
+      const p = phoneProps(props(), where);
+      const said = liveSimulatorFace(phone?.screen(entity)?.info);
       const binding = bindingOf(p);
       const name = deviceName(binding, modelOf(modelPropOf(p)));
       return binding?.dedicated ? `${name} · ${iosLabel(binding.runtime)}` : (said?.device ?? name);
@@ -195,6 +212,37 @@ export function heldPartAt(
   return "content";
 }
 
+/**
+ * WO-5 (2026-11-27) — A COVERED PHONE (DESIGN.md §8 "An object that lives on another desktop", WO-D1 A): its own body, its
+ * screen off (the dark panel), and over it, where it lives on another desktop, the readout naming that desktop (§9: "‹Mac›
+ * runs this", "‹Mac› is offline" while the roster says so, over "iOS Simulator"). One whose home is not settled yet says
+ * nothing. It never asks for a face; one it held while it lived here (a claim that lost late: the host has closed it) is
+ * let go. It offers no act, and takes no input (the local's `held`).
+ */
+function coveredRecord(
+  G: SimulatorGeometry,
+  ctx: ObjectContext,
+  look: PhoneLookValues,
+  where: Exclude<PhoneWhere, { readonly is: "here" }>,
+  local: SimulatorLocal | undefined,
+): PhoneInstance {
+  if (local?.screen(ctx.entity) !== undefined) local.drop(ctx.entity);
+  local?.offer(ctx.entity, undefined);
+  const said = where.is === "elsewhere" ? coveredWords(where.desktop, look) : undefined;
+  const notice =
+    said === undefined
+      ? undefined
+      : local?.notice(ctx.entity, G.shape.points, said.words, said.ink);
+  return {
+    geometry: G,
+    finish: G.finish,
+    look,
+    screen: SCREEN_OFF,
+    mark: NO_FACE.mark,
+    ...(notice === undefined ? {} : { notice }),
+  };
+}
+
 /** The phone's kind, whole (`ObjectKind`): its program and its world half. */
 export function simulatorKind(
   opts: SimulatorKindOptions = {},
@@ -211,8 +259,13 @@ export function simulatorKind(
           "simulator: no look — the desk hands every kind the look its `theme` makes",
         );
       const local = ctx.local as SimulatorLocal | undefined;
-      const model = modelOf(modelPropOf(ctx.props));
-      const finish = phoneFinish(look, finishOf(model, finishPropOf(ctx.props)));
+      // WO-5 (2026-11-27) — where it lives (home.ts): here its binding is the one this desktop keeps; elsewhere it is
+      // unbound, never in hand (it takes no part)
+      const where = local?.where(ctx.entity) ?? PHONE_ON_ITS_BOARD;
+      const here = where.is === "here";
+      const props = phoneProps(ctx.props, where);
+      const model = modelOf(modelPropOf(props));
+      const finish = phoneFinish(look, finishOf(model, finishPropOf(props)));
       // the shape it shows: a morph a still pinned; else its desk's morph clock (a change of model morphs it); else its model's.
       // The clock sees a change of model only here, when the phone is resolved — and the desk resolves only what lies within
       // a slot's reach — so a change that landed while the phone was culled morphs when the phone is next drawn, not when it
@@ -223,7 +276,7 @@ export function simulatorKind(
           ? pinnedShown(pin, model, finish, phoneFinish(look, pin.from.finishes[0] ?? ""), law)
           : (local?.shown(ctx.entity, model, finish) ?? { shape: shapeOf(model), finish });
       const S: PhoneShape = shown.shape;
-      const binding = bindingOf(ctx.props);
+      const binding = here ? bindingOf(props) : undefined;
       const plan =
         binding === undefined
           ? NO_FACE
@@ -234,7 +287,7 @@ export function simulatorKind(
       // glows and spills at its brightness (0.7, or 0.16 under words — the shader scales it by that too), so the reach holds
       // for a still as for the stream.
       const glow = ctx.theme.name === "dark" && binding !== undefined ? glowReach(law) : 0;
-      const held = ctx.held !== undefined;
+      const held = here && ctx.held !== undefined;
       const G = resolvePhone(ctx.rect, ctx.flux, S, ctx.lamp, law, glow, held);
       // in hand, its face's act is a part where its words are drawn (the capsule lies under their lines)
       const lines = held && plan.act !== null ? local?.lines(ctx.entity) : undefined;
@@ -251,8 +304,12 @@ export function simulatorKind(
           "simulator: no look — the desk hands every kind the look its `theme` makes",
         );
       const local = ctx.local as SimulatorLocal | undefined;
-      const model = modelOf(modelPropOf(ctx.props));
-      const binding = bindingOf(ctx.props);
+      // WO-5 (2026-11-27) — a phone that does not live here is drawn COVERED (DESIGN.md §8): it never asks for a face
+      const where = local?.where(ctx.entity) ?? PHONE_ON_ITS_BOARD;
+      if (where.is !== "here") return coveredRecord(G, ctx, look, where, local);
+      const props = phoneProps(ctx.props, where);
+      const model = modelOf(modelPropOf(props));
+      const binding = bindingOf(props);
       const name = deviceName(binding, model);
       // a BOUND phone's screen is a LIVE face the host opens by the phone's durable key; an unbound one closes the one it had
       let face: LiveFace | undefined;

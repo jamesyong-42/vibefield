@@ -33,3 +33,10 @@ export const SAMPLE_URL = "https://lumen.example/";
 
 /** The longest address a pane keeps, characters. */
 export const URL_MAX = 2048;
+
+/**
+ * WO-5 (2026-11-27; WO-D2 A, "its shape travels, its page stays") — the props that go with the board: the device, the
+ * device's scale (part of the cut), the glass and the page's scheme. Every other prop the pane declares stays on the
+ * desktop it lives on (home.ts).
+ */
+export const PANE_TRAVELS = ["device", "deviceScaleFactor", "finish", "scheme"] as const;

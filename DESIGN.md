@@ -13828,7 +13828,11 @@ over one caption: **Browser · open it on ‹Mac›** on a pane, **iOS Simulator
 the verb is **is offline** ‹draft›, "Mac mini is offline", over the same caption. A desktop this one has no name for is
 **Another desktop** ‹draft›. The kit's placeholder says the kind's title over **On ‹Mac›** ‹draft›. No word on it says
 how VibeField keeps it (a placeholder, a replica, remote, elsewhere): it says where it runs (§9, VibeField's insides)
-‹draft›.
+‹draft›. *Added 2026-11-27 (WO-5; the words WO-4 wrote):* **an agent's tool refused on it** says where it lives and what
+to do instead, in one sentence ‹draft›: "That object lives on Mac mini, and only that desktop works it. Place one of your
+own instead: it lives on this desktop." While that desktop is offline: "That object lives on Mac mini, which is offline
+now, and only that desktop works it. …". The desk's door says the same with the object's ref for "That object" (fieldd's
+`rooms/desk/verbs.ts`; the window's applier, `WORDS.elsewhere`).
 
 **The update's words** (track AU, AU-L2, AU-L3, AU-L6; ruled 2026-10-29). **A version is said two ways:** exactly
 where it can be copied — `0.1.0-nightly.20261027` in mono on Settings → Updates' head — and in friendly words in a

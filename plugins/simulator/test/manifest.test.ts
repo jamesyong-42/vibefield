@@ -137,6 +137,26 @@ describe("vibefield.simulator", () => {
     expect(simulatorManifest.engines.platforms).toEqual(["darwin"]);
   });
 
+  it("WO-5: lives where it is made, drawing its own covered body elsewhere; its model and finish travel, its binding stays — and the law holds it to declared props", () => {
+    expect(row?.lives).toBe("where-made");
+    expect(row?.elsewhere).toBe("own");
+    expect(row?.travels).toEqual([PROP.model, PROP.finish]);
+    // what stays on its Mac: its binding alone
+    expect(
+      Object.keys(row?.props ?? {}).filter((name) => !(row?.travels ?? []).includes(name)),
+    ).toEqual([PROP.binding]);
+    if (row === undefined) throw new Error("row");
+    const good = validatePluginManifest(simulatorManifest);
+    expect(good.ok, good.ok ? "" : good.issues.join(" · ")).toBe(true);
+    // the manifests' law: `travels` names only declared props
+    const bad = validatePluginManifest({
+      ...simulatorManifest,
+      contributes: { objects: [{ ...row, travels: [...(row.travels ?? []), "udid"] }] },
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.issues.join(" · ")).toMatch(/travels/);
+  });
+
   it("keeps the committed manifest byte-identical to its validated canonical emission", () => {
     const result = validatePluginManifest(simulatorManifest);
     if (!result.ok) throw new Error(result.issues.join(" · "));

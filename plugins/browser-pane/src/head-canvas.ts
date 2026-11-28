@@ -29,7 +29,7 @@ import {
 } from "./head";
 import { bandLayout, type PaneShape } from "./law";
 import type { HeadBitmap } from "./layout";
-import { drawNotice, type NoticeContext, noticeBytes } from "./notice-canvas";
+import { drawNotice, drawReadout, type NoticeContext, noticeBytes } from "./notice-canvas";
 import { sampleFavicon } from "./sample-page";
 
 const SANS = `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif`;
@@ -184,7 +184,10 @@ export function drawHead(
   const saying = st.saying !== undefined;
   if (saying) favicon = null;
   const compactHint = !active && L.compact && st.hint === true;
-  const text = compactHint ? "Double-click to browse" : (st.saying ?? (st.display || PROMPT));
+  // WO-5: a covered pane's capsule says nothing in the address's place — never the prompt, which asks for typing
+  const text = compactHint
+    ? "Double-click to browse"
+    : (st.saying ?? (st.display || (st.covered === true ? "" : PROMPT)));
   if (compactHint) favicon = null;
   ctx.font = `${st.display || saying ? 600 : 500} ${size}px ${SANS}`;
   ctx.textBaseline = "middle";
@@ -327,6 +330,15 @@ export function headRaster(
     if (sample === undefined) sample = faviconCanvas();
     return sample;
   };
+  /** The notices' canvas, made the first time one is drawn (null: the platform gave no context). */
+  const noticeCanvas = () => {
+    if (notices === undefined) {
+      const c = new OffscreenCanvas(1, 1);
+      const cx = c.getContext("2d", { willReadFrequently: true });
+      notices = cx === null ? null : { canvas: c, ctx: cx };
+    }
+    return notices;
+  };
   return {
     raster(S, st, tpu) {
       const { width, height } = drawHead(canvas, ctx as HeadContext, S, st, tpu, icon(st.favicon));
@@ -334,19 +346,23 @@ export function headRaster(
     },
     picture: pictures.offer,
     notice(spec) {
-      if (notices === undefined) {
-        const c = new OffscreenCanvas(1, 1);
-        const cx = c.getContext("2d", { willReadFrequently: true });
-        notices = cx === null ? null : { canvas: c, ctx: cx };
-      }
-      if (notices === null) return undefined;
-      const { width, height, block } = drawNotice(
-        notices.canvas,
-        notices.ctx as NoticeContext,
-        spec,
-      );
+      const on = noticeCanvas();
+      if (on === null) return undefined;
+      const { width, height, block } = drawNotice(on.canvas, on.ctx as NoticeContext, spec);
       return {
-        bytes: noticeBytes(notices.ctx as NoticeContext, width, height),
+        bytes: noticeBytes(on.ctx as NoticeContext, width, height),
+        width,
+        height,
+        block,
+      };
+    },
+    // WO-5 (2026-11-27): a covered pane's readout, on the notices' own canvas
+    readout(spec) {
+      const on = noticeCanvas();
+      if (on === null) return undefined;
+      const { width, height, block } = drawReadout(on.canvas, on.ctx as NoticeContext, spec);
+      return {
+        bytes: noticeBytes(on.ctx as NoticeContext, width, height),
         width,
         height,
         block,

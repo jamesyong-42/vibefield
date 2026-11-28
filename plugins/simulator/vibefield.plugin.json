@@ -25,6 +25,7 @@
           "kind": "simulator"
         },
         "description": "Double-click to choose an iPhone and an iOS version, then use it on your desk.",
+        "elsewhere": "own",
         "groups": {},
         "interaction": {
           "movable": true,
@@ -32,6 +33,7 @@
           "selectable": true,
           "snap": "both"
         },
+        "lives": "where-made",
         "props": {
           "binding": {
             "default": {
@@ -260,6 +262,10 @@
           "radius": 9
         },
         "title": "iOS Simulator",
+        "travels": [
+          "model",
+          "finish"
+        ],
         "tray": {
           "category": "devices",
           "hang": {

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
   DeskHold,
+  DeskHomes,
   Entity,
   MenuActionApi,
   MenuActionStateContext,
@@ -35,7 +36,7 @@ import {
   simulator,
 } from "../src";
 import { configurationPatch, iosLabel, simulatorChoice } from "../src/setup";
-import { fakeHost, TYPE } from "./fakes";
+import { fakeHomes, fakeHost, TYPE } from "./fakes";
 
 const DESIGN = readFileSync(resolve(import.meta.dirname, "../../../DESIGN.md"), "utf8");
 /** §9's paragraph of the simulator's acts: from its head to the blank line that ends it. */
@@ -74,7 +75,7 @@ const mounted: PhoneDriver[] = [];
  */
 function mountedDesk(
   phones: Readonly<Record<number, Record<string, unknown>>>,
-  opts: { hold?: boolean; devices?: SimulatorDevices } = {},
+  opts: { hold?: boolean; devices?: SimulatorDevices; homes?: DeskHomes } = {},
 ) {
   const cell = { name: "the props cell" };
   const values = new Map<number, Record<string, unknown>>(
@@ -84,11 +85,17 @@ function mountedDesk(
     get: (e: Entity, c: unknown) => (c === cell ? values.get(e as number) : undefined),
   } as unknown as World;
   const picked: Entity[] = [];
+  /** WO-5 (2026-11-27): what the desk's hold was asked to put down */
+  const putDown: Entity[] = [];
   let refuse = false;
   const hold: DeskHold = {
     pickUp: (e) => {
       picked.push(e);
       return !refuse;
+    },
+    putDown: (e) => {
+      putDown.push(e);
+      return true;
     },
   };
   const devices: SimulatorDevices = opts.devices ?? {
@@ -103,7 +110,11 @@ function mountedDesk(
     ],
     attachable: () => undefined,
   };
-  const t = fakeHost({ devices, ...(opts.hold === false ? {} : { hold }) });
+  const t = fakeHost({
+    devices,
+    ...(opts.hold === false ? {} : { hold }),
+    ...(opts.homes === undefined ? {} : { homes: opts.homes }),
+  });
   const local = createSimulatorLocal(t.host);
   let hand: Hand | undefined;
   let wakes = 0;
@@ -199,6 +210,7 @@ function mountedDesk(
     container,
     values,
     picked,
+    putDown,
     stored,
     acted,
     api,
@@ -284,19 +296,25 @@ describe("per-pane configurations", () => {
       deviceType: SIXTEEN,
     });
   });
-  it("creates an independent configuration and skips a redundant document edit", () => {
+  // WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D2 A): the patch splits by where each prop
+  // lives — the model on the board (it travels), the binding kept on the phone's Mac (it stays)
+  it("creates an independent configuration and skips a redundant document edit — its model for the board, its binding for the phone's Mac (WO-5)", () => {
     const choice = { runtime: IOS_18_6, deviceType: SIXTEEN };
-    const patch = { model: SIXTEEN, binding: { ...choice, dedicated: true } };
+    const binding = { ...choice, dedicated: true as const };
+    const patch = { board: { model: SIXTEEN }, stays: { binding } };
     expect(configurationPatch({}, choice)).toEqual(patch);
     expect(configurationPatch({ model: SIXTEEN, binding: JSON.stringify(choice) }, choice)).toEqual(
       patch,
     );
+    // what the phone keeps on its Mac is read as its value as well as the board's string of it
+    expect(configurationPatch({ model: SIXTEEN, binding }, choice)).toBeUndefined();
     expect(
-      configurationPatch({ model: SIXTEEN, binding: JSON.stringify(patch.binding) }, choice),
+      configurationPatch({ model: SIXTEEN, binding: JSON.stringify(binding) }, choice),
     ).toBeUndefined();
-    expect(configurationPatch(patch, { ...choice, runtime: IOS_26_1 })?.binding.runtime).toBe(
-      IOS_26_1,
-    );
+    expect(
+      configurationPatch({ model: SIXTEEN, binding }, { ...choice, runtime: IOS_26_1 })?.stays
+        .binding.runtime,
+    ).toBe(IOS_26_1);
   });
 });
 
@@ -535,5 +553,60 @@ describe("FINISH — a choice of the model's finishes by name and swatch, one un
       id: second ?? "",
     });
     expect(d.acted).toEqual([[[1, { model: PRO, finish: second }]]]);
+  });
+});
+
+// WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D2 A): a phone keeps its binding on the
+// desktop it lives on. The sheet writes its model to the board (one transaction, an undo step) and its binding to that
+// desktop's store, never the board; and a phone that lives elsewhere is not the hand's — the double-tap and ⏎ that picked
+// it up (ICE's pick-up is per type: petition WO-4) come to nothing, since its driver puts it down at once.
+describe("WO-5 — the phone where it lives: its setup split, and its open refused elsewhere", () => {
+  it("the sheet's Create writes the model to the board and the binding to this desktop's store, never the board", async () => {
+    const h = fakeHomes({ here: true, kept: {} });
+    const d = mountedDesk({ 1: { model: SIXTEEN } }, { homes: h.homes });
+    d.hold(1);
+    d.driver.follow?.(0);
+    expect(d.sheet().open).toBe(true);
+    const pill = (name: string) =>
+      d.sheet().querySelector<HTMLButtonElement>(`[data-pill="${name}"]`)!;
+    await vi.waitFor(() => expect(pill("runtime").disabled).toBe(false));
+    d.sheet().querySelector<HTMLButtonElement>("[type=submit]")!.click();
+    // the board: the model, in one transaction, and the binding's own value untouched (none written)
+    expect(d.stored).toHaveLength(1);
+    expect(d.stored[0]?.map(([, v]) => v)).toEqual([{ model: SIXTEEN }]);
+    // this desktop's store: the binding, as its value
+    expect(h.written).toEqual([
+      {
+        key: "13918995204487956201-1",
+        patch: { binding: { deviceType: SIXTEEN, runtime: IOS_26_1, dedicated: true } },
+      },
+    ]);
+    // set up: the sheet reads the binding where it is kept
+    expect(d.driver.idle?.()).toBe(true);
+  });
+
+  it("a phone that lives on ANOTHER desktop, in hand, is put down at once through the desk's hold — no sheet rises, nothing written", () => {
+    const h = fakeHomes({
+      here: false,
+      home: { device: "local-mini", name: "Mac mini", online: true },
+    });
+    const d = mountedDesk({ 1: { model: PRO } }, { homes: h.homes });
+    d.hold(1);
+    // in hand (ICE took it up all the same): owed its put-down
+    expect(d.driver.idle?.()).toBe(false);
+    d.driver.follow?.(0);
+    expect(d.putDown).toEqual([1]);
+    expect(d.sheet().open).toBe(false);
+    expect(d.stored).toEqual([]);
+    expect(h.written).toEqual([]);
+    // one whose home is not settled yet is not this desktop's either
+    const w = mountedDesk(
+      { 1: { model: PRO } },
+      { homes: fakeHomes({ here: false, home: null }).homes },
+    );
+    w.hold(1);
+    w.driver.follow?.(0);
+    expect(w.putDown).toEqual([1]);
+    expect(w.sheet().open).toBe(false);
   });
 });

@@ -211,3 +211,133 @@ export const noticeKey = (n: NoticeSpec): string =>
     n.retry ?? "",
     n.ink,
   ].join("|");
+
+// WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", §9) — THE COVERED PANE'S WORDS: what a pane's
+// film says on a desktop it does not live on, in the readout's figure (item 42's, §8 "A session another device is
+// driving"): the name of the desktop it lives on, full, and its verb lighter, at 800 and −0.04em, over one caption line at
+// 600 and 72%. Sized to the page, not item 42's 64 and 11 px: the words a sixteenth of its width (80 CSS px on a laptop's
+// 1280), shrunk to fit, the caption 0.4 of them, the block centred at 42% of its height, the notice's anchor. No halo and
+// no veil: the words are light over the film's black. Drawn by the same raster as a failure's notice (`HeadRaster.readout`),
+// the words' block alone, and laid by the pass as a notice is.
+
+/** What a covered pane's film says (DESIGN.md §9): the desktop it lives on, its verb, one caption line. */
+export interface NoticeReadout {
+  /** The desktop's name as the roster gives it ("Mac mini"), or "Another desktop" for one this desktop cannot name. */
+  readonly name: string;
+  /** "runs this", or "is offline" while the roster says that desktop is offline. */
+  readonly verb: string;
+  /** "Browser · open it on ‹Mac›". */
+  readonly caption: string;
+}
+
+/** DESIGN.md §9's words for a covered pane ("is offline" is ‹draft› there). */
+export const COVERED_WORDS = {
+  runs: "runs this",
+  offline: "is offline",
+  caption: (name: string): string => `Browser · open it on ${name}`,
+} as const;
+
+/** What a covered pane's film says for the desktop it lives on. */
+export function coveredReadout(desktop: {
+  readonly name: string;
+  readonly online: boolean;
+}): NoticeReadout {
+  return {
+    name: desktop.name,
+    verb: desktop.online ? COVERED_WORDS.runs : COVERED_WORDS.offline,
+    caption: COVERED_WORDS.caption(desktop.name),
+  };
+}
+
+/** The readout's figure on a page (DESIGN.md §8, "An object that lives on another desktop"). */
+export const READOUT = {
+  /** The words' size, a share of the page's width (a sixteenth: 80 CSS px on a laptop's 1280). */
+  size: 1 / 16,
+  /** The smallest the words shrink to (CSS px); past it the name is cut with an ellipsis. */
+  floor: 12,
+  /** The words' weight and their tracking (em). */
+  weight: 800,
+  tracking: -0.04,
+  /** The verb's share of the words' light. */
+  verb: 0.4,
+  /** The caption's size, a share of the words'; its weight and its share of the light. */
+  caption: 0.4,
+  captionWeight: 600,
+  captionAlpha: 0.72,
+  /** Between the words' line and the caption's, a share of the caption's size. */
+  gap: 0.9,
+  /** Where the block's middle stands, a share of the page's height: the notice's anchor. */
+  anchor: 0.42,
+} as const;
+
+/** Where a readout lies on a page `viewport` CSS px wide and high, before its words are measured: the words' size, the
+ * widest a line may be, the lines' centre, and where the block's middle stands. */
+export function readoutLayout(viewport: readonly [number, number]): {
+  readonly size: number;
+  readonly width: number;
+  readonly cx: number;
+  readonly middle: number;
+} {
+  const [W, H] = viewport;
+  const size = W * READOUT.size;
+  return {
+    size,
+    // the notice's own margin: a 24th of the page's width each side, within 14 and 26
+    width: Math.max(W - 2 * Math.min(Math.max(W / 24, 14), 26), 1),
+    cx: W / 2,
+    middle: H * READOUT.anchor,
+  };
+}
+
+/** The readout's two lines as drawn at `size` (the words', after any shrink): their middles, and the caption's size. */
+export function readoutLines(
+  viewport: readonly [number, number],
+  size: number,
+): { readonly words: number; readonly caption: number; readonly captionSize: number } {
+  const L = readoutLayout(viewport);
+  const captionSize = size * READOUT.caption;
+  const gap = captionSize * READOUT.gap;
+  const tall = size + gap + captionSize * 1.3;
+  const top = L.middle - tall / 2;
+  return { words: top + size / 2, caption: top + size + gap + captionSize * 0.65, captionSize };
+}
+
+/** The readout's BLOCK on the page (CSS px: centre, half extents): as wide as its widest line, a margin round, from the
+ * words' line to the caption's, held on the page. All its raster covers. */
+export function readoutBlock(
+  viewport: readonly [number, number],
+  widest: number,
+  size: number,
+): readonly [number, number, number, number] {
+  const L = readoutLayout(viewport);
+  const lines = readoutLines(viewport, size);
+  const pad = size * 0.25;
+  const hx = Math.min(viewport[0] / 2, widest / 2 + pad);
+  const top = Math.max(0, lines.words - size * 0.6 - pad);
+  const bottom = Math.min(
+    viewport[1],
+    Math.max(lines.caption + lines.captionSize * 0.8 + pad, top + 1),
+  );
+  return [L.cx, (top + bottom) / 2, hx, (bottom - top) / 2];
+}
+
+/** What a readout's raster is drawn from — a new key is a new raster. */
+export interface ReadoutSpec {
+  readonly viewport: readonly [number, number];
+  /** Texels a CSS px (`noticeScale`). */
+  readonly scale: number;
+  readonly readout: NoticeReadout;
+  /** The words' light, a CSS colour: the notice's. */
+  readonly ink: string;
+}
+
+export const readoutKey = (n: ReadoutSpec): string =>
+  [
+    "readout",
+    n.viewport.join("x"),
+    `@${n.scale}`,
+    n.readout.name,
+    n.readout.verb,
+    n.readout.caption,
+    n.ink,
+  ].join("|");

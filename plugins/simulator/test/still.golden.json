@@ -1,5 +1,5 @@
 {
-  "host": "Metal driver on macOS Version 26.5.2 (Build 25F84) (apple metal-3) · darwin-arm64 · webgpu 0.4.0",
+  "host": "Metal driver on macOS Version 26.7.2 (Build 25G332) (apple metal-3) · darwin-arm64 · webgpu 0.4.0",
   "stills": {
     "vibefield.simulator:at-rest:day": {
       "width": 2369,
@@ -20,6 +20,16 @@
       "width": 2369,
       "height": 2779,
       "sha256": "ee8f1fd0dc80b9f78addef4e362f9bffd5a5400a6ab4cd94d7410515bfc8db0a"
+    },
+    "vibefield.simulator:covered:day": {
+      "width": 2369,
+      "height": 2779,
+      "sha256": "33bd0084a65ace151dbe5010ae4b02d4c33f3ac72282916c84bafe5acec3662a"
+    },
+    "vibefield.simulator:covered:night": {
+      "width": 2369,
+      "height": 2779,
+      "sha256": "721b97ab1efee2a4c0da29b4fabf7ecee1ccb9343cbcb0adb664399574cca8ac"
     },
     "vibefield.simulator:default:day": {
       "width": 2369,

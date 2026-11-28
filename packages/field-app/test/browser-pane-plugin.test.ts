@@ -457,10 +457,19 @@ describe("the host compiles VibeField's browser pane as ICE compiles a built-in 
     if (store === undefined) throw new Error("no document");
     // the hand on this engine — its desk state says where the page went of its own (the hand writes it)
     let went = new Map<number, string>();
+    // (WO-5, 2026-11-27: its desk keeps no homes for the pane, so the pane's props are its board's and the hand writes
+    // the url there, as before)
     const hand = pane.createPaneHand({
       world: ce.world,
       docs: ce.docs,
-      local: { addressed: () => went },
+      local: {
+        addressed: () => went,
+        where: () => pane.PANE_ON_ITS_BOARD,
+        propsOf: (_e: unknown, board: Readonly<Record<string, unknown>>) => board,
+        keeping: () => "board",
+        keep: () => "board",
+        hold: () => undefined,
+      },
       hand: () => undefined,
       isKind: () => true,
     } as never);

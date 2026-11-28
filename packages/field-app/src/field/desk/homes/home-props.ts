@@ -1,0 +1,95 @@
+import type { CanvasEngine, Entity, WidgetType } from "@vibecook/ice";
+import { staysOf, typeOfEntity, type WhereMadeOf, whereMadeOfTypes } from "./home-cell";
+import { homesFor } from "./homes";
+
+// WO-5 (2026-11-27) — WHAT AN OBJECT IS ON THIS DESKTOP, as the host's own readers read it (the applier's summaries and
+// undo, the live gate's reading of a pane's run, Godview's sticker): for an object of a kind that lives where it is made,
+// its board's travelling props, and the props that stay read from this desktop's store where it lives here, never from
+// the board. The kinds read the same through `DESK_HOMES` (the plugins' home.ts), so the host and a kind never read an
+// object two ways.
+//  - No homes running for the desk (no fieldd yet, a harness), a kind that lives everywhere, or an object no document
+//    keys: its board's props, as before.
+//  - Here: what stays at its kind's defaults, with what this desktop keeps over them (its writes in flight included).
+//  - Elsewhere, or where it lives is not settled: what stays at its kind's defaults. A board that still carries a value
+//    (an older build's, before the desktop it lives on moved it) is never read here.
+// And the makers' half: a maker splits what it was asked to make an object with into the board's and the store's.
+
+/** A json prop's default as its kind reads it: the board's string of it, parsed. */
+const readField = (field: { readonly kind?: string }, raw: unknown): unknown => {
+  if (field.kind !== "json" || typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+};
+
+/** The props of `widget` that stay, each at its kind's default (as a kind reads it). */
+function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { group, names } of staysOf(widget, travels)) {
+    const init = widget.prefab.components.find((entry) => entry[0] === group.component);
+    const defaults = (init?.[1] ?? {}) as Readonly<Record<string, unknown>>;
+    for (const name of names) {
+      const field = group.fields[name];
+      if (field !== undefined) out[name] = readField(field, defaults[name]);
+    }
+  }
+  return out;
+}
+
+/** `e`'s props as this desktop reads them, from `board` (its declared props as the board holds them). */
+export function propsHere(
+  engine: CanvasEngine,
+  e: Entity,
+  board: Readonly<Record<string, unknown>>,
+  whereMade: WhereMadeOf = whereMadeOfTypes,
+): Record<string, unknown> {
+  const type = typeOfEntity(engine.world, e);
+  const kind = type === undefined ? undefined : whereMade(type);
+  const widget = type === undefined ? undefined : engine.catalog.widget(type);
+  const homes = homesFor(engine);
+  const key = engine.docs.current()?.store.keyOf(e) as string | undefined;
+  const state = key === undefined ? undefined : homes?.stateOf(key);
+  if (kind === undefined || widget === undefined || homes === null || state === undefined)
+    return { ...board };
+  const stays = staysAtDefaults(widget, kind.travels);
+  const out: Record<string, unknown> = { ...board, ...stays };
+  if (state === "here" && key !== undefined)
+    for (const [name, value] of Object.entries(homes.kept(key)?.props ?? {}))
+      if (Object.hasOwn(stays, name)) out[name] = value;
+  return out;
+}
+
+/** `props` split for a maker of a `type` object: what the board takes (what travels, and anything the kind does not
+ * declare, which the spawn refuses as before) and what this desktop keeps. A kind that lives everywhere, or a desk with
+ * no homes running (its kinds then read their board's props, as before WO-5): the board's all. */
+export function splitForMaking(
+  engine: CanvasEngine,
+  type: string,
+  props: Readonly<Record<string, unknown>>,
+  whereMade: WhereMadeOf = whereMadeOfTypes,
+): { readonly board: Record<string, unknown>; readonly stays: Record<string, unknown> } {
+  const kind = whereMade(type);
+  const widget = engine.catalog.widget(type);
+  if (kind === undefined || widget === undefined || homesFor(engine) === null)
+    return { board: { ...props }, stays: {} };
+  const staying = new Set(staysOf(widget, kind.travels).flatMap(({ names }) => names));
+  const board: Record<string, unknown> = {};
+  const stays: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props))
+    (staying.has(name) ? stays : board)[name] = value;
+  return { board, stays };
+}
+
+// ── the kit's placeholder (DESIGN.md §8 "An object that lives on another desktop", §9; ‹draft›) ────────────────────────
+
+/** WO-5 (2026-11-27): what the kit's placeholder says (§9): the kind's title over "On ‹Mac›". */
+export const placeholderWords = (
+  title: string,
+  desktop: { readonly name: string },
+): { readonly title: string; readonly on: string; readonly label: string } => ({
+  title,
+  on: `On ${desktop.name}`,
+  label: `${title} · On ${desktop.name}`,
+});

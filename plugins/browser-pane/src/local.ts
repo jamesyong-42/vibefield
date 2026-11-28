@@ -19,13 +19,23 @@
 // face in the displayed frame's logical px (the page's CSS px through the pane's own eye, scaled to `texture().logical` —
 // never the texels, never the viewport the law last asked: a resize in flight shows an older frame); a press on an engraved
 // CONTROL of its head acted on its release (back, forward, reload — stop while it loads — and the address, the hand's). Its
-// page is NAVIGATED through the host's second service (`BROWSER_NAVIGATION`, by the face's key), never re-opened; and an
-// address that moved UNDER a live page — a peer's navigation arriving through the document, an undo — is FOLLOWED: the page
-// goes there (the pane shows what the document says), while the page's own navigation is never echoed back as a second.
+// page is NAVIGATED through the host's second service (`BROWSER_NAVIGATION`, by the face's key), never re-opened.
+// WO-5 (2026-11-27): and its page is where it is. The record tells the desk state the url it read (`urlRead`), so the page's
+// own navigation is told from it (`addressed`, which the hand writes), and nothing more: an address that moved under a live
+// page is no longer followed. It was followed while the url rode the board (a peer's navigation arriving through the
+// document, an undo); a pane lives on one desktop now, and its address in that desktop's store (home.ts).
+//
+// WO-5 — and WHERE each pane lives (`where`, home.ts): the desk's `DESK_HOMES`, asked by the pane's durable key. A pane
+// that lives on another desktop is drawn covered (kind.ts): no face, no input, its film's READOUT (`notice`'s words
+// variant) naming the desktop. What a pane keeps on its Mac is read through `propsOf` and written through `keep`, never to
+// the board; the desk is told to remake the panes it answered for whenever their homes move.
 
 import {
   BROWSER_NAVIGATION,
   type BrowserNavigationCommand,
+  DESK_HOLD,
+  DESK_HOMES,
+  type DeskHold,
   type Entity,
   type KindHost,
   type KindLocal,
@@ -46,6 +56,8 @@ import {
   pageFavicon,
   refusalWords,
 } from "./head";
+import { stillNotice } from "./head-still";
+import { PANE_ON_ITS_BOARD, type PaneKeeper, type PaneWhere, paneProps, paneWhere } from "./home";
 import { BROWSER_PANE_KIND, SAMPLE_URL } from "./ids";
 import {
   HELD_CONTROLS,
@@ -58,7 +70,15 @@ import {
 } from "./law";
 import type { HeadBitmap, NoticePlan } from "./layout";
 import { createPaneFaces, isPageUrl, noticeBudgetKey, type PaneFaceStats } from "./live";
-import { failureWords, noticeKey, noticeScale, RETRY_LABEL } from "./notice";
+import {
+  failureWords,
+  type NoticeBitmap,
+  type NoticeReadout,
+  noticeKey,
+  noticeScale,
+  RETRY_LABEL,
+  readoutKey,
+} from "./notice";
 import { PAGE_REMAKE_MS } from "./pass";
 
 /** The pass's doors the local reads (the root pass, once the ground has made it). */
@@ -85,7 +105,7 @@ export interface PaneHandDoors {
   address(e: Entity): void;
 }
 
-export interface PaneLocal extends KindLocal {
+export interface PaneLocal extends KindLocal, PaneKeeper {
   /** A pane's head for what it says at `tpu`: its key, and the service's raster (none lent: the key alone). */
   head(
     e: Entity,
@@ -134,10 +154,11 @@ export interface PaneLocal extends KindLocal {
   navigate(e: Entity, command: BrowserNavigationCommand): boolean;
   /** PT-3 — a control's act: back, forward, reload (stop while the page loads), the address (the hand's). */
   act(e: Entity, control: HeldPart): void;
-  /** PT-3 — the url `e`'s record read: one that moved under its live page (a peer's, an undo) navigates the page there.
-   * EY S2a — `run`: the page is the one main made for the pane's run, opened before the pane: at the record's first read
-   * nothing is waited for, and wherever the page already stands is its own (addressed, the hand writes it). */
-  follow(e: Entity, url: string, run?: boolean): void;
+  /** PT-3 — the url `e`'s record read, which its page's own navigation is told from (`addressed`). WO-5 (2026-11-27): only
+   * that: a url that moved under a live page is never followed (it was, while a peer's navigation could arrive through the
+   * document). EY S2a — `run`: the page is the one main made for the pane's run, opened before the pane: at the record's
+   * first read nothing is waited for, and wherever the page already stands is its own (addressed, the hand writes it). */
+  urlRead(e: Entity, url: string, run?: boolean): void;
   /** PT-3 — the panes whose page WENT, of its own, to a web address the record has not read (from where it stood when the record
    * last read a new url): the hand writes it, not undoably (ruling 9). A page that has not yet followed the document is not one;
    * nor is a page's plumbing (its bootstrap `about:blank`, an error page). */
@@ -147,14 +168,19 @@ export interface PaneLocal extends KindLocal {
   /**
    * PT-5a — a FAILED page's notice as the pass lays it (the words' light, drawn by the lent raster — once a reason, a size
    * and an ink; PT-5b: the words' BLOCK alone, its own texture), or undefined: no raster lent on this desk — the page
-   * carries no words.
+   * carries no words. WO-5 (2026-11-27) — its words variant: a covered pane's READOUT (notice.ts `NoticeReadout`), drawn by
+   * the lent raster's `readout`; with none lent (a Node still), the committed one its key names, else none.
    */
   notice(
     e: Entity,
     S: PaneShape,
-    state: Extract<LiveState, { is: "failed" }>,
+    said: Extract<LiveState, { is: "failed" }> | NoticeReadout,
     ink: string,
   ): NoticePlan | undefined;
+  /** WO-5 (2026-11-27) — where pane `e` lives, as the desk's homes say it now (home.ts): none lent, here on its board. */
+  where(e: Entity): PaneWhere;
+  /** WO-5 — the desk's hold as the host lends it (`DESK_HOLD`): a pane that lives elsewhere is put down through it. */
+  hold(): DeskHold | undefined;
   /** PT-5a — what `e`'s head says for a moment instead of its address (a download refused), or undefined. */
   saying(e: Entity): string | undefined;
   /** PT-5a — notices drawn since the desk was made (a test's witness). */
@@ -173,6 +199,19 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
   // PT-5b — a face's texture the desk's budget evicted is the HOST's to let go (a host older than PT-5b lends no `evict`:
   // its texture stands, uncharged until its next frame)
   const live = createPaneFaces(host, undefined, { evict: (key) => nav?.evict?.(key) });
+  // WO-5 (2026-11-27) — where each pane lives (none lent: every pane is its board's, as before). The panes it answered
+  // for are remade whenever their homes move: a home settled, a desktop renamed or gone offline, what is kept changed.
+  const homes = host?.use?.(DESK_HOMES);
+  const homed = new Set<Entity>();
+  const offHomes = homes?.subscribe(() => {
+    for (const e of homed) host?.remake?.(e);
+    host?.wake?.();
+  });
+  const where = (e: Entity): PaneWhere => {
+    if (homes === undefined) return PANE_ON_ITS_BOARD;
+    homed.add(e);
+    return paneWhere(homes, host?.keyOf?.(e));
+  };
   /** PT-3 — each pane's layout in hand, its press (on its page, or on a control until its release), and the url its record read. */
   const laidOut = new Map<
     Entity,
@@ -301,19 +340,31 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     get respecs() {
       return respecs;
     },
-    notice(e, S, state, ink) {
+    notice(e, S, said, ink) {
       doors();
-      const spec = {
-        viewport: S.viewport,
-        scale: noticeScale(S.viewport),
-        words: failureWords(state.reason),
-        retry: state.retry === undefined ? null : RETRY_LABEL,
-        ink,
-      };
-      const key = noticeKey(spec);
+      const raster = host?.use?.(HEAD_RASTER);
+      const scale = noticeScale(S.viewport);
+      let key: string;
+      let draw: () => NoticeBitmap | undefined;
+      if ("is" in said) {
+        const spec = {
+          viewport: S.viewport,
+          scale,
+          words: failureWords(said.reason),
+          retry: said.retry === undefined ? null : RETRY_LABEL,
+          ink,
+        };
+        key = noticeKey(spec);
+        draw = () => raster?.notice?.(spec);
+      } else {
+        // WO-5: a covered pane's readout — the lent raster's; none lent (a Node still), the committed one its key names
+        const spec = { viewport: S.viewport, scale, readout: said, ink };
+        key = readoutKey(spec);
+        draw = () => (raster === undefined ? stillNotice(key) : raster.readout?.(spec));
+      }
       const had = noticed.get(e);
       if (had?.key === key) return had;
-      const drawn = host?.use?.(HEAD_RASTER)?.notice?.(spec);
+      const drawn = draw();
       if (drawn === undefined) return undefined;
       const plan: NoticePlan = { key, viewport: S.viewport, ...drawn };
       noticed.set(e, plan);
@@ -365,6 +416,8 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     // THE HAND'S INPUT (ruling 3): its page's press, the press's moves and release wherever they go, the hover and the wheel over
     // the page — in the displayed frame's logical px; a control's press is the control's, acted on its release over it
     held(e, events) {
+      // WO-5 (2026-11-27): a pane that lives on another desktop takes no input here (DESIGN.md §8)
+      if (where(e).is !== "here") return;
       const at = laidOut.get(e);
       if (at === undefined) return;
       const S = at.G.shape;
@@ -419,19 +472,38 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
         });
       }
     },
-    // the document's word over the page's: an address that moved under a live page is followed, the page's own never echoed back
-    follow(e, url, run = false) {
+    // the url the record read, where the page's own navigation is told from — WO-5: never followed, the page's own never
+    // echoed back (an address that moved under a live page used to send the page there: a peer's through the document)
+    urlRead(e, url, run = false) {
       const was = urls.get(e);
       if (was === url) return;
       urls.set(e, url);
       const words = live.words(e);
-      const at = words?.info.address;
-      // (a run's page at its pane's first read was sent nowhere by the document: it is not waiting to follow it)
-      stoodAt.set(e, run && was === undefined ? undefined : at);
+      // (a run's page at its pane's first read was sent nowhere: it is not waiting to arrive anywhere)
+      stoodAt.set(e, run && was === undefined ? undefined : words?.info.address);
       followedAt.set(e, pageDocument(words?.info));
-      if (was === undefined || at === url) return;
-      navigate(e, { action: "go", url });
     },
+    where,
+    propsOf: (e, board) => paneProps(board, where(e)),
+    keeping(e) {
+      const at = where(e);
+      if (at.is !== "here") return "away";
+      return at.kept === undefined || homes === undefined || host?.keyOf?.(e) === undefined
+        ? "board"
+        : "store";
+    },
+    // WO-5: what a pane keeps on its Mac goes to this desktop's store, never the board; with no homes for it, the caller
+    // writes its board as before; where it does not live, nothing is written
+    keep(e, patch) {
+      const at = where(e);
+      if (at.is !== "here") return "refused";
+      const key = host?.keyOf?.(e);
+      if (at.kept === undefined || homes === undefined || key === undefined) return "board";
+      // (a refusal writes nothing: the homes moved under it, and their next word remakes the pane)
+      void homes.setHomeProps(key, patch).catch(() => undefined);
+      return "kept";
+    },
+    hold: () => host?.use?.(DESK_HOLD),
     addressed() {
       const out = new Map<Entity, string>();
       for (const [e, url] of urls) {
@@ -471,9 +543,12 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       followedAt.delete(e);
       noticed.delete(e);
       releaseNotice(e);
+      homed.delete(e);
     },
     dispose() {
       for (const e of [...noticeRows.keys()]) releaseNotice(e);
+      offHomes?.();
+      homed.clear();
       live.dispose();
       heads.clear();
       saying.clear();

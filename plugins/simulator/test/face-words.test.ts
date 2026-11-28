@@ -9,8 +9,12 @@ import { type Entity, kindPalette, type LiveSimulatorState } from "@vibefield/pl
 import { productPalette } from "@vibefield/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_MAC, stagedWords } from "../playground/fixture-mac";
+import { COVERED_HOME } from "../playground/services";
 import {
+  COVERED_LINES,
+  coveredWords,
   createSimulatorLocal,
+  DEFAULT_PHONE,
   deviceName,
   facePlan,
   faceWords,
@@ -29,12 +33,16 @@ import {
 import { STILL_WORDS } from "../src/face-words.gen";
 import { boundTo, ctxOf, fakeHost, fakeWords } from "./fakes";
 
-/** What each staged face asks its words' raster for, by day and by night — as the record asks it (kind.ts, face.ts `faceWords`). */
+/** What each staged face asks its words' raster for, by day and by night — as the record asks it (kind.ts, face.ts `faceWords`).
+ * WO-5 (2026-11-27): and the covered phone's (the playground's `covered` state: face.ts `coveredWords`). */
 function stagedSpecs(): Map<
   string,
-  { readonly spec: NoticeSpec; readonly is: LiveSimulatorState }
+  { readonly spec: NoticeSpec; readonly is: LiveSimulatorState | "covered" }
 > {
-  const specs = new Map<string, { readonly spec: NoticeSpec; readonly is: LiveSimulatorState }>();
+  const specs = new Map<
+    string,
+    { readonly spec: NoticeSpec; readonly is: LiveSimulatorState | "covered" }
+  >();
   for (const palette of [productPalette.light, productPalette.dark]) {
     const look = phoneLook(kindPalette(palette));
     for (const staged of FIXTURE_MAC) {
@@ -51,6 +59,13 @@ function stagedSpecs(): Map<
       const spec: NoticeSpec = { points: shapeOf(model).points, scale: NOTICE_SCALE, ...said };
       specs.set(noticeKey(spec), { spec, is: staged.is });
     }
+    const covered = coveredWords(COVERED_HOME, look);
+    const spec: NoticeSpec = {
+      points: shapeOf(DEFAULT_PHONE).points,
+      scale: NOTICE_SCALE,
+      ...covered,
+    };
+    specs.set(noticeKey(spec), { spec, is: "covered" });
   }
   return specs;
 }
@@ -58,10 +73,25 @@ function stagedSpecs(): Map<
 describe("the committed words — what a Node still's faces say", () => {
   it("commits every staged face's words under the very key the phone asks, and nothing else — re-run the maker when this is red", () => {
     const specs = stagedSpecs();
-    // the six faces that say something (no Simulator, no permission, no device, off, no window, stopped) in the one ink
+    // the six faces that say something (no Simulator, no permission, no device, off, no window, stopped) in the one ink;
+    // WO-5 (2026-11-27): and the covered phone's readout, in §9's words
     expect([...specs.values()].map((s) => s.is).sort()).toEqual(
-      ["no-device", "no-permission", "no-simulator", "no-window", "off", "stopped"].sort(),
+      [
+        "covered",
+        "no-device",
+        "no-permission",
+        "no-simulator",
+        "no-window",
+        "off",
+        "stopped",
+      ].sort(),
     );
+    const covered = [...specs.values()].find((s) => s.is === "covered")?.spec.words;
+    expect(covered).toEqual({
+      name: "Mac mini",
+      verb: COVERED_LINES.runs,
+      caption: "iOS Simulator",
+    });
     expect(STILL_WORDS.map((s) => s.key).sort()).toEqual([...specs.keys()].sort());
     for (const key of specs.keys()) expect(stillWords(key), key).toBeDefined();
   });

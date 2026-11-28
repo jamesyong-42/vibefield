@@ -35,6 +35,7 @@ import { deviceForProps, deviceIdentity } from "./devices";
 import { handOf } from "./hand";
 import { bandDensity, bandFor, headKey, headStateOf, pageStill, rungFor } from "./head";
 import { stillSplit } from "./head-still";
+import { PANE_ON_ITS_BOARD, type PaneWhere, paneProps } from "./home";
 import { BROWSER_PANE_KIND, PANE_SCHEMES, type PaneScheme, SAMPLE_URL } from "./ids";
 import {
   BROWSER,
@@ -61,6 +62,7 @@ import {
 } from "./layout";
 import { paneAddressOf } from "./live";
 import { createPaneLocal, type PaneLocal } from "./local";
+import { coveredReadout } from "./notice";
 import { PanePass } from "./pass";
 import { pageTexels } from "./sample-page";
 import { paneShaders } from "./shaders";
@@ -195,13 +197,73 @@ export function paneOpening(law: BrowserLaw = BROWSER): OpenBinding {
       return (HELD_CONTROLS as readonly string[]).includes(part) ? "pointer" : undefined;
     },
     // a live page's word is its TITLE when it has one (PT-4 ruling 5 — the address stays on the head's capsule), else the
-    // address it is at (its producer's truth — a redirect's); a still's the address it was given
+    // address it is at (its producer's truth — a redirect's); a still's the address it was given. WO-5: a pane that does
+    // not live here says no word (its page is not here to name)
     readout: ({ props, entity, local }) => {
-      const info = (local as PaneLocal | undefined)?.page(entity)?.info;
+      const pane = local as PaneLocal | undefined;
+      const where = pane?.where(entity) ?? PANE_ON_ITS_BOARD;
+      if (where.is !== "here") return undefined;
+      const info = pane?.page(entity)?.info;
       return (
-        info?.title?.trim() || displayOf(info?.address ?? paneAddressOf(props()).url) || PROMPT
+        info?.title?.trim() ||
+        displayOf(info?.address ?? paneAddressOf(paneProps(props(), where)).url) ||
+        PROMPT
       );
     },
+  };
+}
+
+/** The film's words' light as a CSS colour: the look's notice ink (PT-5b). */
+const inkOf = (look: PaneLookValues): string => {
+  const [r, g, b] = look.notice;
+  return `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`;
+};
+
+/** A head's plan from its key and the lent raster's bitmap — none lent (a Node still): the committed raster its key names,
+ * if one says it, else none. */
+function headPlanOf(key: string, bitmap: HeadPlan["bitmap"]): HeadPlan {
+  const split =
+    bitmap !== undefined ? { height: bitmap.height, h: bitmap.h, at: bitmap.at } : stillSplit(key);
+  return bitmap !== undefined
+    ? { key, bitmap, split }
+    : split !== undefined
+      ? { key, still: key, split }
+      : { key };
+}
+
+/**
+ * WO-5 (2026-11-27) — A COVERED PANE (DESIGN.md §8 "An object that lives on another desktop", WO-D1 A): its own body — its
+ * glass in its finish, its device's cut, its head with its size readout and an empty capsule — and its screen covered: no
+ * page, the film's black, and over it, where it lives on another desktop, the readout naming that desktop (§9's words: "‹Mac›
+ * runs this", "‹Mac› is offline" while the roster says so, over "Browser · open it on ‹Mac›"). A pane whose home is not
+ * settled yet says nothing over its film. It never asks for a face; one it held while it lived here (a claim that lost
+ * late: the host has closed it) is let go. It takes no input (the local's `held`), and is never laid in hand.
+ */
+function coveredRecord(
+  G: PaneGeometry,
+  ctx: ObjectContext,
+  look: PaneLookValues,
+  where: Exclude<PaneWhere, { readonly is: "here" }>,
+  local: PaneLocal | undefined,
+): PaneInstance {
+  const S = G.shape;
+  if (local?.page(ctx.entity) !== undefined) local.drop(ctx.entity);
+  const state = headStateOf("", S, undefined, null, undefined, false, { covered: true });
+  const tpu = bandDensity(S, bandFor(ctx.view.zoom * ctx.view.dpr));
+  const laid = local?.head(ctx.entity, S, state, tpu);
+  const notice =
+    where.is === "elsewhere"
+      ? local?.notice(ctx.entity, S, coveredReadout(where.desktop), inkOf(look))
+      : undefined;
+  return {
+    geometry: G,
+    finish: paneFinish(look, stringProp(ctx.props, "finish", "low-iron")),
+    look,
+    page: null,
+    brightness: 1,
+    loading: -1,
+    head: headPlanOf(laid?.key ?? headKey(S, state, tpu), laid?.bitmap),
+    ...(notice === undefined ? {} : { notice }),
   };
 }
 
@@ -217,12 +279,18 @@ export function browserPaneKind(
     rung: (c: RungContext): number => rungFor(c.zoom * c.dpr),
     local: (host) => createPaneLocal(host),
     resolve(ctx: ObjectContext): PaneGeometry {
-      const S = shapeOf(ctx.rect, deviceForProps(ctx.props), law);
+      // WO-5 (2026-11-27) — where it lives (home.ts): here its props are its board's with what it keeps on this desktop;
+      // elsewhere its shape alone — no page, so no glow, no failure, and never in hand (it takes no part)
+      const local = ctx.local as PaneLocal | undefined;
+      const where = local?.where(ctx.entity) ?? PANE_ON_ITS_BOARD;
+      const props = paneProps(ctx.props, where);
+      const here = where.is === "here";
+      const S = shapeOf(ctx.rect, deviceForProps(props), law);
       // by night a lit page's glow reaches round the pane: the quad grows to hold it (a still's, or a live page's)
-      const { url, live } = paneAddressOf(ctx.props);
-      const lit = ctx.theme.name === "dark" && (url === SAMPLE_URL || live);
+      const { url, live } = paneAddressOf(props);
+      const lit = here && ctx.theme.name === "dark" && (url === SAMPLE_URL || live);
       // PT-5a — a failed page (as its face last said: a state that moves remakes the pane): its film carries a notice
-      const state = (ctx.local as PaneLocal | undefined)?.page(ctx.entity)?.state;
+      const state = here ? local?.page(ctx.entity)?.state : undefined;
       return resolvePane(
         ctx.rect,
         ctx.flux,
@@ -230,7 +298,7 @@ export function browserPaneKind(
         ctx.lamp,
         law,
         lit ? glowReach(law) : 0,
-        ctx.held !== undefined,
+        here && ctx.held !== undefined,
         state?.is === "failed" ? { retry: state.retry !== undefined } : undefined,
       );
     },
@@ -240,11 +308,15 @@ export function browserPaneKind(
         throw new Error(
           "browser-pane: no look — the desk hands every kind the look its `theme` makes",
         );
-      // EY S2a — the address as the one rule reads it: a run's pane is a live page whatever its own (`paneAddressOf`)
-      const { url, live, run } = paneAddressOf(ctx.props);
-      const S = G.shape;
-      const scheme = schemeOf(ctx.props, ctx.theme.name);
       const local = ctx.local as PaneLocal | undefined;
+      // WO-5 (2026-11-27) — a pane that does not live here is drawn COVERED (DESIGN.md §8): it never asks for a face
+      const where = local?.where(ctx.entity) ?? PANE_ON_ITS_BOARD;
+      if (where.is !== "here") return coveredRecord(G, ctx, look, where, local);
+      const props = paneProps(ctx.props, where);
+      // EY S2a — the address as the one rule reads it: a run's pane is a live page whatever its own (`paneAddressOf`)
+      const { url, live, run } = paneAddressOf(props);
+      const S = G.shape;
+      const scheme = schemeOf(props, ctx.theme.name);
       // PT-2 — a web page is a LIVE FACE the host opens by the pane's durable key; any other address closes the one it had
       let face: LiveFace | undefined;
       if (live)
@@ -257,7 +329,7 @@ export function browserPaneKind(
             deviceScaleFactor: S.device.dpr,
             scheme,
             label: displayOf(url) || "Browser",
-            muted: ctx.props.muted === true,
+            muted: props.muted === true,
             // PT-4 — the device the page is seen as: its layout, its fingers, the agent it announces
             device: deviceIdentity(S.device),
           },
@@ -265,8 +337,9 @@ export function browserPaneKind(
         );
       else local?.drop(ctx.entity);
       if (face !== undefined) {
-        // PT-3 — the url it read (one that moved under the page is followed); EY S2a — a run's page's address is its own
-        local?.follow(ctx.entity, url, run);
+        // PT-3 — the url it read (the page's own moves are told from it; WO-5: never followed); EY S2a — a run's page's
+        // address is its own
+        local?.urlRead(ctx.entity, url, run);
       }
       // The head works before there is a page: the sample and a blank pane need the address to open their first one.
       if (ctx.held !== undefined)
@@ -290,42 +363,22 @@ export function browserPaneKind(
         {
           interactive: ctx.held !== undefined,
           hint: ctx.flux.hover > 0.85,
-          muted: ctx.props.muted === true,
+          muted: props.muted === true,
         },
       );
       const tpu = bandDensity(S, bandFor(ctx.view.zoom * ctx.view.dpr));
       const laid = local?.head(ctx.entity, S, state, tpu);
-      const key = laid?.key ?? headKey(S, state, tpu);
-      const bitmap = laid?.bitmap;
-      // no service lent (a Node still): the committed raster this head's key names, if one says it — else none
-      const split =
-        bitmap !== undefined
-          ? { height: bitmap.height, h: bitmap.h, at: bitmap.at }
-          : stillSplit(key);
-      const head: HeadPlan =
-        bitmap !== undefined
-          ? { key, bitmap, split }
-          : split !== undefined
-            ? { key, still: key, split }
-            : { key };
+      const head = headPlanOf(laid?.key ?? headKey(S, state, tpu), laid?.bitmap);
       const t = face?.texture();
       // A FAILED PAGE says why in a person's words (the lent raster draws them — none lent, no words), with "Try again"
       // where there is something to try — over the FILM, or (PT-5b) over the page's last still where the host shows one
       // (the still is of the address that failed), dimmed further. Never the page's last frame, never the engine's own
       // error page: the host hides both.
-      const [nr, ng, nb] = look.notice;
       const notice =
-        failed === undefined
-          ? undefined
-          : local?.notice(
-              ctx.entity,
-              S,
-              failed,
-              `rgb(${Math.round(nr * 255)} ${Math.round(ng * 255)} ${Math.round(nb * 255)})`,
-            );
+        failed === undefined ? undefined : local?.notice(ctx.entity, S, failed, inkOf(look));
       return {
         geometry: G,
-        finish: paneFinish(look, stringProp(ctx.props, "finish", "low-iron")),
+        finish: paneFinish(look, stringProp(props, "finish", "low-iron")),
         look,
         // what the host shows of a live page — its frame, or its last still — the film where it shows nothing (before the
         // first frame with no still; a failed page with none of the address that failed); else the sample's still, or the film

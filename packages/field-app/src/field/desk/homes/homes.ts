@@ -39,9 +39,12 @@ import type { Settle } from "./home-settle";
 //    (WO-2's petition to ICE asks for that hook). The board's save to fieldd is a timer's (the autosave's quiet
 //    period), so no save, and no other desktop, ever holds a making without its stamp.
 //  - The host's own makers (the applier's place: an agent's and the pages room's; a link card dropped as a pane) stamp
-//    through `madeHere` right after their spawn, and keep the props they were made with (a run's address, a page's
-//    address, until WO-5 keeps those off the board). An object ICE made here (a lay, a take, a copy) starts with its
-//    kind's defaults for every prop that stays: a copy never carries another object's address.
+//    through `madeHere` right after their spawn. WO-5 (2026-11-27): they spawn with the props that travel alone, and
+//    hand `madeHere` the ones that stay (a run's address, a page's address, a phone's binding), which go to this
+//    desktop's store once the stamp is written, never to the board. An object ICE made here (a lay, a take, a copy)
+//    starts with its kind's defaults for every prop that stays: a copy never carries another object's address.
+//  - WO-5: a write of what stays is seen at once (`kept` lays the writes in flight over fieldd's last word), so a kind
+//    reads its own write in the frame it made it; one fieldd refuses is taken back, and the kinds are told either way.
 //  - Undo of a making takes the object and its home together (strata despawns the object with every cell added to it
 //    since); redo brings the object back with every cell it held when undone, its home among them (read on strata 0.13.0,
 //    and held by a row): it keeps its home on the making desktop, and the stamp is no undo step of its own.
@@ -84,11 +87,13 @@ export interface DeskHomes {
   stateOf(key: string): HomeState | undefined;
   /** Why no live face may open for `key` here (the live gate's word), or undefined: none in its way. */
   refusal(key: string): string | undefined;
-  /** The host made `e` on this desktop (the applier, a card's drop): stamp it now, keeping its props. */
-  madeHere(e: Entity): void;
+  /** The host made `e` on this desktop (the applier, a card's drop): stamp it now. WO-5 (2026-11-27): `stays`, the props
+   * that stay it was made with, go to this desktop's store once the stamp is written (the maker spawned it without them). */
+  madeHere(e: Entity, stays?: Readonly<Record<string, unknown>>): void;
   /** This desktop's stable id, once its fieldd said it. */
   device(): string | undefined;
-  /** What this desktop keeps for the object `key`, as its fieldd last said it. */
+  /** What this desktop keeps for the object `key`, as its fieldd last said it, with this window's writes in flight laid
+   * over it (WO-5, 2026-11-27): a kind reads its own write at once. */
   kept(key: string): ObjectHomeEntry | undefined;
   /** WO-4 (2026-11-27): the object `key`'s home as its board cell holds it, or undefined: no home, or no such object. */
   homeOf(key: string): ObjectHome | undefined;
@@ -122,7 +127,17 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const seen = new Set<string>();
   /** keys made here while the desktop was not known yet, and whether their staying props go back to defaults: stamped
    * once it is */
-  const awaiting = new Map<string, { readonly clears: boolean }>();
+  const awaiting = new Map<
+    string,
+    { readonly clears: boolean; readonly stays?: Readonly<Record<string, unknown>> }
+  >();
+  /** WO-5 (2026-11-27): this window's writes of what stays that fieldd has not answered yet, by key (the newest write's
+   * number, so an older answer never takes a newer write away) */
+  const inFlight = new Map<
+    string,
+    { readonly props: Record<string, unknown>; readonly n: number }
+  >();
+  let writes = 0;
   const claimedOnce = new Set<string>();
   const settling = new Set<string>();
   const stood = new Set<string>();
@@ -224,6 +239,7 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     lost.add(key);
     stood.delete(key);
     deps.onLost?.(key);
+    inFlight.delete(key);
     if (kept.has(key))
       door.set({ docId, key, drop: true }).catch(() => {
         lost.delete(key); // asked again at the next scan
@@ -285,6 +301,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     const onlyLocal = asked.local && !asked.other;
     const stamps: { e: Entity; clears: boolean }[] = [];
     const claims: Entity[] = [];
+    /** WO-5: the props that stay a host's maker handed over for an object stamped now */
+    const handed: { key: string; stays: Readonly<Record<string, unknown>> }[] = [];
     eachWhereMade(s, (e, key) => {
       const fresh = !seen.has(key);
       seen.add(key);
@@ -302,7 +320,12 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     if (stamps.length > 0 || claims.length > 0) {
       write(s, stamps, claims);
       const since = now();
-      for (const { e } of stamps) awaiting.delete(s.store.keyOf(e) as string);
+      for (const { e } of stamps) {
+        const key = s.store.keyOf(e) as string;
+        const stays = awaiting.get(key)?.stays;
+        if (stays !== undefined) handed.push({ key, stays });
+        awaiting.delete(key);
+      }
       for (const e of claims) {
         const key = s.store.keyOf(e) as string;
         claimedOnce.add(key);
@@ -311,7 +334,46 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       world.sync();
     }
     judge(s);
+    for (const { key, stays } of handed) keepHanded(key, stays);
   }
+
+  const tell = (): void => {
+    for (const fn of [...listeners]) fn();
+  };
+
+  /** WO-5 (2026-11-27): what this desktop keeps for `key`: fieldd's last word, this window's writes in flight over it. */
+  const keptNow = (key: string): ObjectHomeEntry | undefined => {
+    const said = kept.get(key);
+    const writing = inFlight.get(key);
+    if (writing === undefined) return said;
+    const props: Record<string, unknown> = { ...(said?.props ?? {}) };
+    for (const [name, value] of Object.entries(writing.props))
+      if (value === null) delete props[name];
+      else props[name] = value;
+    return { ...(said ?? { key, version: 0 }), key, props };
+  };
+
+  const keepHere = async (key: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
+    if (stateOf(key) !== "here") throw new Error(NOT_KEPT_HERE);
+    writes += 1;
+    const n = writes;
+    inFlight.set(key, { props: { ...(inFlight.get(key)?.props ?? {}), ...patch }, n });
+    tell();
+    try {
+      const { entry } = await door.set({ docId, key, patch: { ...patch } });
+      // fieldd's answer stands until its next frame (never over a newer word of its own)
+      if (entry !== null && entry.version > (kept.get(key)?.version ?? 0)) kept.set(key, entry);
+    } finally {
+      if (inFlight.get(key)?.n === n) inFlight.delete(key);
+      tell();
+    }
+  };
+
+  /** WO-5: what a host's maker handed over, sent once its stamp is written; one fieldd refuses is lost, never put on the
+   * board (the object then starts as a new one does here) */
+  const keepHanded = (key: string, stays: Readonly<Record<string, unknown>>): void => {
+    void keepHere(key, stays).catch(() => undefined);
+  };
 
   if (session !== undefined) {
     offs.push(session.store.subscribeOutbound(() => queue("local")));
@@ -330,7 +392,7 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       const said = JSON.stringify([frame.device, frame.entries.map((e) => [e.key, e.version])]);
       if (said !== keptSaid) {
         keptSaid = said;
-        for (const fn of [...listeners]) fn();
+        tell();
       }
     })
     .then(
@@ -368,7 +430,7 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
           return undefined;
       }
     },
-    madeHere: (e) => {
+    madeHere: (e, stays) => {
       const s = live();
       if (s === undefined || s.readOnly) return;
       if (world.get(e, PrefabId) === undefined) world.sync();
@@ -376,26 +438,29 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       const key = s.store.keyOf(e) as string | undefined;
       if (type === undefined || whereMade(type) === undefined || key === undefined) return;
       seen.add(key);
-      if (homeOf(world, e) !== undefined) return;
+      const handing =
+        stays !== undefined && Object.keys(stays).length > 0 ? { ...stays } : undefined;
+      if (homeOf(world, e) !== undefined) {
+        if (handing !== undefined) keepHanded(key, handing);
+        return;
+      }
       if (device === undefined) {
-        awaiting.set(key, { clears: false });
+        awaiting.set(key, { clears: false, ...(handing === undefined ? {} : { stays: handing }) });
         return;
       }
       write(s, [{ e, clears: false }], []);
       world.sync();
       judge(s);
+      if (handing !== undefined) keepHanded(key, handing);
     },
     device: () => device,
-    kept: (key) => kept.get(key),
+    kept: keptNow,
     homeOf: (key) => {
       const s = live();
       const e = s?.store.resolve(key as never) as Entity | undefined;
       return e === undefined || !world.isAlive(e) ? undefined : homeOf(world, e);
     },
-    keep: async (key, patch) => {
-      if (stateOf(key) !== "here") throw new Error(NOT_KEPT_HERE);
-      await door.set({ docId, key, patch: { ...patch } });
-    },
+    keep: keepHere,
     subscribe: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);

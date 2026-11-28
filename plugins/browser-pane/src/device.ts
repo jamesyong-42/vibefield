@@ -8,6 +8,11 @@
 // The settings form these replace (`device-menu.ts`, retired with OM-1) also set a pixel ratio, an input and a user
 // agent apart from the device. A pane saved with one keeps it (`deviceForProps` still reads them) until a device is
 // chosen, which clears them.
+//
+// WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D2 A): the device, its scale and the cut go
+// with the board, in the one transaction; the mute and the Custom device's own settings (its input, its agent) stay on the
+// pane's Mac — kept through the desk's pane keeper (home.ts), never the board, so they are no undo step. A pane that does
+// not live here is left as it is: the bar offers it none of these, and an act run on it all the same writes nothing.
 
 import { getWidgetType, Position, Size, type WidgetType } from "@vibefield/plugin-sdk/canvas";
 import type {
@@ -31,7 +36,21 @@ import {
   sizeOf,
   viewportOf,
 } from "./devices";
+import { keeperOf, type PaneKeeper, splitStays } from "./home";
 import { BROWSER_PANE_TYPE } from "./ids";
+
+/** WO-5: the desk's pane keeper — the kind's local where a context hands it, else its world's (none: the board alone). */
+const keeperIn = (world: World, local?: unknown): PaneKeeper | undefined =>
+  typeof (local as Partial<PaneKeeper> | undefined)?.propsOf === "function"
+    ? (local as PaneKeeper)
+    : keeperOf(world);
+
+/** WO-5: `e`'s props as its record reads them (what it keeps on this desktop over `board`; none kept: `board`). */
+const readPane = (
+  keeper: PaneKeeper | undefined,
+  e: Entity,
+  board: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> => keeper?.propsOf(e, board) ?? board;
 
 /** The cut a device switch lands: a viewport (the device's own, unless one is given) at the device's density, about
  * the old centre — a pane's Position and Size. */
@@ -184,7 +203,9 @@ interface PaneCut {
   readonly props: Readonly<Record<string, unknown>>;
 }
 
-/** Each pane's cut and props, written in ONE transaction. False when nothing could be written. */
+/** Each pane's cut and props, written in ONE transaction. False when nothing could be written. WO-5: what a pane keeps on
+ * its Mac goes to this desktop's store once that transaction stands, never into it; a pane that does not live here is
+ * left as it is. */
 function cutPanes(
   api: PaneWriteApi,
   entities: readonly Entity[],
@@ -192,21 +213,30 @@ function cutPanes(
 ): boolean {
   const cell = propsCell();
   if (cell === undefined || entities.length === 0) return false;
-  return api.transact((tx) => {
+  const keeper = keeperOf(api.world);
+  const keeps: { readonly e: Entity; readonly kept: Readonly<Record<string, unknown>> }[] = [];
+  const wrote = api.transact((tx) => {
     for (const e of entities) {
       const at = api.world.get(e, Position);
       const size = api.world.get(e, Size);
       if (at === undefined || size === undefined) continue;
+      const how = keeper?.keeping(e) ?? "board";
+      if (how === "away") continue;
       const props = (api.world.get(e, cell) ?? {}) as Readonly<Record<string, unknown>>;
-      const next = each(props);
+      const next = each(readPane(keeper, e, props));
       if (next === undefined) continue;
       const r = switchedRect(at, size, next.device, next.viewport);
+      const { board, kept } =
+        how === "store" ? splitStays(next.props) : { board: next.props, kept: {} };
       tx.edit(e)
         .set(Position, { x: r.x, y: r.y })
         .set(Size, { w: r.w, h: r.h })
-        .set(cell, { ...props, ...next.props });
+        .set(cell, { ...props, ...board });
+      if (Object.keys(kept).length > 0) keeps.push({ e, kept });
     }
   });
+  if (wrote) for (const { e, kept } of keeps) keeper?.keep(e, kept);
+  return wrote;
 }
 
 /**
@@ -259,15 +289,24 @@ export function chooseDevice(
   }));
 }
 
-/** Mute: every pane muted while any can sound; once every one is muted, Unmute sounds them all. One undo step. */
+/** Mute: every pane muted while any can sound; once every one is muted, Unmute sounds them all. One undo step.
+ * WO-5 (2026-11-27): a pane's mute stays on its Mac: kept on this desktop, no undo step; written to the board only for a
+ * pane the desk keeps no homes for (as before), and not at all for one that does not live here. */
 export function togglePaneSound(api: PaneWriteApi, entities: readonly Entity[]): boolean {
   const cell = propsCell();
   if (cell === undefined || entities.length === 0) return false;
-  const muted = !entities.every(
-    (e) => (api.world.get(e, cell) as { muted?: boolean } | undefined)?.muted === true,
-  );
+  const keeper = keeperOf(api.world);
+  const board = (e: Entity) => (api.world.get(e, cell) ?? {}) as Readonly<Record<string, unknown>>;
+  const panes = entities
+    .map((e) => ({ e, how: keeper?.keeping(e) ?? "board" }))
+    .filter((p) => p.how !== "away");
+  if (panes.length === 0) return false;
+  const muted = !panes.every((p) => readPane(keeper, p.e, board(p.e)).muted === true);
+  for (const p of panes) if (p.how === "store") keeper?.keep(p.e, { muted });
+  const onBoard = panes.filter((p) => p.how === "board");
+  if (onBoard.length === 0) return true;
   return api.transact((tx) => {
-    for (const e of entities) tx.edit(e).set(cell, { ...(api.world.get(e, cell) ?? {}), muted });
+    for (const { e } of onBoard) tx.edit(e).set(cell, { ...board(e), muted });
   });
 }
 
@@ -281,7 +320,13 @@ export const PANE_ACTS: readonly MenuActionDef[] = [
     id: "device",
     label: "Device",
     glyph: DEVICE_GLYPH,
-    choices: (c) => deviceChoices(c.entities.map((e) => paneOn(c.world, e, c.props(e)))),
+    // WO-5: each pane as its record reads it (its Custom agent is kept on its Mac)
+    choices: (c) =>
+      deviceChoices(
+        c.entities.map((e) =>
+          paneOn(c.world, e, readPane(keeperIn(c.world, c.local), e, c.props(e))),
+        ),
+      ),
     run: (api, taken) => {
       chooseDevice(api, api.entities, taken);
     },
@@ -290,7 +335,10 @@ export const PANE_ACTS: readonly MenuActionDef[] = [
     id: "sound",
     label: "Mute",
     glyph: SOUND_ON,
-    state: (c) => soundNow(c.entities.map((e) => c.props(e).muted === true)),
+    state: (c) =>
+      soundNow(
+        c.entities.map((e) => readPane(keeperIn(c.world, c.local), e, c.props(e)).muted === true),
+      ),
     run: (api) => {
       togglePaneSound(api, api.entities);
     },
@@ -304,7 +352,10 @@ export const PANE_HELD_ACTS: readonly HeldToolDef[] = [
     label: "Device",
     kind: "action",
     glyph: DEVICE_GLYPH,
-    choices: (c) => deviceChoices([paneOn(c.world, c.entity, c.props())]),
+    choices: (c) =>
+      deviceChoices([
+        paneOn(c.world, c.entity, readPane(keeperIn(c.world, c.local), c.entity, c.props())),
+      ]),
     run: (api, taken) => {
       chooseDevice(api, [api.entity], taken);
     },
@@ -314,7 +365,8 @@ export const PANE_HELD_ACTS: readonly HeldToolDef[] = [
     label: "Mute",
     kind: "action",
     glyph: SOUND_ON,
-    state: (c) => soundNow([c.props().muted === true]),
+    state: (c) =>
+      soundNow([readPane(keeperIn(c.world, c.local), c.entity, c.props()).muted === true]),
     run: (api) => {
       togglePaneSound(api, [api.entity]);
     },

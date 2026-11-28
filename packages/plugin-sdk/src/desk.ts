@@ -590,6 +590,12 @@ export const SIMULATOR_DEVICES = serviceKey<SimulatorDevices>("vibefield.simulat
 export interface DeskHold {
   /** Picks `entity`, one of the selected, up; the selection becomes it alone. True when the desk took it up. */
   pickUp(entity: Entity): boolean;
+  /**
+   * WO-5 (2026-11-27): puts `entity` down, when it is the object in hand; false (nothing done) when it is not. A kind puts
+   * down an object of its own that this desktop does not run (`DESK_HOMES.livesHere` false): ICE's pick-up is per type, so
+   * a double-click or ⏎ takes it up all the same (petition WO-4). Absent from a host older than WO-5.
+   */
+  putDown?(entity: Entity): boolean;
 }
 
 /** The key the host lends the desk's hold under (`KindHost.use(DESK_HOLD)`). */
@@ -616,7 +622,8 @@ export interface DeskHomeDesktop {
 export interface DeskHomes {
   /** True when this desktop runs the object: its kind lives everywhere, or its home is this desktop, settled. */
   livesHere(key: string): boolean;
-  /** The desktop the object lives on, or null: its kind lives everywhere, or no home is written for it yet. */
+  /** The desktop the object lives on, or null: its kind lives everywhere, or where it lives is not settled yet (no home is
+   * written for it, or this desktop's claim on it is still standing its settle). WO-5 (2026-11-27): null while it settles. */
   homeOf(key: string): DeskHomeDesktop | null;
   /** The props the object keeps on this desktop (`{}` while it keeps none), or undefined: it does not live here, or this
    * desktop's store has not answered yet. A copy: changing it changes nothing. */

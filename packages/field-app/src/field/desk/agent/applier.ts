@@ -50,6 +50,7 @@ import { askAgain } from "../../../reconnect";
 import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
+import { propsHere, splitForMaking } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
@@ -420,10 +421,39 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     return e !== undefined && world.isAlive(e) ? e : undefined;
   };
 
+  /** WO-5 (2026-11-27): `e`'s props as this desktop reads them: what a where-made object keeps here read from this
+   * desktop's store, never the board (homes/home-props.ts) */
+  const propsOf = (e: Entity): Record<string, unknown> =>
+    propsHere(engine, e, declaredProps(engine, e));
+
+  /** WO-5: an act's or an undo's props written where they live: what travels to the board (one transaction, no undo's),
+   * what stays to this desktop's store (a where-made object here; the dispatch refused one living elsewhere) */
+  const writeProps = (
+    e: Entity,
+    type: string,
+    values: Readonly<Record<string, unknown>>,
+    meta: ReturnType<typeof metaOf>,
+  ): void => {
+    const session = engine.docs.current();
+    if (session === undefined) return;
+    const { board, stays } = splitForMaking(engine, type, values);
+    if (Object.keys(board).length > 0)
+      setWidgetProps(session.store, world, e, board, { undoable: false, meta });
+    const key = session.store.keyOf(e) as string | undefined;
+    if (Object.keys(stays).length > 0 && key !== undefined)
+      void homesFor(engine)
+        ?.keep(key, stays)
+        .catch((cause: unknown) =>
+          log().warn("renderer.desk.agent_kept_refused", "What an object keeps here was not kept", {
+            reason: cause instanceof Error ? cause.message : "unknown",
+          }),
+        );
+  };
+
   const summaryOf = (type: string, e: Entity): unknown => {
     const half = halves(type);
     if (half === undefined) return null;
-    const now = half.summary(agentReadApi(declaredProps(engine, e)));
+    const now = half.summary(agentReadApi(propsOf(e)));
     return bytesOf(now) > OBJECT_LIMITS.NOW_BYTES ? { note: WORDS.summaryTooBig } : now;
   };
 
@@ -537,6 +567,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         return refused(intent, "desk-full", WORDS.deskFull);
       }
     }
+    // WO-5 (2026-11-27): a where-made kind's props that stay (a run's address, its run, a phone's binding) never reach the
+    // board: the spawn takes what travels, and this desktop's store what stays, once its home is stamped
+    const making = splitForMaking(engine, intent.kind, props);
     const size = widget.defaultSize;
     const spot = spotFor(engine, size, placed);
     // always the board: "on the user's desk", never inside a mat the person happens to be in
@@ -549,7 +582,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         w: size.w,
         h: size.h,
         ...(board === undefined ? {} : { parent: board }),
-        props,
+        props: making.board,
         undoable: false,
       });
     } catch (cause) {
@@ -563,8 +596,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     placed += 1;
     project(e);
     // WO-2 (2026-11-27): an object of a kind that lives where it is made lives on THIS desktop, the one whose window
-    // placed it (an agent's place, the pages room's pane): stamped at once, keeping the props it was placed with
-    homesFor(engine)?.madeHere(e);
+    // placed it (an agent's place, the pages room's pane): stamped at once. WO-5: what stays goes to its store
+    homesFor(engine)?.madeHere(e, making.stays);
     const key = session.store.keyOf(e) as string | undefined;
     if (key === undefined || typeOf(e) === undefined) {
       if (made !== undefined) live?.declineMade(made);
@@ -579,7 +612,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       ...(intent.title === undefined ? {} : { title: intent.title }),
     };
     return answered(intent, value, {
-      inverse: { op: "place", after: declaredProps(engine, e) },
+      inverse: { op: "place", after: { ...propsOf(e), ...making.stays } },
       changed: `Placed a ${words(intent.kind).title}`,
     });
   };
@@ -605,7 +638,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       type,
       ...(parent === undefined ? {} : { parent }),
       rect: { x: at.x, y: at.y, w: size.w, h: size.h },
-      props: declaredProps(engine, e),
+      props: propsOf(e),
     };
     // A run's own close (2026-11-24): a pane a room placed for a run (the pages room's browser pane) leaves by the
     // host's one path where this mount has one (the live service's leaveMade). It waits out the pane's at-work mark
@@ -671,7 +704,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     if (session === undefined || session.readOnly)
       return refused(intent, "needs-you", WORDS.readOnly);
     landDrafts(type, e);
-    const recording = recordAgentAct(declaredProps(engine, e));
+    const recording = recordAgentAct(propsOf(e));
     const ran = run(intent, () => handler(recording.api, intent.input));
     if ("refusal" in ran) return ran.refusal;
     const result = ran.said;
@@ -679,10 +712,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       return refused(intent, "failed", WORDS.tooBig);
     const change = recording.inverse();
     if (change === undefined) return answered(intent, result?.value ?? null);
-    setWidgetProps(session.store, world, e, change.after, {
-      undoable: false,
-      meta: metaOf(intent),
-    });
+    writeProps(e, type, change.after, metaOf(intent));
     return answered(intent, result?.value ?? null, {
       inverse: { op: "props", ...change },
       changed: result?.changed ?? intent.doing,
@@ -694,7 +724,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     const handler = type === undefined ? undefined : halves(type)?.read?.[intent.tool];
     if (handler === undefined) return refused(intent, "no-tool", WORDS.noTool(intent.tool));
     // a read writes nothing, so an open draft stays the person's: the read is of the words the board holds
-    const ran = run(intent, () => handler(agentReadApi(declaredProps(engine, e)), intent.input));
+    const ran = run(intent, () => handler(agentReadApi(propsOf(e)), intent.input));
     if ("refusal" in ran) return ran.refusal;
     const value = ran.said;
     if (bytesOf(value) > OBJECT_LIMITS.TOOL_BYTES) return refused(intent, "failed", WORDS.tooBig);
@@ -716,6 +746,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         return refused(intent, "conflict", WORDS.noContainer);
       // the object is gone; it comes back under a new key, and fieldd moves its ref there
       let e: Entity;
+      // WO-5 (2026-11-27): what it kept here goes back to this desktop's store, never to the board
+      const back = splitForMaking(engine, inverse.type, inverse.props);
       try {
         e = engine.ops.spawnWidget(inverse.type, {
           x: inverse.rect.x,
@@ -723,7 +755,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
           w: inverse.rect.w,
           h: inverse.rect.h,
           ...(parent === undefined ? {} : { parent }),
-          props: inverse.props,
+          props: back.board,
           undoable: false,
         });
       } catch {
@@ -731,7 +763,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       }
       project(e);
       // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once
-      homesFor(engine)?.madeHere(e);
+      homesFor(engine)?.madeHere(e, back.stays);
       const key = session.store.keyOf(e) as string | undefined;
       return key === undefined
         ? refused(intent, "failed", "The object did not reach the desk.")
@@ -741,7 +773,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     const e = resolve(intent.key);
     if (e === undefined) return refused(intent, "gone", WORDS.gone);
     if (handOn(e)) return refused(intent, "held", WORDS.held);
-    const props = declaredProps(engine, e);
+    const props = propsOf(e);
     if (!agentActStillHolds(props, inverse)) return refused(intent, "conflict", WORDS.conflict);
 
     if (inverse.op === "place") {
@@ -754,10 +786,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       world.sync();
       return answered(intent, {});
     }
-    setWidgetProps(session.store, world, e, inverse.before, {
-      undoable: false,
-      meta: metaOf(intent),
-    });
+    const type = typeOf(e);
+    if (type === undefined) return refused(intent, "gone", WORDS.gone);
+    writeProps(e, type, inverse.before, metaOf(intent));
     return answered(intent, {});
   };
 

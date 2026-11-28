@@ -798,7 +798,9 @@ describe("EY S2a — a pane that names a run is a live page whatever its address
     expect([...local.addressed()]).toEqual([]);
   });
 
-  it("sent to an address that is no web page (the sample typed), a run's page goes to about:blank and stays live; where it stood is never written back over the person's word", () => {
+  // WO-5 (2026-11-27): the record sent the page to about:blank here (its url followed); it follows nothing now, so the hand
+  // sends it as the person's address goes (hand.test.ts, "WO-5 — the hand where a pane lives")
+  it("sent to an address that is no web page (the sample typed), a run's page stays live at about:blank's word; where it stood is never written back over the person's word", () => {
     const t = fakeHost();
     const local = createPaneLocal(t.host);
     recordOf(local, { agentRun: RUN, runAddress: PAGE });
@@ -808,7 +810,7 @@ describe("EY S2a — a pane that names a run is a live page whatever its address
     local.tick?.(0);
     const r = recordOf(local, { agentRun: RUN, runAddress: SAMPLE_URL });
     expect(r.live?.face).toBe(face);
-    expect(t.navigations).toEqual([{ key: KEY, command: { action: "go", url: "about:blank" } }]);
+    expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
     face.say({ state: { is: "live" }, info: { address: "about:blank" } });
     local.tick?.(0);
@@ -1315,7 +1317,9 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     expect(bare.navigate(1 as Entity, { action: "back" })).toBe(false);
   });
 
-  it("the url its record reads: one that moved UNDER the live page is FOLLOWED, the page's own navigation never echoed — and `addressed` is where a page is that its record has not read", () => {
+  // WO-5 (2026-11-27): this row said a url that moved UNDER the live page (a peer's navigation through the document) is
+  // FOLLOWED. A pane lives on one desktop now, its address in that desktop's store: the follow went.
+  it("the url its record reads: the page's own navigation never echoed, `addressed` where a page is that its record has not read — and WO-5: a url that moved under the live page is no longer followed", () => {
     const t = fakeHost();
     const local = createPaneLocal(t.host);
     const NEXT = "http://127.0.0.1:4321/next";
@@ -1338,13 +1342,14 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     recordAt(NEXT);
     expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
-    // a peer's navigation arrives through the document: the page follows it, by its key — never re-opened
+    // a url that moved under the live page: the page is sent nowhere, never re-opened — and where it stands is never
+    // written back over it until the page moves by itself
     recordAt(PEER);
-    expect(t.navigations).toEqual([{ key: KEY, command: { action: "go", url: PEER } }]);
+    expect(t.navigations).toEqual([]);
     expect(t.opened).toHaveLength(1);
-    // the same url read again: nothing more
+    expect([...local.addressed()]).toEqual([]);
     recordAt(PEER);
-    expect(t.navigations).toHaveLength(1);
+    expect(t.navigations).toEqual([]);
   });
 
   it("`addressed` is the page's OWN navigation only: never its plumbing (the bootstrap about:blank, an error page), never a url the document moved that the page has not yet followed", () => {
@@ -1368,9 +1373,10 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     face.say({ state: { is: "live" }, info: { address: PAGE } });
     local.tick?.(0);
     expect([...local.addressed()]).toEqual([]);
-    // a peer's url arrives: the page is told to go — and until it has gone, where it stands is not written back over the peer's
+    // the record reads another url (WO-5: the page is told nothing of it) — and until the page is there, where it stands is
+    // not written back over it
     recordAt(PEER);
-    expect(t.navigations).toEqual([{ key: KEY, command: { action: "go", url: PEER } }]);
+    expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
     face.say({ state: { is: "live" }, info: { address: PEER } });
     local.tick?.(0);
@@ -1401,9 +1407,10 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     };
     recordAt(PAGE);
     pageAt(PAGE);
-    // the document sends it to B: until it arrives, where it stood is never written over B
+    // the record reads B: until the page arrives, where it stood is never written over B (WO-5, 2026-11-27: and the
+    // page is sent nowhere for it: a url that moves under a live page is no longer followed)
     recordAt(PEER);
-    expect(t.navigations).toEqual([{ key: KEY, command: { action: "go", url: PEER } }]);
+    expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
     pageAt(PEER);
     expect([...local.addressed()]).toEqual([]);
@@ -1412,7 +1419,7 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     expect([...local.addressed()]).toEqual([[1, PAGE]]);
     // the write lands: the record reads it — no navigation, nothing addressed
     recordAt(PAGE);
-    expect(t.navigations).toHaveLength(1);
+    expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
   });
 
@@ -1436,7 +1443,8 @@ describe("PT-3 — the pane in use: its hand's input, its controls, the url it f
     pageAt(ON);
     expect([...local.addressed()]).toEqual([[1, ON]]);
     recordAt(ON);
-    expect(t.navigations).toEqual([{ key: KEY, command: { action: "go", url: PEER } }]);
+    // WO-5 (2026-11-27): the record's B sent the page nowhere (no url under a live page is followed now)
+    expect(t.navigations).toEqual([]);
     expect([...local.addressed()]).toEqual([]);
     pageAt(PAGE);
     expect([...local.addressed()]).toEqual([[1, PAGE]]);

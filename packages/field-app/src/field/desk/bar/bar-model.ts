@@ -67,6 +67,10 @@ export interface SelectionFacts {
    * acts: the bar carries the board's acts alone, and More drops the kind's group and Open (DESIGN.md §8 "An object that
    * lives on another desktop"). */
   readonly elsewhere: boolean;
+  /** WO-5 (2026-11-27): one selected object of a kind that wears the kit's placeholder on a desktop it does not live on
+   * (`elsewhere: "placeholder"`): what the placeholder says, "Clock · On Mac mini" (§9 ‹draft›), where the kind's acts
+   * would stand — a label, as a missing face's words are. */
+  readonly placeholder?: string;
 }
 
 /** The desk's own four acts on the bar. */
@@ -188,6 +192,8 @@ export function barCells(f: SelectionFacts, keys: DeskKeys): BarCell[] {
   ];
   const missing = missingOf(f);
   if (missing !== undefined) cells.push({ kind: "words", label: missing.label });
+  else if (f.elsewhere && f.placeholder !== undefined)
+    cells.push({ kind: "words", label: f.placeholder });
   else if (!f.elsewhere) for (const act of f.menu) cells.push(actCell(act));
   if (!f.locked) {
     cells.push({

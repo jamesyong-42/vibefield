@@ -7,9 +7,14 @@
 //
 // What is committed is the still's: the default pane (a laptop's, on the sample), the default pane on a blank page, and a
 // phone's pane on the sample — each at the still's band (zoom 1 × dpr 2: 2 texels a world unit).
+//
+// WO-5 (2026-11-27) — and the COVERED pane's (the playground's `covered` state): its head, whose capsule says nothing, and
+// its film's readout (notice.ts `readoutKey`), committed as runs of its colour (`STILL_NOTICES`), the words' light over
+// black, drawn by the product's own `drawReadout` on the same Node canvas.
 
-import { STILL_HEADS } from "./head-still.gen";
+import { STILL_HEADS, STILL_NOTICES } from "./head-still.gen";
 import type { HeadBitmap } from "./layout";
+import type { NoticeBitmap } from "./notice";
 
 /** One committed head: its key, its size and split, its two halves as base64 runs. */
 export interface StillHead {
@@ -108,4 +113,46 @@ export function stillSplit(
 ): { readonly height: number; readonly h: number; readonly at: number } | undefined {
   const still = STILL_HEADS.find((s) => s.key === key);
   return still === undefined ? undefined : { height: still.height, h: still.h, at: still.at };
+}
+
+/** WO-5 (2026-11-27) — one committed readout: its key, its size, the block of the page it covers, its colour as base64
+ * runs of (count 1…255, r, g, b), opaque (the words' light over black). */
+export interface StillNotice {
+  readonly key: string;
+  readonly width: number;
+  readonly height: number;
+  readonly block: readonly [number, number, number, number];
+  readonly runs: string;
+}
+
+/** A committed readout unpacked into the bitmap the pass lays (opaque sRGB rgba8, rows from the top). */
+export function unpackNotice(still: StillNotice): NoticeBitmap {
+  const { width, height } = still;
+  const bytes = new Uint8Array(width * height * 4);
+  const runs = bytesOf(still.runs);
+  let px = 0;
+  for (let i = 0; i + 3 < runs.length && px < width * height; i += 4) {
+    const n = runs[i] as number;
+    for (let k = 0; k < n && px < width * height; k++, px++) {
+      const o = px * 4;
+      bytes[o] = runs[i + 1] as number;
+      bytes[o + 1] = runs[i + 2] as number;
+      bytes[o + 2] = runs[i + 3] as number;
+      bytes[o + 3] = 255;
+    }
+  }
+  return { bytes, width, height, block: still.block };
+}
+
+const notices = new Map<string, NoticeBitmap>();
+
+/** The committed readout a key names, unpacked once — or undefined: nothing committed says it. */
+export function stillNotice(key: string): NoticeBitmap | undefined {
+  const had = notices.get(key);
+  if (had !== undefined) return had;
+  const still = STILL_NOTICES.find((s) => s.key === key);
+  if (still === undefined) return undefined;
+  const bitmap = unpackNotice(still);
+  notices.set(key, bitmap);
+  return bitmap;
 }

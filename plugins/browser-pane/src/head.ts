@@ -17,7 +17,7 @@ import { displayOf, isSecure } from "./address";
 import { SAMPLE_URL } from "./ids";
 import type { PaneShape } from "./law";
 import type { HeadBitmap } from "./layout";
-import type { NoticeBitmap, NoticeSpec } from "./notice";
+import type { NoticeBitmap, NoticeSpec, ReadoutSpec } from "./notice";
 
 /** What the head says. */
 export interface HeadState {
@@ -40,6 +40,10 @@ export interface HeadState {
   readonly saying?: string;
   /** PT-5b — the pane shows a PHOTOGRAPH of its page (its last still), not the page: the capsule carries the rest mark. */
   readonly rest?: true;
+  /** WO-5 (2026-11-27) — a COVERED pane's head (DESIGN.md §8 "An object that lives on another desktop"): its capsule says
+   * nothing in the address's place (never the prompt, which asks for typing a covered pane does not take), no lock, no
+   * favicon; its size readout stays, since its device travels. */
+  readonly covered?: true;
 }
 
 /**
@@ -62,8 +66,21 @@ export function headStateOf(
     readonly interactive?: boolean;
     readonly hint?: boolean;
     readonly muted?: boolean;
+    /** WO-5: a covered pane's head — nothing said of an address, nothing it takes (its url, its info and its chrome go) */
+    readonly covered?: boolean;
   } = {},
 ): HeadState {
+  if (chrome.covered === true)
+    return {
+      display: "",
+      secure: false,
+      favicon: null,
+      loading: false,
+      canBack: false,
+      canForward: false,
+      viewport: S.viewport,
+      covered: true,
+    };
   const at = info?.address ?? url;
   return {
     display: displayOf(at),
@@ -207,6 +224,12 @@ export interface HeadRaster {
    * scale. Undefined where the service cannot draw one — the page then carries no words.
    */
   notice?(spec: NoticeSpec): NoticeBitmap | undefined;
+  /**
+   * WO-5 (2026-11-27) — a covered pane's READOUT (notice.ts `ReadoutSpec`): the desktop it lives on and its verb over one
+   * caption, drawn as a notice is (its words' block alone, light over black). Undefined where the service cannot draw one
+   * (a host older than WO-5): the covered film then carries no words.
+   */
+  readout?(spec: ReadoutSpec): NoticeBitmap | undefined;
 }
 
 /**
@@ -246,6 +269,8 @@ export const headKey = (S: PaneShape, st: HeadState, tpu: number): string => {
     ...(st.interactive === true ? ["interactive"] : []),
     ...(st.hint === true ? ["hint"] : []),
     ...(st.muted === true ? ["muted"] : []),
+    // WO-5: only when covered (every other head's key stands as it was cut)
+    ...(st.covered === true ? ["covered"] : []),
   ].join("|");
 };
 

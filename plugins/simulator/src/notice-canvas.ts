@@ -4,10 +4,14 @@
 // texture and the shader adds its light over what the screen shows there (phone.wgsl `ph_face`).
 
 import {
+  isReadout,
   type NoticeBitmap,
+  type NoticeReadout,
   type NoticeSpec,
   noticeBlock,
   noticeLayout,
+  READOUT,
+  readoutLayout,
   type WordsRaster,
 } from "./notice";
 
@@ -33,6 +37,8 @@ export type WordsContext = Pick<
   font: string;
   textBaseline: CanvasTextBaseline;
   textAlign: CanvasTextAlign;
+  /** WO-5: the readout's tracking (a context that has none sets its words untracked) */
+  letterSpacing?: string;
 };
 
 /** A canvas a face's words are drawn on: resized to their block. */
@@ -73,12 +79,115 @@ export function wrapLines(
   return [...lines, last];
 }
 
+/** `text` cut short with an ellipsis until `measure` says it is no wider than `width`. */
+const cutTo = (measure: (s: string) => number, text: string, width: number): string => {
+  if (measure(text) <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && measure(`${cut}…`) > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+};
+
+/**
+ * WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop") — a COVERED phone's readout drawn into `canvas`
+ * (resized to its block's texels), light over black (notice.ts `READOUT`): "‹Mac› runs this" at 64 points on one line where
+ * it fits, else the name over the verb, shrunk to fit no smaller than 24 (past it the name is cut short); the caption at
+ * the phone's small size under them; the block's middle at 44% of the screen. Answers as `drawWords` does: its lines are
+ * the words' lines.
+ */
+function drawReadout(
+  canvas: WordsCanvas,
+  ctx: WordsContext,
+  n: NoticeSpec,
+  r: NoticeReadout,
+): Omit<NoticeBitmap, "bytes"> {
+  const R = readoutLayout(n.points);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const wordsAt = (px: number): void => {
+    ctx.font = `${READOUT.weight} ${px}px ${SANS}`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = `${READOUT.tracking * px}px`;
+  };
+  const measure = (s: string): number => ctx.measureText(s).width;
+  // one line where it fits at its size; else the name over the verb, as large as the wider of them fits
+  let size: number = READOUT.size;
+  wordsAt(size);
+  const whole = `${r.name} ${r.verb}`;
+  const one = measure(whole) <= R.width;
+  if (!one) {
+    const wider = Math.max(measure(r.name), measure(r.verb));
+    if (wider > R.width) size = Math.max(READOUT.floor, (size * R.width) / wider);
+    wordsAt(size);
+  }
+  const name = one ? r.name : cutTo(measure, r.name, R.width);
+  const lines = one ? 1 : 2;
+  const space = one ? measure(`${name} `) : 0;
+  const widths = one ? [measure(whole)] : [measure(name), measure(r.verb)];
+  ctx.font = `${READOUT.captionWeight} ${R.small}px ${SANS}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  const caption = cutTo(measure, r.caption, R.width);
+  const captionWidth = measure(caption);
+  // the block: its lines, the gap, the caption — its middle at the anchor, held on the screen
+  const lineHeight = size * READOUT.leading;
+  const tall = lines * lineHeight + R.small * READOUT.gap + R.small * 1.2;
+  const pad = R.small * 0.6;
+  const top = Math.max(0, R.middle - tall / 2);
+  const widest = Math.max(captionWidth, ...widths);
+  const hx = Math.min(n.points[0] / 2, widest / 2 + pad);
+  const bottom = Math.min(n.points[1], top + tall + pad);
+  const lo = Math.max(0, top - pad);
+  const block: readonly [number, number, number, number] = [
+    R.cx,
+    (lo + bottom) / 2,
+    hx,
+    (bottom - lo) / 2,
+  ];
+  const width = Math.max(1, Math.round(2 * block[2] * n.scale));
+  const height = Math.max(1, Math.round(2 * block[3] * n.scale));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, width, height);
+  const sx = width / (2 * block[2]);
+  const sy = height / (2 * block[3]);
+  ctx.setTransform(sx, 0, 0, sy, -(block[0] - block[2]) * sx, -(block[1] - block[3]) * sy);
+  ctx.fillStyle = n.ink;
+  ctx.textBaseline = "middle";
+  wordsAt(size);
+  if (one) {
+    // the name and its verb on one line, centred as one: the name whole, the verb lighter
+    const x0 = R.cx - (widths[0] ?? 0) / 2;
+    ctx.textAlign = "left";
+    ctx.fillText(name, x0, top + lineHeight / 2);
+    ctx.globalAlpha = READOUT.verb;
+    ctx.fillText(r.verb, x0 + space, top + lineHeight / 2);
+  } else {
+    ctx.textAlign = "center";
+    ctx.fillText(name, R.cx, top + lineHeight / 2);
+    ctx.globalAlpha = READOUT.verb;
+    ctx.fillText(r.verb, R.cx, top + lineHeight * 1.5);
+  }
+  ctx.globalAlpha = READOUT.captionAlpha;
+  ctx.textAlign = "center";
+  ctx.font = `${READOUT.captionWeight} ${R.small}px ${SANS}`;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.fillText(caption, R.cx, top + lines * lineHeight + R.small * READOUT.gap + R.small * 0.6);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  return { width, height, block, lines };
+}
+
 /** Draw a face's words into `canvas` (resized to their block's texels): their light over black. Answers its size, the block of the screen (points) it covers and its lines. */
 export function drawWords(
   canvas: WordsCanvas,
   ctx: WordsContext,
   n: NoticeSpec,
 ): Omit<NoticeBitmap, "bytes"> {
+  if (isReadout(n.words)) return drawReadout(canvas, ctx, n, n.words);
   const L = noticeLayout(n.points);
   // the lines as they will be set, measured in points BEFORE the canvas is sized (sizing it clears its state)
   ctx.setTransform(1, 0, 0, 1, 0, 0);

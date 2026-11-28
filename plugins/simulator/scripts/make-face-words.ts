@@ -11,6 +11,10 @@
 // the system UI font) — so, like a still's golden, the file is made on one host and never re-made over by another; say so in
 // the commit that re-makes it. test/face-words.test.ts says when it is stale: a face a still shows whose words nothing
 // committed says.
+//
+// WO-5 (2026-11-27): and the COVERED phone's words (the playground's `covered` state, a phone on a desktop it does not live
+// on: DESIGN.md §8 "An object that lives on another desktop"), "Mac mini runs this" over "iOS Simulator", on the default
+// model, by day and by night.
 
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -20,9 +24,10 @@ import { createCanvas } from "@napi-rs/canvas";
 import { kindPalette } from "@vibefield/plugin-sdk/desk";
 import { productPalette } from "@vibefield/plugin-sdk/testing";
 import { FIXTURE_MAC, stagedWords } from "../playground/fixture-mac";
-import { deviceName, facePlan, faceWords } from "../src/face";
+import { COVERED_HOME } from "../playground/services";
+import { coveredWords, deviceName, facePlan, faceWords } from "../src/face";
 import { packWords } from "../src/face-words";
-import { phoneById, shapeOf } from "../src/law";
+import { DEFAULT_PHONE, phoneById, shapeOf } from "../src/law";
 import { NOTICE_SCALE, type NoticeSpec, noticeKey } from "../src/notice";
 import { drawWords, type WordsContext, wordsBytes } from "../src/notice-canvas";
 import { phoneLook } from "../src/theme";
@@ -51,7 +56,21 @@ for (const palette of [productPalette.light, productPalette.dark]) {
     const spec: NoticeSpec = { points: shapeOf(model).points, scale: NOTICE_SCALE, ...said };
     specs.set(noticeKey(spec), { spec, what: `${staged.is} on the ${model.name}` });
   }
+  // WO-5: the covered phone (a new one, the default model), on a desktop it does not live on
+  const covered = coveredWords(COVERED_HOME, look);
+  const spec: NoticeSpec = {
+    points: shapeOf(DEFAULT_PHONE).points,
+    scale: NOTICE_SCALE,
+    ...covered,
+  };
+  specs.set(noticeKey(spec), { spec, what: `covered on the ${DEFAULT_PHONE.name}` });
 }
+
+/** What a row's comment says the words are. */
+const sayOf = (words: NoticeSpec["words"]): string =>
+  "line" in words
+    ? `"${words.line}"${words.act === null ? "" : ` · ${words.act}`}`
+    : `"${words.name} ${words.verb}" over "${words.caption}"`;
 
 const canvas = createCanvas(1, 1);
 const ctx = canvas.getContext("2d") as unknown as WordsContext;
@@ -64,7 +83,7 @@ for (const [key, { spec, what }] of specs) {
   );
   total += runs.length;
   rows.push(
-    `  // ${what}: "${spec.words.line}"${spec.words.act === null ? "" : ` · ${spec.words.act}`} — ${drawn.width} × ${drawn.height} texels, ${drawn.lines} line${drawn.lines === 1 ? "" : "s"}
+    `  // ${what}: ${sayOf(spec.words)} — ${drawn.width} × ${drawn.height} texels, ${drawn.lines} line${drawn.lines === 1 ? "" : "s"}
   {
     key: ${JSON.stringify(key)},
     width: ${drawn.width},

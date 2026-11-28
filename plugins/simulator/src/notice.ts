@@ -10,10 +10,61 @@
 
 import { serviceKey } from "@vibefield/plugin-sdk/desk";
 
-/** A face's words as the raster draws them: the line and the act's word (null: none offered). */
-export interface NoticeWords {
+/** A face's words as the raster draws them: its line and its act's word, or (WO-5) the covered phone's readout. */
+export type NoticeWords = NoticeLine | NoticeReadout;
+
+/** An honest face's words: the line and the act's word (null: none offered). */
+export interface NoticeLine {
   readonly line: string;
   readonly act: string | null;
+}
+
+/**
+ * WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop") — the COVERED phone's readout, in the figure of
+ * the readout of a session another device drives (item 42): the desktop it lives on, full; its verb lighter ("runs this",
+ * "is offline"); one caption line under them ("iOS Simulator"). No act: a covered phone offers none.
+ */
+export interface NoticeReadout {
+  readonly name: string;
+  readonly verb: string;
+  readonly caption: string;
+}
+
+/** Are these words a covered phone's readout? */
+export const isReadout = (words: NoticeWords): words is NoticeReadout => "caption" in words;
+
+/**
+ * THE READOUT'S FIGURE on a phone (DESIGN.md §8, sized to the object): its words 64 of the screen's points at 800 and
+ * −0.04em, the verb at 40%; onto two lines where one overflows (the name, then the verb), shrunk to fit no smaller than 24
+ * (past it the name is cut short); the caption at the phone's own small size (`noticeLayout`'s, 17 on a 17 Pro) at 600 and
+ * 72%; the block's middle at 44% of the screen, the honest faces' anchor. Light over the dark panel; no halo, no veil.
+ */
+export const READOUT = {
+  size: 64,
+  floor: 24,
+  weight: 800,
+  /** em */
+  tracking: -0.04,
+  verb: 0.4,
+  captionWeight: 600,
+  captionAlpha: 0.72,
+  /** a line's height, of the words' size */
+  leading: 1.08,
+  /** between the words and the caption, of the caption's size */
+  gap: 0.8,
+  anchor: 0.44,
+} as const;
+
+/** Where a covered phone's readout lies on a screen of `points`: the widest a line may be, its centre x, the block's middle,
+ * and the caption's size. */
+export function readoutLayout(points: readonly [number, number]): {
+  readonly width: number;
+  readonly cx: number;
+  readonly middle: number;
+  readonly small: number;
+} {
+  const L = noticeLayout(points);
+  return { width: L.width, cx: L.cx, middle: points[1] * READOUT.anchor, small: L.small };
 }
 
 /** Where a face's words lie on a screen `points` wide and high (device points). */
@@ -115,14 +166,25 @@ export interface NoticeSpec {
 }
 
 export const noticeKey = (n: NoticeSpec): string =>
-  [
-    "notice",
-    n.points.map((v) => v.toFixed(2)).join("x"),
-    `@${n.scale}`,
-    n.words.line,
-    n.words.act ?? "",
-    n.ink,
-  ].join("|");
+  isReadout(n.words)
+    ? // WO-5: a readout's own key (an honest face's keys, and the rasters committed under them, are as they were)
+      [
+        "readout",
+        n.points.map((v) => v.toFixed(2)).join("x"),
+        `@${n.scale}`,
+        n.words.name,
+        n.words.verb,
+        n.words.caption,
+        n.ink,
+      ].join("|")
+    : [
+        "notice",
+        n.points.map((v) => v.toFixed(2)).join("x"),
+        `@${n.scale}`,
+        n.words.line,
+        n.words.act ?? "",
+        n.ink,
+      ].join("|");
 
 /** A face's words as the raster drew them: opaque sRGB rgba8 rows from the top (the words' light over black), the block of the screen (points) they cover, and how many lines the line took. */
 export interface NoticeBitmap {

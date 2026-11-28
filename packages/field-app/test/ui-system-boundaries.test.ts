@@ -1858,13 +1858,16 @@ describe("UI system ownership boundaries", () => {
       ["browser-pane/src/theme.ts", 16],
       // a failed page's words, in the look's `notice` ink
       ["browser-pane/src/kind.ts", 1],
+      // WO-5 (2026-11-27): that ink in the covered pane's committed readout's key (make-head-still.ts)
+      ["browser-pane/src/head-still.gen.ts", 1],
       // the pad's paper, its sheet and its pens; the desk's highlighters and the pencil's wash its words take (IK, 2026-11-25)
       ["comment-pad/src/theme.ts", 17],
       // the phone's finishes, every colour a number of §5.1 "The phone's materials" (its own design.test.ts)
       ["simulator/src/theme.ts", 101],
       // a face's words, in the look's `words` ink, and that ink in each committed still's key (make-face-words.ts)
       ["simulator/src/face.ts", 1],
-      ["simulator/src/face-words.gen.ts", 6],
+      // (WO-5, 2026-11-27: and the covered phone's readout's, a seventh)
+      ["simulator/src/face-words.gen.ts", 7],
     ]);
     const tokens = readFileSync(join(PACKAGE_ROOT, "../design-kit/src/tokens.css"), "utf8");
     const declared = new Set([...tokens.matchAll(/(--vf-[\w-]+)\s*:/g)].map((match) => match[1]));

@@ -178,6 +178,38 @@ describe("vibefield.browser-pane", () => {
     expect(row?.agent?.concurrency).not.toBe("one");
   });
 
+  // WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D1 A and WO-D2 A)
+  it("WO-5: lives where it is made, drawing its own covered body elsewhere; its shape travels, its page stays — and the law holds it to declared props", () => {
+    expect(row?.lives).toBe("where-made");
+    expect(row?.elsewhere).toBe("own");
+    expect(row?.travels).toEqual(["device", "deviceScaleFactor", "finish", "scheme"]);
+    // what stays on its Mac: every other prop it declares
+    expect(
+      Object.keys(row?.props ?? {})
+        .filter((name) => !(row?.travels ?? []).includes(name))
+        .sort(),
+    ).toEqual([
+      "agentRun",
+      "inputMode",
+      "muted",
+      "navigatorPlatform",
+      "runAddress",
+      "url",
+      "userAgent",
+      "userAgentMode",
+    ]);
+    if (row === undefined) throw new Error("row");
+    const good = validatePluginManifest(browserPaneManifest);
+    expect(good.ok, good.ok ? "" : good.issues.join(" · ")).toBe(true);
+    // the manifests' law: `travels` names only declared props
+    const bad = validatePluginManifest({
+      ...browserPaneManifest,
+      contributes: { objects: [{ ...row, travels: [...(row.travels ?? []), "profile"] }] },
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.issues.join(" · ")).toMatch(/travels/);
+  });
+
   it("keeps the committed manifest byte-identical to its validated canonical emission", () => {
     const result = validatePluginManifest(browserPaneManifest);
     if (!result.ok) throw new Error(result.issues.join(" · "));

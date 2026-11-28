@@ -436,7 +436,8 @@ describe("the browser pane — PORTALS' first kind (PT-1)", () => {
     ran = await still(PANE);
   });
 
-  it("is held to its golden: its five playground states by day and by night, blessed once by the named flag", () => {
+  // WO-5 (2026-11-27): and its sixth, `covered` — a pane on a desktop it does not live on, lent the desk's homes
+  it("is held to its golden: its six playground states by day and by night, blessed once by the named flag", () => {
     expect(ran.code).toBe(0);
     expect(ran.stills.map((s) => `${s.state} · ${s.theme}: ${s.code}`)).toEqual([
       "default · day: ok",
@@ -444,21 +445,29 @@ describe("the browser pane — PORTALS' first kind (PT-1)", () => {
       "bronze · day: ok",
       "blank · day: ok",
       "live · day: ok",
+      "covered · day: ok",
       "default · night: ok",
       "smoke · night: ok",
       "bronze · night: ok",
       "blank · night: ok",
       "live · night: ok",
+      "covered · night: ok",
     ]);
     for (const s of ran.stills) expect(s.detail).toContain("held to its golden");
   });
 
-  it("reads none of the desk's hand — its head is its own service's, and a Node still draws the committed heads — but a web page READS the faces lent (PT-2), and each state is its own", () => {
+  it("reads none of the desk's hand — its head is its own service's, and a Node still draws the committed heads — but a web page READS the faces lent (PT-2), a covered pane the desk's homes (WO-5), and each state is its own", () => {
     for (const s of ran.stills)
-      expect(s.lent, `${s.state} · ${s.theme}`).toEqual(s.state === "live" ? ["live"] : undefined);
+      expect(s.lent, `${s.state} · ${s.theme}`).toEqual(
+        s.state === "live"
+          ? ["live"]
+          : s.state === "covered"
+            ? ["vibefield.desk.homes"]
+            : undefined,
+      );
     for (const theme of ["day", "night"]) {
       const shas = ran.stills.filter((s) => s.theme === theme).map((s) => s.sha256);
-      expect(new Set(shas).size, theme).toBe(5);
+      expect(new Set(shas).size, theme).toBe(6);
     }
   });
 
@@ -614,6 +623,8 @@ describe("the iOS Simulator's phone — PORTALS' second kind (PT-S1)", () => {
     "live",
     "at-rest",
     "stopped",
+    // WO-5 (2026-11-27): a phone on a desktop it does not live on, lent the desk's homes
+    "covered",
   ];
   const UNBOUND = ["default", "silver", "iphone-8"];
   let ran: Ran;
@@ -621,7 +632,7 @@ describe("the iOS Simulator's phone — PORTALS' second kind (PT-S1)", () => {
     ran = await still(SIMULATOR);
   });
 
-  it("is held to its golden: its twelve playground states by day and by night — blessed ONCE at the first gated run, never by hand", () => {
+  it("is held to its golden: its thirteen playground states by day and by night — blessed ONCE at the first gated run, never by hand", () => {
     expect(ran.code).toBe(0);
     expect(ran.stills.map((s) => `${s.state} · ${s.theme}: ${s.code}`)).toEqual([
       ...STATES.map((state) => `${state} · day: ok`),
@@ -635,10 +646,14 @@ describe("the iOS Simulator's phone — PORTALS' second kind (PT-S1)", () => {
   // `drawWords` on a Node canvas, as the pane's committed heads are; the PT-S1 brief's R2 Q1), and each face is staged on its
   // own device (playground/fixture-mac.ts). The plugin's units hold the words (design.test.ts quotes DESIGN.md §9;
   // face-words.test.ts holds every staged face's raster committed under the key the phone asks).
-  it("reads the faces lent where it is bound (the fixture's) and nothing where it is not — and every state is its own still", () => {
+  it("reads the faces lent where it is bound (the fixture's) and nothing where it is not, a covered phone the desk's homes alone (WO-5) — and every state is its own still", () => {
     for (const s of ran.stills)
       expect(s.lent, `${s.state} · ${s.theme}`).toEqual(
-        UNBOUND.includes(s.state) ? undefined : ["live"],
+        s.state === "covered"
+          ? ["vibefield.desk.homes"]
+          : UNBOUND.includes(s.state)
+            ? undefined
+            : ["live"],
       );
     for (const theme of ["day", "night"]) {
       const shas = ran.stills.filter((s) => s.theme === theme).map((s) => s.sha256);

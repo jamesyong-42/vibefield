@@ -15,6 +15,7 @@ import { flushSync } from "react-dom";
 import { type FrameSurface, foldSurface } from "../../../frame/frame-surface";
 import { sayOnLine } from "../../../frame/line-door";
 import { peekHost } from "../../../host";
+import { typeDefinition } from "../../../plugin-host/build-widget";
 import { useAppTheme } from "../../../theme";
 import { isCopyChord, listenForProductChord } from "../../product-chords";
 import { atWorkBarClear, atWorkInkScale } from "../at-work/at-work-model";
@@ -24,6 +25,8 @@ import { inHand } from "../desk-anchor";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { deskLook } from "../desk-layer";
 import type { ObjectWords } from "../desk-object-words";
+import { placeholderWords } from "../homes/home-props";
+import { desktopOf, windowRoster } from "../homes/home-roster";
 import { homesFor, subscribeHomes } from "../homes/homes";
 import {
   type BarActId,
@@ -329,7 +332,25 @@ function readSelection(
     downloadable: downloadable(desk, entities),
     commentable: pad !== undefined && words(COMMENT_PAD_TYPE).state === null,
     elsewhere: livesElsewhere(desk, entities),
+    ...placeholderOf(desk, entities, typeWords[0]),
   };
+}
+
+/** WO-5 (2026-11-27): the kit's placeholder's words for ONE selected object of a kind that wears it (`elsewhere:
+ * "placeholder"`) on a desktop it does not live on, the desktop named by the roster; none otherwise. */
+function placeholderOf(
+  desk: MountedDesk,
+  entities: readonly Entity[],
+  words: ObjectWords | undefined,
+): { readonly placeholder?: string } {
+  const [e] = entities;
+  const homes = homesFor(desk.engine);
+  if (entities.length !== 1 || e === undefined || homes === null || words === undefined) return {};
+  if (typeDefinition(words.type)?.elsewhere !== "placeholder") return {};
+  const key = desk.engine.docs.current()?.store.keyOf(e) as string | undefined;
+  const home = key === undefined ? undefined : homes.homeOf(key);
+  if (key === undefined || home === undefined || homes.stateOf(key) !== "elsewhere") return {};
+  return { placeholder: placeholderWords(words.title, desktopOf(windowRoster, home.device)).label };
 }
 
 /** WO-4 (2026-11-27): whether a selected object lives on another desktop, as the mounted desk's homes say (none run:

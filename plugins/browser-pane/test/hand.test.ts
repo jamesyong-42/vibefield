@@ -24,8 +24,11 @@ import {
   type HeldPart,
   handOf,
   openExtent,
+  PANE_ON_ITS_BOARD,
   PANE_SIZE,
   PANE_TOOLS,
+  type PaneWhere,
+  paneProps,
   resolvePane,
   shapeOf,
 } from "../src";
@@ -67,7 +70,33 @@ function fakeLocal() {
     loading: undefined as number | undefined,
     extra: undefined as Record<string, unknown> | undefined,
   };
+  /** WO-5 (2026-11-27): where the pane lives (here, on its own board props, unless a row says otherwise), what it keeps
+   * on this desktop, and what the desk's hold was asked to put down */
+  let where: PaneWhere = PANE_ON_ITS_BOARD;
+  const kept: { e: Entity; patch: Readonly<Record<string, unknown>> }[] = [];
+  const putDown: Entity[] = [];
+  const keeping = (): "store" | "board" | "away" =>
+    where.is !== "here" ? "away" : where.kept === undefined ? "board" : "store";
   const local = {
+    where: () => where,
+    propsOf: (_e: Entity, board: Readonly<Record<string, unknown>>) => paneProps(board, where),
+    keeping,
+    keep: (e: Entity, patch: Readonly<Record<string, unknown>>) => {
+      const how = keeping();
+      if (how === "store" && where.is === "here") {
+        kept.push({ e, patch });
+        where = { is: "here", kept: { ...where.kept, ...patch } };
+        return "kept" as const;
+      }
+      return how === "away" ? ("refused" as const) : ("board" as const);
+    },
+    hold: () => ({
+      pickUp: () => false,
+      putDown: (e: Entity) => {
+        putDown.push(e);
+        return true;
+      },
+    }),
     send: (e: Entity, input: LiveInput) => {
       calls.sent.push({ e, input });
       stirredAt = clock();
@@ -91,6 +120,12 @@ function fakeLocal() {
     local,
     calls,
     info,
+    kept,
+    putDown,
+    /** WO-5: the pane lives `at` from now */
+    live: (at: PaneWhere) => {
+      where = at;
+    },
     setAddressed: (m: Map<Entity, string>) => {
       addressed = m;
     },
@@ -578,5 +613,77 @@ describe("the pane's hand on the editor (PT-3 rulings 6–9)", () => {
     t.hand.dispose?.();
     expect(handOf(t.world)).toBeUndefined();
     expect(t.bound()).toBeUndefined();
+  });
+});
+
+// WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D2 A): a pane keeps its address on the
+// desktop it lives on, never on the board; and a pane that lives elsewhere is not the hand's — the double-tap and ⏎ that
+// picked it up (ICE's pick-up is per type: petition WO-4) come to nothing, since the hand puts it down at once.
+describe("WO-5 — the hand where a pane lives", () => {
+  it("a page's own navigation is KEPT on this desktop, never written to the board's url", () => {
+    const t = setup({ inHand: false });
+    t.live({ is: "here", kept: { url: PAGE } });
+    t.setAddressed(new Map([[1 as Entity, NEXT]]));
+    t.hand.follow(0);
+    t.hand.follow(1);
+    expect(t.kept).toEqual([{ e: 1, patch: { url: NEXT } }]);
+    // nothing reached the board, and it is one write once
+    expect(t.writes).toEqual([]);
+    expect(t.hand.stats().urls).toBe(1);
+    expect(t.hand.idle?.()).toBe(true);
+    // a run's pane, kept here: its page's moves are kept as its runAddress, its url never
+    const run = setup({ inHand: false, run: "read" });
+    run.live({ is: "here", kept: { agentRun: "run-1", runAddress: PAGE } });
+    run.setAddressed(new Map([[1 as Entity, NEXT]]));
+    run.hand.follow(0);
+    expect(run.kept).toEqual([{ e: 1, patch: { runAddress: NEXT } }]);
+    expect(run.writes).toEqual([]);
+  });
+
+  it("a run's page sent to an address that is no web page goes to about:blank by the hand's own act (the record follows no url now), its runAddress kept", () => {
+    const t = setup({ run: "read" });
+    t.live({ is: "here", kept: { agentRun: "run-1", runAddress: PAGE } });
+    t.hand.follow(0);
+    t.hand.address(1 as Entity);
+    t.element.value = "about:blank";
+    t.lease().keydown(key("Enter"));
+    expect(t.calls.navigations).toEqual([{ e: 1, command: { action: "go", url: "about:blank" } }]);
+    expect(t.kept).toEqual([{ e: 1, patch: { runAddress: "about:blank" } }]);
+    expect(t.writes).toEqual([]);
+  });
+
+  it("the address it edits starts at the address it keeps here, never the board's", () => {
+    const t = setup();
+    t.live({ is: "here", kept: { url: NEXT } });
+    t.info.address = undefined as unknown as string;
+    t.hand.follow(0);
+    t.hand.address(1 as Entity);
+    // the board says PAGE; the pane keeps NEXT on this desktop
+    expect(t.editor.element.value).toBe(NEXT);
+  });
+
+  it("a pane that lives on ANOTHER desktop is put down at once through the desk's hold — no lease, no key, nothing written", () => {
+    const t = setup();
+    t.live({
+      is: "elsewhere",
+      desktop: { device: "local-mini", name: "Mac mini", online: true },
+    });
+    // in hand (ICE took it up all the same): not idle until it is put down
+    expect(t.hand.idle?.()).toBe(false);
+    t.hand.follow(0);
+    expect(t.putDown).toEqual([1]);
+    expect(t.editor.lease()).toBeUndefined();
+    expect(t.hand.stats().pageLeases).toBe(0);
+    // its page's moves are none of this desktop's to write
+    t.setAddressed(new Map([[1 as Entity, NEXT]]));
+    t.hand.follow(1);
+    expect(t.writes).toEqual([]);
+    expect(t.kept).toEqual([]);
+    // one whose home is not settled yet is not this desktop's either
+    const w = setup();
+    w.live({ is: "waiting" });
+    w.hand.follow(0);
+    expect(w.putDown).toEqual([1]);
+    expect(w.editor.lease()).toBeUndefined();
   });
 });

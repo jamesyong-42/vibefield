@@ -76,8 +76,11 @@ describe("the phone's kind, judged by the kind-conformance harness WITH the prod
       "live",
       "at-rest",
       "stopped",
+      // WO-5 (2026-11-27): a phone on a desktop it does not live on (the harness lends no homes: drawn as its board says;
+      // its still is lent them)
+      "covered",
     ]);
-    expect(r.states).toBe(12 * (4 * r.plan.zooms.length + 1));
+    expect(r.states).toBe(13 * (4 * r.plan.zooms.length + 1));
     // the program: the phone and its spill, and their lit-from-elsewhere twins
     const program = r.verdicts.find((v) => v.subject === "program" && v.code === "ok");
     expect(program?.detail).toContain("vertex vs + fragment fs + fragment fs_spill");
@@ -263,7 +266,9 @@ describe("the phone's world half", () => {
     const noDevice = show("no-device");
     // no still in this state, whatever the face holds: the panel off, the words alone
     expect(noDevice.screen).toEqual(SCREEN_OFF);
-    expect(words.asked.at(-1)?.words.line).toBe("There's no iPhone 17 Pro on this Mac");
+    expect(words.asked.at(-1)?.words).toMatchObject({
+      line: "There's no iPhone 17 Pro on this Mac",
+    });
     expect(noDevice.notice?.points).toEqual(shapeOf(DEFAULT_PHONE).points);
   });
 

@@ -149,7 +149,11 @@ describe("the SDK's /desk door", () => {
     }
     expectTypeOf(door.DESK_HOLD).toEqualTypeOf<iceKit.ServiceKey<door.DeskHold>>();
     expectTypeOf<door.DeskHold["pickUp"]>().toEqualTypeOf<(entity: iceRoot.Entity) => boolean>();
-    expectTypeOf<keyof door.DeskHold>().toEqualTypeOf<"pickUp">();
+    // WO-5 (2026-11-27): and its put-down of the object in hand, optional (a host older than WO-5 lends none)
+    expectTypeOf<door.DeskHold["putDown"]>().toEqualTypeOf<
+      ((entity: iceRoot.Entity) => boolean) | undefined
+    >();
+    expectTypeOf<keyof door.DeskHold>().toEqualTypeOf<"pickUp" | "putDown">();
   });
 
   it("WO-4: keys where objects live beside them — its own name, never another service's — asked by an object's durable key", () => {

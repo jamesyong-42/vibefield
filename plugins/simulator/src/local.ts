@@ -13,10 +13,15 @@ import { type PhoneGeometry, pickPhone } from "./law";
 //  - In hand, status actions own their presses. The live glass forwards pointer and wheel input in guest coordinates.
 //  - Simulator settings reads compatible iPhone models and installed iOS runtimes through the host's device service, and
 //    (track OM, OM-2, 2026-11-25) picks the phone up through the desk's hold (`DESK_HOLD`), its sheet rising on the glass.
+//  - WO-5 (2026-11-27) — WHERE each phone lives (`where`, home.ts): the desk's `DESK_HOMES`, asked by the phone's durable
+//    key. A phone that lives on another desktop takes no input here; what a phone keeps on its Mac (its binding) is read
+//    through `propsOf` and written through `keep`, never to the board; the phones it answered for are remade whenever
+//    their homes move.
 // A loop at rest ticks the kind only when it is due: nothing is polled.
 
 import {
   DESK_HOLD,
+  DESK_HOMES,
   type DeskHold,
   type Entity,
   type HeldEvent,
@@ -32,6 +37,13 @@ import {
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
 import { stillWords } from "./face-words";
+import {
+  PHONE_ON_ITS_BOARD,
+  type PhoneKeeper,
+  type PhoneWhere,
+  phoneProps,
+  phoneWhere,
+} from "./home";
 import { SIMULATOR_KIND } from "./ids";
 import type { FinishValues, NoticePlan } from "./layout";
 import { createPhoneFaces, type PhoneFaceStats } from "./live";
@@ -53,7 +65,9 @@ interface PhoneDoors {
 /** The budget's key for a phone's words' texture. */
 export const noticeBudgetKey = (key: string): string => `notice ${key}`;
 
-export interface SimulatorLocal extends KindLocal {
+export interface SimulatorLocal extends KindLocal, PhoneKeeper {
+  /** WO-5 (2026-11-27) — where phone `e` lives, as the desk's homes say it now (home.ts): none lent, here on its board. */
+  where(e: Entity): PhoneWhere;
   /** `e`'s live face for the device `spec` names (opened at its first ask, reopened for another device; undefined: no `LIVE` lent, no durable key). */
   face(e: Entity, spec: LiveSimulatorSpec, native: readonly [number, number]): LiveFace | undefined;
   /** `e`'s face closed: it is unbound. */
@@ -117,6 +131,19 @@ const doorsOf = (host: KindHost | undefined): PhoneDoors | undefined => {
 export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal {
   const live = createPhoneFaces(host);
   const morphs = createMorphs();
+  // WO-5 (2026-11-27) — where each phone lives (none lent: every phone is its board's, as before). The phones it answered
+  // for are remade whenever their homes move: a home settled, a desktop renamed or gone offline, a binding kept.
+  const homes = host?.use?.(DESK_HOMES);
+  const homed = new Set<Entity>();
+  const offHomes = homes?.subscribe(() => {
+    for (const e of homed) host?.remake?.(e);
+    host?.wake?.();
+  });
+  const where = (e: Entity): PhoneWhere => {
+    if (homes === undefined) return PHONE_ON_ITS_BOARD;
+    homed.add(e);
+    return phoneWhere(homes, host?.keyOf?.(e));
+  };
   const noticed = new Map<Entity, NoticePlan & { readonly lines: number }>();
   const offers = new Map<Entity, () => void>();
   /** A press in hand on the act's capsule, until its release. */
@@ -224,6 +251,28 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
     faces: () => live.stats(),
     devices: () => host?.use?.(SIMULATOR_DEVICES),
     hold: () => host?.use?.(DESK_HOLD),
+    where,
+    propsOf: (e, board) => phoneProps(board, where(e as Entity)),
+    keeping(e) {
+      const at = where(e as Entity);
+      if (at.is !== "here") return "away";
+      return at.kept === undefined ||
+        homes === undefined ||
+        host?.keyOf?.(e as Entity) === undefined
+        ? "board"
+        : "store";
+    },
+    // WO-5: what a phone keeps on its Mac goes to this desktop's store, never the board; with no homes for it, the caller
+    // writes its board as before; where it does not live, nothing is written
+    keep(e, patch) {
+      const at = where(e as Entity);
+      if (at.is !== "here") return "refused";
+      const key = host?.keyOf?.(e as Entity);
+      if (at.kept === undefined || homes === undefined || key === undefined) return "board";
+      // (a refusal writes nothing: the homes moved under it, and their next word remakes the phone)
+      void homes.setHomeProps(key, patch).catch(() => undefined);
+      return "kept";
+    },
     get notices() {
       return notices;
     },
@@ -252,6 +301,8 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
     landed: (e) => doors()?.made(e as number) ?? 0,
     // Project input into the displayed device frame. A status action owns its own press and release.
     held(e, events: readonly HeldEvent[]) {
+      // WO-5 (2026-11-27): a phone that lives on another desktop takes no input here (DESIGN.md §8)
+      if (where(e).is !== "here") return;
       for (const ev of events) {
         const layout = layouts.get(e);
         if (layout && interactive(e)) {
@@ -308,9 +359,12 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
       offers.delete(e);
       pressing.delete(e);
       release(e);
+      homed.delete(e);
     },
     dispose() {
       for (const e of [...rows.keys()]) release(e);
+      offHomes?.();
+      homed.clear();
       live.dispose();
       noticed.clear();
       layouts.clear();

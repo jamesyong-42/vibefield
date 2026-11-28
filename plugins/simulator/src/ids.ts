@@ -28,6 +28,10 @@ export const SIMULATOR_CATEGORY = "devices";
  */
 export const PROP = { model: "model", finish: "finish", binding: "binding" } as const;
 
+/** WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop", WO-D2 A): what travels with the board — its
+ * model and its finish, its shape. Its binding stays on the Mac it lives on (home.ts). */
+export const SIMULATOR_TRAVELS = [PROP.model, PROP.finish] as const;
+
 /** The props as the kind reads them (`binding` arrives as its cell's JSON in the product, parsed in a fixture — binding.ts). A
  * type, not an interface: a fixture's props are handed on as a plain record (`Readonly<Record<string, unknown>>`). */
 export type SimulatorProps = {

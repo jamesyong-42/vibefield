@@ -12,9 +12,12 @@
 // where it says (`resolveAddress`), through the page's navigation; Esc cancels back to the page's lease (the pane stays in hand).
 //
 // And the one write of its own (ruling 9): a page's NAVIGATION writes the `url` prop NOT UNDOABLY — a page's navigation is not a
-// desk edit (⌘Z never sends the page back), but the document remembers where the pane was. The hand writes what the desk state
-// says a page is at that its record has not read (`PaneLocal.addressed`); the record then reads it, and follows only a url that
-// moved under the page from elsewhere — never this one.
+// desk edit (⌘Z never sends the page back), but the pane remembers where it was. The hand writes what the desk state says a
+// page is at that its record has not read (`PaneLocal.addressed`); the record then reads it.
+// WO-5 (2026-11-27): into the pane's keeping on this desktop (`PaneLocal.keep`: the desk's homes, home.ts), never the board,
+// so no address goes with the board; where the desk keeps no homes for it, its board's url as before. And a pane that lives on
+// another desktop is never the hand's: ICE picks it up all the same (the pick-up is per type: petition WO-4), so the hand puts
+// it down through the desk's hold at once and lends it nothing, so the double-tap and ⏎ come to nothing (DESIGN.md §8).
 //
 // The held bar's acts reach the hand on their world (`handOf` — a tool's act is handed the world and the object, never the desk).
 
@@ -32,9 +35,10 @@ import {
 import { resolveAddress } from "./address";
 import { mountAddressEditor } from "./address-editor";
 import { propsCell, urlCell } from "./device";
+import { setKeeper } from "./home";
 import { SAMPLE_URL } from "./ids";
 import { bandLayout, type HeldPart } from "./law";
-import { isPageUrl } from "./live";
+import { BLANK_PAGE, isPageUrl } from "./live";
 import type { PaneLocal } from "./local";
 
 /** The pane's hand on a desk: its driver, which its DOM half joins at the mount. */
@@ -116,17 +120,29 @@ export interface PaneHandOptions {
 export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): PaneHand {
   const cellOf = opts.cell ?? urlCell;
   const now = opts.now ?? (() => performance.now());
+  /** The pane's board props: its props cell and its page's cell (its url's), as the world holds them. */
+  const boardOf = (e: Entity): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const cell of [propsCell(), cellOf()])
+      if (cell !== undefined)
+        Object.assign(out, (h.world.get(e, cell) ?? {}) as Readonly<Record<string, unknown>>);
+    return out;
+  };
+  /** WO-5 (2026-11-27): the pane's props as its record reads them — what it keeps on this desktop over its board's. */
+  const propsOf = (e: Entity): Readonly<Record<string, unknown>> =>
+    local()?.propsOf(e, boardOf(e)) ?? boardOf(e);
+  /** WO-5: a pane in hand that this desktop does not run (it lives elsewhere, or where is not settled). */
+  const away = (e: Entity): boolean => {
+    const pane = local();
+    return pane !== undefined && pane.where(e).is !== "here";
+  };
   const isRun =
     opts.run ??
     ((e: Entity): boolean => {
       // PI-1 (2026-11-24): "cannot tell" (no props cell, no `agentRun` in it) is a run's: its moves go to `runAddress`,
-      // which no reader opens for a person's pane, never to `url`. Only a definite "" names no run.
-      const cell = propsCell();
-      const props =
-        cell === undefined
-          ? undefined
-          : (h.world.get(e, cell) as Readonly<Record<string, unknown>> | undefined);
-      return props?.["agentRun"] !== "";
+      // which no reader opens for a person's pane, never to `url`. Only a definite "" names no run. WO-5: read where its
+      // record reads it (a run is kept on this desktop, never on the board)
+      return propsOf(e)["agentRun"] !== "";
     });
   /** PI-1 (2026-11-24): the prop pane `e`'s address lives in: a run's pane's `runAddress`, a person's pane's `url`. */
   const addressProp = (e: Entity): "runAddress" | "url" => (isRun(e) ? "runAddress" : "url");
@@ -203,12 +219,9 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     current = lease;
     sent = "";
     if (lease === addressLease) {
-      const cell = cellOf();
-      const saved =
-        cell === undefined
-          ? undefined
-          : (h.world.get(e, cell) as { url?: string; runAddress?: string } | undefined);
-      seed = local()?.page(e)?.info.address ?? saved?.[addressProp(e)] ?? "";
+      // WO-5: the address it keeps on this desktop (its board's where no homes are kept for it)
+      const saved = propsOf(e)[addressProp(e)];
+      seed = local()?.page(e)?.info.address ?? (typeof saved === "string" ? saved : "");
     }
     dom.editor.lend(lease, lease === addressLease ? seed.length : undefined);
     if (lease === addressLease) {
@@ -224,23 +237,37 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     else local()?.act(e, control);
   };
 
-  /** The address typed, gone to: a web page through the page's navigation; anything else (the sample) written as the pane's url. */
+  /** The address typed, gone to: a web page through the page's navigation; anything else (the sample) written as the pane's url.
+   * WO-5 (2026-11-27): a run's pane is a live page at any address, at about:blank for one that is no web page (live.ts
+   * `paneAddressOf`): its page is sent there by this act, since the record no longer follows the url it reads. */
   const go = (e: Entity, text: string): void => {
     const url = resolveAddress(text);
     counts.went += 1;
     if (isPageUrl(url, SAMPLE_URL) && local()?.navigate(e, { action: "go", url }) === true) return;
+    if (!isPageUrl(url, SAMPLE_URL) && isRun(e))
+      local()?.navigate(e, { action: "go", url: BLANK_PAGE });
     write(e, url);
   };
 
   /** The pane's `url` prop, written NOT undoably (ruling 9): a page's navigation is not a desk edit — into the url's own cell, so
    * an undo of the desk's edits to the pane's other props never re-asserts the address it replaced. PI-1 (2026-11-24): a run's
-   * pane's address goes to its `runAddress` in the same cell, and its `url` is never written. */
+   * pane's address goes to its `runAddress` in the same cell, and its `url` is never written.
+   * WO-5 (2026-11-27): kept on this desktop (`PaneLocal.keep`, the desk's homes), never written to the board: the board's
+   * cell is written only where the desk keeps no homes for the pane (a host older than WO-4, a desk with no homes started),
+   * and nothing at all where it does not live here. */
   const write = (e: Entity, url: string): void => {
+    const prop = addressProp(e);
+    if (propsOf(e)[prop] === url) return;
+    const kept = local()?.keep(e, { [prop]: url });
+    if (kept === "refused") return;
+    if (kept === "kept") {
+      counts.urls += 1;
+      return;
+    }
     const cell = cellOf();
     const session = writable(h.docs);
     if (cell === undefined || session === undefined) return;
     const props = (h.world.get(e, cell) ?? {}) as Readonly<Record<string, unknown>>;
-    const prop = addressProp(e);
     if (props[prop] === url) return;
     session.store.transaction(
       (tx) => {
@@ -394,6 +421,14 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
           write(e, url);
         }
       const e = inHand();
+      // WO-5 (2026-11-27): a pane this desktop does not run is not the hand's — put down at once through the desk's hold
+      // (a host older than WO-5 lends no put-down: it stays in hand, and still nothing of it is lent or sent)
+      if (e !== undefined && away(e)) {
+        local()?.hold()?.putDown?.(e);
+        const holding = dom?.editor.lease();
+        if (holding === pageLease || holding === addressLease) dom?.editor.release(holding);
+        return;
+      }
       if (dom === undefined || e === undefined || chromeTyping()) return;
       const holding = dom.editor.lease();
       if (leased === e && (holding === pageLease || holding === addressLease)) return;
@@ -407,6 +442,8 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     idle: () => {
       for (const [e, url] of local()?.addressed() ?? []) if (written.get(e) !== url) return false;
       const e = inHand();
+      // WO-5: a pane in hand that does not live here is owed its put-down, where the host lends one
+      if (e !== undefined && away(e) && local()?.hold()?.putDown !== undefined) return false;
       if (chromeTyping()) return true;
       if (e === undefined) return leased === undefined;
       // (the lease's end clears `leased` — `ended` — so a hand whose lease went is not idle until it lends again)
@@ -415,6 +452,7 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     },
     dispose() {
       hands.delete(h.world);
+      setKeeper(h.world, undefined);
       dom?.container.removeEventListener("pointerdown", onDown, { capture: true });
       const holding = dom?.editor.lease();
       if (holding === pageLease || holding === addressLease) dom?.editor.release(holding);
@@ -423,5 +461,8 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     },
   };
   hands.set(h.world, hand);
+  // WO-5: the pane's acts (Device, Mute) read and keep its props through the desk's local, by their world
+  const keeper = local();
+  if (keeper !== undefined) setKeeper(h.world, keeper);
   return hand;
 }

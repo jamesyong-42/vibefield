@@ -8,7 +8,9 @@
 import {
   DEFAULT_GRID,
   DESK_HOLD,
+  DESK_HOMES,
   type DeskHold,
+  type DeskHomes,
   type Entity,
   type KindHost,
   kindPalette,
@@ -117,7 +119,9 @@ export function fakeWords() {
   const raster: WordsRaster = {
     notice(spec) {
       asked.push(spec);
-      const lines = spec.words.line.length > 30 ? 2 : 1;
+      // (WO-5: a covered phone's readout, its name and its verb, is counted as one line here)
+      const said = "line" in spec.words ? spec.words.line : `${spec.words.name} ${spec.words.verb}`;
+      const lines = said.length > 30 ? 2 : 1;
       return {
         bytes: new Uint8Array(8 * 4 * 4),
         width: 8,
@@ -143,6 +147,8 @@ export function fakeHost(
     pass?: boolean;
     devices?: SimulatorDevices;
     hold?: DeskHold;
+    /** WO-5 (2026-11-27): where each phone lives (`DESK_HOMES`), when a test hands it */
+    homes?: DeskHomes;
   } = {},
 ) {
   const pass = {
@@ -213,7 +219,9 @@ export function fakeHost(
             ? (opts.devices as T)
             : opts.hold !== undefined && key.name === DESK_HOLD.name
               ? (opts.hold as T)
-              : undefined,
+              : opts.homes !== undefined && key.name === DESK_HOMES.name
+                ? (opts.homes as T)
+                : undefined,
     keyOf: (e: Entity) => keys[e as number],
     wake: () => {
       n.wake += 1;
@@ -370,4 +378,40 @@ export function fakeWriters() {
     };
   };
   return { writer, made };
+}
+
+/** WO-5 (2026-11-27) — the desk's homes as a row sets them: where the phone lives (here, keeping `kept`; elsewhere, on
+ * `home`; or not settled: `home` null), who listens, and what was written to this desktop's store. */
+export function fakeHomes(at: {
+  here: boolean;
+  kept?: Record<string, unknown>;
+  home?: { device: string; name: string; online: boolean } | null;
+}) {
+  const listeners = new Set<() => void>();
+  const written: { key: string; patch: Readonly<Record<string, unknown>> }[] = [];
+  const state = { ...at };
+  const homes: DeskHomes = {
+    livesHere: () => state.here,
+    homeOf: () => (state.here ? null : (state.home ?? null)),
+    homeProps: () => (state.here ? { ...(state.kept ?? {}) } : undefined),
+    setHomeProps: async (key, patch) => {
+      if (!state.here) throw new Error("not here");
+      written.push({ key, patch });
+      state.kept = { ...state.kept, ...patch };
+    },
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+  };
+  return {
+    homes,
+    written,
+    listeners,
+    /** where it lives moves, and the desk says so */
+    move(next: typeof at) {
+      Object.assign(state, next);
+      for (const fn of [...listeners]) fn();
+    },
+  };
 }

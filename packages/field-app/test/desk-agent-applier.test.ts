@@ -524,7 +524,8 @@ describe("an iOS Simulator an agent places (item 581 overturned, 2026-11-24)", (
     runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-1",
   };
 
-  it("stamps the phone it places as made on this desktop at once, keeping the binding it was placed with (WO-2)", async () => {
+  // WO-2 stamped the phone keeping the binding on the board; WO-5 (2026-11-27; WO-D2 A) keeps it on this desktop alone
+  it("stamps the phone it places as made on this desktop at once; its model goes on the board, its binding to this desktop's store, never the board (WO-2, WO-5)", async () => {
     const { ce, placeWith } = phoneBoard();
     const store = fakeDoor("local-x");
     const homes = startDeskHomes({
@@ -537,19 +538,32 @@ describe("an iOS Simulator an agent places (item 581 overturned, 2026-11-24)", (
     const unpublish = publishHomes(homes);
     try {
       await microtasks(); // the desktop's fieldd said which desktop it is
-      const answer = placeWith({ binding: { ...bound, dedicated: true } });
+      const answer = placeWith({ model: bound.deviceType, binding: { ...bound, dedicated: true } });
       if (!answer.ok) throw new Error(`refused: ${answer.fact}`);
-      const e = ce.docs.current()?.store.resolve((answer.value as { key: string }).key as never);
+      const key = (answer.value as { key: string }).key;
+      const e = ce.docs.current()?.store.resolve(key as never);
       if (e === undefined) throw new Error("no phone");
       // at once, in the place's own task: no scan has run
       expect(homeOf(ce.world, e as Entity)).toMatchObject({ device: "local-x", how: "made" });
+      // the place's own answer reads the binding where it is kept: the phone is bound to a device of its own
+      expect((answer.value as { now: { bound: boolean; device: string } }).now).toMatchObject({
+        bound: true,
+        device: "its own",
+      });
       await microtasks();
       const cell = ce.world.get(
         e as Entity,
         ce.catalog.widget(phone.SIMULATOR_TYPE)?.groups[0]?.component as never,
-      ) as { binding: string };
-      expect(JSON.parse(cell.binding)).toEqual({ ...bound, dedicated: true });
-      expect(homes.stateOf(ce.docs.current()?.store.keyOf(e as Entity) as string)).toBe("here");
+      ) as { model: string; binding: string };
+      // the board: its model, and the binding's empty default
+      expect(cell.model).toBe(bound.deviceType);
+      expect(JSON.parse(cell.binding)).toEqual({ deviceType: "", runtime: "" });
+      // this desktop's store: the binding, as its value
+      expect(store.sets).toEqual([
+        { docId: "doc-1", key, patch: { binding: { ...bound, dedicated: true } } },
+      ]);
+      expect(store.entries.get(key)?.props).toEqual({ binding: { ...bound, dedicated: true } });
+      expect(homes.stateOf(key)).toBe("here");
     } finally {
       unpublish();
       homes.dispose();

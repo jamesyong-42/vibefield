@@ -283,7 +283,8 @@ export interface DeskHomeDesktop {
 export interface DeskHomes {
   /** True when this desktop runs the object: its kind lives everywhere, or its home is this desktop, settled. */
   livesHere(key: string): boolean;
-  /** The desktop the object lives on, or null: its kind lives everywhere, or no home is written for it yet. */
+  /** The desktop the object lives on, or null: its kind lives everywhere, or where it lives is not settled yet (no home is
+   * written for it, or this desktop's claim on it is still standing its settle). WO-5 (2026-11-27): null while it settles. */
   homeOf(key: string): DeskHomeDesktop | null;
   /** The props the object keeps on this desktop (`{}` while it keeps none), or undefined: it does not live here, or this
    * desktop's store has not answered yet. A copy: changing it changes nothing. */
@@ -300,15 +301,20 @@ export const DESK_HOMES = serviceKey<DeskHomes>("vibefield.desk.homes");
 
 **What this build does with them.** The law above is checked, and the window and fieldd
 each read the three facts onto the kind. Each object of a `where-made` kind is written a
-home where it is made. A desktop where one does not live mounts no live face for it; its
-bar carries the board's acts alone, the desk's hold does not pick it up, and an agent's
-tools there say where it lives and refuse to work it. An agent at work on it shows on the
-person's other desktops. What a kind draws for it elsewhere is still the kind's own (the
-kit's placeholder arrives in a later slice). A prop a new object's kind writes to the
-board goes with the board until the kind keeps it with `setHomeProps`; an object made
-before homes has the props `travels` does not name moved off the board once, by the
-desktop that keeps it. A build older than these fields keeps them in the manifest and
-acts on none of them: it runs every object from whatever the board carries.
+home where it is made, and the props `travels` does not name that the desk made it with
+(an agent's place, a dropped link) go to that desktop's store, never the board. A desktop
+where one does not live mounts no live face for it; its bar carries the board's acts
+alone, the desk's hold does not pick it up, and an agent's tools there say where it lives
+and refuse to work it. An agent at work on it shows on the person's other desktops. A
+double-click there still picks it up (the check is the type's), so a kind puts its own
+object down with `DESK_HOLD.putDown` when `livesHere` says no. A kind that says
+`elsewhere: "own"` draws its own body there, asking `livesHere` before it asks for a
+live face; one that says `placeholder` is drawn by its kind from what travels, and the
+bar names it with its title and "On ‹Mac›" (the kit's own face for it is to come). A
+kind keeps what stays with `setHomeProps` and reads it back at once with `homeProps`;
+an object made before homes has the props `travels` does not name moved off the board
+once, by the desktop that keeps it. A build older than these fields keeps them in the
+manifest and acts on none of them: it runs every object from whatever the board carries.
 
 ## The tray entry
 

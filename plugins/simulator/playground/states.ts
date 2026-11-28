@@ -29,6 +29,10 @@ const states: Record<string, Record<string, Partial<SimulatorProps>>> = {
     "iphone-8": { model: "com.apple.CoreSimulator.SimDeviceType.iPhone-8", finish: "silver-8" },
     // the nine honest faces, each on the device the fixture's Mac answers it for
     ...faces,
+    // WO-5 (2026-11-27) — a phone on a desktop it does not live on: its own body, its screen covered, naming the Mac mini it
+    // lives on (DESIGN.md §8). Its still is lent the desk's homes saying so (playground/services.ts); the harness, which
+    // lends none, draws it as the phone its board says (a new one, unbound)
+    covered: {},
   },
 };
 

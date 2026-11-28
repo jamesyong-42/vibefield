@@ -17,5 +17,9 @@ export default {
     blank: { url: "about:blank" },
     // PT-2 — a web page: a LIVE face the host fills; in a still, the sample's own bytes through the live path (playground/live.ts)
     live: { url: "https://lumen.example/reader" },
+    // WO-5 (2026-11-27) — a pane on a desktop it does not live on: its own body, its screen covered, naming the Mac mini it
+    // lives on (DESIGN.md §8). Its still is lent the desk's homes saying so (playground/services.ts); the harness, which lends
+    // none, draws it as the pane its board says
+    covered: {},
   },
 };

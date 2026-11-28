@@ -6,6 +6,7 @@
 // passed off as live. WHAT SETS a state is the host's producer (PT-S2); the kind only shows it.
 
 import {
+  type DeskHomeDesktop,
   type LiveInfo,
   type LiveSimulatorFace,
   type LiveSimulatorState,
@@ -16,7 +17,7 @@ import type { Binding } from "./binding";
 import { PHONE, type PhoneLaw, phoneById } from "./law";
 import type { MarkName, PhoneLookValues } from "./layout";
 import type { PhoneModel } from "./model";
-import type { NoticeWords } from "./notice";
+import type { NoticeReadout, NoticeWords } from "./notice";
 
 /** Each state's line (DESIGN.md §9, verbatim) — `device` the device's name; null: the state says nothing. */
 export const FACE_LINES: Readonly<Record<LiveSimulatorState, ((device: string) => string) | null>> =
@@ -169,6 +170,12 @@ export function deviceName(binding: Binding | undefined, model: PhoneModel): str
   return phoneById(binding.deviceType)?.name ?? nameOfType(binding.deviceType);
 }
 
+/** The look's words' ink as a CSS colour (the raster's key names it). */
+const inkOf = (look: Pick<PhoneLookValues, "words">): string => {
+  const [r, g, b] = look.words;
+  return `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`;
+};
+
 /**
  * What a face's plan SAYS, as its words' raster is asked for it (notice.ts `NoticeSpec`): its line and its act's word, in the
  * look's words' ink as a CSS colour — or undefined: the face says nothing. The one home of both, so the record (kind.ts) and
@@ -179,9 +186,31 @@ export function faceWords(
   look: Pick<PhoneLookValues, "words">,
 ): { readonly words: NoticeWords; readonly ink: string } | undefined {
   if (plan.line === null) return undefined;
-  const [r, g, b] = look.words;
+  return { words: { line: plan.line, act: plan.act?.label ?? null }, ink: inkOf(look) };
+}
+
+/**
+ * WO-5 (2026-11-27; DESIGN.md §8 "An object that lives on another desktop") — the COVERED phone's words, verbatim: the
+ * desktop it lives on, full ("Another desktop" where the roster names none — the desk's word), **runs this**, or **is
+ * offline** while the roster says so; and the caption, **iOS Simulator**.
+ */
+export const COVERED_LINES = {
+  runs: "runs this",
+  offline: "is offline",
+  caption: "iOS Simulator",
+} as const;
+
+/** What a covered phone says of the desktop it lives on, in the look's words' ink (the record and the maker key alike). */
+export function coveredWords(
+  desktop: DeskHomeDesktop,
+  look: Pick<PhoneLookValues, "words">,
+): { readonly words: NoticeReadout; readonly ink: string } {
   return {
-    words: { line: plan.line, act: plan.act?.label ?? null },
-    ink: `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`,
+    words: {
+      name: desktop.name,
+      verb: desktop.online ? COVERED_LINES.runs : COVERED_LINES.offline,
+      caption: COVERED_LINES.caption,
+    },
+    ink: inkOf(look),
   };
 }

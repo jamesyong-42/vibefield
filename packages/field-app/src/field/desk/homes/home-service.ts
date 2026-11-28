@@ -10,6 +10,9 @@ import { homesFor, NOT_KEPT_HERE, subscribeHomes } from "./homes";
 //  - `livesHere`: a kind that lives everywhere, or a where-made object whose home is this desktop and has settled. One
 //    still settling, one with no home, and one living elsewhere do not.
 //  - `homeOf`: the desktop its home names, as the roster names it; null for a kind that lives everywhere, or no home yet.
+//    WO-5 (2026-11-27): null too while where it lives is not settled (a claim of this desktop's standing its settle, or
+//    this desktop not known yet): the home a settling claim names is this desktop's own, and a kind that drew it as
+//    "elsewhere" would name this Mac as the one that runs it.
 //  - `homeProps` / `setHomeProps`: what this desktop keeps for it (WO-3's store, through the window's own fieldd), read
 //    and written only where it lives: elsewhere, nothing is read, and a write is refused before it is sent.
 
@@ -25,7 +28,8 @@ export function deskHomesService(
     },
     homeOf: (key) => {
       const h = homes();
-      if (h === null || h.stateOf(key) === undefined) return null;
+      const state = h?.stateOf(key);
+      if (h === null || (state !== "here" && state !== "elsewhere")) return null;
       const home = h.homeOf(key);
       return home === undefined ? null : desktopOf(roster, home.device);
     },

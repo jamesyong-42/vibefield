@@ -175,7 +175,17 @@ describe("the head — keyed by what it says and its band", () => {
         bandDensity(S, bandFor(2)),
       ),
     ];
-    expect(STILL_HEADS.map((h) => h.key)).toEqual(want.flatMap((k) => [k, `${k}|interactive`]));
+    // WO-5 (2026-11-27): and the covered pane's (the playground's covered state), one head: never in hand
+    const covered = headKey(
+      S,
+      headStateOf("", S, undefined, null, undefined, false, { covered: true }),
+      bandDensity(S, bandFor(2)),
+    );
+    expect(STILL_HEADS.map((h) => h.key)).toEqual([
+      ...want.flatMap((k) => [k, `${k}|interactive`]),
+      covered,
+    ]);
+    expect(stillSplit(covered)).toBeDefined();
     for (const key of want) {
       const bm = stillHead(key);
       const split = stillSplit(key);

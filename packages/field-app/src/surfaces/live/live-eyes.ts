@@ -18,6 +18,8 @@ import {
   Viewport,
 } from "@vibecook/ice";
 import { PAGES_PANE_RUN_PROP, PagesPaneRun } from "@vibefield/contracts";
+import { propsHere } from "../../field/desk/homes/home-props";
+import { homesFor } from "../../field/desk/homes/homes";
 import type { PaneRunReading } from "./desk-live";
 import { type PageStills, pageStills } from "./page-stills";
 
@@ -35,7 +37,9 @@ export interface LiveEyes {
   entityOf(key: string): Entity | undefined;
   /** EY-1 (1f): the run a pane's object names in its declared `agentRun` (PAGES_PANE_RUN_PROP). PI-2 (2026-11-24): three
    * answers, never two. `none` only for a kind that declares no such prop, or the prop read as its empty default;
-   * `unknown` for no document, an object the document does not hold, or a value that is no run key. */
+   * `unknown` for no document, an object the document does not hold, or a value that is no run key. WO-5 (2026-11-27):
+   * a pane keeps its run on the desktop it lives on (its kind's `lives: "where-made"`), so the run is read where the pane
+   * reads it, from this desktop's store, never the board; `unknown` for one that does not live here, or not yet. */
   runOf(key: string): PaneRunReading;
 }
 
@@ -65,7 +69,12 @@ export function createLiveEyes(engine: CanvasEngine): LiveEyes {
           | Record<string, unknown>
           | undefined;
         if (cell === undefined) return { is: "unknown" };
-        const run = cell[PAGES_PANE_RUN_PROP];
+        // WO-5: a where-made object's run is read from what this desktop keeps; one living elsewhere names none here
+        const state = homesFor(engine)?.stateOf(key);
+        if (state !== undefined && state !== "here") return { is: "unknown" };
+        const run = (state === undefined ? cell : propsHere(engine, entity, cell))[
+          PAGES_PANE_RUN_PROP
+        ];
         if (run === "") return { is: "none" };
         // any other value names a run's pane, as the kind's own reader says: one that is no run key cannot be told
         return typeof run === "string" && PagesPaneRun.safeParse(run).success

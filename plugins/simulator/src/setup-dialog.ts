@@ -14,6 +14,7 @@ import {
   writable,
 } from "@vibefield/plugin-sdk/desk";
 import { bindingOf } from "./binding";
+import type { PhoneKeeper } from "./home";
 import { DEFAULT_MODEL, PROP } from "./ids";
 import { MM, modelOf, type PhoneShape, shapeOf } from "./law";
 import { configurationPatch, iosLabel, simulatorChoice } from "./setup";
@@ -50,7 +51,14 @@ export function sheetOn(
   };
 }
 
-export function mountSimulatorSetup(dom: ObjectDomHost, devices: SimulatorDevices | undefined) {
+/** The sheet, mounted on the desk's DOM half. WO-5 (2026-11-27): `keeper`, the desk's phones' local, reads each phone's
+ * props as its record does (its binding from this desktop's store) and keeps its binding there; none (a host older than
+ * WO-4, a harness): the board's cell alone, as before. */
+export function mountSimulatorSetup(
+  dom: ObjectDomHost,
+  devices: SimulatorDevices | undefined,
+  keeper?: PhoneKeeper,
+) {
   const doc = dom.container.ownerDocument;
   const style = doc.createElement("style");
   style.textContent = setupStyles;
@@ -81,8 +89,14 @@ export function mountSimulatorSetup(dom: ObjectDomHost, devices: SimulatorDevice
   const cell = dom.object.groups.find(
     (group) => group.name === dom.object.propToGroup[PROP.binding],
   )!.component;
-  const props = (entity: Entity) =>
+  /** The board's cell of a phone. */
+  const boardOf = (entity: Entity) =>
     dom.world.get(entity, cell) as Readonly<Record<string, unknown>> | undefined;
+  /** A phone's props as its record reads them (WO-5: its binding where it lives). */
+  const props = (entity: Entity) => {
+    const board = boardOf(entity);
+    return board === undefined ? undefined : (keeper?.propsOf(entity, board) ?? board);
+  };
   const currentStore = () => dom.docs.current()?.store;
   let target:
     | {
@@ -368,22 +382,31 @@ export function mountSimulatorSetup(dom: ObjectDomHost, devices: SimulatorDevice
       status.textContent = "This selection is no longer editable.";
       return;
     }
+    // WO-5 (2026-11-27): the model to the board, in one transaction as before; the binding to this desktop's store where
+    // the phone keeps it (`store`), else to the board as before (`board`: no homes for it); a phone that does not live
+    // here writes nothing (`away`: the bar offers it no settings, and its hold refuses it)
     const writes = target.phones.flatMap(({ entity }) => {
-      const existing = props(entity)!;
-      const patch = configurationPatch(existing, choice);
-      return patch
-        ? [
-            {
-              entity,
-              values: { ...existing, model: patch.model, binding: JSON.stringify(patch.binding) },
-            },
-          ]
-        : [];
+      const patch = configurationPatch(props(entity)!, choice);
+      const how = keeper?.keeping(entity) ?? "board";
+      if (patch === undefined || how === "away") return [];
+      const board = boardOf(entity)!;
+      return [
+        {
+          entity,
+          how,
+          stays: patch.stays,
+          values:
+            how === "store"
+              ? { ...board, ...patch.board }
+              : { ...board, ...patch.board, binding: JSON.stringify(patch.stays.binding) },
+        },
+      ];
     });
     if (writes.length)
       session.store.transaction((tx) => {
         for (const { entity, values } of writes) tx.edit(entity).set(cell, values);
       });
+    for (const { entity, how, stays } of writes) if (how === "store") keeper?.keep(entity, stays);
     dialog.close();
   });
   /** The sheet opened on the phone in hand for `entities`, the first of them that phone (never over the window: no modal). */
