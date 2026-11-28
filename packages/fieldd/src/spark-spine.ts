@@ -18,7 +18,7 @@ import type { SpineWrite } from "./spark-transcripts";
 // - A move is a statement that the run holds a session (`SessionBound`): its start, each change of its id, a session
 //   its agent started inside it. Its line's `at` is the time of the move, never of rosetta's listing, and the moves of
 //   one run are written in the order they came while rosetta lists each. A move rosetta does not list does not hold
-//   back a later one it lists (vf-fieldd.2's mend, 2026-11-28: a run bound at its spawn that moved on before its agent
+//   back a later one it lists (HR-V2, vfs-6, 2026-11-28: a run bound at its spawn that moved on before its agent
 //   wrote a file holds a session that is never listed): the later line is written at once at its own time, the
 //   earlier one waits and is written if it is listed, and the chain's order (`at`, S17 item 3) keeps the session the
 //   run is in now last. The same id is never written twice in a row in one run.
@@ -304,7 +304,7 @@ export class SparkSpine {
     }
   }
 
-  /** One run's moves (S17 item 1; vf-fieldd.2's mend, 2026-11-28): written in their order while rosetta lists each. A
+  /** One run's moves (S17 item 1; HR-V2, vfs-6, 2026-11-28): written in their order while rosetta lists each. A
    * move it does not list waits, and a later move it lists is written all the same, at its own time: an earlier
    * session that is never listed holds nothing back, and one listed later is written then, after it in the file and
    * before it by `at`, which is the chain's order (item 3). A later move whose id the run's last line already names

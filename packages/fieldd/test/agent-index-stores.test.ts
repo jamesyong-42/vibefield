@@ -1,4 +1,4 @@
-// HR-V2 (vfs-3b, 2026-11-28; S15.5 to S15.7, S16 items 4 and 6, LEAD-DECISIONS-3 §J2, §N, §Q5) — THE INDEX SERVICE ON
+// HR-V2 (vfs-3b, 2026-11-28; S15.5 to S15.7, S16 items 4 and 6, each as amended) — THE INDEX SERVICE ON
 // STORES. fieldd's own bearer fetch on rosetta's four store routes (`StoreClientPort`); a change published, then
 // reloaded (200 takes it, 400 rolls the file back, 409 restarts, 503 waits for the next start); the boot order of a
 // lost record (the start record, the list at the ready, the seed, the publish, the reload); the setup moment
@@ -198,7 +198,7 @@ describe("the store routes by fieldd's own bearer (S15.7 StoreClientPort)", () =
     ).toHaveLength(2);
   });
 
-  it("deleteStore resolves only with a 200's answer, and throws on a 404, a 409 and a daemon that does not answer (LEAD-DECISIONS-3 §Q5.2 item 8)", async () => {
+  it("deleteStore resolves only with a 200's answer, and throws on a 404, a 409 and a daemon that does not answer (S15.7 as amended)", async () => {
     const w = world();
     w.script({ stores: { "here-old": { state: "retired", bytes: 7 } } });
     const { supervisor, index } = await boot(w);
@@ -266,7 +266,7 @@ describe("a change, published and reloaded (S15.6)", () => {
   });
 });
 
-describe("the boot order of a lost record (S15.5 as amended; LEAD-DECISIONS-3 §N, §K)", () => {
+describe("the boot order of a lost record (S15.5 as amended)", () => {
   it("a fieldd that dies between the start record and the seed boots again with needsSeed() true, publishes nothing that names a generation before the list is read, and the reload after its publish applies the seeded record", async () => {
     const w = world();
     w.live = [mark(CODEX, "c1")];
@@ -307,7 +307,7 @@ describe("the boot order of a lost record (S15.5 as amended; LEAD-DECISIONS-3 §
     expect(listed).not.toContain("here-codex");
   });
 
-  it("seeding restores no decision: nothing is brought in by it (LEAD-DECISIONS-3 §J1)", async () => {
+  it("seeding restores no decision: nothing is brought in by it (S15.5 as amended)", async () => {
     const w = world();
     w.script({ stores: { "out-codex": { state: "retired" } } });
     const { record } = await boot(w);
@@ -317,7 +317,7 @@ describe("the boot order of a lost record (S15.5 as amended; LEAD-DECISIONS-3 §
   });
 });
 
-describe("the setup moment history-kept, before the first format-2 publish (HR-D31; LEAD-DECISIONS-3 §N line 3)", () => {
+describe("the setup moment history-kept, before the first format-2 publish (HR-D31; S15.5 as amended)", () => {
   it("it is owed before the publish, and a fieldd that dies between the two finds the format-1 file again and owes the same", () => {
     const w = world();
     mkdirSync(dirname(w.path), { recursive: true });
@@ -355,7 +355,7 @@ describe("the setup moment history-kept, before the first format-2 publish (HR-D
   });
 });
 
-describe("IndexStatus.clearedAt is the cleared_at of the last record the daemon took (S16 item 6; LEAD-DECISIONS-3 §J2)", () => {
+describe("IndexStatus.clearedAt is the cleared_at of the last record the daemon took (S16 item 6 as amended)", () => {
   it("after clear() and before apply() the old value; after applied the new one; after a restart on that record the new one", async () => {
     const w = world();
     w.live = [mark(CODEX, "c1")];

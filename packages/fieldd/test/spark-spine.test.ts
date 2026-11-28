@@ -225,9 +225,9 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
   });
 
   it("B listed before A is written at once, at its own time; A, listed later, is written after it in the file and before it by `at`, so the chain ends on B", () => {
-    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 item 1 as the lead amends it): this row said B waits behind A while
+    // HR-V2 (vfs-6, 2026-11-28; S17 item 1 as amended): this row said B waits behind A while
     // rosetta does not list A. An earlier move that is never listed then held the run's session out of its thread
-    // for good (the review's finding 2); a later move rosetta lists is written now, and the chain's order is `at`'s
+    // for good; a later move rosetta lists is written now, and the chain's order is `at`'s
     const w = world();
     w.begin(VELA, RUN, T(0));
     const spine = w.spine();
@@ -252,7 +252,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
   });
 
   it("a run bound to A at its spawn that moved to B before A was ever written: B's line is written now, and again at a boot that restores both from the marks; A holds nothing back", () => {
-    // the review's finding 2 (vf-fieldd.2, 2026-11-28): A is never listed (no file of it was ever written), so it
+    // HR-V2 (vfs-6, 2026-11-28): A is never listed (no file of it was ever written), so it
     // stayed at the head of the run's moves, B's line was never written, and every boot's restore put A back first
     const w = world();
     w.begin(VELA, RUN, T(0));
@@ -500,7 +500,7 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
   });
 
   it("runs whose files hold no line yet do not hold the drain: a pass reads each once and ends, and once they enter the next drain writes them all", async () => {
-    // vf-fieldd.2's mend (2026-11-28): a pass's rest went on from the first run again on the loop's next turn, so more
+    // HR-V2 (vfs-6, 2026-11-28): a pass's rest went on from the first run again on the loop's next turn, so more
     // than DRAIN_RUNS_MAX runs whose moves could not be written yet were read again and again, the loop never idle
     const w = world();
     const runs = Array.from({ length: 40 }, (_, at) => `run-vela-early-${at}`);

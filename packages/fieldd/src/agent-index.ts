@@ -283,7 +283,7 @@ export interface IndexServiceOptions {
    * every store. Absent: a set of the service's own. */
   refusedKinds?: Set<string>;
   /** HR-D31 — the setup ledger's `history-kept` moment, written BEFORE the publish that first writes format 2 over a
-   * format-1 record that had brought nothing in (S15.5; LEAD-DECISIONS-3 §N line 3). A throw stops that publish: the
+   * format-1 record that had brought nothing in (S15.5 as amended, 2026-11-27). A throw stops that publish: the
    * next boot finds the format-1 file again and owes the same. */
   historyKept?: () => void;
   /** the wire version fieldd speaks (`@vibefield/rosetta-protocol` PROTOCOL_VERSION);
@@ -342,7 +342,7 @@ export interface IndexStatusOptions {
 const REFUSED_KIND_RE =
   /runtime #\d+ \(kind "(?<kind>[^"]+)", data_root "(?<root>(?:[^"\\]|\\.)*)"\): unknown agent kind/g;
 
-/** HR-V2 (vfs-3b, 2026-11-28; S1, LEAD-DECISIONS-2 §11.3) — the same refusal under a record of stores, as rosetta
+/** HR-V2 (vfs-3b, 2026-11-28; S1, S15.3 as amended) — the same refusal under a record of stores, as rosetta
  * prints it: `--enroll <path>: store "<name>" source #<n> (kind "<kind>", root "<root>"): unknown agent kind`. The
  * kind is read from the line's `<where>`, on a line that ends `unknown agent kind`; the root (JSON-quoted, the kind's
  * `~` form when the source names none) is not needed: every source of that kind is left out. */
@@ -549,11 +549,11 @@ export class IndexService implements StoreClientPort {
   /** HR-V2 (vfs-3b) — this boot's refused kinds (see the option); a kind joins once, so the daemon is started again
    * for it at most once per boot */
   private readonly refusedKinds: Set<string>;
-  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §J2) — the record's bytes when the daemon's current generation was
+  /** HR-V2 (vfs-3b, 2026-11-28; S16 item 6 as amended) — the record's bytes when the daemon's current generation was
    * launched (read at its `starting`/`restarting` transition): what that generation took, once it is ready. A write
    * after that moment may or may not have been read, so it is never counted as taken until a reload answers 200. */
   private launchedOn: string | null = null;
-  /** §J2 — the `cleared_at` of the last record the daemon TOOK (a reload answered 200, or a start on it came up
+  /** S16 item 6 — the `cleared_at` of the last record the daemon TOOK (a reload answered 200, or a start on it came up
    * ready), epoch ms: what `index.status` says as `clearedAt`. Absent until one is taken. */
   private takenClearedAt: number | undefined;
   /** S15.6 — the last record refused, by the render (over a bound, S15.3) or by the daemon (a reload's 400, or a
@@ -570,7 +570,7 @@ export class IndexService implements StoreClientPort {
   private seeding: Promise<void> | null = null;
   /** the publish and reload in flight, which the next one waits for (`oneFlight`) */
   private flight: Promise<unknown> = Promise.resolve();
-  /** §Q5.3 item 3 — this boot already set aside a record the daemon refused at its start (once per boot) */
+  /** S15.5 as amended, 2026-11-28 — this boot already set aside a record the daemon refused at its start (once per boot) */
   private refusedAtStart = false;
   /** S15.6 — the refusal lines on the daemon's state were answered by a rollback; cleared when a new generation
    * launches (its transition carries no refusal), so the `failed` that repeats them is not read as a new refusal */
@@ -608,7 +608,7 @@ export class IndexService implements StoreClientPort {
     if (this.onTransition !== null) this.opts.supervisor?.off("transition", this.onTransition);
   }
 
-  /** HR-V2 (vfs-3b, 2026-11-28; S15.5, LEAD-DECISIONS-3 §N) — the record on disk BEFORE the daemon's first launch.
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.5 as amended) — the record on disk BEFORE the daemon's first launch.
    * A lost record (no file, one set aside, or the start record a fieldd that died left) writes the start record at the
    * record's path: the daemon comes up on it, lists its stores, and the seed is taken at its ready (`atReady`), before
    * anything that names a bulk's generation is published. A record that needs no seed is published (the setup moment
@@ -847,9 +847,9 @@ export class IndexService implements StoreClientPort {
     });
   }
 
-  /** HR-V2 (vfs-3b; LEAD-DECISIONS-2 §11.3 item 2) — the seed of a lost record: `GET /api/stores` (every folder the
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.5 as amended) — the seed of a lost record: `GET /api/stores` (every folder the
    * daemon finds, live, retired or deleting), `seedFromStores`, then the first publish, which replaces the start
-   * record, and the reload. Seeding restores no decision: nothing is brought in by it (§J1), and no setup moment is
+   * record, and the reload. Seeding restores no decision: nothing is brought in by it, and no setup moment is
    * owed again. A list the daemon does not give leaves the record waiting: the next ready asks again. */
   private async seedNow(): Promise<void> {
     let names: string[];
@@ -1146,7 +1146,7 @@ export class IndexService implements StoreClientPort {
   async status(options: IndexStatusOptions = {}): Promise<IndexStatus> {
     const health = this.opts.supervisor?.health() ?? ROSETTAD_UNCONFIGURED;
     const enrollment = this.summary();
-    // §J2 (HR-V2, vfs-3b): the date of the last clear, once the daemon took the record that says it
+    // S16 item 6 (HR-V2, vfs-3b): the date of the last clear, once the daemon took the record that says it
     const cleared = this.takenClearedAt !== undefined ? { clearedAt: this.takenClearedAt } : {};
     if (health.phase !== "ready") {
       return {

@@ -42,7 +42,7 @@ import { SCRIPTED_CATALOG } from "./agent-catalog-fixture";
 const disk = vi.hoisted(() => ({
   fault: "none" as "none" | "half" | "full",
   calls: 0,
-  /** renames still to refuse (EBUSY), and whether a copy aside is refused too (the fourth harm review's F4) */
+  /** renames still to refuse (EBUSY), and whether a copy aside is refused too (HR-V2, vfs-3b, 2026-11-28) */
   renameFails: 0,
   copyFails: false,
 }));
@@ -624,7 +624,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(tried.stores).toEqual(out.stores);
   });
 
-  it("F: a set-aside whose rename fails copies the bytes aside and never writes over them; when the copy fails too the record is held (the fourth harm review's F4)", () => {
+  it("F: a set-aside whose rename fails copies the bytes aside and never writes over them; when the copy fails too the record is held", () => {
     const w = world();
     w.write({});
     writeFileSync(w.path, "{ not json");
@@ -650,7 +650,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(readFileSync(v.path, "utf8")).toBe("{ still not json");
   });
 
-  it("F: publish() answers a copy — an edit of what it answered changes neither record() nor the next render (the fourth harm review's F2)", () => {
+  it("F: publish() answers a copy — an edit of what it answered changes neither record() nor the next render", () => {
     const w = world();
     w.live = [mark(CODEX, "c1")];
     const record = w.fresh();
@@ -662,7 +662,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(storeOf(next, "here-codex").sources[0]?.include?.sessions).toEqual(["c1", "c2"]);
   });
 
-  it("F: a loaded record with one source in both sources and withheld is read as sources has it — the first publish stands and writes the source once (the fourth harm review's F3)", () => {
+  it("F: a loaded record with one source in both sources and withheld is read as sources has it — the first publish stands and writes the source once", () => {
     const w = world();
     w.live = [mark(CLAUDE, "a1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` })];
     const twice = {
@@ -691,7 +691,7 @@ describe("F: the file — round trip, held, set aside, refused, rolled back", ()
     expect(sparks.withheld ?? []).toEqual([]);
   });
 
-  it("F: S15.5's own fixture loads through the model — no seed asked, its four bulks named by their bulk keys (the fifth contract review's 4)", () => {
+  it("F: S15.5's own fixture loads through the model — no seed asked, its four bulks named by their bulk keys", () => {
     const w = world();
     const fixture = readFileSync(
       join(
@@ -1022,7 +1022,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
   // list. The try passed, the clear committed, and the next generation read the same folder with no exclude for that
   // session: the cleared history came back with the kind.
   it("B: wouldPublish refuses a clear while its bulk's store does not read a source it takes in by folder — a kept profile's and the sparks'; a This Mac clear, an outside clear and a profile of a kind that is read still pass, and so does the refused one once its kind is read again and published", () => {
-    // 2026-11-28 (LEAD-DECISIONS-3 §Q3, changed in the open): the try's own word is `not-read`, never the
+    // 2026-11-28 (S15.7 as amended, changed in the open): the try's own word is `not-read`, never the
     // validator's `withheld`, which is a renderer fault
     const w = world();
     const work = profileRoot(w, "work", "codex-1a2b3c4d");

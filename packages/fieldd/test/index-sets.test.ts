@@ -374,7 +374,7 @@ describe("the ports the clears build to (S15.7)", () => {
     expect(await client.storeSessions("here-some-kind")).toEqual([]);
     expect(marks.tombstone([{ agent: "a", session: "s" }], { bulk, store: def.store })).toBe(1);
     // a clear tries its record before it tombstones (`wouldPublish`), and there is no `forget`: a deleted name stays
-    // in the record for good. 2026-11-28 (LEAD-DECISIONS-3 §Q3, changed in the open): the try takes the `ending` mode
+    // in the record for good. 2026-11-28 (S15.7 as amended, changed in the open): the try takes the `ending` mode
     // of a profile deleted with its history, and the port says whether a record was written (`written()`)
     expect(members("BulkRecordPort")).toEqual([
       "bulks",
@@ -1031,7 +1031,7 @@ describe("I1: only a profile's or an outside store's source omits include", () =
     ).toBe("I1");
   });
 
-  it("I1: asked of what a store withholds too — a profile store's withheld entry over a root that is no sign-in root is refused (the fifth contract review's 3; red before 2026-11-28)", () => {
+  it("I1: asked of what a store withholds too — a profile store's withheld entry over a root that is no sign-in root is refused (red before 2026-11-28)", () => {
     const input = base({ profileRoots: [WORK], refusedKinds: new Set([WORK.kind]) });
     const good = renderStores(input);
     expect(storeOf(good, "profile-work").withheld).toMatchObject([

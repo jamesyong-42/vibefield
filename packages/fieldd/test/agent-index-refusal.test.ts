@@ -14,7 +14,7 @@ import { recordEnv, testRecord } from "./index-record-fixture";
 // supervisor's 256-char failure-detail budget per line, so the reason ("unknown agent kind") is cut off there; the
 // supervisor keeps `--enroll …` lines whole on the state (`enrollRefusals`) and that is what the service reads.
 //
-// HR-V2 (vfs-3b, 2026-11-28; S15.3 as amended, LEAD-DECISIONS-2 §11.3): changed in the open for the record of stores.
+// HR-V2 (vfs-3b, 2026-11-28; S15.3 as amended): changed in the open for the record of stores.
 // The line is rosetta's format-2 refusal (`store "<name>" source #<n> (kind "<k>", root "<r>"): unknown agent kind`);
 // the KIND is refused, once per boot: every source of it leaves its store's `sources` and is kept whole in the
 // store's `withheld`, and every store stays (I9). The format-1 line still retires the root it names (a format-1 file

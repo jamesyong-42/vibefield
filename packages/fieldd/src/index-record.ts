@@ -291,7 +291,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return this.#moving === null ? null : { ...this.#moving };
   }
 
-  /** `BulkRecordPort.written()` (LEAD-DECISIONS-3 §Q3 item 5, 2026-11-28): true once the model holds a format-2 record
+  /** `BulkRecordPort.written()` (S15.7 as amended, 2026-11-28): true once the model holds a format-2 record
    * it wrote or read from disk; false on a fresh or migrated model before its first publish, after a set-aside and
    * while a lost record waits for its seed (its start record is not a record it reads). */
   written(): boolean {
@@ -519,12 +519,12 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
    * store of that bulk.
    *
-   * The try's own rules are three (HR-V2, vf-fieldd.2's first step, 2026-11-28; LEAD-DECISIONS-3 §Q3): `unseeded` (a
+   * The try's own rules are three (HR-V2, vfs-3b, 2026-11-28; S15.7 as amended): `unseeded` (a
    * lost record not seeded yet), `bulk-unknown` (the record holds no store of that bulk) and `not-read`; every other
    * rule is the render's or the validator's (`SetsRefusal`), a fault, never a wait.
    *
    * A record that stands is still refused, rule `not-read`, while the bulk's store does not read a source it takes
-   * in by folder (HR-V2, vfs-3a, 2026-11-28; named `withheld` until §Q3 gave the try a word of its own: the
+   * in by folder (HR-V2, vfs-3a, 2026-11-28; named `withheld` until S15.7 as amended gave the try a word of its own: the
    * validator's `withheld` is a renderer fault). The clear tombstones what rosetta lists of the store and what the marks
    * place in the bulk. A session under a folder rosetta does not read now, with no mark, is in neither list: the next
    * generation would take the same folder in with no exclude for it, and the cleared session would come back when
@@ -534,7 +534,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * outside bulk: its clear writes no tomb and starts no next generation. Never for a source that takes in by
    * session id alone (This Mac's): its next generation starts from the marks.
    *
-   * `ending: true` (LEAD-DECISIONS-3 §Q3 item 4, 2026-11-28): the try of a profile deleted with its history, which
+   * `ending: true` (S15.7 as amended, 2026-11-28): the try of a profile deleted with its history, which
    * tries the record `endProfile(set, "clear", at)` would publish. It never answers `not-read`: no next generation
    * takes the profile's folder in. For a bulk that is not a profile's it answers `bulk-unknown`. */
   wouldPublish(
@@ -593,7 +593,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     this.#model.deleted = [...(record.delete ?? [])];
     const bytes = textOf(record);
     const moved = this.#moving;
-    // a copy (the fourth harm review's F2): the record the next render carries from is never the caller's to edit
+    // a copy (HR-V2, vfs-3b, 2026-11-28): the record the next render carries from is never the caller's to edit
     if (bytes === this.#writtenBytes)
       return { changed: false, record: structuredClone(record), moved: null };
     this.#write(bytes);
@@ -637,7 +637,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     return true;
   }
 
-  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §Q5.3 item 3) — the daemon refused the record on disk at its START,
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.6 and S15.5 as amended) — the daemon refused the record on disk at its START,
    * with a refusal that is not an unknown kind: the record takes the lost-record road. The file is set aside with its
    * bytes (`<path>.refused-<ms>`), the model starts empty and waits for its seed (`needsSeed()`), and nothing is
    * carried or rolled back from what was refused. What was brought in stays readable in rosetta's stores; the agents
@@ -732,7 +732,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       for (const name of names) highest = Math.max(highest, generationOfName(name, prefix, key));
       if (highest === 0) continue;
       const base = storeName(prefix, key, 1);
-      // generation 1 too (LEAD-DECISIONS-3 §Q3 item 6, 2026-11-28): the render names a bulk's store from its key in
+      // generation 1 too (S15.5 as amended, 2026-11-28): the render names a bulk's store from its key in
       // `generations`, and without it a lost record whose marks name no spark session would leave the sparks' store
       // rosetta holds unnamed, served retired, and out of every count and clear
       if (model.generations[base] === undefined || model.generations[base] < highest) {
@@ -973,7 +973,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
 
   /** An unreadable record (or a folder at its path) is set aside, never handed to the daemon and never silently
    * overwritten; the bytes stay for a person to look at, and the model starts empty, as format 1 did. A rename that
-   * fails (HR-V2, vf-fieldd.2, 2026-11-28; the fourth harm review's F4) copies the bytes to the aside name instead,
+   * fails (HR-V2, vfs-3b, 2026-11-28) copies the bytes to the aside name instead,
    * and when that fails too the record is HELD: nothing is ever written over bytes that were not kept. */
   #setAside(issue: string, why: "unreadable" | "refused" = "unreadable"): Loaded {
     const path = this.#opts.path;

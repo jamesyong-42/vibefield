@@ -125,7 +125,7 @@ export type TranscriptBody =
 /** What the recorder's `session()` did: the line `written`; nothing written since a line of the run names this same
  * move (`named`), or since the run's last `session` line names the same id (`repeated`: never twice in a row); the
  * run's file holds no line yet, so the line waits (`absent`); or the file or the line the disk did not hand over or
- * take (`unwritten`, said in the log). HR-V2 (vf-fieldd.2's mend, 2026-11-28): `repeated` is told apart from `named`,
+ * take (`unwritten`, said in the log). HR-V2 (vfs-6, 2026-11-28): `repeated` is told apart from `named`,
  * since the spine writes a later move before an earlier one rosetta does not list, and a repeat written then may be
  * owed once the earlier one is (spark-spine.ts). */
 export type SpineWrite = "written" | "named" | "repeated" | "absent" | "unwritten";

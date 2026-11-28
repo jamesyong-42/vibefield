@@ -95,7 +95,7 @@ async function setup(
     /** HR-V2 (vfs-3b): a record of stores the daemon refuses at its start, written before boot: a profile's source
      * over the kind's own root (S1 `source-root-own`), which this build never writes */
     refusedRecord?: boolean;
-    /** HR-V2 (vf-fieldd.2's mend): a record of stores written before boot, as this build writes them */
+    /** HR-V2 (vfs-3b, 2026-11-28): a record of stores written before boot, as this build writes them */
     stores?: IndexEnrollmentRecordV2;
     /** AC-3: the catalog the doors and the record answer from (default: THE table) */
     catalog?: readonly AgentCatalogEntry[];
@@ -687,7 +687,7 @@ describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () =
     );
   });
 
-  it("a record the daemon refuses at its start with a refusal that is not an unknown kind takes the lost-record road: set aside with its bytes, the start record, the seed, and the daemon ready (LEAD-DECISIONS-3 §Q5.3 item 3)", async () => {
+  it("a record the daemon refuses at its start with a refusal that is not an unknown kind takes the lost-record road: set aside with its bytes, the start record, the seed, and the daemon ready (S15.5 as amended)", async () => {
     // a record of stores this build never writes: a source over the kind's own root (S1: `source-root-own`)
     const { dataDir, daemon } = await setup({ refusedRecord: true });
     await until(() => seeded(dataDir) && daemon.health().rosettad.phase === "ready", 20_000);
@@ -743,7 +743,7 @@ describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () =
 });
 
 // The real binary (`pnpm siblings:build`; FIELDD_ROSETTAD_BIN=$(node scripts/siblings.mjs bin)): the same doors and
-// the scripted daemon's lines, against rosetta's own daemon (LEAD-DECISIONS-2 §11.4). On rosetta's line before rost-7
+// the scripted daemon's lines, against rosetta's own daemon (HR-V2, 2026-11-28). On rosetta's line before rost-7
 // the reload answers 503 and a change is taken at the next start (S15.6): the rows restart the daemon to see it.
 const REAL_BIN = process.env["FIELDD_ROSETTAD_BIN"];
 /** the daemon ready and staying ready (600 ms without a restart), or a throw at the bound */
@@ -846,8 +846,8 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
     }, 120_000);
 
     it("AC-D8 in format 2: a kind the catalog names and rosetta's binary lacks is refused at the start in rosetta's words; the kind's source leaves `sources` for `withheld`, its store stays, and the daemon comes up ready", async () => {
-      // the format-2 successor of agent-runtime.test.ts's "AC-D8 against the real daemon" (vf-fieldd.2's mend,
-      // 2026-11-28; the review's finding 3): fieldd keeps History up by reading rosetta's own line, `store "…" source #n
+      // the format-2 successor of agent-runtime.test.ts's "AC-D8 against the real daemon" (HR-V2,
+      // vfs-3b, 2026-11-28): fieldd keeps History up by reading rosetta's own line, `store "…" source #n
       // (kind "…", root "…"): unknown agent kind`. The catalog is THE table and one row whose kind no binary registers,
       // brought in before this boot; its store names the kind's own root, which the render writes as a source
       const catalog = [
@@ -913,7 +913,7 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
   },
 );
 
-// LEAD-DECISIONS-2 §11.4 (owed by vf-fieldd.2; built by its mend, 2026-11-28): the scripted daemon's format-2 lines had
+// HR-V2 (vfs-3b, 2026-11-28; S1 and S23 item 6): the scripted daemon's format-2 lines had
 // met no real daemon. Each row of contracts' record fixture (every refusal case and every record it accepts) and the
 // record as this build writes it is read by the scripted daemon and by rosetta's own, over the home `/home/u` both judge
 // `source-root-own` by (the supervisor rows' home, which need not exist): both reach ready, or both refuse it before
