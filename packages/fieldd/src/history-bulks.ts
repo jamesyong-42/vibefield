@@ -65,11 +65,11 @@ export interface HistoryBulksOptions {
   readonly catalog?: AgentCatalogReaders;
   readonly logger?: Logger;
 
-  // ── the clears (vh-4b) ──
+  // ── the clears ──
 
   /** the marks record (S14): a clear's tombs, written durably before the record changes */
   readonly marks: MarksPort;
-  /** the runs live now, by the bulk their current session belongs to (vh-6 wires it over the runtime) */
+  /** the runs live now, by the bulk their current session belongs to (the daemon wires it over the runtime) */
   readonly runs: LiveRunsPort;
   now(): Date;
 }
@@ -341,7 +341,7 @@ export class HistoryBulks {
     return sparkHistoryOf(existing, rows, standing, this.#opts.homes);
   }
 
-  // ── the clears (vh-4b; S15.7's order, exactly) ──
+  // ── the clears (S15.7's order, exactly) ──
   //
   // One clear at a time: every clear, "clear all", a profile's end, the finish of an unfinished clear and the Sparks
   // bulk's clear run on one lock, so no two of them interleave their tombs, record changes and reloads. An ask for a
@@ -395,8 +395,8 @@ export class HistoryBulks {
   }
 
   /** I8 (S15.3): a clear that began is finished. Every clear whose tombs name a store the record still lists gets
-   * steps 5 to 7 now, once. vh-6 calls it before a boot's first publish and at every ready. Answers what it finished
-   * (each bulk with the store it deleted). */
+   * steps 5 to 7 now, once. The daemon calls it before a boot's first publish and at every ready. Answers what it
+   * finished (each bulk with the store it deleted). */
   finishInterrupted(): Promise<readonly { bulk: BulkId; store: string }[]> {
     return this.#serial(() => this.#finish());
   }

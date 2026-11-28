@@ -40,7 +40,7 @@ import {
 } from "../src/spark-history-clear";
 import { SparkService, SparkStore } from "../src/tool-plane/sparks";
 
-// HR-V4 (2026-11-26; S16 items 8 and 9, Q6) — clearing spark history (vh-5): every spark run stopped first, or
+// HR-V4 (2026-11-26; S16 items 8 and 9, Q6) — clearing spark history: every spark run stopped first, or
 // nothing is removed; the Sparks bulk cleared by S15.7's steps; each spark's own lines removed with its kept record
 // left; each spark's record losing its session and gaining the clear's date, and nothing else. The sparks' records are
 // the real signed store on a temp root; History's ports are fakes that record the order of every call.

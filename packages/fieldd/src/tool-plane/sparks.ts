@@ -119,7 +119,7 @@ export class SparkStore {
     durableRenameSync(temp, path);
   }
 
-  /** HR-V4 (2026-11-26, S16 items 8 and 9; vh-5) — spark history cleared, on this spark: its record re-read as it
+  /** HR-V4 (2026-11-26, S16 items 8 and 9) — spark history cleared, on this spark: its record re-read as it
    * stands on disk, its `session` dropped (its next message starts a new conversation, never a resume of the cleared
    * one) and `historyClearedAt` set, in one signed write. Nothing else of the record changes, `updatedAt` included.
    * False when the spark is gone; throws the store's refusal when the disk does not answer. */
@@ -217,13 +217,13 @@ export interface SparkServiceOptions {
     spark?: SparkId,
   ): Promise<{ runtimeRunId: string } | undefined>;
   /** HR-V4 (2026-11-27): the Sparks clears asked and not yet answered
-   * (`HistoryBulks.sparksClearUnderWay`; vh-6 wires it), undefined when none is. A wake waits for them before it reads
-   * the spark's session, so it never resumes the session such a clear drops. */
+   * (`HistoryBulks.sparksClearUnderWay`; the daemon wires it), undefined when none is. A wake waits for them before
+   * it reads the spark's session, so it never resumes the session such a clear drops. */
   sparkHistoryClear?(): Promise<unknown> | undefined;
   /** HR-V4 (2026-11-28): the time of the tombs of a Sparks clear that is committed and not finished
-   * (`HistoryBulks.sparksUnfinishedAt`; vh-6 wires it), undefined when none stands. Before a wake resumes, a spark
-   * born by then whose record does not say that clear has its record written (`SparkStore.clearHistory`) and starts
-   * a new conversation: the session its record names is one the tombs name. A throw refuses the wake. */
+   * (`HistoryBulks.sparksUnfinishedAt`; the daemon wires it), undefined when none stands. Before a wake resumes, a
+   * spark born by then whose record does not say that clear has its record written (`SparkStore.clearHistory`) and
+   * starts a new conversation: the session its record names is one the tombs name. A throw refuses the wake. */
   sparkHistoryUnfinishedAt?(): string | undefined;
   now(): Date;
   readonly logger?: Logger;

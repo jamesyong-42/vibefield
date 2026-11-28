@@ -52,7 +52,7 @@ export const SPARK_WAKES_WITHIN_MS = 10_000;
 export interface SparkHistoryClearOptions {
   /** History's bulks: the clears' one lock and the Sparks bulk's steps */
   readonly bulks: HistoryBulks;
-  /** the runs live now, by the bulk their current session belongs to (vh-6 wires it over the runtime) */
+  /** the runs live now, by the bulk their current session belongs to (the daemon wires it over the runtime) */
   readonly runs: LiveRunsPort;
   /** the sparks' records (`SparkStore`): the sparks that exist, and the one write that clears a spark's history */
   readonly store: {
@@ -61,9 +61,9 @@ export interface SparkHistoryClearOptions {
   };
   /** LAYOUT.SPARK_FILES_DIR under the user root, absolute: one folder of fieldd's per spark, named by its id */
   readonly filesDir: string;
-  /** the sparks' wakes under way, each (`SparkService.wakesUnderWay`; vh-6 wires it): awaited before the stop, so a
-   * wake that began before this clear was asked has its run live, and stopped with the rest. A wake asked after it
-   * waits for the clear (`HistoryBulks.sparksClearUnderWay`). Bounded by `wakesWithinMs`. */
+  /** the sparks' wakes under way, each (`SparkService.wakesUnderWay`; the daemon wires it): awaited before the stop,
+   * so a wake that began before this clear was asked has its run live, and stopped with the rest. A wake asked after
+   * it waits for the clear (`HistoryBulks.sparksClearUnderWay`). Bounded by `wakesWithinMs`. */
   wakes?(): readonly Promise<unknown>[];
   /** the bound on that wait (`SPARK_WAKES_WITHIN_MS` by default; a test seam) */
   readonly wakesWithinMs?: number;

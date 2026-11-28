@@ -21,7 +21,7 @@ import {
 import type { BulkDef, BulkId, BulkRecordPort, StoreClientPort } from "../src/history-ports";
 import { RpcCallError } from "../src/native-link";
 
-// HR-V4 (2026-11-26; S16 items 1 and 7) — History's bulks, read (vh-4a): `index.bulks` and `compose.sparks.history`,
+// HR-V4 (2026-11-26; S16 items 1 and 7) — History's bulks, read: `index.bulks` and `compose.sparks.history`,
 // over fakes of the ports of `history-ports.ts`. A read changes nothing: every fake here throws on a call that would.
 // The kinds and agent ids are the catalog's own rows, read through its readers (test files are outside R23b).
 

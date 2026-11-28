@@ -31,7 +31,7 @@ import {
 } from "../src/index-sets";
 import { RpcCallError } from "../src/native-link";
 
-// HR-V4 (2026-11-26; S15.7, S15.3 I8, S16 items 2, 3, 5) — clearing a bulk (vh-4b), over fakes that record the ORDER
+// HR-V4 (2026-11-26; S15.7, S15.3 I8, S16 items 2, 3, 5) — clearing a bulk, over fakes that record the ORDER
 // of every call. The record's model here is a small one over the REAL renderer (`renderStores`, `placeOf`,
 // `unfinishedClears` of `index-sets.ts`), so what a clear leaves in the next record is the renderer's own answer: a
 // cleared session is in no store's include, and the sparks' store is as it was. The marks fold as S14.1 says: a tomb
@@ -156,7 +156,7 @@ const idOf = (store: IndexStoreSpec): BulkId => {
   return prefix === "here" ? `ran:${key}` : `out:${key}`;
 };
 
-/** The record's model, as small as the port asks, over the real renderer (vfs-2's note: the caller's half). */
+/** The record's model, as small as the port asks, over the real renderer (the renderer's note: the caller's half). */
 class Model implements BulkRecordPort {
   record: IndexEnrollmentRecordV2;
   generations: Record<string, number> = {};
@@ -218,7 +218,7 @@ class Model implements BulkRecordPort {
   bringIn(): boolean {
     throw new Error("a clear brought something in");
   }
-  /** S15.4 by vfs-2's note: the bulk's store read from the record, its name into `deleted`, the record's generation
+  /** S15.4 by the renderer's note: the bulk's store read from the record, its name into `deleted`, the record's generation
    * plus one; an outside bulk's kind leaves `broughtIn`. The next render names the next generation. */
   clear(bulk: BulkId, at: string) {
     this.log.push(`clear ${bulk}`);
@@ -543,7 +543,7 @@ const refusedWith = async (work: Promise<unknown>) => {
   return { kind, retryable, details };
 };
 
-describe("clearing a bulk: S15.7's order (vh-4b)", () => {
+describe("clearing a bulk: S15.7's order", () => {
   it("reads the stores, the store's sessions, tries the record, tombstones, clears, applies: in that order, and nothing else", async () => {
     const w = world({ listed: { [HERE]: [row(CC, "r1"), row(CC, "r2")] } });
     w.log.length = 0;
