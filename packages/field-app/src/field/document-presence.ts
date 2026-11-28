@@ -3,6 +3,7 @@ import type { DocLaneClient } from "@vibefield/fieldd-client/doclane";
 import { faceOf } from "../account/faces";
 import type { FieldUserProfile } from "../host";
 import { getRendererLogger } from "../logging";
+import { applyPresence } from "./presence-senders";
 
 /** UA-D17 — a person has no colour, so a presence cursor is not tinted by who
  * it is: the FACE in its label says whose it is (DESIGN.md §2.8). ICE's
@@ -90,9 +91,10 @@ export function attachDocumentPresence(opts: {
     detachPresence();
     throw new Error("ICE did not expose the presence session it attached");
   }
-  const stopInbound = lane.onPresence((payload) => {
+  const stopInbound = lane.onPresence((payload, from) => {
     try {
-      presence.wire.apply(payload);
+      // WO mend B (2026-11-28): with the room's word for who sent it, which a peer's at-work rows are held to
+      applyPresence(presence, payload, from);
     } catch (error) {
       log.warn("renderer.presence.inbound_rejected", "An inbound presence snapshot was rejected", {
         error: String(error),

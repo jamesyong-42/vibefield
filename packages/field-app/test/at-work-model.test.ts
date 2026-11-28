@@ -389,6 +389,21 @@ describe("the strokes and the seats", () => {
     expect(strokeOf(state, 1).form).toBe("marker");
   });
 
+  it("WO mend B: a spark's own run drawn from another desktop's rows keeps its star and crew, in the neutral pearl", () => {
+    const state = land([
+      row("crew", "reading", 1, { startedBy: SPARK, elsewhere: true }),
+      row("own", "reading", 1, { spark: SPARK, elsewhere: true }),
+    ]);
+    expect(state.marks.seats.map((s) => [s.run, s.form])).toEqual([
+      ["own", "star"],
+      ["crew", "sticker"],
+    ]);
+    expect(seatOf(state).spark).toBe(SPARK);
+    expect(seatOf(state, 1).crewSpark).toBe(SPARK);
+    expect(strokeOf(state).ink).toBe(INKS.neutral);
+    expect(strokeOf(state, 1).ink).toBe(INKS.neutral);
+  });
+
   it("gives a crew run's sticker the room its printed star takes in the column", () => {
     const state = land([
       row("a", "open", 1),

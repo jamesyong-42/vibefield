@@ -54,7 +54,8 @@ interface InboundLane {
 interface Room {
   readonly docId: string;
   readonly generation: number;
-  readonly sink: (payload: Uint8Array) => void;
+  /** each inbound snapshot, with the peer whose lane carried it (WO mend B, 2026-11-28) */
+  readonly sink: (payload: Uint8Array, peer: string) => void;
   readonly outbound: Map<string, OutboundLane>;
   readonly inbound: Map<string, InboundLane>;
   latest: Uint8Array | null;
@@ -121,7 +122,10 @@ export class PresenceRoomRouter implements DocumentPresenceRooms {
     this.#ready = true;
   }
 
-  attach(docId: string, sink: (payload: Uint8Array) => void): DocumentPresenceRoomHandle {
+  attach(
+    docId: string,
+    sink: (payload: Uint8Array, peer: string) => void,
+  ): DocumentPresenceRoomHandle {
     if (!this.#ready) throw new Error("presence room router is not started");
     const previous = this.#rooms.get(docId);
     const room: Room = {
@@ -400,7 +404,9 @@ export class PresenceRoomRouter implements DocumentPresenceRooms {
       if (this.#inboundByLane.get(lane.laneId) !== record || !this.#isCurrent(room)) return;
       if (payload.byteLength > this.#maxLogicalBytes) return;
       try {
-        room.sink(payload.slice());
+        // WO mend B (2026-11-28): the room's word for who sent it, the lane's own peer (the tailnet's answer for the
+        // address that dialled, the keyspace `isSelfPeer` admitted it by), never anything the bytes say of themselves
+        room.sink(payload.slice(), lane.peer);
       } catch (error) {
         this.#logger.warn(
           "fieldd.presence.local_sink_failed",

@@ -23,6 +23,10 @@ export interface AtWorkIds {
   readonly spark?: SparkId;
   /** a spark started this run (its crew); absent after a fieldd restart, and then no printed star shows */
   readonly startedBy?: SparkId;
+  /** WO mend B (2026-11-28): drawn from another of the person's desktops' rows (homes/at-work-share.ts): its words are
+   * that desktop's, its ink the neutral pearl (DESIGN.md §8 "An object that lives on another desktop", §2.9). The
+   * window's own word, never on any wire. */
+  readonly elsewhere?: true;
 }
 
 /** One agent on one object, as the renderer reads it: the contract's row and the 550a ids, nothing else. */

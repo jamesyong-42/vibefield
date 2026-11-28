@@ -330,3 +330,33 @@ describe("item 206's boot half — a start that is stopped, and one that fails",
     expect(() => router.attach("doc-b", () => {})).toThrow("not started");
   });
 });
+
+// WO mend B (2026-11-28; the panel's E4) — the room's word for who sent a snapshot: a window binds what a peer's presence
+// says of itself (its desktop's id) to the peer whose lane carried it, never to the bytes' own word.
+describe("PresenceRoomRouter hands its sink the peer that sent each snapshot (WO mend B, B6)", () => {
+  it("names each inbound snapshot's lane peer, one per peer", async () => {
+    const { router, control, bytes } = harness([]);
+    const received: { byte: number; peer: string | undefined }[] = [];
+    await router.start();
+    router.attach("doc-a", (payload, peer?: string) =>
+      received.push({ byte: payload[0] ?? -1, peer }),
+    );
+    const lanes = [MESHDATA_INBOUND_LANE_ID_BASE, MESHDATA_INBOUND_LANE_ID_BASE + 1];
+    for (const [i, laneId] of lanes.entries())
+      control.announce({
+        kind: "peerOpened",
+        laneId,
+        inbound: true,
+        class: "lossy",
+        protocol: "presence",
+        peer: i === 0 ? "peer-a" : "peer-b",
+        docId: "doc-a",
+      });
+    bytes.deliver(lanes[0] ?? 0, new Uint8Array([1]));
+    bytes.deliver(lanes[1] ?? 0, new Uint8Array([2]));
+    expect(received).toEqual([
+      { byte: 1, peer: "peer-a" },
+      { byte: 2, peer: "peer-b" },
+    ]);
+  });
+});

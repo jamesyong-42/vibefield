@@ -7,22 +7,22 @@ import {
   type GridConfig,
   type ThemeName,
 } from "@vibecook/ice/desk";
-import { LIVE, type LiveSources, service } from "@vibecook/ice/desk/kit";
+import { type Lent, LIVE, type LiveSources, service } from "@vibecook/ice/desk/kit";
 import { deskPalette, deskTheme } from "@vibecook/ice/desk/objects";
 import { type DeskLightValues, deskLightValues } from "@vibefield/contracts";
 import {
   BROWSER_NAVIGATION,
   type BrowserNavigation,
   DESK_HOLD as DESK_HOLD_KEY,
-  DESK_HOMES,
   type DeskHold,
-  type DeskHomes,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
+import { HOST_HOMES, homesHandle } from "../../plugin-host/kind-homes";
 import { deskHand, deskText } from "./desk-assets";
 import { deskBlobs } from "./desk-blobs";
 import { deskLightLook, deskNightTheme } from "./desk-light";
+import type { HostHomes } from "./homes/home-service";
 import { PEERS } from "./peers/peers-model";
 
 // THE DESK'S LAYER, as VibeField mounts it (DK-3; ICE `docs/api-reference.md` "@ice/desk", the worked
@@ -116,8 +116,9 @@ export interface FieldDeskLayerOptions {
   readonly deskHold?: DeskHold;
   /** WO-4 (2026-11-27) — where the desk's objects live (`homes/home-service.ts`), lent beside them under the SDK's
    * `DESK_HOMES`: a kind that lives where it is made asks whether this desktop runs an object, where it lives when not,
-   * and reads and writes the props it keeps on its own desktop. */
-  readonly deskHomes?: DeskHomes;
+   * and reads and writes the props it keeps on its own desktop. WO mend B (2026-11-28): lent to each kind as its own view
+   * (`deskHomesLent`), never desk-wide. */
+  readonly deskHomes?: HostHomes;
 }
 
 /**
@@ -167,6 +168,18 @@ export function deskHold(
  * "Peers on the mat"; ICE I26): `cursors: false`, so the host mounts no remote cursors of ICE's and nobody is drawn twice —
  * the desk's children draw each peer by face (`peers/PeersOnTheMat.tsx`), and their observers arm the world.
  */
+/** WO mend B (2026-11-28; the panel's E2) — what the desk lends of where its objects live: no `DESK_HOMES` that every
+ * kind would share, but the host's handle (plugin-host/kind-homes.ts), through which each kind the host built is handed
+ * its own view (`HostHomes.forKind`): its own objects' staying props, the names it declares, never a run's custody. */
+export function deskHomesLent(homes: HostHomes): readonly Lent[] {
+  return [
+    service(
+      HOST_HOMES,
+      homesHandle((type) => homes.forKind(type)),
+    ),
+  ];
+}
+
 export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
   const light = opts.light ?? deskLightValues(undefined);
   const services = [
@@ -176,7 +189,7 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
       : [service(BROWSER_NAVIGATION, opts.live.navigation)]),
     ...(opts.devices === undefined ? [] : [service(SIMULATOR_DEVICES, opts.devices)]),
     ...(opts.deskHold === undefined ? [] : [service(DESK_HOLD_KEY, opts.deskHold)]),
-    ...(opts.deskHomes === undefined ? [] : [service(DESK_HOMES, opts.deskHomes)]),
+    ...(opts.deskHomes === undefined ? [] : deskHomesLent(opts.deskHomes)),
   ];
   return deskLayer({
     ...deskLook(opts.theme),

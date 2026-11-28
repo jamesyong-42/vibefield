@@ -13,6 +13,7 @@ import {
   DOC_SYNC_RECORD,
   decodeJsonPayload,
   decodeLaneFrame,
+  decodePresenceFrom,
   encodeJsonFrame,
   encodeLaneFrame,
   LANE_FRAME,
@@ -21,7 +22,7 @@ import {
 import type { Logger } from "@vibefield/logging";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { DocLane, type DocLaneOptions } from "../src/doc-lane";
+import { DocLane, type DocLaneOptions, type DocumentPresenceRooms } from "../src/doc-lane";
 import { DocumentService } from "../src/doc-service";
 import { liftIce1 } from "../src/ice1-envelope";
 import { PresenceRoomRouter } from "../src/presence-room";
@@ -358,5 +359,48 @@ describe("item 206's boot half — a document opens while presence has not start
     const { docId } = await seeded(docs);
     await attach(port, docs, docId);
     expect(warned).toContain("fieldd.doclane.presence_attach_failed");
+  });
+});
+
+// WO mend B (2026-11-28; the panel's E4) — a window that takes PRESENCE_FROM is told which peer each inbound presence
+// snapshot came from (the room's word); one that does not is pushed PRESENCE_PUSH, as before.
+describe("inbound presence carries its sender to a window that takes it (WO mend B, B6)", () => {
+  /** a room that hands the lane whatever the row says a peer sent */
+  function oneRoom() {
+    const sinks: ((payload: Uint8Array, peer?: string) => void)[] = [];
+    const rooms: DocumentPresenceRooms = {
+      attach: (_docId, sink) => {
+        sinks.push(sink);
+        return { publish: () => undefined, close: () => undefined };
+      },
+    };
+    return { rooms, sinks };
+  }
+
+  it("frames the room's peer beside the bytes for a window that declared presence-from", async () => {
+    const { rooms, sinks } = oneRoom();
+    const { docs, port } = await stack({ rooms });
+    const { docId } = await seeded(docs);
+    const probe = await attach(port, docs, docId, { accepts: ["push", "presence-from"] });
+    sinks[0]?.(new Uint8Array([7, 8, 9]), "nPeerA");
+    await probe.until((f) => f.some((x) => x.kind === LANE_FRAME.PRESENCE_FROM), "PRESENCE_FROM");
+    const frame = probe.frames.find((x) => x.kind === LANE_FRAME.PRESENCE_FROM);
+    expect(decodePresenceFrom(frame?.payload ?? new Uint8Array())).toEqual({
+      peer: "nPeerA",
+      snapshot: new Uint8Array([7, 8, 9]),
+    });
+    expect(probe.frames.some((x) => x.kind === LANE_FRAME.PRESENCE_PUSH)).toBe(false);
+  });
+
+  it("pushes a window that did not declare it as before, the sender left out", async () => {
+    const { rooms, sinks } = oneRoom();
+    const { docs, port } = await stack({ rooms });
+    const { docId } = await seeded(docs);
+    const probe = await attach(port, docs, docId);
+    sinks[0]?.(new Uint8Array([7, 8, 9]), "nPeerA");
+    await probe.until((f) => f.some((x) => x.kind === LANE_FRAME.PRESENCE_PUSH), "PRESENCE_PUSH");
+    const frame = probe.frames.find((x) => x.kind === LANE_FRAME.PRESENCE_PUSH);
+    expect(Array.from(frame?.payload ?? [])).toEqual([7, 8, 9]);
+    expect(probe.frames.some((x) => x.kind === LANE_FRAME.PRESENCE_FROM)).toBe(false);
   });
 });

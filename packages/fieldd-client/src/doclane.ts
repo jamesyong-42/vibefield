@@ -3,6 +3,7 @@ import {
   type DocOpenResult,
   decodeJsonPayload,
   decodeLaneFrame,
+  decodePresenceFrom,
   encodeJsonFrame,
   encodeLaneFrame,
   LANE_FRAME,
@@ -95,7 +96,7 @@ export class DocLaneClient {
   private attempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private statusListeners = new Set<() => void>();
-  private presenceListeners = new Set<(payload: Uint8Array) => void>();
+  private presenceListeners = new Set<(payload: Uint8Array, from?: string) => void>();
   /** DS-5 — live-update listeners, and the latest push no listener took yet. */
   private pushListeners = new Set<(update: Uint8Array) => void>();
   private unheardPush: Uint8Array | null = null;
@@ -121,8 +122,11 @@ export class DocLaneClient {
   }
 
   /** Subscribe to unsolicited room snapshots. The listener survives transient
-   * reconnects; its returned inverse is identity-bound to this subscription. */
-  onPresence(fn: (payload: Uint8Array) => void): () => void {
+   * reconnects; its returned inverse is identity-bound to this subscription.
+   * WO mend B (2026-11-28): `from` is the room's word for who sent it (the
+   * peer whose lane carried it, `LANE_FRAME.PRESENCE_FROM`), absent from a
+   * fieldd that does not say it. */
+  onPresence(fn: (payload: Uint8Array, from?: string) => void): () => void {
     this.presenceListeners.add(fn);
     return () => this.presenceListeners.delete(fn);
   }
@@ -294,7 +298,7 @@ export class DocLaneClient {
     this.send(
       encodeJsonFrame(LANE_FRAME.HELLO, 0, {
         ticket: open.ticket,
-        accepts: [DOC_LANE_ACCEPTS.PUSH],
+        accepts: [DOC_LANE_ACCEPTS.PUSH, DOC_LANE_ACCEPTS.PRESENCE_FROM],
         // the same window coming back: fieldd keeps what it proved we hold
         ...(this.attachedOnce ? { resume: true } : {}),
       }),
@@ -421,11 +425,19 @@ export class DocLaneClient {
       else this.deliverPush(update);
       return;
     }
-    if (frame.kind === LANE_FRAME.PRESENCE_PUSH) {
-      const payload = frame.payload.slice();
+    if (frame.kind === LANE_FRAME.PRESENCE_PUSH || frame.kind === LANE_FRAME.PRESENCE_FROM) {
+      let payload = frame.payload.slice();
+      let from: string | undefined;
+      if (frame.kind === LANE_FRAME.PRESENCE_FROM) {
+        // WO mend B (2026-11-28): with the room's word for its sender; a frame that does not read is no snapshot
+        const read = decodePresenceFrom(payload);
+        if (read === null) return;
+        payload = read.snapshot.slice();
+        from = read.peer;
+      }
       for (const listener of [...this.presenceListeners]) {
         try {
-          listener(payload);
+          listener(payload, from);
         } catch {
           // Presence is an optional coeffect: one renderer observer cannot
           // steal a persistence reply or tear down the document lane.

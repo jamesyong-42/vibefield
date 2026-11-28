@@ -5,6 +5,7 @@ import {
   type ErrorKind,
   encodeJsonFrame,
   encodeLaneFrame,
+  encodePresenceFrom,
   LANE_FRAME,
   LANE_HEADER_BYTES,
   LANE_MAX_FRAME_BYTES,
@@ -71,7 +72,12 @@ export interface DocumentPresenceRoomHandle {
 }
 
 export interface DocumentPresenceRooms {
-  attach(docId: string, sink: (payload: Uint8Array) => void): DocumentPresenceRoomHandle;
+  /** WO mend B (2026-11-28): `sink` is handed each inbound snapshot with the room's word for who sent it, the tailnet
+   * peer whose lane carried it (absent from a room that cannot say). */
+  attach(
+    docId: string,
+    sink: (payload: Uint8Array, peer?: string) => void,
+  ): DocumentPresenceRoomHandle;
 }
 
 interface LaneConn {
@@ -86,6 +92,8 @@ interface LaneConn {
   room: DocumentPresenceRoomHandle | null;
   /** DS-5 — the client declared it takes DOC_PUSH frames. */
   pushes: boolean;
+  /** WO mend B (2026-11-28) — the client declared it takes PRESENCE_FROM frames (inbound presence with its sender). */
+  presenceFrom: boolean;
   /** DS-5c — the read HELLO_OK described (a new window's), kept until the GET
    * it is for or the first save, whichever comes first. */
   frozen: WindowRead | null;
@@ -132,6 +140,7 @@ export class DocLane {
       chain: Promise.resolve(),
       room: null,
       pushes: false,
+      presenceFrom: false,
       frozen: null,
       announced: 0,
       helloTimer: setTimeout(() => {
@@ -284,6 +293,7 @@ export class DocLane {
     // keeps its proof. Either way it is pushed only once something is proven.
     if (hello.resume !== true) this.proven.delete(redeemed.docId);
     conn.pushes = hello.accepts?.includes(DOC_LANE_ACCEPTS.PUSH) === true;
+    conn.presenceFrom = hello.accepts?.includes(DOC_LANE_ACCEPTS.PRESENCE_FROM) === true;
     let held = this.open.get(redeemed.docId);
     if (held === undefined) {
       held = new Set();
@@ -292,7 +302,20 @@ export class DocLane {
     held.add({ ws, conn });
     try {
       conn.room =
-        this.opts.rooms?.attach(redeemed.docId, (payload) => {
+        this.opts.rooms?.attach(redeemed.docId, (payload, peer) => {
+          // WO mend B (2026-11-28): with the peer that sent it, to a window that takes it; else as before
+          if (conn.presenceFrom && peer !== undefined) {
+            let framed: Uint8Array | undefined;
+            try {
+              framed = encodePresenceFrom(peer, payload);
+            } catch {
+              framed = undefined;
+            }
+            if (framed !== undefined) {
+              this.sendFrame(ws, encodeLaneFrame(LANE_FRAME.PRESENCE_FROM, 0, framed));
+              return;
+            }
+          }
           this.sendFrame(ws, encodeLaneFrame(LANE_FRAME.PRESENCE_PUSH, 0, payload));
         }) ?? null;
     } catch (error) {

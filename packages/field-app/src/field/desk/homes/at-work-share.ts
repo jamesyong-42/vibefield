@@ -6,8 +6,15 @@ import {
   Local,
   Not,
 } from "@vibecook/ice";
+import {
+  AT_WORK_SHARE_LIMITS,
+  AtWorkHereFacet,
+  type AtWorkSharedRow,
+  readAtWorkShared,
+} from "@vibefield/contracts";
 import { getRendererLogger } from "../../../logging";
-import { type AtWorkObject, type AtWorkRow, readAtWorkRow } from "../at-work/at-work-rows";
+import { sentFacets } from "../../presence-senders";
+import type { AtWorkObject, AtWorkRow } from "../at-work/at-work-rows";
 import { type AtWorkStore, atWorkStore } from "../at-work/at-work-store";
 import { type HomeRoster, windowRoster } from "./home-roster";
 import type { DeskHomes } from "./homes";
@@ -16,60 +23,84 @@ import type { DeskHomes } from "./homes";
 // person's other desktops. The at-work feed is the window's own fieldd's
 // (`objects.presence.subscribe`, 550a), so another desktop drew no mark for an agent at work where an object lives.
 //  - THE HOME WINDOW publishes the at-work rows of its where-made objects that live here into the board's presence room,
-//    as a facet of its own presence peer (`AtWorkHere`): the room fieldd keeps per document admits only this account's
-//    own desktops (`presence-room.ts`, `isSelfPeer`), and nobody a board is shared with sees them.
+//    as a facet of its own presence peer (contracts' `AtWorkHereFacet`): the room fieldd keeps per document admits only
+//    this account's own desktops (`presence-room.ts`, `isSelfPeer`), and nobody a board is shared with sees them.
 //  - EVERY OTHER WINDOW admits a row only for an object whose home on the board names the desktop that sent it, a desktop
 //    its roster names (this account's own) and not this one, and feeds its own at-work store with it (`elsewhere`), so
-//    550b's layer draws it as its own. A project's colour and a spark are the home's deal, which a peer never reads, so
-//    a row is drawn in the neutral pearl: its project's name kept, its deal's ids dropped (DESIGN.md §2.9, amended
-//    2026-11-27).
+//    550b's layer draws it as its own. A project's colour is the home's deal, which a peer never reads, so a row is drawn
+//    in the neutral pearl: its project's name kept, its deal's ids dropped (DESIGN.md §2.9, amended 2026-11-27).
 //  - NOTHING OF IT IS WRITTEN TO THE BOARD: it rides presence, which no save keeps, and it is bounded so a pointer's
 //    presence is never dropped for marks.
+// WO mend B (2026-11-28), after the panel:
+//  - E5: the facet's name, its value, the shared rows and their bounds are contracts' (`AT_WORK_SHARE_LIMITS`).
+//  - E11a: a shared row carries no `run` (a run's pane's run is a prop that stays on its Mac, WO-D2 A). The home window
+//    deals each run a mark for the share's life (`m1`, `m2`…), and the reader tells agents apart by it.
+//  - E4: the device a facet names is the room's word, not the facet's: fieldd hands each inbound snapshot with the peer
+//    whose lane carried it (presence-senders.ts), and a row is admitted only where the roster's row for that device names
+//    that peer. A window that writes another desktop's id into its own presence is refused; so is a facet the room
+//    named no sender for.
+//  - K7: a mark says what it says there. A spark's own session and a crew run keep their spark ids, so their words read
+//    as on the home ("‹spark›'s crew"), and the row is drawn in the neutral pearl (`elsewhere`), a spark's own included.
 
-/** The facet the rows ride on a window's own presence peer: the desktop that sends them, by its stable id, and the rows
- * as JSON (`SharedObject[]`, bounded). A build older than WO-4 skips a facet it does not know (strata: an unknown name is
- * skipped, never projected). */
-export const AtWorkHere = defineComponent("vibefield.desk.atWorkHere", {
+/** The facet the rows ride on a window's own presence peer (contracts' `AtWorkHereFacet`): the desktop that says it sends
+ * them, by its stable id, and the rows as JSON. A build older than WO-4 skips a facet it does not know (strata: an
+ * unknown name is skipped, never projected). */
+export const AtWorkHere = defineComponent(AT_WORK_SHARE_LIMITS.FACET, {
   device: "string",
   rows: "string",
 });
 
-/** The most one share's JSON may hold: the room carries one snapshot of a window's whole presence, its pointer's
- * included, at most `MESHDATA_LOSSY_MAX_LOGICAL_BYTES` (64 KiB). Objects past it are left out, in the feed's order. */
-export const AT_WORK_SHARE_MAX_BYTES = 8_192;
-/** The most objects one share's rows are read for on the window that receives them. */
-const READ_OBJECTS_MAX = 64;
+/** The most one share's JSON may hold (contracts' `AT_WORK_SHARE_LIMITS.BYTES`). */
+export const AT_WORK_SHARE_MAX_BYTES = AT_WORK_SHARE_LIMITS.BYTES;
 
-/** One object's rows as they travel: its key on the board, and its agents as the at-work mark reads them. */
+/** One object's rows as they travel: its key on the board, and its agents as another desktop draws them. */
 interface SharedObject {
   readonly key: string;
-  readonly agents: readonly AtWorkRow[];
+  readonly agents: readonly AtWorkSharedRow[];
 }
 
-/** A row as another desktop may draw it (and as it travels): the deal's ids dropped, the project's name kept. PURE. */
-function neutral(row: AtWorkRow): AtWorkRow {
-  const { project, spark: _spark, startedBy: _startedBy, ...rest } = row;
-  return project?.name === undefined ? rest : { ...rest, project: { name: project.name } };
+/** A row as it travels (contracts' `AtWorkSharedRow`): the home's mark for its run in place of the run, the deal's ids
+ * dropped, the project's name and the spark ids kept, each cut to its bound. PURE. */
+function shared(row: AtWorkRow, mark: string): AtWorkSharedRow {
+  const L = AT_WORK_SHARE_LIMITS;
+  const name = row.project?.name;
+  const label = row.lastChange?.label;
+  return {
+    mark,
+    handle: row.handle.slice(0, L.HANDLE_CHARS),
+    agent: row.agent.slice(0, L.AGENT_CHARS),
+    state: row.state,
+    since: row.since,
+    ...(label === undefined ? {} : { lastChange: { label: label.slice(0, L.LABEL_CHARS) } }),
+    ...(name === undefined ? {} : { project: { name: name.slice(0, L.PROJECT_CHARS) } }),
+    ...(row.spark === undefined ? {} : { spark: row.spark }),
+    ...(row.startedBy === undefined ? {} : { startedBy: row.startedBy }),
+  };
 }
 
 /** The rows a home window shares: its where-made objects that live here, each with its agents, in the feed's order, as
- * JSON within the bound ("" for none). */
+ * JSON within the bound ("" for none). `markOf` deals each run its mark for the share. */
 function sharedOf(
   engine: CanvasEngine,
   docId: string,
   homes: DeskHomes,
   store: AtWorkStore,
+  markOf: (run: string) => string,
 ): string {
   if (homes.engine !== engine) return "";
   const out: SharedObject[] = [];
   let bytes = 2;
   for (const object of store.current(docId).objects.values()) {
     if (homes.stateOf(object.key) !== "here") continue;
-    const shared: SharedObject = { key: object.key, agents: object.agents.map(neutral) };
-    const size = JSON.stringify(shared).length + 1;
+    if (object.key.length > AT_WORK_SHARE_LIMITS.KEY_CHARS) continue;
+    const agents = object.agents
+      .slice(0, AT_WORK_SHARE_LIMITS.AGENTS)
+      .map((row) => shared(row, markOf(row.run)));
+    const one: SharedObject = { key: object.key, agents };
+    const size = new TextEncoder().encode(JSON.stringify(one)).byteLength + 1;
     if (bytes + size > AT_WORK_SHARE_MAX_BYTES) break;
     bytes += size;
-    out.push(shared);
+    out.push(one);
   }
   return out.length === 0 ? "" : JSON.stringify(out);
 }
@@ -92,6 +123,20 @@ export function shareAtWork(deps: {
   let on: unknown;
   let queued = false;
   let stopped = false;
+  /** each run's mark for the share's life, dealt in order; a run that left gives its mark up (WO mend B) */
+  let marks = new Map<string, string>();
+  let dealt = 0;
+  const markOf =
+    (live: Map<string, string>) =>
+    (run: string): string => {
+      let mark = live.get(run) ?? marks.get(run);
+      if (mark === undefined) {
+        dealt += 1;
+        mark = `m${dealt.toString(36)}`;
+      }
+      live.set(run, mark);
+      return mark;
+    };
   const write = (rows: string): void => {
     const presence = engine.docs.presence();
     if (presence === undefined) {
@@ -129,7 +174,11 @@ export function shareAtWork(deps: {
   };
   const run = (): void => {
     queued = false;
-    if (!stopped) write(sharedOf(engine, docId, homes, store));
+    if (stopped) return;
+    const live = new Map<string, string>();
+    const rows = sharedOf(engine, docId, homes, store, markOf(live));
+    marks = live;
+    write(rows);
   };
   const queue = (): void => {
     if (queued || stopped) return;
@@ -149,30 +198,21 @@ export function shareAtWork(deps: {
 
 const remotesQ = defineQuery([AtWorkHere, Not(Local)]);
 
-/** One share's rows, as far as they read: each object's key and its agents read as the contract says, in the neutral ink;
- * anything else is no row. PURE. */
-function readShared(rows: unknown): SharedObject[] {
-  if (typeof rows !== "string" || rows === "") return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rows);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(parsed)) return [];
-  const out: SharedObject[] = [];
-  for (const raw of parsed.slice(0, READ_OBJECTS_MAX)) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { key, agents } = raw as { key?: unknown; agents?: unknown };
-    if (typeof key !== "string" || key === "" || !Array.isArray(agents)) continue;
-    const read: AtWorkRow[] = [];
-    for (const agent of agents) {
-      const row = readAtWorkRow(agent);
-      if (row !== null) read.push(neutral(row));
-    }
-    if (read.length > 0) out.push({ key, agents: read });
-  }
-  return out;
+/** One shared row as this window's at-work store reads it: its words, the home's mark in place of a run (named by the
+ * desktop that dealt it, so two desktops' marks never meet), and drawn as from elsewhere (the neutral pearl). PURE. */
+function rowOf(device: string, row: AtWorkSharedRow): AtWorkRow {
+  return {
+    run: `elsewhere:${device}:${row.mark}`,
+    handle: row.handle,
+    agent: row.agent,
+    state: row.state,
+    since: row.since,
+    ...(row.lastChange === undefined ? {} : { lastChange: { label: row.lastChange.label } }),
+    ...(row.project === undefined ? {} : { project: { name: row.project.name } }),
+    ...(row.spark === undefined ? {} : { spark: row.spark }),
+    ...(row.startedBy === undefined ? {} : { startedBy: row.startedBy }),
+    elsewhere: true,
+  };
 }
 
 /**
@@ -191,7 +231,6 @@ export function readAtWorkElsewhere(deps: {
   const { engine, docId, homes } = deps;
   const roster = deps.roster ?? windowRoster;
   const store = deps.store ?? atWorkStore;
-  const world = engine.world;
   let queued = false;
   let stopped = false;
   const read = (): void => {
@@ -199,29 +238,33 @@ export function readAtWorkElsewhere(deps: {
     if (stopped) return;
     const here = homes.device();
     const objects = new Map<string, AtWorkObject>();
-    if (here !== undefined && roster.ready()) {
+    const presence = engine.docs.presence();
+    if (here !== undefined && roster.ready() && presence !== undefined) {
       const session = engine.docs.current();
-      world.query(remotesQ).each((batch) => {
-        for (const row of batch) {
-          const said = world.get(batch.entity(row), AtWorkHere);
-          const device = said?.device;
-          if (typeof device !== "string" || device === here || roster.named(device) === undefined)
-            continue;
-          for (const shared of readShared(said?.rows)) {
-            const e = session?.store.resolve(shared.key as never) as Entity | undefined;
-            // its home on this board names the desktop that sent it, and it lives there, as this window reads it
-            if (e === undefined || homes.stateOf(shared.key) !== "elsewhere") continue;
-            if (homes.homeOf(shared.key)?.device !== device) continue;
-            const had = objects.get(shared.key);
-            const agents = [
-              ...(had?.agents ?? []),
-              ...shared.agents.filter((agent) => !had?.agents.some((a) => a.run === agent.run)),
-            ];
-            // refs are each desktop's own (OB-L1): an object from elsewhere has none here
-            objects.set(shared.key, { ref: "", key: shared.key, agents });
-          }
+      for (const sent of sentFacets(presence)) {
+        const said = AtWorkHereFacet.safeParse(sent.value);
+        if (!said.success) continue;
+        const device = said.data.device;
+        if (device === here || roster.named(device) === undefined) continue;
+        // WO mend B (2026-11-28): the room's word: the peer that sent it is the desktop it names
+        const peer = roster.peerOf(device);
+        if (peer === undefined || sent.from === undefined || peer !== sent.from) continue;
+        for (const one of readAtWorkShared(said.data.rows)) {
+          const e = session?.store.resolve(one.key as never) as Entity | undefined;
+          // its home on this board names the desktop that sent it, and it lives there, as this window reads it
+          if (e === undefined || homes.stateOf(one.key) !== "elsewhere") continue;
+          if (homes.homeOf(one.key)?.device !== device) continue;
+          const had = objects.get(one.key);
+          const agents = [
+            ...(had?.agents ?? []),
+            ...one.agents
+              .map((agent) => rowOf(device, agent))
+              .filter((agent) => !had?.agents.some((a) => a.run === agent.run)),
+          ];
+          // refs are each desktop's own (OB-L1): an object from elsewhere has none here
+          objects.set(one.key, { ref: "", key: one.key, agents });
         }
-      });
+      }
     }
     store.elsewhere(docId, [...objects.values()]);
   };

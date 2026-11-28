@@ -4,6 +4,7 @@ import {
   decodeLaneFrame,
   encodeJsonFrame,
   encodeLaneFrame,
+  encodePresenceFrom,
   LANE_FRAME,
   type LaneFrame,
 } from "@vibefield/contracts";
@@ -220,6 +221,30 @@ describe("DocLaneClient", () => {
     client.close();
   });
 
+  it("WO mend B: hands a PRESENCE_FROM snapshot to its listeners with the room's sender, and drops one that does not read", async () => {
+    const store: MemoryDoc = { bytes: envelope(2), updates: [] };
+    FakeLaneWs.handler = happyServer(store);
+    const { client } = makeClient();
+    const heard: { bytes: number[]; from: string | undefined }[] = [];
+    client.onPresence((payload, from) => heard.push({ bytes: Array.from(payload), from }));
+    await client.attach();
+    const ws = FakeLaneWs.instances[0];
+    ws?.receive(
+      encodeLaneFrame(
+        LANE_FRAME.PRESENCE_FROM,
+        0,
+        encodePresenceFrom("nPeerA", new Uint8Array([4, 5])),
+      ),
+    );
+    ws?.receive(encodeLaneFrame(LANE_FRAME.PRESENCE_FROM, 0, new Uint8Array([9, 1])));
+    ws?.receive(encodeLaneFrame(LANE_FRAME.PRESENCE_PUSH, 0, new Uint8Array([6])));
+    expect(heard).toEqual([
+      { bytes: [4, 5], from: "nPeerA" },
+      { bytes: [6], from: undefined },
+    ]);
+    client.close();
+  });
+
   it("routes unsolicited presence before the persistence waiter and isolates listener faults", async () => {
     const store: MemoryDoc = { bytes: envelope(2), updates: [] };
     const happy = happyServer(store);
@@ -402,12 +427,13 @@ describe("DocLaneClient", () => {
         FakeLaneWs.instances[i]?.sent.find((f) => f.kind === LANE_FRAME.HELLO)?.payload ??
           new Uint8Array(),
       ) as { accepts?: string[]; resume?: boolean };
-    expect(hello(0).accepts).toEqual(["push"]);
+    // WO mend B (2026-11-28): and presence with its sender (`presence-from`)
+    expect(hello(0).accepts).toEqual(["push", "presence-from"]);
     expect(hello(0).resume).toBeUndefined();
     FakeLaneWs.instances[0]?.drop();
     await vi.advanceTimersByTimeAsync(600);
     expect(client.status).toBe("attached");
-    expect(hello(1)).toMatchObject({ accepts: ["push"], resume: true });
+    expect(hello(1)).toMatchObject({ accepts: ["push", "presence-from"], resume: true });
     client.close();
   });
 

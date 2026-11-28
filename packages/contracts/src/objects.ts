@@ -718,3 +718,136 @@ export type ObjectPresence = z.infer<typeof ObjectPresence>;
 
 export const ObjectsPresenceSnapshot = z.object({ objects: z.array(ObjectPresence) }).passthrough();
 export type ObjectsPresenceSnapshot = z.infer<typeof ObjectsPresenceSnapshot>;
+
+// ── Where a where-made object's home is kept, and its agents shown on the person's other desktops (WO mend B, 2026-11-28)
+// Two names and one shape the window alone reads and writes, kept here because they are wire truth all the same: the
+// home's cell on the board (WO-2), and the facet a home window publishes its at-work rows on, in the board's presence
+// room (WO-4, WO-D3 A). fieldd carries the facet as opaque presence bytes and parses none of it; the windows on each end
+// read it as this says (EL9: `fixtures/at-work-here.valid.json`, parsed by contracts' and field-app's rows).
+
+/** WO-2 — the home's cell on the board: the data cell of a durable behavior the window defines and no engine runs, so an
+ * older build skips it. Its namespace holds an underscore, which no plugin id may, so no plugin's behavior is named into
+ * it. */
+export const OBJECT_HOME_CELL = "vibefield_host:home";
+
+/** WO-4 — the at-work share's bounds. */
+export const AT_WORK_SHARE_LIMITS = {
+  /** the presence facet's name on a window's own presence peer */
+  FACET: "vibefield.desk.atWorkHere",
+  /** one share's JSON: the room carries a window's whole presence at most `MESHDATA_LOSSY_MAX_LOGICAL_BYTES` (64 KiB),
+   * its pointer's included, so the marks never crowd it out. Objects past it are left out, in the feed's order. */
+  BYTES: 8_192,
+  /** the objects one share's rows are read for */
+  OBJECTS: 64,
+  /** the agents read for one object */
+  AGENTS: 16,
+  /** an object's key on the board */
+  KEY_CHARS: 128,
+  /** a mark's id: the home window's own, never a run's */
+  MARK_CHARS: 16,
+  /** an agent's handle, as the mark's chip says it */
+  HANDLE_CHARS: 64,
+  /** the agent's catalog id */
+  AGENT_CHARS: 64,
+  /** what its separate undo would undo */
+  LABEL_CHARS: OBJECT_LIMITS.TITLE_CHARS,
+  /** its project's folder NAME */
+  PROJECT_CHARS: 128,
+} as const;
+
+const AtWorkShareMark = z
+  .string()
+  .regex(/^[a-z0-9]+$/)
+  .max(AT_WORK_SHARE_LIMITS.MARK_CHARS);
+
+/** WO-4, WO mend B — one agent on one object as another of the person's desktops draws it. It carries no `run`: a run's
+ * id is a run's pane's `agentRun`, a prop that stays on its Mac (WO-D2 A), so a mark is named by an id the home window
+ * deals for the share (`mark`) and the reader tells agents apart by it. No project colour (`seq`, `ink`: each desktop's
+ * own deal) and no id or path beyond these: its project's NAME, and the spark ids its words read ("‹spark›'s crew", a
+ * spark's own session), each bounded. */
+export const AtWorkSharedRow = z
+  .object({
+    mark: AtWorkShareMark,
+    handle: z.string().min(1).max(AT_WORK_SHARE_LIMITS.HANDLE_CHARS),
+    agent: z.string().min(1).max(AT_WORK_SHARE_LIMITS.AGENT_CHARS),
+    state: AtWorkState,
+    since: z.number().int().min(0),
+    lastChange: z
+      .object({ label: z.string().min(1).max(AT_WORK_SHARE_LIMITS.LABEL_CHARS) })
+      .passthrough()
+      .optional()
+      .catch(undefined),
+    project: z
+      .object({ name: z.string().min(1).max(AT_WORK_SHARE_LIMITS.PROJECT_CHARS) })
+      .passthrough()
+      .optional()
+      .catch(undefined),
+    spark: SparkId.optional().catch(undefined),
+    startedBy: SparkId.optional().catch(undefined),
+  })
+  .passthrough();
+export type AtWorkSharedRow = z.infer<typeof AtWorkSharedRow>;
+
+/** WO-4 — one object's rows in a share: its key on the board and its agents. */
+export const AtWorkSharedObject = z
+  .object({
+    key: DeskObjectKey.max(AT_WORK_SHARE_LIMITS.KEY_CHARS),
+    agents: z.array(z.unknown()).min(1),
+  })
+  .passthrough();
+
+/** WO-4 — the facet's value: the desktop that says it sent the rows, by its stable id (fieldd's `localDeviceId`), and the
+ * rows as JSON (`AtWorkSharedObject[]`). A reader binds `device` to the peer the room says sent it (WO mend B): the room's
+ * word, never the facet's alone. */
+export const AtWorkHereFacet = z
+  .object({
+    device: z.string().min(1).max(OBJECT_HOME_LIMITS.DEVICE_CHARS),
+    rows: z.string().max(AT_WORK_SHARE_LIMITS.BYTES),
+  })
+  .passthrough();
+export type AtWorkHereFacet = z.infer<typeof AtWorkHereFacet>;
+
+/** A shared row's own fields and nothing else: whatever else a sender put on it (a `run`, a colour) is never read on. */
+function sharedRowOnly(row: AtWorkSharedRow): AtWorkSharedRow {
+  const { mark, handle, agent, state, since, lastChange, project, spark, startedBy } = row;
+  return {
+    mark,
+    handle,
+    agent,
+    state,
+    since,
+    ...(lastChange === undefined ? {} : { lastChange: { label: lastChange.label } }),
+    ...(project === undefined ? {} : { project: { name: project.name } }),
+    ...(spark === undefined ? {} : { spark }),
+    ...(startedBy === undefined ? {} : { startedBy }),
+  };
+}
+
+/** WO-4, WO mend B — a share's rows as far as they read: at most OBJECTS objects, each with at most AGENTS rows read as
+ * `AtWorkSharedRow` says, one by one (a bad row drops alone, an object with none is no object); anything else, none. A
+ * share past BYTES is none. PURE. */
+export function readAtWorkShared(
+  rows: unknown,
+): { readonly key: string; readonly agents: readonly AtWorkSharedRow[] }[] {
+  if (typeof rows !== "string" || rows === "") return [];
+  if (new TextEncoder().encode(rows).byteLength > AT_WORK_SHARE_LIMITS.BYTES) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rows);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const out: { key: string; agents: AtWorkSharedRow[] }[] = [];
+  for (const raw of parsed.slice(0, AT_WORK_SHARE_LIMITS.OBJECTS)) {
+    const object = AtWorkSharedObject.safeParse(raw);
+    if (!object.success) continue;
+    const agents: AtWorkSharedRow[] = [];
+    for (const agent of object.data.agents.slice(0, AT_WORK_SHARE_LIMITS.AGENTS)) {
+      const row = AtWorkSharedRow.safeParse(agent);
+      if (row.success) agents.push(sharedRowOnly(row.data));
+    }
+    if (agents.length > 0) out.push({ key: object.data.key, agents });
+  }
+  return out;
+}

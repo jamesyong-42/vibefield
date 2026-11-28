@@ -234,7 +234,12 @@ describe("a new browser pane's first address", () => {
 describe("the host compiles VibeField's browser pane as ICE compiles a built-in (K-L2)", () => {
   it("reads the export the row names, and the desk finds the kind by its OBJECT — things, a laptop's page in size, its floor the smallest viewport", () => {
     const widget = withPane().allWidgets().get(BROWSER_PANE_TYPE);
-    expect(objectKindOf(widget)).toBe(pane.browserPane.kind);
+    // WO mend B (2026-11-28): the pane's own program, its desk state handed its own view of the homes (kind-homes.ts)
+    expect(objectKindOf(widget)).toMatchObject({
+      name: pane.browserPane.kind.name,
+      resolve: pane.browserPane.kind.resolve,
+      record: pane.browserPane.kind.record,
+    });
     expect(widget?.stratum).toBe("things");
     expect(widget?.defaultSize).toEqual(pane.PANE_SIZE);
     expect(widget?.minSize).toEqual(pane.PANE_MIN_SIZE);
@@ -257,7 +262,7 @@ describe("the host compiles VibeField's browser pane as ICE compiles a built-in 
 
   it("is a PRODUCT plugin: a dev run with no staged artifact registers it from the dev-bundled set, its kind bound", async () => {
     const widget = (await buildDevRegistry()).allWidgets().get(BROWSER_PANE_TYPE);
-    expect(objectKindOf(widget)).toBe(pane.browserPane.kind);
+    expect(objectKindOf(widget)?.resolve).toBe(pane.browserPane.kind.resolve);
   });
 
   it("carries its DECLARED halves: a DOM half that lends its head, its driver (the hand — PT-3), its opening, its menu", () => {

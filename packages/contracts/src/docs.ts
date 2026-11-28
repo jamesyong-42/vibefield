@@ -219,6 +219,8 @@ export type DocMeta = z.infer<typeof DocMeta>;
 export const DOC_LANE_ACCEPTS = {
   /** `LANE_FRAME.DOC_PUSH` — live updates the host merged from a peer. */
   PUSH: "push",
+  /** WO mend B (2026-11-28) — `LANE_FRAME.PRESENCE_FROM`: inbound presence with the peer that sent it. */
+  PRESENCE_FROM: "presence-from",
 } as const;
 
 /** First frame on a lane socket. Anything else (or an invalid ticket) drops the socket. */

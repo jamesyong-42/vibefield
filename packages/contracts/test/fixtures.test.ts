@@ -296,6 +296,7 @@ import {
   TerminalRoutesStreamPayload,
 } from "../src/mgmt";
 import {
+  AtWorkHereFacet,
   IntentListValue,
   ObjectGrantsFile,
   ObjectIntent,
@@ -657,6 +658,10 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // object-home.test.ts, and both sides' (fieldd objects-home-doors, field-app desk-home-door).
   "objects-home": ObjectsHomeSnapshot,
   "objects-home-set": z.array(ObjectsHomeSetParams),
+  // WO mend B (2026-11-28) — a home window's at-work facet (objects.ts; TS-only, window to window through the presence
+  // room, which fieldd carries opaque). Its own rows: at-work-share.test.ts, and the reading side's (field-app
+  // desk-at-work-elsewhere reads it as it reads a peer's facet).
+  "at-work-here": AtWorkHereFacet,
   // EY-1 (1f) — the window's door: a place of a pane a pages call made, with `made` and the run-naming prop
   // (objects.ts, pages.ts; TS-only). Its own rows: shell.test.ts.
   "object-intent": ObjectIntent,

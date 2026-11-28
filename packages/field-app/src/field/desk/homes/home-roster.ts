@@ -17,6 +17,9 @@ export const ANOTHER_DESKTOP = "Another desktop";
 export interface HomeRoster {
   /** The desktop the roster names by the stable id `device`, or undefined: it names none by it (yet). */
   named(device: string): { readonly name: string; readonly online: boolean } | undefined;
+  /** WO mend B (2026-11-28): the tailnet peer the roster's row for `device` names (`DeviceInfo.tailscaleId`), the
+   * keyspace the presence room says a snapshot's sender in; undefined for this desktop's own row and one that says none. */
+  peerOf(device: string): string | undefined;
   /** Whether the roster has answered at all. */
   ready(): boolean;
   /** Told at each change of what it names. Returns the unsubscribe. */
@@ -32,8 +35,14 @@ export interface FedHomeRoster extends HomeRoster {
   clear(): void;
 }
 
+interface Named {
+  readonly name: string;
+  readonly online: boolean;
+  readonly peer?: string;
+}
+
 export function createHomeRoster(): FedHomeRoster {
-  let byId = new Map<string, { readonly name: string; readonly online: boolean }>();
+  let byId = new Map<string, Named>();
   let answered = false;
   let spelled = "";
   const listeners = new Set<() => void>();
@@ -41,7 +50,11 @@ export function createHomeRoster(): FedHomeRoster {
     for (const fn of [...listeners]) fn();
   };
   return {
-    named: (device) => byId.get(device),
+    named: (device) => {
+      const row = byId.get(device);
+      return row === undefined ? undefined : { name: row.name, online: row.online };
+    },
+    peerOf: (device) => byId.get(device)?.peer,
     ready: () => answered,
     subscribe: (fn) => {
       listeners.add(fn);
@@ -50,11 +63,16 @@ export function createHomeRoster(): FedHomeRoster {
       };
     },
     take(devices) {
-      const next = new Map<string, { readonly name: string; readonly online: boolean }>();
+      const next = new Map<string, Named>();
       for (const raw of devices) {
         const row = DeviceInfo.safeParse(raw);
         if (!row.success || row.data.localDeviceId === undefined) continue;
-        next.set(row.data.localDeviceId, { name: row.data.name, online: row.data.online });
+        const peer = row.data.tailscaleId;
+        next.set(row.data.localDeviceId, {
+          name: row.data.name,
+          online: row.data.online,
+          ...(peer === undefined || peer === "" ? {} : { peer }),
+        });
       }
       const spelling = JSON.stringify([...next]);
       const changed = !answered || spelling !== spelled;

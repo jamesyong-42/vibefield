@@ -34,6 +34,11 @@ export const LANE_FRAME = {
    * every non-presence frame to its pending reply waiter, and an unasked-for
    * frame there would fail an in-flight save. */
   DOC_PUSH: 12,
+  /** WO mend B (2026-11-28) — fieldd → renderer: an inbound presence snapshot as PRESENCE_PUSH is, with the room's word
+   * for who sent it: the tailnet peer whose lane carried it (`encodePresenceFrom`). A window binds what a peer's presence
+   * says of itself (its desktop's id) to that peer. Sent ONLY to a client whose HELLO declared
+   * `accepts: ["presence-from"]`; any other is pushed PRESENCE_PUSH, as before. */
+  PRESENCE_FROM: 13,
 } as const;
 export type LaneFrameKind = (typeof LANE_FRAME)[keyof typeof LANE_FRAME];
 
@@ -90,4 +95,34 @@ export function encodeJsonFrame(kind: number, laneId: number, value: unknown): U
 /** JSON.parse of a control payload; the caller runs the zod shape (tolerant reader). */
 export function decodeJsonPayload(payload: Uint8Array): unknown {
   return JSON.parse(textDecoder.decode(payload));
+}
+
+/** WO mend B (2026-11-28) — the longest peer id a PRESENCE_FROM frame names, in UTF-8 bytes. */
+export const PRESENCE_FROM_PEER_MAX_BYTES = 255;
+
+/** A PRESENCE_FROM payload: `u8 peerLength · peer (UTF-8) · the snapshot's bytes`. Throws on a peer it cannot carry. */
+export function encodePresenceFrom(peer: string, snapshot: Uint8Array): Uint8Array {
+  const id = textEncoder.encode(peer);
+  if (id.byteLength === 0 || id.byteLength > PRESENCE_FROM_PEER_MAX_BYTES)
+    throw new Error(`presence peer id out of range: ${id.byteLength} bytes`);
+  const out = new Uint8Array(1 + id.byteLength + snapshot.byteLength);
+  out[0] = id.byteLength;
+  out.set(id, 1);
+  out.set(snapshot, 1 + id.byteLength);
+  return out;
+}
+
+/** A PRESENCE_FROM payload read back, or null for structural garbage (a reader drops it, never guesses a sender). */
+export function decodePresenceFrom(
+  payload: Uint8Array,
+): { readonly peer: string; readonly snapshot: Uint8Array } | null {
+  const length = payload[0];
+  if (length === undefined || length === 0 || payload.byteLength < 1 + length) return null;
+  let peer: string;
+  try {
+    peer = new TextDecoder("utf-8", { fatal: true }).decode(payload.subarray(1, 1 + length));
+  } catch {
+    return null;
+  }
+  return { peer, snapshot: payload.subarray(1 + length) };
 }

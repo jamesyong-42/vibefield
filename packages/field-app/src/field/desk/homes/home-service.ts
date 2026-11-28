@@ -1,6 +1,8 @@
 import type { CanvasEngine, Entity } from "@vibecook/ice";
+import { PAGES_PANE_ADDRESS_PROP, PAGES_PANE_RUN_PROP } from "@vibefield/contracts";
 import type { DeskHomeWait, DeskHomes as KindHomes } from "@vibefield/plugin-sdk/desk";
 import { typeOfEntity, type WhereMadeOf, whereMadeOfTypes } from "./home-cell";
+import { checkStays, keptAsDeclared } from "./home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "./home-roster";
 import { homesFor, NOT_KEPT_HERE, subscribeHomes } from "./homes";
 
@@ -37,20 +39,64 @@ const UNREADABLE: DeskHomeWait = {
 };
 const SETTLING: DeskHomeWait = { why: "settling" };
 
+// WO mend B (2026-11-28; the panel's E1, E2) — THE HOST'S SERVICE, AND EACH KIND'S VIEW OF IT. What the host's own readers
+// and writers hold is the whole service; a kind is handed `forKind(type)` alone (plugin-host/kind-homes.ts), never the
+// whole:
+//  - its own objects' staying props: `homeProps` and `setHomeProps` of an object of another type answer nothing and refuse;
+//  - only names its type declares as staying, each checked against its schema (home-props.ts `checkStays`);
+//  - never a run's custody: `agentRun` is the host's alone (set by its pages room), and `runAddress` is written only on a
+//    pane that names a run (its page's own moves, `PAGES_PANE_ADDRESS_PROP`), never to make a person's pane a run's.
+// Both read what is kept as the kind's schema takes it: a value that fails reads as its default.
+
+/** WO mend B: why a kind's write of what stays is refused. */
+export const HOMES_REFUSED = {
+  notYours: "WO mend B: that object is not of this kind: nothing of it is kept or read here",
+  undeclared: (names: readonly string[]) =>
+    `WO mend B: not props this kind keeps on its desktop: ${names.join(", ")}`,
+  custody: (name: string) => `WO mend B: ${name} is set by VibeField, never by a kind`,
+} as const;
+
+/** The host's service: the whole of it, and each kind's view. */
+export interface HostHomes extends KindHomes {
+  /** What a kind of type `type` is lent under `DESK_HOMES`. */
+  forKind(type: string): KindHomes;
+}
+
 export function deskHomesService(
   engine: CanvasEngine,
   roster: HomeRoster = windowRoster,
   whereMade: WhereMadeOf = whereMadeOfTypes,
-): KindHomes {
+): HostHomes {
   const homes = () => homesFor(engine);
+  const typeOfKey = (key: string): string | undefined => {
+    const e = engine.docs.current()?.store.resolve(key as never) as Entity | undefined;
+    return e === undefined || !engine.world.isAlive(e) ? undefined : typeOfEntity(engine.world, e);
+  };
   /** whether `key` names an object of a kind that lives where it is made, on the board open now */
   const madeWhere = (key: string): boolean => {
-    const e = engine.docs.current()?.store.resolve(key as never) as Entity | undefined;
-    const type =
-      e === undefined || !engine.world.isAlive(e) ? undefined : typeOfEntity(engine.world, e);
+    const type = typeOfKey(key);
     return type !== undefined && whereMade(type) !== undefined;
   };
-  return {
+  /** what is kept for `key`, as its kind's schema takes it */
+  const keptOf = (key: string): Readonly<Record<string, unknown>> | undefined => {
+    const h = homes();
+    if (h === null || h.stateOf(key) !== "here" || h.device() === undefined) return undefined;
+    const type = typeOfKey(key);
+    return type === undefined
+      ? {}
+      : keptAsDeclared(engine, type, h.kept(key)?.props ?? {}, whereMade);
+  };
+  /** `patch` for `key`, held to its kind's schema; refused, nothing written, where it names what the kind does not keep */
+  const keep = async (key: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
+    const h = homes();
+    if (h === null) throw new Error(NOT_KEPT_HERE);
+    const type = typeOfKey(key);
+    if (type === undefined) throw new Error(NOT_KEPT_HERE);
+    const { ok, bad } = checkStays(engine, type, patch, whereMade);
+    if (bad.length > 0) throw new Error(HOMES_REFUSED.undeclared(bad));
+    await h.keep(key, ok);
+  };
+  const whole: KindHomes = {
     livesHere: (key) => {
       const h = homes();
       // A8: no homes for the desk fails closed for a where-made object
@@ -66,14 +112,8 @@ export function deskHomesService(
       return home === undefined ? null : desktopOf(roster, home.device);
     },
     homeProps: (key) => {
-      const h = homes();
-      if (h === null || h.stateOf(key) !== "here" || h.device() === undefined) return undefined;
-      return { ...(h.kept(key)?.props ?? {}) };
-    },
-    setHomeProps: async (key, patch) => {
-      const h = homes();
-      if (h === null) throw new Error(NOT_KEPT_HERE);
-      await h.keep(key, patch);
+      const kept = keptOf(key);
+      return kept === undefined ? undefined : { ...kept };
     },
     waiting: (key) => {
       const h = homes();
@@ -93,6 +133,7 @@ export function deskHomesService(
           return null;
       }
     },
+    setHomeProps: keep,
     subscribe: (fn) => {
       const offHomes = subscribeHomes(fn);
       const offRoster = roster.subscribe(fn);
@@ -102,6 +143,27 @@ export function deskHomesService(
       };
     },
   };
+  const forKind = (type: string): KindHomes => ({
+    livesHere: whole.livesHere,
+    homeOf: whole.homeOf,
+    // WO mend A (A7): why it is not run here yet, as the whole says it
+    ...(whole.waiting === undefined ? {} : { waiting: whole.waiting }),
+    subscribe: whole.subscribe,
+    homeProps: (key) => (typeOfKey(key) === type ? whole.homeProps(key) : undefined),
+    setHomeProps: async (key, patch) => {
+      if (typeOfKey(key) !== type) throw new Error(HOMES_REFUSED.notYours);
+      if (Object.hasOwn(patch, PAGES_PANE_RUN_PROP))
+        throw new Error(HOMES_REFUSED.custody(PAGES_PANE_RUN_PROP));
+      // a run's address is its page's own moves, on a pane that names a run: never one that makes a person's pane a run's
+      if (Object.hasOwn(patch, PAGES_PANE_ADDRESS_PROP)) {
+        const run = keptOf(key)?.[PAGES_PANE_RUN_PROP];
+        if (typeof run !== "string" || run === "")
+          throw new Error(HOMES_REFUSED.custody(PAGES_PANE_ADDRESS_PROP));
+      }
+      await keep(key, patch);
+    },
+  });
+  return { ...whole, forKind };
 }
 
 /** Whether this desktop runs the object `entity` is, asked by its durable key in the board open now (the desk's hold):

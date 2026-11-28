@@ -570,8 +570,13 @@ function seedOf(run: string): number {
 
 const isSpark = (a: { readonly row: AtWorkRow }): boolean => a.row.spark !== undefined;
 
+/** WO mend B (2026-11-28): a row from another desktop wears the neutral pearl whatever it is, a spark's own included. */
 const inkFor = (row: AtWorkRow, inks: AtWorkInks): AtWorkInk =>
-  row.spark !== undefined ? inks.starlight : atWorkInk(row.project?.seq, inks.neutral);
+  row.elsewhere === true
+    ? inks.neutral
+    : row.spark !== undefined
+      ? inks.starlight
+      : atWorkInk(row.project?.seq, inks.neutral);
 
 /** What the mark shows of a row: the person's hand pauses every agent on the object at once. */
 function shownOf(row: AtWorkRow, heldByYou: boolean): AtWorkShown | null {

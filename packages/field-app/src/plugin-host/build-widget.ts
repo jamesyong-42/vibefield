@@ -1,5 +1,5 @@
 import { type AnyBehaviorDef, defineWidget, p, type WidgetType } from "@vibecook/ice";
-import { defineObject, isObjectKind } from "@vibecook/ice/desk";
+import { defineObject, isObjectKind, type KindHost } from "@vibecook/ice/desk";
 import {
   type ObjectAgentHalf,
   type ObjectContribution,
@@ -8,6 +8,7 @@ import {
   whereMade,
 } from "@vibefield/contracts";
 import type { ObjectBinding } from "@vibefield/plugin-sdk";
+import { kindHostFor } from "./kind-homes";
 
 // §12.2 — the HOST builds every prefab from manifest data; plugins never call
 // defineWidget or defineObject (thinking-p1-canonical-manifests.md; spec §12.8).
@@ -181,9 +182,16 @@ export function buildObjectType(
   if (o.tray !== undefined && o.tray.hang === undefined) {
     throw new Error(`object ${o.type}: tray.hang is required — say how the specimen hangs`);
   }
+  // WO mend B (2026-11-28; the panel's E2): the kind's desk state is handed a host whose `DESK_HOMES` is its own view of
+  // where objects live (kind-homes.ts), never every kind's
+  const local = kind.local;
+  const scoped =
+    local === undefined
+      ? kind
+      : { ...kind, local: (host: KindHost) => local.call(kind, kindHostFor(host, o.type)) };
   const def = {
     ...durableHalf(o, owner, behaviorBindings),
-    kind,
+    kind: scoped,
     size: o.size,
     ...(o.tray !== undefined ? { tray: o.tray } : {}),
     ...(binding.migrate !== undefined ? { migrate: binding.migrate } : {}),
