@@ -8,9 +8,9 @@ import Testing
 // copied from VibeField's line once the Mac's mend of the spine is on it (LEAD-DECISIONS-3 §J2, §K). Until then the
 // amended halves of the two rules are held by their own cases, below.
 
-/// HR-V7 (2026-11-27 and 2026-11-28; S20.1 and S20.2 as amended) — the rules' amended halves, each by a case of its
-/// own beside the Mac's goldens for them (`member-prompt`, `failed-unheld`, `failed-moved`).
-@Suite("HR-V7 — the two rules as amended: a member prompt, the record's failed line")
+/// HR-V7 (2026-11-27 and 2026-11-28; S20.1, S20.2 and S20.4 as amended) — the rules' amended halves, each by a case of
+/// its own beside the Mac's goldens for them (`member-prompt`, `failed-unheld`, `failed-moved`, `cleared-later`).
+@Suite("HR-V7 — the two rules as amended: a member prompt, the record's failed line, the cleared line")
 struct ChatThreadRulesAmendedTests {
   static let at: Int64 = 1_795_600_000_000
 
@@ -209,5 +209,37 @@ struct ChatThreadRulesAmendedTests {
     #expect(
       unnamedKeys.firstIndex(of: "failed:r1:3") == (unnamedKeys.firstIndex(of: "answer:sA:tA-r") ?? -2) + 1,
       "right after A's turn")
+  }
+
+  @Test("S20.4 (2026-11-28) — the cleared line leaves once a conversation other than the latest began after the clear")
+  func clearedLineLeaves() {
+    let time = SparkEntries.time
+    let clearedAt = "2026-11-27T09:00:00.000Z"
+    let shown = Self.spark(clearedAt: clearedAt)
+    let now = time("2026-11-27T12:00:00.000Z")
+    func conversation(_ index: Int, _ session: String, startedAt: String) -> ChatThreadConversation {
+      ChatThreadConversation(
+        index: index, runs: ["r\(index + 1)"], sessions: [session], startedAt: startedAt, unbound: [],
+        read: index > 0)
+    }
+    func cleared(_ flow: [ChatThreadFlowItem]) -> Bool { flow.contains { $0.key == "cleared" } }
+    let replied = Self.turn(
+      "t1", from: time("2026-11-27T10:00:00.000Z"), to: time("2026-11-27T10:01:00.000Z"), state: "finished")
+    let quiet = ChatThreadTurn(
+      key: "t2", firstAt: time("2026-11-27T11:00:00.000Z"), lastAt: nil, prompt: nil, parts: [], state: "open")
+    let first = conversation(0, "s1", startedAt: "2026-11-27T10:00:00.000Z")
+    let second = conversation(1, "s2", startedAt: "2026-11-27T11:00:00.000Z")
+    // (a) two conversations after the clear, folded, the later one live with no reply: the line is gone
+    #expect(
+      !cleared(Self.flow(conversations: [first, second], turns: ["s1": [replied], "s2": [quiet]], [], of: shown, now: now)))
+    // the first conversation after the clear, before its first reply: the line stands
+    let alone = ChatThreadConversation(
+      index: 0, runs: ["r1"], sessions: ["s2"], startedAt: "2026-11-27T11:00:00.000Z", unbound: [], read: true)
+    #expect(cleared(Self.flow(conversations: [alone], turns: ["s2": [quiet]], [], of: shown, now: now)))
+    // (b) and once it holds a reply after the clear, it is gone
+    #expect(!cleared(Self.flow(conversations: [alone], turns: ["s2": [replied]], [], of: shown, now: now)))
+    // an earlier conversation that began before the clear keeps the line while the latest holds no reply
+    let before = conversation(0, "s1", startedAt: "2026-11-27T08:00:00.000Z")
+    #expect(cleared(Self.flow(conversations: [before, second], turns: ["s2": [quiet]], [], of: shown, now: now)))
   }
 }

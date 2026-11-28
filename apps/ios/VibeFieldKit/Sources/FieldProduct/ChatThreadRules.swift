@@ -22,6 +22,8 @@ import Foundation
 //   `unknown` or `open` (an agent whose ends History's service does not record; an `open` turn is its session's
 //   newest, its span unbounded), one line a turn; when the service says the turn failed, its outcome draws the line
 //   once. A failed line no span holds stands as an item by its time, unless the turn before it reads `failed`.
+// - The cleared line (HR-D30, amended 2026-11-28) stands only while no conversation other than the latest began at or
+//   after the clear, and the latest holds no reply at or after it.
 //
 // THE SPINE (S17 item 3, amended 2026-11-27): every conversation of the record stays, each saying whether it is read
 // (`ChatSpineConversation.read`); `hidden` counts, of the earlier conversations not shown, each one not read, and of
@@ -961,6 +963,14 @@ public enum ChatThreadRules {
       }
   }
 
+  /// Whether a conversation of the record other than the latest began at or after `since` (epoch ms): the spine lists
+  /// every conversation, folded too (S20.4 as amended 2026-11-28, the Mac's `laterConversationSince`). After a clear,
+  /// the cleared line stands only while none did: the next conversation after it has had its first reply once another
+  /// began, and the line never comes back at the start of a later one.
+  static func laterConversationSince(_ spine: ChatThreadSpine, _ since: Int64) -> Bool {
+    spine.conversations.dropLast().contains { SparkEntries.time($0.startedAt) >= since }
+  }
+
   /// Whether a turn of the chain holds a reply at or after `since` (epoch ms): a reply row's own time, else its turn's.
   static func replyAtOrAfter(_ chain: [String], _ turns: [String: [ChatThreadTurn]], _ since: Int64) -> Bool {
     chain.contains { session in
@@ -1037,7 +1047,9 @@ public enum ChatThreadRules {
     }
     if dropped > 0 { flow.append(.honest(key: "dropped", which: .dropped, words: ChatFlowWords.dropped)) }
     let clearedAt = spark.historyClearedAt
-    if let clearedAt, !Self.replyAtOrAfter(spine.chain, turns, SparkEntries.time(clearedAt)) {
+    if let clearedAt, !Self.laterConversationSince(spine, SparkEntries.time(clearedAt)),
+      !Self.replyAtOrAfter(spine.chain, turns, SparkEntries.time(clearedAt))
+    {
       let date = ChatFlowWords.date(at: SparkEntries.time(clearedAt), locale: input.locale, timeZone: input.timeZone)
       flow.append(.cleared(key: "cleared", words: ChatFlowWords.cleared(name, date)))
     }
