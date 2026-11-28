@@ -546,6 +546,49 @@ describe("index.bulks (S16 item 1)", () => {
     expect([unread.retired, unread.keptBytes]).toEqual([null, null]);
   });
 
+  // HR-V4 (2026-11-28): while a lost record is not yet written again it names no bulk, and rosetta lists every store
+  // folder as retired, the sparks' store among them. That store is the Sparks bulk's whatever the record names (I7):
+  // it is never one of the stores "no bulk names", which "clear all" deletes.
+  it("a store by the sparks' name that rosetta reads retired and no bulk names: never counted in `retired`; the Sparks bulk reads unavailable, never as keeping nothing, and the kept bytes are unmeasured", async () => {
+    const lost = (name: string, sessions: number) =>
+      store(name, { state: "retired", named: false, sessions, bytes: sessions * 1000 });
+    const world: World = {
+      defs: [],
+      stores: {
+        format: 2,
+        stores: [lost("sparks-g3", 3), lost(`here-${CLAUDE}`, 2)],
+        legacy: null,
+        split: null,
+      },
+      sparks: [{ id: "sp-000000000000000a", folder: `${HOMES[0]}/vela` }],
+    };
+    const answer = await harness(world).bulks.list();
+    expect(IndexBulksResult.parse(answer)).toEqual(answer);
+    expect(answer.bulks).toEqual([
+      {
+        id: "sparks",
+        kind: "sparks",
+        state: "unavailable",
+        sessions: null,
+        bytes: null,
+        sparks: 1,
+      },
+    ]);
+    expect(answer.retired).toEqual({ stores: 1, bytes: 2000 });
+    expect(answer.keptBytes).toBeNull();
+    // a name that only looks like the sparks' is a store no bulk names, and the Sparks bulk keeps nothing
+    world.stores = { format: 2, stores: [lost("sparks-old", 3)], legacy: null, split: null };
+    const other = await harness(world).bulks.list();
+    expect(other.retired).toEqual({ stores: 1, bytes: 3000 });
+    expect(other.bulks.at(-1)).toMatchObject({
+      id: "sparks",
+      state: "kept",
+      sessions: 0,
+      bytes: 0,
+    });
+    expect(other.keptBytes).toBe(3000);
+  });
+
   it("keptBytesOf: the sum of every bulk but a waiting one, the remnant and the retired stores; null for any unsaid part or no answer at all", () => {
     const kept = (bytes: number | null) => ({ state: "kept" as const, bytes });
     expect(keptBytesOf([kept(1), kept(2), { state: "waiting", bytes: null }], null)).toBe(3);
@@ -637,6 +680,28 @@ describe("compose.sparks.history (S16 item 7)", () => {
       total: { sparks: 1, conversations: 0, bytes: 0 },
       clearedAt: null,
     });
+  });
+
+  // HR-V4 (2026-11-28): the lost record's window (no bulk named, the sparks' store served as retired)
+  it("with no Sparks bulk in the record while rosetta serves a retired store of the sparks' name, refuses UNAVAILABLE: never a page that says the sparks keep nothing", async () => {
+    const world: World = {
+      defs: [],
+      stores: {
+        format: 2,
+        stores: [store("sparks", { state: "retired", named: false, sessions: 3, bytes: 3000 })],
+      },
+      sessions: { sparks: [session({ session: "a1", cwd: `${HOMES[0]}/vela` })] },
+      sparks: [vela],
+    };
+    const { bulks, calls } = harness(world);
+    const refused = await bulks.sparks().catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RpcCallError);
+    expect([
+      (refused as RpcCallError).kind,
+      (refused as RpcCallError).retryable,
+      (refused as RpcCallError).details,
+    ]).toEqual(["UNAVAILABLE", true, { service: "index", state: "unavailable" }]);
+    expect(calls.some((call) => call.startsWith("storeSessions"))).toBe(false);
   });
 
   it("a sparks store being read says so, and its sessions are read as far as they are listed", async () => {

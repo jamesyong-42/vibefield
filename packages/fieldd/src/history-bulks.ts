@@ -29,7 +29,7 @@ import type {
   ReloadOutcome,
   StoreClientPort,
 } from "./history-ports";
-import { placeOf } from "./index-sets";
+import { placeOf, storeName } from "./index-sets";
 import { RpcCallError } from "./native-link";
 
 // HR-V4 (2026-11-26; S16 items 1 and 7, S15.7): HISTORY'S BULKS, READ. A bulk is one unit of History the person keeps
@@ -94,7 +94,8 @@ export interface ProfileHistoryEnd {
  * sparks' runs itself, then commits steps 3 to 7. Handed to its work under the clears' one lock. */
 export interface SparksBulkSteps {
   /** step 2 without its running rule: `splitting`, then `reading` (the runs not settled, the store not live and
-   * ready). Changes nothing. */
+   * ready; or no sparks store in the record while a spark's session is marked, or while rosetta serves a retired
+   * store of the sparks' name). Changes nothing. */
   refuseUnready(): Promise<void>;
   /** steps 3 to 7 for the Sparks bulk, at `at`. `beforeTombs` runs once step 3 has read the store, before the try
    * and the tombs, and from it nothing awaits until the tombs are durable: the Sparks clear looks at the sparks' runs
@@ -253,12 +254,14 @@ export class HistoryBulks {
       });
     }
 
-    // the sparks' bulk is one per user: with no store yet it keeps nothing
+    // The sparks' bulk is one per user: with no store yet it keeps nothing. While rosetta serves a retired store of
+    // the sparks' name that no bulk names (a lost record not yet written again), History cannot say what the bulk
+    // keeps, and never says "nothing" (HR-V4, 2026-11-28).
     if (!defs.some((def) => def.id === "sparks"))
       rows.push({
         order: [2],
         bulk: this.#sparksRow(
-          stores === undefined
+          stores === undefined || sparksStoreServed([...stores.byName.values()])
             ? { state: "unavailable", sessions: null, bytes: null }
             : { state: busy.has("sparks") ? "clearing" : "kept", sessions: 0, bytes: 0 },
         ),
@@ -292,6 +295,15 @@ export class HistoryBulks {
     const def = this.#record.bulks().find((bulk) => bulk.id === "sparks");
     const stores = await this.#stores();
     if (stores === undefined) throw unreadable();
+    // No Sparks bulk in the record while rosetta serves a retired store of the sparks' name (a lost record not yet
+    // written again): the conversations are there and History cannot say them yet (HR-V4, 2026-11-28).
+    if (def === undefined && sparksStoreServed([...stores.byName.values()])) {
+      this.#logger.warn(
+        "fieldd.history.sparks_store_unnamed",
+        "rosetta serves a store of the sparks' name that the record does not name yet",
+      );
+      throw unreadable();
+    }
     const standing: Standing =
       def === undefined
         ? { state: this.#busy().has("sparks") ? "clearing" : "kept", sessions: 0, bytes: 0 }
@@ -382,6 +394,17 @@ export class HistoryBulks {
                 throw this.#failed("the sparks' marked sessions could not be read", error);
               }
               if (marked > 0) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+              // No sparks store in the record while rosetta serves a retired store of the sparks' name: a lost record
+              // not yet written again. History's half is not "nothing": a clear now would drop every spark's session
+              // and remove its lines, tombstone nothing, and the record's first publish would name that store again
+              // with every conversation in it. Refused `reading`, before the stop (HR-V4, 2026-11-28).
+              if (sparksStoreServed(stores.stores)) {
+                this.#logger.warn(
+                  "fieldd.history.sparks_store_unnamed",
+                  "rosetta serves a store of the sparks' name that the record does not name yet",
+                );
+                throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+              }
             }
             ready = { stores, def };
           },
@@ -526,7 +549,22 @@ export class HistoryBulks {
       // as amended 2026-11-27): a lost record leaves them, served and in no bulk, and only this clear removes them.
       // They are never handed to the refusals above: a retired store never reads live, so every "clear all" with
       // one would be refused `reading`.
-      const retired = retiredOf(stores.stores, this.#record.bulks());
+      const named = this.#record.bulks();
+      // While a lost record is not yet written again, the record names NO bulk and rosetta, running on a record that
+      // names no store, lists every store folder as retired: This Mac's, each profile's, the sparks'. None of them
+      // is a store "no bulk names": deleted now, with no tomb, each would be named again by the record's first
+      // publish with every live mark in it, and what this clear answered as cleared would be read back. Refused
+      // `reading`, changing nothing, until the record names a bulk (HR-V4, 2026-11-28). The port has no member that
+      // says "not written since it was lost", so the window is read by its signature; the cost is that a written
+      // record that names no bulk at all, beside a retired store, is refused the same way.
+      if (named.length === 0 && stores.stores.some(servedUnnamed)) {
+        this.#logger.warn(
+          "fieldd.history.clear_all_unwritten",
+          "Clear all was refused: the record names no bulk yet and rosetta serves stores it does not name",
+        );
+        throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+      }
+      const retired = retiredOf(stores.stores, named);
       const plans: ClearPlan[] = [];
       for (const def of defs) plans.push(await this.#plan(def, stores));
       this.#refuseRunning(defs);
@@ -1273,14 +1311,40 @@ export function keptBytesOf(
 
 /** The stores rosetta's list reads `retired` that no bulk of the record names (S16 items 1 and 3 as amended
  * 2026-11-27). A lost record leaves them: an outside store whose bring-in was not restored, and the store of a
- * profile deleted with its history kept. rosetta's own names are never among them: the remnant is `legacy`'s. */
+ * profile deleted with its history kept. rosetta's own names are never among them: the remnant is `legacy`'s. Nor
+ * is a store by the sparks' name, at any generation, WHATEVER the record names (HR-V4, 2026-11-28; I7): the sparks'
+ * store can hold the only copy of a conversation, "clear all" never deletes it, and a record that does not name the
+ * Sparks bulk (a lost record not yet written again names none) must not make it a store no bulk names. */
 export function retiredOf(rows: readonly StoreRow[], defs: readonly BulkDef[]): StoreRow[] {
   const named = new Set<string>(defs.map((def) => def.store));
-  const own = new Set<string>(Object.values(ROSETTA_STORE_NAMES));
   return rows.filter(
-    (row) => row.state === "retired" && !named.has(row.name) && !own.has(row.name),
+    (row) => servedUnnamed(row) && !named.has(row.name) && !isSparksStore(row.name),
   );
 }
+
+const ROSETTAS_OWN = new Set<string>(Object.values(ROSETTA_STORE_NAMES));
+
+/** A store rosetta serves and the record it runs on does not name (`retired`, S2.1), rosetta's own names apart. */
+const servedUnnamed = (row: StoreRow): boolean =>
+  row.state === "retired" && !ROSETTAS_OWN.has(row.name);
+
+/** Whether `name` is the sparks' store's at some generation: `storeName("sparks", null, n)`. The generation is read
+ * off the name's tail, then the name is composed and compared, as the record's own seed does (S15.5), so nothing is
+ * believed that `storeName` does not give back: `sparks-old` and `sparks-g02` are other stores. */
+function isSparksStore(name: string): boolean {
+  const first = storeName("sparks", null, 1);
+  if (name === first) return true;
+  if (!name.startsWith(`${first}-g`)) return false;
+  const digits = name.slice(first.length + 2);
+  if (!/^[1-9][0-9]*$/.test(digits)) return false;
+  const generation = Number(digits);
+  return Number.isSafeInteger(generation) && storeName("sparks", null, generation) === name;
+}
+
+/** Whether rosetta serves, as retired, a store of the sparks' name: with no Sparks bulk in the record, that is the
+ * sparks' History the record does not name yet (a lost record not yet written again). */
+const sparksStoreServed = (rows: readonly StoreRow[]): boolean =>
+  rows.some((row) => row.state === "retired" && isSparksStore(row.name));
 
 function compareOrder(a: readonly (number | string)[], b: readonly (number | string)[]): number {
   for (let at = 0; at < Math.max(a.length, b.length); at++) {

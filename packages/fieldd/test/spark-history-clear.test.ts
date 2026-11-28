@@ -87,6 +87,9 @@ interface Setup {
   sparkMarks?: boolean;
   /** the Sparks clear's bound on the wakes under way */
   wakesWithinMs?: number;
+  /** a store folder of this name that rosetta serves as retired while the record names no sparks store (`store:
+   * null`): a lost record not yet written again (HR-V4, 2026-11-28) */
+  orphan?: string;
 }
 
 /** What History's half does wrong, when told (HR-V4, 2026-11-27). */
@@ -271,7 +274,9 @@ function env(setup: Setup = {}) {
         ? { rule: "bounds", message: "exclude.sessions holds 100001, over 100000" }
         : undefined;
     },
-    written: () => true,
+    // a retired store served while the record names no sparks store is a lost record not yet written again
+    // (2026-11-28); every other setup holds a record it wrote
+    written: () => setup.orphan === undefined,
   };
   const client: StoreClientPort = {
     stores: async () => {
@@ -280,7 +285,19 @@ function env(setup: Setup = {}) {
         format: 2,
         stores:
           storeName === null
-            ? []
+            ? setup.orphan === undefined
+              ? []
+              : [
+                  {
+                    name: setup.orphan,
+                    state: "retired",
+                    named: false,
+                    sources: [],
+                    sessions: listed.length,
+                    bytes: 4096,
+                    canonical_ready: true,
+                  },
+                ]
             : [
                 {
                   name: storeName,
@@ -742,6 +759,34 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(e.log.filter((line) => /^(storeSessions|tombstone|clear|apply)/.test(line))).toEqual([]);
     expect(e.files()[e.vela.id]).toEqual(["kept.json", "notes.txt"]);
     expect(e.sparkStore.get(e.orion.id)?.session).toBeUndefined();
+  });
+
+  // HR-V4 (2026-11-28): while a lost record is not yet written again it names no sparks store, and rosetta serves the
+  // sparks' store as retired. With no spark's session marked the clear found "nothing in History", dropped every
+  // spark's session, removed its lines and answered done with 0 conversations; the record's first publish then named
+  // that store again, with every conversation still in it.
+  it("with no sparks store in the record while rosetta serves a retired store of the sparks' name, refused reading before any stop, changing nothing: History's half is not nothing", async () => {
+    for (const orphan of ["sparks", "sparks-g4"]) {
+      const e = env({ store: null, sparkMarks: false, orphan, live: ["run-vela"] });
+      const filesBefore = e.files();
+      expect(await refusedWith(e.clearer.clear()), orphan).toEqual({
+        kind: "UNAVAILABLE",
+        retryable: true,
+        details: { service: "index", state: "reading" },
+      });
+      expect(e.log, orphan).toEqual(["stores"]);
+      expect(e.tombs, orphan).toEqual([]);
+      expect(e.files(), orphan).toEqual(filesBefore);
+      expect(e.sparkStore.get(e.vela.id)?.session, orphan).toEqual({ runtimeRunId: "run-vela" });
+      expect(e.sparkStore.get(e.orion.id)?.historyClearedAt, orphan).toBeUndefined();
+    }
+    // a retired store whose name only looks like the sparks' is no store of the Sparks bulk: nothing in History
+    const e = env({ store: null, sparkMarks: false, orphan: "sparks-old" });
+    expect(await e.clearer.clear()).toEqual({
+      cleared: { conversations: 0, bytes: 0 },
+      sparks: 2,
+      stopped: 0,
+    });
   });
 
   it("an aside folder a clear left half-moved is removed at the next clear, its lines with it", async () => {
