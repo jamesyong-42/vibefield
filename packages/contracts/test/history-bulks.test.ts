@@ -203,6 +203,40 @@ describe("index.bulks (S16 item 1)", () => {
       );
   });
 
+  // HR-V4 (2026-11-27, S16 item 1 as amended): a store rosetta lists as retired that no bulk names is still
+  // History's. The answer counts such stores; an older fieldd's answer has no key, and reads as none.
+  it("reads the retired stores no bulk names: none in the fixture, some measured, some not; an answer without the key parses", () => {
+    const raw = fixture("history-bulks.valid");
+    expect(raw.retired).toBeNull();
+    expect(IndexBulksResult.parse(raw).retired).toBeNull();
+    const some = IndexBulksResult.parse({
+      ...raw,
+      retired: { stores: 2, bytes: 5000 },
+      keptBytes: raw.keptBytes + 5000,
+    });
+    expect([some.retired, some.keptBytes]).toEqual([{ stores: 2, bytes: 5000 }, 6802327226]);
+    const unmeasured = IndexBulksResult.parse({
+      ...raw,
+      retired: { stores: 1, bytes: null },
+      keptBytes: null,
+    });
+    expect([unmeasured.retired, unmeasured.keptBytes]).toEqual([{ stores: 1, bytes: null }, null]);
+    const { retired, ...older } = raw;
+    expect(retired).toBeNull();
+    expect(IndexBulksResult.parse(older).retired ?? null).toBeNull();
+    for (const wrong of [
+      { stores: -1, bytes: 0 },
+      { stores: 1 },
+      { stores: 1.5, bytes: 0 },
+      3,
+      "one",
+    ])
+      expect(
+        IndexBulksResult.safeParse({ ...raw, retired: wrong }).success,
+        JSON.stringify(wrong),
+      ).toBe(false);
+  });
+
   it("reads the remnant when the split left one, and an answer with none", () => {
     const raw = fixture("history-bulks.valid");
     const kept = IndexBulksResult.parse({ ...raw, legacy: { state: "kept", bytes: 734003200 } });

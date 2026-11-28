@@ -309,13 +309,14 @@ describe("index.bulks (S16 item 1)", () => {
       2147483648,
     ]);
     expect(answer.keptBytes).toBeNull();
-    // the contracts' measuring fixture, but for its waiting row, which that fixture leaves out
+    // the contracts' measuring fixture, but for its waiting row, which that fixture leaves out, and for `retired`
+    // (2026-11-27), which the read always writes and that fixture, as an older answer, does not carry
     expect(
       withoutIdleReadBytes({
         ...answer,
         bulks: answer.bulks.filter((bulk) => bulk.state !== "waiting"),
       }),
-    ).toEqual(withoutIdleReadBytes(fixture("history-bulks.measuring")));
+    ).toEqual({ ...withoutIdleReadBytes(fixture("history-bulks.measuring")), retired: null });
   });
 
   it("reading also: a live store not yet ready, every starting word, a store rosetta has not listed, and a readBytes unsaid", async () => {
@@ -495,7 +496,57 @@ describe("index.bulks (S16 item 1)", () => {
     ]);
   });
 
-  it("keptBytesOf: the sum of every bulk but a waiting one, and the remnant; null for any unsaid part or no answer at all", () => {
+  // HR-V4 (2026-11-27, S16 item 1 as amended): a lost record leaves an outside store, and the store of a profile
+  // deleted with its history kept, retired in rosetta's list and named by no bulk: still served, and counted nowhere
+  it("a retired store no bulk names is counted in `retired` and in the kept bytes; unmeasured, it makes them unmeasured", async () => {
+    const world = story();
+    const stores = world.stores as StoresResponse;
+    const lost = store(`out-${CODEX}`, {
+      state: "retired",
+      named: false,
+      sessions: 5,
+      bytes: 5000,
+    });
+    world.stores = { ...stores, stores: [...stores.stores, lost] };
+    const answer = await harness(world).bulks.list();
+    expect(IndexBulksResult.parse(answer)).toEqual(answer);
+    expect(answer.retired).toEqual({ stores: 1, bytes: 5000 });
+    expect(answer.keptBytes).toBe(6802322226 + 5000);
+    // it is no bulk's row: the agent still reads as not brought in
+    expect(answer.bulks.find((bulk) => bulk.id === `out:${CODEX}`)?.state).toBe("waiting");
+    // a second one rosetta has not measured yet: counted, and the sums are unsaid
+    world.stores = {
+      ...stores,
+      stores: [...stores.stores, lost, store("profile-old", { state: "retired", bytes: null })],
+    };
+    const unmeasured = await harness(world).bulks.list();
+    expect([unmeasured.retired, unmeasured.keptBytes]).toEqual([{ stores: 2, bytes: null }, null]);
+  });
+
+  it("`retired` is null with no such store: a bulk's own store read retired is that bulk's, rosetta's own names are never counted, and an unread list says none", async () => {
+    expect((await harness(story()).bulks.list()).retired).toBeNull();
+    const world = story();
+    const stores = world.stores as StoresResponse;
+    world.stores = {
+      ...stores,
+      // the remnant's and the format-1 store's names are rosetta's own (the remnant is `legacy`'s to count)
+      stores: [
+        ...stores.stores.map((row) =>
+          row.name === "profile-work" ? { ...row, state: "retired" as const } : row,
+        ),
+        store("_legacy", { state: "retired", named: false, bytes: 7 }),
+        store("_home", { state: "retired", named: false, bytes: 9 }),
+      ],
+    };
+    const answer = await harness(world).bulks.list();
+    expect(answer.retired).toBeNull();
+    expect(answer.bulks.find((bulk) => bulk.id === "profile:work")?.state).toBe("unavailable");
+    world.stores = new Error("connect ECONNREFUSED");
+    const unread = await harness(world).bulks.list();
+    expect([unread.retired, unread.keptBytes]).toEqual([null, null]);
+  });
+
+  it("keptBytesOf: the sum of every bulk but a waiting one, the remnant and the retired stores; null for any unsaid part or no answer at all", () => {
     const kept = (bytes: number | null) => ({ state: "kept" as const, bytes });
     expect(keptBytesOf([kept(1), kept(2), { state: "waiting", bytes: null }], null)).toBe(3);
     expect(keptBytesOf([kept(1)], { bytes: 4 })).toBe(5);
@@ -504,6 +555,10 @@ describe("index.bulks (S16 item 1)", () => {
     expect(keptBytesOf([kept(1)], undefined)).toBeNull();
     // nothing kept is a 0, and "nothing to clear" is read from the bulks, never from it
     expect(keptBytesOf([kept(0)], null)).toBe(0);
+    // the retired stores no bulk names (2026-11-27)
+    expect(keptBytesOf([kept(1)], { bytes: 4 }, { bytes: 8 })).toBe(13);
+    expect(keptBytesOf([kept(1)], null, { bytes: null })).toBeNull();
+    expect(keptBytesOf([kept(1)], null, null)).toBe(1);
   });
 
   it("an id the record holds that this build does not read is left out, never guessed", async () => {

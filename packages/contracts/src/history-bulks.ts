@@ -123,6 +123,19 @@ export const IndexBulksLegacy = z
   .passthrough();
 export type IndexBulksLegacy = z.infer<typeof IndexBulksLegacy>;
 
+/** HR-V4 (2026-11-27; S16 item 1 as amended): the stores rosetta's list reads `retired` that no bulk of the record
+ * names. A lost record leaves them: an outside store whose bring-in was not restored, and the store of a profile
+ * deleted with its history kept. Each is still served and readable, so it is still History's: counted here and in
+ * `keptBytes`, and removed only by "Clear all of History" (`index.clear`). `bytes` is their sum, `null` while one of
+ * them is unmeasured. */
+export const IndexBulksRetired = z
+  .object({
+    stores: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative().nullable(),
+  })
+  .passthrough();
+export type IndexBulksRetired = z.infer<typeof IndexBulksRetired>;
+
 /** `index.bulks {}` (S16 item 1): `index.manage`, local, idempotent; a desktop window's alone. */
 export const IndexBulksParams = z.object({}).passthrough();
 export type IndexBulksParams = z.infer<typeof IndexBulksParams>;
@@ -131,12 +144,15 @@ export const IndexBulksResult = z
   .object({
     bulks: z.array(IndexBulk),
     /** HR (mend, 2026-11-26): everything History keeps on this machine, the sum of every bulk's `bytes`, the sparks'
-     * and the remnant's included; `null` while any of them is unmeasured (the page says it is measuring). A bulk
-     * `waiting` to be brought in keeps nothing. The door always writes the key: a missing one does not parse.
-     * "Nothing to clear" is never read from a 0 here, and the figure Clear all of History asks about is this less the
-     * sparks' bulk, which that clear keeps. */
+     * and the remnant's included, and the retired stores' (`retired`, 2026-11-27); `null` while any of them is
+     * unmeasured (the page says it is measuring). A bulk `waiting` to be brought in keeps nothing. The door always
+     * writes the key: a missing one does not parse. "Nothing to clear" is never read from a 0 here, and the figure
+     * Clear all of History asks about is this less the sparks' bulk, which that clear keeps. */
     keptBytes: z.number().int().nonnegative().nullable(),
     legacy: IndexBulksLegacy.nullable().optional(),
+    /** `null` when rosetta lists no such store; an answer without the key (an older fieldd's) reads as `null`.
+     * Clear all of History is offered also while this holds a store. */
+    retired: IndexBulksRetired.nullable().optional(),
   })
   .passthrough();
 export type IndexBulksResult = z.infer<typeof IndexBulksResult>;

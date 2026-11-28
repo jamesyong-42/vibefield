@@ -379,6 +379,10 @@ interface Setup {
   legacy?: { state: "kept" | "serving"; bytes: number | null };
   /** a store's sessions are answered once this settles */
   hold?: Promise<void>;
+  /** store folders rosetta lists that the record does not name (a retired store, HR-V4 2026-11-27) */
+  extra?: StoreRow[];
+  /** the delete door's refusal for a store, when it has one */
+  deleteRefused?: (name: string) => Error | undefined;
   /** where History's bulks log */
   logger?: Logger;
 }
@@ -424,21 +428,25 @@ function world(setup: Setup = {}) {
     },
   };
   let legacy = setup.legacy ?? null;
+  let extra = [...(setup.extra ?? [])];
   const client: StoreClientPort = {
     stores: async () => {
       log.push("stores");
       return {
         format: 2,
-        stores: model.record.stores.map((store) => ({
-          name: store.name,
-          state: "live" as const,
-          named: true,
-          sources: [],
-          sessions: listed[store.name]?.length ?? 0,
-          bytes: (listed[store.name]?.length ?? 0) * 1000,
-          canonical_ready: true,
-          ...setup.store?.(store.name),
-        })),
+        stores: [
+          ...model.record.stores.map((store) => ({
+            name: store.name,
+            state: "live" as const,
+            named: true,
+            sources: [],
+            sessions: listed[store.name]?.length ?? 0,
+            bytes: (listed[store.name]?.length ?? 0) * 1000,
+            canonical_ready: true,
+            ...setup.store?.(store.name),
+          })),
+          ...extra,
+        ],
         legacy,
         split: setup.split ? { state: "running" } : null,
       };
@@ -453,6 +461,13 @@ function world(setup: Setup = {}) {
     },
     deleteStore: async (name) => {
       log.push(`deleteStore ${name}`);
+      const refused = setup.deleteRefused?.(name);
+      if (refused !== undefined) throw refused;
+      const row = extra.find((each) => each.name === name);
+      if (row !== undefined) {
+        extra = extra.filter((each) => each !== row);
+        return { deleted: name, sessions: row.sessions, bytes: row.bytes, removed: true };
+      }
       const bytes = legacy?.bytes ?? null;
       legacy = null;
       return { deleted: name, sessions: 7, bytes, removed: true };
@@ -484,8 +499,24 @@ function world(setup: Setup = {}) {
     refuseTry: () => {
       model.refuseTry = true;
     },
+    /** what rosetta lists beyond the record's stores, set as it stands now (a store gone, or one being deleted) */
+    setExtra: (rows: StoreRow[]) => {
+      extra = [...rows];
+    },
   };
 }
+
+/** A store folder rosetta lists that the record does not name: retired, served read-only, in no bulk. */
+const retiredStore = (name: string, sessions: number, over: Partial<StoreRow> = {}): StoreRow => ({
+  name,
+  state: "retired",
+  named: false,
+  sources: [],
+  sessions,
+  bytes: sessions * 1000,
+  canonical_ready: true,
+  ...over,
+});
 
 const HERE = "here-claude-code";
 const sourcesOf = (record: IndexEnrollmentRecordV2, name: string) =>
@@ -990,6 +1021,162 @@ describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
     expect(w.model.record.stores.map((store) => store.name)).toEqual(
       expect.arrayContaining([HERE, "profile-work"]),
     );
+  });
+});
+
+// HR-V4 (2026-11-27; S16 item 3 as amended): a lost record leaves an outside store, and the store of a profile deleted
+// with its history kept, retired in rosetta's list and in no bulk. "Clear all" answered done while such a store's
+// sessions stayed listed and readable; now it deletes each through the delete door, as it deletes the remnant.
+describe("index.clear also removes the retired stores no bulk names (S16 item 3, as amended)", () => {
+  it("deletes each through the delete door after the bulks and the remnant, with no tomb, its figures in `cleared`; the next index.bulks answers `retired: null`", async () => {
+    const w = world({
+      listed: { [HERE]: [row(CC, "r1")], "out-codex": [row(CX, "o1")] },
+      legacy: { state: "kept", bytes: 5000 },
+      extra: [retiredStore("out-lost", 4), retiredStore("profile-old", 2)],
+    });
+    expect((await w.bulks.list()).retired).toEqual({ stores: 2, bytes: 6000 });
+    w.log.length = 0;
+    const cleared = await w.bulks.clearAll();
+    expect(w.log.filter((call) => /^(tombstone|clear|apply|deleteStore)/.test(call))).toEqual([
+      "tombstone profile:work profile-work 1",
+      `tombstone ran:${CC} ${HERE} 2`,
+      "clear profile:work",
+      `clear ran:${CC}`,
+      "clear out:codex",
+      "apply",
+      "deleteStore _legacy",
+      "deleteStore out-lost",
+      "deleteStore profile-old",
+    ]);
+    // no tomb names a retired store: an outside store's sessions were never marked, a deleted profile's root is gone
+    expect(w.marks.tombs().map((t) => t.store)).toEqual(["profile-work", HERE, HERE]);
+    // ran 1 + outside 1 + profile 0, the remnant's 7, the retired stores' 4 and 2, and their bytes
+    expect(cleared).toEqual({ sessions: 2 + 7 + 4 + 2, bytes: 1000 + 1000 + 5000 + 4000 + 2000 });
+    const after = await w.bulks.list();
+    expect(after.retired).toBeNull();
+    // the sparks' store is no retired store's business
+    expect(
+      w.log.some((call) => /^(clear|storeSessions|tombstone|deleteStore).*sparks/.test(call)),
+    ).toBe(false);
+  });
+
+  it("with no bulk to clear, the retired stores still go; a bulk's own store read retired, and rosetta's own names, are never deleted so", async () => {
+    const log: string[] = [];
+    let listed: StoreRow[] = [
+      // the sparks' store is the Sparks bulk's, whatever rosetta reads it as: "clear all" never touches it (I7)
+      retiredStore("sparks", 3, { named: true }),
+      retiredStore("_home", 1),
+      retiredStore("out-lost", 4),
+    ];
+    const record: BulkRecordPort = {
+      bulks: () => [{ id: "sparks", store: "sparks" }],
+      unfinished: () => [],
+      clear: () => {
+        throw new Error("a bulk was cleared");
+      },
+      apply: async () => {
+        throw new Error("a record was published");
+      },
+      bringIn: () => false,
+      endProfile: () => ({ deleting: null }),
+      members: () => [],
+      wouldPublish: () => undefined,
+      written: () => true,
+    };
+    const w = world();
+    const bulks = new HistoryBulks({
+      record,
+      client: {
+        stores: async () => ({ format: 2, stores: listed, legacy: null, split: null }),
+        storeSessions: async () => [],
+        reloadEnrollment: async () => {
+          throw new Error("reloaded outside the record");
+        },
+        deleteStore: async (name) => {
+          log.push(`deleteStore ${name}`);
+          const gone = listed.find((each) => each.name === name);
+          listed = listed.filter((each) => each !== gone);
+          return {
+            deleted: name,
+            sessions: gone?.sessions ?? 0,
+            bytes: gone?.bytes ?? null,
+            removed: true,
+          };
+        },
+      },
+      census: async () => [],
+      sparks: () => [],
+      homes: HOMES,
+      marks: w.marks,
+      runs: {
+        settled: () => true,
+        liveIn: () => [],
+        stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+      },
+      now: () => new Date(AT),
+    });
+    expect(await bulks.clearAll()).toEqual({ sessions: 4, bytes: 4000 });
+    expect(log).toEqual(["deleteStore out-lost"]);
+    expect((await bulks.list()).retired).toBeNull();
+  });
+
+  it("a retired store already gone, or already being deleted, is not a failure; one the door will not delete stays, counted, and the clear still answers", async () => {
+    const events: string[] = [];
+    const w = world({
+      listed: { [HERE]: [row(CC, "r1")] },
+      extra: [
+        retiredStore("out-gone", 4),
+        retiredStore("out-going", 2),
+        retiredStore("out-stuck", 9),
+      ],
+      deleteRefused: (name) => {
+        // by the time the door is asked, one folder is gone and one reads `deleting`: the door refuses both, and
+        // both left History with this clear; the third it will not delete now
+        w.setExtra([
+          retiredStore("out-going", 2, { state: "deleting" }),
+          retiredStore("out-stuck", 9),
+        ]);
+        return new Error(name === "out-stuck" ? "503: the daemon is busy" : "404: no such store");
+      },
+      logger: logged(events),
+    });
+    w.log.length = 0;
+    const cleared = await w.bulks.clearAll();
+    expect(w.log.filter((call) => call.startsWith("deleteStore"))).toEqual([
+      "deleteStore out-gone",
+      "deleteStore out-going",
+      "deleteStore out-stuck",
+    ]);
+    // ran 1 (and r2's tomb), the two that were already on their way out as rosetta listed them; the stuck one not
+    expect(cleared).toEqual({ sessions: 1 + 4 + 2, bytes: 1000 + 4000 + 2000 });
+    expect(events.filter((event) => event === "fieldd.history.retired_kept")).toHaveLength(1);
+    expect((await w.bulks.list()).retired).toEqual({ stores: 1, bytes: 9000 });
+  });
+
+  it("a clear refused, or committed and not published, deletes no retired store", async () => {
+    const extra = [retiredStore("out-lost", 4)];
+    const running = world({ extra });
+    running.setLive(`ran:${CC}`, ["a"]);
+    expect((await refusedWith(running.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "sessions-running",
+      remaining: 1,
+    });
+    const splitting = world({ extra, split: true });
+    expect((await refusedWith(splitting.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "splitting",
+    });
+    const unpublished = world({ extra, listed: { [HERE]: [row(CC, "r1")] } });
+    unpublished.model.answer = "rolled-back";
+    expect((await refusedWith(unpublished.bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "clear-failed",
+    });
+    for (const w of [running, splitting, unpublished]) {
+      expect(w.log.filter((call) => call.startsWith("deleteStore"))).toEqual([]);
+      expect((await w.bulks.list()).retired).toEqual({ stores: 1, bytes: 4000 });
+    }
   });
 });
 

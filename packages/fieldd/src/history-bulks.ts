@@ -263,10 +263,17 @@ export class HistoryBulks {
     const legacy = stores?.legacy
       ? { state: stores.legacy.state, bytes: stores.legacy.bytes ?? null }
       : null;
+    // the stores rosetta lists as retired that no bulk names: still served, so still History's (2026-11-27)
+    const lost = stores === undefined ? [] : retiredOf([...stores.byName.values()], defs);
+    const retired =
+      lost.length === 0
+        ? null
+        : { stores: lost.length, bytes: sumOf(lost.map((row) => row.bytes)) };
     return {
       bulks,
-      keptBytes: keptBytesOf(bulks, stores === undefined ? undefined : legacy),
+      keptBytes: keptBytesOf(bulks, stores === undefined ? undefined : legacy, retired),
       legacy,
+      retired,
     };
   }
 
@@ -325,8 +332,9 @@ export class HistoryBulks {
     return work;
   }
 
-  /** `index.clear {}` (S16 item 3): every bulk but the sparks', the split's remnant, and every bring-in ends. The
-   * same refusals as one bulk's clear, for the whole. */
+  /** `index.clear {}` (S16 item 3): every bulk but the sparks', the split's remnant, every store rosetta lists as
+   * retired that no bulk names (as amended 2026-11-27), and every bring-in ends. The same refusals as one bulk's
+   * clear, for the whole. */
   clearAll(): Promise<IndexClearedFigures> {
     return this.#serial(() => this.#clearEvery());
   }
@@ -476,6 +484,11 @@ export class HistoryBulks {
     try {
       const at = this.#opts.now().toISOString();
       const stores = await this.#refuseUnready(defs, true);
+      // The stores rosetta lists as retired that no bulk of the record names, the sparks' bulk included (S16 item 3
+      // as amended 2026-11-27): a lost record leaves them, served and in no bulk, and only this clear removes them.
+      // They are never handed to the refusals above: a retired store never reads live, so every "clear all" with
+      // one would be refused `reading`.
+      const retired = retiredOf(stores.stores, this.#record.bulks());
       const plans: ClearPlan[] = [];
       for (const def of defs) plans.push(await this.#plan(def, stores));
       this.#tryRecord(plans, at);
@@ -483,7 +496,14 @@ export class HistoryBulks {
       const figures = plans.length > 0 ? await this.#commit(plans, at) : [];
       // the split's remnant goes only with "clear all" (S15.6), once the record no longer serves anything from it
       const legacy = stores.legacy ? await this.#deleteLegacy() : undefined;
-      return sumFigures(legacy === undefined ? figures : [...figures, legacy]);
+      if (legacy !== undefined) figures.push(legacy);
+      // then each retired store, through the same door, with no tomb: an outside store's sessions were never
+      // marked, and a deleted profile's root is gone. With no bulk to clear they still go.
+      for (const row of retired) {
+        const gone = await this.#deleteRetired(row);
+        if (gone !== undefined) figures.push(gone);
+      }
+      return sumFigures(figures);
     } finally {
       for (const def of defs) this.#clearing.delete(def.id);
     }
@@ -932,6 +952,28 @@ export class HistoryBulks {
     }
   }
 
+  /** A retired store no bulk names, deleted with "clear all" through the delete door (S16 item 3 as amended
+   * 2026-11-27; S4.1). The door refuses a name it no longer knows, so after a refusal the list is read again: a store
+   * already gone, or already being deleted, left History with this clear and is counted as rosetta last listed it.
+   * Any other failure leaves it, counted in `retired`, for the next "clear all". */
+  async #deleteRetired(row: StoreRow): Promise<IndexClearedFigures | undefined> {
+    try {
+      const gone = await this.#client.deleteStore(row.name);
+      return { sessions: gone.sessions, bytes: gone.bytes };
+    } catch (error) {
+      const now = (await this.#stores())?.byName;
+      const state = now?.get(row.name)?.state;
+      if (now !== undefined && (state === undefined || state === "deleting"))
+        return { sessions: row.sessions, bytes: row.bytes };
+      this.#logger.warn(
+        "fieldd.history.retired_kept",
+        "A retired store could not be deleted; it stays, counted",
+        { store: row.name, reason: reasonOf(error) },
+      );
+      return undefined;
+    }
+  }
+
   /** A clear that changed nothing: UNAVAILABLE `clear-failed` (S16 item 2), and why in the log. */
   #failed(why: string, error: unknown): RpcCallError {
     this.#logger.warn(
@@ -1143,11 +1185,13 @@ function figures(
 }
 
 /** Everything History keeps on this Mac (S16 item 1, amended): the sum of every bulk's bytes, the sparks' included,
- * and the remnant's. A bulk waiting to be brought in keeps nothing. `null` while any part is unmeasured, and when
- * rosetta's list of stores could not be read at all (`legacy` undefined): never a 0 that stands for "unknown". */
+ * the remnant's, and the retired stores' no bulk names (`retired`, 2026-11-27). A bulk waiting to be brought in keeps
+ * nothing. `null` while any part is unmeasured, and when rosetta's list of stores could not be read at all (`legacy`
+ * undefined): never a 0 that stands for "unknown". */
 export function keptBytesOf(
   bulks: readonly Pick<IndexBulk, "state" | "bytes">[],
   legacy: { readonly bytes: number | null } | null | undefined,
+  retired: { readonly bytes: number | null } | null = null,
 ): number | null {
   if (legacy === undefined) return null;
   let sum = 0;
@@ -1156,11 +1200,23 @@ export function keptBytesOf(
     if (bulk.bytes === null || bulk.bytes === undefined) return null;
     sum += bulk.bytes;
   }
-  if (legacy !== null) {
-    if (legacy.bytes === null) return null;
-    sum += legacy.bytes;
+  for (const part of [legacy, retired]) {
+    if (part === null) continue;
+    if (part.bytes === null) return null;
+    sum += part.bytes;
   }
   return sum;
+}
+
+/** The stores rosetta's list reads `retired` that no bulk of the record names (S16 items 1 and 3 as amended
+ * 2026-11-27). A lost record leaves them: an outside store whose bring-in was not restored, and the store of a
+ * profile deleted with its history kept. rosetta's own names are never among them: the remnant is `legacy`'s. */
+export function retiredOf(rows: readonly StoreRow[], defs: readonly BulkDef[]): StoreRow[] {
+  const named = new Set<string>(defs.map((def) => def.store));
+  const own = new Set<string>(Object.values(ROSETTA_STORE_NAMES));
+  return rows.filter(
+    (row) => row.state === "retired" && !named.has(row.name) && !own.has(row.name),
+  );
 }
 
 function compareOrder(a: readonly (number | string)[], b: readonly (number | string)[]): number {
