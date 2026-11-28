@@ -37,7 +37,7 @@ import { mountAddressEditor } from "./address-editor";
 import { propsCell, urlCell } from "./device";
 import { setKeeper } from "./home";
 import { SAMPLE_URL } from "./ids";
-import { bandLayout, type HeldPart } from "./law";
+import { bandLayout, type HeldPart, type PaneGeometry } from "./law";
 import { BLANK_PAGE, isPageUrl } from "./live";
 import type { PaneLocal } from "./local";
 
@@ -48,6 +48,9 @@ export interface PaneHand extends KindDriver {
   tool(e: Entity, control: HeldPart): void;
   /** The editor over the head's capsule (⌘L, the capsule pressed, the bar's slot): the page's address to edit. */
   address(e: Entity): void;
+  /** BP-S5b (2026-11-28) — a TAP the desk read at rest on `e`, drawn as `G`, at the world point (`wx`, `wy`): on its badge it
+   * opens the badge's list. True: it was the badge's. */
+  tapped(e: Entity, G: PaneGeometry, wx: number, wy: number): boolean;
   /** What the hand has done (a test's and a smoke's witness). */
   stats(): PaneHandStats;
 }
@@ -67,6 +70,35 @@ export interface PaneHandStats {
 /** The hands by the world they act on — what a held tool's act (handed the world and the object) reaches. */
 const hands = new WeakMap<World, PaneHand>();
 export const handOf = (world: World): PaneHand | undefined => hands.get(world);
+
+/**
+ * BP-S5b (2026-11-28; finding 2) — THE BADGE AT REST, as the desk can tell it: ICE 0.23.0 names no part of an object at rest
+ * (a kind's `hit` only picks there), but its desk routes every TAP — a press and release within the drag slop, the primary
+ * button, no modifier — to the kinds' TEXT PARTS, with its world point and the object it exactly hit (none while an object
+ * is in hand: in hand the badge is a named part of its own, `heldPartAt`). This part never takes the desk's editor: a tap on
+ * a pane's badge opens the badge's list through the pane's hand, and every tap answers none, so the desk does with it what
+ * it always does (the press selected the pane). One part a desk, whatever the pane.
+ */
+export function badgeTaps(dom: ObjectDomHost): {
+  readonly part: string;
+  tap(t: {
+    readonly wx: number;
+    readonly wy: number;
+    readonly found: boolean;
+    readonly hit: Entity | undefined;
+  }): undefined;
+} {
+  return {
+    part: "vibefield.browser-pane.badge",
+    tap(t) {
+      if (!t.found || t.hit === undefined) return undefined;
+      const G = dom.geometryOf(t.hit) as PaneGeometry | undefined;
+      if (G?.badge === undefined) return undefined;
+      (dom.driver as PaneHand | undefined)?.tapped(t.hit, G, t.wx, t.wy);
+      return undefined;
+    },
+  };
+}
 
 /** CDP's modifier mask (Alt 1, Ctrl 2, Meta 4, Shift 8 — `LiveInput` key's `mods`). */
 const modsOf = (ev: KeyboardEvent): number =>
@@ -293,6 +325,24 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
   };
 
   /** Where the editor stands: over the page's top line (where a page's IME candidates would show), or over the head's capsule. */
+  /** BP-S5b (2026-11-28): a press on the badge IN HAND — its list grows from the badge where the hand's frame shows it. */
+  const badgeInHand = (e: Entity): void => {
+    const hand = h.hand();
+    const at = local()?.layout(e);
+    const place = local()?.badgePlace(e);
+    if (hand === undefined || hand.entity !== e || at === undefined || place === undefined) return;
+    const extentV = at.ext.cy - at.G.centre[1];
+    const [u, v, hu, hv] = place.cap;
+    const box = onScreen(hand.frame, extentV, u, v, hu, hv);
+    local()?.openList(e, {
+      on: "screen",
+      cx: box.x + box.w / 2,
+      cy: box.y + box.h / 2,
+      w: box.w,
+      h: box.h,
+    });
+  };
+
   const placeFor = (over: "page" | "address"): EditorPlace | null => {
     const e = leased;
     const hand = h.hand();
@@ -410,10 +460,11 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
       dom = d;
       addressEditor = mountAddressEditor(d);
       d.container.addEventListener("pointerdown", onDown, { capture: true });
-      local()?.bind({ address: (e) => lend(e, addressLease) });
+      local()?.bind({ address: (e) => lend(e, addressLease), badge: badgeInHand });
     },
     tool: run,
     address: (e) => lend(e, addressLease),
+    tapped: (e, G, wx, wy) => local()?.tapped(e, G, wx, wy) === true,
     stats: () => ({ ...counts }),
     follow() {
       // ruling 9: a page's own navigation, written into its url — once per address, never an undo step

@@ -1,0 +1,119 @@
+import type { CanvasEngine } from "@vibecook/ice";
+import { BROWSER_DESK_PROFILE_REF, BROWSER_PROFILE_PROP } from "@vibefield/contracts";
+import type {
+  BrowserProfileChoice,
+  BrowserProfiles,
+  BrowserProfileTaken,
+} from "@vibefield/plugin-sdk/desk";
+import { nextLight, takenBy } from "../../../frame/plugins/plugins-host-rows";
+import { BROWSER_ROW_WORDS } from "../../../frame/plugins/plugins-words";
+import type { FieldBrowserProfilesHost } from "../../../host";
+import { storedProfileOf } from "./pane-profile";
+import type { WindowProfilesState } from "./window-profiles";
+
+// BP-S5b (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list", "The bar's cell"; BP-D16 A with both doors,
+// BP-D17 B, BP-D18 A) — THE SWITCH, lent to the browser kind under the SDK's `BROWSER_PROFILES`: this Mac's profiles to
+// choose from (Default first), the one each pane opens in, and the person's switch. A switch writes the pane's kept
+// `profile` in this desktop's store (WO-3's door, a window's token: an agent's is refused there), NEVER the board — so it
+// is no transaction and no undo step (⌘Z never reaches it: switch back) — then tells main the profile used last (a new
+// pane starts in it). New browser profile… makes one through main's door (the next free light, its name checked against
+// the list as the Browser's rows check it) and switches the pane to it. Refusals are said in the form's words, never an
+// error's text. A run's pane and one that lives on another desktop are none of the person's here: nothing is offered for
+// them and nothing is written.
+
+export interface ProfilesDoorDeps {
+  readonly engine: CanvasEngine;
+  /** This Mac's list as the window holds it, and its moves. */
+  readonly list: () => WindowProfilesState;
+  readonly onList: (fn: () => void) => () => void;
+  /** Where objects live and what this desktop keeps moved (a switch among them). */
+  readonly onHomes: (fn: () => void) => () => void;
+  readonly livesHere: (key: string) => boolean;
+  readonly runOf: (key: string) => { readonly is: string };
+  /** What this desktop keeps for `key`, merged (WO-4's `setHomeProps`): rejects where it does not live here. */
+  readonly keep: (key: string, patch: Readonly<Record<string, unknown>>) => Promise<void>;
+  /** Main's door (none in a harness). */
+  readonly main: FieldBrowserProfilesHost | undefined;
+  /** The badge's list, opened by the host (the window's own menu). */
+  readonly openList?: BrowserProfiles["openList"];
+}
+
+const refused = (said: string): BrowserProfileTaken => ({ is: "refused", said });
+
+export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
+  const choices = (): BrowserProfileChoice[] | undefined => {
+    const now = deps.list();
+    if (now.is !== "listed") return undefined;
+    return [
+      { id: BROWSER_DESK_PROFILE_REF, name: BROWSER_ROW_WORDS.default, light: null },
+      ...now.list.profiles.map((p) => ({ id: p.id, name: p.label, light: p.color })),
+    ];
+  };
+  /** The profile `key` opens in — none of the person's for a run's pane or one that does not live here. */
+  const own = (key: string): string | undefined => {
+    if (!deps.livesHere(key) || deps.runOf(key).is !== "none") return undefined;
+    const stored = storedProfileOf(deps.engine, key);
+    if (stored === undefined) return undefined;
+    return stored === "" ? BROWSER_DESK_PROFILE_REF : stored;
+  };
+  /** Keep `id` as `key`'s profile, then tell main it was used last (a lapse there leaves the switch standing). */
+  const switchTo = async (key: string, id: string): Promise<BrowserProfileTaken> => {
+    try {
+      await deps.keep(key, { [BROWSER_PROFILE_PROP]: id });
+    } catch {
+      return refused(BROWSER_ROW_WORDS.saveRefused);
+    }
+    try {
+      await deps.main?.setLastUsed({ ref: id });
+    } catch {
+      // the pane is in it; the next new pane starts in the one main last heard
+    }
+    return { is: "chosen", id };
+  };
+  return {
+    list: choices,
+    own,
+    async choose(key, id) {
+      if (own(key) === undefined) return refused(BROWSER_ROW_WORDS.saveRefused);
+      if (!(choices() ?? []).some((choice) => choice.id === id))
+        return refused(BROWSER_ROW_WORDS.saveRefused);
+      return switchTo(key, id);
+    },
+    async create(key, name) {
+      const main = deps.main;
+      if (own(key) === undefined || main === undefined)
+        return refused(BROWSER_ROW_WORDS.saveRefused);
+      let listed: Awaited<ReturnType<FieldBrowserProfilesHost["list"]>>;
+      try {
+        listed = await main.list();
+      } catch {
+        return refused(BROWSER_ROW_WORDS.saveRefused);
+      }
+      if (listed.status !== "listed") return refused(BROWSER_ROW_WORDS.saveRefused);
+      const taken = takenBy(listed.list, name, null);
+      if (taken !== null) return refused(BROWSER_ROW_WORDS.taken(taken));
+      const color = nextLight(listed.list.profiles.map((profile) => profile.color));
+      let made: Awaited<ReturnType<FieldBrowserProfilesHost["create"]>>;
+      try {
+        made = await main.create({ label: name.trim(), color });
+      } catch {
+        return refused(BROWSER_ROW_WORDS.saveRefused);
+      }
+      if (made.status !== "done")
+        return refused(
+          made.reason === "full" ? BROWSER_ROW_WORDS.profilesFull : BROWSER_ROW_WORDS.saveRefused,
+        );
+      // (main made it: the window's own list hears of it by main's change, maybe after this answer)
+      return switchTo(key, made.profile.id);
+    },
+    ...(deps.openList === undefined ? {} : { openList: deps.openList }),
+    changed(listener) {
+      const offList = deps.onList(listener);
+      const offHomes = deps.onHomes(listener);
+      return () => {
+        offList();
+        offHomes();
+      };
+    },
+  };
+}

@@ -296,7 +296,7 @@ export function browserPaneKind(
       const lit = here && ctx.theme.name === "dark" && (url === SAMPLE_URL || live || badged);
       // PT-5a — a failed page (as its face last said: a state that moves remakes the pane): its film carries a notice
       const state = here ? local?.page(ctx.entity)?.state : undefined;
-      return resolvePane(
+      const G = resolvePane(
         ctx.rect,
         ctx.flux,
         S,
@@ -306,6 +306,10 @@ export function browserPaneKind(
         here && ctx.held !== undefined,
         state?.is === "failed" ? { retry: state.retry !== undefined } : undefined,
       );
+      // BP-S5b (2026-11-28; finding 2): where its last head laid its badge — a control of the head's own, which opens the
+      // badge's list (in hand a named part; at rest the desk's tap: object.ts)
+      const place = badged ? local?.badgePlace(ctx.entity) : undefined;
+      return place === undefined ? G : { ...G, badge: place };
     },
     record(G: PaneGeometry, ctx: ObjectContext): PaneInstance {
       const look = ctx.look as PaneLookValues | undefined;

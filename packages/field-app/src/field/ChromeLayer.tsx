@@ -61,6 +61,7 @@ import { homeDoorOver } from "./desk/homes/home-door";
 import { followRoster } from "./desk/homes/home-roster";
 import { useBoardFacts } from "./desk/pegboard/board-door";
 import { Pegboard } from "./desk/pegboard/Pegboard";
+import { PaneProfileMenu } from "./desk/profiles/PaneProfileMenu";
 import { useSettingsChord } from "./me-menu-wiring";
 import { isCommandPaletteChord, listenForProductChord } from "./product-chords";
 import {
@@ -641,6 +642,12 @@ export function ChromeLayer({
         hidden={covered || boardOut || docsOpen || showSettings}
         keys={keys}
       />
+
+      {/* THE BADGE'S LIST (BP-S5b, 2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"): a
+          click on a pane's badge grows this solid menu from it — this Mac's profiles, the pane's own
+          checked, New browser profile… — in the bar's layer, over the desk and under the frame; it
+          closes whenever the bar would hide. */}
+      <PaneProfileMenu hidden={covered || boardOut || docsOpen || showSettings} />
 
       {/* THE PEGBOARD'S CHROME (DK-13; DESIGN.md §8 "The pegboard — Objects,
           behind the line"): the board is the desk's own drawer, risen behind

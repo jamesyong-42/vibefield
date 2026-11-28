@@ -127,10 +127,11 @@ describe("the browser pane's kind, judged by the kind-conformance harness WITH t
       "forward",
       "reload",
       "address",
+      "profile",
       "device",
       "sound",
     ]);
-    expect(type.menu.map((a) => a.label)).toEqual(["Device", "Mute"]);
+    expect(type.menu.map((a) => a.label)).toEqual(["Browser profile", "Device", "Mute"]);
   });
 });
 
@@ -357,6 +358,7 @@ describe("the browser pane's world half", () => {
       forward: ["mod+]"],
       reload: ["mod+r"],
       address: ["mod+l"],
+      profile: [],
       device: [],
       sound: [],
     });

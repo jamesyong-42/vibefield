@@ -106,6 +106,26 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(h.desk.registry.homeOf(DOC, "k1")).toBeUndefined();
   });
 
+  it("BP-S5b: a pane's browser profile is kept by the window alone; an agent's switch is refused and keeps nothing (EL7)", async () => {
+    // BP-S5b (2026-11-28; DESIGN.md §8 "A switch": only the person switches, and the store that keeps it refuses an
+    // agent): the profile a pane opens in is one of its staying props, so the switch is this door's write
+    const h = world();
+    const { ask, rows } = doors(h.desk);
+    const switched = { docId: DOC, key: "k1", patch: { profile: "p-work00000000000000" } };
+    for (const agent of [
+      ctxOf({ kind: "mcp-agent", sessionId: "run-a", scopes: ["objects.window"] }),
+      ctxOf({ kind: "local-token", tokenId: "tok-agent", scopes: ["objects.window"] }),
+    ])
+      await expect(
+        (async () => rows.get("objects.home.set")?.(agent, switched))(),
+        agent.principal.kind,
+      ).rejects.toMatchObject({ kind: "FORBIDDEN_SCOPE" });
+    expect(h.desk.registry.homeOf(DOC, "k1")).toBeUndefined();
+    await expect(ask("objects.home.set", WINDOW, switched)).resolves.toMatchObject({
+      entry: { key: "k1", props: { profile: "p-work00000000000000" } },
+    });
+  });
+
   it("refuses a window of another desktop at every door: a peer daemon forwarding it, and the tailnet", async () => {
     const h = world();
     const { rows, subs } = doors(h.desk);

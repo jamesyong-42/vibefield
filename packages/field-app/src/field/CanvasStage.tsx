@@ -1,4 +1,4 @@
-import type { CanvasEngine, WidgetType } from "@vibecook/ice";
+import { Camera, type CanvasEngine, type WidgetType } from "@vibecook/ice";
 import {
   createLiveTexture,
   type DeskLayerHandle,
@@ -56,6 +56,8 @@ import { deskHomesService, livesHereOf } from "./desk/homes/home-service";
 import { homesFor, subscribeHomes } from "./desk/homes/homes";
 import { PeersOnTheMat } from "./desk/peers/PeersOnTheMat";
 import { paneBadgesOf, paneProfileOf } from "./desk/profiles/pane-profile";
+import { badgeOnScreen, profileMenu } from "./desk/profiles/profile-menu";
+import { browserProfilesDoor } from "./desk/profiles/profiles-door";
 import { windowProfiles } from "./desk/profiles/window-profiles";
 import { bindDeskZoomFeedback } from "./desk/zoom-feedback";
 
@@ -284,6 +286,30 @@ export function CanvasStage({
             wanted: simulatorObjectsStand({ engine: ce, registry }),
           });
     const homes = deskHomesService(ce);
+    const profiles = browserProfilesDoor({
+      engine: ce,
+      list: () => windowProfiles().state(),
+      onList: (fn) => windowProfiles().subscribe(fn),
+      onHomes: subscribeHomes,
+      livesHere: homes.livesHere,
+      runOf: eyes.runOf,
+      keep: (key, patch) => homes.setHomeProps(key, patch),
+      main: peekHost()?.browserProfiles,
+      openList: (key, at) => {
+        const camera = ce.world.getResource(Camera);
+        const view = handleRef.current?.selection?.anchor().view ?? {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        };
+        if (camera === undefined) return false;
+        return profileMenu().open({
+          key,
+          badge: badgeOnScreen(at, camera),
+          view: { width: view.width, height: view.height },
+          door: profiles,
+        });
+      },
+    });
     const factory = fieldDeskLayer({
       engine: ce,
       theme: dressed,
@@ -311,6 +337,9 @@ export function CanvasStage({
         livesHere: homes.livesHere,
         runOf: eyes.runOf,
       }),
+      // BP-S5b (2026-11-28) — THE SWITCH: this Mac's profiles, a pane's own, the person's choice kept on its Mac (the
+      // home store, never the board: no undo step), and the badge's list, the window's own menu grown from the badge
+      profiles,
     });
     // the kinds of what is ON (DK-9): a plugin that is off has its types left out of the catalog the
     // layer is mounted with — read once, at the mount, as ICE reads it

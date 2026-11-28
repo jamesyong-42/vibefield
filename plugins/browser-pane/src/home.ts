@@ -14,6 +14,8 @@
 //    name, and nothing of it is written.
 
 import type {
+  ActChoice,
+  ActChoiceTaken,
   DeskHomeDesktop,
   DeskHomes,
   DeskHomeWait,
@@ -105,6 +107,12 @@ export interface PaneKeeper {
    * (no homes for it), so the caller writes them to the board; `refused`: it does not live here, and nothing is written.
    */
   keep(e: Entity, patch: Readonly<Record<string, unknown>>): "kept" | "board" | "refused";
+  /** BP-S5b (2026-11-28) — the bar's Browser profile cell over `entities`: its choices now (undefined: none to offer — no
+   * profiles lent, the list unread, or one of them a run's pane or one living elsewhere). */
+  profileChoices?(entities: readonly Entity[]): ActChoice[] | undefined;
+  /** BP-S5b — the person took `taken` for `entities`: each switched to it (New browser profile…: made, then each opened in
+   * it). Never a transaction (⌘Z never undoes it). False: nothing asked. */
+  chooseProfile?(entities: readonly Entity[], taken: ActChoiceTaken | undefined): boolean;
 }
 
 const keepers = new WeakMap<World, PaneKeeper>();

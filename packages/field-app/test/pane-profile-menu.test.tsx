@@ -1,0 +1,161 @@
+// @vitest-environment happy-dom
+// BP-S5b (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"; BP-D16 A) — THE BADGE'S LIST as the window draws
+// it: the frame's solid menu grown from the badge, its eyebrow Open this page in, this Mac's profiles with their lights and
+// the pane's own checked at the row's start, a hairline, New browser profile… whose Name field opens under it with Create.
+// A row taken is the host's switch and the list closes; a refusal is said and the list stays; Esc, a press elsewhere and
+// the desk hidden close it.
+import type { BrowserProfiles, BrowserProfileTaken } from "@vibefield/plugin-sdk/desk";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PaneProfileMenu } from "../src/field/desk/profiles/PaneProfileMenu";
+import { createProfileMenu, type ProfileMenuStore } from "../src/field/desk/profiles/profile-menu";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const WORK = "p-work0000000000000000";
+const HOME = "p-home0000000000000000";
+
+function doorOf(answer: BrowserProfileTaken = { is: "chosen", id: HOME }) {
+  const choose = vi.fn(async (_key: string, _id: string) => answer);
+  const create = vi.fn(async (_key: string, _name: string) => answer);
+  const door: BrowserProfiles = {
+    list: () => [
+      { id: "desk", name: "Default", light: null },
+      { id: WORK, name: "Work", light: "violet" },
+      { id: HOME, name: "Home", light: "aqua" },
+    ],
+    own: (key) => (key === "pane-1" ? WORK : undefined),
+    choose,
+    create,
+  };
+  return { door, choose, create };
+}
+
+let host: HTMLDivElement;
+let root: Root;
+let store: ProfileMenuStore;
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  store = createProfileMenu();
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+const render = (hidden = false) =>
+  act(() => root.render(createElement(PaneProfileMenu, { hidden, store })));
+const open = (door: BrowserProfiles, key = "pane-1") =>
+  act(() => {
+    store.open({
+      key,
+      badge: { x0: 400, y0: 200, x1: 450, y1: 216 },
+      view: { width: 1280, height: 800 },
+      door,
+    });
+  });
+const menu = () => host.querySelector<HTMLElement>(".vf-profile-menu");
+const rows = () => [...host.querySelectorAll<HTMLButtonElement>("[data-profile]")];
+const settle = () => act(async () => await new Promise((done) => setTimeout(done, 0)));
+
+describe("BP-S5b — the badge's list", () => {
+  it("says Open this page in over this Mac's profiles, their lights, the pane's own checked, then New browser profile…", () => {
+    render();
+    expect(menu()).toBeNull();
+    open(doorOf().door);
+    expect(menu()?.getAttribute("role")).toBe("menu");
+    expect(host.querySelector(".vf-menu-eye")?.textContent).toBe("Open this page in");
+    expect(rows().map((r) => [r.textContent, r.getAttribute("aria-checked")])).toEqual([
+      ["Default", "false"],
+      ["Work", "true"],
+      ["Home", "false"],
+    ]);
+    expect(
+      rows().map(
+        (r) => r.querySelector(".vf-profile-menu-light")?.getAttribute("data-light") ?? null,
+      ),
+    ).toEqual([null, "violet", "aqua"]);
+    // the check at the row's start, on the pane's own alone
+    expect(rows().map((r) => r.querySelector(".vf-profile-menu-check svg") !== null)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(host.querySelector("hr.vf-profile-menu-sep")).not.toBeNull();
+    expect(host.querySelector('[data-act="new-profile"]')?.textContent).toBe(
+      "New browser profile…",
+    );
+    // it grows down from the badge: 6 under its foot, its start 6 before the badge's
+    expect(menu()?.getAttribute("data-dir")).toBe("down");
+    expect(menu()?.style.getPropertyValue("--vf-profile-menu-x")).toBe("394px");
+    expect(menu()?.style.getPropertyValue("--vf-profile-menu-y")).toBe("222px");
+  });
+
+  it("a row taken is the host's switch for the pane, and the list closes", async () => {
+    const d = doorOf();
+    render();
+    open(d.door);
+    act(() => rows()[2]?.click());
+    await settle();
+    expect(d.choose.mock.calls).toEqual([["pane-1", HOME]]);
+    expect(store.state()).toBeNull();
+    expect(menu()).toBeNull();
+  });
+
+  it("a refusal is said in the form's words, and the list stays", async () => {
+    const d = doorOf({ is: "refused", said: "VibeField couldn't save that." });
+    render();
+    open(d.door);
+    act(() => rows()[0]?.click());
+    await settle();
+    expect(store.state()).not.toBeNull();
+    expect(host.querySelector(".vf-profile-menu-said")?.textContent).toBe(
+      "VibeField couldn't save that.",
+    );
+  });
+
+  it("New browser profile… opens its Name field under its row; Create makes it with the name", async () => {
+    const d = doorOf({ is: "chosen", id: "p-made0000000000000000" });
+    render();
+    open(d.door);
+    act(() => host.querySelector<HTMLButtonElement>('[data-act="new-profile"]')?.click());
+    const input = host.querySelector<HTMLInputElement>(".vf-profile-menu-input");
+    expect(input).not.toBeNull();
+    expect(host.querySelector(".vf-profile-menu-make")?.textContent).toBe("Create");
+    // empty: Create waits
+    expect(host.querySelector(".vf-profile-menu-make")?.hasAttribute("data-waits")).toBe(true);
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, "Clients");
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => host.querySelector<HTMLButtonElement>(".vf-profile-menu-make")?.click());
+    await settle();
+    expect(d.create.mock.calls).toEqual([["pane-1", "Clients"]]);
+    expect(store.state()).toBeNull();
+  });
+
+  it("closes as a choice's list does: Esc, a press elsewhere, the desk hidden — and for a pane that is none of the person's", () => {
+    render();
+    open(doorOf().door);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(store.state()).toBeNull();
+    open(doorOf().door);
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(store.state()).toBeNull();
+    open(doorOf().door);
+    render(true);
+    expect(store.state()).toBeNull();
+    render(false);
+    // a run's pane, or one living elsewhere: no rows, so no list
+    open(doorOf().door, "a-run's-pane");
+    expect(store.state()).toBeNull();
+  });
+});

@@ -30,6 +30,8 @@ import type { ObjectWords } from "../field/desk/desk-object-words";
 // over. Track OM (2026-11-25; ICE I61, I62): the browser pane's bar — Device, a choice, and Mute — its device list grown,
 // Custom's fields open, two panes on different devices (Mixed), and an act its kind says is disabled beside a swatch.
 // OM-2: the simulator's Finish, a swatch choice — the swatch pill, its current finish's dot and the chevron.
+// BP-S5b (2026-11-28; BP-D16 B): the pane's Browser profile before Device — its pill the current profile's name ("Mixed"
+// across two profiles), its list this Mac's profiles with their lights and New browser profile… at the foot.
 
 /** The clock's own act glyph (examples/plugins/desk-clock `SECONDS_GLYPH`): data, as a kind declares it. */
 const STOPWATCH = "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 13l3-3M10 2h4M12 2v3";
@@ -58,6 +60,32 @@ const PANE: ObjectWords = {
 /** The browser pane's own drawings (plugins/browser-pane `DEVICE_GLYPH`, `SOUND_ON`, `SOUND_OFF`): data, as its kind declares them. */
 const DEVICE_PATH = "M3 5 H16 V15 H3 Z M6 19 H12 M9 15 V19 M17 9 H21 V20 H14 V9 Z";
 const SOUND_PATH = "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 8 C19 10 19 14 16 16 M18 5 C23 8 23 16 18 19";
+
+/** The pane's `person` (plugins/browser-pane `PROFILE_GLYPH`): data, as its kind declares it. */
+const PROFILE_PATH = "M8 8 A4 4 0 1 0 16 8 A4 4 0 1 0 8 8 M4.5 20.5 A7.5 7.5 0 0 1 19.5 20.5";
+
+/** The pane's profile choices as its kind says them (plugins/browser-pane `profileChoices`): Default unlit, two named
+ * profiles with their lights (the product's own tokens here: the plugin's dress is its own, the shape is the plate's
+ * subject), the current one marked, and New browser profile… asking for a Name. */
+const profiles = (current: string | undefined): readonly ActChoice[] => [
+  ...[
+    ["desk", "Default", undefined],
+    ["p-work00000000000000", "Work", "var(--vf-profile-violet)"],
+    ["p-home00000000000000", "Home", "var(--vf-profile-aqua)"],
+  ].map(([id = "", label = "", swatch]) => ({
+    id,
+    label,
+    group: "profiles",
+    ...(swatch === undefined ? {} : { swatch }),
+    ...(id === current ? { current: true } : {}),
+  })),
+  {
+    id: "new-profile",
+    label: "New browser profile…",
+    group: "new",
+    fields: [{ id: "name", label: "Name", kind: "text", value: "", maxLength: 40 }],
+  },
+];
 
 /** The pane's device choices as its kind says them (plugins/browser-pane `deviceChoices`), the laptop current. */
 const devices = (current: string | undefined): readonly ActChoice[] => [
@@ -92,7 +120,16 @@ const devices = (current: string | undefined): readonly ActChoice[] => [
     ],
   },
 ];
-const paneActs = (current: string | undefined): SelectionFacts["menu"] => [
+const paneActs = (
+  current: string | undefined,
+  profile: string | undefined = "p-work00000000000000",
+): SelectionFacts["menu"] => [
+  {
+    id: "profile",
+    label: "Browser profile",
+    glyph: { path: PROFILE_PATH },
+    choices: profiles(profile),
+  },
   { id: "device", label: "Device", glyph: { path: DEVICE_PATH }, choices: devices(current) },
   { id: "sound", label: "Mute", glyph: { path: SOUND_PATH } },
 ];
@@ -147,6 +184,7 @@ export const BAR_STATES = [
   "A choice's list — Device",
   "Custom… — its fields open",
   "Mixed — two panes on two devices",
+  "A choice's list — Browser profile",
   "Disabled now, and a swatch",
   "A swatch choice — the simulator's Finish",
   "Lives on another desktop — the board's acts",
@@ -263,10 +301,18 @@ const PLATES: Record<BarState, Plate> = {
     expanded: "choice:custom",
   },
   "Mixed — two panes on two devices": {
-    facts: facts({ count: 2, words: [PANE], menu: paneActs(undefined) }),
+    facts: facts({ count: 2, words: [PANE], menu: paneActs(undefined, undefined) }),
     height: 400,
     box: { x0: 90, y0: 200, x1: 470, y1: 380 },
     open: false,
+  },
+  // BP-S5b: the pane's Browser profile list, Work current, New browser profile… at its foot
+  "A choice's list — Browser profile": {
+    facts: facts({ words: [PANE], menu: paneActs("laptop") }),
+    height: 640,
+    box: { x0: 120, y0: 470, x1: 440, y1: 560 },
+    open: true,
+    choosing: "profile",
   },
   "Disabled now, and a swatch": {
     facts: facts({

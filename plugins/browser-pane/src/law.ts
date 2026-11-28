@@ -281,6 +281,9 @@ export interface PaneGeometry {
   /** PT-5a — its page FAILED: the page's area is the film with a notice on it (notice.ts) — in hand its "Try again" capsule
    * is a part where there is something to try (`retry`), and the rest of the film is the pane's own glass. */
   readonly notice?: { readonly retry: boolean };
+  /** BP-S5b (2026-11-28) — where its head laid its browser profile's BADGE (the last head drawn: none, it wears none): a
+   * control of the head's own (`controlAt`), which opens the badge's list. */
+  readonly badge?: BadgePlace;
   /** The world rect the pass's quad covers: the pane as the eye sees it, its shadow, and its glow's reach. */
   readonly bounds: {
     readonly x0: number;
@@ -529,7 +532,7 @@ export function silhouetteOf(G: PaneGeometry): {
 
 // ---------------------------------------------------------------- the head: the engraved chrome and where its controls are
 
-export type Control = "back" | "forward" | "reload" | "address" | "size";
+export type Control = "back" | "forward" | "reload" | "address" | "size" | "badge";
 
 /** The head's engraved controls, in the pane's frame (world units): each a centre and half extents. */
 export interface BandLayout {
@@ -625,8 +628,14 @@ export function badgeRect(
   return { cx, cy, w: 2 * hx * k, h: 2 * hy * k, r: hy * k };
 }
 
-/** Which engraved control is at a head point (local u, v), if any. */
-export function controlAt(S: PaneShape, u: number, v: number): Control | null {
+/** Which engraved control is at a head point (local u, v), if any. BP-S5b (2026-11-28; finding 2): and the profile's
+ * BADGE where the head laid one (`badge`), first — at rest it leads the centred address group, over the capsule's old
+ * reach; in hand it stands outside the capsule's left end. */
+export function controlAt(S: PaneShape, u: number, v: number, badge?: BadgePlace): Control | null {
+  if (badge !== undefined) {
+    const [bu, bv, bhx, bhy] = badge.cap;
+    if (Math.abs(u - bu) <= bhx && Math.abs(v - bv) <= bhy) return "badge";
+  }
   const L = bandLayout(S);
   const near = (c: readonly [number, number] | null) =>
     !!c && Math.abs(u - c[0]) <= L.glyph * 0.62 && Math.abs(v - c[1]) <= L.glyph * 0.62;
@@ -670,7 +679,7 @@ export function pickPane(G: PaneGeometry, wx: number, wy: number, eye: PaneEye =
   if (hit.part === "face" && sdPage(S, hit.u, hit.v) < 0)
     return { part: "page", point: pagePoint(S, hit.u, hit.v) };
   if (hit.part === "face" && hit.v < S.band && sdPane(S, hit.u, hit.v) < -S.rim[0])
-    return { part: "band", control: controlAt(S, hit.u, hit.v) };
+    return { part: "band", control: controlAt(S, hit.u, hit.v, G.badge) };
   return { part: "glass" };
 }
 
@@ -689,8 +698,28 @@ export function openExtent(
 
 /** A pane's NAMED PARTS in hand (PT-3 ruling 2): its page, and its head's engraved controls (the size readout is not one) —
  * and (PT-5a) a failed page's "Try again" capsule (`retry`). */
-export type HeldPart = "page" | "back" | "forward" | "reload" | "address" | "retry";
-export const HELD_CONTROLS: readonly HeldPart[] = ["back", "forward", "reload", "address", "retry"];
+export type HeldPart = "page" | "back" | "forward" | "reload" | "address" | "retry" | "badge";
+export const HELD_CONTROLS: readonly HeldPart[] = [
+  "back",
+  "forward",
+  "reload",
+  "address",
+  "retry",
+  "badge",
+];
+
+/**
+ * BP-S5b (2026-11-28; finding 2) — A PRESS ON THE BADGE AT REST: at rest every point of a pane is the pane itself to the desk
+ * (its `hit` names no part, so a drag anywhere moves it), and ICE 0.23.0 tells a kind no press on a part at rest. It does
+ * tell every TAP (a press and release within the drag slop) to the kinds' text parts, with its world point and the object
+ * it exactly hit (object.ts): this says whether such a tap landed on the badge the head laid, as the pane's own eye draws
+ * it. Never in hand (the hand's own press is the badge's there: `heldPartAt`).
+ */
+export function badgeTapped(G: PaneGeometry, wx: number, wy: number): boolean {
+  if (G.held === true || G.badge === undefined) return false;
+  const pick = pickPane(G, wx, wy);
+  return pick?.part === "band" && pick.control === "badge";
+}
 
 /**
  * What the hand points at on a pane IN HAND (ruling 2): its PAGE (presses there are the kind's — a double-click selects a word,

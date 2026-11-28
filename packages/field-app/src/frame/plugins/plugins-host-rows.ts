@@ -90,7 +90,7 @@ function itemsOf(list: BrowserProfiles): RowItem[] {
 }
 
 /** The name on the list a typed name is, Default's among them, once trimmed and in any case; null for a new one. */
-function takenBy(list: BrowserProfiles, name: string, except: string | null): string | null {
+export function takenBy(list: BrowserProfiles, name: string, except: string | null): string | null {
   const typed = name.trim().toLocaleLowerCase();
   const names = [
     BROWSER_ROW_WORDS.default,

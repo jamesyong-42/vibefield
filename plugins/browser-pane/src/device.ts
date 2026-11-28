@@ -38,6 +38,7 @@ import {
 } from "./devices";
 import { keeperOf, type PaneKeeper, splitStays } from "./home";
 import { BROWSER_PANE_TYPE } from "./ids";
+import { PANE_PROFILE_ACT, PANE_PROFILE_TOOL } from "./profile";
 
 /** WO-5: the desk's pane keeper — the kind's local where a context hands it, else its world's (none: the board alone). */
 const keeperIn = (world: World, local?: unknown): PaneKeeper | undefined =>
@@ -314,8 +315,10 @@ export function togglePaneSound(api: PaneWriteApi, entities: readonly Entity[]):
 const soundNow = (muted: readonly boolean[]) =>
   muted.length > 0 && muted.every((m) => m) ? { label: "Unmute", glyph: SOUND_OFF } : undefined;
 
-/** THE SELECTION BAR'S ACTS (DESIGN.md §9 "The browser pane's acts"): Device, then Mute. */
+/** THE SELECTION BAR'S ACTS (DESIGN.md §9 "The browser pane's acts"): Device, then Mute. BP-S5b (2026-11-28; BP-D16 B):
+ * Browser profile first, before Device (profile.ts). */
 export const PANE_ACTS: readonly MenuActionDef[] = [
+  PANE_PROFILE_ACT,
   {
     id: "device",
     label: "Device",
@@ -345,8 +348,10 @@ export const PANE_ACTS: readonly MenuActionDef[] = [
   },
 ];
 
-/** THE SAME TWO IN HAND (DESIGN.md §8 "Tools in hand"; ICE I49, I62): the held pane's device and its sound. */
+/** THE SAME TWO IN HAND (DESIGN.md §8 "Tools in hand"; ICE I49, I62): the held pane's device and its sound. BP-S5b
+ * (2026-11-28): and its Browser profile, before Device. */
 export const PANE_HELD_ACTS: readonly HeldToolDef[] = [
+  PANE_PROFILE_TOOL,
   {
     id: "device",
     label: "Device",

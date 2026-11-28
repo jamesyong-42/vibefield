@@ -364,6 +364,66 @@ export interface PaneBadges {
 export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges");
 // docs:end pane-badges
 
+// docs:begin browser-profiles
+/**
+ * A PANE'S BROWSER PROFILE, SWITCHED (track BP, BP-S5b, 2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list",
+ * "The bar's cell"; BP-D16 A with both doors, BP-D17 B, BP-D18 A) — the third service beside `LIVE` and
+ * `BROWSER_NAVIGATION`. A pane opens its pages in one of this Mac's browser profiles, each with its own sign-ins; which one
+ * is kept on the pane's own Mac, off the board, so the host answers it by the pane's durable key (`KindHost.keyOf`), and a
+ * kind never writes it itself. A switch is the PERSON'S act alone: the kind calls `choose` from the badge's list or the
+ * bar's cell, which the person pressed. It is never an undo step (⌘Z does not undo it: switch back), and an agent never
+ * switches a profile (its tools reach no host service, and the store that keeps the profile refuses an agent). A switch
+ * opens the same address fresh in the other profile: the kind opens a face of the new one when `own` moves.
+ */
+export interface BrowserProfileChoice {
+  /** The profile's id: "desk" for Default, else one of this Mac's. */
+  readonly id: string;
+  /** Its name as it was named ("Default" for the desk's). */
+  readonly name: string;
+  /** Its light's id (violet, aqua, rose or lime); null for Default, which wears none. */
+  readonly light: string | null;
+}
+
+/** Where a badge stands as its list grows from it: its centre and full size, `on` the desk (world units, as the pane's own
+ * eye draws it: at rest) or the screen (CSS px of the desk's view: in hand, where the hand's frame shows it). */
+export interface BrowserProfileBadgeAt {
+  readonly on: "desk" | "screen";
+  readonly cx: number;
+  readonly cy: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** What a switch or a new profile answers: the profile the pane now opens in, or a refusal in the person's words. */
+export type BrowserProfileTaken =
+  | { readonly is: "chosen"; readonly id: string }
+  | { readonly is: "refused"; readonly said: string };
+
+/** What the host lends under `BROWSER_PROFILES`. */
+export interface BrowserProfiles {
+  /** This Mac's profiles to choose from — Default first, then each named one in the list's order — or undefined: the
+   * list can't be read now (or has not been heard yet). */
+  list(): readonly BrowserProfileChoice[] | undefined;
+  /** The profile pane `key`'s pages open in, by its id ("desk" for Default), or undefined: none of yours — a run's pane
+   * (its pages never use a person's profile), one that does not live on this desktop, or one that can't be read yet. */
+  own(key: string): string | undefined;
+  /** The person switches pane `key` to profile `id` (one of `list`): kept on the pane's Mac, never the board, and this
+   * Mac's profile used last from now (a new pane starts in it). Refused, nothing written: no such profile, a pane that is
+   * none of yours (`own` undefined), or a store that would not keep it. */
+  choose(key: string, id: string): Promise<BrowserProfileTaken>;
+  /** New browser profile…: the person makes one named `name` (it takes the next free light), and pane `key` opens in
+   * it. Refused in the person's words: a name taken, this Mac's most, a list that can't be read. */
+  create(key: string, name: string): Promise<BrowserProfileTaken>;
+  /** The badge's list: the host's own solid menu, grown from the badge of pane `key` at `at`. False: no list here. */
+  openList?(key: string, at: BrowserProfileBadgeAt): boolean;
+  /** Tell `listener` whenever the list or a pane's profile may have moved. Answers the way to stop telling it. */
+  changed?(listener: () => void): () => void;
+}
+
+/** The key the host lends a pane's browser profiles under (`KindHost.use(BROWSER_PROFILES)`). */
+export const BROWSER_PROFILES = serviceKey<BrowserProfiles>("vibefield.browser.profiles");
+// docs:end browser-profiles
+
 // docs:begin live-browser-failure
 /**
  * WHY A BROWSER FACE FAILED (PT-5a) — VibeField's contract for a failed browser face's `LiveState.reason` (ICE leaves the

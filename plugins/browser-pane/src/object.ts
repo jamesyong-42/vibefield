@@ -8,7 +8,7 @@
 
 import { type ObjectBinding, service } from "@vibefield/plugin-sdk/desk";
 import { PANE_ACTS } from "./device";
-import { createPaneHand, type PaneHand } from "./hand";
+import { badgeTaps, createPaneHand, type PaneHand } from "./hand";
 import { HEAD_RASTER } from "./head";
 import { headRaster } from "./head-canvas";
 import { browserPaneKind } from "./kind";
@@ -31,6 +31,11 @@ export const browserPane: ObjectBinding<PaneGeometry, PaneInstance, PaneLookValu
     mount: (dom) => {
       (dom.driver as PaneHand | undefined)?.join(dom);
     },
+    // BP-S5b (2026-11-28; finding 2) — the BADGE AT REST: the desk names no part of an object at rest, but tells every tap
+    // to its kinds' text parts with the world point and the object it exactly hit. This part takes none of the desk's
+    // editor: a tap on a pane's badge opens the badge's list (the host's own menu, grown from the badge), and every other
+    // tap is left to the desk (undefined)
+    text: (dom) => [badgeTaps(dom)],
   },
   menu: PANE_ACTS,
 };

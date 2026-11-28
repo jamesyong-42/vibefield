@@ -277,11 +277,13 @@ describe("the host compiles VibeField's browser pane as ICE compiles a built-in 
       ["forward", "action", ["mod+]"]],
       ["reload", "action", ["mod+r"]],
       ["address", "action", ["mod+l"]],
+      // BP-S5b (2026-11-28): Browser profile, before Device, in hand as on the bar (BP mend 4, 2026-11-29: named here)
+      ["profile", "action", []],
       ["device", "action", []],
       ["sound", "action", []],
     ]);
-    // Device and Mute on the selection bar (OM-1)
-    expect(widget?.menu.map((a) => a.label)).toEqual(["Device", "Mute"]);
+    // Device and Mute on the selection bar (OM-1), Browser profile before them (BP-S5b; BP mend 4, 2026-11-29: named here)
+    expect(widget?.menu.map((a) => a.label)).toEqual(["Browser profile", "Device", "Mute"]);
     // its interaction: carried by core's drag, resized by core's handles (they write Size — the viewport follows)
     const ce = createFieldEngine(withPane());
     ce.docs.create();

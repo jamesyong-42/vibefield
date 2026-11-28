@@ -54,6 +54,7 @@ export {
 export { browserPane } from "./object";
 export { PageTexture } from "./page";
 export { PAGE_REMAKE_MS, PanePass, type PaneStats, PaneSurface } from "./pass";
+export * from "./profile";
 export { default as browserPaneRenderer } from "./renderer";
 export { PAGE_TEXELS_MAX, pageTexels, sampleFavicon, samplePage } from "./sample-page";
 export * from "./shaders";

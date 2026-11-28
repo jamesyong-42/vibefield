@@ -12,7 +12,9 @@ import { deskPalette, deskTheme } from "@vibecook/ice/desk/objects";
 import { type DeskLightValues, deskLightValues } from "@vibefield/contracts";
 import {
   BROWSER_NAVIGATION,
+  BROWSER_PROFILES,
   type BrowserNavigation,
+  type BrowserProfiles,
   DESK_HOLD as DESK_HOLD_KEY,
   DESK_HOMES,
   type DeskHold,
@@ -126,6 +128,10 @@ export interface FieldDeskLayerOptions {
   /** BP-S4 (2026-11-28) — the badge each browser pane wears (`profiles/pane-profile.ts` `paneBadgesOf`), lent under the
    * SDK's `PANE_BADGES`: its browser profile's name and light, none for Default, a run's pane or one living elsewhere. */
   readonly badges?: PaneBadges;
+  /** BP-S5b (2026-11-28) — this Mac's browser profiles and the person's switch (`profiles/profiles-door.ts`), lent under
+   * the SDK's `BROWSER_PROFILES`: the badge's list and the bar's Browser profile cell take a pane's profile through it,
+   * kept on its Mac (never the board, never an undo step). */
+  readonly profiles?: BrowserProfiles;
 }
 
 /**
@@ -209,6 +215,7 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
     ...(opts.devices === undefined ? [] : [service(SIMULATOR_DEVICES, opts.devices)]),
     ...(opts.deskHold === undefined ? [] : [service(DESK_HOLD_KEY, opts.deskHold)]),
     ...(opts.badges === undefined ? [] : [service(PANE_BADGES, opts.badges)]),
+    ...(opts.profiles === undefined ? [] : [service(BROWSER_PROFILES, opts.profiles)]),
     // WO mend B2: the host's own two, last on every desk (BP mend 4, 2026-11-29: after the badges and the profiles too)
     ...deskScopeLent(opts.engine, opts.deskHomes),
   ];

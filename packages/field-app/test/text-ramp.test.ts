@@ -134,6 +134,9 @@ const T4_USES: Readonly<Record<string, number>> = {
   // track OM (2026-11-25; DESIGN.md §8 "A choice that asks for values"): Use while a value does not fit — a control
   // that is off, faint by ink as a disabled cell is
   "packages/field-app/src/field/desk/bar/selection-bar.css · .vf-bar-use[data-waits]:active": 1,
+  // BP-S5b (2026-11-28; DESIGN.md §8 "Its list"): the badge's list's Create while its name is empty — a control that is
+  // off, faint as the bar's Use is (BP mend 4, 2026-11-29: its row named here)
+  "packages/field-app/src/field/desk/profiles/profile-menu.css · .vf-profile-menu-make[data-waits]": 1,
   'packages/field-app/src/frame/composer.css · .vf-line-snapshot[aria-disabled="true"]:hover': 1,
   'packages/field-app/src/frame/composer.css · .vf-line-create[aria-disabled="true"]:hover': 1,
   "packages/field-app/src/frame/head.css · .vf-head-sep": 1,

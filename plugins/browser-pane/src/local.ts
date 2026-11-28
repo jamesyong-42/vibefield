@@ -36,7 +36,10 @@
 
 import {
   BROWSER_NAVIGATION,
+  BROWSER_PROFILES,
   type BrowserNavigationCommand,
+  type BrowserProfileBadgeAt,
+  type BrowserProfiles,
   DESK_HOLD,
   DESK_HOMES,
   type DeskHold,
@@ -64,11 +67,14 @@ import {
   pageFavicon,
   refusalWords,
 } from "./head";
-import { stillNotice } from "./head-still";
+import { stillBadge, stillNotice } from "./head-still";
 import { PANE_ON_ITS_BOARD, type PaneKeeper, type PaneWhere, paneProps, paneWhere } from "./home";
 import { BROWSER_PANE_KIND, SAMPLE_URL } from "./ids";
 import { lastAnswer } from "./last-answer";
 import {
+  type BadgePlace,
+  badgeRect,
+  badgeTapped,
   HELD_CONTROLS,
   type HeldPart,
   heldPagePoint,
@@ -89,6 +95,7 @@ import {
   readoutKey,
 } from "./notice";
 import { PAGE_REMAKE_MS } from "./pass";
+import { NEW_PROFILE, profileChoices } from "./profile";
 
 /** The pass's doors the local reads (the root pass, once the ground has made it). */
 interface PaneDoors {
@@ -112,7 +119,12 @@ export interface PaneExtent {
 /** The hand's doors the desk state calls (its DOM half — hand.ts): a press on the head's capsule takes up the address. */
 export interface PaneHandDoors {
   address(e: Entity): void;
+  /** BP-S5b (2026-11-28): a press on the badge in hand — the hand places the badge's list on the screen where it stands. */
+  badge?(e: Entity): void;
 }
+
+/** BP-S5b — where the badge's list grows from (the SDK's shape): the badge on the desk at rest, on the screen in hand. */
+export type BadgeAnchor = BrowserProfileBadgeAt;
 
 export interface PaneLocal extends KindLocal, PaneKeeper {
   /** A pane's head for what it says at `tpu`: its key, and the service's raster (none lent: the key alone). */
@@ -197,6 +209,16 @@ export interface PaneLocal extends KindLocal, PaneKeeper {
   /** BP-S5a — the browser profile's badge `e` wears, as the host says it (`PANE_BADGES`, by its durable key), or undefined:
    * none — none lent, no durable key, or an answer this pane cannot read. */
   badge(e: Entity): HeadBadge | undefined;
+  /** BP-S5b (2026-11-28) — where `e`'s last head laid its badge (none: it wears none), in the pane's frame. */
+  badgePlace(e: Entity): BadgePlace | undefined;
+  /** BP-S5b — a TAP at rest on `e`, drawn as `G`, at the world point (`wx`, `wy`) (ICE tells every tap to the kinds' text
+   * parts: object.ts): one on its badge opens the badge's list. True: it was the badge's. */
+  tapped(e: Entity, G: PaneGeometry, wx: number, wy: number): boolean;
+  /** BP-S5b — open the badge's list of `e`, grown from `at` (the host's own menu). False: none lent, no key, no list. */
+  openList(e: Entity, at: BadgeAnchor): boolean;
+  /** BP-S5b — the browser profile `e`'s pages open in, as the host says it (`BROWSER_PROFILES.own`; undefined: none of the
+   * person's — a run's pane, one living elsewhere, none lent). */
+  profileOf(e: Entity): string | undefined;
 }
 
 const doorsOf = (host: KindHost | undefined): PaneDoors | undefined => {
@@ -208,6 +230,30 @@ const doorsOf = (host: KindHost | undefined): PaneDoors | undefined => {
 
 export function createPaneLocal(host: KindHost | undefined): PaneLocal {
   const nav = host?.use?.(BROWSER_NAVIGATION);
+  // BP-S5b (2026-11-28) — this Mac's browser profiles, the one each pane opens in, and the person's switch (none lent: no
+  // pane switches, and each opens in the host's one profile, as before)
+  const profiles: BrowserProfiles | undefined = host?.use?.(BROWSER_PROFILES);
+  /** The pane's durable key, where the document keys it now (last-answer.ts: what every read by the key goes through). */
+  const keyOf = (e: Entity): string | undefined => host?.keyOf?.(e);
+  // (a pane the document keys no longer opens in the profile it last opened in, until it is forgotten: WO mend C4's
+  // rule. Asked by the key alone a removed pane's profile read as none, which the faces take for a switch: its face
+  // was closed at the first frame of its delete's fade)
+  const ownWas = lastAnswer<string | undefined>(keyOf);
+  const ownOf = (e: Entity): string | undefined => {
+    if (profiles === undefined) return undefined;
+    return ownWas.of(
+      e,
+      (key) => {
+        try {
+          const own = profiles.own(key);
+          return typeof own === "string" ? own : undefined;
+        } catch {
+          return undefined;
+        }
+      },
+      undefined,
+    );
+  };
   // PT-5b — a face's texture the desk's budget evicted is the HOST's to let go (a host older than PT-5b lends no `evict`:
   // its texture stands, uncharged until its next frame)
   const live = createPaneFaces(host, undefined, { evict: (key) => nav?.evict?.(key) });
@@ -224,7 +270,6 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
   // asked. It read as its board's own then (the sample address, no page): it let go of its page at the first frame of
   // the fade and faded as the sample, or covered. It reads its last answer, whatever that was, until it is forgotten;
   // a pane an undo brings back is asked afresh (last-answer.ts: the one helper every read by the key takes).
-  const keyOf = (e: Entity): string | undefined => host?.keyOf?.(e);
   const whereWas = lastAnswer<PaneWhere>(keyOf);
   const where = (e: Entity): PaneWhere => {
     if (homes === undefined) return PANE_ON_ITS_BOARD;
@@ -258,6 +303,11 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     // of the address that failed, a stopped page loaded again, a lost one opened again); with nothing to try, nothing
     if (control === "retry" || (control === "reload" && words?.state.is === "failed")) {
       if (words?.state.is === "failed") words.state.retry?.();
+      return;
+    }
+    // BP-S5b: the badge's press in hand opens its list where the hand shows it
+    if (control === "badge") {
+      hand?.badge?.(e);
       return;
     }
     if (control === "back" || control === "forward") {
@@ -302,6 +352,18 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
   };
   let notices = 0;
   const heads = new Map<Entity, { readonly key: string; readonly bitmap: HeadBitmap }>();
+  /** BP-S5b — where each pane's last head laid its badge. */
+  const placed = new Map<Entity, BadgePlace>();
+  /** BP-S5b — open `e`'s badge's list, grown from `at`. */
+  const openList = (e: Entity, at: BadgeAnchor): boolean => {
+    const key = host?.keyOf?.(e);
+    if (profiles?.openList === undefined || key === undefined) return false;
+    try {
+      return profiles.openList(key, at) === true;
+    } catch {
+      return false;
+    }
+  };
   const saying = new Map<Entity, HeadState>();
   let drawn = 0;
   let wired: PaneDoors | undefined;
@@ -344,6 +406,10 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       const had = heads.get(e);
       if (had?.key === key) return had;
       const bitmap = host?.use?.(HEAD_RASTER)?.raster(S, state, tpu);
+      // BP-S5b: where it laid its badge — the raster's, or the committed head's its key names (a Node still)
+      const place = bitmap === undefined ? stillBadge(key) : bitmap.badge;
+      if (place === undefined) placed.delete(e);
+      else placed.set(e, place);
       if (bitmap === undefined) return { key };
       const next = { key, bitmap };
       heads.set(e, next);
@@ -353,7 +419,8 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     said: (e) => saying.get(e),
     stats: () => ({ heads: drawn }),
     face(e, spec, S) {
-      const face = live.face(e, spec, S);
+      // BP-S5b (2026-11-28): a face is of ONE profile — one that moved (a switch) is another face, the same address fresh
+      const face = live.face(e, spec, S, ownOf(e));
       if (face === undefined) return undefined;
       // the spec less its address (an address moves by `follow`): the device, the scheme, the viewport, the density, the label
       const { url: _url, ...shape } = spec;
@@ -418,6 +485,42 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     },
     get notices() {
       return notices;
+    },
+    badgePlace: (e) => placed.get(e),
+    tapped(e, G, wx, wy) {
+      if (where(e).is !== "here" || G.badge === undefined || !badgeTapped(G, wx, wy)) return false;
+      const rect = badgeRect(G, G.badge);
+      return openList(e, { on: "desk", cx: rect.cx, cy: rect.cy, w: rect.w, h: rect.h });
+    },
+    openList,
+    profileOf: ownOf,
+    profileChoices(entities) {
+      if (profiles === undefined || entities.length === 0) return undefined;
+      return profileChoices(
+        profiles,
+        entities.map((e) => ownOf(e)),
+      );
+    },
+    chooseProfile(entities, taken) {
+      if (profiles === undefined || taken === undefined || entities.length === 0) return false;
+      const keys: string[] = [];
+      for (const e of entities) {
+        const key = ownOf(e) === undefined ? undefined : host?.keyOf?.(e);
+        if (key === undefined) return false;
+        keys.push(key);
+      }
+      if (taken.id === NEW_PROFILE) {
+        const name = taken.values?.name;
+        const [first, ...rest] = keys;
+        if (typeof name !== "string" || name.trim() === "" || first === undefined) return false;
+        // made once, then each other pane taken to it (DESIGN.md §8: a profile taken opens each of them in it)
+        void profiles.create(first, name).then((made) => {
+          if (made.is === "chosen") for (const key of rest) void profiles.choose(key, made.id);
+        });
+        return true;
+      }
+      for (const key of keys) void profiles.choose(key, taken.id);
+      return true;
     },
     badge(e) {
       const source = host?.use?.(PANE_BADGES);
@@ -614,7 +717,9 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       homed.delete(e);
       whereWas.forget(e);
       badgeWas.forget(e);
+      ownWas.forget(e);
       badged.delete(e);
+      placed.delete(e);
     },
     dispose() {
       for (const e of [...noticeRows.keys()]) releaseNotice(e);
@@ -622,6 +727,7 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       homed.clear();
       whereWas.clear();
       badgeWas.clear();
+      ownWas.clear();
       badges?.unwatch?.();
       badges = undefined;
       badged.clear();

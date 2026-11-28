@@ -136,6 +136,8 @@ interface FaceEntry {
   /** PT-6a (M7 C1) — when the face was last STIRRED: a frame of its page arrived, or an input was sent it
    * (`performance.now()`, ms; −∞: never) — what the hand's driver reads to let a held, still page's desk sleep. */
   stirredAt: number;
+  /** BP-S5b (2026-11-28) — the browser profile it was opened for, as the host said it (undefined: none said). */
+  readonly profile: string | undefined;
 }
 
 /** The budget's key for a face's texture, and for a pane's notice (the kind's two rows a pane). */
@@ -152,7 +154,7 @@ export interface PaneFaces {
    * `e`'s face for the page `spec` names — opened (and taken once) at its first ask; the pane's shape kept for its law. Undefined:
    * no `LIVE` lent on this desk, or no durable key (a runtime entity).
    */
-  face(e: Entity, spec: LiveBrowserSpec, S: PaneShape): LiveFace | undefined;
+  face(e: Entity, spec: LiveBrowserSpec, S: PaneShape, profile?: string): LiveFace | undefined;
   /** `e`'s face closed — its address is no longer a page. */
   drop(e: Entity): void;
   /** The sight the pass tells (carried on the records). */
@@ -303,9 +305,12 @@ export function createPaneFaces(
 
   return {
     sight,
-    face(e, spec, S) {
+    face(e, spec, S, profile) {
       const had = faces.get(e);
-      if (had !== undefined) {
+      // BP-S5b (2026-11-28; finding 1): its profile moved — a switch: the face of the one it left is closed and one of the
+      // new is opened, the same address fresh (the host mints it a new surface and lets the old page go)
+      if (had !== undefined && had.profile !== profile) close(e);
+      else if (had !== undefined) {
         if (
           had.shape.viewport[0] !== S.viewport[0] ||
           had.shape.viewport[1] !== S.viewport[1] ||
@@ -338,6 +343,7 @@ export function createPaneFaces(
         charged: 0,
         chargedFor: undefined,
         stirredAt: Number.NEGATIVE_INFINITY,
+        profile,
       };
       faces.set(e, f);
       byKey.set(key, e);

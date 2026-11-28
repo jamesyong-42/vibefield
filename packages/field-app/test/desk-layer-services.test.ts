@@ -15,7 +15,9 @@ import { type HandFacesLender, PEN_FACES } from "@vibecook/ice/desk";
 import { type Lent, LIVE } from "@vibecook/ice/desk/kit";
 import {
   BROWSER_NAVIGATION,
+  BROWSER_PROFILES,
   type BrowserNavigation,
+  type BrowserProfiles,
   DESK_HOLD,
   DESK_HOMES,
   type DeskHold,
@@ -115,6 +117,30 @@ describe("the field's desk layer lends its kinds what the stage hands it", () =>
     expect(PANE_BADGES.name).toBe("vibefield.browser-pane.badges");
     fieldDeskLayer({ engine, theme: "light", live });
     expect(lent()?.map((l) => l.name)).not.toContain(PANE_BADGES.name);
+  });
+
+  it("BP-S5b: this Mac's browser profiles and the person's switch, under the SDK's BROWSER_PROFILES, after the badges — never where the stage hands none", async () => {
+    const { fieldDeskLayer } = await import("../src/field/desk/desk-layer");
+    const badges: PaneBadges = { badge: () => undefined };
+    const profiles: BrowserProfiles = {
+      list: () => undefined,
+      own: () => undefined,
+      choose: async () => ({ is: "refused", said: "" }),
+      create: async () => ({ is: "refused", said: "" }),
+    };
+    fieldDeskLayer({ engine, theme: "light", live, badges, profiles });
+    expect(lent()?.map((l) => l.name)).toEqual([
+      LIVE.name,
+      BROWSER_NAVIGATION.name,
+      PANE_BADGES.name,
+      BROWSER_PROFILES.name,
+      // WO mend B2: the host's own two, after them (BP mend 4, 2026-11-29)
+      ...HOST_LENT,
+    ]);
+    expect(lent()?.at(-3)?.value).toBe(profiles);
+    expect(BROWSER_PROFILES.name).toBe("vibefield.browser.profiles");
+    fieldDeskLayer({ engine, theme: "light", live, badges });
+    expect(lent()?.map((l) => l.name)).not.toContain(BROWSER_PROFILES.name);
   });
 
   it("IK: lends the desk's hand — the three baked faces by ICE's pen names, every mount the page's one lender", async () => {

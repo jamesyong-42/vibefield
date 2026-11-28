@@ -263,7 +263,9 @@ describe("the device switch — re-cut to that screen about the pane's centre", 
 
   it("its acts are Device, a choice, and Mute, which says Unmute — on the bar and in hand (OM-1; navigation stays on the pane)", () => {
     for (const acts of [PANE_ACTS, PANE_HELD_ACTS]) {
+      // BP-S5b (2026-11-28; BP-D16 B): Browser profile, a choice, before Device
       expect(acts.map((a) => [a.id, a.label])).toEqual([
+        ["profile", "Browser profile"],
         ["device", "Device"],
         ["sound", "Mute"],
       ]);
@@ -274,13 +276,14 @@ describe("the device switch — re-cut to that screen about the pane's centre", 
         );
       }
       expect(typeof acts[0]?.choices).toBe("function");
-      expect(typeof acts[1]?.state).toBe("function");
+      expect(typeof acts[1]?.choices).toBe("function");
+      expect(typeof acts[2]?.state).toBe("function");
     }
     for (const t of PANE_HELD_ACTS) expect(t.kind).toBe("action");
   });
 
   it("Mute says Unmute, its speaker struck through, once every pane is muted — never while one can sound", () => {
-    const [, sound] = PANE_ACTS;
+    const [, , sound] = PANE_ACTS;
     const ctx = (muted: boolean[]) => ({
       world: undefined as never,
       entities: muted.map((_, i) => i as never),
@@ -292,7 +295,7 @@ describe("the device switch — re-cut to that screen about the pane's centre", 
     const unmute = sound?.state?.(ctx([true, true]));
     expect(unmute?.label).toBe("Unmute");
     expect(unmute?.glyph).not.toEqual(sound?.glyph);
-    const [, held] = PANE_HELD_ACTS;
+    const [, , held] = PANE_HELD_ACTS;
     const one = (muted: boolean) => ({
       world: undefined as never,
       entity: 0 as never,

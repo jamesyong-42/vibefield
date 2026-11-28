@@ -1,0 +1,387 @@
+// @vitest-environment node
+// BP-S5b (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list", "The bar's cell", "A switch"; BP-D16 A with both
+// doors, BP-D17 B, BP-D18 A) — THE SWITCH, as the window lends it under the SDK's `BROWSER_PROFILES`: this Mac's profiles
+// (Default first), the one each pane opens in, and the person's choice — kept in this desktop's store, never the board, so
+// it is no transaction and no undo step; main is told the profile used last. The badge's list and the bar's cell reach the
+// same door and land the same profile, and the profile the pane now reads is another face's entry (a new surface). A run's
+// pane and one that lives on another desktop are none of the person's here. An agent never switches one: no agent tool
+// names a profile, and the store refuses an agent's token (fieldd's objects-home-doors rows).
+import {
+  BROWSER_PROFILE_PROP,
+  type BrowserProfiles,
+  INK_TOOLS,
+  TOOL_SCHEMAS,
+  TOOLS,
+} from "@vibefield/contracts";
+import * as pane from "@vibefield/plugin-browser-pane";
+import { BROWSER_PROFILES, type Entity, type KindHost } from "@vibefield/plugin-sdk/desk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { barCells, menuGroups, type SelectionFacts } from "../src/field/desk/bar/bar-model";
+import { publishHomes } from "../src/field/desk/homes/homes";
+import { paneProfileOf, profileAtMaking } from "../src/field/desk/profiles/pane-profile";
+import {
+  badgeOnScreen,
+  createProfileMenu,
+  placeProfileMenu,
+  profileMenuRows,
+  takeProfile,
+} from "../src/field/desk/profiles/profile-menu";
+import { browserProfilesDoor } from "../src/field/desk/profiles/profiles-door";
+import type { WindowProfilesState } from "../src/field/desk/profiles/window-profiles";
+import type { FieldBrowserProfilesHost } from "../src/host";
+import { pageEntryOf } from "../src/surfaces/live/desk-live";
+import { cellOf, type Desktop, desktop, microtasks, PANE, WHERE_MADE } from "./desk-homes-fixture";
+
+const WORK = "p-work0000000000000000";
+const HOME = "p-home0000000000000000";
+const AT = "2026-11-28T00:00:00.000Z";
+const LIST: BrowserProfiles = {
+  profiles: [
+    { id: WORK, label: "Work", color: "violet", createdAt: AT },
+    { id: HOME, label: "Home", color: "aqua", createdAt: AT },
+  ],
+  removed: [],
+  lastUsed: "desk",
+};
+const listed = (list: BrowserProfiles = LIST): WindowProfilesState => ({ is: "listed", list });
+
+const opened: Desktop[] = [];
+const unpublished: (() => void)[] = [];
+afterEach(() => {
+  for (const off of unpublished.splice(0)) off();
+  for (const d of opened.splice(0)) d.dispose();
+});
+
+function homesWith(state: { now: WindowProfilesState }) {
+  const d = desktop("a", undefined, {
+    madeStays: (ce) => profileAtMaking(ce, () => state.now, WHERE_MADE),
+  });
+  opened.push(d);
+  unpublished.push(publishHomes(d.start()));
+  return d;
+}
+
+function hostMakes(d: Desktop, stays?: Record<string, unknown>): string {
+  const widget = d.ce.catalog.widget(PANE);
+  if (widget === undefined) throw new Error("no pane");
+  const e = d.ce.ops.spawnWidget(PANE, {
+    x: 400,
+    y: 40,
+    w: widget.defaultSize.w,
+    h: widget.defaultSize.h,
+    props: {},
+    undoable: false,
+  });
+  d.homes.madeHere(e, stays);
+  return d.keyOf(e);
+}
+
+/** Main's door as the window reaches it: the list it answers, what it was asked. */
+function mainOf(over: { list?: BrowserProfiles; full?: boolean } = {}) {
+  const lastUsed: string[] = [];
+  const created: { label: string; color: string }[] = [];
+  const main = {
+    list: async () => ({ status: "listed" as const, list: over.list ?? LIST }),
+    create: async (params: { label: string; color: string }) => {
+      created.push(params);
+      if (over.full === true) return { status: "refused" as const, reason: "full" as const };
+      return {
+        status: "done" as const,
+        profile: { id: "p-made0000000000000000", ...params, createdAt: AT },
+      };
+    },
+    setLastUsed: async ({ ref }: { ref: string }) => {
+      lastUsed.push(ref);
+      return { status: "done" as const };
+    },
+  } as unknown as FieldBrowserProfilesHost;
+  return { main, lastUsed, created };
+}
+
+/** The door over desktop `d`: its homes keep, the list `state` says, `here` the keys it runs, `runs` those a run made. */
+function doorOf(
+  d: Desktop,
+  over: {
+    state?: { now: WindowProfilesState };
+    here?: (key: string) => boolean;
+    runs?: readonly string[];
+    main?: FieldBrowserProfilesHost;
+  } = {},
+) {
+  const kept: [string, Readonly<Record<string, unknown>>][] = [];
+  const door = browserProfilesDoor({
+    engine: d.ce,
+    list: () => (over.state ?? { now: listed() }).now,
+    onList: () => () => undefined,
+    onHomes: () => () => undefined,
+    livesHere: over.here ?? (() => true),
+    runOf: (key) => (over.runs?.includes(key) === true ? { is: "run" } : { is: "none" }),
+    keep: async (key, patch) => {
+      kept.push([key, patch]);
+      await d.homes.keep(key, patch);
+    },
+    main: over.main ?? mainOf().main,
+  });
+  return { door, kept };
+}
+
+describe("BP-S5b — the window's switch, lent under BROWSER_PROFILES", () => {
+  it("lists this Mac's profiles, Default first and unlit; nothing while the list can't be read", async () => {
+    const d = homesWith({ now: listed() });
+    const state = { now: listed() };
+    const { door } = doorOf(d, { state });
+    expect(door.list()).toEqual([
+      { id: "desk", name: "Default", light: null },
+      { id: WORK, name: "Work", light: "violet" },
+      { id: HOME, name: "Home", light: "aqua" },
+    ]);
+    for (const now of [{ is: "unreadable" }, { is: "waiting" }, { is: "absent" }] as const) {
+      state.now = now;
+      expect(door.list(), now.is).toBeUndefined();
+    }
+  });
+
+  it("answers a pane's own: Default for one that names none, its kept profile — none for a run's pane or one living elsewhere", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const plain = hostMakes(d);
+    const work = hostMakes(d, { [BROWSER_PROFILE_PROP]: WORK });
+    const run = hostMakes(d, { agentRun: "pg-01JA7RUNAAAAAAAAAAAAAAAAAA" });
+    await microtasks();
+    const { door } = doorOf(d, { runs: [run] });
+    expect(door.own(plain)).toBe("desk");
+    expect(door.own(work)).toBe(WORK);
+    expect(door.own(run)).toBeUndefined();
+    expect(doorOf(d, { here: () => false }).door.own(work)).toBeUndefined();
+  });
+
+  it("a switch keeps the profile in this desktop's store and tells main it was used last — NO transaction: the board is untouched and ⌘Z undoes nothing", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const sent = d.sent.length;
+    const m = mainOf();
+    const { door, kept } = doorOf(d, { main: m.main });
+    await expect(door.choose(key, WORK)).resolves.toEqual({ is: "chosen", id: WORK });
+    await microtasks();
+    expect(kept).toEqual([[key, { [BROWSER_PROFILE_PROP]: WORK }]]);
+    expect(d.store.entries.get(key)?.props[BROWSER_PROFILE_PROP]).toBe(WORK);
+    expect(cellOf(d, key, "props")[BROWSER_PROFILE_PROP]).toBe("");
+    expect(m.lastUsed).toEqual([WORK]);
+    expect(d.sent.length).toBe(sent);
+    expect(d.ce.docs.undo()).toBe(false);
+    // the pane now reads it: another face's entry — a new surface (desk-live mints by it)
+    expect(paneProfileOf(d.ce, key, listed())).toMatchObject({ is: "listed", ref: WORK });
+    expect(pageEntryOf(key, WORK)).not.toBe(pageEntryOf(key, "desk"));
+  });
+
+  it("refuses, writing nothing: a profile not on the list, a run's pane, a pane living elsewhere", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    for (const [what, over, id] of [
+      ["not listed", {}, "p-none0000000000000000"],
+      ["a run's pane", { runs: [key] }, WORK],
+      ["elsewhere", { here: () => false }, WORK],
+    ] as const) {
+      const m = mainOf();
+      const { door, kept } = doorOf(d, { ...over, main: m.main });
+      const taken = await door.choose(key, id);
+      expect(taken.is, what).toBe("refused");
+      expect(kept, what).toEqual([]);
+      expect(m.lastUsed, what).toEqual([]);
+    }
+  });
+
+  it("New browser profile…: made with the next free light, the pane opened in it; a taken name and this Mac's most are refused in the form's words", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const m = mainOf();
+    const { door, kept } = doorOf(d, { main: m.main });
+    await expect(door.create(key, "  Clients ")).resolves.toEqual({
+      is: "chosen",
+      id: "p-made0000000000000000",
+    });
+    expect(m.created).toEqual([{ label: "Clients", color: "rose" }]);
+    expect(kept).toEqual([[key, { [BROWSER_PROFILE_PROP]: "p-made0000000000000000" }]]);
+    const taken = await doorOf(d, { main: mainOf().main }).door.create(key, "work");
+    expect(taken).toEqual({ is: "refused", said: "There's already a profile named Work." });
+    const full = await doorOf(d, { main: mainOf({ full: true }).main }).door.create(key, "Other");
+    expect(full).toMatchObject({ is: "refused" });
+    expect(full.is === "refused" ? full.said : "").toMatch(/at most 63 browser profiles/);
+  });
+
+  it("BOTH DOORS land the same profile: the badge's list and the bar's cell reach the one switch", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const a = hostMakes(d);
+    const b = hostMakes(d);
+    await microtasks();
+    const { door, kept } = doorOf(d);
+    // the badge's list: its row taken
+    await takeProfile({ key: a, badge: { x0: 0, y0: 0, x1: 1, y1: 1 }, view: VIEW, door }, HOME);
+    // the bar's cell: the kind's own act over pane b, through the host's service
+    const keys = new Map([[d.entity(b), b]]);
+    const local = pane.createPaneLocal({
+      pass: () => undefined,
+      use: <T>(k: { name: string }) =>
+        (k.name === BROWSER_PROFILES.name ? door : undefined) as T | undefined,
+      keyOf: (e: Entity) => keys.get(e),
+    } as unknown as KindHost);
+    const world = {} as never;
+    pane.setKeeper(world, local);
+    const [cell] = pane.PANE_ACTS;
+    cell?.run({ world, entities: [d.entity(b)] } as never, { id: HOME });
+    await microtasks();
+    pane.setKeeper(world, undefined);
+    expect(kept).toEqual([
+      [a, { [BROWSER_PROFILE_PROP]: HOME }],
+      [b, { [BROWSER_PROFILE_PROP]: HOME }],
+    ]);
+    expect(door.own(a)).toBe(HOME);
+    expect(door.own(b)).toBe(HOME);
+  });
+});
+
+const VIEW = { width: 1280, height: 800 };
+
+describe("BP-S5b — the badge's list: its rows and where it grows", () => {
+  it("its rows: this Mac's profiles, the pane's own checked; none for a pane that is none of the person's", () => {
+    const door = {
+      list: () => [
+        { id: "desk", name: "Default", light: null },
+        { id: WORK, name: "Work", light: "violet" },
+      ],
+      own: (key: string) => (key === "mine" ? WORK : undefined),
+    };
+    expect(profileMenuRows(door, "mine")).toEqual([
+      { id: "desk", name: "Default", light: null, current: false },
+      { id: WORK, name: "Work", light: "violet", current: true },
+    ]);
+    expect(profileMenuRows(door, "a run's")).toBeUndefined();
+    expect(profileMenuRows({ ...door, list: () => undefined }, "mine")).toBeUndefined();
+  });
+
+  it("grows down, 6 under the badge's foot with its start 6 before the badge's; up where it would cross 8 above the line; clamped to the sides", () => {
+    const badge = { x0: 400, y0: 200, x1: 450, y1: 216 };
+    expect(placeProfileMenu(badge, { width: 220, height: 180 }, VIEW)).toEqual({
+      x: 394,
+      y: 222,
+      up: false,
+      height: 180,
+      scroll: false,
+    });
+    // near the foot: up, its foot 6 over the badge's top
+    const low = { x0: 400, y0: 600, x1: 450, y1: 616 };
+    expect(placeProfileMenu(low, { width: 220, height: 180 }, VIEW)).toMatchObject({
+      y: 600 - 6 - 180,
+      up: true,
+    });
+    // at the window's start or end: kept 16 in
+    expect(placeProfileMenu({ ...badge, x0: 2, x1: 40 }, { width: 220, height: 80 }, VIEW).x).toBe(
+      16,
+    );
+    expect(
+      placeProfileMenu({ ...badge, x0: 1250, x1: 1270 }, { width: 220, height: 80 }, VIEW).x,
+    ).toBe(1280 - 16 - 220);
+    // fitting neither way: the roomier side, and it scrolls
+    const tall = placeProfileMenu(
+      { x0: 400, y0: 380, x1: 450, y1: 396 },
+      { width: 220, height: 900 },
+      VIEW,
+    );
+    expect(tall.scroll).toBe(true);
+  });
+
+  it("a badge on the desk is placed through the camera; one in hand is already on the screen", () => {
+    const camera = { x: 100, y: 50, zoom: 2 };
+    expect(badgeOnScreen({ on: "desk", cx: 120, cy: 60, w: 10, h: 4 }, camera)).toEqual({
+      x0: 30,
+      y0: 16,
+      x1: 50,
+      y1: 24,
+    });
+    expect(badgeOnScreen({ on: "screen", cx: 300, cy: 200, w: 40, h: 16 }, camera)).toEqual({
+      x0: 280,
+      y0: 192,
+      x1: 320,
+      y1: 208,
+    });
+  });
+
+  it("one list at a time: opening another replaces it; closing tells once", () => {
+    const store = createProfileMenu();
+    const told = vi.fn();
+    store.subscribe(told);
+    const door = {} as never;
+    store.open({ key: "a", badge: { x0: 0, y0: 0, x1: 1, y1: 1 }, view: VIEW, door });
+    store.open({ key: "b", badge: { x0: 0, y0: 0, x1: 1, y1: 1 }, view: VIEW, door });
+    expect(store.state()?.key).toBe("b");
+    store.close();
+    store.close();
+    expect(store.state()).toBeNull();
+    expect(told).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("BP-S5b — a pane that lives on another desktop shows neither door", () => {
+  const PANE_WORDS = {
+    type: "vibefield.browser-pane",
+    title: "Browser pane",
+    state: null,
+    label: "Browser pane",
+  };
+  const facts = (elsewhere: boolean): SelectionFacts => ({
+    count: 1,
+    locked: false,
+    words: [PANE_WORDS],
+    openable: true,
+    downloadable: false,
+    commentable: true,
+    elsewhere,
+    // the pane's acts as its kind declares them, Browser profile first
+    menu: pane.PANE_ACTS.map((act) => ({
+      id: act.id,
+      label: act.label,
+      ...(act.id === "profile"
+        ? { choices: [{ id: "desk", label: "Default", current: true }] }
+        : {}),
+    })),
+  });
+  const cellIds = (f: SelectionFacts) =>
+    barCells(f, "mac").flatMap((cell) => ("id" in cell ? [cell.id] : []));
+  const rowIds = (f: SelectionFacts) => menuGroups(f, "mac").flatMap((g) => g.map((r) => r.id));
+
+  it("where it lives the bar's cell stands before Device; on another desktop no profile cell, and More offers none", () => {
+    expect(cellIds(facts(false)).slice(0, 3)).toEqual(["profile", "device", "sound"]);
+    expect(cellIds(facts(true))).not.toContain("profile");
+    expect(rowIds(facts(true)).some((id) => id.includes("profile"))).toBe(false);
+  });
+  // (its badge control there: plugins/browser-pane test/profile.test.ts — the kind lays no badge and takes no tap)
+});
+
+describe("BP-S5b (EL7) — an agent never switches a pane's profile", () => {
+  it("no agent tool names a browser profile — not by its name, nor in its input — and the pane declares no tool of its own", () => {
+    const named = /(^|_)profile($|_)/u;
+    expect(TOOLS.filter((tool) => named.test(tool.name)).map((tool) => tool.name)).toEqual([]);
+    expect(INK_TOOLS.filter((tool) => named.test(tool.name))).toEqual([]);
+    // (browser_tools_profiles lists the tools an agent holds; it reads, and touches no page)
+    expect(TOOLS.find((tool) => tool.name === "browser_tools_profiles")?.readOnly).toBe(true);
+    const keysOf = (schema: unknown): string[] => {
+      const shape = (schema as { shape?: Record<string, unknown> }).shape;
+      return shape === undefined ? [] : Object.keys(shape);
+    };
+    // no tool that works an object or a page takes a `profile`; the one tool that does take one is agent_spawn, whose
+    // `profile` is the AGENT profile set it runs under (the profiles room, scope "profiles"), never a browser's
+    const scopeOf = (name: string) => TOOLS.find((tool) => tool.name === name)?.scope;
+    const taking = Object.entries(TOOL_SCHEMAS)
+      .filter(([, io]) => keysOf(io.input).includes(BROWSER_PROFILE_PROP))
+      .map(([name]) => [name, scopeOf(name)]);
+    expect(taking).toEqual([["agent_spawn", "profiles"]]);
+    expect(JSON.stringify(pane.browserPaneManifest)).toContain('"tools":[]');
+  });
+});

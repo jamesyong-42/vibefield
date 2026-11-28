@@ -1,0 +1,144 @@
+/* THE BADGE'S LIST (track BP, BP-S5b, 2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"; §5 "Menus are
+ * solid"): the frame's solid menu (menu.css's anatomy) grown from a pane's badge — placed by the view
+ * (`--vf-profile-menu-x`, `-y`, `-h` while it scrolls), over the stage and under the frame, the bar's layer. Each
+ * profile's row: the check 14 at its start in primary ink (as a choice's list checks), the profile's light a 6 dot
+ * (§2.11, the chrome's badge's dot: one value in both themes), the name. A hairline, then New browser profile…, its
+ * Name field opening under it with Create at its end. Tokens only. */
+
+.vf-profile-menu {
+  position: absolute;
+  z-index: 31;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 220px;
+  max-width: 320px;
+  max-height: var(--vf-profile-menu-h, none);
+  overflow: hidden;
+  transform: translate(var(--vf-profile-menu-x, 0px), var(--vf-profile-menu-y, 0px));
+  visibility: hidden;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.vf-profile-menu[data-placed] {
+  visibility: visible;
+}
+
+.vf-profile-menu[data-scroll] {
+  overflow-y: auto;
+}
+
+.vf-profile-menu-check {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
+  align-items: center;
+  color: var(--vf-text-primary);
+}
+
+/* a profile's light: a 6 dot with its own glow; Default wears none (its place kept, the names in one column) */
+.vf-profile-menu-light {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.vf-profile-menu-light[data-light="violet"] {
+  background: var(--vf-profile-violet);
+  box-shadow: 0 0 4px var(--vf-profile-violet);
+}
+
+.vf-profile-menu-light[data-light="aqua"] {
+  background: var(--vf-profile-aqua);
+  box-shadow: 0 0 4px var(--vf-profile-aqua);
+}
+
+.vf-profile-menu-light[data-light="rose"] {
+  background: var(--vf-profile-rose);
+  box-shadow: 0 0 4px var(--vf-profile-rose);
+}
+
+.vf-profile-menu-light[data-light="lime"] {
+  background: var(--vf-profile-lime);
+  box-shadow: 0 0 4px var(--vf-profile-lime);
+}
+
+.vf-profile-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* between the profiles and New browser profile…: the strong hairline, 10 in, 4 above and below (the bar grown's) */
+.vf-profile-menu-sep {
+  height: 1px;
+  flex: none;
+  margin: 4px 10px;
+  border: 0;
+  background: var(--vf-hairline-strong);
+}
+
+/* New browser profile…'s Name, under its row: the bar's choice fields' measure (§8 "The bar grown") */
+.vf-profile-menu-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 4px 10px 8px 34px;
+}
+
+.vf-profile-menu-field-label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--vf-text-secondary);
+  font: 500 11px / 1.2 var(--vf-font-sans);
+}
+
+.vf-profile-menu-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  color: var(--vf-text-primary);
+  background: color-mix(in srgb, var(--vf-foreground) 8%, transparent);
+  font: 500 13px / 1 var(--vf-font-sans);
+}
+
+.vf-profile-menu-input:focus-visible {
+  outline: 2px solid var(--vf-select);
+  outline-offset: 2px;
+}
+
+/* Create: the inverted solid, 32 tall, corners 16; faint while the name is empty */
+.vf-profile-menu-make {
+  height: 32px;
+  flex: none;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--vf-foreground-inverse);
+  background: var(--vf-foreground);
+  font: 500 13px / 1 var(--vf-font-sans);
+  cursor: pointer;
+}
+
+.vf-profile-menu-make[data-waits] {
+  color: color-mix(in srgb, var(--vf-text-faint) 55%, transparent);
+  background: color-mix(in srgb, var(--vf-foreground) 8%, transparent);
+  cursor: default;
+}
+
+/* a refusal in the form's words, under the rows */
+.vf-profile-menu-said {
+  margin: 0;
+  padding: 2px 10px 6px 34px;
+  color: var(--vf-ink-danger);
+  font: 400 11px / 1.35 var(--vf-font-sans);
+}

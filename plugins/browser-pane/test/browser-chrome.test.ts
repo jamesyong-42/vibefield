@@ -33,7 +33,12 @@ describe("browser chrome", () => {
   });
 
   it("keeps navigation keys available without duplicating their buttons in the object menu", () => {
-    expect(PANE_TOOLS.filter((t) => t.bar !== false).map((t) => t.id)).toEqual(["device", "sound"]);
+    // BP-S5b (2026-11-28): Browser profile before Device
+    expect(PANE_TOOLS.filter((t) => t.bar !== false).map((t) => t.id)).toEqual([
+      "profile",
+      "device",
+      "sound",
+    ]);
     for (const id of ["back", "forward", "reload", "address"])
       expect(PANE_TOOLS.find((t) => t.id === id)?.keys?.length).toBeGreaterThan(0);
   });
