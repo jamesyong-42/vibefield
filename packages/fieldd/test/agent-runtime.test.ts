@@ -788,7 +788,13 @@ describe("Agent Profiles (AR-S2) — puppeteer's profile sets, one folder each u
     const deleted = (await win.call("agents.profileSets.delete", {
       set: "work",
     })) as AgentsProfileSetsDeleteResult;
-    expect(deleted).toEqual({ deleted: true, stopped: 0 });
+    // HR-V4 (vh-6, 2026-11-28; S16 item 5) — changed in the open: the answer says what became of the profile's
+    // history; a delete that asks nothing keeps it (`kept`, its store's figures as rosetta lists them)
+    expect(deleted).toEqual({
+      deleted: true,
+      stopped: 0,
+      history: expect.objectContaining({ state: "kept" }),
+    });
     expect(existsSync(folder)).toBe(false);
     expect(recordOnDisk(dataDir).retired).toEqual([
       expect.objectContaining({ profile_id: persona.profileId, label: "Work" }),

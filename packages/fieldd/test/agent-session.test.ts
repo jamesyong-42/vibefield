@@ -3854,7 +3854,9 @@ describe("Agent Profiles over the REAL floor (AR-S2) — sessions and sign-ins",
     const deleted = (await win.call("agents.profileSets.delete", {
       set: work.set,
     })) as AgentsProfileSetsDeleteResult;
-    expect(deleted).toEqual({ deleted: true, stopped: 1 });
+    // HR-V4 (vh-6, 2026-11-28; S16 item 5) — changed in the open: the answer says what became of the profile's
+    // history; this profile kept no bulk under the scripted daemon (`none`)
+    expect(deleted).toEqual({ deleted: true, stopped: 1, history: { state: "none" } });
     expect(existsSync(work.folder)).toBe(false);
     // the run is over; its pane stays until someone closes it (MF-1f), and
     // it offers no resume — the sign-in it would continue in is gone
