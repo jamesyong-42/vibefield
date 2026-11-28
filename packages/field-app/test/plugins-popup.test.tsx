@@ -19,6 +19,7 @@ import {
   CATALOG_LISTED,
   CATALOG_SHELF,
   CATALOG_UPDATES,
+  PLUGINS_FIXTURE_BROWSER_SNAPSHOT,
   PLUGINS_FIXTURE_CANDIDATE,
   PLUGINS_FIXTURE_DOWNLOADS,
   PLUGINS_FIXTURE_HELD_SNAPSHOT,
@@ -2402,6 +2403,67 @@ describe("the window coming back fresh (MK-E6; MK-UC's UC-C)", () => {
       expect(pop()).toBeNull();
       expect(sessionStorage.getItem(NOTE_KEY)).toBeNull();
     } finally {
+      resetPluginUpdates();
+    }
+  });
+});
+
+/** A window whose frame opens the popup from a door that names a page (ChromeLayer's `openPlugins`, its third word). */
+function PageDoorWindow({
+  client,
+  surface,
+  openPage,
+}: {
+  client: FielddClient;
+  surface: FrameSurface | null;
+  openPage: string | null;
+}): ReactElement {
+  return (
+    <FielddProvider client={client}>
+      <FramePlugins
+        view="canvas"
+        surface={surface}
+        onSurfaceChange={() => undefined}
+        openOn="installed"
+        openPage={openPage}
+      />
+    </FielddProvider>
+  );
+}
+
+// BP mend 2 (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list") — the badge's Browser settings… opens the
+// Browser's page in Plugins…: the frame's one way in names the page, and the popup opens on it, from Installed.
+describe("a door that names a plugin's page (BP mend 2: the badge's Browser settings…)", () => {
+  it("opens the popup on the Browser's page, from Installed — and the next door that names none opens on its tab", async () => {
+    const before = getPluginRegistrySnapshot();
+    resetPluginUpdates();
+    setPluginRegistrySnapshot(PLUGINS_FIXTURE_BROWSER_SNAPSHOT);
+    try {
+      const { client } = fielddAnswering(async () => found(0));
+      act(() =>
+        root.render(
+          <PageDoorWindow client={client} surface={null} openPage="vibefield.browser-pane" />,
+        ),
+      );
+      act(() =>
+        root.render(
+          <PageDoorWindow client={client} surface="plugins" openPage="vibefield.browser-pane" />,
+        ),
+      );
+      await settle();
+      expect(pop()).not.toBeNull();
+      expect(pageTitle()).toBe("Browser");
+      expect(document.body.querySelector(".vf-plugins-back")?.textContent).toBe(
+        words.PLUGINS_TAB_WORDS.installed,
+      );
+      // folded, then opened by a door that names no page: Installed's list, no page
+      act(() => root.render(<PageDoorWindow client={client} surface={null} openPage={null} />));
+      act(() => root.render(<PageDoorWindow client={client} surface="plugins" openPage={null} />));
+      await settle();
+      expect(pageTitle()).toBeNull();
+      expect(chosen()).toBe(words.PLUGINS_TAB_WORDS.installed);
+    } finally {
+      setPluginRegistrySnapshot(before ?? { generation: 0, problems: [], plugins: [] });
       resetPluginUpdates();
     }
   });

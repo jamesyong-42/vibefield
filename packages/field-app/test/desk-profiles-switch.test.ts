@@ -26,8 +26,16 @@ import {
   profileMenuRows,
   takeProfile,
 } from "../src/field/desk/profiles/profile-menu";
-import { browserProfilesDoor } from "../src/field/desk/profiles/profiles-door";
+import {
+  browserProfilesDoor,
+  type ProfilesDoorDeps,
+} from "../src/field/desk/profiles/profiles-door";
 import type { WindowProfilesState } from "../src/field/desk/profiles/window-profiles";
+import {
+  openPluginPage,
+  publishPluginPageDoor,
+  resetPluginPageDoorForTest,
+} from "../src/frame/plugin-page-door";
 import type { FieldBrowserProfilesHost } from "../src/host";
 import { pageEntryOf } from "../src/surfaces/live/desk-live";
 import { cellOf, type Desktop, desktop, microtasks, PANE, WHERE_MADE } from "./desk-homes-fixture";
@@ -106,10 +114,12 @@ function doorOf(
     here?: (key: string) => boolean;
     runs?: readonly string[];
     main?: FieldBrowserProfilesHost;
+    pages?: Pick<ProfilesDoorDeps, "ownerOf" | "openPage">;
   } = {},
 ) {
   const kept: [string, Readonly<Record<string, unknown>>][] = [];
   const door = browserProfilesDoor({
+    ...over.pages,
     engine: d.ce,
     list: () => (over.state ?? { now: listed() }).now,
     onList: () => () => undefined,
@@ -244,6 +254,54 @@ describe("BP-S5b — the window's switch, lent under BROWSER_PROFILES", () => {
     ]);
     expect(door.own(a)).toBe(HOME);
     expect(door.own(b)).toBe(HOME);
+  });
+});
+
+// BP mend 2 (2026-11-28; DESIGN.md §8 "Its list") — Browser settings…: the Browser's page in Plugins…, never Settings.
+// The host names the page by the plugin whose kind the pane is (the window's registry's `ownerOf`), never by a plugin id
+// it spells, and opens it through the frame's one way into Plugins… (ChromeLayer's `openPlugins`, published as a door).
+describe("BP mend 2 — Browser settings… opens the Browser's page in Plugins…", () => {
+  afterEach(() => resetPluginPageDoorForTest());
+
+  it("opens Plugins… on the page of the plugin whose kind the pane is; nothing for a key not on the board or a kind no plugin owns", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const opened: string[] = [];
+    const owners: string[] = [];
+    const { door } = doorOf(d, {
+      pages: {
+        ownerOf: (type) => {
+          owners.push(type);
+          return type === PANE ? "the-pane's-plugin" : undefined;
+        },
+        openPage: (plugin) => {
+          opened.push(plugin);
+          return true;
+        },
+      },
+    });
+    expect(door.openSettings?.(key)).toBe(true);
+    expect(owners).toEqual([PANE]);
+    expect(opened).toEqual(["the-pane's-plugin"]);
+    expect(door.openSettings?.("no-such-key")).toBe(false);
+    const none = doorOf(d, { pages: { ownerOf: () => undefined, openPage: () => true } }).door;
+    expect(none.openSettings?.(key)).toBe(false);
+    expect(opened).toEqual(["the-pane's-plugin"]);
+    // a host with no way into Plugins… lends no such door: the list shows no row
+    expect(doorOf(d).door.openSettings).toBeUndefined();
+  });
+
+  it("the frame's door: a page opened only once the frame has published its way in, and through it alone", () => {
+    expect(openPluginPage("the-pane's-plugin")).toBe(false);
+    const asked: string[] = [];
+    const off = publishPluginPageDoor((plugin) => asked.push(plugin));
+    expect(openPluginPage("the-pane's-plugin")).toBe(true);
+    expect(asked).toEqual(["the-pane's-plugin"]);
+    off();
+    expect(openPluginPage("the-pane's-plugin")).toBe(false);
+    expect(asked).toEqual(["the-pane's-plugin"]);
   });
 });
 

@@ -1384,6 +1384,16 @@
   pointer-events: none;
 }
 
+/* BP mend 2 (2026-11-28) — the badge's list's plate: the shipping list grown from a stand-in for the pane's badge, which the
+   desk draws in the pane's glass (a lit capsule leading the address, DESIGN.md §8 "A pane's browser profile"): its box in
+   the film's black, nothing of its drawing copied */
+.vf-ds-profile-badge {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--vf-profile-badge);
+  pointer-events: none;
+}
+
 /* IK — the words bar's plates: the words selected on the sheet, under the desk's wash (DESIGN.md §8 "The words bar": the
    pencil, `--vf-tutor`'s value, at 28%, square to the line) — a stand-in where the desk draws its own */
 .vf-ds-bar-wash {

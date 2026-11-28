@@ -8,6 +8,7 @@ import type { BrowserProfiles, BrowserProfileTaken } from "@vibefield/plugin-sdk
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PaneProfileMenuPlate } from "../src/design-system/PaneProfileMenuPreview";
 import { PaneProfileMenu } from "../src/field/desk/profiles/PaneProfileMenu";
 import { createProfileMenu, type ProfileMenuStore } from "../src/field/desk/profiles/profile-menu";
 
@@ -157,5 +158,85 @@ describe("BP-S5b — the badge's list", () => {
     // a run's pane, or one living elsewhere: no rows, so no list
     open(doorOf().door, "a-run's-pane");
     expect(store.state()).toBeNull();
+  });
+});
+
+// BP mend 2 (2026-11-28; DESIGN.md §8 "Its list") — Browser settings…, the list's foot: it opens the Browser's page in
+// Plugins… through the host's door (`openSettings`), never Settings; a host that lends no such door shows no row.
+describe("BP mend 2 — Browser settings… at the badge's list's foot", () => {
+  const items = () => [...host.querySelectorAll<HTMLButtonElement>(".vf-menu-row")];
+  const settings = () => host.querySelector<HTMLButtonElement>('[data-act="browser-settings"]');
+
+  it("stands at the list's foot, after New browser profile… and its Name field; none where the host lends no door", () => {
+    const d = doorOf();
+    render();
+    open({ ...d.door, openSettings: () => true });
+    expect(items().map((row) => row.textContent)).toEqual([
+      "Default",
+      "Work",
+      "Home",
+      "New browser profile…",
+      "Browser settings…",
+    ]);
+    expect(items().at(-1)).toBe(settings());
+    expect(settings()?.getAttribute("role")).toBe("menuitem");
+    // the Name field opens under its own row: Browser settings… stays the foot, after it
+    act(() => host.querySelector<HTMLButtonElement>('[data-act="new-profile"]')?.click());
+    const field = host.querySelector(".vf-profile-menu-field");
+    expect(field).not.toBeNull();
+    expect(
+      (field?.compareDocumentPosition(settings() as Node) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    act(() => store.close());
+    open(d.door);
+    expect(settings()).toBeNull();
+    expect(items().at(-1)?.textContent).toBe("New browser profile…");
+  });
+
+  it("its press asks the host to open the Browser's page in Plugins… for this pane, and the list closes", () => {
+    const openSettings = vi.fn((_key: string) => true);
+    render();
+    open({ ...doorOf().door, openSettings });
+    act(() => settings()?.click());
+    expect(openSettings.mock.calls).toEqual([["pane-1"]]);
+    expect(store.state()).toBeNull();
+    expect(menu()).toBeNull();
+    // a host that opened nothing: the list stays, and nothing is said
+    open({ ...doorOf().door, openSettings: () => false });
+    act(() => settings()?.click());
+    expect(store.state()).not.toBeNull();
+    expect(host.querySelector(".vf-profile-menu-said")).toBeNull();
+  });
+});
+
+// BP mend 2 (2026-11-28; docs/UI_SYSTEM.md, Catalog fidelity) — THE CATALOG'S PLATE: the shipping list standing open over
+// its fixture door, three profiles with the pane's own marked and the two acts at its foot; the window's closers are not
+// bound there, and it takes no focus.
+describe("BP mend 2 — the badge's list on its catalog plate", () => {
+  it("stands open on the plate: three profiles, the pane's own checked, New browser profile… then Browser settings…", () => {
+    act(() => root.render(createElement(PaneProfileMenuPlate, { caption: "plate" })));
+    expect(menu()?.hasAttribute("data-placed")).toBe(true);
+    expect(host.querySelector(".vf-menu-eye")?.textContent).toBe("Open this page in");
+    expect(rows().map((r) => [r.textContent, r.getAttribute("aria-checked")])).toEqual([
+      ["Default", "false"],
+      ["Work", "true"],
+      ["Home", "false"],
+    ]);
+    expect(
+      [...host.querySelectorAll<HTMLButtonElement>(".vf-menu-row")]
+        .slice(-2)
+        .map((r) => r.textContent),
+    ).toEqual(["New browser profile…", "Browser settings…"]);
+    // grown from the badge's box by the product's own placing: 6 under it, its start 6 before it
+    expect(menu()?.getAttribute("data-dir")).toBe("down");
+    expect(menu()?.style.getPropertyValue("--vf-profile-menu-x")).toBe("190px");
+    expect(menu()?.style.getPropertyValue("--vf-profile-menu-y")).toBe("134px");
+    // the plate binds none of the window's closers and takes no focus
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(menu()).not.toBeNull();
+    expect(host.contains(document.activeElement)).toBe(false);
   });
 });

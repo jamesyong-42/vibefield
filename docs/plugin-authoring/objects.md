@@ -413,6 +413,12 @@ export interface BrowserProfiles {
   create(key: string, name: string): Promise<BrowserProfileTaken>;
   /** The badge's list: the host's own solid menu, grown from the badge of pane `key` at `at`. False: no list here. */
   openList?(key: string, at: BrowserProfileBadgeAt): boolean;
+  /** Browser settings… (BP mend 2, 2026-11-28): the host opens the Browser's own page in Plugins…, the page of the plugin
+   * whose kind pane `key` is. That page holds the Browser's settings (this Mac's browser profiles, Clear data… and Delete…
+   * on each, and Clear all data…), and it is never Settings, which holds none of them. The host names the page by the
+   * pane's kind, so a kind names no plugin. False: nothing opened (no Plugins… in this host, or no such pane on the
+   * board). Not lent: the host has no way into Plugins…, and Browser settings… is not offered. */
+  openSettings?(key: string): boolean;
   /** Tell `listener` whenever the list or a pane's profile may have moved. Answers the way to stop telling it. */
   changed?(listener: () => void): () => void;
 }

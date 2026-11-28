@@ -266,7 +266,8 @@ export interface PluginsProps {
   updates?: number | null;
   /** Whether a page says a power's Mac note (and "this Mac" where a power names the machine). */
   onMac?: boolean;
-  /** A plugin whose page each opening starts on, from the tab it starts on (a plate's; the product passes none). */
+  /** A plugin whose page each opening starts on, from the tab it starts on (a plate's; the product's when a door names
+   * one, BP mend 2: a pane's badge's Browser settings…). */
   initialPage?: string | null;
   /** fieldd isn't answering this window (MK-4c2a): no switch takes a press. A plate passes a fixture's. */
   away?: boolean;
@@ -1620,13 +1621,16 @@ function RuntimeRead({ onRead }: { onRead: (failed: ReadonlySet<string>) => void
  * the power it holds — over this window's host doors (`peekHost()`, main's
  * browser profiles), with this desktop's word on its browser's sign-ins
  * (`browserSignIns`, ChromeLayer's read of the desktop's state, BP-1c), as it
- * feeds Discover's tile its doors. */
+ * feeds Discover's tile its doors. BP mend 2 (2026-11-28): and on the page its
+ * door names (`openPage`: a pane's badge's Browser settings… names the
+ * Browser's), from the tab it opens on; every other door names none. */
 export function FramePlugins({
   view,
   surface,
   onSurfaceChange,
   openOn = "discover",
   openCategory = "",
+  openPage = null,
   onMac = false,
   browserSignIns,
 }: {
@@ -1635,6 +1639,8 @@ export function FramePlugins({
   onSurfaceChange: (next: FrameSurface | null) => void;
   openOn?: PluginsTab;
   openCategory?: string;
+  /** BP mend 2: the plugin whose page the opening starts on (a door's; none: the tab's list) */
+  openPage?: string | null;
   onMac?: boolean;
   /** BP-1c: whether this desktop's browser keeps sign-ins across a restart, as main found it; absent: it said nothing */
   browserSignIns?: DesktopBrowserSignIns | undefined;
@@ -1692,7 +1698,7 @@ export function FramePlugins({
         failed={failed}
         initialTab={carried === null ? openOn : (carried.page?.from ?? "updates")}
         initialCategory={carried === null ? openCategory : ""}
-        initialPage={carried?.page?.id ?? null}
+        initialPage={carried === null ? openPage : (carried.page?.id ?? null)}
         resume={carried}
         holdKeys={view === "godview" ? godview?.holdKeys : undefined}
         onCatalog={takeCount}

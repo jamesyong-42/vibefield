@@ -13,6 +13,7 @@ import "../../../frame/menu.css";
 import "./profile-menu.css";
 import {
   makeProfile,
+  openBrowserSettings,
   PROFILE_MENU,
   PROFILE_MENU_NAME_MAX,
   PROFILE_MENU_WORDS,
@@ -32,32 +33,54 @@ import {
 // switch: no undo step) and the list closes; a refusal is said under the rows in the form's words and the list stays.
 // New browser profile… opens its Name field under its row, Create at its end. Esc, a press outside it, a wheel over the
 // desk, the window's blur or the desk hidden (`hidden`) closes it. Over the stage, under the frame (the bar's layer).
+// BP mend 2 (2026-11-28): the foot is Browser settings…, under the Name field when it is open; its press asks the host to
+// open the Browser's page in Plugins… and the list closes (one the host could not open stays, saying nothing). A catalog
+// plate mounts this view over a fixture door and a list that stands, binding none of the window's closers and taking no
+// focus (`bindWindow`, `takeFocus`), as the Plugins plates bind no Esc.
 
 export interface PaneProfileMenuProps {
   /** The desk is not shown now (a covered view, the board out, a sheet): the list closes. */
   readonly hidden: boolean;
-  /** The store (the window's one by default; a test's own). */
+  /** The store (the window's one by default; a test's own, or a plate's). */
   readonly store?: ProfileMenuStore;
+  /** Whether the window's closers are heard: Esc, a press elsewhere, a wheel, the blur. A catalog plate binds none. */
+  readonly bindWindow?: boolean;
+  /** Whether opening gives the first row the keyboard. A plate drawn open must not. */
+  readonly takeFocus?: boolean;
 }
 
 export function PaneProfileMenu({
   hidden,
   store = profileMenu(),
+  bindWindow = true,
+  takeFocus = true,
 }: PaneProfileMenuProps): ReactElement | null {
   const open = useSyncExternalStore(store.subscribe, store.state, store.state);
   useEffect(() => {
     if (hidden) store.close();
   }, [hidden, store]);
   if (open === null || hidden) return null;
-  return <ProfileMenuOpenView key={open.key} open={open} store={store} />;
+  return (
+    <ProfileMenuOpenView
+      key={open.key}
+      open={open}
+      store={store}
+      bindWindow={bindWindow}
+      takeFocus={takeFocus}
+    />
+  );
 }
 
 function ProfileMenuOpenView({
   open,
   store,
+  bindWindow,
+  takeFocus,
 }: {
   readonly open: ProfileMenuOpen;
   readonly store: ProfileMenuStore;
+  readonly bindWindow: boolean;
+  readonly takeFocus: boolean;
 }): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<ProfileMenuPlace | null>(null);
@@ -89,6 +112,7 @@ function ProfileMenuOpenView({
 
   // it closes as a choice's list does
   useEffect(() => {
+    if (!bindWindow) return;
     const onDown = (ev: PointerEvent) => {
       if (ref.current?.contains(ev.target as Node) !== true) close();
     };
@@ -112,12 +136,13 @@ function ProfileMenuOpenView({
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("blur", close);
     };
-  }, [close]);
+  }, [close, bindWindow]);
 
   // the first row takes the focus, as a grown list's does
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>("[data-profile]")?.focus({ preventScroll: true });
-  }, []);
+    if (takeFocus)
+      ref.current?.querySelector<HTMLElement>("[data-profile]")?.focus({ preventScroll: true });
+  }, [takeFocus]);
 
   // a list that can't be read now, or a pane that is no longer the person's: nothing to offer, the list goes
   useEffect(() => {
@@ -225,6 +250,20 @@ function ProfileMenuOpenView({
           </button>
         </form>
       ) : null}
+      {open.door.openSettings === undefined ? null : (
+        <button
+          type="button"
+          role="menuitem"
+          className="vf-menu-row"
+          data-act="browser-settings"
+          onClick={() => {
+            if (openBrowserSettings(open)) close();
+          }}
+        >
+          <span className="vf-profile-menu-check" aria-hidden="true" />
+          <span className="vf-menu-label">{PROFILE_MENU_WORDS.settings}</span>
+        </button>
+      )}
       {said === null ? null : (
         <p className="vf-profile-menu-said" role="status">
           {said}

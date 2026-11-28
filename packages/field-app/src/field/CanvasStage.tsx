@@ -22,6 +22,7 @@ import {
   emitDeskRetryMarker,
   emitDeskUnavailableMarker,
 } from "../development-console";
+import { openPluginPage } from "../frame/plugin-page-door";
 import { sayStatus, withdrawStatus } from "../frame/status-line";
 import { getHost, peekHost } from "../host";
 import { getRendererLogger } from "../logging";
@@ -309,6 +310,11 @@ export function CanvasStage({
           door: profiles,
         });
       },
+      // BP mend 2 (2026-11-28) — Browser settings…: the page of the plugin whose kind the pane is, by the window's
+      // registry (no plugin's id spelled here), opened through the frame's door into Plugins… (`openPlugins`)
+      ...(registry === undefined
+        ? {}
+        : { ownerOf: (type) => registry.ownerOf(type), openPage: openPluginPage }),
     });
     const factory = fieldDeskLayer({
       engine: ce,

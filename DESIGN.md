@@ -6359,17 +6359,25 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   its start 6 before the badge's (the page's drawing), or up where it would cross 8 above the line, clamped as the bar
   grown is, over the stage and never over the frame, and it closes as a choice's list does. *Said:* the page drew the
   check at the row's end in the selection's blue; a choice's list checks at the row's start in primary ink, and
-  `--vf-select` is the selection's alone (§2.5). **At rest a pane takes no press on a part** (its parts are named only
-  in hand, `plugins/browser-pane/src/kind.ts` `hit`), so until the desk can take one, the first click selects the pane
-  and the next opens the list ‹draft›, as the page's cost line says. ICE may answer otherwise (to be read on 0.23.0).
+  `--vf-select` is the selection's alone (§2.5). **The first click on the badge opens the list**, and the same press
+  selects the pane, as any tap does ‹draft›. At rest ICE 0.23.0 names no part of a pane (its parts are named only in
+  hand, `plugins/browser-pane/src/kind.ts` `hit`), but its desk tells every tap at rest to the kinds' text parts with
+  its point and the object it hit, and the pane's one text part opens the list from a tap on the badge without taking
+  the editor (`plugins/browser-pane/src/hand.ts` `badgeTaps`). In hand the badge is a part of its own, and a press on it
+  opens the list where the hand shows it. *Corrected 2026-11-28 (BP mend 2; read on ICE 0.23.0 at BP-S5b):* this said
+  that at rest the first click selects the pane and the next opens the list ‹draft›, until the desk could take a press
+  on a part, as the page's cost line said.
   **The bar's cell** (BP-D16 B): **Browser profile** is a choice (§8 "The selection bar", "An act that is a choice")
   **before Device**, on the pane's bar and in the tools in hand: the current profile's name in a choice pill, its
   tooltip "Browser profile: Work". Its list is the badge's under the eyebrow BROWSER PROFILE ‹draft›: the page drew the
-  cell, not its list, and said the bar opens the Browser's page too. It stands on every pane but a run's and one on
-  another desktop, Default's included, so the first profile can be made from it (the page's cost line). Panes in
-  different profiles say **Mixed**, and a profile taken opens each of them in it. Its glyph is `person`, as the page
-  drew it ‹draft›: `person` is a user's glyph elsewhere (the Me menu's New user…), and §13 has none for a browser
-  profile yet.
+  cell, not its list, and said the bar opens the Browser's page too. It stands on every pane, Default's included, so the
+  first profile can be made from it (the page's cost line). **Over a run's pane it is faint and its list empty**
+  ‹draft›, and on another desktop the bar drops it with the kind's other acts (WO-4, §8 "An object that lives on another
+  desktop"). *Corrected 2026-11-28 (BP mend 2):* this said it stands on no run's pane. ICE 0.23.0 keeps a kind's act on
+  every object of its type: a kind may say an act is disabled now (its `state` answers `enabled: false`), never that it
+  is not there, so a run's pane shows the cell, faint and empty. Panes in different profiles say **Mixed**, and a
+  profile taken opens each of them in it. Its glyph is `person`, as the page drew it ‹draft›: `person` is a user's glyph
+  elsewhere (the Me menu's New user…), and §13 has none for a browser profile yet.
   **Its one difference from every other choice:** taking one is never an undo step (below).
   **A switch** opens the same address fresh in the other profile. A page cannot change profile in place, so what was
   half-typed on it and its back and forward history are lost (the page's BP-D16). **⌘Z never undoes it** (BP-D17 B):
@@ -6377,15 +6385,23 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   switches:** an agent never does, and the store that keeps it refuses an agent.
   **New browser profile…** asks for its name in place, its field opening under its row as a choice that asks for values
   does (§8 "The bar grown"), with **Create** at its end ‹draft›. The profile takes the next free light (§2.11), and from
-  a pane's list the page then opens in it ‹draft›.
+  a pane's list the page then opens in it ‹draft›. *Corrected 2026-11-28 (BP mend 2):* the badge's list says **Create**,
+  but on the bar's cell the field ends in the bar's own **Use** ‹draft›. ICE 0.23.0's `ActChoice` takes no confirm label
+  of its own: a choice that asks for values is confirmed by the host's one word, and ICE drops any other key a kind
+  gives a choice. The two say different words until ICE's choices take a confirm label (petition BP-1).
   *Added 2026-11-27 (BP-S7; BP-S3's cap, ruled by VF-PM):* **a Mac keeps at most 63 browser profiles besides Default**,
   64 in all (`BROWSER_PROFILES_NAMED_MAX` and `BROWSER_PROFILES_MAX` in contracts: the most Clear all counts). A 64th
   is refused, said in §9's words wherever it was asked ("This Mac keeps at most 63 browser profiles besides Default.
   Delete one to make another." ‹draft›), and nothing is made; a profile deleted makes room again.
   **A new pane's profile** (BP-D18 A): **the one you used last on this Mac.** Nothing is asked; the badge says where you
-  are. A pane made before profiles existed is in Default. A duplicate keeps its pane's profile (the page's BP-D18),
-  unless it is made on another desktop, where it starts as a new pane does there ‹draft›. **An agent's own pages never
-  use your profiles:** they start signed out and are forgotten when the run ends.
+  are. A pane made before profiles existed is in Default. **A duplicate starts in the one you used last**, as a new pane
+  does, not in its source's ‹draft›: ICE 0.23.0's copy hands the host no source object (Duplicate, ⌘D and the ⌥-drag
+  copy are made inside ICE, and the host first sees the copy at its stamp), and what stays on a Mac is put back to the
+  kind's defaults at the stamp (§8 "An object that lives on another desktop": a copy never carries another object's
+  address). *Corrected 2026-11-28 (BP mend 2):* this said a duplicate keeps its pane's profile (the page's BP-D18),
+  unless it is made on another desktop, where it starts as a new pane does there ‹draft›. It keeps it once ICE's copy
+  names its source to the host (petition BP-2). **An agent's own pages never use your profiles:** they start signed out
+  and are forgotten when the run ends.
   **When its profile is gone** ‹draft›, the pane's notice says so (PT-5b's failed-page notice; its words in §9): a
   profile deleted (BP-D19 A's Delete…), one this Mac does not list, or a list this Mac can't read. Nothing opens in it
   meanwhile, and the badge's list offers the others.
@@ -10133,12 +10149,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         profile but Default's, and Clear all data…; BP-D21 A; the page's words, the rest ‹draft›):
         - **Browser profiles**, its line "Each keeps its own sign-ins and site data, on this Mac.": a list of this Mac's
           profiles, each with its badge (§8 "A pane's browser profile", the chrome's badge), its line counting its panes
-          and its sites ("2 panes · signed in to 4 sites", the page's words), and **Clear data…** and **Delete…**, the
-          second in the danger ink. Default's name stands in an unlit capsule ringed in the strong hairline, its words
-          in tertiary ink and no light, and it carries **Clear data…** alone. Under the list, **New browser profile…**.
-          *Said, ‹draft›:* a site is counted when it keeps data in the profile, which is not always a sign-in; and
-          Default's line counts as the others' do, where the page wrote "Panes made before your first profile", which
-          BP-D18 A makes untrue once a new pane opens in Default.
+          and its sites ("2 panes · signed in to 4 sites", the page's words; *owed*, below), and **Clear data…** and
+          **Delete…**, the second in the danger ink. Default's name stands in an unlit capsule ringed in the strong
+          hairline, its words in tertiary ink and no light, and it carries **Clear data…** alone. Under the list,
+          **New browser profile…**. *Said, ‹draft›:* a site is counted when it keeps data in the profile, which is not
+          always a sign-in; and Default's line counts as the others' do, where the page wrote "Panes made before your
+          first profile", which BP-D18 A makes untrue once a new pane opens in Default.
+          *Owed (BP-S6's count line; marked 2026-11-28, BP mend 2):* no item says its count yet. The line is owed, not
+          dropped, and it waits on two doors that do not exist. None counts a profile's panes across this Mac's boards:
+          the window reads only the open board's kept entries (`field/desk/homes`). None counts its sites in main: main
+          counts only the profiles it cleared and the pages it reloaded (`browser-data.ts`).
           *Added 2026-11-27 (BP-S7; ruled by VF-PM):* the list holds at most 63 profiles besides Default (§8 "A pane's
           browser profile"). New browser profile… past them is refused under the list in its own words (§9), not the
           form's "Couldn't save that. Try again.", since trying again cannot help until one is deleted.
@@ -13878,10 +13898,11 @@ profile** stands before **Device** (§8 "A pane's browser profile"). Its pill sa
 name, then **New browser profile…** and **Browser settings…**; the bar's list says the same under BROWSER PROFILE
 ‹draft›. A profile's name is the person's, as typed and never re-cased, at most 40 characters ‹draft›, and no two of a
 Mac's profiles share one ‹draft›; on a pane it is cut with … past 28 mm. New browser profile… asks for a **Name** and
-says **Create** ‹draft›. **When a pane's profile is gone** ‹draft›, its notice says what happened, then what to do:
-"This page's browser profile was deleted" over "Open it in another from its badge."; "This page's browser profile
-isn't on this Mac" over the same; and "VibeField can't read this Mac's browser profiles" over "This page opens again
-when it can. The desktop's log says why (Settings › Diagnostics)."
+says **Create** ‹draft›; the bar's cell says its own **Use** until ICE's choices take a confirm label (*corrected
+2026-11-28*, §8 "A pane's browser profile"). **When a pane's profile is gone** ‹draft›, its notice says what happened,
+then what to do: "This page's browser profile was deleted" over "Open it in another from its badge."; "This page's
+browser profile isn't on this Mac" over the same; and "VibeField can't read this Mac's browser profiles" over "This page
+opens again when it can. The desktop's log says why (Settings › Diagnostics)."
 
 **The simulator's acts** (track OM, OM-2, 2026-11-25; James's picks on the page *Pane and Phone Menus*: the settings
 picked up, A, and the finish a choice, A) are **Simulator settings…** and **Finish**, on the selection bar and in the
@@ -14394,9 +14415,9 @@ plugins a new VibeField would leave incompatible); and "consent" is never on scr
     with its line over **Cancel** and its act, the act's word without its ellipsis, as Remove… asks with **Remove**.
   - **The Browser's rows**, the page's words: "Browser profiles" · "Each keeps its own sign-ins and site data, on this
     Mac." · an item's line, "2 panes · signed in to 4 sites" ("1 pane", "1 site"; with neither, "No panes · nothing
-    stored yet" ‹draft›) · **Clear data…** · **Delete…** · **New browser profile…** · "Clear all browsing data" ·
-    "Signs every profile out of every site, open or not." · **Clear all data…** · and the form's foot, "These settings
-    stay on this desktop." (above).
+    stored yet" ‹draft›; owed since BP-S6, §8 "The Browser's rows", *marked 2026-11-28*) · **Clear data…** · **Delete…**
+    · **New browser profile…** · "Clear all browsing data" · "Signs every profile out of every site, open or not." ·
+    **Clear all data…** · and the form's foot, "These settings stay on this desktop." (above).
   - Their questions ‹draft›: **Clear data…** "This signs Work out of every site and deletes what its sites stored on
     this Mac. Its open pages reload." over **Cancel** and **Clear data** · **Delete…** "This deletes Work and what its
     sites stored on this Mac. Its panes stay on your desk and ask for another profile." over **Cancel** and **Delete**

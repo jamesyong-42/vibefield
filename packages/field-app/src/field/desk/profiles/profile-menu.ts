@@ -13,6 +13,8 @@ import { BAR, type ScreenBox, type ViewSize } from "../bar/bar-geometry";
 // 6 before the badge's, or up where it would cross 8 above the line, clamped as the bar grown is, over the stage and never
 // over the frame; it closes as a choice's list does (a choice taken, Esc, a press elsewhere, the desk moved). Taking a
 // profile is the host's switch (profiles-door.ts): no transaction, no undo step.
+// BP mend 2 (2026-11-28): the list's foot is Browser settings…, which opens the Browser's page in Plugins… through the
+// host's door (`openSettings`), never Settings; a host that lends no such door offers no row.
 //
 // This file is the menu's state, its rows and its place — PURE but for the one store. The view is PaneProfileMenu.tsx.
 
@@ -22,6 +24,7 @@ export const PROFILE_MENU_WORDS = {
   create: "New browser profile…",
   name: "Name",
   make: "Create",
+  settings: "Browser settings…",
 } as const;
 
 /** The longest name the field takes (the contracts' label bound is the Browser's rows' own). */
@@ -160,6 +163,10 @@ export function profileMenuRows(
 /** A row taken: the host's switch (no transaction), its answer the menu's to say or close on. */
 export const takeProfile = (open: ProfileMenuOpen, id: string): Promise<BrowserProfileTaken> =>
   open.door.choose(open.key, id);
+
+/** Browser settings… pressed: the host opens the Browser's page in Plugins…. False: it opened nothing (or lends no door). */
+export const openBrowserSettings = (open: ProfileMenuOpen): boolean =>
+  open.door.openSettings?.(open.key) === true;
 
 /** Create pressed with a name: made through the host and the pane opened in it; an empty name asks nothing. */
 export const makeProfile = (

@@ -49,6 +49,7 @@ import { HEAD_STATES, HeadLive, HeadPlate } from "../HeadPreview";
 import { NeedsCardLivePlate, NeedsCardPlates } from "../NeedsCardPreview";
 import { NewSparkSpecimen } from "../NewSparkPreview";
 import { PACKAGE_CIRCLE_STATES, PackageCirclePlate } from "../PackageCirclePreview";
+import { PaneProfileMenuPlate } from "../PaneProfileMenuPreview";
 import { PEERS_STATES, PeersPlate } from "../PeersPreview";
 import { PEGBOARD_STATES, PegboardPlate, StageBoard } from "../PegboardPreview";
 import {
@@ -520,6 +521,27 @@ export function ChromeSection({
           the set lacks is the `missing` mark. Taped, Lift the tape and no Duplicate; a missing face
           names its type and word where the acts would stand. More grows the same element into its
           solid menu — up, or down near the top — nearest first, the eyebrow at the far end.
+        </p>
+      </Specimen>
+
+      <Specimen
+        title="The badge's list — a pane's browser profile"
+        source="field/desk/profiles/* · DESIGN.md §8 A pane's browser profile, Its list"
+        bleed
+      >
+        <div className="vf-ds-bar-plates">
+          <PaneProfileMenuPlate
+            key={dark ? "dark" : "light"}
+            caption="Work, the pane's own — three profiles on this Mac"
+          />
+        </div>
+        <p className="vf-ds-stage-caption">
+          A click on a pane's badge (BP-D16 A) grows the frame's solid menu from it, 6 under its
+          foot with its start 6 before it: this Mac's profiles, each with its light and Default
+          unlit, the pane's own checked at the row's start; a hairline; making a new one, whose name
+          field opens under its row; and at the foot the Browser's page in Plugins…, never Settings.
+          Taking a profile opens the page fresh in it and is never an undo step. The pane and its
+          badge are stand-ins: the desk draws the badge in the pane's glass.
         </p>
       </Specimen>
 

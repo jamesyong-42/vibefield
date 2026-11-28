@@ -1,4 +1,4 @@
-import type { CanvasEngine } from "@vibecook/ice";
+import { type CanvasEngine, type Entity, PrefabId } from "@vibecook/ice";
 import { BROWSER_DESK_PROFILE_REF, BROWSER_PROFILE_PROP } from "@vibefield/contracts";
 import type {
   BrowserProfileChoice,
@@ -20,6 +20,9 @@ import type { WindowProfilesState } from "./window-profiles";
 // the list as the Browser's rows check it) and switches the pane to it. Refusals are said in the form's words, never an
 // error's text. A run's pane and one that lives on another desktop are none of the person's here: nothing is offered for
 // them and nothing is written.
+// BP mend 2 (2026-11-28; §8 "Its list"): Browser settings… opens the Browser's page in Plugins…, never Settings. The page
+// is the one of the plugin whose kind the pane is, as the window's registry names it (`ownerOf`), so the host spells no
+// plugin's id; it opens through the frame's one way into Plugins… (`openPage`, ChromeLayer's `openPlugins`).
 
 export interface ProfilesDoorDeps {
   readonly engine: CanvasEngine;
@@ -36,11 +39,30 @@ export interface ProfilesDoorDeps {
   readonly main: FieldBrowserProfilesHost | undefined;
   /** The badge's list, opened by the host (the window's own menu). */
   readonly openList?: BrowserProfiles["openList"];
+  /** BP mend 2: the plugin that contributes an object type (the window's registry), for Browser settings…'s page. */
+  readonly ownerOf?: (type: string) => string | undefined;
+  /** BP mend 2: open Plugins… on a plugin's page (the frame's door); false: nothing opened. With `ownerOf`, the door
+   * offers Browser settings…; without both it offers none. */
+  readonly openPage?: (plugin: string) => boolean;
+}
+
+/** BP mend 2: Browser settings…'s page for pane `key`: the plugin whose kind it is, or none (no such object, a kind no
+ * plugin contributes). */
+export function settingsPageOf(
+  engine: CanvasEngine,
+  ownerOf: (type: string) => string | undefined,
+  key: string,
+): string | undefined {
+  const e = engine.docs.current()?.store.resolve(key as never) as Entity | undefined;
+  if (e === undefined || !engine.world.isAlive(e)) return undefined;
+  const type = engine.world.get(e, PrefabId)?.id;
+  return typeof type === "string" ? ownerOf(type) : undefined;
 }
 
 const refused = (said: string): BrowserProfileTaken => ({ is: "refused", said });
 
 export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
+  const { ownerOf, openPage } = deps;
   const choices = (): BrowserProfileChoice[] | undefined => {
     const now = deps.list();
     if (now.is !== "listed") return undefined;
@@ -107,6 +129,14 @@ export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
       return switchTo(key, made.profile.id);
     },
     ...(deps.openList === undefined ? {} : { openList: deps.openList }),
+    ...(ownerOf === undefined || openPage === undefined
+      ? {}
+      : {
+          openSettings: (key: string) => {
+            const page = settingsPageOf(deps.engine, ownerOf, key);
+            return page !== undefined && openPage(page);
+          },
+        }),
     changed(listener) {
       const offList = deps.onList(listener);
       const offHomes = deps.onHomes(listener);

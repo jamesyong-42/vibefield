@@ -38,7 +38,9 @@ import { needsNoticesPortOver, startNeedsNotices } from "../frame/needs-notices"
 import { PackageCircle } from "../frame/PackageCircle";
 import { FramePeek } from "../frame/Peek";
 import type { FrameActRun } from "../frame/palette-acts";
+import { publishPluginPageDoor } from "../frame/plugin-page-door";
 import { FramePlugins } from "../frame/plugins/Plugins";
+import type { PluginsTab } from "../frame/plugins/plugins-model";
 import { StatusLine } from "../frame/StatusLine";
 import { runSystemControl } from "../frame/system-control-door";
 import { ViewFrame } from "../frame/ViewFrame";
@@ -211,13 +213,18 @@ export function ChromeLayer({
   // Plugins… on Discover (MK-4d), on the board's chosen category (item 433:
   // Discover's categories are the pegboard's; every other door opens on All,
   // `""`). Every door calls this; nothing else outside the popup's own files
-  // hands the frame `plugins`.
-  const [pluginsOpenOn, setPluginsOpenOn] = useState<"discover" | "updates">("discover");
+  // hands the frame `plugins`. BP mend 2 (2026-11-28): a door may name a
+  // plugin's page, which the popup opens on, from its tab: a pane's badge's
+  // Browser settings… opens the Browser's page from Installed, through the
+  // door published below. Every other door names none.
+  const [pluginsOpenOn, setPluginsOpenOn] = useState<PluginsTab>("discover");
   const [pluginsCategory, setPluginsCategory] = useState("");
+  const [pluginsPage, setPluginsPage] = useState<string | null>(null);
   const openPlugins = useCallback(
-    (tab: "discover" | "updates", category = "") => {
+    (tab: PluginsTab, category = "", page: string | null = null) => {
       setPluginsOpenOn(tab);
       setPluginsCategory(category);
+      setPluginsPage(page);
       onSurfaceChange("plugins");
     },
     [onSurfaceChange],
@@ -225,6 +232,12 @@ export function ChromeLayer({
   const openPluginsOnDiscover = useCallback(() => openPlugins("discover"), [openPlugins]);
   const openPluginsFromBoard = useCallback(
     (category: string) => openPlugins("discover", category),
+    [openPlugins],
+  );
+  // BP mend 2: the desk's way in, for a page its host names (the badge's Browser
+  // settings…: the page of the plugin whose kind the pane is; frame/plugin-page-door.ts)
+  useEffect(
+    () => publishPluginPageDoor((plugin: string) => openPlugins("installed", "", plugin)),
     [openPlugins],
   );
   // AO-6b — the limit moment's Add a profile…, handed to the cover while
@@ -491,15 +504,17 @@ export function ChromeLayer({
           search scrim, as the Peek is, so the view and the frame recede
           under it. One of the frame's open surfaces (`plugins`). Its doors
           (MK-4b) are the Me menu's Plugins… and the palette's two acts, and
-          the pegboard's More in Plugins… (MK-4d), each through `openPlugins`
-          above, which says the tab it opens on and (item 433) Discover's
-          category. */}
+          the pegboard's More in Plugins… (MK-4d), and (BP mend 2) a pane's
+          badge's Browser settings…, each through `openPlugins` above, which
+          says the tab it opens on, (item 433) Discover's category and the page
+          a door names. */}
       <FramePlugins
         view={view}
         surface={surface}
         onSurfaceChange={onSurfaceChange}
         openOn={pluginsOpenOn}
         openCategory={pluginsCategory}
+        openPage={pluginsPage}
         onMac={getHost().platform === "darwin"}
         browserSignIns={desktopState?.browser?.signIns}
       />
@@ -645,8 +660,9 @@ export function ChromeLayer({
 
       {/* THE BADGE'S LIST (BP-S5b, 2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"): a
           click on a pane's badge grows this solid menu from it — this Mac's profiles, the pane's own
-          checked, New browser profile… — in the bar's layer, over the desk and under the frame; it
-          closes whenever the bar would hide. */}
+          checked, New browser profile…, and (BP mend 2) Browser settings…, which opens the Browser's
+          page in Plugins… through `openPlugins` — in the bar's layer, over the desk and under the
+          frame; it closes whenever the bar would hide. */}
       <PaneProfileMenu hidden={covered || boardOut || docsOpen || showSettings} />
 
       {/* THE PEGBOARD'S CHROME (DK-13; DESIGN.md §8 "The pegboard — Objects,

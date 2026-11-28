@@ -787,6 +787,38 @@ describe("UI system ownership boundaries", () => {
     }
   });
 
+  it("keeps the badge's list's plate an ADAPTER — the shipping list over a fixture door and a list that stands, never its markup, words or CSS (BP mend 2)", () => {
+    // The catalog stands in for the host's `BROWSER_PROFILES` door (three profiles, the pane's own marked) and for the
+    // window's one list (a store whose list stands open on its plate), and mounts the shipping `PaneProfileMenu` over
+    // them: its rows read by the product's own `profileMenuRows`, placed by its own `placeProfileMenu` and said in its own
+    // words. The plate binds none of the window's closers and takes no focus, as the Plugins plates bind no Esc.
+    const preview = source("design-system/PaneProfileMenuPreview.tsx");
+    expect(preview).toMatch(/<PaneProfileMenu\s/u);
+    expect(preview).toContain("createProfileMenu(");
+    expect(preview).toMatch(/bindWindow=\{false\}/u);
+    expect(preview).toMatch(/takeFocus=\{false\}/u);
+    expect(preview).not.toMatch(/className="vf-(?:profile-menu|menu)/u);
+    expect(preview).not.toContain("<style");
+    expect(preview).not.toContain("PROFILE_MENU_WORDS");
+    expect(preview).not.toMatch(/Open this page in|New browser profile…|Browser settings…/u);
+    // never the window's own list, its host or its switch
+    for (const door of [
+      /\bprofileMenu\(\)/u,
+      /\bgetHost\b/u,
+      /\bpeekHost\b/u,
+      /\bbrowserProfilesDoor\b/u,
+    ])
+      expect(preview).not.toMatch(door);
+    const catalogCss = [
+      source("design-system/styles/catalog-shell.css"),
+      source("design-system/styles/foundations.css"),
+      source("design-system/styles/scenes.css"),
+      source("design-system/styles/tweaks.css"),
+    ].join("\n");
+    expect(catalogCss).not.toMatch(/^\.vf-profile-menu/mu);
+    expect(source("design-system/sections/ChromeSection.tsx")).toMatch(/<PaneProfileMenuPlate\s/u);
+  });
+
   it("opens Plugins only through ChromeLayer's openPlugins — every door calls it, and no door holds a surface call (MK-4b)", () => {
     // VF-PM 2026-11-11 11:40:58Z, ruling 6 (MK-4a: no door) and 13:12:35Z, 3 (MK-4b: its doors). A call that hands
     // the frame's owner the `plugins` surface, or a state that starts on it, outside frame/plugins/ and the catalog
@@ -817,6 +849,19 @@ describe("UI system ownership boundaries", () => {
     expect(chrome).toMatch(/openCategory=\{pluginsCategory\}/u);
     expect(chrome).toMatch(/<Pegboard\s[^>]*onMorePlugins=\{openPluginsFromBoard\}/u);
     expect(chrome).toMatch(/\(category: string\) => openPlugins\("discover", category\)/u);
+    // BP mend 2 (2026-11-28): the badge's Browser settings… — the desk's way in is the door the frame publishes
+    // (frame/plugin-page-door.ts), which opens through `openPlugins` on the page it names, from Installed, and hands the
+    // popup that page; the desk names no surface and spells no plugin's id (CanvasStage asks the registry whose kind
+    // the pane is), and the door's own file hands the frame nothing
+    expect(chrome).toMatch(
+      /publishPluginPageDoor\(\(plugin: string\) => openPlugins\("installed", "", plugin\)\)/u,
+    );
+    expect(chrome).toMatch(/openPage=\{pluginsPage\}/u);
+    const stage = source("field/CanvasStage.tsx");
+    expect(stage).toContain("openPage: openPluginPage");
+    expect(stage).toContain("ownerOf: (type) => registry.ownerOf(type)");
+    expect(stage).not.toContain("vibefield.browser-pane");
+    expect(source("frame/plugin-page-door.ts")).not.toContain("onSurfaceChange(");
     for (const name of ["account/MeMenu.tsx", "frame/palette-acts.ts", "hud/CommandPalette.tsx"]) {
       expect(source(name), name).not.toContain("onSurfaceChange(");
       expect(source(name), name).not.toMatch(sets);
@@ -1454,7 +1499,8 @@ describe("UI system ownership boundaries", () => {
     const peers = source("design-system/PeersPreview.tsx");
     const atWork = source("design-system/AtWorkPreview.tsx");
     const peek = source("design-system/PeekPreview.tsx");
-    const catalog = `${atWork}\n${peers}\n${pegboard}\n${bar}\n${history}\n${peek}\n${corner}\n${updateCorner}\n${cards}\n${page}\n${onboarding}\n${swarmBodies}\n${groundWorkbench}\n${groundPreview}\n${paneFrame}\n${paneLauncher}\n${switchScene}\n${viewFrame}\n${line}\n${head}\n${palette}`;
+    const profileMenu = source("design-system/PaneProfileMenuPreview.tsx");
+    const catalog = `${profileMenu}\n${atWork}\n${peers}\n${pegboard}\n${bar}\n${history}\n${peek}\n${corner}\n${updateCorner}\n${cards}\n${page}\n${onboarding}\n${swarmBodies}\n${groundWorkbench}\n${groundPreview}\n${paneFrame}\n${paneLauncher}\n${switchScene}\n${viewFrame}\n${line}\n${head}\n${palette}`;
     for (const productionView of [
       "LiveAppsPreview",
       "CommandPalettePreview",
@@ -1536,6 +1582,10 @@ describe("UI system ownership boundaries", () => {
       // DK-11 — the desk's selection bar over fixture selections, and grown into its menu
       "SelectionBarPlate",
       "SelectionBarView",
+      // BP mend 2 — the badge's list (a pane's browser profile) over a fixture door, standing open on its plate
+      "PaneProfileMenuPlate",
+      "PaneProfileMenu",
+      "profileMenuFixtureDoor",
       // DK-12 — the same bar as the tools in hand, over the four specimens' fixture hands
       "HandPlate",
       // IK — the same bar over the selected words, its words' row and a choice act's row of choices
@@ -1584,6 +1634,8 @@ describe("UI system ownership boundaries", () => {
     expect(page).toMatch(/<CardFacesPlate\s/u);
     // …and the selection bar's plates mounted (DK-11), its words bar's (IK), and the pegboard's (DK-13).
     expect(page).toMatch(/<SelectionBarPlate\s/u);
+    // …and the badge's list's (BP mend 2)
+    expect(page).toMatch(/<PaneProfileMenuPlate\s/u);
     expect(page).toMatch(/<WordsPlate\s/u);
     expect(page).toMatch(/<PegboardPlate\s/u);
     // …and the peers' plates (DK-16)
