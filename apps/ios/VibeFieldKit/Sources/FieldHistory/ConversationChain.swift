@@ -81,12 +81,12 @@ public final class ConversationChain {
     ask(atTop: true)
   }
 
-  /// Try again: every session of the chain whose read was refused or found too old is read again.
+  /// Try again: every session of the chain whose read was refused, could not be had or was found too old is read again.
   public func retry() {
     guard !closed else { return }
     for session in chain {
       switch feed.reads[session] {
-      case .refused?, .unsupported?:
+      case .refused?, .unsupported?, .unavailable?:
         reads[session]?.close()
         reads[session] = nil
         start(session)
@@ -189,10 +189,16 @@ public final class ConversationChain {
         self?.reads[session] = nil
       },
       refused: { [weak self] refusal in
-        // what the thread says of it (fieldd's own words for a refused grant); the feed is never logged
-        self?.feed.refused(session, refusal.words)
+        // the thread says fieldd's own words for a grant fieldd refused, and for nothing else: the phone's own log
+        // words never reach the screen (HR-V7, 2026-11-28); any other refusal is a read Try again asks again
+        if let words = refusal.fieldd {
+          self?.feed.refused(session, words)
+        } else {
+          self?.feed.unavailable(session)
+        }
         self?.reads[session] = nil
       },
+      live: { [weak self] in self?.feed.live(session) },
       raw: { [weak self] turn in self?.held[session, default: [:]][turn.key] = turn })
   }
 }

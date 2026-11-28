@@ -134,13 +134,37 @@ struct ChatThreadModelTests {
     // two sessions, both stuck: the newest's answer is the one said
     var two = ChatThreadFeed()
     two.unsupported("s1")
-    two.refused("s2", "the desktop does not answer")
+    two.refused("s2", "studio has not published its doors")
     let chained = ChatThreadModels.model(
       ChatThreadModelInput(
         spark: Self.spark(), desktop: "studio", standing: .answering, reading: Self.chain(["s1", "s2"]),
         writesSpine: true, feed: two, now: Self.at, locale: Locale(identifier: "en_US_POSIX"),
         timeZone: TimeZone(identifier: "UTC") ?? .gmt))
-    #expect(chained.hold == .unreadable(line: "Couldn't read Vela's conversation: the desktop does not answer"))
+    #expect(chained.hold == .unreadable(line: "Couldn't read Vela's conversation: studio has not published its doors"))
+    // a read that is not fieldd's refusal (the desktop did not answer, no grant, no pages) is the Not available pair
+    // with Try again, never the phone's own log word; it is asked again by Try again
+    var silent = ChatThreadFeed()
+    silent.unavailable("s1")
+    #expect(
+      Self.model(feed: silent).hold
+        == .unavailable(
+          line: "Vela's conversation isn't available right now.", under: "VibeField is restarting it.", act: "Try again"))
+    var laterSilent = ChatThreadFeed()
+    laterSilent.refused("s1", "studio has not published its doors")
+    laterSilent.unavailable("s2")
+    let newest = ChatThreadModels.model(
+      ChatThreadModelInput(
+        spark: Self.spark(), desktop: "studio", standing: .answering, reading: Self.chain(["s1", "s2"]),
+        writesSpine: true, feed: laterSilent, now: Self.at, locale: Locale(identifier: "en_US_POSIX"),
+        timeZone: TimeZone(identifier: "UTC") ?? .gmt))
+    #expect(
+      newest.hold
+        == .unavailable(
+          line: "Vela's conversation isn't available right now.", under: "VibeField is restarting it.", act: "Try again"))
+    // with what is held, the rows stand instead
+    var kept = Self.held()
+    kept.unavailable("s1")
+    #expect(Self.model(feed: kept).hold == nil)
   }
 
   @Test("a newest session History holds with no turn yet is no hold: its rows are drawn, never a reading without end")

@@ -26,8 +26,11 @@ public struct ChatThreadFeed: Sendable, Equatable {
     case catchingUp
     /// the service is too old to read a conversation by its turns (`TurnsUnsupportedError`)
     case unsupported
-    /// the read could not be had, in its words
+    /// the read could not be had, in its words (fieldd's own, for a grant it refused)
     case refused(String)
+    /// the read could not be had and the thread has no words of fieldd's for it (the desktop did not answer, no grant
+    /// came, no pages): the thread says Not available with Try again, and Try again asks it again (HR-V7, 2026-11-28)
+    case unavailable
   }
 
   /// At most this many reads at once (one lease each, the conversation view's budget).
@@ -94,6 +97,17 @@ public struct ChatThreadFeed: Sendable, Equatable {
     reads[session] = .unsupported
   }
 
+  /// The read could not be had, in no words of fieldd's: what is held stays, and Try again asks it again.
+  public mutating func unavailable(_ session: String) {
+    reads[session] = .unavailable
+  }
+
+  /// The socket is live again with no snapshot to say so (a resume that replayed nothing, then caught up): a read that
+  /// said Catching up… is live, what is held unchanged.
+  public mutating func live(_ session: String) {
+    if reads[session] == .catchingUp { reads[session] = .live }
+  }
+
   /// The read could not be had: what is held stays.
   public mutating func refused(_ session: String, _ reason: String) {
     reads[session] = .refused(reason)
@@ -140,7 +154,7 @@ public struct ChatThreadFeed: Sendable, Equatable {
   /// The session to ask for next, if any: the chain's newest first; then, once the reader reached the top of what is
   /// held (`atTop`), or while nothing is held and the newest answered with no turn (a run that moved to a session with
   /// nothing in it yet: the reader has no top to reach), the newest older session not yet asked, while fewer than
-  /// `openAtOnce` reads are open (asked, live, withheld or catching up). A session refused or too old is not asked
+  /// `openAtOnce` reads are open (asked, live, withheld or catching up). A session refused, unavailable or too old is not asked
   /// again by this rule: Try again does.
   public func next(chain: [String], atTop: Bool) -> String? {
     guard let newest = chain.last else { return nil }

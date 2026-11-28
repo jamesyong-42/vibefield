@@ -14,9 +14,12 @@ private final class Sources {
   private(set) var opened: [String] = []
   private(set) var by: [String: ScriptedConversationSource] = [:]
   var refuse: Set<String> = []
+  /// a session's refusal, when it is not the desktop's silence
+  var refuseWith: [String: ConversationRefusal] = [:]
 
   func open(_ session: String) -> Result<any ConversationSource, ConversationRefusal> {
     opened.append(session)
+    if let refusal = refuseWith[session] { return .failure(refusal) }
     if refuse.contains(session) { return .failure(.away) }
     let source = ScriptedConversationSource()
     by[session] = source
@@ -110,11 +113,41 @@ struct ConversationChainTests {
     try #require(sources.by["s3"]?.handlers).onSnapshot?(
       ([conversationWireTurn("t1", session: "s3", first: 10, at: 1)], "w", false, false))
     await reads.reachedTop()
-    await settle("the refusal") { reads.feed.reads["s2"] == .refused("the desktop does not answer") }
+    // the phone's own log word never reaches the thread: a desktop that does not answer is a read Try again asks again
+    await settle("the refusal") { reads.feed.reads["s2"] == .unavailable }
     #expect(reads.feed.turns["s3"]?.count == 1, "the other session's turns still stand")
     sources.refuse = []
     reads.retry()
     await settle("read again") { sources.by["s2"]?.handlers != nil }
     #expect(sources.opened == ["s3", "s2", "s2"])
+  }
+
+  @Test("fieldd's words stand only for a grant fieldd refused; every other refusal is a read Try again asks again")
+  func refusalWords() async throws {
+    let sources = Sources()
+    sources.refuseWith = [
+      "s1": .ticket("studio has not published its doors"), "s2": .ticket(""), "s3": .noTicket, "s4": .noPages,
+    ]
+    let reads = chain(sources)
+    for session in ["s1", "s2", "s3", "s4"] {
+      reads.follow([session])
+      await settle("the refusal of \(session)") { reads.feed.reads[session] != nil && reads.feed.reads[session] != .asked }
+    }
+    #expect(reads.feed.reads["s1"] == .refused("studio has not published its doors"))
+    #expect(reads.feed.reads["s2"] == .unavailable)
+    #expect(reads.feed.reads["s3"] == .unavailable)
+    #expect(reads.feed.reads["s4"] == .unavailable)
+  }
+
+  @Test("a socket that closes under the phone is a read Try again asks again, in no word of the phone's log")
+  func closedUnderThePhone() async throws {
+    let sources = Sources()
+    let reads = chain(sources)
+    reads.follow(["s1"])
+    await settle("the read") { sources.by["s1"]?.handlers != nil }
+    try #require(sources.by["s1"]?.handlers).onStatus?(.closed)
+    await settle("the closing") { reads.feed.reads["s1"] == .unavailable }
+    reads.retry()
+    await settle("read again") { sources.opened.count == 2 }
   }
 }

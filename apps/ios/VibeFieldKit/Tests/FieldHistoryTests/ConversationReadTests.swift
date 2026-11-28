@@ -161,6 +161,7 @@ final class ConversationFrames {
       catchingUp: { [weak self] in self?.frames.append("catching up") },
       unsupported: { [weak self] in self?.frames.append("unsupported") },
       refused: { [weak self] refusal in self?.frames.append("refused \(refusal.said)") },
+      live: { [weak self] in self?.frames.append("live") },
       raw: { [weak self] turn in self?.raw.append(turn.key) })
   }
 }
@@ -179,7 +180,8 @@ final class ConversationFed {
       older: { [weak self] turns, more in self?.feed.older("s1", turns: turns, moreBefore: more) },
       catchingUp: { [weak self] in self?.feed.catchingUp("s1") },
       unsupported: { [weak self] in self?.feed.unsupported("s1") },
-      refused: { [weak self] refusal in self?.feed.refused("s1", refusal.said) })
+      refused: { [weak self] refusal in self?.feed.refused("s1", refusal.said) },
+      live: { [weak self] in self?.feed.live("s1") })
   }
 }
 
@@ -211,6 +213,10 @@ extension ConversationSink {
       refused: { refusal in
         one.refused(refusal)
         other.refused(refusal)
+      },
+      live: {
+        one.live()
+        other.live()
       },
       raw: { turn in
         one.raw(turn)
@@ -302,8 +308,10 @@ struct ConversationReadTests {
     handlers.onTurn?(conversationWireTurn("t3", first: 30, at: 3, state: "open"))
     handlers.onReset?()
     handlers.onStatus?(.resyncing)
-    handlers.onStatus?(.live)
     #expect(said.frames == ["turn t3 open", "catching up", "catching up"])
+    // the socket's live word ends Catching up… (HR-V7, 2026-11-28; this expected none before the live frame existed)
+    handlers.onStatus?(.live)
+    #expect(said.frames == ["turn t3 open", "catching up", "catching up", "live"])
     withExtendedLifetime(read) {}
   }
 
@@ -357,6 +365,32 @@ struct ConversationReadTests {
       ([conversationWireTurn("t1", first: 10, at: 1), conversationWireTurn("t2", first: 20, at: 2)], "w2", false, false))
     handlers.onStatus?(.live)
     #expect(fed.feed.reads["s1"] == .live && fed.feed.turns["s1"]?.map(\.key) == ["t1", "t2"])
+    withExtendedLifetime(read) {}
+  }
+
+  @Test("a drop in which nothing changed: no snapshot comes, the socket is live again, and Catching up… ends")
+  func dropWithNothingChanged() async throws {
+    let source = ScriptedConversationSource()
+    let said = ConversationFrames()
+    let fed = ConversationFed()
+    let read = ConversationRead(
+      sessionId: "s1", open: { _ in .success(source) }, sink: ConversationSink.both(said.sink, fed.sink),
+      renewEvery: .seconds(3_600))
+    await read.start()
+    let handlers = try #require(source.handlers)
+    handlers.onSnapshot?(([conversationWireTurn("t1", first: 10, at: 1)], "w1", false, false))
+    handlers.onStatus?(.live)
+    #expect(said.frames.last == "snapshot [\"t1\"] more false withheld false", "a first live says nothing more")
+    handlers.onStatus?(.connecting)
+    #expect(fed.feed.reads["s1"] == .catchingUp)
+    handlers.onStatus?(.syncing)
+    // a resume replays its changes unstamped, then caught_up: the socket is live and no snapshot came
+    handlers.onStatus?(.live)
+    #expect(said.frames.suffix(2) == ["catching up", "live"])
+    #expect(fed.feed.reads["s1"] == .live && fed.feed.turns["s1"]?.map(\.key) == ["t1"])
+    // live again says nothing more
+    handlers.onStatus?(.live)
+    #expect(said.frames.filter { $0 == "live" }.count == 1)
     withExtendedLifetime(read) {}
   }
 
@@ -415,9 +449,10 @@ struct ConversationReadTests {
       sessionId: "s1", open: { _ in .failure(.ticket(words)) }, sink: said.sink, log: { lines.add($0) })
     await read.start()
     #expect(said.frames == ["refused the home refused this session's grant"])
-    #expect(ConversationRefusal.ticket(words).words == words, "the thread says fieldd's own words")
-    #expect(ConversationRefusal.ticket("").words == "the home refused this session's grant")
-    #expect(ConversationRefusal.noPages.words == "the desktop's History gives no pages")
+    #expect(ConversationRefusal.ticket(words).fieldd == words, "the thread says fieldd's own words")
+    #expect(ConversationRefusal.ticket("").fieldd == nil, "no words of fieldd's: the phone's log word is never said")
+    #expect(ConversationRefusal.noPages.fieldd == nil)
+    #expect(ConversationRefusal.away.fieldd == nil && ConversationRefusal.noTicket.fieldd == nil)
     #expect(!lines.all.isEmpty && lines.all.allSatisfy { !$0.contains(words) }, "\(lines.all)")
   }
 

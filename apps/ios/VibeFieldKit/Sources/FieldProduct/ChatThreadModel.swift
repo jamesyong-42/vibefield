@@ -18,9 +18,10 @@ import Foundation
 // - nothing held and every read of the chain ended, the newest's answer said: History's service too old to read a
 //   conversation by its turns gives "‹name›'s conversation isn't available right now." over "VibeField is
 //   restarting it." and Try again (the thread's Not available state of DESIGN.md §8, word for word, 2026-11-27: no
-//   sentence of its own); a read refused for any other reason gives the first read's second line, "Couldn't read
-//   ‹name›'s conversation: ‹its words›" (fieldd's, for a grant fieldd refused), with no Try again (HR-V7,
-//   2026-11-28: DESIGN.md §8 "The thread's states" keeps Not available for a service restarting or too old);
+//   sentence of its own), and so does a read the phone could not have (the desktop did not answer, no grant, no
+//   pages: the phone's own log words never reach the screen); a grant fieldd refused gives the first read's second
+//   line, "Couldn't read ‹name›'s conversation: ‹fieldd's words›", with no Try again (HR-V7, 2026-11-28: DESIGN.md
+//   §8 "The thread's states" keeps Not available for a service restarting, too old or not answering);
 // - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold;
 //   a newest session History holds with no turn yet is no hold: its rows are drawn (HR-V7, 2026-11-28).
 // Catching up… stands at the flow's foot while the service reads again and the thread keeps what it holds (HR-D5).
@@ -158,7 +159,7 @@ public enum ChatThreadModels {
       if away { return hold(awayHold()) }
       let stuck = !reads.isEmpty && reads.allSatisfy { read in
         switch read {
-        case .unsupported, .refused: true
+        case .unsupported, .refused, .unavailable: true
         default: false
         }
       }

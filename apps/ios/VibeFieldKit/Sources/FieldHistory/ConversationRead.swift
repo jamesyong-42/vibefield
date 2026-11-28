@@ -44,9 +44,9 @@ public protocol ConversationSubscription: AnyObject {
 
 extension TurnsSubscription: ConversationSubscription {}
 
-/// Why a session's read could not be had. `said` is a fixed word, the only one a log line carries; what the thread
-/// says of it is `words`, which for a grant fieldd refused are fieldd's own (HR-V7, 2026-11-28; DESIGN.md §8
-/// "The thread's states": a refusal of another kind says the first read's second line, in fieldd's words).
+/// Why a session's read could not be had. `said` is a fixed word, the only one a log line carries and never one the
+/// thread says. The thread says only `fieldd`, the words of a grant fieldd refused (HR-V7, 2026-11-28; DESIGN.md §8
+/// "The thread's states"); every other refusal is Not available with Try again.
 public enum ConversationRefusal: Error, Equatable, Sendable {
   /// the phone has no road to the desktop now (the mesh is down, its socket did not answer)
   case away
@@ -67,10 +67,10 @@ public enum ConversationRefusal: Error, Equatable, Sendable {
     }
   }
 
-  /// What the thread says of it: fieldd's own words for a grant it refused, else the fixed word.
-  public var words: String {
+  /// fieldd's own words for a grant it refused; none for every other refusal, and none when it gave none.
+  public var fieldd: String? {
     if case .ticket(let message) = self, !message.isEmpty { return message }
-    return said
+    return nil
   }
 }
 
@@ -82,6 +82,8 @@ public struct ConversationSink {
   public let catchingUp: @MainActor () -> Void
   public let unsupported: @MainActor () -> Void
   public let refused: @MainActor (ConversationRefusal) -> Void
+  /// the socket is live again after a drop, with no snapshot to say so: Catching up… ends
+  public let live: @MainActor () -> Void
   /// each held turn as rosetta gave it, for the view's replies and media (`ConversationTurns`)
   public let raw: @MainActor (ConversationTurn) -> Void
 
@@ -90,7 +92,7 @@ public struct ConversationSink {
     turn: @escaping @MainActor (ChatThreadTurn) -> Void,
     older: @escaping @MainActor ([ChatThreadTurn], Bool) -> Void,
     catchingUp: @escaping @MainActor () -> Void, unsupported: @escaping @MainActor () -> Void,
-    refused: @escaping @MainActor (ConversationRefusal) -> Void,
+    refused: @escaping @MainActor (ConversationRefusal) -> Void, live: @escaping @MainActor () -> Void = {},
     raw: @escaping @MainActor (ConversationTurn) -> Void = { _ in }
   ) {
     self.snapshot = snapshot
@@ -99,6 +101,7 @@ public struct ConversationSink {
     self.catchingUp = catchingUp
     self.unsupported = unsupported
     self.refused = refused
+    self.live = live
     self.raw = raw
   }
 }
@@ -125,6 +128,8 @@ public final class ConversationRead {
   private var oldest: Int64?
   /// the socket has given the session (a snapshot, or its live word): a drop after it is said as catching up
   private var connected = false
+  /// Catching up… was said and no snapshot has followed: the socket's live word ends it
+  private var catching = false
   private var closed = false
 
   /// `open` gives the read its source (in the app `ConversationRead.opened(_:plane:)`); `renewEvery` how often the
@@ -175,6 +180,7 @@ public final class ConversationRead {
   private func snapshot(_ turns: [ConversationTurn], watermark: String, moreBefore: Bool, withheld: Bool) {
     guard !closed else { return }
     connected = true
+    catching = false
     self.watermark = watermark
     oldest = turns.first?.firstOrdinal
     turns.forEach(sink.raw)
@@ -191,6 +197,7 @@ public final class ConversationRead {
   /// The session was rewritten, or the socket dialled again: what is held stays until the next snapshot (HR-D5).
   private func reset() {
     guard !closed else { return }
+    catching = true
     sink.catchingUp()
   }
 
@@ -202,15 +209,23 @@ public final class ConversationRead {
     switch status {
     case .live:
       connected = true
+      // a resume replays its changes unstamped, then says caught up: no snapshot comes, and the live word is all that
+      // ends Catching up… (HR-V7, 2026-11-28)
+      if catching {
+        catching = false
+        sink.live()
+      }
     case .closed:
       end(.away)
     case .resyncing:
       connected = false
+      catching = true
       sink.catchingUp()
     case .connecting, .syncing:
       // the socket's first dial says nothing: nothing was live yet
       guard connected else { return }
       connected = false
+      catching = true
       sink.catchingUp()
     }
   }
