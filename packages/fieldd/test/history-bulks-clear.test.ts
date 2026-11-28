@@ -916,6 +916,31 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     }
   });
 
+  // HR-V4 (2026-11-28): an outside bulk writes no tomb (S15.7 step 4), so I8 never sees its clear: what the record's
+  // model holds (the bring-in ended, the store in `delete`) reaches rosetta with the next publish, whoever makes it.
+  it("an outside bulk's clear whose record could not be published wrote no tomb: answered clearing, nothing is unfinished and its row reads kept; the next publish carries it", async () => {
+    const events: string[] = [];
+    const w = world({ listed: { "out-codex": [row(CX, "o1")] }, logger: logged(events) });
+    w.model.answer = "throw";
+    expect(await refusedWith(w.bulks.clear("out:codex"))).toEqual(CLEARING);
+    // logged as what it is: no tomb stands, and the next publish carries it
+    expect(events).toContain("fieldd.history.clear_unpublished");
+    expect(events).not.toContain("fieldd.history.clear_unfinished");
+    expect(w.marks.tombs()).toEqual([]);
+    expect(w.model.unfinished()).toEqual([]);
+    expect(w.bulks.clearing("out:codex")).toBe(false);
+    expect((await w.bulks.list()).bulks.find((bulk) => bulk.id === "out:codex")?.state).toBe(
+      "kept",
+    );
+    expect(await w.bulks.finishInterrupted()).toEqual([]);
+    // the model ended the bring-in already; the next publish, by any path, takes the store out of the record
+    expect(w.model.broughtIn.has(CX)).toBe(false);
+    w.model.answer = "applied";
+    await w.model.apply();
+    expect(w.model.record.stores.map((store) => store.name)).not.toContain("out-codex");
+    expect(w.model.record.delete).toContain("out-codex");
+  });
+
   // HR-V4 (2026-11-27): the road a record that rolls back with the file takes. Its model still names the old store,
   // so I8 clears the bulk a second time, and that second clear adds nothing to the first.
   it("a clear whose record rosetta refused, or that could not be written, is finished by I8 over the same model: one generation on, the old name in `delete` once", async () => {

@@ -178,7 +178,8 @@ export class SparkHistoryClear {
           },
         );
       } catch (error) {
-        if (own.held !== undefined) throw unfinishedRefusal(own.held);
+        // what held the publish is in the log where it failed
+        if (own.held !== undefined) throw unfinishedRefusal();
         throw error;
       }
       // From here the clear is published. What failed of the sparks' own half (their lines; with no tomb, a spark's
@@ -198,7 +199,14 @@ export class SparkHistoryClear {
         );
       }
       const cleared = own.cleared;
-      if (unfinished !== undefined) throw unfinishedRefusal(unfinished);
+      if (unfinished !== undefined) {
+        this.#logger.warn(
+          "fieldd.compose.spark_history_unfinished",
+          "Spark history's clear was published and did not finish; the next clear finishes it",
+          { sparks: cleared, reason: reasonOf(unfinished) },
+        );
+        throw unfinishedRefusal();
+      }
       this.#logger.info("fieldd.compose.spark_history_cleared", "Spark history was cleared", {
         conversations: figures.sessions,
         sparks: cleared,
@@ -462,11 +470,13 @@ function reasonOf(error: unknown): string {
 
 /** The clear's own half that did not finish, from the tombs on (a spark's record not written, the sparks unread, a
  * spark's lines left in place): the clear is committed, and answers `clearing` (S16 item 8 as amended,
- * 2026-11-28; it answered `compose`/`records-unreadable`, and the window said nothing was removed). I8, or
- * the next clear, finishes it. What failed is in the log. */
-function unfinishedRefusal(error: unknown): RpcCallError {
+ * 2026-11-28; it answered `compose`/`records-unreadable`, and the window said nothing was removed). I8 finishes a
+ * clear whose tombs stand unpublished; what is left once the record is published (a spark's lines, or with no tomb
+ * a spark's record and its lines), the next clear finishes. What failed is in the log alone (HR-V4, 2026-11-28): a
+ * disk's failure names a path under the user's root, and the window reads the state, never the words. */
+function unfinishedRefusal(): RpcCallError {
   return clearingRefusal(
-    `spark history's clear did not finish: ${reasonOf(error)}; it is finished at the next ready`,
+    "spark history's clear did not finish; it is finished at the next ready, or by the next clear",
   );
 }
 

@@ -183,7 +183,6 @@ export class HistoryBulks {
   readonly #catalog: AgentCatalogReaders;
   readonly #logger: Logger;
   readonly #opts: HistoryBulksOptions;
-  /** the bulks a clear is working on now */
   /** the bulks a clear is asked of or at work on, each counted by how many hold it (HR-V4, 2026-11-28: from the ask,
    * so a clear queued behind another reads `clearing` too) */
   readonly #clearing = new Map<BulkId, number>();
@@ -1121,8 +1120,11 @@ export class HistoryBulks {
   }
 
   /** Steps 5 to 7: the record cleared, applied, and each bulk's figures. From step 4 the clear is committed: a failure
-   * here leaves tombs that name a store the record still lists, and I8 finishes it at the next ready or boot. */
+   * here leaves tombs that name a store the record still lists, and I8 finishes it at the next ready or boot. A clear
+   * that wrote no tomb (an outside bulk; a Sparks clear whose store listed nothing) gives I8 nothing to see: what
+   * the record's model holds of it reaches rosetta with the next publish, whoever makes it (HR-V4, 2026-11-28). */
   async #commit(plans: readonly ClearPlan[], at: string): Promise<IndexClearedFigures[]> {
+    const tombed = plans.some((plan) => plan.tombs.length > 0);
     const deleting: string[] = [];
     try {
       for (const plan of plans) {
@@ -1139,16 +1141,20 @@ export class HistoryBulks {
         deleting.push(moved.deleting);
       }
     } catch (error) {
-      throw this.#committed("the record could not be cleared", error);
+      throw this.#committed("the record could not be cleared", error, tombed);
     }
     let outcome: ReloadOutcome;
     try {
       outcome = await this.#apply("a clear");
     } catch (error) {
-      throw this.#committed("the cleared record could not be published", error);
+      throw this.#committed("the cleared record could not be published", error, tombed);
     }
     if (outcome.state === "rolled-back")
-      throw this.#committed("rosetta refused the cleared record", new Error(outcome.reason));
+      throw this.#committed(
+        "rosetta refused the cleared record",
+        new Error(outcome.reason),
+        tombed,
+      );
     return plans.map((plan, at) =>
       figuresOf(outcome, deleting[at] ?? plan.def.store, {
         sessions: plan.rows.length,
@@ -1228,16 +1234,23 @@ export class HistoryBulks {
   /** A clear whose tombs are durable and whose record did not reach rosetta: it is committed, and I8 finishes it at
    * the next ready or boot. Said `clearing`, not retryable (S16 items 2, 3 and 8 as amended,
    * 2026-11-28): the bulk's row reads `clearing` until I8 has finished it. It said `clear-failed`, and the window then
-   * said nothing was removed while the sessions were already out of reach. */
-  #committed(why: string, error: unknown): RpcCallError {
-    this.#logger.warn(
-      "fieldd.history.clear_unfinished",
-      "A clear's tombs are written and its record is not applied; it is finished at the next ready",
-      {
-        why,
-        reason: reasonOf(error),
-      },
-    );
+   * said nothing was removed while the sessions were already out of reach. A clear that wrote no tomb (`tombed`
+   * false: an outside bulk, a Sparks clear whose store listed nothing) is said `clearing` too, from step 4 on, and
+   * logged as what it is: no tomb stands for I8, and the next publish carries what the record's model holds of it
+   * (HR-V4, 2026-11-28). */
+  #committed(why: string, error: unknown, tombed = true): RpcCallError {
+    if (tombed)
+      this.#logger.warn(
+        "fieldd.history.clear_unfinished",
+        "A clear's tombs are written and its record is not applied; it is finished at the next ready",
+        { why, reason: reasonOf(error) },
+      );
+    else
+      this.#logger.warn(
+        "fieldd.history.clear_unpublished",
+        "A clear that wrote no tomb did not reach rosetta; no tomb stands for the next ready, and the next publish carries what the record's model holds of it",
+        { why, reason: reasonOf(error) },
+      );
     return clearingRefusal();
   }
 
@@ -1645,11 +1658,12 @@ export function sparkHistoryOf(
 
 const keyOf = (agent: string, session: string): string => JSON.stringify([agent, session]);
 
-/** A clear refused, changing nothing: UNAVAILABLE `{service: "index", state}`, retryable (S16 item 2, S15.7 step 2). */
-/** A clear committed (its tombs durable) that did not finish: UNAVAILABLE `{service: "index", state: "clearing"}`,
- * NOT retryable (S16 items 2, 3 and 8 as amended, 2026-11-28). I8 finishes it at the next ready or
- * boot; the window keeps its "Clearing…" and reads again until the bulk's row no longer reads `clearing`. Before the
- * tombs a clear answers its refusals or `clear-failed`, having changed nothing. */
+/** A clear committed (from step 4 on) that did not finish: UNAVAILABLE `{service: "index", state: "clearing"}`, NOT
+ * retryable (S16 items 2, 3 and 8 as amended, 2026-11-28). I8 finishes one whose tombs name a store the record still
+ * lists, and the bulk's row reads `clearing` until then; the next publish carries one that wrote no tomb (an outside
+ * bulk, a Sparks clear whose store listed nothing). The window keeps its "Clearing…" and reads again until the
+ * bulk's row no longer reads `clearing`. Before step 4 a clear answers its refusals or `clear-failed`, having changed
+ * nothing. */
 export function clearingRefusal(
   words = "History is still clearing: the clear began and is finished at the next ready",
 ): RpcCallError {
@@ -1659,6 +1673,7 @@ export function clearingRefusal(
   });
 }
 
+/** A clear refused, changing nothing: UNAVAILABLE `{service: "index", state}`, retryable (S16 item 2, S15.7 step 2). */
 function refusal(state: string, more: { readonly remaining?: number } = {}): RpcCallError {
   return new RpcCallError("UNAVAILABLE", `History was not cleared: ${state}`, true, {
     service: HISTORY_CLEAR_REFUSALS.SERVICE_INDEX,

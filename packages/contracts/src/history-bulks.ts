@@ -178,9 +178,13 @@ export type IndexBulksClearResult = z.infer<typeof IndexBulksClearResult>;
  * under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's run would not stop).
  * `clear-failed`: it failed before the record changed (the record it would publish refused as a fault among them),
  * and nothing changed. `clearing`, NOT retryable (HR-V4 2026-11-28, S16 items 2, 3 and 8 as amended): the clear
- * is committed (its tombs are durable) and did not finish (a publish or a reload that failed, a
- * spark's record not written); fieldd finishes it at its next ready or boot, and the bulk reads `clearing` until
- * then. A clear that changed something never answers `clear-failed`. PRECONDITION_FAILED
+ * is committed (from step 4 on) and did not finish (a publish or a reload that failed, a spark's record not
+ * written). fieldd finishes one whose tombs name a store the record still lists at its next ready or boot, and the
+ * bulk reads `clearing` until then; one that wrote no tomb (an outside bulk, a Sparks clear whose store listed
+ * nothing) is carried by the next publish, and what the Sparks clear left of a spark is finished by the next clear.
+ * A bulk's clear, "clear all" or the Sparks clear that changed something never answers `clear-failed`; a profile's
+ * end whose publish failed after the record's model ended the profile does (S16 item 5), and the next publish carries
+ * it. PRECONDITION_FAILED
  * `{reason}`: `sparks-bulk` (the Sparks bulk asked of History's door) and `clear-its-bulk` (`index.retire` of a kind's
  * own root: the way out is clearing its bulk). */
 export const HISTORY_CLEAR_REFUSALS = {
