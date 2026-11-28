@@ -26,6 +26,7 @@ export const R10_FORBIDDEN_MODULES = [
   "@vibefield/design-kit",
   "electron",
   "ws",
+  "loro-crdt",
 ] as const;
 
 /** R10's forbidden prefixes, verbatim: Node builtins have no renderer meaning, and

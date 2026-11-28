@@ -153,14 +153,16 @@ These are refused — `check` reports `wall-violation` with the file and line:
 - `@vibefield/design-kit`
 - `electron`
 - `ws`
+- `loro-crdt`
 
 Node builtins (`node:*`) are refused too — a renderer plugin has no filesystem,
 and a service plugin asks the host through `ctx`. ICE is refused by EVERY name it
 answers to: `@vibecook/ice` and each of its entries — `/desk/objects`, the
 built-ins' entry, first of all (a kind never imports another kind) — and the
 workspace-internal `@ice/*` names ICE's own packages build with; a kind reaches
-ICE through `@vibefield/plugin-sdk/desk` alone. `scripts/` and `test/` are
-authoring-time subtrees and are exempt.
+ICE through `@vibefield/plugin-sdk/desk` alone. `loro-crdt` is refused as well:
+a kind writes the board through the document it is handed, never the CRDT
+under it. `scripts/` and `test/` are authoring-time subtrees and are exempt.
 
 `@vibefield/plugin-sdk/ui-dom` is the door for a plugin that draws its own DOM
 without React: DESIGN.md §13's glyphs (`glyphSvg`, `GLYPH_NAMES`) and the kit's

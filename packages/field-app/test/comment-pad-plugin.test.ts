@@ -248,7 +248,11 @@ describe("the host compiles VibeField's comment pad as ICE compiles a built-in (
     const widget = withPad().allWidgets().get(COMMENT_PAD_TYPE);
     const ink = widget?.groups.find((g) => g.name === "ink");
     expect(Object.keys(ink?.fields ?? {}).sort()).toEqual(["marks", "seeds", "text"]);
-    expect(driversOf(widget)).toBe(pad.padDriver);
+    // WO mend A5 (2026-11-28): the host hands ICE the declared driver behind its own door (kind-homes.ts,
+    // `kindDriversFor`), so the driver is handed the document as a kind is (kind-docs.ts); the pad's own driver at work
+    // on a real document is the typing rows' below
+    expect(typeof driversOf(widget)).toBe("function");
+    expect(driversOf(widget)).not.toBe(pad.padDriver);
     expect(typeof hostOf(widget)?.text).toBe("function");
     expect(widget?.menu.map((a) => [a.id, a.on])).toEqual(
       Object.values(INK_ACTS).map((id) => [id, "words"]),

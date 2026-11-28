@@ -8,7 +8,7 @@ import {
   whereMade,
 } from "@vibefield/contracts";
 import type { ObjectBinding } from "@vibefield/plugin-sdk";
-import { kindHostFor, objectHostFor } from "./kind-homes";
+import { kindDriversFor, kindHostFor, objectHostFor } from "./kind-homes";
 
 // §12.2 — the HOST builds every prefab from manifest data; plugins never call
 // defineWidget or defineObject (thinking-p1-canonical-manifests.md; spec §12.8).
@@ -197,7 +197,8 @@ export function buildObjectType(
   // WO mend B (2026-11-28; B5): the kind's desk state is handed a host whose `DESK_HOMES` is its own view of
   // where objects live (kind-homes.ts), never every kind's. WO mend B2 (2026-11-28): and every service that
   // names an object is scoped so, for its DOM half too; the scoped kind keeps the kind's prototype (a kind written as a
-  // class keeps its methods, as `defineObject` reads them)
+  // class keeps its methods, as `defineObject` reads them). WO mend A5 (2026-11-28, X1): its drivers and its DOM half
+  // are handed the document as a kind is (kind-docs.ts), never the session
   const local = kind.local;
   const scoped =
     local === undefined
@@ -214,7 +215,7 @@ export function buildObjectType(
     size: o.size,
     ...(o.tray !== undefined ? { tray: o.tray } : {}),
     ...(binding.migrate !== undefined ? { migrate: binding.migrate } : {}),
-    ...(binding.drivers !== undefined ? { drivers: binding.drivers } : {}),
+    ...(binding.drivers !== undefined ? { drivers: kindDriversFor(binding.drivers) } : {}),
     ...(binding.host !== undefined ? { host: objectHostFor(binding.host, o.type) } : {}),
     ...(binding.menu !== undefined ? { menu: binding.menu } : {}),
   };

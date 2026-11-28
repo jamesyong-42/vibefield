@@ -1,5 +1,5 @@
 import type { Entity } from "@vibecook/ice";
-import type { KindHost, ObjectHost } from "@vibecook/ice/desk";
+import type { DriverFactory, KindHost, ObjectHost, TypingDocs } from "@vibecook/ice/desk";
 import {
   BLOB_STORE,
   type BlobStore,
@@ -22,6 +22,7 @@ import {
   serviceKey,
 } from "@vibefield/plugin-sdk/desk";
 import { getRendererLogger } from "../logging";
+import { kindDocsFor } from "./kind-docs";
 
 // WO mend B (2026-11-28; B5) — WHERE OBJECTS LIVE, LENT TO ONE KIND AT A TIME. ICE lends a desk's services to
 // every kind alike (`KindHost.use`), so the one `DESK_HOMES` the desk lent let any plugin's kind read another's staying
@@ -249,7 +250,20 @@ function scopedHost<H extends { readonly use?: Services["use"] | undefined }>(
   type: string,
 ): H {
   const use = scopedUse(host.use?.bind(host), type);
-  return Object.freeze({ ...host, use }) as H;
+  // WO mend A5 (2026-11-28, X1): a host that carries the document (the DOM half's `ObjectDomHost`) carries it as a kind
+  // is handed it, never the session (kind-docs.ts)
+  const docs = (host as { readonly docs?: TypingDocs }).docs;
+  return Object.freeze({
+    ...host,
+    use,
+    ...(docs === undefined ? {} : { docs: kindDocsFor(docs) }),
+  }) as H;
+}
+
+/** WO mend A5 (2026-11-28, X1): a kind's drivers as the host hands them to ICE. The host each is made from is a fresh
+ * frozen copy of ICE's, its document as a kind is handed it (kind-docs.ts). */
+export function kindDriversFor(make: DriverFactory): DriverFactory {
+  return (host) => make(Object.freeze({ ...host, docs: kindDocsFor(host.docs) }));
 }
 
 /**

@@ -288,7 +288,7 @@ const RULES = [
     // (unresolvable here, so refused as written, never by luck of resolution).
     enforce: true,
     description:
-      "plugins import only the plugin SDK (no host/platform/Electron under plugins/, examples/plugins/; no ICE by any name — @vibecook/ice and every entry of it, /desk/objects first, nor the workspace-internal @ice/*)",
+      "plugins import only the plugin SDK (no host/platform/Electron under plugins/, examples/plugins/; no ICE by any name — @vibecook/ice and every entry of it, /desk/objects first, nor the workspace-internal @ice/*; no loro-crdt)",
     applies: (p) =>
       SOURCE_EXT.test(p) &&
       underAny(p, ["plugins", "examples/plugins"]) &&
@@ -306,6 +306,9 @@ const RULES = [
           "@vibefield/design-kit",
           "electron",
           "ws",
+          // WO mend A5 (2026-11-28, X1): the document's own library. A kind writes the board through the docs it is
+          // handed (kind-docs.ts), never by bytes it makes; walled by name, as ICE is (a copy bundled in is not)
+          "loro-crdt",
         ],
         prefixes: ["node:", "@ice/"],
       }),
@@ -1252,6 +1255,12 @@ function runSelfTest() {
       id: "R10",
       file: "examples/plugins/desk-clock/src/uses-ice-internal.ts",
       body: 'import { paperKind } from "@ice/objects";\nimport { defineObject } from "@ice/desk";\n',
+    },
+    // WO mend A5 (2026-11-28): a kind that reaches for the document's own library is refused by name.
+    {
+      id: "R10",
+      file: "plugins/browser-pane/src/uses-loro.ts",
+      body: 'import { LoroDoc } from "loro-crdt";\nexport const d = new LoroDoc();\n',
     },
     {
       id: "R11",
