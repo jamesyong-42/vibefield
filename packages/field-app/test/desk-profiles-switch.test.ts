@@ -225,6 +225,25 @@ describe("BP-S5b — the window's switch, lent under BROWSER_PROFILES", () => {
     expect(full.is === "refused" ? full.said : "").toMatch(/at most 63 browser profiles/);
   });
 
+  // BP mend 3 (2026-11-28): main holds the name rule; a name another window took meanwhile is said in its own words
+  it("a name main says is taken (another window made it meanwhile) is refused in the name's own words", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const m = mainOf();
+    const main = {
+      ...m.main,
+      create: async () => ({ status: "refused" as const, reason: "taken" as const }),
+    } as unknown as FieldBrowserProfilesHost;
+    const { door, kept } = doorOf(d, { main });
+    expect(await door.create(key, " Clients ")).toEqual({
+      is: "refused",
+      said: "There's already a profile named Clients.",
+    });
+    expect(kept).toEqual([]);
+  });
+
   // BP mend 3 (2026-11-28; §8 "Panes in different profiles … a profile taken opens each of them in it"): the others are
   // switched to the profile just made by this door, whether or not main's change has reached the window yet
   it("New browser profile… over several panes: the others switch to it before the window's list has heard of it", async () => {

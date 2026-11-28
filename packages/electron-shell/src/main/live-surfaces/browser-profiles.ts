@@ -1,11 +1,21 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+  realpathSync,
+  unlinkSync,
+} from "node:fs";
 import { type FileHandle, mkdir, open, unlink } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   BROWSER_DESK_PROFILE_REF,
   BROWSER_PROFILE_ID_MINTED_CHARS,
   BROWSER_PROFILE_ID_PATTERN,
+  BROWSER_PROFILES_FILE_MAX_BYTES,
   BROWSER_PROFILES_NAMED_MAX,
   BROWSER_PROFILES_REMOVED_MAX,
   type BrowserDataClearRequest,
@@ -23,8 +33,12 @@ import {
   type BrowserProfilesRefusal,
   type BrowserProfilesRefused,
   emptyBrowserProfiles,
+  LAYOUT,
 } from "@vibefield/contracts";
 import { durableRename, type Logger } from "@vibefield/logging";
+
+/** The list's file under a user's root, as LAYOUT names it (`browser/profiles.json`): its folder is the leftovers'. */
+const LAYOUT_FILE_REL = join(...LAYOUT.BROWSER_PROFILES_FILE);
 
 // BP-S3 (2026-11-27) — THE PERSON'S BROWSER PROFILES ON THIS MAC, kept by main (BP-D11: each Mac keeps its own list).
 // One file per user, `<user root>/browser/profiles.json` (LAYOUT.BROWSER_PROFILES_FILE), beside the profiles' folders
@@ -41,6 +55,22 @@ import { durableRename, type Logger } from "@vibefield/logging";
 // BP-S7 (2026-11-27): a removal is now the first step of the DELETE door alone (`deleteBrowserProfile`, below), which
 // clears the profile at once and ends its pages in the same request; its folder is deleted at the next start
 // (browser-profiles-sweep.ts). No window asks a removal by itself any more.
+// BP mend 3 (2026-11-28):
+//  - THE READ IS TOLERANT AND BOUNDED. A file past BROWSER_PROFILES_FILE_MAX_BYTES is `oversize` and never read. In a
+//    list main can read, a record this build can't is SET ASIDE ALONE: a light it does not know is read (drawn as none),
+//    and a record that fails outright, an id listed twice, one listed and removed, or one past the most a list holds is
+//    listed nowhere and minted never, said by its id (or its place, never a label), and written back as it was with every
+//    change, so the build that wrote it finds it again. Only a file that is no list at all (not JSON, no object, no
+//    arrays where the list keeps them) is `corrupt`;
+//  - CLEAR ALL IS NEVER TAKEN AWAY: while the list can't be read, or a record was set aside, it clears the desk's and
+//    every open page's profile and says the rest was not reached (`unreached`);
+//  - MAIN HOLDS THE NAME RULE: a create's and a rename's name is unique among the listed profiles and is never Default's
+//    (case aside, as the person reads them), refused `taken`; at most BROWSER_PROFILE_NAME_MAX (the params' schema);
+//  - A REMOVED ID IS FORGOTTEN once its folder is swept (`forget`, at the start's sweep): ids are never minted again
+//    (36^24, and the mint draws again on any id the file holds), and the mint mints only listed ids, so a forgotten id
+//    opens nothing. Deletions never run out;
+//  - THE LIST'S OWN TEMPORARIES a crash left beside it are swept at the start (`sweepLeftovers`): files of the
+//    temporary's own name alone, never a link, never this process's, in the list's own folder under the user's root.
 
 /** What main's mint reads of a persistent ref (authority.ts): a profile listed now, one removed, one never listed, or a
  * list that can't be read. Only `listed` mints. */
@@ -51,6 +81,8 @@ export type BrowserProfileMintable = "listed" | "removed" | "unlisted" | "unread
 export interface BrowserProfilesClearPlan {
   readonly refs: readonly string[];
   readonly open: boolean;
+  /** BP mend 3: some profile this Mac keeps is not among `refs` (the list can't be read, or a record was set aside) */
+  readonly unreached?: true;
 }
 
 export interface BrowserProfilesStoreOptions {
@@ -81,44 +113,163 @@ export function mintBrowserProfileId(): string {
   return id;
 }
 
-/** The list as its file holds it: no file is the empty list; a file whose read fails is `unreadable`, and one that is no
- * list (not JSON, or not BrowserProfiles' shape and rules) is `corrupt`. Read whole, at each ask. */
+/** The list as its file holds it: no file is the empty list; a file whose read fails is `unreadable`, one past the bound
+ * `oversize`, and one that is no list at all `corrupt`. Read whole, at each ask; a record this build can't read is set
+ * aside (BP mend 3). */
 export function readBrowserProfiles(file: string): BrowserProfilesListResult {
   return readBrowserProfilesFile(file).result;
 }
 
+/** BP mend 3 — what a read set aside: the records and removed entries kept in the file as they were and listed nowhere,
+ * and how the log names each (an id, or its place in the file; never a label). */
+interface SetAside {
+  readonly profiles: readonly unknown[];
+  readonly removed: readonly unknown[];
+  readonly said: readonly string[];
+  /** the ids of what was set aside that are an id's shape (kept off the mint's draws) */
+  readonly ids: readonly string[];
+}
+
+const NONE_ASIDE: SetAside = { profiles: [], removed: [], said: [], ids: [] };
+
+/** BP mend 3 — the file's text, read to the bound: none past it (`oversize`). */
+function readBounded(file: string): { readonly text: string } | { readonly oversize: true } {
+  const fd = openSync(file, "r");
+  try {
+    if (fstatSync(fd).size > BROWSER_PROFILES_FILE_MAX_BYTES) return { oversize: true };
+    const buffer = Buffer.alloc(BROWSER_PROFILES_FILE_MAX_BYTES + 1);
+    let length = 0;
+    for (;;) {
+      const got = readSync(fd, buffer, length, buffer.length - length, null);
+      if (got === 0) break;
+      length += got;
+      if (length > BROWSER_PROFILES_FILE_MAX_BYTES) return { oversize: true };
+    }
+    return { text: buffer.toString("utf8", 0, length) };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+const isRecordLike = (raw: unknown): raw is Record<string, unknown> =>
+  typeof raw === "object" && raw !== null && !Array.isArray(raw);
+
+/** How the log names one entry set aside: its id where it has one of an id's shape, else its place in the file. */
+const nameOf = (raw: unknown, place: string): string => {
+  const id = isRecordLike(raw) ? raw["id"] : raw;
+  return typeof id === "string" && BROWSER_PROFILE_ID_PATTERN.test(id) ? id : place;
+};
+
+/** BP mend 3 — the list a raw file holds, read tolerantly: each record and each removed id alone; none of them makes the
+ * list unreadable. Undefined: no list at all (no object, or no arrays where the list keeps its records and removals). */
+function tolerantList(
+  raw: unknown,
+): { readonly list: BrowserProfiles; readonly aside: SetAside } | undefined {
+  if (!isRecordLike(raw) || !Array.isArray(raw["profiles"]) || !Array.isArray(raw["removed"]))
+    return undefined;
+  const asideProfiles: unknown[] = [];
+  const asideRemoved: unknown[] = [];
+  const said: string[] = [];
+  const removed: string[] = [];
+  const seenRemoved = new Set<string>();
+  raw["removed"].forEach((entry, index) => {
+    if (
+      typeof entry === "string" &&
+      BROWSER_PROFILE_ID_PATTERN.test(entry) &&
+      !seenRemoved.has(entry)
+    ) {
+      seenRemoved.add(entry);
+      removed.push(entry);
+      return;
+    }
+    asideRemoved.push(entry);
+    said.push(nameOf(entry, `removed[${index}]`));
+  });
+  const profiles: BrowserProfileRecord[] = [];
+  const listed = new Set<string>();
+  raw["profiles"].forEach((entry, index) => {
+    const record = BrowserProfileRecord.safeParse(entry);
+    const ok =
+      record.success &&
+      !listed.has(record.data.id) &&
+      !seenRemoved.has(record.data.id) &&
+      profiles.length < BROWSER_PROFILES_NAMED_MAX;
+    if (ok) {
+      listed.add(record.data.id);
+      profiles.push(record.data);
+      return;
+    }
+    asideProfiles.push(entry);
+    said.push(nameOf(entry, `profiles[${index}]`));
+  });
+  // more removed than the list keeps: the newest stand, the rest are set aside as they were
+  while (removed.length > BROWSER_PROFILES_REMOVED_MAX) {
+    const entry = removed.shift() as string;
+    asideRemoved.push(entry);
+    said.push(entry);
+  }
+  const used = raw["lastUsed"];
+  const lastUsed =
+    typeof used === "string" && (used === BROWSER_DESK_PROFILE_REF || listed.has(used))
+      ? used
+      : BROWSER_DESK_PROFILE_REF;
+  const { profiles: _p, removed: _r, lastUsed: _l, ...rest } = raw;
+  const parsed = BrowserProfiles.safeParse({ ...rest, profiles, removed, lastUsed });
+  if (!parsed.success) return undefined;
+  const ids = said.filter((one) => BROWSER_PROFILE_ID_PATTERN.test(one));
+  return {
+    list: parsed.data,
+    aside:
+      said.length === 0
+        ? NONE_ASIDE
+        : { profiles: asideProfiles, removed: asideRemoved, said, ids },
+  };
+}
+
 /** BP mend (2026-11-27): the read, with what the log says of a failure: its code, never the file's path. A read that
  * fails is said by its errno (`EACCES`, `EISDIR`, …), a file that is no list by its parse failure's name (`SyntaxError`:
- * not JSON; `ZodError`: not the list's shape or rules). */
+ * not JSON; `ZodError`: not the list's shape). BP mend 3 (2026-11-28): bounded, and tolerant of one record. */
 function readBrowserProfilesFile(file: string): {
   readonly result: BrowserProfilesListResult;
   readonly code?: string;
+  readonly aside: SetAside;
 } {
-  let text: string;
+  let read: { readonly text: string } | { readonly oversize: true };
   try {
-    text = readFileSync(file, "utf8");
+    read = readBounded(file);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
-    if (code === "ENOENT") return { result: { status: "listed", list: emptyBrowserProfiles() } };
+    if (code === "ENOENT")
+      return { result: { status: "listed", list: emptyBrowserProfiles() }, aside: NONE_ASIDE };
     return {
       result: { status: "unreadable", problem: "unreadable" },
       ...(typeof code === "string" ? { code } : {}),
+      aside: NONE_ASIDE,
     };
   }
+  if ("oversize" in read)
+    return { result: { status: "unreadable", problem: "oversize" }, aside: NONE_ASIDE };
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(read.text);
   } catch (error) {
     return {
       result: { status: "unreadable", problem: "corrupt" },
       ...(error instanceof Error ? { code: error.name } : {}),
+      aside: NONE_ASIDE,
     };
   }
-  const parsed = BrowserProfiles.safeParse(raw);
-  return parsed.success
-    ? { result: { status: "listed", list: parsed.data } }
-    : { result: { status: "unreadable", problem: "corrupt" }, code: parsed.error.name };
+  const tolerant = tolerantList(raw);
+  return tolerant === undefined
+    ? { result: { status: "unreadable", problem: "corrupt" }, code: "ZodError", aside: NONE_ASIDE }
+    : { result: { status: "listed", list: tolerant.list }, aside: tolerant.aside };
 }
+
+/** BP mend 3 — the name rule, as the person reads names: case aside, trimmed. */
+const sameName = (a: string, b: string): boolean =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+/** Default's name: never another profile's (DESIGN.md §8, BP-D10 A). */
+const DEFAULT_NAME = "Default";
 
 /** Writes the list's text whole: a 0600 temporary beside the file (in a 0700 folder made if absent), synced, then
  * renamed over the file, and the folder synced where the file system allows. A failure leaves the file as it was, and
@@ -152,7 +303,7 @@ export async function writeBrowserProfilesFile(file: string, text: string): Prom
   }
 }
 
-type Change = "create" | "rename" | "recolor" | "remove" | "last-used";
+type Change = "create" | "rename" | "recolor" | "remove" | "last-used" | "forget";
 /** a change's answer when it is done: a profile as it stands, or the bare done */
 type ProfileDone = Extract<BrowserProfileResult, { status: "done" }>;
 type Done = Extract<BrowserProfilesDoneResult, { status: "done" }>;
@@ -183,6 +334,10 @@ export class BrowserProfilesStore {
   #queue: Promise<unknown> = Promise.resolve();
   /** the file's failed state was said, and has not been read as a list since */
   #saidUnreadable = false;
+  /** BP mend 3: what the last read set aside, as it was said (said again only when it moves) */
+  #saidAside = "";
+  /** BP mend 3: what the last read set aside, written back with each change */
+  #aside: SetAside = NONE_ASIDE;
 
   constructor(options: BrowserProfilesStoreOptions) {
     this.#file = options.file;
@@ -196,7 +351,18 @@ export class BrowserProfilesStore {
   /** The list as its file holds it now. A failed state is said once each time the file goes bad: the list by its role
    * and the failure by its code, never the file's path (BP mend, 2026-11-27; the start's sweep reads the list too). */
   read(): BrowserProfilesListResult {
-    const { result: read, code } = readBrowserProfilesFile(this.#file);
+    const { result: read, code, aside } = readBrowserProfilesFile(this.#file);
+    this.#aside = aside;
+    const asideNow = aside.said.join(" ");
+    if (asideNow !== this.#saidAside) {
+      this.#saidAside = asideNow;
+      if (asideNow !== "")
+        this.#logger?.warn(
+          "desktop.live_surfaces.browser_profiles_set_aside",
+          "a browser profile this VibeField can't read was set aside: it is kept in the list's file as it was, and opens nowhere",
+          { entries: aside.said, count: aside.said.length },
+        );
+    }
     if (read.status === "listed") {
       this.#saidUnreadable = false;
     } else if (!this.#saidUnreadable) {
@@ -231,9 +397,18 @@ export class BrowserProfilesStore {
       return { refs: [BROWSER_DESK_PROFILE_REF], open: false };
     }
     const read = this.read();
-    if (read.status === "unreadable") return refused("unreadable");
+    // BP mend 3: Clear all is never taken away — the desk's and every open page's, and the rest said unreached
+    if (read.status === "unreadable")
+      return "all" in request
+        ? { refs: [BROWSER_DESK_PROFILE_REF], open: true, unreached: true }
+        : refused("unreadable");
     const listed = read.list.profiles.map((profile) => profile.id);
-    if ("all" in request) return { refs: [BROWSER_DESK_PROFILE_REF, ...listed], open: true };
+    if ("all" in request)
+      return {
+        refs: [BROWSER_DESK_PROFILE_REF, ...listed],
+        open: true,
+        ...(this.#aside.profiles.length > 0 ? { unreached: true } : {}),
+      };
     return listed.includes(request.profile)
       ? { refs: [request.profile], open: false }
       : refused("not-listed");
@@ -243,7 +418,12 @@ export class BrowserProfilesStore {
   create(params: BrowserProfileCreateParams): Promise<BrowserProfileResult> {
     return this.#change<ProfileDone>("create", (list) => {
       if (list.profiles.length >= BROWSER_PROFILES_NAMED_MAX) return refused("full");
-      const taken = new Set([...list.profiles.map((profile) => profile.id), ...list.removed]);
+      if (this.#nameTaken(list, params.label, null)) return refused("taken");
+      const taken = new Set([
+        ...list.profiles.map((profile) => profile.id),
+        ...list.removed,
+        ...this.#aside.ids,
+      ]);
       let id = this.#mintId();
       for (let draws = 1; taken.has(id) || !BROWSER_PROFILE_ID_PATTERN.test(id); draws += 1) {
         if (draws >= MINT_DRAWS) throw new Error("no fresh browser profile id was drawn");
@@ -268,6 +448,70 @@ export class BrowserProfilesStore {
 
   rename(params: BrowserProfileRenameParams): Promise<BrowserProfileResult> {
     return this.#edit("rename", params.id, { label: params.label });
+  }
+
+  /** BP mend 3 — the name rule: `label` is Default's, or another listed profile's than `except`. */
+  #nameTaken(list: BrowserProfiles, label: string, except: string | null): boolean {
+    if (sameName(label, DEFAULT_NAME)) return true;
+    return list.profiles.some((profile) => profile.id !== except && sameName(profile.label, label));
+  }
+
+  /** BP mend 3 — removed ids whose folders the start's sweep found gone (browser-profiles-sweep.ts `forgettable`) leave
+   * `removed`: deletions never run out. An id the list does not hold as removed is left alone; none left, nothing is
+   * written. */
+  forget(ids: readonly string[]): Promise<BrowserProfilesDoneResult> {
+    return this.#change<Done>("forget", (list) => {
+      const gone = new Set(ids.filter((one) => list.removed.includes(one)));
+      if (gone.size === 0) return { next: null, answer: { status: "done" } };
+      return {
+        next: { ...list, removed: list.removed.filter((one) => !gone.has(one)) },
+        answer: { status: "done" },
+        said: {
+          event: "desktop.live_surfaces.browser_profiles_forgotten",
+          attrs: { forgotten: gone.size, removed: list.removed.length - gone.size },
+        },
+      };
+    });
+  }
+
+  /** BP mend 3 — the list's own temporaries a crash left beside it (`profiles.json.tmp-<pid>-<hex>`), removed at the
+   * start: a file of that name alone, never a link, never this process's own, in the list's own folder, which must be
+   * the user's own (`<userRoot>/browser`, real). Answers how many were removed; the log counts, never a path. */
+  sweepLeftovers(userRoot: string): number {
+    const folder = dirname(this.#file);
+    const prefix = `${basename(this.#file)}.tmp-`;
+    const own = new RegExp(`^${prefix.replace(/[.]/gu, "\\.")}([0-9]+)-[0-9a-f]{12}$`, "u");
+    let names: string[];
+    let real: string;
+    try {
+      real = realpathSync.native(folder);
+      if (real !== join(realpathSync.native(userRoot), dirname(LAYOUT_FILE_REL))) return 0;
+      names = readdirSync(real);
+    } catch {
+      return 0;
+    }
+    let swept = 0;
+    let failed = 0;
+    for (const name of names) {
+      const match = own.exec(name);
+      if (match === null || Number(match[1]) === process.pid) continue;
+      const at = join(real, name);
+      try {
+        const stands = lstatSync(at);
+        if (!stands.isFile() || stands.isSymbolicLink()) continue;
+        unlinkSync(at);
+        swept += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    if (swept + failed > 0)
+      this.#logger?.info(
+        "desktop.live_surfaces.browser_profiles_leftovers_swept",
+        "the browser profiles' list's leftover temporaries were removed at this start",
+        { swept, failed },
+      );
+    return swept;
   }
 
   recolor(params: BrowserProfileRecolorParams): Promise<BrowserProfileResult> {
@@ -323,6 +567,8 @@ export class BrowserProfilesStore {
       const index = list.profiles.findIndex((profile) => profile.id === id);
       const current = list.profiles[index];
       if (current === undefined) return refused("not-listed");
+      if (patch.label !== undefined && this.#nameTaken(list, patch.label, id))
+        return refused("taken");
       const profile = BrowserProfileRecord.parse({ ...current, ...patch });
       if (profile.label === current.label && profile.color === current.color) {
         return { next: null, answer: { status: "done", profile } };
@@ -358,8 +604,18 @@ export class BrowserProfilesStore {
       if ("status" in applied) return this.#refuse(change, applied.reason);
       if (applied.next === null) return applied.answer;
       const next = BrowserProfiles.parse(applied.next);
+      // BP mend 3: what was set aside goes back into the file as it was, after what this build keeps
+      const aside = this.#aside;
+      const written =
+        aside.profiles.length === 0 && aside.removed.length === 0
+          ? next
+          : {
+              ...next,
+              profiles: [...next.profiles, ...aside.profiles],
+              removed: [...next.removed, ...aside.removed],
+            };
       try {
-        await this.#write(this.#file, `${JSON.stringify(next, null, 2)}\n`);
+        await this.#write(this.#file, `${JSON.stringify(written, null, 2)}\n`);
       } catch (error) {
         const code = (error as NodeJS.ErrnoException | undefined)?.code;
         this.#logger?.warn(
@@ -419,10 +675,11 @@ export interface BrowserProfileDeleteSteps {
  * profile off the list and clears it at once"). One request, in this order:
  *  1. the id off the list and kept removed for good (the store's `remove`): from here the mint refuses it, a reload's
  *     re-bind among them;
- *  2. its data's clear begun (`steps.clear`);
- *  3. every page open in it ended (`steps.end`), in the same turn as the clear began, so no page of it acts, and no
- *     Clear all counts it, while the clear runs. So no page stays open in a profile the list no longer holds, and Clear
- *     all stays within its bound (BP-S3's carried case).
+ *  2. every page open in it ended (`steps.end`), so no page of it acts, and no Clear all counts it, while the clear runs.
+ *     So no page stays open in a profile the list no longer holds, and Clear all stays within its bound (BP-S3's carried
+ *     case). BP mend 3 (2026-11-28): before the clear begins, so no page's last write (a cookie set as it unloads) lands
+ *     in the data the clear empties;
+ *  3. its data's clear begun (`steps.clear`), in the same turn.
  * Then the clear is awaited, and the answer is the list's: done, or the list's refusal by name before anything was
  * touched (`not-listed` for an id the list does not hold, the desk's among them; `unreadable`, `unwritable`, `full`).
  * A clear that fails after the removal is said and does not undo it: the profile is deleted, its pages are ended, and
@@ -450,12 +707,7 @@ export async function deleteBrowserProfile(
     );
     return 0;
   };
-  let clearing: Promise<number>;
-  try {
-    clearing = steps.clear(id).then((counts) => counts.profiles, uncleared);
-  } catch (error) {
-    clearing = Promise.resolve(uncleared(error));
-  }
+  // BP mend 3 (2026-11-28): its pages are ended BEFORE its clear begins, so no page of it writes back into what is cleared
   let pages = 0;
   try {
     pages = steps.end(id);
@@ -465,6 +717,12 @@ export async function deleteBrowserProfile(
       "a deleted browser profile's open pages could not all be ended: a pane may still show one until it is closed",
       { id },
     );
+  }
+  let clearing: Promise<number>;
+  try {
+    clearing = steps.clear(id).then((counts) => counts.profiles, uncleared);
+  } catch (error) {
+    clearing = Promise.resolve(uncleared(error));
   }
   const cleared = await clearing;
   logger?.info(

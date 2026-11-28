@@ -7,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -177,22 +178,14 @@ describe("BP-S3 — a file main can't read is a NAMED failed state, never an emp
       JSON.stringify({ profiles: "Work", removed: [], lastUsed: "desk" }),
       "ZodError",
     ],
+    // (BP mend 3, 2026-11-28: a rule one record breaks — listed and removed, past the bound — sets that record aside,
+    // below; the list stands. Only a file that is no list at all is `corrupt`.)
     [
-      "a rule broken (an id listed and removed)",
-      JSON.stringify({ profiles: [record(WORK, CANARY)], removed: [WORK], lastUsed: "desk" }),
+      "no removed list",
+      JSON.stringify({ profiles: [record(WORK, CANARY)], lastUsed: "desk" }),
       "ZodError",
     ],
-    [
-      "past the bound",
-      JSON.stringify({
-        profiles: Array.from({ length: BROWSER_PROFILES_NAMED_MAX + 1 }, (_, index) =>
-          record(`p-${String(index).padStart(24, "0")}`, CANARY),
-        ),
-        removed: [],
-        lastUsed: "desk",
-      }),
-      "ZodError",
-    ],
+    ["not an object", JSON.stringify([record(WORK, CANARY)]), "ZodError"],
   ] as const;
 
   for (const [what, text, code] of corrupt) {
@@ -208,7 +201,12 @@ describe("BP-S3 — a file main can't read is a NAMED failed state, never an emp
       expect(await store.recolor({ id: WORK, color: ROSE })).toEqual(refused);
       expect(await store.remove({ id: WORK })).toEqual(refused);
       expect(await store.setLastUsed({ ref: BROWSER_DESK_PROFILE_REF })).toEqual(refused);
-      expect(store.toClear({ all: true })).toEqual(refused);
+      // BP mend 3: Clear all is never taken away — the desk's and every open page's, the rest said unreached
+      expect(store.toClear({ all: true })).toEqual({
+        refs: [BROWSER_DESK_PROFILE_REF],
+        open: true,
+        unreached: true,
+      });
       expect(store.toClear({ profile: WORK })).toEqual(refused);
       // the desk's folder is found without the list: it still clears
       expect(store.toClear({ profile: BROWSER_DESK_PROFILE_REF })).toEqual({
@@ -574,5 +572,220 @@ describe("BP-S3 — one change at a time", () => {
     expect((await store.create({ label: "Work", color: VIOLET })).status).toBe("done");
     expect(changes).toHaveLength(1);
     expect(JSON.stringify(lines)).not.toContain(CANARY);
+  });
+});
+
+// BP mend 3 (2026-11-28) — ONE RECORD THIS BUILD CAN'T READ NEVER LOCKS THE LIST. A light it does not know (a later
+// build's) is read, and its record stands; a record that fails outright is set aside alone — listed nowhere, minted never,
+// said by its id (never its label) — and written back as it was with every change, so the build that wrote it finds it.
+describe("BP mend 3 — a record this build can't read is set aside alone; the list stands", () => {
+  it("a light this build does not know is read: its record is listed, minted and cleared, and a change keeps it as it was", async () => {
+    const { file } = where();
+    seed(file, {
+      profiles: [record(WORK, "Work", "amber"), record(HOME, "Home")],
+      removed: [],
+      lastUsed: WORK,
+    });
+    const { store } = open(file);
+    const list = await store.list();
+    expect(list.status).toBe("listed");
+    expect(list.status === "listed" ? list.list.profiles.map((p) => [p.id, p.color]) : []).toEqual([
+      [WORK, "amber"],
+      [HOME, VIOLET],
+    ]);
+    expect(store.mintable(WORK)).toBe("listed");
+    expect(store.toClear({ profile: WORK })).toEqual({ refs: [WORK], open: false });
+    expect(await store.rename({ id: HOME, label: "Personal" })).toMatchObject({ status: "done" });
+    const kept = JSON.parse(readFileSync(file, "utf8"));
+    expect(kept.profiles[0]).toEqual(record(WORK, "Work", "amber"));
+  });
+
+  it("a record that fails outright is set aside alone: the others are listed and minted, every change goes on, and it is written back as it was", async () => {
+    const { file } = where();
+    const broken = { ...record(HOME, CANARY), createdAt: "yesterday", later: { kept: true } };
+    seed(file, { profiles: [record(WORK), broken], removed: [], lastUsed: HOME, later: 7 });
+    const { store, lines } = open(file);
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.profiles.map((p) => p.id) : list).toEqual([WORK]);
+    // the one used last was the set-aside one: the desk's, as the list reads it
+    expect(list.status === "listed" ? list.list.lastUsed : list).toBe(BROWSER_DESK_PROFILE_REF);
+    expect(store.mintable(WORK)).toBe("listed");
+    expect(store.mintable(HOME)).toBe("unlisted");
+    expect(store.toClear({ all: true })).toEqual({
+      refs: [BROWSER_DESK_PROFILE_REF, WORK],
+      open: true,
+      unreached: true,
+    });
+    const made = await store.create({ label: "Clients", color: AQUA });
+    expect(made.status).toBe("done");
+    const written = JSON.parse(readFileSync(file, "utf8"));
+    expect(written.profiles.at(-1)).toEqual(broken);
+    expect(written.later).toBe(7);
+    // said by its id, once, never by its label
+    const aside = lines.filter(
+      (line) => line.event === "desktop.live_surfaces.browser_profiles_set_aside",
+    );
+    expect(aside).toHaveLength(1);
+    expect(aside[0]?.rest.at(-1)).toEqual({ entries: [HOME], count: 1 });
+    expect(JSON.stringify(lines)).not.toContain(CANARY);
+  });
+
+  it("an id listed twice, one listed and removed, and one past the most a list holds are each set aside alone — by place where it has no id", async () => {
+    const { file } = where();
+    const named = Array.from({ length: BROWSER_PROFILES_NAMED_MAX }, (_, index) =>
+      record(`p-${String(index).padStart(24, "0")}`, `P${index}`),
+    );
+    const past = record(id("x9"), CANARY_TOO);
+    seed(file, {
+      profiles: [
+        ...named,
+        record(WORK),
+        past,
+        record(named[0]?.id ?? "", "Again"),
+        { label: CANARY },
+      ],
+      removed: [WORK, 7],
+      lastUsed: "desk",
+    });
+    const { store, lines } = open(file);
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.profiles.length : list).toBe(
+      BROWSER_PROFILES_NAMED_MAX,
+    );
+    expect(list.status === "listed" ? list.list.removed : list).toEqual([WORK]);
+    const aside = lines.find(
+      (line) => line.event === "desktop.live_surfaces.browser_profiles_set_aside",
+    );
+    const entries = (aside?.rest.at(-1) as { entries: string[] } | undefined)?.entries ?? [];
+    expect(entries).toEqual([
+      "removed[1]",
+      WORK,
+      past.id,
+      named[0]?.id,
+      `profiles[${BROWSER_PROFILES_NAMED_MAX + 3}]`,
+    ]);
+    expect(JSON.stringify(lines)).not.toContain(CANARY);
+    expect(JSON.stringify(lines)).not.toContain(CANARY_TOO);
+  });
+});
+
+// BP mend 3 (2026-11-28) — MAIN HOLDS THE NAME RULE: a create's or a rename's name is never Default's and never another
+// listed profile's, compared as the person reads them (case aside), refused `taken` — two windows racing, or any code that
+// reaches the door, never make two of one name. (At most 40: the params' schema, contracts.)
+describe("BP mend 3 — main holds the name rule", () => {
+  it("refuses Default and a listed profile's name, case aside, at a create and a rename; its own name in another case renames", async () => {
+    const { file } = where();
+    seed(file, {
+      profiles: [record(WORK, "Work"), record(HOME, "Home")],
+      removed: [],
+      lastUsed: "desk",
+    });
+    const { store, changes } = open(file);
+    const taken = { status: "refused", reason: "taken" };
+    for (const label of ["work", " WORK ", "Default", "default"])
+      expect(await store.create({ label, color: ROSE }), label).toEqual(taken);
+    expect(await store.rename({ id: HOME, label: "work" })).toEqual(taken);
+    expect(await store.rename({ id: HOME, label: "DEFAULT" })).toEqual(taken);
+    expect(changes).toEqual([]);
+    expect(await store.rename({ id: WORK, label: "WORK" })).toMatchObject({
+      status: "done",
+      profile: { label: "WORK" },
+    });
+    // two asked at once with one name: one is made
+    const [a, b] = await Promise.all([
+      store.create({ label: "Clients", color: ROSE }),
+      store.create({ label: "clients", color: LIME }),
+    ]);
+    expect([a.status, b.status]).toEqual(["done", "refused"]);
+  });
+});
+
+// BP mend 3 (2026-11-28) — THE READ IS BOUNDED, AND THE LIST'S LEFTOVERS ARE SWEPT: a file past the bound is a named state
+// (`oversize`), never read and never written over; a crash's temporaries beside the list are removed at the start — files
+// of the temporary's own name alone, never a link, never this process's own.
+describe("BP mend 3 — an oversize file is a named state; the list's leftover temporaries are swept", () => {
+  it("answers a file past the bound as `oversize` at every door, and writes nothing over it", async () => {
+    const { file } = where();
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      `{"profiles":[],"removed":[],"lastUsed":"desk","pad":"${"x".repeat(1024 * 1024)}"}`,
+    );
+    const { store, lines } = open(file);
+    expect(await store.list()).toEqual({ status: "unreadable", problem: "oversize" });
+    expect(await store.create({ label: "Work", color: VIOLET })).toEqual({
+      status: "refused",
+      reason: "unreadable",
+    });
+    expect(store.mintable(WORK)).toBe("unreadable");
+    expect(statSync(file).size).toBeGreaterThan(1024 * 1024);
+    expect(
+      lines
+        .find((line) => line.event === "desktop.live_surfaces.browser_profiles_unreadable")
+        ?.rest.at(-1),
+    ).toEqual({
+      problem: "oversize",
+    });
+  });
+
+  it("removes a crash's temporaries beside the list at the start; this process's own, a link of that name and every other file stay", () => {
+    const { userRoot, file } = where();
+    seed(file, emptyBrowserProfiles());
+    const folder = dirname(file);
+    const left = ["profiles.json.tmp-123-0123456789ab", "profiles.json.tmp-9-abcdefabcdef"];
+    for (const name of left) writeFileSync(join(folder, name), "{");
+    const mine = `profiles.json.tmp-${process.pid}-aaaaaaaaaaaa`;
+    writeFileSync(join(folder, mine), "{");
+    const outside = join(tempDir("vf-bp-mend3-outside-"), "keep.txt");
+    writeFileSync(outside, "the person's own\n");
+    symlinkSync(outside, join(folder, "profiles.json.tmp-77-bbbbbbbbbbbb"));
+    writeFileSync(join(folder, "profiles.json.tmp-12-notours"), "{");
+    writeFileSync(join(folder, "notes.txt"), "kept\n");
+    const { store, lines } = open(file);
+    expect(store.sweepLeftovers(userRoot)).toBe(2);
+    expect(readdirSync(folder).sort()).toEqual(
+      [
+        "notes.txt",
+        "profiles.json",
+        mine,
+        "profiles.json.tmp-12-notours",
+        "profiles.json.tmp-77-bbbbbbbbbbbb",
+      ].sort(),
+    );
+    expect(readFileSync(outside, "utf8")).toBe("the person's own\n");
+    expect(JSON.stringify(lines)).not.toContain(folder);
+    // a list folder that is not the user's own is not swept
+    expect(store.sweepLeftovers(tempDir("vf-bp-mend3-other-"))).toBe(0);
+  });
+});
+
+// BP mend 3 (2026-11-28) — DELETIONS NEVER RUN OUT: a removed id the start's sweep found no folder of leaves `removed`
+// (`forget`). Ids are never minted again and the mint mints only listed ids, so a forgotten id opens nothing.
+describe("BP mend 3 — a swept id is forgotten", () => {
+  it("forget takes swept ids off `removed`; one it does not hold is left alone, and none left writes nothing", async () => {
+    const { file } = where();
+    seed(file, { profiles: [record(HOME)], removed: [WORK], lastUsed: "desk" });
+    const { store, changes } = open(file);
+    expect(await store.forget([WORK, id("z8")])).toEqual({ status: "done" });
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.removed : list).toEqual([]);
+    expect(changes).toHaveLength(1);
+    expect(await store.forget([WORK])).toEqual({ status: "done" });
+    expect(changes).toHaveLength(1);
+    // a forgotten id is unlisted: the mint refuses it as one never listed
+    expect(store.mintable(WORK)).toBe("unlisted");
+  });
+
+  it("with the most removals the list keeps, Delete is refused until the next start's sweep, then goes again", async () => {
+    const { file } = where();
+    const removed = Array.from(
+      { length: 4096 },
+      (_, index) => `p-${String(index).padStart(24, "0")}`,
+    );
+    seed(file, { profiles: [record(WORK)], removed, lastUsed: "desk" });
+    const { store } = open(file);
+    expect(await store.remove({ id: WORK })).toEqual({ status: "refused", reason: "full" });
+    await store.forget(removed);
+    expect(await store.remove({ id: WORK })).toEqual({ status: "done" });
   });
 });

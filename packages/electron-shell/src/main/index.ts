@@ -1501,14 +1501,18 @@ async function main(
     // under this user's profiles' root alone (live-surfaces/browser-profiles-sweep.ts: a removed ref's digest-named
     // folder, resolved and held under the root first). It runs to its end here, before this user's support and custody
     // are made below, so no page has minted and no session of this process has opened a folder of this user's.
+    // BP mend 3 (2026-11-28): and the list's leftover temporaries are removed, and each removed id no folder of stands
+    // now is forgotten (deletions never run out: ids are never minted again, and the mint mints only listed ids)
     if (!sweptBrowserProfileRoots.has(userRoot)) {
       sweptBrowserProfileRoots.add(userRoot);
-      sweepRemovedBrowserProfiles({
+      profileList.sweepLeftovers(userRoot);
+      const swept = sweepRemovedBrowserProfiles({
         list: profileList.read(),
         userRoot,
         packaged: app.isPackaged,
         logger: logger.child({ component: "live-surfaces.browser-profiles" }),
       });
+      if (swept.forgettable.length > 0) void profileList.forget(swept.forgettable);
     }
     // DT-1c — production surface custody behind the provider doors. Window
     // resolution reads the live boundary at CALL time (it is assigned later in

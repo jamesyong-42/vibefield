@@ -1,4 +1,4 @@
-import type { SettingsGetResult } from "@vibefield/contracts";
+import { BROWSER_PROFILE_NAME_MAX, type SettingsGetResult } from "@vibefield/contracts";
 import { UiSwitch, UnavailableState, uiFieldClass } from "@vibefield/design-kit";
 import {
   type ReactElement,
@@ -471,9 +471,11 @@ function NameField({
   );
 }
 
-/** The most a name typed here holds: a browser profile's label's bound (contracts
- * `BROWSER_PROFILE_LABEL_MAX`), under a service's (`PLUGIN_LIMITS.TITLE_MAX`). */
-const NAME_MAX = 64;
+/** The most a name typed here holds: a browser profile's name's bound (contracts
+ * `BROWSER_PROFILE_NAME_MAX`, 40: main holds a create and a rename to it; BP mend 3,
+ * 2026-11-28, where this took the record's 64), under a service's
+ * (`PLUGIN_LIMITS.TITLE_MAX`). */
+const NAME_MAX = BROWSER_PROFILE_NAME_MAX;
 
 interface ServedProps<Row, Door> {
   row: Row;

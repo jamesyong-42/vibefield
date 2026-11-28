@@ -232,7 +232,9 @@ const pageOf = (surfaceId: string) => {
 };
 
 describe("BP-S7 — the delete door takes the profile off the list, clears it at once and ends its open pages", () => {
-  it("in that order, and touches no other profile: its folder alone is cleared, its pages alone are ended, each told why", async () => {
+  // BP mend 3 (2026-11-28): its pages are ended BEFORE its clear begins (it began the clear first: a page's last write, a
+  // cookie set as it unloads, could land in the data the clear empties)
+  it("off the list, then its pages ended, then its clear — and touches no other profile: its folder alone is cleared, its pages alone are ended, each told why", async () => {
     const m = main();
     const work = await m.made("Work");
     const home = await m.made("Personal");
@@ -246,11 +248,11 @@ describe("BP-S7 — the delete door takes the profile off the list, clears it at
     expect(await deleteBrowserProfile(m.store, m.steps, { id: work }, m.logger)).toEqual({
       status: "done",
     });
-    // 1. off the list, kept removed; 2. its folder's clear begun; 3. its pages ended — before the answer
+    // 1. off the list, kept removed; 2. its pages ended; 3. its folder's clear begun — before the answer
     expect(fakes.steps).toEqual([
       "list written",
-      `clear ${workFolder}`,
       ...workPages.map((surfaceId) => `end ${surfaceId}`),
+      `clear ${workFolder}`,
     ]);
     const list = await m.store.list();
     if (list.status !== "listed") throw new Error("the list can't be read");

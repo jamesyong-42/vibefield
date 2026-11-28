@@ -1259,6 +1259,7 @@ const SAMPLES: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
     ["Default", 3],
   ],
   "BROWSER_ROW_WORDS.clearedAll": [[0], [2]],
+  "BROWSER_ROW_WORDS.clearedReachable": [[0], [1], [3]],
   "BROWSER_ROW_WORDS.nothing": [["Work"]],
   "BROWSER_ROW_WORDS.taken": [["Work"]],
 };

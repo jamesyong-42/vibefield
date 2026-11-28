@@ -428,12 +428,14 @@ export function createProductionLiveSurfaceSupport(opts: {
         exists: existsSync,
         clearProfile: (path) => ensureBrowserNative().clearProfile(path),
       });
+      // BP mend 3: what Clear all could not reach is said, never passed off as cleared
+      const said = plan.unreached === true ? { ...result, unreached: true as const } : result;
       opts.logger?.info(
         "desktop.live_surfaces.browser_data_cleared",
         "the browser profiles were cleared and their open pages reloaded",
-        { ...result, scope },
+        { ...said, scope },
       );
-      return result;
+      return said;
     },
     clearRemovedProfile: async (id) => {
       if (id === BROWSER_DESK_PROFILE_REF || opts.browserProfiles?.mintable(id) !== "removed") {

@@ -27,6 +27,10 @@ import { browserSurfaceProfileName } from "./browser-security";
 // it gone again). The log names the id and the outcome, never a label (it reads none) or a path.
 // BP mend (2026-11-27): a removed entry that is no id (`not-an-id`: a list handed past its parse) is said by its length
 // alone. It is no id, so it may be any text, a path or a label, and the line never echoes it.
+// BP mend 3 (2026-11-28): a removed id whose folder this start deleted or found gone, and whose folder by the other kind
+// of shell's name (BP-D6) does not stand either, is FORGETTABLE: main takes it off `removed` (the store's `forget`), so
+// deletions never run out. The sweep itself deletes nothing more: it only reads (lstat) whether the other kind's folder
+// stands, under the same held root, and a refused or failed folder keeps its id removed for the next start.
 
 /** What became of one removed profile's folder at this start. */
 export type BrowserProfileSweepOutcome = "deleted" | "gone" | "refused" | "failed";
@@ -62,6 +66,8 @@ export interface BrowserProfilesSweep {
   readonly failed: number;
   /** each removed id, in the list's order, and what became of its folder */
   readonly outcomes: readonly BrowserProfileSwept[];
+  /** BP mend 3: the removed ids no folder of stands now, by either kind of shell's name: the list may forget them */
+  readonly forgettable: readonly string[];
 }
 
 export interface BrowserProfilesSweepOptions {
@@ -124,7 +130,15 @@ export function sweepRemovedBrowserProfiles(
       "the browser profiles' list can't be read: no deleted profile's folder was removed at this start",
       { problem: options.list.problem },
     );
-    return { removed: 0, deleted: 0, gone: 0, refused: 0, failed: 0, outcomes: [] };
+    return {
+      removed: 0,
+      deleted: 0,
+      gone: 0,
+      refused: 0,
+      failed: 0,
+      outcomes: [],
+      forgettable: [],
+    };
   }
   const list = options.list.list;
   const nameOf = options.folderName ?? shellDigest;
@@ -235,6 +249,22 @@ export function sweepRemovedBrowserProfiles(
 
   const count = (outcome: BrowserProfileSweepOutcome): number =>
     outcomes.filter((one) => one.outcome === outcome).length;
+  // BP mend 3: what stands of each swept id by the other kind's name, read under the held root (nothing deleted here)
+  const otherStands = (ref: string): boolean => {
+    if (held.is === "gone") return false;
+    if (held.is !== "real") return true;
+    const name = nameOf(ref, !options.packaged);
+    if (!DIGEST_NAME.test(name)) return true;
+    try {
+      lstatSync(join(held.path, name));
+      return true;
+    } catch (error) {
+      return errnoOf(error) !== "ENOENT";
+    }
+  };
+  const forgettable = outcomes
+    .filter((one) => (one.outcome === "deleted" || one.outcome === "gone") && !otherStands(one.id))
+    .map((one) => one.id);
   const sweep: BrowserProfilesSweep = {
     removed: list.removed.length,
     deleted: count("deleted"),
@@ -242,6 +272,7 @@ export function sweepRemovedBrowserProfiles(
     refused: count("refused"),
     failed: count("failed"),
     outcomes,
+    forgettable,
   };
   if (sweep.removed > 0) {
     logger?.info(

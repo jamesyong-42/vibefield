@@ -10186,6 +10186,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           profile made later under its name is a new one, signed out; its panes stay and say their profile is gone
           (§8 "A pane's browser profile"). **Clear all data…** does every profile on the list, open or not (the page's
           BP-D19).
+          *Added 2026-11-28 (BP mend 3):* **Clear all is never taken away.** While this Mac's list can't be read, or a
+          profile in it is one this VibeField can't read, Clear all data… still clears Default and every open page's
+          profile, and its outcome says the others were not reached (§9) ‹draft›. **One profile this VibeField can't read
+          never locks the list:** a light it does not know (a later VibeField's) is drawn as none and the profile stands;
+          a profile it can't read at all is set aside, offered nowhere, opened never, and kept in the list as it was, so
+          the VibeField that made it finds it again. A list too large to be one (past 1 MiB) is a list this Mac can't
+          read, by name. **Main keeps the name rule**, as the rows say it: no two of a Mac's profiles share a name, none
+          is named Default, case aside, and a name holds at most 40 characters ‹draft›, so two windows asking at once
+          never make two of one name. A deleted profile's id leaves the list once its folder is gone at a later start,
+          so deletions never run out.
         - **The foot** says "These settings stay on this desktop." (§9).
         - **Where this Mac's browser can't keep sign-ins** (BP-1c, BP-D9 (a)), the page says so over the rows, in the
           words Settings › General's card says it in today (§9): the state moves here with the card's clear.
@@ -14444,6 +14454,9 @@ plugins a new VibeField would leave incompatible); and "consent" is never on scr
     reloaded." · "Cleared: every browser profile is signed out of every site · 3 open pages reloaded." · "Nothing to
     clear: Work holds no site data yet." · and a refusal, "Couldn't clear that. Try again." or "Couldn't delete it.
     Try again.", the form's way, never the error's own text.
+    *Added 2026-11-28 (BP mend 3):* Clear all data… while the list can't be read whole says "Cleared: Default and every
+    open page are signed out of every site · 1 open page reloaded. VibeField can't read this Mac's other browser
+    profiles, so they weren't cleared." ‹draft›.
   - *Added 2026-11-27 (BP-S7; the cap ruled by VF-PM, §8 "A pane's browser profile"):* **New browser profile…** past
     the most a Mac keeps says "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another."
     ‹draft›, under the list, in place of "Couldn't save that. Try again.": trying again cannot help until one is

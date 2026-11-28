@@ -14,7 +14,7 @@ import { ErrorKind, UnavailableDetails } from "./errors";
 import {
   BrowserProfileColorSchema,
   BrowserProfileIdSchema,
-  BrowserProfileLabelSchema,
+  BrowserProfileNameSchema,
   BrowserProfileRecord,
   BrowserProfileRefSchema,
   BrowserProfiles,
@@ -308,6 +308,9 @@ export const BrowserDataClearResult = z
   .object({
     profiles: z.number().int().min(0).max(64),
     pages: z.number().int().min(0).max(4096),
+    /** BP mend 3 (2026-11-28): Clear all could not reach every profile this Mac keeps (its list can't be read, or a record
+     * in it was set aside): it cleared the desk's and every open page's, and these words say the rest was not. */
+    unreached: z.literal(true).optional(),
   })
   .passthrough();
 export type BrowserDataClearResult = z.infer<typeof BrowserDataClearResult>;
@@ -324,11 +327,13 @@ export type BrowserDataClearResult = z.infer<typeof BrowserDataClearResult>;
  *  · `unwritable` — main could not write the changed list (the file system refused it), and the list is as it was;
  *  · `full` — one profile past the most a person has (BROWSER_PROFILES_MAX, Default among them), or one removal past
  *    the most the list keeps (BROWSER_PROFILES_REMOVED_MAX);
- *  · `not-listed` — the id is no listed profile's: never one, or removed. */
+ *  · `not-listed` — the id is no listed profile's: never one, or removed;
+ *  · `taken` (BP mend 3, 2026-11-28) — the name is another listed profile's, or Default's (compared as the person reads
+ *    them, case aside): main holds the name rule, so two windows racing never make two of one name. */
 export const BrowserProfilesRefused = z
   .object({
     status: z.literal("refused"),
-    reason: z.enum(["unreadable", "unwritable", "full", "not-listed"]),
+    reason: z.enum(["unreadable", "unwritable", "full", "not-listed", "taken"]),
   })
   .passthrough();
 export type BrowserProfilesRefused = z.infer<typeof BrowserProfilesRefused>;
@@ -338,11 +343,17 @@ export type BrowserProfilesRefusal = BrowserProfilesRefused["reason"];
  * `listed`, with the list: no file is `emptyBrowserProfiles()`. Or `unreadable`, the NAMED failed state of a file that is
  * there and is no list: `corrupt` (not JSON, or not this shape) or `unreadable` (the read itself failed: a permission, a
  * folder in its place). It is never read as an empty list: while it stands, main's mint refuses every named profile and
- * every change to the list is refused (`unreadable`), until the file is moved aside by hand. */
+ * every change to the list is refused (`unreadable`), until the file is moved aside by hand.
+ * BP mend 3 (2026-11-28): a file past BROWSER_PROFILES_FILE_MAX_BYTES is `oversize`, and is never read. A record in a
+ * list main can read that this build can't (a light it does not know is read; a record that fails outright) is set
+ * aside alone, kept in the file as it was, and listed nowhere: the list stands. */
 export const BrowserProfilesListResult = z.discriminatedUnion("status", [
   z.object({ status: z.literal("listed"), list: BrowserProfiles }).passthrough(),
   z
-    .object({ status: z.literal("unreadable"), problem: z.enum(["corrupt", "unreadable"]) })
+    .object({
+      status: z.literal("unreadable"),
+      problem: z.enum(["corrupt", "unreadable", "oversize"]),
+    })
     .passthrough(),
 ]);
 export type BrowserProfilesListResult = z.infer<typeof BrowserProfilesListResult>;
@@ -350,14 +361,14 @@ export type BrowserProfilesListResult = z.infer<typeof BrowserProfilesListResult
 /** renderer → main: a new browser profile (`IPC_CHANNELS.browserProfileCreate`). Main mints its id and its `createdAt`;
  * the request names neither. Answered `BrowserProfileResult`: the new record, or `full`, `unreadable`, `unwritable`. */
 export const BrowserProfileCreateParams = z
-  .object({ label: BrowserProfileLabelSchema, color: BrowserProfileColorSchema })
+  .object({ label: BrowserProfileNameSchema, color: BrowserProfileColorSchema })
   .strict();
 export type BrowserProfileCreateParams = z.infer<typeof BrowserProfileCreateParams>;
 
 /** renderer → main: a listed profile's new label (`IPC_CHANNELS.browserProfileRename`). Its folder never moves (an id
  * names it). Answered `BrowserProfileResult`. */
 export const BrowserProfileRenameParams = z
-  .object({ id: BrowserProfileIdSchema, label: BrowserProfileLabelSchema })
+  .object({ id: BrowserProfileIdSchema, label: BrowserProfileNameSchema })
   .strict();
 export type BrowserProfileRenameParams = z.infer<typeof BrowserProfileRenameParams>;
 

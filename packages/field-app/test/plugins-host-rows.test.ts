@@ -294,6 +294,22 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
     expect(design).toContain(`keeps says "${BROWSER_ROW_WORDS.profilesFull}"`);
   });
 
+  // BP mend 3 (2026-11-28): main holds the name rule, so a name another window took meanwhile comes back `taken`, said in
+  // the name's own words, never the form's "Try again"; and a list holding a light this build does not know (a later
+  // build's) deals as if none wore it
+  it("a name main says is taken (another window made it meanwhile) is said in its own words; a light this build does not know is worn by none of the four", async () => {
+    const host = fake({ create: { status: "refused", reason: "taken" } });
+    expect(await profilesOf(host).add?.(" Travel ")).toEqual({
+      kind: "refused",
+      said: "There's already a profile named Travel.",
+    });
+    const renamed = fake({ rename: { status: "refused", reason: "taken" } });
+    expect(
+      await profilesOf(renamed).edit?.(WORK_ITEM, { name: "Clients", light: "violet" }),
+    ).toEqual({ kind: "refused", said: "There's already a profile named Clients." });
+    expect(nextLight(["amber", "violet"])).toBe("aqua");
+  });
+
   it("deals the lights violet, aqua, rose, lime, then the one the fewest wear, first in that order (§2.11)", () => {
     expect(nextLight([])).toBe("violet");
     expect(nextLight(["violet"])).toBe("aqua");
@@ -342,6 +358,16 @@ describe("the Browser's profiles on its page (BP-S6; §8 'The Browser's rows')",
 });
 
 describe("Clear all browsing data (BP-S6; §8 'The Browser's rows', BP-D19 A)", () => {
+  // BP mend 3 (2026-11-28): Clear all is never taken away — while main can't read this Mac's list whole it clears Default and
+  // every open page's profile, and the page says the others were not reached, never "every browser profile"
+  it("while main could not reach every profile, says what it cleared and that the others were not", async () => {
+    const host = fake({ clear: { profiles: 1, pages: 2, unreached: true } });
+    expect(await clearAllOf(host).act()).toEqual({
+      kind: "done",
+      said: "Cleared: Default and every open page are signed out of every site · 2 open pages reloaded. VibeField can't read this Mac's other browser profiles, so they weren't cleared.",
+    });
+  });
+
   it("clears every profile on the list, open or not, and says main's counts", async () => {
     const host = fake({ clear: { profiles: 3, pages: 3 } });
     expect(await clearAllOf(host).act()).toEqual({

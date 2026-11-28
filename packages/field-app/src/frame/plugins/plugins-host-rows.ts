@@ -51,8 +51,9 @@ export function hostRows(
 }
 
 /** New browser profile…'s light (§2.11, dealing ‹draft›): the next free one in the order violet, aqua, rose, lime;
- * when all four are worn, the one the fewest profiles wear, first in that order. */
-export function nextLight(worn: readonly BrowserProfileColor[]): BrowserProfileColor {
+ * when all four are worn, the one the fewest profiles wear, first in that order. (BP mend 3: a light this build does not
+ * know, a later build's, is worn by none of the four.) */
+export function nextLight(worn: readonly string[]): BrowserProfileColor {
   let next: BrowserProfileColor = BROWSER_PROFILE_COLORS[0];
   let fewest = Number.POSITIVE_INFINITY;
   for (const light of BROWSER_PROFILE_COLORS) {
@@ -171,11 +172,12 @@ function profilesDoor(main: FieldBrowserProfilesHost): ListDoor {
       const taken = takenBy(list, name, null);
       if (taken !== null) return { kind: "refused", said: BROWSER_ROW_WORDS.taken(taken) };
       const color = nextLight(list.profiles.map((profile) => profile.color));
-      // BP-S7 (2026-11-27, the cap): past the most a Mac keeps, main refuses `full`, said in its own words
+      // BP-S7 (2026-11-27, the cap): past the most a Mac keeps, main refuses `full`, said in its own words; BP mend 3:
+      // and a name another window took meanwhile, main's `taken`, in the name's own
       return changed(
         () => main.create({ label: name.trim(), color }),
         BROWSER_ROW_WORDS.saveRefused,
-        { full: BROWSER_ROW_WORDS.profilesFull },
+        { full: BROWSER_ROW_WORDS.profilesFull, taken: BROWSER_ROW_WORDS.taken(name.trim()) },
       );
     },
     async edit(item, change) {
@@ -189,6 +191,7 @@ function profilesDoor(main: FieldBrowserProfilesHost): ListDoor {
         const renamed = await changed(
           () => main.rename({ id: was.id, label }),
           BROWSER_ROW_WORDS.saveRefused,
+          { taken: BROWSER_ROW_WORDS.taken(label) },
         );
         if (renamed.kind === "refused") return renamed;
       }
@@ -210,6 +213,9 @@ function clearAllDoor(main: FieldBrowserProfilesHost): ActDoor {
     async act() {
       const counts = await clearing(main, { all: true });
       if (counts === null) return { kind: "refused", said: BROWSER_ROW_WORDS.clearRefused };
+      // BP mend 3: what main could not reach is said, never passed off as cleared
+      if (counts.unreached === true)
+        return { kind: "done", said: BROWSER_ROW_WORDS.clearedReachable(counts.pages) };
       return {
         kind: "done",
         said:

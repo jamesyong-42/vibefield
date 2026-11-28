@@ -308,6 +308,8 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
     expect(field?.getAttribute("aria-label") ?? field?.labels?.[0]?.textContent).toContain("Name");
     expect(document.activeElement).toBe(field);
     if (field === null) throw new Error("the Name field");
+    // BP mend 3 (2026-11-28; §9): a name holds at most 40, as main holds a create to it (it took 64)
+    expect(field.maxLength).toBe(40);
     // Create waits until a name is typed
     expect(buttonOf(list, "Create").disabled).toBe(true);
     await type(field, "Travel");

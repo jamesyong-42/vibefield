@@ -396,3 +396,55 @@ describe("BP-S7 — the sweep's log names the id and the outcome, never a label 
     expect(lines).toEqual([]);
   });
 });
+
+// BP mend 3 (2026-11-28) — DELETIONS NEVER RUN OUT: the sweep names the removed ids no folder of stands now, by either kind
+// of shell's name (BP-D6), and main forgets them (the store's `forget`). It deletes nothing more for it: the other kind's
+// folder is only looked at (lstat), under the same held root, and a refused or failed folder keeps its id removed.
+describe("BP mend 3 — the sweep names the ids the list may forget", () => {
+  it("a deleted or gone folder's id is forgettable; one whose other kind's folder stands, or that was refused, is not", () => {
+    const { userRoot, profilesRoot, outside } = where();
+    folderOf(profilesRoot, WORK);
+    folderOf(profilesRoot, OLD);
+    const oldPackaged = folderOf(profilesRoot, OLD, true);
+    // a link by HOME's folder's name: refused, never followed
+    symlinkSync(
+      outside,
+      join(
+        profilesRoot,
+        browserSurfaceProfileName({ profile: { mode: "persistent", ref: HOME } }, false),
+      ),
+    );
+    const swept = sweepRemovedBrowserProfiles({
+      list: listed({ removed: [WORK, OLD, GONE, HOME] }),
+      userRoot,
+      packaged: false,
+    });
+    expect(swept.outcomes.map((one) => [one.id, one.outcome])).toEqual([
+      [WORK, "deleted"],
+      [OLD, "deleted"],
+      [GONE, "gone"],
+      [HOME, "refused"],
+    ]);
+    expect(swept.forgettable).toEqual([WORK, GONE]);
+    // the other kind's folder is looked at, never deleted
+    expect(existsSync(join(oldPackaged, "Cookies"))).toBe(true);
+    expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe("the person's own\n");
+  });
+
+  it("with no profiles' root, every removed id is forgettable; while the list can't be read, none is", () => {
+    const home = tempDir("vf-bp-mend3-sweep-");
+    const userRoot = join(home, "users", "1");
+    mkdirSync(userRoot, { recursive: true });
+    expect(
+      sweepRemovedBrowserProfiles({ list: listed({ removed: [WORK] }), userRoot, packaged: true })
+        .forgettable,
+    ).toEqual([WORK]);
+    expect(
+      sweepRemovedBrowserProfiles({
+        list: { status: "unreadable", problem: "corrupt" },
+        userRoot,
+        packaged: false,
+      }).forgettable,
+    ).toEqual([]);
+  });
+});

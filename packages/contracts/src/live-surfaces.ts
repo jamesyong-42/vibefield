@@ -268,13 +268,35 @@ export const BROWSER_PROFILE_COLORS = ["violet", "aqua", "rose", "lime"] as cons
 export const BrowserProfileColorSchema = z.enum(BROWSER_PROFILE_COLORS);
 export type BrowserProfileColor = z.infer<typeof BrowserProfileColorSchema>;
 
+/** BP mend 3 (2026-11-28) — a light as a RECORD keeps it, read tolerantly: one of BROWSER_PROFILE_COLORS, or the id of a
+ * light a later build deals (a short lowercase word), which this build draws as none. Its record stands either way: one
+ * light this build does not know never makes the list unreadable. A change this build asks still names one of its own
+ * four (`BrowserProfileColorSchema`, in the create and recolour params). */
+export const BrowserProfileLightSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u);
+
+/** BP mend 3 (2026-11-28; DESIGN.md §9, ‹draft›) — the most characters a NAME the person gives holds, once trimmed: main
+ * holds a create's and a rename's label to it, and the Browser's rows and the badge's list take no more. A record's label
+ * is still read to BROWSER_PROFILE_LABEL_MAX (a list written before the rule stands). */
+export const BROWSER_PROFILE_NAME_MAX = 40;
+export const BrowserProfileNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(BROWSER_PROFILE_NAME_MAX)
+  .refine(hasNoControlCharacters, "control characters are forbidden");
+
+/** BP mend 3 (2026-11-28) — the most bytes main reads of the list's file. A list at its bounds (63 records, 4096 removed
+ * ids) is about 160 KiB as main writes it; a file past this is a NAMED failed state (`oversize`), never read. */
+export const BROWSER_PROFILES_FILE_MAX_BYTES = 1024 * 1024;
+
 /** BP-S1b — one named browser profile, as main keeps it in the person's list on this Mac (BP-D11: each Mac keeps its
  * own, and a profile is used only on the Mac it is on). */
 export const BrowserProfileRecord = z
   .object({
     id: BrowserProfileIdSchema,
     label: BrowserProfileLabelSchema,
-    color: BrowserProfileColorSchema,
+    /** its light's id (BP mend 3: read tolerantly, `BrowserProfileLightSchema`) */
+    color: BrowserProfileLightSchema,
     /** when main made it, ISO 8601 in UTC */
     createdAt: z.string().datetime(),
   })

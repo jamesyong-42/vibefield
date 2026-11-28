@@ -273,6 +273,10 @@ export const BROWSER_ROW_WORDS = {
     `Cleared: ${name} is signed out of every site${reloaded(pages)}.`,
   clearedAll: (pages: number) =>
     `Cleared: every browser profile is signed out of every site${reloaded(pages)}.`,
+  /** BP mend 3 (2026-11-28; §9 ‹draft›): Clear all while this Mac's list can't be read whole (main's `unreached`): it
+   * cleared Default and every open page's profile, and says the others were not */
+  clearedReachable: (pages: number) =>
+    `Cleared: Default and every open page are signed out of every site${reloaded(pages)}. VibeField can't read this Mac's other browser profiles, so they weren't cleared.`,
   nothing: (name: string) => `Nothing to clear: ${name} holds no site data yet.`,
   /** no profile on this Mac had stored anything (BP-S6's, ‹draft›: §9 drew no words for an empty Clear all) */
   nothingAll: "Nothing to clear: no browser profile holds site data yet.",

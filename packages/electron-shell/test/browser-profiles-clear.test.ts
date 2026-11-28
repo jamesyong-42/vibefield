@@ -221,7 +221,8 @@ describe("BP-S3 — Clear of one profile", () => {
 });
 
 describe("BP-S3 — Clear while the list can't be read", () => {
-  it("refuses all and a named profile as `unreadable`, clearing nothing; the desk's alone still clears", async () => {
+  // BP mend 3 (2026-11-28): Clear all is never taken away — it was refused `unreadable` while the list could not be read
+  it("Clear all still clears the desk's and every open page's, and says the rest was not reached; a named profile is refused `unreadable`", async () => {
     const { profilesRoot, file, folderOf } = user();
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, "{ not json");
@@ -233,16 +234,21 @@ describe("BP-S3 — Clear while the list can't be read", () => {
     });
     const desk = folderOf(BROWSER_DESK_PROFILE_REF);
     const unreadable = { status: "refused", reason: "unreadable" };
-    expect(await support.clearBrowsingData({ all: true })).toEqual(unreadable);
     expect(await support.clearBrowsingData({ profile: `p-${"w0".repeat(12)}` })).toEqual(
       unreadable,
     );
     expect(fakes.cleared).toEqual([]);
+    expect(await support.clearBrowsingData({ all: true })).toEqual({
+      profiles: 1,
+      pages: 0,
+      unreached: true,
+    });
+    expect(fakes.cleared).toEqual([desk]);
     expect(await support.clearBrowsingData({ profile: BROWSER_DESK_PROFILE_REF })).toEqual({
       profiles: 1,
       pages: 0,
     });
-    expect(fakes.cleared).toEqual([desk]);
+    expect(fakes.cleared).toEqual([desk, desk]);
   });
 });
 
@@ -300,6 +306,22 @@ describe("BP-S7 — main sweeps at the start, before any mint, and wires Delete�
       at("sweepRemovedBrowserProfiles("),
     );
     expect(index).toContain("sweptBrowserProfileRoots.add(userRoot);");
+  });
+
+  // BP mend 3 (2026-11-28): with the sweep, the list's leftover temporaries go, and the ids it found no folder of leave
+  // `removed` (deletions never run out)
+  it("at the same start, removes the list's leftover temporaries and forgets the ids the sweep found no folder of", () => {
+    expect(index).toContain("profileList.sweepLeftovers(userRoot);");
+    expect(at("profileList.sweepLeftovers(userRoot);")).toBeLessThan(
+      at("sweepRemovedBrowserProfiles("),
+    );
+    expect(at("profileList.sweepLeftovers(userRoot);")).toBeGreaterThan(
+      at("if (!sweptBrowserProfileRoots.has(userRoot)) {"),
+    );
+    expect(index).toContain("void profileList.forget(swept.forgettable);");
+    expect(at("void profileList.forget(swept.forgettable);")).toBeLessThan(
+      at("liveSurfaceSupport = createProductionLiveSurfaceSupport("),
+    );
   });
 
   it("registers Delete… as the delete door on the attached user's list, support and custody", () => {

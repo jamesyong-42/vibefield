@@ -8,6 +8,8 @@ import {
   BROWSER_PROFILE_ID_MINTED_CHARS,
   BROWSER_PROFILE_ID_PATTERN,
   BROWSER_PROFILE_LABEL_MAX,
+  BROWSER_PROFILE_NAME_MAX,
+  BROWSER_PROFILES_FILE_MAX_BYTES,
   BROWSER_PROFILES_MAX,
   BROWSER_PROFILES_NAMED_MAX,
   BROWSER_PROFILES_REMOVED_MAX,
@@ -132,6 +134,58 @@ describe("BP-S1b — a profile's record", () => {
       { ...record(WORK), label: "" },
     ])
       expect(BrowserProfileRecord.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+});
+
+// BP mend 3 (2026-11-28) — read tolerantly, written strictly: a record keeps a light a later build deals (this build draws it
+// as none) and its record stands, while a change this build asks names one of its own four; a name the person gives is
+// at most 40 (a record's label still reads to 64); and the new named states and refusals cross as their fixtures.
+describe("BP mend 3 — tolerant records, strict changes", () => {
+  it("a record keeps a light it does not know (a later build's), and stands; a create or a recolour names one of the four", () => {
+    expect(BrowserProfileRecord.parse({ ...record(WORK), color: "orchid" }).color).toBe("orchid");
+    expect(BrowserProfileCreateParams.safeParse({ label: "Work", color: "orchid" }).success).toBe(
+      false,
+    );
+    expect(BrowserProfileRecolorParams.safeParse({ id: WORK, color: "orchid" }).success).toBe(
+      false,
+    );
+    for (const bad of ["", "Orchid", "#cec0ff", "x".repeat(33), "or chid"])
+      expect(BrowserProfileRecord.safeParse({ ...record(WORK), color: bad }).success, bad).toBe(
+        false,
+      );
+  });
+
+  it("a name the person gives is at most 40 once trimmed; a record's label still reads to 64", () => {
+    expect(BROWSER_PROFILE_NAME_MAX).toBe(40);
+    const name = "x".repeat(BROWSER_PROFILE_NAME_MAX);
+    expect(BrowserProfileCreateParams.parse({ label: ` ${name} `, color: "violet" }).label).toBe(
+      name,
+    );
+    for (const params of [
+      { label: `${name}x`, color: "violet" },
+      { label: "Wo\u0007rk", color: "violet" },
+    ])
+      expect(BrowserProfileCreateParams.safeParse(params).success).toBe(false);
+    expect(BrowserProfileRenameParams.safeParse({ id: WORK, label: `${name}x` }).success).toBe(
+      false,
+    );
+    expect(BrowserProfileRecord.parse(record(WORK, "y".repeat(64))).label).toHaveLength(64);
+  });
+
+  it("the list's file past its bound is `oversize`; a name taken is `taken`; Clear that could not reach every profile says `unreached`", () => {
+    expect(BROWSER_PROFILES_FILE_MAX_BYTES).toBe(1024 * 1024);
+    expect(
+      BrowserProfilesListResult.parse(fixture("browser-profiles-list-result.oversize")),
+    ).toEqual({ status: "unreadable", problem: "oversize" });
+    expect(BrowserProfileResult.parse(fixture("browser-profile-result.taken"))).toEqual({
+      status: "refused",
+      reason: "taken",
+    });
+    expect(BrowserDataClearAnswer.parse(fixture("browser-data-clear-answer.unreached"))).toEqual({
+      profiles: 1,
+      pages: 2,
+      unreached: true,
+    });
   });
 });
 

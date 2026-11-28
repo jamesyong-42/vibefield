@@ -135,7 +135,11 @@ export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
       }
       if (done.status !== "done")
         return refused(
-          done.reason === "full" ? BROWSER_ROW_WORDS.profilesFull : BROWSER_ROW_WORDS.saveRefused,
+          done.reason === "full"
+            ? BROWSER_ROW_WORDS.profilesFull
+            : done.reason === "taken"
+              ? BROWSER_ROW_WORDS.taken(name.trim())
+              : BROWSER_ROW_WORDS.saveRefused,
         );
       // (main made it: the window's own list hears of it by main's change, maybe after this answer)
       made.add(done.profile.id);
