@@ -358,7 +358,8 @@ export class ObjectsRegistry {
     if (record.key === key) return;
     const strayRef = this.#places.get(placeOf(record.docId, key));
     const stray = strayRef === undefined ? undefined : this.#records.get(strayRef);
-    const home = stray?.home === undefined ? record.home : mergedHome(record.home, stray.home);
+    const home =
+      stray?.home === undefined ? backOnItsBoard(record.home) : mergedHome(record.home, stray.home);
     this.#places.delete(placeOf(record.docId, record.key));
     const { home: _was, ...name } = record;
     this.#keep({ ...name, key, ...(home === undefined ? {} : { home }) });
@@ -388,4 +389,13 @@ export class ObjectsRegistry {
     this.#records.set(record.ref, record);
     this.#places.set(placeOf(record.docId, record.key), record.ref);
   }
+}
+
+/** WO mend B2 (2026-11-28): a record's kept props moved to the object's new key by an undo's remap, with no stray entry
+ * to merge: the object is on its board again, so its entry is not gone (its gone mark and when it was marked go). The
+ * merge (`mergedHome`) writes neither. */
+function backOnItsBoard(home: ObjectRecord["home"]): ObjectRecord["home"] {
+  if (home?.gone !== true) return home;
+  const { gone: _gone, goneAt: _goneAt, ...kept } = home;
+  return kept;
 }

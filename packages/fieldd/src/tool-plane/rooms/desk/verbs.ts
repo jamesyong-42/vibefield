@@ -375,15 +375,23 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
       const fact =
         err instanceof RpcCallError ? (err.details as { fact?: unknown })?.fact : undefined;
       if (fact === "elsewhere") {
-        // it lives on another desktop: the refusal fills the cache, and the agent is off it at once, with no leaving
+        // it lives on another desktop: the refusal fills the cache, and the agent is off it at once, with no leaving.
+        // WO mend B2 (2026-11-28): a one-at-a-time kind's lease, claimed before it was asked, goes with it, so no later
+        // caller here is told another agent is acting on it
+        presence.dropLease(ref, objects.holder(agent.run));
+        presence.forget(ref, agent.run);
         const said = ObjectLivesOn.safeParse(
           ((err as RpcCallError).details as { livesOn?: unknown } | undefined)?.livesOn,
         );
         if (said.success) {
           learnWhere(ref, said.data);
-          presence.forget(ref, agent.run);
           throw livesElsewhere(ref, said.data);
         }
+        throw err;
+      }
+      // WO mend B2 (2026-11-28): where it lives is not settled in the window yet (its `unavailable` refusal): a row held
+      // quiet stays unseen, since it may live on another desktop, and goes
+      if (!heard && fact === "unavailable") {
         presence.forget(ref, agent.run);
         throw err;
       }

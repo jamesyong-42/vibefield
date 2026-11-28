@@ -3,9 +3,14 @@
 // key BEFORE fieldd's remap lands (its `madeHere`, or the kind's own write as its face mounts), which mints a second
 // record for the key. The remap MERGES that record's kept props into the ref that follows the object, and the stray ref
 // goes: one record per key, so the frame never carries a stale entry back and a drop takes every value.
-import type { ObjectRecord, ObjectRef } from "@vibefield/contracts";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { OBJECT_RECORD_FORMAT, type ObjectRecord, type ObjectRef } from "@vibefield/contracts";
+import type { Logger } from "@vibefield/logging";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { ObjectsRegistry } from "../src/objects/registry";
+import { ObjectsStore } from "../src/objects/store";
 
 const DOC = "doc-1";
 const PANE = "vibefield.browser-pane";
@@ -121,5 +126,117 @@ describe("an agent's undo of a remove: fieldd's registry names one record per ke
     expect(r.find(DOC, "new-key")).toBe(r1);
     expect(r.homeOf(DOC, "new-key")).toMatchObject({ props: { url: "https://a.example/" } });
     expect(memory.forgotten).toEqual([]);
+  });
+});
+
+// WO mend B2 (2026-11-28) — the merge keeps what the move took (the older entry's first) and drops the gone mark: the
+// object is on its board again. And a stray name the disk will not let go is said in the log, and the remap stands.
+describe("an undo's remap keeps what each entry says (WO mend B2)", () => {
+  const record = (ref: string, key: string, home: Record<string, unknown>): ObjectRecord =>
+    ({ format: OBJECT_RECORD_FORMAT, ref, docId: DOC, key, kind: PANE, grants: [], home }) as never;
+
+  function bootedOver(records: readonly ObjectRecord[]) {
+    const memory = memoryStore();
+    const store = { ...memory.store, boot: () => [...records] };
+    const r = new ObjectsRegistry({ store: store as never });
+    r.boot();
+    return { r, memory };
+  }
+
+  it("keeps what the move took, the older entry's first, and the newer's props over the older's", () => {
+    const { r } = bootedOver([
+      record("vf:obj/oldoldol", "old-key", {
+        version: 2,
+        props: { url: "https://a.example/" },
+        moved: true,
+        took: { url: "https://board.example/" },
+      }),
+      record("vf:obj/strayabc", "new-key", {
+        version: 1,
+        props: { muted: true },
+        took: { url: "https://later.example/" },
+      }),
+    ]);
+    r.remap("vf:obj/oldoldol" as ObjectRef, "new-key");
+    expect(r.homeOf(DOC, "new-key")).toEqual({
+      key: "new-key",
+      version: 3,
+      props: { url: "https://a.example/", muted: true },
+      moved: true,
+      took: { url: "https://board.example/" },
+    });
+  });
+
+  it("takes what the move took from the newer entry when the older has none", () => {
+    const { r } = bootedOver([
+      record("vf:obj/oldoldol", "old-key", { version: 1, props: { url: "https://a.example/" } }),
+      record("vf:obj/strayabc", "new-key", {
+        version: 1,
+        props: {},
+        moved: true,
+        took: { url: "https://board.example/" },
+      }),
+    ]);
+    r.remap("vf:obj/oldoldol" as ObjectRef, "new-key");
+    expect(r.homeOf(DOC, "new-key")).toMatchObject({ took: { url: "https://board.example/" } });
+  });
+
+  it("drops the gone mark, merged or moved alone: the object is on its board again", () => {
+    // the window marked the removed object's entry gone (WO mend A's mark), and the undo brought it back
+    const merged = registryOver(memoryStore());
+    const m1 = merged.refFor(DOC, "old-key", PANE);
+    merged.setHome(DOC, "old-key", { patch: { url: "https://a.example/" } });
+    merged.markHomeGone(DOC, "old-key", true);
+    merged.setHome(DOC, "new-key", { patch: { muted: true } });
+    merged.remap(m1, "new-key");
+    expect(merged.homeOf(DOC, "new-key")).not.toHaveProperty("gone");
+    const alone = registryOver(memoryStore());
+    const a1 = alone.refFor(DOC, "old-key", PANE);
+    alone.setHome(DOC, "old-key", { patch: { url: "https://a.example/" } });
+    alone.markHomeGone(DOC, "old-key", true);
+    expect(alone.homeOf(DOC, "old-key")).toMatchObject({ gone: true });
+    alone.remap(a1, "new-key");
+    expect(alone.homeOf(DOC, "new-key")).toEqual({
+      key: "new-key",
+      version: 2,
+      props: { url: "https://a.example/" },
+    });
+  });
+
+  it("a stray name the disk will not let go is said in the log, and the remap stands", () => {
+    const root = mkdtempSync(join(tmpdir(), "vf-remap-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const events: string[] = [];
+    const logger: Logger = {
+      child: () => logger,
+      trace: () => undefined,
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (event) => void events.push(event),
+      error: (event) => void events.push(event),
+      fatal: () => undefined,
+      isLevelEnabled: () => true,
+    };
+    const dir = join(root, "objects");
+    const store = new ObjectsStore({ dir, keyPath: join(root, "objects.key"), logger });
+    const r = new ObjectsRegistry({ store });
+    r.boot();
+    const r1 = r.refFor(DOC, "old-key", PANE);
+    r.setHome(DOC, "old-key", { patch: { url: "https://a.example/" } });
+    r.setHome(DOC, "new-key", { patch: { muted: true } });
+    const stray = r.find(DOC, "new-key");
+    if (stray === undefined) throw new Error("no stray ref was minted");
+    // the stray's file is a folder with something in it now: the disk will not unlink it
+    const file = join(dir, `${stray.slice("vf:obj/".length)}.json`);
+    renameSync(file, `${file}.aside`);
+    mkdirSync(file);
+    writeFileSync(join(file, "held"), "");
+    expect(() => r.remap(r1, "new-key")).not.toThrow();
+    expect(r.find(DOC, "new-key")).toBe(r1);
+    expect(r.homeOf(DOC, "new-key")).toMatchObject({
+      props: { url: "https://a.example/", muted: true },
+    });
+    expect(events).toContain("fieldd.objects.forget_failed");
+    store.close();
   });
 });

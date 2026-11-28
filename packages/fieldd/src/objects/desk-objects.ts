@@ -440,7 +440,8 @@ export class DeskObjects {
   }
 
   /** OB-D11 — undo the run's newest change to this object. A `conflict` or `gone` can never come good, so that change
-   * is dropped and the next one back is on offer; `held` or no window, it waits. */
+   * is dropped and the next one back is on offer; `held` or no window, it waits. WO mend B2 (2026-11-28): `elsewhere`
+   * is dropped too; `unavailable` (where it lives is not settled in the window yet) waits. */
   async undoAgent(
     ref: ObjectRef,
     run: string,
@@ -477,7 +478,9 @@ export class DeskObjects {
       // it as an unknown effect and answers the window, and the change stays on offer
       if (isNoAnswer(err)) throw err;
       const fact = (err.details as { fact?: unknown } | undefined)?.fact;
-      if (fact === "conflict" || fact === "gone") {
+      // WO mend B2 (2026-11-28): nor can one the window refused as `elsewhere` (the object lives on another desktop,
+      // and what it keeps is kept there alone): this desktop never undoes it, so the next one back is on offer
+      if (fact === "conflict" || fact === "gone" || fact === "elsewhere") {
         this.undo.forget(record.docId, change);
         this.#refreshOffer(record.docId, ref, holder);
       }

@@ -168,16 +168,24 @@ export class ObjectsStore {
   }
 
   /** WO mend B (2026-11-28) — forget a name the registry merged into another (an undo's remap): its file goes, so a
-   * restart never finds two names for one object. A file already gone is no failure; one the disk will not let go
-   * throws `unwritten`, as a write does. */
-  forget(ref: ObjectRef): void {
-    this.#guard.writable(ref);
+   * restart never finds two names for one object. A file already gone is no failure.
+   * *Corrected WO mend B2, 2026-11-28:* one the disk will not let go threw `unwritten`, after the merge was written, so
+   * the undo the window had made answered not done and was offered again. It is said in the log, by the file's name and
+   * the code, and the undo stands: false, the file stays, and a restart may find the merged name beside it. */
+  forget(ref: ObjectRef): boolean {
     const path = join(this.opts.dir, `${ref.slice(REF_PREFIX.length)}.json`);
     try {
+      this.#guard.writable(ref);
       unlinkSync(path);
+      return true;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw unwritten(codeOf(error));
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+      this.#logger.warn(
+        "fieldd.objects.forget_failed",
+        "A desk object's merged name could not be taken off the disk; it stays beside the name it went into",
+        { file: basename(path), code: codeOf(error) },
+      );
+      return false;
     }
   }
 
