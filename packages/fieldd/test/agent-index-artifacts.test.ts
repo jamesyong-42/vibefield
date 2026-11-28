@@ -9,9 +9,10 @@ import type { LogFields, Logger } from "@vibefield/logging";
 import type { ArtifactEntry, ArtifactPage } from "@vibefield/rosetta-protocol";
 import { PROTOCOL_VERSION } from "@vibefield/rosetta-protocol/protocol-version";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { EnrollmentStore, type IndexArtifactsRead, IndexService } from "../src/agent-index";
+import { type IndexArtifactsRead, IndexService } from "../src/agent-index";
 import { RpcCallError } from "../src/native-link";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
+import { testRecord } from "./index-record-fixture";
 
 // MA-3a (`draft/thinking-mini-apps.md` v0.2 §4.1; the build plan's 3a) —
 // `IndexService.artifacts`, fieldd's ONE reader of rosetta's library (`GET
@@ -179,7 +180,7 @@ const service = (
   } as unknown as RosettadSupervisor;
   const index = new IndexService({
     supervisor,
-    store: new EnrollmentStore({ path: join(dir, "enrollment.json"), logger }),
+    record: testRecord(join(dir, "enrollment.json"), { logger }),
     expectedProtocolVersion: PROTOCOL_VERSION,
     fetchFn,
     logger,
@@ -468,7 +469,7 @@ async function startFake(library: FakeLibrary) {
   const { logger } = recorder();
   const index = new IndexService({
     supervisor,
-    store: new EnrollmentStore({ path: join(dir, "enrollment.json"), logger }),
+    record: testRecord(join(dir, "enrollment.json"), { logger }),
     expectedProtocolVersion: PROTOCOL_VERSION,
     logger,
   });

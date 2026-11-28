@@ -24,8 +24,6 @@ export {
   type TerminalAgentHostOptions,
 } from "./agent-host";
 export {
-  EnrollmentStore,
-  type EnrollmentStoreOptions,
   type EnrollRuntimeSpec,
   IndexService,
   type IndexServiceOptions,

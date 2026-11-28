@@ -13,7 +13,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type EnrollmentStore, IndexService } from "../src/agent-index";
+import { IndexService } from "../src/agent-index";
+import type { IndexRecord } from "../src/index-record";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
 
 const PROTOCOL = 20;
@@ -111,10 +112,8 @@ function daemon(
       health: () => ({ phase: "ready" }),
       state: () => ({ origin: "http://127.0.0.1:1", phase: "ready" }),
     } as unknown as RosettadSupervisor,
-    store: {
-      snapshot: () => ({ enabled_kinds: [] }),
-      summary: () => ({}),
-    } as unknown as EnrollmentStore,
+    // HR-V2 (vfs-3b, 2026-11-28, changed in the open): the service reads the record of stores; the walk reads none of it
+    record: {} as unknown as IndexRecord,
     expectedProtocolVersion: PROTOCOL,
     fetchFn,
   });

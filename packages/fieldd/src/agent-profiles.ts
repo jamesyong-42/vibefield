@@ -1119,6 +1119,8 @@ export class AgentProfileService {
       specs.push({
         kind: row.kind,
         dataRoot: row.data_root,
+        // HR-V2 (vfs-3b, 2026-11-28): the record files a root under its set (one store per set, S15.1)
+        set: info.set.id,
         label: info.set.label,
         profileId: member.id,
       });
@@ -1213,7 +1215,14 @@ export class AgentProfileService {
     const kind = await this.kindFor(profile.provider);
     if (kind === undefined) return undefined;
     mkdirSync(observationRoot, { recursive: true, mode: 0o700 });
-    return { kind, dataRoot: observationRoot, label: profile.label, profileId: profile.id };
+    // HR-V2 (vfs-3b, 2026-11-28): the root is filed under the profile's set (one store per set, S15.1)
+    return {
+      kind,
+      dataRoot: observationRoot,
+      ...(profile.set !== undefined ? { set: profile.set } : {}),
+      label: profile.label,
+      profileId: profile.id,
+    };
   }
 
   /** rosetta's kind for a catalog id (AC-3): the row's seam column, with the

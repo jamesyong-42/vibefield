@@ -2,21 +2,26 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { IndexEnrollmentRecord } from "@vibefield/contracts";
+import { type IndexEnrollmentRecordV2, LAYOUT } from "@vibefield/contracts";
 import { createNoopLogger } from "@vibefield/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EnrollmentStore, IndexService } from "../src/agent-index";
+import { IndexService } from "../src/agent-index";
 import type { RosettadState, RosettadSupervisor } from "../src/rosettad-supervisor";
+import { recordEnv, testRecord } from "./index-record-fixture";
 
-// AC-D8 (thinking-ar-agent-catalog.md §5.2, §13) — the index service reads the
-// daemon's enrollment refusal and SUBTRACTS the refused root so the daemon can
-// come up. The refusal names a root, and a real root under a user's data
-// directory is longer than the supervisor's 256-char failure-detail budget per
-// line, so the reason ("unknown agent kind") is cut off there; the supervisor
-// keeps `--enroll …` lines whole on the state (`enrollRefusals`) and that is
-// what the service reads. These rows pin that seam without a daemon.
+// AC-D8 (thinking-ar-agent-catalog.md §5.2, §13) — the index service reads the daemon's enrollment refusal so the
+// daemon can come up. The refusal names a root, and a real root under a user's data directory is longer than the
+// supervisor's 256-char failure-detail budget per line, so the reason ("unknown agent kind") is cut off there; the
+// supervisor keeps `--enroll …` lines whole on the state (`enrollRefusals`) and that is what the service reads.
+//
+// HR-V2 (vfs-3b, 2026-11-28; S15.3 as amended, LEAD-DECISIONS-2 §11.3): changed in the open for the record of stores.
+// The line is rosetta's format-2 refusal (`store "<name>" source #<n> (kind "<k>", root "<r>"): unknown agent kind`);
+// the KIND is refused, once per boot: every source of it leaves its store's `sources` and is kept whole in the
+// store's `withheld`, and every store stays (I9). The format-1 line still retires the root it names (a format-1 file
+// stays on disk only until the first format-2 publish).
 
-const PROTOCOL = 20;
+const PROTOCOL = 30;
+const KIND = "hermes";
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -25,25 +30,34 @@ afterEach(() => {
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "vf-index-refusal-"));
   dirs.push(dir);
-  // a root long enough that the daemon's refusal line passes 256 characters
+  const user = join(dir, "users", "a-fuid-with-a-long-name-0123456789abcdef");
   const dataRoot = join(
-    dir,
-    "users",
-    "a-fuid-with-a-long-name-0123456789abcdef",
+    user,
     "agents",
-    "roots",
-    "hermes",
+    "profiles",
+    "ghost",
     "9a3d7c1e-2b4f-4a6c-8d0e-1f2a3b4c5d6e-and-some-more-characters-for-good-measure",
   );
   mkdirSync(dataRoot, { recursive: true });
-  const enrollPath = join(dir, "users", "1", "index", "enrollment.json");
+  const enrollPath = join(user, ...LAYOUT.INDEX_ENROLLMENT_FILE);
   const logger = createNoopLogger();
-  const store = new EnrollmentStore({ path: enrollPath, logger });
-  store.enrollRuntime({ kind: "hermes", dataRoot, label: "Ghost", profileId: "hermes:1" });
+  const refusedKinds = new Set<string>();
+  const store = testRecord(enrollPath, {
+    logger,
+    seeded: true,
+    env: () => recordEnv({ refusedKinds, homes: [join(user, ...LAYOUT.SPARK_HOMES_DIR)] }),
+  });
+  store.enrollRoot({
+    kind: KIND,
+    dataRoot,
+    set: "ghost",
+    label: "Ghost",
+    profileId: "hermes:1",
+  });
   store.publish();
   const events = new EventEmitter();
   const requestRestart = vi.fn(async () => null);
-  let phase = "ready";
+  const phase = "ready";
   const supervisor = Object.assign(events, {
     health: () => ({ phase, detail: null, pid: 4242, protocolVersion: PROTOCOL }),
     state: () => ({}),
@@ -51,11 +65,12 @@ function setup() {
   }) as unknown as RosettadSupervisor;
   const index = new IndexService({
     supervisor,
-    store,
+    record: store,
+    refusedKinds,
     expectedProtocolVersion: PROTOCOL,
     logger,
   });
-  const refusal = `--enroll ${enrollPath}: runtime #1 (kind "hermes", data_root ${JSON.stringify(dataRoot)}): unknown agent kind`;
+  const refusal = `--enroll ${enrollPath}: store "profile-ghost" source #1 (kind "${KIND}", root ${JSON.stringify(dataRoot)}): unknown agent kind`;
   expect(refusal.length).toBeGreaterThan(256);
   const transition = (over: Partial<RosettadState>): RosettadState => ({
     phase: "restarting",
@@ -67,13 +82,12 @@ function setup() {
     enrollRefusals: [],
     ...over,
   });
-  const record = (): IndexEnrollmentRecord => JSON.parse(readFileSync(enrollPath, "utf8"));
-  const setPhase = (p: string) => {
-    phase = p;
-  };
+  const record = (): IndexEnrollmentRecordV2 => JSON.parse(readFileSync(enrollPath, "utf8"));
+  const profile = () => record().stores.find((each) => each.name === "profile-ghost");
   return {
     dir,
     dataRoot,
+    enrollPath,
     store,
     events,
     requestRestart,
@@ -81,78 +95,59 @@ function setup() {
     refusal,
     transition,
     record,
-    setPhase,
+    profile,
+    refusedKinds,
   };
 }
 
-describe("AC-D8 — the daemon's refusal is read in full and subtracts the root", () => {
-  it("a `restarting` transition carrying the whole refusal line retires the root with the refusal; the supervisor's own retry relaunches (no restart request)", async () => {
-    const { events, requestRestart, index, refusal, transition, record } = setup();
-    expect(record().runtimes).toHaveLength(1);
+describe("AC-D8, HR-V2 — the daemon's refusal is read in full and the kind is left out", () => {
+  it("a `restarting` transition carrying the whole refusal line refuses the kind: its source leaves `sources` for `withheld`, the store stays; the supervisor's own retry relaunches (no restart request)", async () => {
+    const { events, requestRestart, index, refusal, transition, profile, refusedKinds, dataRoot } =
+      setup();
+    expect(profile()?.sources).toMatchObject([{ kind: KIND, root: dataRoot, label: "Ghost" }]);
     events.emit("transition", transition({ enrollRefusals: [refusal] }));
-    const after = record();
-    expect(after.runtimes).toEqual([]);
-    expect(after.retired?.[0]).toMatchObject({ kind: "hermes", profile_id: "hermes:1" });
-    expect(after.retired?.[0]?.refused?.detail).toContain("unknown agent kind");
-    expect(after.retired?.[0]?.retired_at).toMatch(/^\d{4}-/);
+    expect([...refusedKinds]).toEqual([KIND]);
+    expect(profile()?.sources).toEqual([]);
+    expect(profile()?.withheld).toMatchObject([
+      { kind: KIND, root: dataRoot, label: "Ghost", profile_id: "hermes:1" },
+    ]);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).not.toHaveBeenCalled();
     index.dispose();
   });
 
-  it("the real daemon's line, prefixed `rosettad: ` and with a decomposed accent spelled the `{:?}` way, is read and unescaped", async () => {
-    const { dir, events, index, transition, record, store } = setup();
-    // a second root whose path holds a combining accent (macOS keeps José as
-    // Jose + U+0301); rosettad prints it as `Jose\u{301}`
-    const accented = join(dir, "users", "Jose\u0301", "agents", "roots", "hermes", "r2");
-    mkdirSync(accented, { recursive: true });
-    store.enrollRuntime({
-      kind: "hermes",
-      dataRoot: accented,
-      label: "Accent",
-      profileId: "hermes:2",
-    });
-    store.publish();
-    expect(record().runtimes).toHaveLength(2);
-    const printed = accented.replace("Jose\u0301", "Jose\\u{301}");
-    const line = `rosettad: --enroll x: runtime #2 (kind "hermes", data_root "${printed}"): unknown agent kind`;
+  it("the real daemon's line, prefixed `rosettad: `, its root JSON-quoted with an escape in it, is read", async () => {
+    const { events, index, transition, profile, refusedKinds } = setup();
+    const line = `rosettad: --enroll x: store "profile-ghost" source #1 (kind "${KIND}", root "/srv/a \\"quoted\\" root"): unknown agent kind`;
     events.emit("transition", transition({ enrollRefusals: [line] }));
-    const after = record();
-    expect(after.runtimes.map((rt) => rt.profile_id)).toEqual(["hermes:1"]);
-    expect(after.retired?.find((rt) => rt.profile_id === "hermes:2")?.refused?.detail).toContain(
-      "unknown agent kind",
-    );
+    expect([...refusedKinds]).toEqual([KIND]);
+    expect(profile()?.sources).toEqual([]);
     index.dispose();
   });
 
-  it("a record write that fails inside the daemon's exit handler (a full disk) does not escape the emit — the subtraction stands in memory and is written at the next refusal", async () => {
-    const { events, requestRestart, index, refusal, transition, record, store } = setup();
+  it("a record write that fails inside the daemon's exit handler (a full disk) does not escape the emit — the refusal stands in memory and is written at the next refusal", async () => {
+    const { events, requestRestart, index, refusal, transition, profile, store } = setup();
     const failing = vi.spyOn(store, "publish").mockImplementationOnce(() => {
       throw new Error("ENOSPC: no space left on device");
     });
-    // a throw here would leave the supervisor's `exited()` — the child's exit
-    // listener — and end fieldd; the emit must return
     expect(() =>
       events.emit("transition", transition({ phase: "restarting", enrollRefusals: [refusal] })),
     ).not.toThrow();
     expect(failing).toHaveBeenCalledTimes(1);
-    expect(store.snapshot().runtimes).toEqual([]); // in memory
-    expect(record().runtimes).toHaveLength(1); // on disk, still
-    // the retry launches with the old file, the daemon refuses again: the
-    // same line retires nothing new, and the owed write happens now
+    expect(profile()?.sources).toHaveLength(1); // on disk, still
     events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
-    expect(record().runtimes).toEqual([]);
-    expect(record().retired?.[0]?.refused?.detail).toContain("unknown agent kind");
+    expect(profile()?.sources).toEqual([]);
+    expect(profile()?.withheld).toHaveLength(1);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).toHaveBeenCalledTimes(1);
     index.dispose();
   });
 
   it("the owed restart's launch failing is the supervisor's own honest word, never an unhandled rejection", async () => {
-    const { events, requestRestart, index, refusal, transition, record } = setup();
+    const { events, requestRestart, index, refusal, transition, profile } = setup();
     requestRestart.mockRejectedValueOnce(new Error("EBUSY: an orphan's directory is in use"));
     events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
-    expect(record().runtimes).toEqual([]);
+    expect(profile()?.sources).toEqual([]);
     // vitest fails the run on an unhandled rejection: reaching the assertion
     // below after the deferred launch rejected is the witness
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -160,38 +155,37 @@ describe("AC-D8 — the daemon's refusal is read in full and subtracts the root"
     index.dispose();
   });
 
-  it("the truncated failure detail alone is not enough on a real path — the reason was cut off — and nothing is subtracted", async () => {
-    const { events, index, transition, record } = setup();
+  it("the truncated failure detail alone is not enough on a real path — the reason was cut off — and nothing is refused", async () => {
+    const { events, index, transition, profile, refusedKinds } = setup();
     events.emit("transition", transition({ enrollRefusals: [] }));
-    expect(record().runtimes).toHaveLength(1);
+    expect(refusedKinds.size).toBe(0);
+    expect(profile()?.sources).toHaveLength(1);
     index.dispose();
   });
 
-  it("a `failed` transition (the intensity window closed) subtracts and asks for ONE restart, deferred past the supervisor's own bookkeeping", async () => {
-    const { events, requestRestart, index, refusal, transition, record } = setup();
+  it("a `failed` transition (the intensity window closed) refuses the kind and asks for ONE restart, deferred past the supervisor's own bookkeeping; the same line again asks nothing more (once per kind per boot)", async () => {
+    const { events, requestRestart, index, refusal, transition, profile } = setup();
     events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
-    expect(record().runtimes).toEqual([]);
+    expect(profile()?.sources).toEqual([]);
     expect(requestRestart).not.toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).toHaveBeenCalledTimes(1);
+    const written = readFileSync(setupPath(index), "utf8");
+    events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requestRestart).toHaveBeenCalledTimes(1);
+    expect(readFileSync(setupPath(index), "utf8")).toBe(written);
     index.dispose();
   });
 
-  it("the supervisor's real order — `restarting` subtracts, then `failed` arrives with the SAME consumed lines — still asks the one owed restart; a `ready` in between cancels it", async () => {
-    const { events, requestRestart, index, refusal, transition, record } = setup();
+  it("the supervisor's real order — `restarting` refuses, then `failed` arrives with the SAME consumed lines — still asks the one owed restart; a `ready` in between cancels it", async () => {
+    const { events, requestRestart, index, refusal, transition, profile } = setup();
     events.emit("transition", transition({ phase: "restarting", enrollRefusals: [refusal] }));
-    expect(record().runtimes).toEqual([]);
-    // the retry window closes: the same lines ride the `failed` state, nothing
-    // new to retire — the restart is owed all the same, once
-    events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(requestRestart).toHaveBeenCalledTimes(1);
+    expect(profile()?.sources).toEqual([]);
     events.emit("transition", transition({ phase: "failed", enrollRefusals: [refusal] }));
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).toHaveBeenCalledTimes(1);
     index.dispose();
-    // a generation that came up clears the debt: a later window closing with
-    // stale lines asks nothing
     const fresh = setup();
     fresh.events.emit(
       "transition",
@@ -210,17 +204,28 @@ describe("AC-D8 — the daemon's refusal is read in full and subtracts the root"
     fresh.index.dispose();
   });
 
-  it("a refusal for a root the record does not name changes nothing; a `ready` transition is ignored; dispose stops listening", async () => {
-    const { events, requestRestart, index, transition, record, dataRoot } = setup();
-    const other = `--enroll x: runtime #1 (kind "hermes", data_root ${JSON.stringify(`${dataRoot}-other`)}): unknown agent kind`;
+  it("a format-1 record's line still retires the root it names, with the refusal (AC-D8); a `ready` transition is ignored; dispose stops listening", async () => {
+    const { events, requestRestart, index, transition, store, dataRoot } = setup();
+    const other = `--enroll x: runtime #1 (kind "${KIND}", data_root ${JSON.stringify(`${dataRoot}-other`)}): unknown agent kind`;
     events.emit("transition", transition({ enrollRefusals: [other] }));
-    expect(record().runtimes).toHaveLength(1);
-    events.emit("transition", transition({ phase: "ready", enrollRefusals: [] }));
-    expect(record().runtimes).toHaveLength(1);
+    expect(store.roots()).toHaveLength(1);
+    const line = other.replace("-other", "");
+    events.emit("transition", transition({ enrollRefusals: [line] }));
+    expect(store.roots()).toEqual([]);
+    expect(store.retired()).toMatchObject([
+      {
+        kind: KIND,
+        profile_id: "hermes:1",
+        refused: { detail: expect.stringContaining("unknown agent kind") },
+      },
+    ]);
     index.dispose();
-    events.emit("transition", transition({ enrollRefusals: [other.replace("-other", "")] }));
-    expect(record().runtimes).toHaveLength(1);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(requestRestart).not.toHaveBeenCalled();
   });
 });
+
+/** the record's path, through the view the service keeps */
+function setupPath(index: IndexService): string {
+  return (index as unknown as { opts: { record: { path(): string } } }).opts.record.path();
+}

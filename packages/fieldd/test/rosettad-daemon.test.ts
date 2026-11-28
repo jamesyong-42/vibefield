@@ -26,9 +26,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  type IndexClearResult,
   type IndexDiscoveriesResult,
   type IndexEnrollmentRecord,
+  type IndexEnrollmentRecordV2,
   type IndexMutationResult,
   type IndexStatus,
   LAYOUT,
@@ -87,6 +87,9 @@ async function setup(
     /** AR-1 live rows: a vendor layout copied into `<home>/.claude` so the
      * roll call finds one installed kind (rosetta's own ground-truth fixture) */
     seedClaudeHome?: string;
+    /** HR-V2 (vfs-3b): a record of stores the daemon refuses at its start, written before boot: a profile's source
+     * over the kind's own root (S1 `source-root-own`), which this build never writes */
+    refusedRecord?: boolean;
   } = {},
 ): Promise<{ dataDir: string; mock: MockMgmtServer; daemon: FielddDaemon }> {
   const dataDir = mkdtempSync(join(tmpdir(), "vf-rosettad-daemon-"));
@@ -98,6 +101,19 @@ async function setup(
     writeFileSync(
       join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
       `${JSON.stringify({ format: 1, enabled_kinds: [], runtimes: [], ...config.enrollment })}\n`,
+    );
+  }
+  if (config.refusedRecord === true) {
+    mkdirSync(join(dataDir, ...LAYOUT.INDEX_DIR), { recursive: true });
+    const own = { kind: "claude-code", root: join(dataDir, "home", ".claude") };
+    writeFileSync(
+      join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
+      `${JSON.stringify({
+        format: 2,
+        stores: [{ name: "profile-x", bulk: { of: "profile", set: "x" }, sources: [own] }],
+        delete: [],
+      })}
+`,
     );
   }
   const mock = new MockMgmtServer(nativeEndpoint(dataDir, SOCKETS.MGMT));
@@ -139,9 +155,6 @@ async function shellAndWindow(
   await helloAs(win, minted.token);
   return { shell, win };
 }
-
-const readRecord = (dataDir: string): IndexEnrollmentRecord =>
-  JSON.parse(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8"));
 
 /** every audit line under the user root, concatenated (the ledgers are JSONL) */
 function auditText(dataDir: string): string {
@@ -353,47 +366,62 @@ describe("rosettad through fieldd (AR-0)", () => {
   });
 });
 
-describe("the index doors (AR-1) — against the scripted rosettad", () => {
-  it("the record is on disk before the first launch and names the daemon's --enroll; the home is explicit", async () => {
+// HR-V2 (vfs-3b, 2026-11-28): the AR-1 rows, changed in the open for the record of stores (S15.5, S15.6, S16 items 3
+// and 4). fieldd writes format 2 from here on: a fresh root is a lost record (the start record, then the seed at the
+// daemon's ready); a change is published and RELOADED into the running daemon, never a restart; consent is additive
+// (`index.enroll` brings kinds in, HR-D8); a kind's own root is cleared through its bulk, never retired; a profile's
+// retired root keeps its source; a root that is not there yet is a warning (PLAN §4 Q11); and the whole clear's
+// folder mover is retired (S16 item 3). The scripted daemon speaks format 2 by vfs-3c's letter (S23 item 6).
+const recordOnDisk = (dataDir: string): IndexEnrollmentRecordV2 =>
+  JSON.parse(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8"));
+/** the boot's seed is taken: the record on disk is format 2 and no start record any more */
+const seeded = (dataDir: string): boolean => {
+  try {
+    const record = recordOnDisk(dataDir);
+    return record.format === 2 && record.seed_owed !== true;
+  } catch {
+    return false;
+  }
+};
+
+describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () => {
+  it("a fresh user root is a lost record: the daemon starts on the start record, its stores are read at its ready, and the seeded record is published and taken; no consent is waited for", async () => {
     const { dataDir, daemon } = await setup();
     await ready(daemon);
-    // the store published the empty record before spawn — the daemon got it
-    expect(readRecord(dataDir)).toMatchObject({ format: 1, enabled_kinds: [], runtimes: [] });
-    expect(daemon.enrollment.path()).toBe(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE));
-    // the fake read the file: nothing consented ⇒ awaiting consent
+    await until(() => seeded(dataDir), 10_000);
+    expect(daemon.indexRecord.path()).toBe(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE));
+    expect(daemon.indexRecord.needsSeed()).toBe(false);
+    expect(daemon.indexRecord.written()).toBe(true);
+    expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
+    expect(recordOnDisk(dataDir)).not.toHaveProperty("enabled_kinds");
     const status = await daemon.index.status();
-    expect(status.phase).toBe("awaiting_consent");
+    expect(status.phase).toBe("live");
     expect(status.runtimes).toEqual([]);
     expect(status.enrollment).toEqual({
       enabledKinds: [],
       runtimes: [],
       retired: [],
-      updatedAt: null,
+      updatedAt: expect.any(String),
     });
+    expect(status).not.toHaveProperty("clearedAt");
   });
 
   it("index.status and index.discoveries are projections a window token with index.read may read — and neither carries the origin", async () => {
-    const { daemon } = await setup();
+    const { dataDir, daemon } = await setup();
     const { origin } = await ready(daemon);
+    await until(() => seeded(dataDir), 10_000);
     const { win } = await shellAndWindow(daemon, ["index.read"], "r1");
-
     const status = (await win.call("index.status", {})) as IndexStatus;
-    expect(status.phase).toBe("awaiting_consent");
+    expect(status.phase).toBe("live");
     expect(Object.keys(status.rosettad).sort()).toEqual(PROJECTION_KEYS);
     expectNoOrigin(status, origin);
-
-    // AO-4b — the same projection, pushed (one poller in fieldd while anyone
-    // listens): its snapshot is the status a read answers, the fold included
-    // for a window, and it carries no origin either
     const pushed = (await win.call("index.status.subscribe", {})) as {
       subId: string;
       snapshot: IndexStatus;
     };
-    expect(pushed.snapshot.phase).toBe("awaiting_consent");
+    expect(pushed.snapshot.phase).toBe("live");
     expect(Object.keys(pushed.snapshot.rosettad).sort()).toEqual(PROJECTION_KEYS);
-    expect(pushed.snapshot.projects).toEqual([]);
     expectNoOrigin(pushed.snapshot, origin);
-
     const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
     expect(found.discoveries.map((d) => [d.kind, d.installed, d.consented])).toEqual([
       ["claude-code", true, false],
@@ -401,24 +429,21 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
     ]);
     expect(found.discoveries[0]?.dataRoot).toBe("~/.claude");
     expectNoOrigin(found, origin);
-
-    // index.read does not open the mutations
     const denied = await win.callErr("index.enroll", { kinds: ["claude-code"] });
     expect(denied.data?.kind).toBe("FORBIDDEN_SCOPE");
     const denied2 = await win.callErr("index.retire", { runtimeId: "rt-claude-code-native" });
     expect(denied2.data?.kind).toBe("FORBIDDEN_SCOPE");
   });
 
-  it("index.enroll: the record is rewritten, the act audited, the daemon bounced — and the same set again changes nothing", async () => {
+  it("index.enroll brings a kind in: its outside store is published and reloaded into the running daemon (the same pid), the act audited; it is additive, so the same kind again and an empty list change nothing", async () => {
     const { dataDir, daemon } = await setup();
-    const { pid: firstPid } = await ready(daemon);
+    const { pid } = await ready(daemon);
+    await until(() => seeded(dataDir), 10_000);
     const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "m1");
-
     const result = (await win.call("index.enroll", {
       kinds: ["claude-code", "claude-code"],
     })) as IndexMutationResult;
     expect(result.changed).toBe(true);
-    expect(result.status.phase).toBe("live");
     expect(result.status.enrollment.enabledKinds).toEqual(["claude-code"]);
     expect(result.status.runtimes).toHaveLength(1);
     expect(result.status.runtimes[0]).toMatchObject({
@@ -427,127 +452,65 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
       provenance: "discovered",
       dataRoot: "~/.claude",
       watched: true,
-      backfill: { state: "done", filesTotal: 3, sessionsTotal: 1 },
-      live: { events: 2, liveRows: 4 },
     });
-    // the daemon was bounced and read the new file
-    const secondPid = daemon.health().rosettad.pid as number;
-    expect(secondPid).not.toBe(firstPid);
-    expect(alive(firstPid)).toBe(false);
-    expect(readRecord(dataDir)).toMatchObject({ enabled_kinds: ["claude-code"] });
-    expect(typeof readRecord(dataDir).updated_at).toBe("string");
-    // the census now says consented
+    // taken by a reload: no restart
+    expect(daemon.health().rosettad.pid).toBe(pid);
+    const record = recordOnDisk(dataDir);
+    expect(record.brought_in).toEqual([{ kind: "claude-code", at: expect.any(String) }]);
+    expect(record.stores.map((store) => [store.name, store.bulk])).toEqual([
+      ["out-claude-code", { of: "outside", kind: "claude-code" }],
+    ]);
     const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
     expect(found.discoveries[0]).toMatchObject({ kind: "claude-code", consented: true });
-    // audited: the attempt and the outcome
     const audit = auditText(dataDir);
     expect(audit).toContain('"action":"index.enroll"');
     expect(audit).toContain('"outcome":"succeeded"');
-
-    // idempotent: the same set writes nothing and bounces nothing
+    const bytes = readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8");
     const again = (await win.call("index.enroll", {
       kinds: ["claude-code"],
     })) as IndexMutationResult;
     expect(again.changed).toBe(false);
-    expect(daemon.health().rosettad.pid).toBe(secondPid);
+    const none = (await win.call("index.enroll", { kinds: [] })) as IndexMutationResult;
+    expect(none.changed).toBe(false);
+    expect(none.status.enrollment.enabledKinds).toEqual(["claude-code"]);
+    expect(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8")).toBe(bytes);
+    expect(daemon.health().rosettad.pid).toBe(pid);
   });
 
-  it("index.retire: a discovered runtime's kind leaves the consented set (rows stay: the daemon still lists it, unwatched); an unknown id is NOT_FOUND", async () => {
-    const { dataDir, daemon } = await setup({ enrollment: { enabled_kinds: ["claude-code"] } });
-    const { pid: firstPid } = await ready(daemon);
+  it("index.retire of a kind's own root is refused clear-its-bulk and changes nothing; an unknown id is NOT_FOUND", async () => {
+    const { dataDir, daemon } = await setup();
+    await ready(daemon);
+    await until(() => seeded(dataDir), 10_000);
     const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "m2");
-    const before = (await win.call("index.status", {})) as IndexStatus;
-    expect(before.phase).toBe("live");
-    expect(before.runtimes[0]?.watched).toBe(true);
-
+    await win.call("index.enroll", { kinds: ["claude-code"] });
+    const bytes = readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8");
+    const refused = await win.callErr("index.retire", { runtimeId: "rt-claude-code-native" });
+    expect(refused.data?.kind).toBe("PRECONDITION_FAILED");
+    expect(refused.data?.details).toMatchObject({ reason: "clear-its-bulk" });
+    expect(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8")).toBe(bytes);
     const missing = await win.callErr("index.retire", { runtimeId: "rt-nope" });
     expect(missing.data?.kind).toBe("NOT_FOUND");
-
-    const result = (await win.call("index.retire", {
-      runtimeId: "rt-claude-code-native",
-    })) as IndexMutationResult;
-    expect(result.changed).toBe(true);
-    expect(result.status.enrollment.enabledKinds).toEqual([]);
-    expect(result.status.phase).toBe("awaiting_consent");
-    expect(daemon.health().rosettad.pid).not.toBe(firstPid);
-    expect(readRecord(dataDir).enabled_kinds).toEqual([]);
-    expect(auditText(dataDir)).toContain('"action":"index.retire"');
   });
 
-  it("index.clear: rosettad's files go and fieldd's stay, consent is withdrawn, a fresh daemon waits for consent, the act is audited", async () => {
-    const { dataDir, daemon } = await setup({ enrollment: { enabled_kinds: ["claude-code"] } });
-    const { pid: firstPid } = await ready(daemon);
-    const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "c1");
-    const reader = await shellAndWindow(daemon, ["index.read"], "c2");
-    expect((await reader.win.callErr("index.clear", {})).data?.kind).toBe("FORBIDDEN_SCOPE");
-
-    // what a rosettad leaves beside its projection (the names are rosetta's; the door knows none of them)
+  it("index.clear answers clear-failed and moves nothing: rosettad's files, the record and the marks stay (S16 item 3)", async () => {
+    const { dataDir, daemon } = await setup();
+    const { pid } = await ready(daemon);
+    await until(() => seeded(dataDir), 10_000);
     const dir = join(dataDir, ...LAYOUT.INDEX_DIR);
-    const db = join(dataDir, ...LAYOUT.INDEX_DB);
-    for (const file of [db, `${db}-wal`, `${db}.lock`, `${db}.ingestion.json`])
-      writeFileSync(file, "x");
-    for (const folder of [
-      `${db}.assets`,
-      `${db}.search`,
-      join(dir, "rosetta.ledger", "claude-code"),
-    ]) {
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, "member"), "x");
-    }
-    // a clear a fieldd that died did not finish removing
-    mkdirSync(join(dir, ".cleared-1"), { recursive: true });
-    writeFileSync(join(dir, ".cleared-1", "rosetta.db"), "x");
-    writeFileSync(join(dir, "enrollment.json.unreadable-1"), "{");
-
-    const result = (await win.call("index.clear", {})) as IndexClearResult;
-    expect(result.status.phase).toBe("awaiting_consent");
-    expect(result.status.enrollment.enabledKinds).toEqual([]);
-    expect(result.status.runtimes).toEqual([]);
-    const nextPid = daemon.health().rosettad.pid as number;
-    expect(nextPid).not.toBe(firstPid);
-    expect(alive(firstPid)).toBe(false);
-    expect(readRecord(dataDir).enabled_kinds).toEqual([]);
-    // fieldd's own entries, and nothing else
-    expect(readdirSync(dir).sort()).toEqual([
-      "auth",
-      "daemons",
-      "enrollment.json",
-      "enrollment.json.unreadable-1",
-    ]);
-    const audit = auditText(dataDir);
-    expect(audit).toContain('"action":"index.clear"');
-    // the room asks again: the census answers, and nothing is consented
-    const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
-    expect(found.discoveries[0]).toMatchObject({ kind: "claude-code", consented: false });
-
-    // a second clear finds nothing of rosettad's and still answers
-    const again = (await win.call("index.clear", {})) as IndexClearResult;
-    expect(again.status.phase).toBe("awaiting_consent");
+    writeFileSync(join(dir, "rosetta.db"), "projection");
+    mkdirSync(join(dir, "rosetta.db.stores", "sparks"), { recursive: true });
+    const before = readdirSync(dir).sort();
+    const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "c1");
+    const err = await win.callErr("index.clear", {});
+    expect(err.data?.kind).toBe("UNAVAILABLE");
+    expect(err.data?.details).toMatchObject({ service: "index", state: "clear-failed" });
+    expect(readdirSync(dir).sort()).toEqual(before);
+    expect(readdirSync(join(dir, "rosetta.db.stores"))).toEqual(["sparks"]);
+    expect(daemon.health().rosettad.pid).toBe(pid);
+    expect(auditText(dataDir)).toContain('"action":"index.clear"');
   });
 
-  it("index.clear: a profile's own folder stays enrolled (it is read by construction), so the fresh daemon reads it again", async () => {
-    const root = mkdtempSync(join(tmpdir(), "vf-rosettad-persona-"));
-    cleanup.push(() => rmSync(root, { recursive: true, force: true }));
-    const { dataDir, daemon } = await setup({
-      enrollment: {
-        enabled_kinds: ["claude-code"],
-        runtimes: [{ kind: "claude-code", data_root: root, label: "Work" }],
-      },
-    });
-    await ready(daemon);
-    const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "c3");
-    const db = join(dataDir, ...LAYOUT.INDEX_DB);
-    writeFileSync(db, "x");
-
-    const result = (await win.call("index.clear", {})) as IndexClearResult;
-    expect(existsSync(db)).toBe(false);
-    expect(result.status.enrollment.enabledKinds).toEqual([]);
-    expect(result.status.enrollment.runtimes).toEqual([{ kind: "claude-code", label: "Work" }]);
-    expect(result.status.phase).toBe("live");
-    expect(readRecord(dataDir).runtimes).toHaveLength(1);
-  });
-
-  it("an enrolled root (a persona, AR-2's path) rides the file: labelled, provenance enrolled, its path never projected; retiring keeps the persona named", async () => {
+  it("an enrolled root (a persona) rides the record: a format-1 file migrates to format 2 at the first publish; labelled, provenance enrolled, its path never projected; retiring keeps its source and its name", async () => {
     const root = mkdtempSync(join(tmpdir(), "vf-persona-root-"));
     cleanup.push(() => rmSync(root, { recursive: true, force: true }));
     const { dataDir, daemon } = await setup({
@@ -558,26 +521,29 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
       },
     });
     const { origin } = await ready(daemon);
+    const migrated = recordOnDisk(dataDir);
+    expect(migrated.format).toBe(2);
+    const store = migrated.stores.find((each) => each.bulk?.of === "profile");
+    expect(store?.sources).toMatchObject([{ kind: "claude-code", root, label: "Kim" }]);
     const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "m3");
     const status = (await win.call("index.status", {})) as IndexStatus;
     expect(status.phase).toBe("live");
-    expect(status.runtimes).toHaveLength(1);
-    expect(status.runtimes[0]).toMatchObject({
+    const kim = status.runtimes.find((r) => r.provenance === "enrolled");
+    expect(kim).toMatchObject({
       kind: "claude-code",
       provenance: "enrolled",
       label: "Kim",
       profileId: "claude:9a3d",
       watched: true,
     });
-    expect(status.runtimes[0]).not.toHaveProperty("dataRoot");
+    expect(kim).not.toHaveProperty("dataRoot");
     expect(JSON.stringify(status)).not.toContain(root);
     expectNoOrigin(status, origin);
-    // the roll call never lists a managed root
     const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
     expect(found.discoveries.every((d) => d.dataRoot.startsWith("~"))).toBe(true);
-
-    const runtimeId = status.runtimes[0]?.runtimeId as string;
-    const retired = (await win.call("index.retire", { runtimeId })) as IndexMutationResult;
+    const retired = (await win.call("index.retire", {
+      runtimeId: kim?.runtimeId,
+    })) as IndexMutationResult;
     expect(retired.changed).toBe(true);
     expect(retired.status.enrollment.runtimes).toEqual([]);
     expect(retired.status.enrollment.retired).toEqual([
@@ -588,41 +554,44 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
         retiredAt: expect.any(String),
       },
     ]);
-    const record = readRecord(dataDir);
-    expect(record.runtimes).toEqual([]);
-    expect(record.retired?.[0]).toMatchObject({ data_root: root, label: "Kim" });
+    const after = recordOnDisk(dataDir);
+    // S16 item 4: a retired root keeps its source; its history stays readable
+    expect(after.stores.find((each) => each.name === store?.name)?.sources).toMatchObject([
+      { kind: "claude-code", root },
+    ]);
+    expect(after.retired?.[0]).toMatchObject({ data_root: root, label: "Kim" });
   });
 
-  it("the store refuses what the daemon refuses (a missing root), and a root that vanishes is retired at publish, never handed to the daemon", async () => {
+  it("a root that is not there yet is enrolled with a warning, never refused (PLAN §4 Q11); a kind's own root is never a sign-in root", async () => {
     const { dataDir, daemon } = await setup();
     await ready(daemon);
-    expect(() =>
-      daemon.enrollment.enrollRuntime({ kind: "claude-code", dataRoot: join(dataDir, "nope") }),
-    ).toThrow(/not an existing directory/);
-    expect(() =>
-      daemon.enrollment.enrollRuntime({ kind: "claude-code", dataRoot: "~/.claude" }),
-    ).toThrow();
-    const root = mkdtempSync(join(tmpdir(), "vf-persona-gone-"));
+    await until(() => seeded(dataDir), 10_000);
+    const later = join(dataDir, "agents", "profiles", "work", "claude-later");
     const enrolled = await daemon.index.enrollRuntime({
       kind: "claude-code",
-      dataRoot: root,
-      label: "Gone",
-      profileId: "claude:gone",
+      dataRoot: later,
+      set: "work",
+      label: "Later",
+      profileId: "claude:later",
     });
     expect(enrolled.changed).toBe(true);
-    expect(enrolled.status.runtimes.map((r) => r.provenance)).toEqual(["enrolled"]);
-    rmSync(root, { recursive: true, force: true });
-    daemon.enrollment.publish();
-    const record = readRecord(dataDir);
-    expect(record.runtimes).toEqual([]);
-    expect(record.retired?.map((r) => r.label)).toEqual(["Gone"]);
+    expect(
+      recordOnDisk(dataDir).stores.find((each) => each.name === "profile-work")?.sources,
+    ).toMatchObject([{ kind: "claude-code", root: later, label: "Later" }]);
+    const own = await daemon.index.enrollRuntime({
+      kind: "claude-code",
+      dataRoot: join(dataDir, "home", ".claude"),
+      set: "work",
+    });
+    expect(own.changed).toBe(false);
+    const unfiled = await daemon.index.enrollRuntime({
+      kind: "claude-code",
+      dataRoot: join(dataDir, "agents", "profiles", "home", "claude-x"),
+    });
+    expect(unfiled.changed).toBe(false);
   });
 
   it("while the daemon is down the reads say so: index.discoveries is UNAVAILABLE {service:index, state}, index.status still answers the record", async () => {
-    // a daemon that refuses to start: the supervisor is retrying it (and will
-    // settle on "failed" once the intensity window trips — the supervisor
-    // rows witness that); every phase on the way is a not-ready state the
-    // doors must name, never a blank
     const { daemon } = await setup({ mode: "crash-on-start" });
     const { win } = await shellAndWindow(daemon, ["index.read"], "d1");
     const notReady = ["starting", "restarting", "failed"];
@@ -632,7 +601,6 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
     const details = err.data?.details as { service: string; state: string };
     expect(details.service).toBe("index");
     expect(notReady).toContain(details.state);
-    // once the child has died its last words ride the detail
     await until(() => daemon.health().rosettad.phase !== "starting", 10_000);
     const status = (await win.call("index.status", {})) as IndexStatus;
     expect(notReady).toContain(status.phase);
@@ -641,7 +609,7 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
     expect(status.enrollment.enabledKinds).toEqual([]);
   });
 
-  it("an unreadable record is set aside, never handed to the daemon; the user consents again", async () => {
+  it("an unreadable record is set aside, never handed to the daemon; the record is then a lost one, seeded and written as format 2", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "vf-rosettad-corrupt-"));
     cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
     mkdirSync(join(dataDir, "native", "run"), { recursive: true });
@@ -660,14 +628,40 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
     });
     cleanup.push(() => daemon.stop().catch(() => undefined));
     await ready(daemon);
-    expect(readRecord(dataDir)).toMatchObject({ format: 1, enabled_kinds: [] });
+    await until(() => seeded(dataDir), 10_000);
+    expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
     const aside = readdirSync(join(dataDir, ...LAYOUT.INDEX_DIR)).filter((f) =>
       f.startsWith("enrollment.json.unreadable-"),
     );
     expect(aside).toHaveLength(1);
+    expect(readFileSync(join(dataDir, ...LAYOUT.INDEX_DIR, aside[0] as string), "utf8")).toBe(
+      "{ not json",
+    );
   });
 
-  it("without a daemon the record is still this user's truth: enroll writes it and nothing is spawned", async () => {
+  it("a record the daemon refuses at its start with a refusal that is not an unknown kind takes the lost-record road: set aside with its bytes, the start record, the seed, and the daemon ready (LEAD-DECISIONS-3 §Q5.3 item 3)", async () => {
+    // a record of stores this build never writes: a source over the kind's own root (S1: `source-root-own`)
+    const { dataDir, daemon } = await setup({ refusedRecord: true });
+    await until(() => seeded(dataDir) && daemon.health().rosettad.phase === "ready", 20_000);
+    const dir = join(dataDir, ...LAYOUT.INDEX_DIR);
+    const aside = readdirSync(dir).filter((f) => f.startsWith("enrollment.json.refused-"));
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(dir, aside[0] as string), "utf8")).toContain(".claude");
+    expect(daemon.indexRecord.needsSeed()).toBe(false);
+    expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
+  });
+
+  it("a format-1 record that brought nothing in owes the setup moment history-kept, written with the first format-2 publish (HR-D31)", async () => {
+    const { dataDir, daemon } = await setup({ enrollment: {} });
+    await ready(daemon);
+    expect(recordOnDisk(dataDir).format).toBe(2);
+    const ledger = JSON.parse(readFileSync(join(dataDir, ...LAYOUT.SETUP_LEDGER_FILE), "utf8")) as {
+      moments?: Record<string, { state: string }>;
+    };
+    expect(ledger.moments?.["history-kept"]?.state).toBe("owed");
+  });
+
+  it("without a daemon a lost record is never published (nothing can seed it), and a record of stores already on disk is still this user's truth: enroll writes it and nothing is spawned", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "vf-rosettad-nodaemon-"));
     cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
     mkdirSync(join(dataDir, "native", "run"), { recursive: true });
@@ -675,14 +669,24 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
     const mock = new MockMgmtServer(nativeEndpoint(dataDir, SOCKETS.MGMT));
     await mock.start();
     cleanup.push(() => mock.stop());
+    const fresh = await bootstrap({ dataDir, controlPort: 0, rosettadBin: "" });
+    const lost = await fresh.index.enroll(["codex"]);
+    expect(lost.changed).toBe(true);
+    expect(lost.status.phase).toBe("unconfigured");
+    expect(lost.status.rosettad).toEqual(ROSETTAD_UNCONFIGURED);
+    expect(lost.status.enrollment.enabledKinds).toEqual(["codex"]);
+    expect(existsSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE))).toBe(false);
+    await fresh.stop();
+    mkdirSync(join(dataDir, ...LAYOUT.INDEX_DIR), { recursive: true });
+    writeFileSync(
+      join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
+      `${JSON.stringify({ format: 2, stores: [], delete: [] })}\n`,
+    );
     const daemon = await bootstrap({ dataDir, controlPort: 0, rosettadBin: "" });
     cleanup.push(() => daemon.stop());
-    expect(existsSync(join(dataDir, ...LAYOUT.INDEX_DIR))).toBe(false);
     const result = await daemon.index.enroll(["codex"]);
     expect(result.changed).toBe(true);
-    expect(result.status.phase).toBe("unconfigured");
-    expect(result.status.rosettad).toEqual(ROSETTAD_UNCONFIGURED);
-    expect(readRecord(dataDir).enabled_kinds).toEqual(["codex"]);
+    expect(recordOnDisk(dataDir).brought_in).toEqual([{ kind: "codex", at: expect.any(String) }]);
     await expect(daemon.index.discoveries()).rejects.toMatchObject({
       kind: "UNAVAILABLE",
       details: { service: "index", state: "unconfigured" },
@@ -690,25 +694,38 @@ describe("the index doors (AR-1) — against the scripted rosettad", () => {
   });
 });
 
-// The real binary (`pnpm siblings:build`; FIELDD_ROSETTAD_BIN=$(node scripts/siblings.mjs bin)):
-// the same doors, the daemon reading fieldd's record for real, with an EMPTY
-// home so nothing of the developer's is ever read.
+// The real binary (`pnpm siblings:build`; FIELDD_ROSETTAD_BIN=$(node scripts/siblings.mjs bin)): the same doors and
+// the scripted daemon's lines, against rosetta's own daemon (LEAD-DECISIONS-2 §11.4). On rosetta's line before rost-7
+// the reload answers 503 and a change is taken at the next start (S15.6): the rows restart the daemon to see it.
 const REAL_BIN = process.env["FIELDD_ROSETTAD_BIN"];
+/** the daemon ready and staying ready (600 ms without a restart), or a throw at the bound */
+async function steadyReady(daemon: FielddDaemon, ms = 20_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  let since = Date.now();
+  while (Date.now() < deadline) {
+    if (daemon.health().rosettad.phase !== "ready") since = Date.now();
+    else if (Date.now() - since >= 600) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`the index daemon did not stay ready within ${ms}ms`);
+}
+// KNOWN DEFECT of rosetta's line (found 2026-11-28 by vfs-3b, at 595ebcc): a record of stores that names NO store (the
+// start record of a lost record, S15.5 as amended, and the seeded record of a user root with nothing to read yet)
+// makes the daemon end with exit 0 a few milliseconds after its ready line, at every start: with no engine thread,
+// nothing holds the transport's channel open (`serve/daemon.rs`, `serve_stores`: `drop(daemon_tx)` before
+// `run_transport`). The supervisor restarts it again and again. The two rows that start on such a record are held as
+// `it.fails` until rosetta serves it; each must become a plain `it` then. The scripted daemon serves it (vfs-3c).
 describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BIN))(
-  "the index doors (AR-1) — against the real rosettad (opt-in via FIELDD_ROSETTAD_BIN)",
+  "the index doors (AR-1, HR-V2) — against the real rosettad (opt-in via FIELDD_ROSETTAD_BIN)",
   () => {
-    it("an empty home: the roll call lists the registry uninstalled and unconsented; the daemon awaits consent", async () => {
-      const { daemon } = await setup({ rosettadBin: REAL_BIN as string, real: true });
+    it.fails("an empty home: the daemon starts on the start record, lists its stores, and starts again on the seeded record; bringing a kind in writes its outside store, which the daemon reads (KNOWN DEFECT above)", async () => {
+      const { dataDir, daemon } = await setup({ rosettadBin: REAL_BIN as string, real: true });
       await until(() => daemon.health().rosettad.phase === "ready", 30_000);
+      // the seed's reload: taken, or the daemon started again on the seeded record (409), before this answers
+      await daemon.index.seeded();
+      await until(() => seeded(dataDir), 30_000);
+      await steadyReady(daemon);
       const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "live1");
-      await untilAsync(
-        () =>
-          daemon.index
-            .status()
-            .then((s) => s.phase === "awaiting_consent")
-            .catch(() => false),
-        20_000,
-      );
       const found = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
       expect(found.discoveries.length).toBeGreaterThan(0);
       for (const row of found.discoveries) {
@@ -716,17 +733,19 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
         expect(row.consented).toBe(false);
         expect(row.dataRoot.startsWith("~")).toBe(true);
       }
-      // consenting an uninstalled kind is accepted by the record and warned
-      // about by the daemon, never fatal: the daemon comes back and still waits
       const result = (await win.call("index.enroll", {
         kinds: ["claude-code"],
       })) as IndexMutationResult;
       expect(result.changed).toBe(true);
-      expect(result.status.rosettad.phase).toBe("ready");
       expect(result.status.enrollment.enabledKinds).toEqual(["claude-code"]);
-    }, 90_000);
+      expect(recordOnDisk(dataDir).stores.map((store) => store.name)).toEqual(["out-claude-code"]);
+      await daemon.rosettad?.requestRestart();
+      await steadyReady(daemon);
+      const listed = await daemon.index.stores();
+      expect(listed.stores.map((row) => row.name)).toContain("out-claude-code");
+    }, 120_000);
 
-    it("an enrolled EMPTY root is a live runtime from the first start (RO-2): labelled, provenance enrolled, no path projected; retiring keeps its rows and its name", async () => {
+    it("an enrolled EMPTY root migrates to a profile store and is a live runtime: labelled, provenance enrolled, no path projected; retiring keeps its source and its name", async () => {
       const root = mkdtempSync(join(tmpdir(), "vf-persona-live-"));
       cleanup.push(() => rmSync(root, { recursive: true, force: true }));
       const { dataDir, daemon } = await setup({
@@ -740,12 +759,13 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       });
       await until(() => daemon.health().rosettad.phase === "ready", 30_000);
       const { origin } = await ready(daemon);
+      expect(recordOnDisk(dataDir).format).toBe(2);
       const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "live2");
       await untilAsync(
         () =>
           daemon.index
             .status()
-            .then((s) => s.phase === "live")
+            .then((s) => s.runtimes.some((r) => r.provenance === "enrolled"))
             .catch(() => false),
         30_000,
       );
@@ -761,13 +781,10 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       expect(kim).not.toHaveProperty("dataRoot");
       expect(JSON.stringify(status)).not.toContain(root);
       expectNoOrigin(status, origin);
-      expect(kim?.runtimeId).toMatch(/\S/);
-
       const retired = (await win.call("index.retire", {
         runtimeId: kim?.runtimeId,
       })) as IndexMutationResult;
       expect(retired.changed).toBe(true);
-      expect(retired.status.rosettad.phase).toBe("ready");
       expect(retired.status.enrollment.retired).toEqual([
         {
           kind: "claude-code",
@@ -776,110 +793,23 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
           retiredAt: expect.any(String),
         },
       ]);
-      // rows stay public: the daemon still lists the runtime, now unwatched and
-      // still named by the record
-      const after = retired.status.runtimes.find((r) => r.runtimeId === kim?.runtimeId);
-      expect(after).toMatchObject({ provenance: "enrolled", watched: false, label: "Kim" });
-      expect(readRecord(dataDir).runtimes).toEqual([]);
+      const profile = recordOnDisk(dataDir).stores.find((store) => store.bulk?.of === "profile");
+      expect(profile?.sources).toMatchObject([{ kind: "claude-code", root }]);
     }, 120_000);
 
-    // RO-2c — the file is AUTHORITATIVE: a kind the record no longer names is
-    // not watched on the next start even though the projection persisted its
-    // consent, and the roll call says so. Before RO-2c rosetta unioned the
-    // persisted flag in, so the record could add consent but never revoke it.
-    // AR-8b (2026-10-03): read from `../rosetta-pin`, the checkout dedicated to the
-    // pin since W-D10 — this said `../rosetta` (James's working tree, nothing this
-    // repo reads), so the row skipped in every lane and read his tree in his own.
-    const GROUNDTRUTH = join(
-      dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "..",
-      "..",
-      "..",
-      "rosetta-pin",
-      "groundtruth",
-      "claude-code",
-      "fixtures",
-      "2.1.241",
-      "basic-chat",
-      "claude-config",
-    );
-    it.skipIf(!existsSync(GROUNDTRUTH))(
-      "revocation: consent a discovered kind, then declare it gone — the daemon comes back live with nothing watched, the census reads unconsented, its rows stay (RO-2c)",
-      async () => {
-        const { dataDir, daemon } = await setup({
-          rosettadBin: REAL_BIN as string,
-          real: true,
-          seedClaudeHome: GROUNDTRUTH,
-        });
-        await until(() => daemon.health().rosettad.phase === "ready", 30_000);
-        const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "live3");
-        await untilAsync(
-          () =>
-            daemon.index
-              .status()
-              .then((s) => s.phase === "awaiting_consent")
-              .catch(() => false),
-          20_000,
-        );
-        const census = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
-        const claude = census.discoveries.find((d) => d.kind === "claude-code");
-        expect(claude).toMatchObject({ installed: true, consented: false });
-
-        // consent: the daemon reads the file on its restart and goes live
-        const granted = (await win.call("index.enroll", {
-          kinds: ["claude-code"],
-        })) as IndexMutationResult;
-        expect(granted.changed).toBe(true);
-        await untilAsync(
-          () =>
-            daemon.index
-              .status()
-              .then((s) => s.phase === "live")
-              .catch(() => false),
-          60_000,
-        );
-        const live = (await win.call("index.status", {})) as IndexStatus;
-        const native = live.runtimes.find((r) => r.kind === "claude-code");
-        expect(native).toMatchObject({
-          provenance: "discovered",
-          dataRoot: "~/.claude",
-          watched: true,
-        });
-
-        // revoke: the record is the truth, the projection's persisted flag is not.
-        // On a WARM projection the one-shot gate never arms (rosetta's rule: the
-        // supervisor restarts with a new file rather than POSTing a grant), so
-        // the daemon comes back `live` with ZERO watched runtimes — the standing
-        // history stays public and the roll call reads unconsented.
-        const revoked = (await win.call("index.enroll", { kinds: [] })) as IndexMutationResult;
-        expect(revoked.changed).toBe(true);
-        expect(revoked.status.rosettad.phase).toBe("ready");
-        await untilAsync(
-          () =>
-            daemon.index
-              .status()
-              .then(
-                (s) =>
-                  s.phase === "live" &&
-                  s.runtimes.some((r) => r.kind === "claude-code" && r.watched === false),
-              )
-              .catch(() => false),
-          30_000,
-        );
-        const after = (await win.call("index.status", {})) as IndexStatus;
-        const row = after.runtimes.find((r) => r.kind === "claude-code");
-        // rows stay public: the daemon still lists the runtime, now unwatched
-        expect(row).toMatchObject({ provenance: "discovered", watched: false });
-        expect(after.runtimes.every((r) => r.watched === false)).toBe(true);
-        const census2 = (await win.call("index.discoveries", {})) as IndexDiscoveriesResult;
-        expect(census2.discoveries.find((d) => d.kind === "claude-code")).toMatchObject({
-          installed: true,
-          consented: false,
-        });
-        expect(readRecord(dataDir).enabled_kinds).toEqual([]);
-      },
-      180_000,
-    );
+    it.fails("the record the scripted daemon refuses at start (a source over the kind's own root) is refused by rosetta too, and takes the lost-record road (KNOWN DEFECT above: the road ends on a record of no store)", async () => {
+      const { dataDir, daemon } = await setup({
+        rosettadBin: REAL_BIN as string,
+        real: true,
+        refusedRecord: true,
+      });
+      await until(() => seeded(dataDir), 60_000);
+      await steadyReady(daemon);
+      const aside = readdirSync(join(dataDir, ...LAYOUT.INDEX_DIR)).filter((f) =>
+        f.startsWith("enrollment.json.refused-"),
+      );
+      expect(aside).toHaveLength(1);
+      expect(recordOnDisk(dataDir)).toMatchObject({ format: 2, stores: [] });
+    }, 120_000);
   },
 );

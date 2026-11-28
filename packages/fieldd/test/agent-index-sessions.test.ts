@@ -5,9 +5,10 @@ import { IndexSessionRow } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
 import type { SessionRow } from "@vibefield/rosetta-protocol";
 import { afterAll, describe, expect, it } from "vitest";
-import { EnrollmentStore, IndexService } from "../src/agent-index";
+import { IndexService } from "../src/agent-index";
 import { RpcCallError } from "../src/native-link";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
+import { testRecord } from "./index-record-fixture";
 
 // AR-4 review — `IndexService.sessionByNativeId`, the ONE rosetta read fieldd
 // PARSES instead of casting. It is the evidence resume-when-idle decides on,
@@ -82,7 +83,7 @@ const service = (answer: string, phase = "ready") => {
   } as unknown as RosettadSupervisor;
   const index = new IndexService({
     supervisor,
-    store: new EnrollmentStore({ path: join(dir, "enrollment.json"), logger }),
+    record: testRecord(join(dir, "enrollment.json"), { logger }),
     expectedProtocolVersion: PROTOCOL,
     fetchFn,
     logger,

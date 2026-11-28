@@ -25,7 +25,7 @@ import type { LogFields, Logger } from "@vibefield/logging";
 import type { ArtifactEntry } from "@vibefield/rosetta-protocol";
 import { PROTOCOL_VERSION } from "@vibefield/rosetta-protocol/protocol-version";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EnrollmentStore, type IndexArtifactsRead, IndexService } from "../src/agent-index";
+import { type IndexArtifactsRead, IndexService } from "../src/agent-index";
 import { CatalogTable, type RowsPump } from "../src/catalog-rows";
 import {
   type AppIntentStamps,
@@ -38,6 +38,7 @@ import { IndexCatalog } from "../src/index-catalog";
 import { RpcCallError } from "../src/native-link";
 import type { RosettadState, RosettadSupervisor } from "../src/rosettad-supervisor";
 import { SCRIPTED_ROW } from "./agent-catalog-fixture";
+import { testRecord } from "./index-record-fixture";
 
 // MA-3a (`draft/thinking-mini-apps.md` v0.2 §4.1–§4.2; the build plan's 3a as
 // the lead ruled it, RULINGS L13 + C10) — the `apps` table's SOURCE
@@ -1680,7 +1681,7 @@ describe("IndexApps over the real catalog and reader (the scripted rosettad, MA-
     const supervisor = supervisorAt(origin);
     const index = new IndexService({
       supervisor,
-      store: new EnrollmentStore({ path: join(dir, "enrollment.json") }),
+      record: testRecord(join(dir, "enrollment.json")),
       expectedProtocolVersion: PROTOCOL_VERSION,
     });
     cleanup.push(() => index.dispose());

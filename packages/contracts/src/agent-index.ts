@@ -510,13 +510,19 @@ export type IndexStatus = z.infer<typeof IndexStatus>;
 
 /** `index.enroll` — the COMPLETE set of discovered kinds this user consents
  * to (declarative: the roll call's checkboxes, not a delta). The record is
- * rewritten, the act audited, the daemon restarted when the set changed. */
+ * rewritten, the act audited, the daemon restarted when the set changed.
+ * *Corrected 2026-11-28 (HR-V2, vfs-3b; S16 item 4, HR-D8): it is ADDITIVE now — each kind named is brought in, and
+ * a kind already brought in stays whether named or not; nothing is withdrawn here (a bulk's clear ends a bring-in).
+ * The record is rewritten and reloaded into the running daemon, with no restart.* */
 export const IndexEnrollParams = z.object({ kinds: z.array(AgentKind).max(64) }).passthrough();
 export type IndexEnrollParams = z.infer<typeof IndexEnrollParams>;
 
 /** `index.retire` — stop watching one runtime; its rows stay (AR-D19). A
  * discovered runtime's kind leaves `enabled_kinds`; an enrolled runtime moves
- * to `retired`. Purge is a separate act and waits on rosetta (RO-8). */
+ * to `retired`. Purge is a separate act and waits on rosetta (RO-8).
+ * *Corrected 2026-11-28 (HR-V2, vfs-3b; S16 item 4): an enrolled (profile) root keeps its source and is marked
+ * retired, its history still readable; a kind's own root is refused PRECONDITION_FAILED `{reason: "clear-its-bulk"}`:
+ * its history is cleared through its bulk.* */
 export const IndexRetireParams = z.object({ runtimeId: z.string().min(1) }).passthrough();
 export type IndexRetireParams = z.infer<typeof IndexRetireParams>;
 

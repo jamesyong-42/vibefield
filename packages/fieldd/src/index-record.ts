@@ -7,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   unlinkSync,
+  writeFileSync,
   writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -72,7 +73,8 @@ import {
 // then `…/claude-1`) would sit beside its first spelling in the sparks' store, which I7 never drops, and every render
 // would be refused `roots-nest` for good.
 //
-// Not wired here: nothing in fieldd constructs this before vfs-3b, so nothing writes format 2 yet.
+// Wired by vfs-3b (2026-11-28): the index service publishes it, the doors change it, and the start record of a lost
+// record is written here (`writeStartRecord`) before the daemon that lists the stores for the seed starts.
 
 /** Where the model's facts come from beside its own: the catalog's kinds and own roots, the sparks' homes, and the
  * kinds the running daemon refused (S15.3 as amended). Read at every render. */
@@ -591,7 +593,9 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     this.#model.deleted = [...(record.delete ?? [])];
     const bytes = textOf(record);
     const moved = this.#moving;
-    if (bytes === this.#writtenBytes) return { changed: false, record, moved: null };
+    // a copy (the fourth harm review's F2): the record the next render carries from is never the caller's to edit
+    if (bytes === this.#writtenBytes)
+      return { changed: false, record: structuredClone(record), moved: null };
     this.#write(bytes);
     this.#written = record;
     this.#writtenBytes = bytes;
@@ -600,7 +604,66 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
       this.#logger.info("fieldd.index.enrollment_migrated", "Enrollment record moved to format 2", {
         historyKeptOwed: moved.historyKeptOwed,
       });
-    return { changed: true, record, moved };
+    return { changed: true, record: structuredClone(record), moved };
+  }
+
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.5 as amended, 2026-11-27) — the START RECORD of a lost record, written at the
+   * record's own path by the record's durable write: `{"format": 2, "stores": [], "delete": [], "seed_owed": true,
+   * "updated_at": …}`. It names no store and deletes none, so the daemon started on it serves every folder it finds
+   * and deletes nothing, and lists its stores for the seed (`seedFromStores`). A fieldd that dies before the first
+   * publish after the seed finds it here at its next boot and reads it as a lost record again (`#load`). Works only
+   * while `needsSeed()`: it throws, writing nothing, otherwise, and over a held record. Answers whether the file
+   * changed. */
+  writeStartRecord(): boolean {
+    if (this.#held !== null) throw new RecordHeld(this.#held.format);
+    if (!this.#unseeded)
+      throw new Error("the start record is written only while the record waits for its seed");
+    const text = textOf({
+      format: INDEX_ENROLLMENT_FORMAT_2,
+      stores: [],
+      delete: [],
+      seed_owed: true,
+      updated_at: this.#now().toISOString(),
+    } as IndexEnrollmentRecordV2);
+    let onDisk: string | null = null;
+    try {
+      onDisk = readFileSync(this.#opts.path, "utf8");
+    } catch {
+      // none yet, or unreadable: written below
+    }
+    // the same start record again (a second boot of a lost record) is left as it stands
+    if (onDisk !== null && isStartRecord(onDisk)) return false;
+    this.#write(text);
+    return true;
+  }
+
+  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §Q5.3 item 3) — the daemon refused the record on disk at its START,
+   * with a refusal that is not an unknown kind: the record takes the lost-record road. The file is set aside with its
+   * bytes (`<path>.refused-<ms>`), the model starts empty and waits for its seed (`needsSeed()`), and nothing is
+   * carried or rolled back from what was refused. What was brought in stays readable in rosetta's stores; the agents
+   * then read as not brought in, as after any lost record. Answers whether it was set aside (false while held, or
+   * when the file could be neither moved nor copied: it is then held). */
+  setAsideRefused(): boolean {
+    if (this.#held !== null) return false;
+    const loaded = this.#setAside("refused by the index daemon at its start", "refused");
+    if (loaded.from === "held") {
+      this.#held = { format: loaded.format };
+      return false;
+    }
+    this.#model = this.#empty();
+    this.#written = null;
+    this.#writtenBytes = null;
+    this.#accepted = null;
+    this.#moving = null;
+    this.#seedNames = null;
+    this.#unseeded = true;
+    return true;
+  }
+
+  /** The bytes of the record last written or read (null before the first publish of a fresh or migrated record, and
+   * while the start record stands): what a daemon started now would take. */
+  bytes(): string | null {
+    return this.#writtenBytes;
   }
 
   /** rosetta took what is on disk (a reload answered 200, or a daemon started on it): these bytes are what a later
@@ -909,21 +972,35 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   }
 
   /** An unreadable record (or a folder at its path) is set aside, never handed to the daemon and never silently
-   * overwritten; the bytes stay for a person to look at, and the model starts empty, as format 1 did. */
-  #setAside(issue: string): Loaded {
-    const aside = `${this.#opts.path}.unreadable-${this.#now().getTime()}`;
+   * overwritten; the bytes stay for a person to look at, and the model starts empty, as format 1 did. A rename that
+   * fails (HR-V2, vf-fieldd.2, 2026-11-28; the fourth harm review's F4) copies the bytes to the aside name instead,
+   * and when that fails too the record is HELD: nothing is ever written over bytes that were not kept. */
+  #setAside(issue: string, why: "unreadable" | "refused" = "unreadable"): Loaded {
+    const path = this.#opts.path;
+    const aside = `${path}.${why}-${this.#now().getTime()}`;
     this.#logger.error(
       "fieldd.index.enrollment_unreadable",
-      "Enrollment record is unreadable; set aside, starting from an empty record",
+      "Enrollment record is set aside; starting from an empty record",
       undefined,
       { aside, issue },
     );
     try {
-      renameSync(this.#opts.path, aside);
+      renameSync(path, aside);
+      return { from: "set-aside" };
     } catch {
-      // nothing more to do: the next publish writes over a file, and throws over a folder it cannot replace
+      // a file that would not move is copied; a folder, or a disk that takes neither, holds the record
     }
-    return { from: "set-aside" };
+    try {
+      writeFileSync(aside, readFileSync(path), { flag: "wx", mode: 0o600 });
+      return { from: "set-aside" };
+    } catch (error) {
+      this.#logger.error(
+        "fieldd.index.enrollment_unmovable",
+        "The enrollment record could not be set aside; it is held, never written over",
+        error,
+      );
+      return { from: "held", format: "unmovable" };
+    }
   }
 
   /** temp, every byte, fsync, rename, the folder synced. A write the disk did not take whole (a short write on a
@@ -961,6 +1038,21 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     } catch {
       // a folder that cannot be synced (not every platform allows it) leaves the rename as durable as the OS makes it
     }
+  }
+}
+
+/** A start record as `writeStartRecord` writes it: format 2, `seed_owed: true`, no store, nothing deleted. */
+function isStartRecord(text: string): boolean {
+  try {
+    const parsed = IndexEnrollmentRecordV2.safeParse(JSON.parse(text));
+    return (
+      parsed.success &&
+      parsed.data.seed_owed === true &&
+      parsed.data.stores.length === 0 &&
+      (parsed.data.delete ?? []).length === 0
+    );
+  } catch {
+    return false;
   }
 }
 

@@ -5,8 +5,9 @@ import { IndexStatus } from "@vibefield/contracts";
 import { createNoopLogger } from "@vibefield/logging";
 import type { RuntimeBackfill, RuntimeRow, StatusResponse } from "@vibefield/rosetta-protocol";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { EnrollmentStore, IndexService, type RosettaProjectBackfill } from "../src/agent-index";
+import { IndexService, type RosettaProjectBackfill } from "../src/agent-index";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
+import { testRecord } from "./index-record-fixture";
 
 // AO-4 — `index.status` carries what History's room draws its first reading
 // from, folded from the one `/api/status` read it already makes: the search
@@ -86,7 +87,7 @@ const service = (status: unknown, phase = "ready", runtimes: readonly RuntimeRow
   const logger = createNoopLogger();
   return new IndexService({
     supervisor,
-    store: new EnrollmentStore({ path: join(dir, "enrollment.json"), logger }),
+    record: testRecord(join(dir, "enrollment.json"), { logger }),
     expectedProtocolVersion: PROTOCOL,
     fetchFn,
     logger,

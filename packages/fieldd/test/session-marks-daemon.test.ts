@@ -1,7 +1,7 @@
 // HR-V1 (vfm-3, 2026-11-28; S14) — THE MARKS RECORD, WIRED. fieldd builds the marks store beside the enrollment
 // record, in the index folder, made owner-only at boot; the runtime's every statement that a run holds an agent
-// session is a mark; the session records seed it at every boot; and `index.clear`'s folder mover keeps the record and
-// its key, as long as that mover stands (S16.3 retires it with the first format-2 write).
+// session is a mark; the session records seed it at every boot; and no clear moves the record or its key (the folder
+// mover that once had to keep them is retired with the first format-2 write, S16 item 3).
 //
 // A real fieldd over a temp user root, the mock floor and the scripted rosettad (`fake-rosettad.mjs`, format 1). A run
 // enters through the fold's own `enter`, as the door's spawn calls it, with a stand-in Agent that answers what the
@@ -293,19 +293,21 @@ describe("the marks record, wired into fieldd (HR-V1, vfm-3)", () => {
     expect(JSON.stringify(ledger)).not.toContain("sess-new");
   });
 
-  it("index.clear's folder mover keeps the marks record and its key, and the marks stand after it", async () => {
+  it("index.clear moves nothing: rosettad's file, the marks record and its key stay, and the marks stand (HR-V2, vfs-3b: the folder mover is retired, S16 item 3)", async () => {
+    // Changed in the open (vfs-3b, 2026-11-28): this row held the mover's keep list (vfm-3); the mover itself is
+    // retired with the first record of stores, and the door answers clear-failed until the clears are wired (vh-6)
     const dataDir = userRoot();
     writeRecords(dataDir, [record("r-one", "sess-a")]);
     const dir = join(dataDir, ...LAYOUT.INDEX_DIR);
     mkdirSync(dir, { recursive: true });
-    // a stand-in of rosettad's own: what is not fieldd's goes
     writeFileSync(join(dir, "rosetta.db"), "projection");
     const daemon = await boot(dataDir);
     await until(() => daemon.health().rosettad.phase === "ready", 15_000, "the index daemon ready");
     const before = lines(dataDir);
     const rpc = await windowOf(daemon);
-    await rpc.call("index.clear", {});
-    expect(existsSync(join(dir, "rosetta.db")), "rosettad's file went").toBe(false);
+    const refused = await rpc.callErr("index.clear", {});
+    expect(refused.data?.details).toMatchObject({ service: "index", state: "clear-failed" });
+    expect(existsSync(join(dir, "rosetta.db")), "rosettad's file stays").toBe(true);
     expect(existsSync(marksFile(dataDir))).toBe(true);
     expect(existsSync(join(dataDir, ...LAYOUT.INDEX_MARKS_KEY_FILE))).toBe(true);
     expect(lines(dataDir)).toEqual(before);

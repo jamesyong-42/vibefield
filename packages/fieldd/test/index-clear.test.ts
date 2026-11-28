@@ -1,10 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type IndexFiles, removeCleared, setIndexAside } from "../src/index-clear";
+import { IndexService } from "../src/agent-index";
+import { type IndexFiles, removeCleared } from "../src/index-clear";
+import type { RosettadSupervisor } from "../src/rosettad-supervisor";
+import { testRecord } from "./index-record-fixture";
 
-// HD-1 — what `index.clear` does to the disk (`index-clear.ts`): what is not fieldd's is rosettad's, and goes.
+// HD-1 — what an older `index.clear` left on the disk, and (HR-V2, vfs-3b, 2026-11-28; S16 item 3) the door on a
+// record of stores. Changed in the open: the folder mover (`setIndexAside`) is retired with the first format-2
+// record, since on a record of stores it would sweep `<db>.stores`, the Sparks store in it, with the rest; its four
+// rows went with it. What stays is the sweep of the `.cleared-*` folders an older build's clear left, and the door now
+// answers `clear-failed` and moves nothing until the clears are wired (vh-6).
 
 let dirs: string[] = [];
 afterEach(() => {
@@ -15,85 +22,75 @@ afterEach(() => {
 function indexDir(): IndexFiles {
   const dir = mkdtempSync(join(tmpdir(), "vf-index-clear-"));
   dirs.push(dir);
-  return { dir, keep: ["enrollment.json", "daemons", "auth"] };
+  return { dir };
 }
 
-function seed(files: IndexFiles): void {
-  for (const name of [
-    "enrollment.json",
-    "enrollment.json.unreadable-7",
-    "rosetta.db",
-    "rosetta.db-wal",
-  ])
-    writeFileSync(join(files.dir, name), name);
-  for (const name of ["daemons", "auth", "rosetta.db.assets", "rosetta.ledger", "recovery"]) {
-    mkdirSync(join(files.dir, name));
-    writeFileSync(join(files.dir, name, "member"), name);
-  }
+/** every path under the folder with its size, in order: what "untouched" is held to */
+function listing(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (at: string): void => {
+    for (const name of readdirSync(at).sort()) {
+      const path = join(at, name);
+      const stat = statSync(path);
+      out.push(`${relative(dir, path)}${stat.isDirectory() ? "/" : ` ${stat.size}`}`);
+      if (stat.isDirectory()) walk(path);
+    }
+  };
+  walk(dir);
+  return out;
 }
 
-describe("index.clear's files (HD-1)", () => {
-  it("moves everything that is not fieldd's into one folder, and removes the folder", async () => {
+describe("index.clear's files (HD-1, HR-V2)", () => {
+  it("removeCleared takes every folder an older build's clear left, and nothing else", async () => {
     const files = indexDir();
-    seed(files);
-    const aside = setIndexAside(files, 42);
-    expect(aside).toBe(join(files.dir, ".cleared-42"));
-    expect(readdirSync(files.dir).sort()).toEqual([
-      ".cleared-42",
-      "auth",
-      "daemons",
-      "enrollment.json",
-      "enrollment.json.unreadable-7",
-    ]);
-    expect(readdirSync(aside as string).sort()).toEqual([
-      "recovery",
-      "rosetta.db",
-      "rosetta.db-wal",
-      "rosetta.db.assets",
-      "rosetta.ledger",
-    ]);
-    await removeCleared(files);
-    expect(existsSync(aside as string)).toBe(false);
-    expect(readdirSync(join(files.dir, "auth"))).toEqual(["member"]);
-  });
-
-  it("answers null over a directory that holds nothing of rosettad's, or that does not exist", () => {
-    const files = indexDir();
+    for (const name of [".cleared-1", ".cleared-2"]) {
+      mkdirSync(join(files.dir, name, "rosetta.ledger"), { recursive: true });
+      writeFileSync(join(files.dir, name, "rosetta.db"), "old");
+    }
     writeFileSync(join(files.dir, "enrollment.json"), "{}");
-    expect(setIndexAside(files, 1)).toBeNull();
-    expect(readdirSync(files.dir)).toEqual(["enrollment.json"]);
-    expect(setIndexAside({ dir: join(files.dir, "absent"), keep: files.keep }, 1)).toBeNull();
-  });
-
-  it("leaves an earlier clear's folder where it is, and removeCleared takes every one", async () => {
-    const files = indexDir();
-    seed(files);
-    mkdirSync(join(files.dir, ".cleared-1"));
-    writeFileSync(join(files.dir, ".cleared-1", "rosetta.db"), "old");
-    setIndexAside(files, 2);
-    expect(readdirSync(join(files.dir, ".cleared-1"))).toEqual(["rosetta.db"]);
+    writeFileSync(join(files.dir, "rosetta.db"), "projection");
+    mkdirSync(join(files.dir, "rosetta.db.stores", "sparks"), { recursive: true });
     await removeCleared(files);
-    expect(readdirSync(files.dir).filter((name) => name.startsWith(".cleared-"))).toEqual([]);
+    expect(readdirSync(files.dir).sort()).toEqual([
+      "enrollment.json",
+      "rosetta.db",
+      "rosetta.db.stores",
+    ]);
+    expect(readdirSync(join(files.dir, "rosetta.db.stores"))).toEqual(["sparks"]);
   });
 
-  it("a move that fails puts back what it had moved", () => {
+  it("removeCleared over a folder that does not exist does nothing", async () => {
     const files = indexDir();
-    seed(files);
-    // the folder a move at this instant would make is already there, and not empty where one entry would land
-    mkdirSync(join(files.dir, ".cleared-9", "rosetta.ledger"), { recursive: true });
-    writeFileSync(join(files.dir, ".cleared-9", "rosetta.ledger", "held"), "x");
-    expect(() => setIndexAside(files, 9)).toThrow();
-    expect(readdirSync(files.dir).sort()).toEqual([
-      ".cleared-9",
-      "auth",
-      "daemons",
-      "enrollment.json",
-      "enrollment.json.unreadable-7",
-      "recovery",
-      "rosetta.db",
-      "rosetta.db-wal",
-      "rosetta.db.assets",
-      "rosetta.ledger",
-    ]);
+    await expect(removeCleared({ dir: join(files.dir, "absent") })).resolves.toBeUndefined();
+  });
+
+  it("under a record of stores index.clear answers clear-failed and the index folder is untouched, <db>.stores included", async () => {
+    const files = indexDir();
+    const record = testRecord(join(files.dir, "enrollment.json"), { seeded: true });
+    record.publish();
+    writeFileSync(join(files.dir, "rosetta.db"), "projection");
+    writeFileSync(join(files.dir, "rosetta.db-wal"), "journal");
+    mkdirSync(join(files.dir, "rosetta.db.stores", "sparks"), { recursive: true });
+    writeFileSync(
+      join(files.dir, "rosetta.db.stores", "sparks", "rosetta.db"),
+      "the sparks' store",
+    );
+    mkdirSync(join(files.dir, "daemons"));
+    const before = listing(files.dir);
+    const health = { phase: "ready", detail: null, pid: 4242, protocolVersion: 30 };
+    const index = new IndexService({
+      supervisor: {
+        health: () => health,
+        state: () => ({ ...health, origin: "http://127.0.0.1:1", announce: null }),
+      } as unknown as RosettadSupervisor,
+      record,
+      expectedProtocolVersion: 30,
+      files,
+    });
+    await expect(index.clear()).rejects.toMatchObject({
+      kind: "UNAVAILABLE",
+      details: { service: "index", state: "clear-failed" },
+    });
+    expect(listing(files.dir)).toEqual(before);
   });
 });

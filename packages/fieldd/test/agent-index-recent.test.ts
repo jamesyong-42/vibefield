@@ -5,9 +5,10 @@ import { AGENT_CATALOG, IndexRecentResult } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
 import type { ProjectRow, RuntimeRow, SessionRow } from "@vibefield/rosetta-protocol";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { EnrollmentStore, IndexService, normalizeRoot, repoRoots } from "../src/agent-index";
+import { IndexService, normalizeRoot, repoRoots } from "../src/agent-index";
 import { RpcCallError } from "../src/native-link";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
+import { testRecord } from "./index-record-fixture";
 
 // QL (thinking-ql-empty-pane-launcher.md, QL-D9) — `IndexService.recent`, the
 // empty pane launcher's list. What is under test is the RESOLUTION — which
@@ -121,10 +122,10 @@ const service = (phase = "ready") => {
     health: () => health,
     state: () => ({ ...health, origin: phase === "ready" ? ORIGIN : null, announce: null }),
   } as unknown as RosettadSupervisor;
-  const store = new EnrollmentStore({ path: join(dir, "enrollment.json"), logger });
+  const store = testRecord(join(dir, "enrollment.json"), { logger, seeded: true });
   const index = new IndexService({
     supervisor,
-    store,
+    record: store,
     expectedProtocolVersion: PROTOCOL,
     fetchFn,
     logger,
@@ -490,7 +491,7 @@ describe("IndexService.recent — the join", () => {
     const { index, daemon, store, dir } = service();
     const personaRoot = join(dir, "persona-root");
     mkdirSync(personaRoot);
-    store.enrollRuntime({ kind: KIND, dataRoot: personaRoot, profileId: "p-work" });
+    store.enrollRoot({ kind: KIND, dataRoot: personaRoot, set: "work", profileId: "p-work" });
     daemon.runtimes = [
       runtime("rt-native", KIND, "~/.native"),
       runtime("rt-persona", KIND, personaRoot),

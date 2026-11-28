@@ -1,20 +1,14 @@
-import {
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import {
-  AbsoluteDataRoot,
   AGENT_CATALOG,
   type AgentCatalogEntry,
   type AgentCatalogReaders,
-  AgentKind,
   createAgentCatalogReaders,
+  DeleteStoreResponse,
+  INDEX_ENROLLMENT_FORMAT_2,
   INDEX_RECENT_DEFAULT_LIMIT,
+  INDEX_SETS,
   IndexActivityResponse,
   type IndexActivityResult,
   type IndexAdmissionCourse,
@@ -25,7 +19,6 @@ import {
   IndexDayUsageResponse,
   type IndexDiscoveriesResult,
   type IndexEnrollmentRecord,
-  IndexEnrollmentRecord as IndexEnrollmentRecordSchema,
   type IndexEnrollmentSummary,
   IndexHeatmapResponse,
   type IndexMemory,
@@ -62,8 +55,14 @@ import {
   IndexTimelinePageResponse,
   type IndexTimelineResult,
   IndexUsageResponse,
+  ReloadResponse,
+  type ReloadSelectedRow,
+  STORE_SESSIONS_PAGE_MAX,
+  type StoreSessionRow,
+  StoreSessionsResponse,
+  StoresResponse,
 } from "@vibefield/contracts";
-import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
+import { createNoopLogger, type Logger } from "@vibefield/logging";
 import type {
   DaemonStatus,
   DiscoveriesResponse,
@@ -73,7 +72,10 @@ import type {
   RuntimesResponse,
   StatusResponse,
 } from "@vibefield/rosetta-protocol";
-import { type IndexFiles, removeCleared, setIndexAside } from "./index-clear";
+import type { ReloadOutcome, StoreClientPort } from "./history-ports";
+import { type IndexFiles, removeCleared } from "./index-clear";
+import type { IndexRecord, PublishResult } from "./index-record";
+import { folderKey, SetsRefusal } from "./index-sets";
 import { projectTimelineRow } from "./index-timeline";
 import { RpcCallError } from "./native-link";
 import {
@@ -111,6 +113,12 @@ import {
 // carries and no door ever answers. The doors still carry no origin; the one
 // answer that names it is `index.openTicket`'s, for a window on this desktop,
 // beside a per-session grant (index-serve.ts).*
+// *HR-V2 (vfs-3b, 2026-11-28): the record is a record of STORES now (format 2, S15.5), its model and publish in
+// `index-record.ts` (the EnrollmentStore left this file). A change is published and then RELOADED into the running
+// daemon (`POST /api/enrollment/reload`, S15.6), with no restart; a 409 restarts it, a 400 rolls the file back to the
+// last record the daemon took. Consent is additive (`enroll` brings kinds in, HR-D8), a profile's retired root keeps
+// its source (S16 item 4), and a root that is not there yet is a warning, read `missing` by rosetta, never retired
+// for it (PLAN §4 Q11). The four store routes (S2 to S4) are this service's too (`StoreClientPort`, S15.7).*
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 3_000;
 /** the roll call's poll while a ready daemon has not published its census
@@ -160,30 +168,17 @@ const RECENT_TABLE_MISS_FLOOR_MS = 2_000;
  * project is answered by filtering the newest this many sessions by cwd */
 const RECENT_SCAN_LIMIT = 1_000;
 
-export interface EnrollmentStoreOptions {
-  /** the record's absolute path (LAYOUT.INDEX_ENROLLMENT_FILE under the user root) */
-  path: string;
-  now?: () => Date;
-  logger?: Logger;
-}
-
+/** A root to read from an Agent Profile's sign-in (the profile service's spec): its kind, its OBSERVATION root
+ * (puppeteer PU-7), absolute, and the set it is filed under. *HR-V2 (vfs-3b, 2026-11-28):* the record keeps one store
+ * per Agent Profile set (S15.1), so a spec names its set; one without a set is not enrolled, and is logged. */
 export interface EnrollRuntimeSpec {
   kind: string;
   /** the persona's OBSERVATION root (puppeteer PU-7), absolute */
   dataRoot: string;
+  /** the Agent Profile set (`AgentProfileSetId`) the root is filed under */
+  set?: string | undefined;
   label?: string | undefined;
   profileId?: string | undefined;
-}
-
-function emptyRecord(): IndexEnrollmentRecord {
-  return { format: 1, enabled_kinds: [], runtimes: [], retired: [] };
-}
-
-function sameRuntime(
-  a: { kind: string; data_root: string },
-  b: { kind: string; data_root: string },
-) {
-  return a.kind === b.kind && a.data_root === b.data_root;
 }
 
 function isDirectory(path: string): boolean {
@@ -194,219 +189,103 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** The enrollment record: loaded once at construction, mutated in memory by
- * the doors, published to disk atomically (temp + rename, 0600) before every
- * rosettad spawn and after every change. */
-export class EnrollmentStore {
-  private record: IndexEnrollmentRecord;
-  private readonly logger: Logger;
-  private readonly now: () => Date;
+/** The same root of the same kind, however it is spelled (a trailing separator, `.` segments): the record keeps a
+ * root's FIRST spelling (index-record.ts), and the daemon lists it as it was written. */
+const sameRoot = (
+  a: { kind: string; data_root: string },
+  b: { kind: string; data_root: string },
+): boolean => a.kind === b.kind && folderKey(a.data_root) === folderKey(b.data_root);
 
-  constructor(private readonly opts: EnrollmentStoreOptions) {
-    this.logger = opts.logger ?? createNoopLogger();
-    this.now = opts.now ?? (() => new Date());
-    this.record = this.load();
-  }
-
-  path(): string {
-    return this.opts.path;
-  }
-
-  /** a deep copy — callers never hold the live record */
-  snapshot(): IndexEnrollmentRecord {
-    return structuredClone(this.record);
-  }
-
-  /** The projection (no paths) every product client may see. */
-  summary(): IndexEnrollmentSummary {
-    const r = this.record;
-    return {
-      enabledKinds: [...r.enabled_kinds],
-      runtimes: r.runtimes.map((rt) => ({
-        kind: rt.kind,
-        ...(rt.label !== undefined ? { label: rt.label } : {}),
-        ...(rt.profile_id !== undefined ? { profileId: rt.profile_id } : {}),
-      })),
-      retired: (r.retired ?? []).map((rt) => ({
-        kind: rt.kind,
-        ...(rt.label !== undefined ? { label: rt.label } : {}),
-        ...(rt.profile_id !== undefined ? { profileId: rt.profile_id } : {}),
-        retiredAt: rt.retired_at,
-        ...(rt.refused !== undefined
-          ? { refused: { reason: refusalReason(rt.refused.detail) } }
-          : {}),
-      })),
-      updatedAt: r.updated_at ?? null,
-    };
-  }
-
-  /** The record's view of one of the daemon's rows: watched (the record still
-   * names it) or retired, and the persona it belongs to. */
-  lookup(row: { kind: string; data_root: string }): {
-    watched: boolean;
-    label: string | undefined;
-    profileId: string | undefined;
-  } {
-    const enrolled = this.record.runtimes.find((rt) => sameRuntime(rt, row));
-    if (enrolled !== undefined) {
-      return { watched: true, label: enrolled.label, profileId: enrolled.profile_id };
-    }
-    const retired = (this.record.retired ?? []).find((rt) => sameRuntime(rt, row));
-    if (retired !== undefined) {
-      return { watched: false, label: retired.label, profileId: retired.profile_id };
-    }
-    return { watched: false, label: undefined, profileId: undefined };
-  }
-
-  /** Consent for discovered kinds — the COMPLETE set (declarative). Returns
-   * whether the record changed. */
-  setEnabledKinds(kinds: readonly string[]): boolean {
-    const next = [...new Set(kinds.map((k) => AgentKind.parse(k)))].sort();
-    const current = [...this.record.enabled_kinds].sort();
-    if (next.length === current.length && next.every((k, i) => k === current[i])) return false;
-    this.record.enabled_kinds = next;
-    this.touch();
-    return true;
-  }
-
-  /** Withdraw consent for one discovered kind (rows stay, AR-D19). */
-  retireKind(kind: string): boolean {
-    if (!this.record.enabled_kinds.includes(kind)) return false;
-    this.record.enabled_kinds = this.record.enabled_kinds.filter((k) => k !== kind);
-    this.touch();
-    return true;
-  }
-
-  /** Enroll a managed root (a persona's observation root). Validates what the
-   * daemon validates; throws on what the daemon would refuse. A root that was
-   * retired earlier is simply enrolled again (its rows were never purged). */
-  enrollRuntime(spec: EnrollRuntimeSpec): boolean {
-    const kind = AgentKind.parse(spec.kind);
-    const dataRoot = AbsoluteDataRoot.parse(spec.dataRoot);
-    if (!isDirectory(dataRoot)) {
-      throw new Error(`enrollment: data_root is not an existing directory: ${dataRoot}`);
-    }
-    const entry = { kind, data_root: dataRoot };
-    const existing = this.record.runtimes.find((rt) => sameRuntime(rt, entry));
-    if (existing !== undefined) {
-      const changed = existing.label !== spec.label || existing.profile_id !== spec.profileId;
-      if (!changed) return false;
-      if (spec.label !== undefined) existing.label = spec.label;
-      else delete existing.label;
-      if (spec.profileId !== undefined) existing.profile_id = spec.profileId;
-      else delete existing.profile_id;
-      this.touch();
-      return true;
-    }
-    for (const other of this.record.runtimes) {
-      if (other.data_root === dataRoot || nested(other.data_root, dataRoot)) {
-        throw new Error(
-          `enrollment: ${dataRoot} duplicates or nests with the enrolled root ${other.data_root}`,
-        );
-      }
-    }
-    this.record.retired = (this.record.retired ?? []).filter((rt) => !sameRuntime(rt, entry));
-    this.record.runtimes.push({
-      ...entry,
-      ...(spec.label !== undefined ? { label: spec.label } : {}),
-      ...(spec.profileId !== undefined ? { profile_id: spec.profileId } : {}),
-    });
-    this.touch();
-    return true;
-  }
-
-  /** Retire a managed root: watch off, rows kept, the persona still named
-   * (AR-D19). Purge is a separate act (RO-8). */
-  retireRuntime(row: { kind: string; data_root: string }, refused?: { detail: string }): boolean {
-    const at = this.record.runtimes.findIndex((rt) => sameRuntime(rt, row));
-    if (at === -1) return false;
-    const [entry] = this.record.runtimes.splice(at, 1);
-    this.record.retired = [
-      ...(this.record.retired ?? []).filter((rt) => !sameRuntime(rt, row)),
-      {
-        ...(entry as IndexEnrollmentRecord["runtimes"][number]),
-        retired_at: this.now().toISOString(),
-        // AC-D8 — the daemon's refusal, kept so the summary can say why the
-        // persona is not indexed; absent when the user retired it
-        ...(refused !== undefined ? { refused } : {}),
-      },
-    ];
-    this.touch();
-    return true;
-  }
-
-  /** Write the record to disk — atomically, 0600, the directory created. Called
-   * before every spawn (so `--enroll` always names a file the daemon accepts)
-   * and after every change. A managed root that no longer exists is retired
-   * here with a logged reason: the daemon would refuse it, and a refusal is a
-   * dead daemon. */
-  publish(): void {
-    const missing = this.record.runtimes.filter((rt) => !isDirectory(rt.data_root));
-    for (const rt of missing) {
-      this.logger.warn("fieldd.index.enrollment_root_missing", "Enrolled root is gone; retired", {
-        kind: rt.kind,
-        ...(rt.profile_id !== undefined ? { profileId: rt.profile_id } : {}),
-      });
-      this.retireRuntime(rt);
-    }
-    const bytes = `${JSON.stringify(this.record, null, 2)}\n`;
-    mkdirSync(dirname(this.opts.path), { recursive: true, mode: 0o700 });
-    const tmp = `${this.opts.path}.${process.pid}.tmp`;
-    writeFileSync(tmp, bytes, { mode: 0o600 });
-    durableRenameSync(tmp, this.opts.path);
-  }
-
-  private touch(): void {
-    this.record.updated_at = this.now().toISOString();
-  }
-
-  private load(): IndexEnrollmentRecord {
-    let text: string;
-    try {
-      text = readFileSync(this.opts.path, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyRecord();
-      throw error;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      parsed = undefined;
-    }
-    const record = IndexEnrollmentRecordSchema.safeParse(parsed);
-    if (record.success) return { retired: [], ...record.data };
-    // An unreadable record is set aside, never handed to the daemon (it would
-    // refuse it) and never silently overwritten: the user's consent is asked
-    // again, and the bytes stay for a human to look at.
-    const aside = `${this.opts.path}.unreadable-${Date.now()}`;
-    this.logger.error(
-      "fieldd.index.enrollment_unreadable",
-      "Enrollment record is unreadable; set aside, starting from an empty record",
-      undefined,
-      { aside, issue: record.success ? "invalid json" : (record.error.issues[0]?.message ?? "?") },
-    );
-    try {
-      renameSync(this.opts.path, aside);
-    } catch {
-      // nothing more to do: publish() will overwrite it
-    }
-    return emptyRecord();
-  }
+/** S5 item 3 — the store a status row is counted under; absent (a one-store daemon, or a build before 0.1.12) is
+ * the one store, keyed "". The row's own type predates the key: it is read as an unknown field. */
+function storeOf(row: object): string {
+  const store = (row as { store?: unknown }).store;
+  return typeof store === "string" ? store : "";
 }
 
-function nested(a: string, b: string): boolean {
-  const sep = a.includes("\\") ? "\\" : "/";
-  return (
-    a.startsWith(b.endsWith(sep) ? b : `${b}${sep}`) ||
-    b.startsWith(a.endsWith(sep) ? a : `${a}${sep}`)
+/** rosetta's backfill states, least advanced first; a word this build has never heard of counts as least. */
+const BACKFILL_ORDER: readonly string[] = [
+  "queued",
+  "skimming",
+  "streaming",
+  "preparing",
+  "applying",
+  "done",
+];
+
+/** S5 item 3 (HR-V2, vfs-3b, 2026-11-28) — one runtime's backfill when several stores read it (each store has an
+ * engine of its own, so each walks and reads its share): the counters summed, the state the least advanced of them,
+ * the first admission course any of them says. One store's row is its own. */
+function foldBackfills(rows: readonly RuntimeBackfill[]): RuntimeBackfill | undefined {
+  const [first, ...rest] = rows;
+  if (first === undefined || rest.length === 0) return first;
+  const rank = (state: string): number => BACKFILL_ORDER.indexOf(state);
+  const sum = (key: keyof RuntimeBackfill): number =>
+    rows.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+  const least = rows.reduce((held, row) => (rank(row.state) < rank(held.state) ? row : held));
+  const course = rows.find((row) => row.admission_course != null)?.admission_course;
+  return {
+    ...first,
+    state: least.state,
+    files_total: sum("files_total"),
+    bytes_total: sum("bytes_total"),
+    files_skimmed: sum("files_skimmed"),
+    bytes_streamed: sum("bytes_streamed"),
+    sessions_total: sum("sessions_total"),
+    records: sum("records"),
+    ...(course !== undefined ? { admission_course: course } : {}),
+  };
+}
+
+/** The same for a runtime's live counters: the events and rows summed, the latest activity. */
+function foldLives(rows: readonly RuntimeIngestStatus[]): RuntimeIngestStatus | undefined {
+  const [first, ...rest] = rows;
+  if (first === undefined || rest.length === 0) return first;
+  const latest = rows.reduce<number | null>(
+    (held, row) =>
+      row.last_activity_ms === null
+        ? held
+        : held === null
+          ? Number(row.last_activity_ms)
+          : Math.max(held, Number(row.last_activity_ms)),
+    null,
   );
+  return {
+    ...first,
+    events: rows.reduce((total, row) => total + Number(row.events), 0),
+    live_rows: rows.reduce((total, row) => total + Number(row.live_rows), 0),
+    last_activity_ms: latest,
+  };
+}
+
+/** S5 item 3 — rows keyed by (store, runtime id), never by the runtime id alone, then grouped by runtime. */
+function byRuntime<T extends { runtime_id: string }>(rows: readonly T[]): Map<string, T[]> {
+  const keyed = new Map<string, T>();
+  for (const row of rows)
+    if (row.runtime_id) keyed.set(`${storeOf(row)}\u0000${row.runtime_id}`, row);
+  const grouped = new Map<string, T[]>();
+  for (const row of keyed.values()) {
+    const held = grouped.get(row.runtime_id);
+    if (held === undefined) grouped.set(row.runtime_id, [row]);
+    else held.push(row);
+  }
+  return grouped;
 }
 
 export interface IndexServiceOptions {
   /** null = no daemon configured (FIELDD_ROSETTAD_BIN empty); the record still exists */
   supervisor: RosettadSupervisor | null;
-  store: EnrollmentStore;
+  /** HR-V2 (vfs-3b, 2026-11-28) — the enrollment record: its model, its migration and its publish (index-record.ts,
+   * S15.5). What this user brought in and which sign-in roots History reads; byte for byte rosettad's `--enroll`. */
+  record: IndexRecord;
+  /** HR-V2 (vfs-3b) — the kinds the running daemon refused as an unknown agent kind this boot (S15.3 as amended,
+   * 2026-11-27). The record's env reads the same set, so the render after a refusal leaves their sources out and keeps
+   * every store. Absent: a set of the service's own. */
+  refusedKinds?: Set<string>;
+  /** HR-D31 — the setup ledger's `history-kept` moment, written BEFORE the publish that first writes format 2 over a
+   * format-1 record that had brought nothing in (S15.5; LEAD-DECISIONS-3 §N line 3). A throw stops that publish: the
+   * next boot finds the format-1 file again and owes the same. */
+  historyKept?: () => void;
   /** the wire version fieldd speaks (`@vibefield/rosetta-protocol` PROTOCOL_VERSION);
    * every answer is checked against it (the daemon's header) */
   expectedProtocolVersion: number;
@@ -414,16 +293,11 @@ export interface IndexServiceOptions {
   requestTimeoutMs?: number;
   /** AC-3 test seam: the catalog (default: THE table) — the kind → id column */
   catalog?: readonly AgentCatalogEntry[];
-  /** HD-1 — the index directory and fieldd's own entries in it: what `index.clear` leaves (`index-clear.ts`).
-   * Absent (a unit seam): the door answers that there is nothing it can clear. */
+  /** HD-1 — the index directory, where an older build's clear may have left a folder (`removeCleared`). */
   files?: IndexFiles;
   logger?: Logger;
 }
 
-/** AO-4 — one rosetta project's share of the first reading (rosetta
- * `ProjectBackfill`, mirrored; `projectId` null is rosetta's own unassigned
- * bucket). Keyed by rosetta's project, which History does not key by: the
- * caller folds it by its own (`ProjectDoors.backfills`). */
 export interface RosettaProjectBackfill {
   readonly projectId: string | null;
   readonly sessionsTotal: number;
@@ -461,12 +335,19 @@ export interface IndexStatusOptions {
   readonly footprint?: boolean;
 }
 
-/** AC-D8 — the daemon's refusal of an enrolled root at start, as rosettad and
- * the scripted daemon both word it (`enroll.rs`: `--enroll <file>: runtime #N
- * (kind "<k>", data_root "<root>"): unknown agent kind`). The root is printed
- * `{:?}`-quoted, so a backslash escape is admitted and unescaped below. */
+/** AC-D8 — the daemon's refusal of an enrolled root at start under a FORMAT-1 record, as rosettad and the scripted
+ * daemon both word it (`enroll.rs`: `--enroll <file>: runtime #N (kind "<k>", data_root "<root>"): unknown agent
+ * kind`). The root is printed `{:?}`-quoted, so a backslash escape is admitted and unescaped below. A format-1 file is
+ * only on disk until the first format-2 publish (HR-V2, vfs-3b, 2026-11-28). */
 const REFUSED_KIND_RE =
   /runtime #\d+ \(kind "(?<kind>[^"]+)", data_root "(?<root>(?:[^"\\]|\\.)*)"\): unknown agent kind/g;
+
+/** HR-V2 (vfs-3b, 2026-11-28; S1, LEAD-DECISIONS-2 §11.3) — the same refusal under a record of stores, as rosetta
+ * prints it: `--enroll <path>: store "<name>" source #<n> (kind "<kind>", root "<root>"): unknown agent kind`. The
+ * kind is read from the line's `<where>`, on a line that ends `unknown agent kind`; the root (JSON-quoted, the kind's
+ * `~` form when the source names none) is not needed: every source of that kind is left out. */
+const REFUSED_SOURCE_RE =
+  /store "(?<store>(?:[^"\\]|\\.)*)" source #\d+ \(kind "(?<kind>(?:[^"\\]|\\.)*)", root "(?:[^"\\]|\\.)*"\): unknown agent kind/g;
 
 /** AC-D8 — the daemon's reason from its refusal line (`… (kind "k", data_root
  * "r"): <reason>`), for the projection: the path stays in the record. A line
@@ -501,6 +382,12 @@ function unescapeRustDebug(quoted: string): string {
       }
     },
   );
+}
+
+/** The message of a daemon's error body (`{error: {code, message}}`), when it carries one. */
+function errorMessageOf(body: unknown): string | undefined {
+  const error = (body as { error?: { message?: unknown } } | null | undefined)?.error;
+  return typeof error?.message === "string" ? error.message : undefined;
 }
 
 /** AC-3 — the projections' `agent` column: present only when a catalog row maps the kind. */
@@ -634,7 +521,7 @@ interface RecentRuntime {
   profileId?: string;
 }
 
-export class IndexService {
+export class IndexService implements StoreClientPort {
   private readonly logger: Logger;
   private readonly fetchFn: typeof fetch;
   private readonly timeoutMs: number;
@@ -659,26 +546,45 @@ export class IndexService {
   /** QL — `index.recent`'s join tables, per daemon generation (see RECENT_TABLE_TTL_MS) */
   private recentProjects: RecentTable<readonly IndexProjectRow[]> | null = null;
   private recentRuntimes: RecentTable<ReadonlyMap<string, RecentRuntime>> | null = null;
-  /** HD-1 — the clear in flight: a second ask joins it */
-  private clearing: Promise<IndexClearResult> | null = null;
+  /** HR-V2 (vfs-3b) — this boot's refused kinds (see the option); a kind joins once, so the daemon is started again
+   * for it at most once per boot */
+  private readonly refusedKinds: Set<string>;
+  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §J2) — the record's bytes when the daemon's current generation was
+   * launched (read at its `starting`/`restarting` transition): what that generation took, once it is ready. A write
+   * after that moment may or may not have been read, so it is never counted as taken until a reload answers 200. */
+  private launchedOn: string | null = null;
+  /** §J2 — the `cleared_at` of the last record the daemon TOOK (a reload answered 200, or a start on it came up
+   * ready), epoch ms: what `index.status` says as `clearedAt`. Absent until one is taken. */
+  private takenClearedAt: number | undefined;
+  /** S15.6 — the last record refused, by the render (over a bound, S15.3) or by the daemon (a reload's 400, after
+   * which the file holds the last accepted bytes again): logged, readable here, and cleared once a record is taken */
+  private refused: { readonly by: "render" | "daemon"; readonly rule: string } | null = null;
+  /** S17 — the reload's `selected[]` rows go to the spine */
+  private readonly selectedListeners = new Set<(rows: readonly ReloadSelectedRow[]) => void>();
+  /** the seed of a lost record at a ready, in flight */
+  private seeding: Promise<void> | null = null;
+  /** §Q5.3 item 3 — this boot already set aside a record the daemon refused at its start (once per boot) */
+  private refusedAtStart = false;
 
   constructor(private readonly opts: IndexServiceOptions) {
     this.logger = opts.logger ?? createNoopLogger();
     this.fetchFn = opts.fetchFn ?? fetch.bind(globalThis);
     this.timeoutMs = opts.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
     this.catalog = createAgentCatalogReaders(opts.catalog ?? AGENT_CATALOG);
-    // AC-D8 — a daemon that refuses the record at start (`unknown agent kind`:
-    // the catalog names a kind this daemon's registry lacks, a skew the gate
-    // cannot see past a FIELDD_ROSETTAD_BIN override) is not left failing:
-    // the refused roots are subtracted from `runtimes[]` — kept as retired
-    // rows carrying the refusal — and the daemon is started again. The
-    // ready-time reconcile cannot re-add them: it joins through the roll
-    // call, which never names a kind the daemon does not register.
-    // (a unit seam may stub the supervisor with `health()` alone: no
-    // transitions to watch, nothing to subtract)
+    this.refusedKinds = opts.refusedKinds ?? new Set();
+    // AC-D8 — a daemon that refuses the record at start (`unknown agent kind`: the catalog names a kind this daemon's
+    // registry lacks, a skew the gate cannot see past a FIELDD_ROSETTAD_BIN override) is not left failing. HR-V2
+    // (vfs-3b, 2026-11-28): under a record of stores the refused KIND's sources leave their stores' `sources` (each
+    // store stays, I9; what it withholds is kept in its `withheld`, S15.5) and the daemon is started again, once per
+    // kind per boot. (a unit seam may stub the supervisor with `health()` alone: no transitions to watch)
     if (opts.supervisor !== null && typeof opts.supervisor.on === "function") {
       this.onTransition = (state) => {
-        if (state.phase === "ready") this.pendingRestart = false;
+        if (state.phase === "starting" || state.phase === "restarting")
+          this.launchedOn = this.opts.record.bytes();
+        if (state.phase === "ready") {
+          this.pendingRestart = false;
+          this.atReady();
+        }
         if (state.phase === "restarting" || state.phase === "failed") this.subtractRefused(state);
       };
       opts.supervisor.on("transition", this.onTransition);
@@ -692,21 +598,364 @@ export class IndexService {
     if (this.onTransition !== null) this.opts.supervisor?.off("transition", this.onTransition);
   }
 
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.5, LEAD-DECISIONS-3 §N) — the record on disk BEFORE the daemon's first launch.
+   * A lost record (no file, one set aside, or the start record a fieldd that died left) writes the start record at the
+   * record's path: the daemon comes up on it, lists its stores, and the seed is taken at its ready (`atReady`), before
+   * anything that names a bulk's generation is published. A record that needs no seed is published (the setup moment
+   * `history-kept` first, when a format-1 migration owes it). A held record (a newer build's) is never written over:
+   * the daemon then refuses it at start in its own words. Never throws: a write that fails is logged, and the daemon's
+   * start names the cause. A daemon a previous fieldd left is never adopted (`reapOrphans()` puts it down before every
+   * launch), so no start record is skipped for one that already answers. */
+  prepareStart(): void {
+    const record = this.opts.record;
+    if (record.held() !== null) {
+      this.logger.error(
+        "fieldd.index.enrollment_held_at_start",
+        "The enrollment record is from a newer build; it is not written over, and the index daemon will refuse it",
+        undefined,
+        { format: record.held()?.format },
+      );
+      return;
+    }
+    try {
+      if (record.needsSeed()) {
+        record.writeStartRecord();
+        this.logger.info(
+          "fieldd.index.start_record",
+          "The enrollment record was lost; the index daemon starts on a record that names no store, for the seed",
+        );
+        return;
+      }
+      this.publishRecord();
+    } catch (error) {
+      this.logger.error(
+        "fieldd.index.enrollment_publish_failed",
+        "Enrollment record could not be written before the index daemon launch",
+        error,
+      );
+    }
+  }
+
+  /** The record's publish: the setup moment `history-kept` first when the migration owes it (a throw there stops the
+   * publish), then render → validate → the durable write. A render refused (a list over S1's bound, S15.3) is noted
+   * as the refused record and thrown. */
+  private publishRecord(): PublishResult {
+    const record = this.opts.record;
+    if (record.migrationOwed()?.historyKeptOwed === true) this.opts.historyKept?.();
+    try {
+      return record.publish();
+    } catch (error) {
+      if (error instanceof SetsRefusal) {
+        this.refused = { by: "render", rule: error.rule };
+        this.logger.warn(
+          "fieldd.index.record_refused",
+          "The enrollment record was not written: its render was refused",
+          { by: "render", rule: error.rule },
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** `BulkRecordPort.apply()` (S15.6): publish, then, with the daemon ready, `POST /api/enrollment/reload`. 200: the
+   * record is taken (`clearedAt` moves) and its `selected[]` rows go to the spine. 400: the file is rolled back to the
+   * last accepted bytes, and the refusal is noted. 409: the daemon is restarted on the new record. 503, no answer, or
+   * a daemon not ready: nothing more, the next start reads the file. Throws what the publish throws (`RecordHeld`,
+   * `RecordUnseeded`, `SetsRefusal`, a write the disk did not take): nothing then reached the daemon. */
+  async apply(): Promise<ReloadOutcome> {
+    this.publishRecord();
+    return await this.reloadOutcome();
+  }
+
+  /** S17 — hear each reload's `selected[]` rows (the spine resolves a run's session from them). */
+  onSelected(listener: (rows: readonly ReloadSelectedRow[]) => void): () => void {
+    this.selectedListeners.add(listener);
+    return () => {
+      this.selectedListeners.delete(listener);
+    };
+  }
+
+  /** Resolves once the seed of a lost record that a ready began has published and reloaded (at once when none is in
+   * flight). */
+  seeded(): Promise<void> {
+    return this.seeding ?? Promise.resolve();
+  }
+
+  /** S15.6 — the last record refused and not yet followed by one the daemon took: the render's (`by: "render"`, its
+   * rule) or the daemon's (`by: "daemon"`, `rule: "reload"`). Null while the record stands. */
+  refusedRecord(): { readonly by: "render" | "daemon"; readonly rule: string } | null {
+    return this.refused === null ? null : { ...this.refused };
+  }
+
+  private async reloadOutcome(): Promise<ReloadOutcome> {
+    const health = this.opts.supervisor?.health() ?? ROSETTAD_UNCONFIGURED;
+    if (health.phase !== "ready") return { state: "deferred" };
+    let answer: { status: number; body: unknown };
+    try {
+      answer = await this.exchange(`/api/enrollment/reload?wait_ms=${INDEX_SETS.RELOAD_WAIT_MS}`, {
+        method: "POST",
+      });
+    } catch (error) {
+      this.logger.warn(
+        "fieldd.index.reload_unanswered",
+        "The index daemon did not answer the reload; the next start reads the record",
+        { error: error instanceof Error ? error.message : String(error) },
+      );
+      return { state: "deferred" };
+    }
+    if (answer.status === 200) {
+      const parsed = ReloadResponse.safeParse(answer.body);
+      this.taken();
+      const response: ReloadResponse = parsed.success
+        ? parsed.data
+        : { format: INDEX_ENROLLMENT_FORMAT_2, stores: [], selected: [], removed_sessions: 0 };
+      if (!parsed.success)
+        this.logger.warn(
+          "fieldd.index.reload_unreadable",
+          "The index daemon took the record and answered a body this build cannot read",
+          { issue: parsed.error.issues[0]?.message ?? "?" },
+        );
+      for (const listener of this.selectedListeners) {
+        try {
+          listener(response.selected);
+        } catch (error) {
+          this.logger.warn(
+            "fieldd.index.selected_listener_failed",
+            "A reader of the reload threw",
+            {
+              error: error instanceof Error ? error.message : String(error),
+            },
+          );
+        }
+      }
+      return { state: "applied", response };
+    }
+    if (answer.status === 400) {
+      const reason = errorMessageOf(answer.body) ?? "the record was refused";
+      let back = false;
+      try {
+        back = this.opts.record.rollback();
+      } catch (error) {
+        this.logger.error(
+          "fieldd.index.rollback_failed",
+          "The refused enrollment record could not be rolled back",
+          error,
+        );
+      }
+      this.refused = { by: "daemon", rule: "reload" };
+      this.logger.warn(
+        "fieldd.index.record_refused",
+        "The index daemon refused the enrollment record; the last one it took is back on disk",
+        { by: "daemon", rolledBack: back, detail: reason.slice(0, 512) },
+      );
+      return { state: "rolled-back", reason };
+    }
+    if (answer.status === 409) {
+      this.logger.info(
+        "fieldd.index.reload_restart",
+        "The index daemon cannot take the record while running; it is started again on it",
+      );
+      // awaited, as a door's change awaited its bounce before the reload: the answer's status is then current
+      try {
+        await this.opts.supervisor?.requestRestart();
+      } catch (error) {
+        this.logger.warn("fieldd.index.reload_restart_failed", "The restart did not launch", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return { state: "restarting" };
+    }
+    this.logger.info(
+      "fieldd.index.reload_deferred",
+      "The index daemon did not take the record now",
+      {
+        status: answer.status,
+      },
+    );
+    return { state: "deferred" };
+  }
+
+  /** The daemon took what is on disk: the accepted bytes move, `clearedAt` with them, and the refusal is over. */
+  private taken(): void {
+    const record = this.opts.record;
+    record.accept();
+    const at = record.record()?.cleared_at;
+    const ms = at === undefined ? Number.NaN : Date.parse(at);
+    this.takenClearedAt = Number.isFinite(ms) && ms >= 0 ? ms : undefined;
+    this.refused = null;
+  }
+
+  /** A generation came up ready. A lost record is seeded now, from the list of stores this daemon serves, and
+   * published and reloaded; otherwise the record the generation was launched on is taken, or, when the file moved
+   * since the launch, the file is reloaded so the daemon and the record agree. */
+  private atReady(): void {
+    const record = this.opts.record;
+    if (record.held() !== null || this.seeding !== null) return;
+    if (record.needsSeed()) {
+      this.seeding = this.seedNow().finally(() => {
+        this.seeding = null;
+      });
+      return;
+    }
+    const bytes = record.bytes();
+    if (bytes !== null && bytes === this.launchedOn) {
+      this.taken();
+      return;
+    }
+    void this.apply().catch((error: unknown) => {
+      this.logger.warn(
+        "fieldd.index.ready_apply_failed",
+        "The enrollment record could not be published at the ready",
+        {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    });
+  }
+
+  /** HR-V2 (vfs-3b; LEAD-DECISIONS-2 §11.3 item 2) — the seed of a lost record: `GET /api/stores` (every folder the
+   * daemon finds, live, retired or deleting), `seedFromStores`, then the first publish, which replaces the start
+   * record, and the reload. Seeding restores no decision: nothing is brought in by it (§J1), and no setup moment is
+   * owed again. A list the daemon does not give leaves the record waiting: the next ready asks again. */
+  private async seedNow(): Promise<void> {
+    let names: string[];
+    try {
+      names = (await this.stores()).stores.map((row) => row.name);
+    } catch (error) {
+      this.logger.warn(
+        "fieldd.index.seed_unread",
+        "The index daemon's list of stores was not read; the record waits for its seed",
+        { error: error instanceof Error ? error.message : String(error) },
+      );
+      return;
+    }
+    this.opts.record.seedFromStores(names);
+    this.logger.info("fieldd.index.record_seeded", "The lost enrollment record was seeded", {
+      stores: names.length,
+    });
+    try {
+      await this.apply();
+    } catch (error) {
+      this.logger.warn(
+        "fieldd.index.seed_publish_failed",
+        "The seeded enrollment record was not published",
+        {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
+  }
+
+  // ── StoreClientPort (S15.7): rosetta's store routes, by fieldd's own bearer fetch ──
+
+  /** `GET /api/stores` (S2.1), parsed by the tolerant mirror. */
+  async stores(): Promise<StoresResponse> {
+    this.requireReady();
+    return this.parsed("/api/stores", StoresResponse, await this.getBody("/api/stores"));
+  }
+
+  /** `GET /api/stores/{name}/sessions` (S2.2), every page. */
+  async storeSessions(name: string): Promise<readonly StoreSessionRow[]> {
+    this.requireReady();
+    const rows: StoreSessionRow[] = [];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    for (;;) {
+      const path: string = `/api/stores/${encodeURIComponent(name)}/sessions?limit=${STORE_SESSIONS_PAGE_MAX}${
+        cursor === null ? "" : `&cursor=${encodeURIComponent(cursor)}`
+      }`;
+      const page: StoreSessionsResponse = this.parsed(
+        path,
+        StoreSessionsResponse,
+        await this.getBody(path),
+      );
+      rows.push(...page.sessions);
+      const next: string | null = page.next ?? null;
+      if (next === null) return rows;
+      // a cursor answered twice would page forever: the list is cut and the read refused
+      if (seen.has(next)) {
+        throw new RpcCallError(
+          "UNAVAILABLE",
+          "the agent index repeated a page of a store's sessions",
+          true,
+          { service: "index", state: "malformed" },
+        );
+      }
+      seen.add(next);
+      cursor = next;
+    }
+  }
+
+  /** `POST /api/enrollment/reload` (S3): the daemon's answer on 200; any other answer throws, changing nothing here.
+   * A door's change goes through `apply()`, which also rolls back and restarts. */
+  async reloadEnrollment(waitMs: number = INDEX_SETS.RELOAD_WAIT_MS): Promise<ReloadResponse> {
+    this.requireReady();
+    const path = `/api/enrollment/reload?wait_ms=${Math.max(0, Math.trunc(waitMs))}`;
+    return this.parsed(path, ReloadResponse, await this.getBody(path, { method: "POST" }));
+  }
+
+  /** `POST /api/stores/{name}/delete` (S4.1). Throws on every refusal of the door (404, 409, a failed fetch): the
+   * caller reads the list again to tell gone from kept. */
+  async deleteStore(name: string): Promise<DeleteStoreResponse> {
+    this.requireReady();
+    const path = `/api/stores/${encodeURIComponent(name)}/delete`;
+    return this.parsed(path, DeleteStoreResponse, await this.getBody(path, { method: "POST" }));
+  }
+
+  /** A body through its contract's tolerant reader; one it cannot read is UNAVAILABLE {state: "malformed"}. */
+  private parsed<T>(
+    path: string,
+    schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+    body: unknown,
+  ): T {
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return parsed.data;
+    this.logger.warn(
+      "fieldd.index.unreadable_body",
+      "The index answered a body this build cannot read",
+      {
+        route: routeOf(path),
+      },
+    );
+    throw new RpcCallError(
+      "UNAVAILABLE",
+      `the agent index answered an unreadable body on ${routeOf(path)}`,
+      true,
+      { service: "index", state: "malformed" },
+    );
+  }
+
   private subtractRefused(state: RosettadState): void {
     // the refusal lines in full (the supervisor keeps them whole because the
     // failure detail's per-line tail cuts a real root off before the reason),
     // then the detail itself for a supervisor that carries none
     const text = [...(state.enrollRefusals ?? []), state.detail ?? ""].join("\n");
-    if (!text.includes("unknown agent kind")) return;
     const phase = state.phase;
+    if (!text.includes("unknown agent kind")) {
+      this.loseRefusedRecord(state);
+      return;
+    }
     let changed = false;
+    // HR-V2 (vfs-3b, 2026-11-28): a record of stores — the kind is refused, once per boot
+    for (const match of text.matchAll(REFUSED_SOURCE_RE)) {
+      const kind = match.groups?.kind;
+      if (kind === undefined || kind === "" || this.refusedKinds.has(kind)) continue;
+      this.refusedKinds.add(kind);
+      changed = true;
+      this.logger.warn(
+        "fieldd.index.kind_refused",
+        "The daemon refused an agent kind at start; its sources are left out of every store so the index can come up",
+        { kind },
+      );
+    }
+    // a format-1 record still on disk: the refused root is retired with the refusal (AC-D8)
     for (const match of text.matchAll(REFUSED_KIND_RE)) {
       const kind = match.groups?.kind;
       const quoted = match.groups?.root;
       if (kind === undefined || quoted === undefined) continue;
       const dataRoot = unescapeRustDebug(quoted);
       const refusal = { detail: match[0].slice(0, 512) };
-      if (!this.opts.store.retireRuntime({ kind, data_root: dataRoot }, refusal)) continue;
+      if (!this.opts.record.retireRoot({ kind, dataRoot }, refusal)) continue;
       changed = true;
       this.logger.warn(
         "fieldd.index.enrollment_refused",
@@ -720,12 +969,13 @@ export class IndexService {
       // user root) would take fieldd down with the daemon — nothing at the
       // process level catches it — while the record on disk still named the
       // root for the next start. The subtraction stands in memory; the write
-      // is owed and retried at the next refusal (or by the next settle).
+      // is owed and retried at the next refusal (or by the next settle). A
+      // render that is refused is noted and owes nothing more.
       try {
-        this.opts.store.publish();
+        this.publishRecord();
         this.publishOwed = false;
       } catch (error) {
-        this.publishOwed = true;
+        this.publishOwed = !(error instanceof SetsRefusal);
         this.logger.warn(
           "fieldd.index.refusal_publish_failed",
           "The subtracted enrollment record could not be written; the subtraction stands in memory and the write is owed",
@@ -758,11 +1008,61 @@ export class IndexService {
     }
   }
 
+  /** HR-V2 (vfs-3b, 2026-11-28; LEAD-DECISIONS-3 §Q5.3 item 3, at the lean put to the person) — the daemon refused
+   * the record on disk at its start with any refusal but an unknown kind: the record takes the lost-record road. It
+   * is set aside with its bytes, the start record is written in its place, and the daemon is started again on it; its
+   * ready takes the seed (`seedNow`). Once per boot: a start record refused too stays the daemon's honest `failed`. */
+  private loseRefusedRecord(state: RosettadState): void {
+    const refusal = (state.enrollRefusals ?? []).find(
+      (line) => !line.includes("unknown agent kind"),
+    );
+    if (refusal === undefined) return;
+    let changed = false;
+    const record = this.opts.record;
+    if (!this.refusedAtStart && !record.needsSeed()) {
+      this.refusedAtStart = true;
+      try {
+        if (record.setAsideRefused()) {
+          record.writeStartRecord();
+          changed = true;
+          this.logger.warn(
+            "fieldd.index.record_refused_at_start",
+            "The index daemon refused the enrollment record at its start; it is set aside and the record is seeded again",
+            { detail: refusal.slice(0, 512) },
+          );
+        }
+      } catch (error) {
+        this.logger.error(
+          "fieldd.index.refused_record_not_replaced",
+          "The refused enrollment record could not be replaced by the start record",
+          error,
+        );
+      }
+    }
+    // as for a refused kind: the supervisor's own retry launches on the start record, or, the window closed, the
+    // one restart owed is asked once
+    if (changed && state.phase === "restarting") this.pendingRestart = true;
+    if (state.phase === "failed" && (changed || this.pendingRestart)) {
+      this.pendingRestart = false;
+      setTimeout(() => {
+        this.opts.supervisor?.requestRestart().catch((error: unknown) => {
+          this.logger.warn(
+            "fieldd.index.refusal_restart_failed",
+            "The restart owed after a refusal did not launch",
+            { error: error instanceof Error ? error.message : String(error) },
+          );
+        });
+      }, 0);
+    }
+  }
+
   /** The honest picture: the folded phase, the daemon projection, the record,
    * and every runtime the daemon lists (none until it is ready). */
   async status(options: IndexStatusOptions = {}): Promise<IndexStatus> {
     const health = this.opts.supervisor?.health() ?? ROSETTAD_UNCONFIGURED;
-    const enrollment = this.opts.store.summary();
+    const enrollment = this.summary();
+    // §J2 (HR-V2, vfs-3b): the date of the last clear, once the daemon took the record that says it
+    const cleared = this.takenClearedAt !== undefined ? { clearedAt: this.takenClearedAt } : {};
     if (health.phase !== "ready") {
       return {
         phase: foldPhase(health.phase),
@@ -776,6 +1076,7 @@ export class IndexService {
           capabilities: this.searchCapabilities(),
           detail: `the agent index is ${health.phase}`,
         },
+        ...cleared,
       };
     }
     const [status, runtimes] = await Promise.all([
@@ -783,17 +1084,20 @@ export class IndexService {
       this.get<RuntimesResponse>("/api/runtimes"),
     ]);
     const daemon: DaemonStatus | null = status.daemon ?? null;
-    const backfills = new Map<string, RuntimeBackfill>();
-    for (const b of daemon?.ingest?.runtimes ?? [])
-      if (b.runtime_id) backfills.set(b.runtime_id, b);
-    const lives = new Map<string, RuntimeIngestStatus>();
-    for (const l of daemon?.runtimes ?? []) if (l.runtime_id) lives.set(l.runtime_id, l);
+    // S5 item 3 (HR-V2, vfs-3b): one runtime is listed once per store that reads it, so both lists are keyed by
+    // (store, runtime id) and folded per runtime
+    const backfills = byRuntime(daemon?.ingest?.runtimes ?? []);
+    const lives = byRuntime(daemon?.runtimes ?? []);
     return {
       phase: foldPhase(daemon?.ingest?.phase ?? "unknown"),
       rosettad: { ...health },
       enrollment,
       runtimes: runtimes.runtimes.map((row) =>
-        this.projectRuntime(row, backfills.get(row.id), lives.get(row.id)),
+        this.projectRuntime(
+          row,
+          foldBackfills(backfills.get(row.id) ?? []),
+          foldLives(lives.get(row.id) ?? []),
+        ),
       ),
       // AR-5e — folded from the SAME `/api/status` read; the search
       // projection's readiness is its own question, never the ingest phase
@@ -805,16 +1109,65 @@ export class IndexService {
         : {}),
       // IM-1 — History's import sign: rosetta's own measure, from the same read
       ...(options.footprint === true ? footprintOf(daemon) : {}),
+      ...cleared,
     };
   }
 
+  /** The projection (no paths) every product client may see: the record's view in the summary's words. */
+  private summary(): IndexEnrollmentSummary {
+    const view = this.record();
+    return {
+      enabledKinds: [...view.enabled_kinds],
+      runtimes: view.runtimes.map((rt) => ({
+        kind: rt.kind,
+        ...(rt.label !== undefined ? { label: rt.label } : {}),
+        ...(rt.profile_id !== undefined ? { profileId: rt.profile_id } : {}),
+      })),
+      retired: (view.retired ?? []).map((rt) => ({
+        kind: rt.kind,
+        ...(rt.label !== undefined ? { label: rt.label } : {}),
+        ...(rt.profile_id !== undefined ? { profileId: rt.profile_id } : {}),
+        retiredAt: rt.retired_at,
+        ...(rt.refused !== undefined
+          ? { refused: { reason: refusalReason(rt.refused.detail) } }
+          : {}),
+      })),
+      updatedAt: view.updated_at ?? null,
+    };
+  }
+
+  /** The record's view of one of the daemon's rows: watched (a sign-in root the record reads, not retired) or
+   * retired, and the persona it belongs to. */
+  private lookup(row: { kind: string; data_root: string }): {
+    watched: boolean;
+    label: string | undefined;
+    profileId: string | undefined;
+  } {
+    const root = this.opts.record
+      .roots()
+      .find((held) => sameRoot({ kind: held.kind, data_root: held.root }, row));
+    if (root !== undefined) {
+      return {
+        watched: root.retiredAt === undefined,
+        label: root.label,
+        profileId: root.profileId,
+      };
+    }
+    const retired = this.opts.record.retired().find((rt) => sameRoot(rt, row));
+    if (retired !== undefined) {
+      return { watched: false, label: retired.label, profileId: retired.profile_id };
+    }
+    return { watched: false, label: undefined, profileId: undefined };
+  }
+
   /** The roll call: what discovery found in the OS user's home (census facts,
-   * never content), with THIS user's consent from the record. Managed roots
-   * are absent by construction. */
+   * never content), with what this user brought in from the record. Managed
+   * roots are absent by construction. */
   async discoveries(): Promise<IndexDiscoveriesResult> {
     this.requireReady();
     const census = await this.get<DiscoveriesResponse>("/api/discoveries");
-    const consented = new Set(this.opts.store.snapshot().enabled_kinds);
+    // HR-D8 (HR-V2, vfs-3b, 2026-11-28): `consented` now means brought in
+    const broughtIn = this.opts.record.broughtIn();
     return {
       discoveries: census.discoveries.map((row) => ({
         kind: row.kind,
@@ -826,16 +1179,16 @@ export class IndexService {
         files: Number(row.files),
         bytes: Number(row.bytes),
         newestModifiedMs: Number(row.newest_modified_ms),
-        consented: consented.has(row.kind),
+        consented: broughtIn.has(row.kind),
       })),
     };
   }
 
-  /** Declare the complete consented set of discovered kinds. AC-3 — consent
-   * is over the agents the catalog shows and offers history for: a kind no
-   * visible row maps, or one whose row claims no history, is refused typed
-   * (`unsupported-agent`), the same word the persona doors use. A deprecated
-   * row's history stays consentable (AC-D3: its sessions and history stay). */
+  /** Bring kinds in (HR-D8, S16 item 4; HR-V2, vfs-3b, 2026-11-28): ADDITIVE — each kind named gets its outside
+   * bulk, and a kind already brought in stays whether named or not. AC-3 — over the agents the catalog shows and
+   * offers history for: a kind no visible row maps, or one whose row claims no history, is refused typed
+   * (`unsupported-agent`), the same word the persona doors use. A deprecated row's history stays consentable (AC-D3:
+   * its sessions and history stay). */
   async enroll(kinds: readonly string[]): Promise<IndexMutationResult> {
     for (const kind of kinds) {
       const id = this.catalog.idForKind(kind);
@@ -858,11 +1211,13 @@ export class IndexService {
         );
       }
     }
-    const changed = this.opts.store.setEnabledKinds(kinds);
+    const changed = this.opts.record.bringIn(kinds, new Date().toISOString());
     return await this.settle(changed);
   }
 
-  /** Stop watching one runtime the daemon lists; its rows stay (AR-D19). */
+  /** S16 item 4 (HR-V2, vfs-3b, 2026-11-28): an enrolled (profile) root keeps its source and is marked retired, its
+   * rows kept (AR-D19); a kind's own root is not retired here: its history is cleared through its bulk
+   * (PRECONDITION_FAILED `{reason: "clear-its-bulk"}`, PLAN §4 Q19). */
   async retire(runtimeId: string): Promise<IndexMutationResult> {
     this.requireReady();
     const { runtimes } = await this.get<RuntimesResponse>("/api/runtimes");
@@ -872,9 +1227,15 @@ export class IndexService {
         runtimeId,
       });
     }
-    const changed = isEnrolledRow(row)
-      ? this.opts.store.retireRuntime(row)
-      : this.opts.store.retireKind(row.kind);
+    if (!isEnrolledRow(row)) {
+      throw new RpcCallError(
+        "PRECONDITION_FAILED",
+        "an agent's own folder is cleared through its bulk, never retired",
+        false,
+        { runtimeId, reason: "clear-its-bulk" },
+      );
+    }
+    const changed = this.opts.record.retireRoot({ kind: row.kind, dataRoot: row.data_root });
     return await this.settle(changed);
   }
 
@@ -884,19 +1245,43 @@ export class IndexService {
     return await this.enrollRuntimes([spec]);
   }
 
-  /** Enroll several managed roots and settle ONCE (the boot reconcile: every
-   * persona the record does not name yet, one publish, one bounce). A spec the
-   * store refuses (a vanished or nested root) is logged and skipped — the
-   * others still land; the record never carries what the daemon refuses. */
+  /** Enroll several managed roots and settle ONCE (the boot reconcile: every persona the record does not name yet,
+   * one publish, one reload). A spec the record refuses (one that nests with an agent's own root or another sign-in
+   * root, or names no set) is logged and skipped — the others still land. A root that is not there yet is enrolled
+   * with a warning (PLAN §4 Q11): rosetta reads it `missing` until it appears, never refuses it. */
   async enrollRuntimes(specs: readonly EnrollRuntimeSpec[]): Promise<IndexMutationResult> {
     let changed = false;
     for (const spec of specs) {
+      const named = {
+        kind: spec.kind,
+        ...(spec.profileId !== undefined ? { profileId: spec.profileId } : {}),
+      };
+      if (spec.set === undefined) {
+        this.logger.warn("fieldd.index.enroll_refused", "Managed root not enrolled", {
+          ...named,
+          reason: "no Agent Profile set",
+        });
+        continue;
+      }
+      if (!isDirectory(spec.dataRoot)) {
+        this.logger.warn(
+          "fieldd.index.enroll_root_missing",
+          "A managed root is not there yet; enrolled, and read once it appears",
+          named,
+        );
+      }
       try {
-        changed = this.opts.store.enrollRuntime(spec) || changed;
+        changed =
+          this.opts.record.enrollRoot({
+            kind: spec.kind,
+            dataRoot: spec.dataRoot,
+            set: spec.set,
+            ...(spec.label !== undefined ? { label: spec.label } : {}),
+            ...(spec.profileId !== undefined ? { profileId: spec.profileId } : {}),
+          }) || changed;
       } catch (error) {
         this.logger.warn("fieldd.index.enroll_refused", "Managed root not enrolled", {
-          kind: spec.kind,
-          ...(spec.profileId !== undefined ? { profileId: spec.profileId } : {}),
+          ...named,
           reason: error instanceof Error ? error.message : String(error),
         });
       }
@@ -908,81 +1293,38 @@ export class IndexService {
    * (AR-D19: watch off, rows kept, the persona still named). Needs no daemon:
    * the record is the truth and the next start reads it. */
   async retireEnrolled(spec: { kind: string; dataRoot: string }): Promise<IndexMutationResult> {
-    const changed = this.opts.store.retireRuntime({ kind: spec.kind, data_root: spec.dataRoot });
+    const changed = this.opts.record.retireRoot({ kind: spec.kind, dataRoot: spec.dataRoot });
     return await this.settle(changed);
   }
 
-  /** HD-1 — CLEAR: everything History read on this Mac goes, and it asks again before it reads. The daemon is
-   * held down while consent for the discovered kinds is withdrawn in the record and rosettad's files are moved out
-   * of its sight (`index-clear.ts`); the daemon that starts next finds no projection and no consent, which is the
-   * state it waits for consent in. The files themselves are removed after it is back, before this answers, so
-   * "cleared" is true of the disk when it is said. What stays: the agents' own folders (never touched), and the
-   * record's managed roots, since a profile's folder is read by construction (AR-D19; the ready-time reconcile
-   * would enrol them again anyway), so their sessions are read afresh. One at a time: a second ask joins the first.
-   *
-   * Whole only. rosettad has no purge of one runtime (RO-8): its ledger is per runtime, but its projection, its
-   * search and its media are shared, and the one way to drop a runtime today is to delete its ledger and replay
-   * every other runtime's into a new projection. */
-  clear(): Promise<IndexClearResult> {
-    this.clearing ??= this.clearOnce().finally(() => {
-      this.clearing = null;
-    });
-    return this.clearing;
-  }
-
-  private async clearOnce(): Promise<IndexClearResult> {
-    const { supervisor, files, store } = this.opts;
-    if (supervisor === null || files === undefined) {
+  /** HD-1's door, HR-V2 (vfs-3b, 2026-11-28; S16 item 3): the folder mover is RETIRED with the first record of
+   * stores. It put the daemon down and moved every file of rosettad's aside, which on a record of stores would sweep
+   * `<db>.stores` with the Sparks store in it. A clear is now a bulk's, through the record and rosetta's delete door
+   * (S15.7), and "clear all" is wired by vh-6: until then this door answers UNAVAILABLE `{service: "index", state:
+   * "clear-failed"}` and moves nothing. */
+  async clear(): Promise<IndexClearResult> {
+    if (this.opts.supervisor === null) {
       throw new RpcCallError("UNAVAILABLE", "the agent index is unconfigured", false, {
         service: "index",
         state: "unconfigured",
       });
     }
-    let aside: string | null = null;
-    try {
-      await supervisor.restartAround(() => {
-        // consent first: a fieldd that dies between the two leaves a History that reads nothing new, never one
-        // that reads everything again unasked
-        const before = store.snapshot().enabled_kinds;
-        if (store.setEnabledKinds([])) store.publish();
-        try {
-          aside = setIndexAside(files);
-        } catch (error) {
-          // the files are where they were: so is the consent
-          if (store.setEnabledKinds(before)) store.publish();
-          throw error;
-        }
-      }, "clearing History");
-    } catch (error) {
-      this.logger.warn("fieldd.index.clear_failed", "History was not cleared", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw new RpcCallError(
-        "UNAVAILABLE",
-        "History could not be cleared. Nothing was removed.",
-        true,
-        { service: "index", state: "clear-failed" },
-      );
-    }
-    this.rollCall = null;
-    this.recentProjects = null;
-    this.recentRuntimes = null;
-    this.logger.info("fieldd.index.cleared", "History's index was cleared", {
-      moved: aside !== null,
-      runtimes: store.snapshot().runtimes.length,
-    });
-    try {
-      await removeCleared(files);
-    } catch (error) {
-      // out of the daemon's sight already, and the next clear or the next start takes it
-      this.logger.warn("fieldd.index.clear_left", "A cleared index folder could not be removed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-    return { status: await this.status() };
+    this.logger.warn(
+      "fieldd.index.clear_not_wired",
+      "History was not cleared: the whole clear is retired with the record of stores, and its new form is not wired yet",
+    );
+    throw new RpcCallError(
+      "UNAVAILABLE",
+      "History could not be cleared. Nothing was removed.",
+      true,
+      {
+        service: "index",
+        state: "clear-failed",
+      },
+    );
   }
 
-  /** HD-1 — a clear a previous fieldd did not finish removing (it died between the move and the end). */
+  /** HD-1 — a clear an older build did not finish removing (it died between the move and the end). */
   async removeClearedLeftovers(): Promise<void> {
     if (this.opts.files === undefined) return;
     try {
@@ -994,25 +1336,29 @@ export class IndexService {
     }
   }
 
-  /** The record as it stands (a copy) — what a reconcile compares personas
-   * against. Internal to fieldd: it carries the managed roots' paths. */
+  /** The record's VIEW in the enrollment summary's terms (a copy): the kinds brought in as `enabled_kinds`, the
+   * sign-in roots it reads as `runtimes`, and its `retired` rows (a retired sign-in root among them). Internal to
+   * fieldd: it carries the managed roots' paths. *HR-V2 (vfs-3b, 2026-11-28):* the record on disk is format 2 (S15.5);
+   * this is what the persona reconcile and the history states compare against, as they did. */
   record(): IndexEnrollmentRecord {
-    return this.opts.store.snapshot();
+    const record = this.opts.record;
+    const updated = record.record()?.updated_at;
+    return {
+      format: 1,
+      enabled_kinds: [...record.broughtIn().keys()].sort(),
+      runtimes: record
+        .roots()
+        .filter((root) => root.retiredAt === undefined)
+        .map((root) => ({
+          kind: root.kind,
+          data_root: root.root,
+          ...(root.label !== undefined ? { label: root.label } : {}),
+          ...(root.profileId !== undefined ? { profile_id: root.profileId } : {}),
+        })),
+      retired: [...record.retired()],
+      ...(updated !== undefined ? { updated_at: updated } : {}),
+    };
   }
-
-  /** The roll call as a JOIN TABLE: rosetta's kind for each layout root in its
-   * `~/…` spelling. A persona's provider maps to a kind through it — puppeteer
-   * names the provider's native layout root (PU-7's observation root of the
-   * native-default profile), folded to the same spelling — so neither sibling's
-   * registry is ever enumerated here (design-01 §1: the registries are theirs,
-   * read at the seam). Cached per daemon generation once it has rows. EMPTY
-   * while the daemon is not ready, does not answer, or has not published its
-   * census yet — rosettad prints `ready` BEFORE it walks the roots, and the
-   * roll call fills in behind the line, seconds later on a big home — so a
-   * caller that can wait says so (`waitMs`) and is answered by the first
-   * census with rows, the generation's end, or the deadline, whichever comes
-   * first; one that cannot degrades to "not indexed yet". Either way the
-   * next ready re-applies (topology R4), rather than failing the persona. */
   async kindsByLayoutRoot(opts: { waitMs?: number } = {}): Promise<ReadonlyMap<string, string>> {
     const deadline = Date.now() + (opts.waitMs ?? 0);
     let delay = ROLL_CALL_POLL_MS;
@@ -1056,17 +1402,26 @@ export class IndexService {
     }
   }
 
-  /** Publish the record and, when it changed, bounce the daemon so it reads
-   * the new file (RO-2's start-time scoping). Awaits the new generation's
-   * readiness (or its honest failure) so the answer's status is current. */
+  /** HR-V2 (vfs-3b, 2026-11-28; S15.6): a door's change is published, then reloaded into the running daemon, which
+   * takes it without a restart (a 409 restarts it, a 400 rolls the file back). Awaits the reload so the answer's
+   * status is current. A record that cannot be published (a render refused, a disk that did not take it) leaves the
+   * file as it was: the change stands in the model and is published with the next one. */
   private async settle(changed: boolean): Promise<IndexMutationResult> {
     if (changed) {
-      this.opts.store.publish();
-      this.logger.info("fieldd.index.enrollment_changed", "Enrollment record rewritten", {
-        enabledKinds: this.opts.store.snapshot().enabled_kinds.length,
-        runtimes: this.opts.store.snapshot().runtimes.length,
-      });
-      await this.opts.supervisor?.requestRestart();
+      try {
+        const outcome = await this.apply();
+        this.logger.info("fieldd.index.enrollment_changed", "Enrollment record rewritten", {
+          outcome: outcome.state,
+          broughtIn: this.opts.record.broughtIn().size,
+          roots: this.opts.record.roots().length,
+        });
+      } catch (error) {
+        this.logger.warn(
+          "fieldd.index.enrollment_not_published",
+          "The enrollment record was not written; the change stands and goes with the next publish",
+          { error: error instanceof Error ? error.message : String(error) },
+        );
+      }
     }
     return { changed, status: await this.status() };
   }
@@ -1077,10 +1432,8 @@ export class IndexService {
     live: RuntimeIngestStatus | undefined,
   ): IndexRuntimeStatus {
     const enrolled = isEnrolledRow(row);
-    const known = this.opts.store.lookup(row);
-    const watched = enrolled
-      ? known.watched
-      : this.opts.store.snapshot().enabled_kinds.includes(row.kind);
+    const known = this.lookup(row);
+    const watched = enrolled ? known.watched : this.opts.record.broughtIn().has(row.kind);
     const label = enrolled ? (known.label ?? row.label ?? undefined) : undefined;
     return {
       runtimeId: row.id,
@@ -2061,7 +2414,7 @@ export class IndexService {
       if (typeof row?.id !== "string" || typeof row.kind !== "string") continue;
       const profileId =
         typeof row.data_root === "string" && isEnrolledRow(row)
-          ? this.opts.store.lookup(row).profileId
+          ? this.lookup(row).profileId
           : undefined;
       table.set(row.id, { kind: row.kind, ...(profileId !== undefined ? { profileId } : {}) });
     }
@@ -2283,6 +2636,10 @@ export class IndexService {
       onStatus?: (status: number) => RpcCallError | undefined;
       /** MA-3f — POST this JSON instead of a GET (the export door alone) */
       post?: unknown;
+      /** HR-V2 (vfs-3b, 2026-11-28) — a POST with no body (the reload and the delete doors, S3, S4.1) */
+      method?: "POST";
+      /** HR-V2 (vfs-3b) — answer every status with its body (`exchange`), never throw for one */
+      answer?: true;
     } = {},
   ): Promise<unknown> {
     const supervisor = this.opts.supervisor;
@@ -2309,7 +2666,11 @@ export class IndexService {
         signal: AbortSignal.timeout(this.timeoutMs),
         redirect: "error",
         ...(Object.keys(headers).length > 0 ? { headers } : {}),
-        ...(opts.post !== undefined ? { method: "POST", body: JSON.stringify(opts.post) } : {}),
+        ...(opts.post !== undefined
+          ? { method: "POST", body: JSON.stringify(opts.post) }
+          : opts.method === "POST"
+            ? { method: "POST" }
+            : {}),
       });
     } catch (error) {
       this.logger.warn("fieldd.index.unreachable", "Index daemon did not answer", {
@@ -2334,6 +2695,15 @@ export class IndexService {
         false,
         { service: "index", state: "incompatible" },
       );
+    }
+    if (opts.answer === true) {
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        body = undefined;
+      }
+      return { status: response.status, body };
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
@@ -2373,6 +2743,19 @@ export class IndexService {
         { service: "index", state: "malformed" },
       );
     }
+  }
+
+  /** HR-V2 (vfs-3b, 2026-11-28) — one ask whose every status is an answer (the reload's 200, 400, 409 and 503 each
+   * mean something, S15.6): the status and the body, `undefined` when it is not JSON. A wrong protocol header and a
+   * daemon that does not answer still throw, as every read here does. */
+  private async exchange(
+    path: string,
+    opts: { method?: "POST" } = {},
+  ): Promise<{ status: number; body: unknown }> {
+    return (await this.getBody(path, { ...opts, answer: true })) as {
+      status: number;
+      body: unknown;
+    };
   }
 
   /** The reads that are CAST, not parsed: the status, the roll call, the

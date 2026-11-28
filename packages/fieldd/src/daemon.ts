@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   AGENT_CATALOG,
+  type AgentCatalogEntry,
   AgentCatalogParams,
   AgentInterruptParams,
   AgentKind,
@@ -86,6 +87,7 @@ import {
   type DocOpenResult,
   DocRenameParams,
   DocSetSyncIntentParams,
+  HISTORY_KEPT_MOMENT,
   IdempotencyKey,
   INDEX_MESH,
   INDEX_RECENT_DEFAULT_LIMIT,
@@ -263,7 +265,7 @@ import {
   AgentGatewayService,
   type ShellIntegration,
 } from "./agent-gateway";
-import { DEFAULT_SEARCH_LIMIT, EnrollmentStore, IndexService } from "./agent-index";
+import { DEFAULT_SEARCH_LIMIT, IndexService } from "./agent-index";
 import { AgentInputQueues, RESTARTED } from "./agent-input-queue";
 import { LastRunKeeper, modelBoardSource } from "./agent-last-run";
 import { createModelSubscription, createRemoteSubscription } from "./agent-model-board";
@@ -330,6 +332,7 @@ import { type AppProjectJoin, AppsMesh } from "./index-apps-mesh";
 import { IndexCatalog } from "./index-catalog";
 import { IndexTicketForwarding } from "./index-forward";
 import { IndexMesh } from "./index-mesh";
+import { IndexRecord, type IndexRecordEnv } from "./index-record";
 import { INDEX_SERVE_ID, IndexServeDriver, IndexTicketMinter, indexPlaneLive } from "./index-serve";
 import { IndexStatusFeed } from "./index-status-feed";
 import { IndexTailService } from "./index-tail";
@@ -959,10 +962,10 @@ export interface FielddDaemon {
   /** AR-0 — the index daemon's supervisor; null when no binary was configured.
    * Tests drive start/stop/requestRestart directly. */
   rosettad: RosettadSupervisor | null;
-  /** AR-1 — this user's enrollment record (consent + persona ↔ runtime) and
-   * the service behind the index.* doors. AR-2's persona path enrolls through
-   * `index.enrollRuntime`. */
-  enrollment: EnrollmentStore;
+  /** HR-V2 (vfs-3b, 2026-11-28) — this user's enrollment record (S15.5): what was brought in, which sign-in roots
+   * History reads, what was cleared; its model and publish (index-record.ts). Tests read it. */
+  indexRecord: IndexRecord;
+  /** AR-1 — the service behind the index.* doors. AR-2's persona path enrolls through `index.enrollRuntime`. */
   index: IndexService;
   /** HR-V1 (vfm-3, 2026-11-28) — the marks record (S14): which agent sessions ran in VibeField and which a clear took
    * out. Tests read its folds. */
@@ -1291,13 +1294,6 @@ export async function bootstrap(
   // here so health can project it from the first snapshot; STARTED only once
   // boot has committed (a boot rollback must never leave an index daemon
   // behind). The db lives under the user root at LAYOUT.INDEX_DB.
-  // AR-1 — the enrollment record (AR-D17): loaded now, published before the
-  // daemon's first launch, rewritten by the index.* doors. It exists whether
-  // or not a daemon is configured — it is this user's consent, not a cache.
-  const enrollment = new EnrollmentStore({
-    path: join(config.dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
-    logger: logger.child({ component: "index_enrollment" }),
-  });
   // HR-V1 (vfm-3, 2026-11-28; S14.1, S14.3) — THE MARKS RECORD: which agent sessions ran in VibeField, and which a
   // clear took out (session-marks.ts). Beside the enrollment record, in the index folder, fieldd's own: no clear moves
   // it. Read once now; the runtime's every statement that a run holds a session appends to it (`onSessionBound`,
@@ -1311,6 +1307,23 @@ export async function bootstrap(
     audit: (mutation, effect, describe) => audit.requiredSystem(mutation, effect, describe),
   });
   marks.load();
+  // AR-1 — the enrollment record (AR-D17): loaded now, published before the daemon's first launch, rewritten by the
+  // index.* doors. It exists whether or not a daemon is configured — it is this user's consent, not a cache.
+  // HR-V2 (vfs-3b, 2026-11-28; S15.5) — a record of STORES: its model reads the marks above (which sessions ran here,
+  // which a clear took out) and the catalog's own roots on the index daemon's home, and leaves out the sources of a
+  // kind the running daemon refused this boot (`refusedKinds`, filled by the index service). A format-1 file is
+  // migrated in memory and written as format 2 at its first publish; a lost one is seeded from rosetta's list of
+  // stores before anything that names a bulk's generation is published (agent-index.ts, `prepareStart`).
+  const refusedKinds = new Set<string>();
+  const indexHome = config.rosettadHome ?? homedir();
+  const sparkHomes = join(config.dataDir, ...LAYOUT.SPARK_HOMES_DIR);
+  const recordCatalog = config.agentCatalog ?? AGENT_CATALOG;
+  const indexRecord = new IndexRecord({
+    path: join(config.dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
+    marks,
+    env: () => indexRecordEnv(recordCatalog, indexHome, sparkHomes, refusedKinds),
+    logger: logger.child({ component: "index_enrollment" }),
+  });
   // AO-2 — the Setup Assistant's ledger (design-03 §4.3's `setup.*`): which of
   // its steps this user answered and which they put off. Loaded now; written
   // only by the setup.* doors below.
@@ -1341,7 +1354,7 @@ export async function bootstrap(
           expectedProtocolVersion: ROSETTA_PROTOCOL_VERSION,
           // the OS user's own home, explicitly (topology R7: never a persona root)
           home: config.rosettadHome ?? homedir(),
-          enrollFile: enrollment.path(),
+          enrollFile: indexRecord.path(),
           // AR-8b (RO-1, RO-10) — every generation behind a bearer, with a grant
           // key, both per start under this user's index directory (owner-only,
           // removed once the daemon is ready); the renderer's origins are the
@@ -1354,21 +1367,18 @@ export async function bootstrap(
         });
   const index = new IndexService({
     supervisor: rosettad,
-    store: enrollment,
-    expectedProtocolVersion: ROSETTA_PROTOCOL_VERSION,
-    // HD-1 — what `index.clear` leaves in the index directory: fieldd's own (the record, the announce directory, the
-    // per-start credentials; HR-V1, vfm-3, 2026-11-28: the marks record and its key, S14.1). Every other entry
-    // there is rosettad's.
-    files: {
-      dir: join(config.dataDir, ...LAYOUT.INDEX_DIR),
-      keep: [
-        LAYOUT.INDEX_ENROLLMENT_FILE,
-        LAYOUT.INDEX_DAEMONS_DIR,
-        LAYOUT.INDEX_AUTH_DIR,
-        LAYOUT.INDEX_MARKS_FILE,
-        LAYOUT.INDEX_MARKS_KEY_FILE,
-      ].map((parts) => parts[parts.length - 1] as string),
+    record: indexRecord,
+    refusedKinds,
+    // HR-D31 — the setup moment `history-kept`, owed BEFORE the publish that first writes format 2 over a format-1
+    // record that had brought nothing in (S15.5)
+    historyKept: () => {
+      setupLedger.owe(HISTORY_KEPT_MOMENT);
     },
+    expectedProtocolVersion: ROSETTA_PROTOCOL_VERSION,
+    // HD-1 — where an older build's clear may have left a folder of rosettad's files. HR-V2 (vfs-3b, 2026-11-28; S16
+    // item 3): the folder mover and its keep list are retired with the record of stores; the sweep of what an older
+    // clear left stays.
+    files: { dir: join(config.dataDir, ...LAYOUT.INDEX_DIR) },
     ...(config.agentCatalog !== undefined ? { catalog: config.agentCatalog } : {}),
     logger: logger.child({ component: "index_service" }),
   });
@@ -10561,16 +10571,10 @@ export async function bootstrap(
       // AR-1 — the record is on disk before the daemon can read it: `--enroll`
       // names it, and a missing file is a refused start. A publish failure is
       // logged and the launch still happens — the daemon's own refusal then
-      // names the cause in the health detail, honestly.
-      try {
-        enrollment.publish();
-      } catch (error) {
-        logger.error(
-          "fieldd.index.enrollment_publish_failed",
-          "Enrollment record could not be written before the index daemon launch",
-          error,
-        );
-      }
+      // names the cause in the health detail, honestly. HR-V2 (vfs-3b,
+      // 2026-11-28): a lost record writes the start record instead, and is
+      // seeded at the daemon's ready (agent-index.ts, `prepareStart`).
+      index.prepareStart();
     }
     indexCatalog.start(); // DS-6 — follows the daemon's transitions from its first
     indexApps.start(); // MA-3e — its first walk waits for the catalog's first snapshot
@@ -10855,7 +10859,7 @@ export async function bootstrap(
       nativeHealth: () => latestHealth,
       nativeSupervisor: supervisor,
       rosettad,
-      enrollment,
+      indexRecord,
       index,
       marks,
       indexCatalog,
@@ -10964,6 +10968,39 @@ function ownerOnlyFolder(dir: string, logger: Logger): void {
       },
     );
   }
+}
+
+/** HR-V2 (vfs-3b, 2026-11-28; S15.2, S15.3) — what the record's render reads beside its own facts: each catalog kind's
+ * own root on the index daemon's home (the row's `layoutRoot`, `~` expanded), the catalog's agent → kind column, the
+ * sparks' homes folder as spelled and as its real path, and the kinds the running daemon refused this boot. */
+function indexRecordEnv(
+  catalog: readonly AgentCatalogEntry[],
+  home: string,
+  homes: string,
+  refusedKinds: ReadonlySet<string>,
+): IndexRecordEnv {
+  const ownRoots = new Map<string, string>();
+  for (const row of catalog) {
+    const kind = row.seams.rosetta?.kind;
+    if (kind === undefined || row.layoutRoot === null) continue;
+    const layout = row.layoutRoot;
+    ownRoots.set(
+      kind,
+      layout === "~" ? home : layout.startsWith("~/") ? join(home, layout.slice(2)) : layout,
+    );
+  }
+  let real = homes;
+  try {
+    real = realpathSync(homes);
+  } catch {
+    // not made yet: the spelling alone, until a spark's home is
+  }
+  return {
+    ownRoots,
+    kindOf: (agent) => catalog.find((row) => row.id === agent)?.seams.rosetta?.kind,
+    homes: real === homes ? [homes] : [homes, real],
+    refusedKinds,
+  };
 }
 
 /** TC-D6(a) — Node's diagnostic report is the only stdlib window onto rlimits.
