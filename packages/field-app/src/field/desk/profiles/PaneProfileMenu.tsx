@@ -42,7 +42,9 @@ import {
 // reaches the desk's keymap (ICE's, which acts on a key no one prevented): no nudge, no pick-up, no delete, no pan. Its
 // Name field takes its own keys (the desk's keymap leaves an editable target alone), and the chords that are not the
 // desk's own (the palette's, a window's) pass. The first row takes the focus once the list is placed, never while it is
-// hidden (a hidden element takes no focus), and once.
+// hidden (a hidden element takes no focus), and once. It closes as a choice's list does: once what it grew from moves (a
+// zoom, a camera move, the pane moved: `follow`), under the palette's scrim (ChromeLayer hides it), and Esc in its Name
+// field puts the value back first.
 
 /** The desk keymap's chords (ICE's `attachKeymap`: undo, redo, duplicate, select all, tape), held while the list is open. */
 const DESK_CHORDS = new Set(["z", "d", "a", "l"]);
@@ -52,6 +54,20 @@ const MODIFIERS = new Set(["Shift", "Meta", "Alt", "Control", "CapsLock", "Fn"])
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName));
+
+/** BP mend 3 (2026-11-28) — when the window's list is hidden (it closes): whenever the bar would hide (a covered view, the
+ * board out, a sheet, Settings) and under the palette's scrim, which a choice's list does not stand over either. */
+export function profileMenuHidden(frame: {
+  readonly covered: boolean;
+  readonly boardOut: boolean;
+  readonly docsOpen: boolean;
+  readonly showSettings: boolean;
+  readonly paletteOpen: boolean;
+}): boolean {
+  return (
+    frame.covered || frame.boardOut || frame.docsOpen || frame.showSettings || frame.paletteOpen
+  );
+}
 
 export interface PaneProfileMenuProps {
   /** The desk is not shown now (a covered view, the board out, a sheet): the list closes. */
@@ -115,6 +131,9 @@ function ProfileMenuOpenView({
   const rowsKey = useSyncExternalStore(subscribe, read, read);
   const rows = JSON.parse(rowsKey) as readonly ProfileMenuRow[] | null;
   const close = useCallback(() => store.close(), [store]);
+  // BP mend 3 (2026-11-28): the Name field's value, for Esc's first press (it puts the value back)
+  const nameNow = useRef("");
+  nameNow.current = name;
 
   // where it stands: measured once drawn, then grown from the badge
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-placed when its rows or its field change its height
@@ -138,6 +157,12 @@ function ProfileMenuOpenView({
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
         hold(ev);
+        // in its Name field, Esc puts the value back first; Esc again closes the list (§8 "A choice's list", R5)
+        const inField = isTyping(ev.target) && ref.current?.contains(ev.target as Node) === true;
+        if (inField && nameNow.current !== "") {
+          setName("");
+          return;
+        }
         close();
         return;
       }
@@ -189,6 +214,12 @@ function ProfileMenuOpenView({
       window.removeEventListener("blur", close);
     };
   }, [close, bindWindow]);
+
+  // BP mend 3: it closes once what it grew from moves (the camera, the pane): the window's list follows its badge
+  useEffect(() => {
+    if (!bindWindow) return;
+    return open.follow?.(close);
+  }, [open, close, bindWindow]);
 
   // the first row takes the focus, as a grown list's does — once it is placed (visible), and once
   const focused = useRef(false);
@@ -253,11 +284,7 @@ function ProfileMenuOpenView({
           <span className="vf-profile-menu-check" aria-hidden="true">
             {row.current ? <FieldGlyph name="check" size={14} /> : null}
           </span>
-          <span
-            className="vf-profile-menu-light"
-            aria-hidden="true"
-            {...(row.light === null ? {} : { "data-light": row.light })}
-          />
+          {/* BP mend 3 (2026-11-28; §2.11): the profiles by name alone — the light is drawn in one place, the badge */}
           <span className="vf-menu-label vf-profile-menu-name">{row.name}</span>
         </button>
       ))}

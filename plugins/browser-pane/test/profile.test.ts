@@ -19,7 +19,6 @@ import {
 } from "@vibefield/plugin-sdk/desk";
 import { describe, expect, it, vi } from "vitest";
 import {
-  BADGE_PALETTE,
   badgeRect,
   badgeTapped,
   bandDensity,
@@ -43,7 +42,7 @@ import {
 import { badgeTaps } from "../src/hand";
 import { setKeeper } from "../src/home";
 import { createPaneLocal } from "../src/local";
-import { NEW_PROFILE, PROFILE_WORDS, profileChoices } from "../src/profile";
+import { BROWSER_SETTINGS, NEW_PROFILE, PROFILE_WORDS, profileChoices } from "../src/profile";
 
 const laptop = deviceById("laptop");
 if (laptop === undefined) throw new Error("laptop");
@@ -203,13 +202,15 @@ describe("the bar's cell: Browser profile, before Device", () => {
       expect(acts[0]?.label).toBe(PROFILE_WORDS.label);
   });
 
-  it("its choices: Default unlit, each named profile with its light, the pane's own marked, New browser profile… asking a Name", () => {
+  // BP mend 3 (2026-11-28; DESIGN.md §2.11, §9 "over the profiles by name"): by name alone — the rows wore each light's
+  // swatch, and the light is drawn in one place, the badge
+  it("its choices: each profile by name alone (Default first), the pane's own marked, New browser profile… asking a Name", () => {
     const p = profilesHost();
     const rows = profileChoices(p.profiles, ["p-work00000000000000"]) ?? [];
     expect(rows.map((c) => [c.id, c.label, c.current === true, c.swatch])).toEqual([
       ["desk", "Default", false, undefined],
-      ["p-work00000000000000", "Work", true, BADGE_PALETTE.lights.violet.css],
-      ["p-home00000000000000", "Home", false, BADGE_PALETTE.lights.aqua.css],
+      ["p-work00000000000000", "Work", true, undefined],
+      ["p-home00000000000000", "Home", false, undefined],
       [NEW_PROFILE, "New browser profile…", false, undefined],
     ]);
     expect(rows.at(-1)?.fields?.map((f) => [f.id, f.label, f.kind])).toEqual([
@@ -515,6 +516,71 @@ describe("BP mend 3 — the bar's cell says its refusals", () => {
       "Couldn’t save that. Try again.",
       "Couldn’t save that. Try again.",
     ]);
+    setKeeper(world, undefined);
+  });
+});
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "The bar's cell": its list is the badge's) — the bar's list keeps within the 64 choices
+// ICE reads (0.23.0's readActChoices cuts the rest, last first), so at the most a Mac keeps (Default and 63) New browser
+// profile… is still offered: the profiles give way first, never Default and never the panes' own. And Browser settings…
+// stands at its foot where the host lends a way into Plugins….
+describe("BP mend 3 — the bar's list: within ICE's 64, Browser settings… at its foot", () => {
+  const many = (
+    named: number,
+    settings: boolean,
+  ): Pick<BrowserProfiles, "list" | "openSettings"> => ({
+    list: () => [
+      { id: "desk", name: "Default", light: null },
+      ...Array.from({ length: named }, (_, n) => ({
+        id: `p-${String(n).padStart(20, "0")}`,
+        name: `Profile ${n + 1}`,
+        light: "violet",
+      })),
+    ],
+    ...(settings ? { openSettings: () => true } : {}),
+  });
+
+  it("at 63 named profiles it still offers New browser profile… (and Browser settings…), within 64", () => {
+    const last = `p-${String(62).padStart(20, "0")}`;
+    for (const settings of [false, true]) {
+      const rows = profileChoices(many(63, settings), [last]) ?? [];
+      expect(rows.length, `settings ${settings}`).toBeLessThanOrEqual(64);
+      expect(rows.some((c) => c.id === NEW_PROFILE)).toBe(true);
+      expect(rows.some((c) => c.id === BROWSER_SETTINGS)).toBe(settings);
+      // Default and the pane's own stay; the profiles give way from the list's end
+      expect(rows[0]?.id).toBe("desk");
+      expect(rows.find((c) => c.current)?.id).toBe(last);
+    }
+    // with room, every profile is offered
+    expect(
+      profileChoices(many(10, true), ["desk"])?.filter((c) => c.group === "profiles"),
+    ).toHaveLength(11);
+  });
+
+  it("Browser settings… stands after New browser profile… where the host lends a way into Plugins…, and opens it for the pane", () => {
+    const opened: string[] = [];
+    const p = profilesHost({ "pane-1": "desk" });
+    const lent = {
+      ...p.profiles,
+      openSettings: (key: string) => {
+        opened.push(key);
+        return true;
+      },
+    };
+    const rows = profileChoices(lent, ["desk"]) ?? [];
+    expect(rows.slice(-2).map((c) => [c.id, c.label])).toEqual([
+      [NEW_PROFILE, "New browser profile…"],
+      [BROWSER_SETTINGS, "Browser settings…"],
+    ]);
+    expect(profileChoices(p.profiles, ["desk"])?.some((c) => c.id === BROWSER_SETTINGS)).toBe(
+      false,
+    );
+    const world = {} as World;
+    setKeeper(world, createPaneLocal(hostOf({ [BROWSER_PROFILES.name]: lent })));
+    const [cell] = PANE_ACTS;
+    cell?.run({ world, entities: [1] as Entity[] } as never, { id: BROWSER_SETTINGS });
+    expect(opened).toEqual(["pane-1"]);
+    expect(p.chose).toEqual([]);
     setKeeper(world, undefined);
   });
 });

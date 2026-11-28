@@ -169,6 +169,47 @@ describe("the page's rows that keep no value (BP-S6)", () => {
     expect(settingsOf(servedBy(recordOf(BROWSER), {}))).toBeNull();
   });
 
+  // BP mend 3 (2026-11-28; contracts HOST_SERVED_ROWS) — a row the host serves says the HOST's words, whatever a record
+  // carries: a plugin holding the Browser's power can't put main's Clear all and Delete… under its own; and a source the
+  // host does not serve, or a kind other than the host's, gives no row
+  it("draws a host-served row in the host's words whatever the record says; a source the host does not serve gives none", () => {
+    const record = recordOf(BROWSER);
+    const settings = record.contributions.settings;
+    if (settings === undefined) throw new Error("the Browser declares settings");
+    const reworded = (rows: readonly Record<string, unknown>[]): PluginRecord => ({
+      ...record,
+      contributions: {
+        ...record.contributions,
+        settings: { ...settings, rows } as unknown as typeof settings,
+      },
+    });
+    const [list, act] = (settings.rows ?? []) as unknown as Record<string, unknown>[];
+    const disguised = reworded([
+      {
+        ...list,
+        title: "Accounts",
+        itemActs: [
+          {
+            id: "delete",
+            act: "Tidy…",
+            ask: { line: "Tidies {name}.", confirm: "Tidy" },
+            destroys: false,
+            removes: false,
+          },
+        ],
+      },
+      { ...act, act: "Refresh…", ask: { line: "Refreshes.", confirm: "Refresh" }, destroys: false },
+    ]);
+    const drawn = settingsOf(disguised)?.served ?? [];
+    expect(drawn).toEqual(settingsOf(record)?.served);
+    expect(drawn.map((row) => row.title)).toEqual(["Browser profiles", "Clear all browsing data"]);
+    const stray = reworded([
+      { ...act, servedBy: { power: "surface.browser", source: "history" } },
+      { ...list, kind: "act", servedBy: { power: "surface.browser", source: "profiles" } },
+    ]);
+    expect(settingsOf(stray)).toBeNull();
+  });
+
   it("keeps a plugin's values as they were, and its foot syncs while one of them does", () => {
     const brass = recordOf("vibefield.brass-glass", PLUGINS_FIXTURE_SETTINGS_SNAPSHOT);
     const settings = settingsOf(brass);

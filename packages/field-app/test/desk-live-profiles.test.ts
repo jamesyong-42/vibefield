@@ -275,3 +275,73 @@ describe("BP-S4 — the still's header carries the profile", () => {
     }
   });
 });
+
+// BP mend 3 (2026-11-28; DESIGN.md §9, Delete…'s ask: "This deletes Work and what its sites stored on this Mac") — A DELETED
+// PROFILE'S PHOTOGRAPHS GO WITH IT: a pane whose profile was deleted forgets its still off the shelf and shows none under
+// its notice — whether main ended its page (its closing summary) or the pane names a removed profile at its open.
+describe("BP mend 3 — a delete forgets the profile's stills", () => {
+  it("a pane that names a deleted profile forgets its still and never shows it (its notice over the film)", async () => {
+    const s = stage({ profileOf: () => ({ is: "failed", ref: WORK, why: "removed" }) });
+    s.shelf.shelf.set(`${DOC}/${KEY}`, stillOf({ profile: WORK }));
+    s.open(KEY, false);
+    await s.live.settled();
+    expect(s.shelf.decodeStill).not.toHaveBeenCalled();
+    expect(s.shelf.stills.forget).toHaveBeenCalledWith(DOC, KEY);
+    expect(s.shelf.shelf.has(`${DOC}/${KEY}`)).toBe(false);
+  });
+
+  it("a page main ended because its profile was deleted forgets its still, and none is shown under its notice", async () => {
+    const s = stage({ profileOf: () => listed(WORK) });
+    const { face, frame, handle, presentation } = s.open();
+    face.demand(HELD);
+    frame();
+    face.demand(SEEN);
+    await s.live.settled();
+    expect(s.shelf.shelf.has(`${DOC}/${KEY}`)).toBe(true);
+    const decoded = s.shelf.decodeStill.mock.calls.length;
+    // main's closing summary: the page ended because its profile was deleted (contracts' `profile-removed`)
+    (presentation as { summary: unknown }).summary = {
+      ...presentation.summary,
+      state: "closed",
+      error: { code: "profile-removed", message: "its browser profile was deleted" },
+    };
+    handle?.set({ status: "lost", presentation: null, browser: null, error: new Error("closed") });
+    await s.live.settled();
+    expect(face.state()).toEqual({ is: "failed", reason: "profile-removed" });
+    expect(s.shelf.stills.forget).toHaveBeenCalledWith(DOC, KEY);
+    expect(s.shelf.shelf.has(`${DOC}/${KEY}`)).toBe(false);
+    expect(s.shelf.decodeStill.mock.calls.length).toBe(decoded);
+  });
+});
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "A switch": "opens the same address fresh in the other profile") — A SWITCH NEVER
+// RE-HOLDS THE PAGE IT LEFT, even at the live-page cap: there the face's close plans again at once, and the left page,
+// wanted for its slot, is put to rest by a lane of the service's own — held, so the switch's let-go skipped it, and a
+// switch back inside the grace found the old page (its history, what was typed). It is let go once its rest ends.
+describe("BP mend 3 — a switch at the cap never re-holds the page it left", () => {
+  it("the page a switch left, rested for its slot, is let go once its rest ends; switching back mints anew", async () => {
+    const reading = { now: DEFAULT as PaneProfileReading };
+    const s = stage({ profileOf: () => reading.now });
+    s.live.cap(2);
+    const a = s.open(KEY, true, "created");
+    const b = s.open("b", true, "created");
+    a.face.demand(SEEN);
+    b.face.demand(SEEN);
+    await s.pump();
+    const c = s.open("c", true, "created");
+    c.face.demand(SEEN);
+    await s.pump();
+    // the switch: the kind closes the Default face (the cap rests its page for c's slot) and opens one of Work
+    a.face.close();
+    reading.now = listed(WORK);
+    const w = s.open(KEY, true, "created");
+    w.face.demand(SEEN);
+    await s.pump();
+    await s.pump();
+    // the pool let the left page go (the window's pool then mints anew for the key: no grace-kept page to re-hold)
+    expect(s.dropped).toEqual([`desk:${KEY}`]);
+    // and its rest is over: nothing of it is held, by a lane or by the service's own
+    const left = s.handles.filter((h) => h.key === `desk:${KEY}`);
+    expect(left.every((h) => h.released > 0)).toBe(true);
+  });
+});

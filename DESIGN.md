@@ -6347,7 +6347,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   of its light on the mat through the clear border, a fifth of the page's. A name longer than 28 mm is cut with ….
   **In the chrome** (the Browser's rows, below) it is drawn in CSS, 20 tall and fully round, padded 0 8 0 7: the film's
   black, the name at 11/600 in the near-white with a soft glow, the light a 6 dot with its own glow, 5 before the name,
-  ringed inside in white at 10% and outside in black at 20% (the page's drawing). **When:** Default wears no badge, and
+  ringed inside in white at 10% and outside in black at 20% (the page's drawing). *Added 2026-11-28 (BP mend 3):* its
+  four tokens, one value in both themes (a display, not paint): `--vf-profile-badge` `#08090b`, the film's black;
+  `--vf-profile-badge-name` `#f2f5f7`, the name's near-white; `--vf-profile-badge-ring-in` `rgb(255 255 255 / 10%)`;
+  `--vf-profile-badge-ring-out` `rgb(0 0 0 / 20%)`. The pane's shader keeps the same black and near-white and the four
+  lights (§2.11) in its own dress (`plugins/browser-pane/src/theme.ts`), held to `tokens.css` by a test. **When:** Default wears no badge, and
   no pane wears one until a second profile exists, so today's panes look as they do now. A pane on another desktop
   (above) and a run's pane, whose pages never use your profiles, wear none. The numbers are the page's drawing, a WebGL2
   port of `browser.wgsl`.
@@ -6361,7 +6365,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   3):* **it holds the keyboard as a choice's list does**: ↑ and ↓ walk its rows round their ends, Return takes the focused
   row and Space presses it, and while it stands open no key reaches the desk (no nudge, no pick-up, no delete, no pan); its
   Name field takes its own keys, and the chords that are not the desk's pass. Its first row takes the focus once it is
-  placed. *Said:* the page drew the
+  placed. **It closes as a choice's list does**: once what it grew from moves (a zoom, a camera move, the pane moved
+  by a peer or an agent), under the palette's scrim, and Esc in its Name field puts the value back first, Esc again
+  folding the list. **It names the profiles in words alone** (§2.11: the light is drawn in one place, the badge), and
+  a refusal under its rows is in the attention ink, never danger's (§2.5). *Said:* the page drew the
   check at the row's end in the selection's blue; a choice's list checks at the row's start in primary ink, and
   `--vf-select` is the selection's alone (§2.5). **The first click on the badge opens the list**, and the same press
   selects the pane, as any tap does ‹draft›. At rest ICE 0.23.0 names no part of a pane (its parts are named only in
@@ -6380,7 +6387,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   desktop"). *Corrected 2026-11-28 (BP mend 2):* this said it stands on no run's pane. ICE 0.23.0 keeps a kind's act on
   every object of its type: a kind may say an act is disabled now (its `state` answers `enabled: false`), never that it
   is not there, so a run's pane shows the cell, faint and empty. Panes in different profiles say **Mixed**, and a
-  profile taken opens each of them in it. Its glyph is `person`, as the page drew it ‹draft›: `person` is a user's glyph
+  profile taken opens each of them in it. *Added 2026-11-28 (BP mend 3):* its list ends, as the badge's does, in **New
+  browser profile…** and **Browser settings…** (a choice taken opens the Browser's page; ICE 0.23.0's choice carries no
+  act of its own, and the kind's act opens it for the choice). ICE reads at most 64 choices, so at the most a Mac keeps
+  (Default and 63) the bar's list gives way first among the profiles, the last in the list's order, never Default and
+  never the panes' own, and its foot is never cut ‹draft›: each profile still stands in the badge's list. Its glyph is `person`, as the page drew it ‹draft›: `person` is a user's glyph
   elsewhere (the Me menu's New user…), and §13 has none for a browser profile yet.
   **Its one difference from every other choice:** taking one is never an undo step (below).
   **A switch** opens the same address fresh in the other profile. A page cannot change profile in place, so what was
@@ -9408,7 +9419,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **Its doors** (MK-D1): **Plugins…** in the Me menu, directly above Settings… (§8 "The Me menu"); in the palette,
     **Plugins…** and **Check plugins for updates**, which opens it on Updates (MK-E7; §8 "The head", the palette); and
     **More in Plugins…**, a glass pill at the pegboard's foot, which opens Discover on the board's category (§8
-    "The pegboard"). Opening it is the read (MK-D5, below). Once a read found an update the Me menu's row ends in
+    "The pegboard"). *Added 2026-11-28 (BP mend 3; BP mend 2 built it):* and a fourth, **Browser settings…**, at the
+    foot of a pane's badge's list and of the bar's Browser profile list, which opens the Browser's own page from
+    Installed (§8 "A pane's browser profile"). Opening it is the read (MK-D5, below). Once a read found an update the Me menu's row ends in
     "1 update" ("2 updates") in its secondary ink (MK-D11); the face never carries it (I-5), and no plugin update is
     cyan (AU-D1).
   - **The popup — 960 × 640** (MK-D2), in the Peek's materials: solid (`--vf-chrome-solid`, FC-D14 — rows to be
@@ -10157,7 +10170,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           same way, under its item.
         - **What serves a row is declared with it:** a service the plugin runs, or the host, for a power the plugin
           holds (the Browser's `surface.browser`: the profiles and their clearing are main's). The page reads which
-          service or power a row names, and never which plugin it is drawing.
+          service or power a row names, and never which plugin it is drawing. *Added 2026-11-28 (BP mend 3):* **a row
+          the host serves says the host's words**: its title, its line, its act, its ask, whether it destroys and
+          whether it takes an item off its list are the host's for each power and source (contracts
+          `HOST_SERVED_ROWS`), so no plugin holding the power can put main's Clear all or Delete… under words of its own.
+          A manifest places such a row; the law refuses one that words it otherwise.
         - Under way, Refused, While it is off and Away are a setting's (above). An outcome is said under its row, in
           §9's words, never the error's own text.
       - **The Browser's rows** (BP-D19 A, ruled by James 2026-11-27 05:14:13Z: Clear data… per profile, Delete… per
@@ -10184,7 +10201,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         - Each act asks first (above). **Clear data…** signs that profile out of every site, empties what its sites
           stored and reloads its open pages. **Delete…** takes the profile off the list and clears it at once, and a
           profile made later under its name is a new one, signed out; its panes stay and say their profile is gone
-          (§8 "A pane's browser profile"). **Clear all data…** does every profile on the list, open or not (the page's
+          (§8 "A pane's browser profile"). *Added 2026-11-28 (BP mend 3):* and the photographs a pane kept of its pages
+          in that profile go with it: none is shown under its notice. **Clear all data…** does every profile on the list, open or not (the page's
           BP-D19).
           *Added 2026-11-28 (BP mend 3):* **Clear all is never taken away.** While this Mac's list can't be read, or a
           profile in it is one this VibeField can't read, Clear all data… still clears Default and every open page's

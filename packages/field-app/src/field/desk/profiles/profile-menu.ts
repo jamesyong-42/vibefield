@@ -1,3 +1,4 @@
+import { Camera, type CanvasEngine, type Entity, Position, Size } from "@vibecook/ice";
 import { type CameraState, worldToScreen } from "@vibecook/ice/kernel";
 import type {
   BrowserProfileBadgeAt,
@@ -44,6 +45,35 @@ export interface ProfileMenuOpen {
   /** The desk's view it stands in (CSS px), as the desk last placed its chrome. */
   readonly view: ViewSize;
   readonly door: BrowserProfiles;
+  /** BP mend 3 (2026-11-28): told the list's close, calls it when what the list grew from moves (the camera, the pane);
+   * answers the way to stop. The window's own list follows its badge (`followBadge`); a plate's stands still. */
+  readonly follow?: (close: () => void) => () => void;
+}
+
+/** BP mend 3 (2026-11-28; DESIGN.md §8 "Its list": "it closes as a choice's list does") — THE LIST FOLLOWS ITS BADGE: it
+ * closes once where it grew from has moved — a zoom (⌘+, ⌘−, a pinch), a camera fly or pan, the pane moved or resized
+ * (a peer's move, an agent's) — never left floating where the badge was. `watch` tells of each change the desk publishes
+ * (its selection's anchor: the badge's tap selected the pane); `stand` reads where the camera and the pane stand now. */
+export function followBadge(deps: {
+  readonly watch: (fn: () => void) => () => void;
+  readonly stand: () => string | undefined;
+}): (close: () => void) => () => void {
+  return (close) => {
+    const at = deps.stand();
+    return deps.watch(() => {
+      if (deps.stand() !== at) close();
+    });
+  };
+}
+
+/** Where the desk's camera and pane `key` stand, as one word (`followBadge`'s): undefined where it is none. */
+export function badgeStandOf(engine: CanvasEngine, key: string): string | undefined {
+  const camera = engine.world.getResource(Camera);
+  const e = engine.docs.current()?.store.resolve(key as never) as Entity | undefined;
+  if (camera === undefined || e === undefined || !engine.world.isAlive(e)) return undefined;
+  const at = engine.world.get(e, Position);
+  const size = engine.world.get(e, Size);
+  return [camera.x, camera.y, camera.zoom, at?.x, at?.y, size?.w, size?.h].join(" ");
 }
 
 export interface ProfileMenuStore {
@@ -135,11 +165,10 @@ export function placeProfileMenu(
   return { x, y: up ? BAR.safeTop : down, up, height, scroll: true };
 }
 
-/** One profile row: its id, name, light (none for Default) and whether the pane is in it. */
+/** One profile row: its id, its name and whether the pane is in it (BP mend 3: by name alone, no light). */
 export interface ProfileMenuRow {
   readonly id: string;
   readonly name: string;
-  readonly light: string | null;
   readonly current: boolean;
 }
 
@@ -155,7 +184,6 @@ export function profileMenuRows(
   return list.map((profile) => ({
     id: profile.id,
     name: profile.name,
-    light: profile.light,
     current: profile.id === own,
   }));
 }

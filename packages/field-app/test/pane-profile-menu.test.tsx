@@ -1,16 +1,23 @@
 // @vitest-environment happy-dom
 // BP-S5b (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"; BP-D16 A) — THE BADGE'S LIST as the window draws
-// it: the frame's solid menu grown from the badge, its eyebrow Open this page in, this Mac's profiles with their lights and
+// it: the frame's solid menu grown from the badge, its eyebrow Open this page in, this Mac's profiles by name (BP mend 3) and
 // the pane's own checked at the row's start, a hairline, New browser profile… whose Name field opens under it with Create.
 // A row taken is the host's switch and the list closes; a refusal is said and the list stays; Esc, a press elsewhere and
 // the desk hidden close it.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BrowserProfiles, BrowserProfileTaken } from "@vibefield/plugin-sdk/desk";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaneProfileMenuPlate } from "../src/design-system/PaneProfileMenuPreview";
-import { PaneProfileMenu } from "../src/field/desk/profiles/PaneProfileMenu";
-import { createProfileMenu, type ProfileMenuStore } from "../src/field/desk/profiles/profile-menu";
+import { PaneProfileMenu, profileMenuHidden } from "../src/field/desk/profiles/PaneProfileMenu";
+import {
+  createProfileMenu,
+  followBadge,
+  type ProfileMenuStore,
+} from "../src/field/desk/profiles/profile-menu";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -63,7 +70,7 @@ const rows = () => [...host.querySelectorAll<HTMLButtonElement>("[data-profile]"
 const settle = () => act(async () => await new Promise((done) => setTimeout(done, 0)));
 
 describe("BP-S5b — the badge's list", () => {
-  it("says Open this page in over this Mac's profiles, their lights, the pane's own checked, then New browser profile…", () => {
+  it("says Open this page in over this Mac's profiles by name alone, the pane's own checked, then New browser profile…", () => {
     render();
     expect(menu()).toBeNull();
     open(doorOf().door);
@@ -74,11 +81,8 @@ describe("BP-S5b — the badge's list", () => {
       ["Work", "true"],
       ["Home", "false"],
     ]);
-    expect(
-      rows().map(
-        (r) => r.querySelector(".vf-profile-menu-light")?.getAttribute("data-light") ?? null,
-      ),
-    ).toEqual([null, "violet", "aqua"]);
+    // BP mend 3 (2026-11-28; §2.11, §9 "over the profiles by name"): no light in the list — the badge alone draws it
+    expect(host.querySelectorAll(".vf-profile-menu-light, [data-light]")).toHaveLength(0);
     // the check at the row's start, on the pane's own alone
     expect(rows().map((r) => r.querySelector(".vf-profile-menu-check svg") !== null)).toEqual([
       false,
@@ -116,6 +120,17 @@ describe("BP-S5b — the badge's list", () => {
     expect(host.querySelector(".vf-profile-menu-said")?.textContent).toBe(
       "VibeField couldn't save that.",
     );
+  });
+
+  // BP mend 3 (2026-11-28; §2.5): a refusal is said in the attention ink — danger is kept for the act that destroys
+  it("says its refusal in the attention ink, never the danger ink", () => {
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../src/field/desk/profiles/profile-menu.css"),
+      "utf8",
+    );
+    const rule = /\.vf-profile-menu-said \{([^}]*)\}/u.exec(css)?.[1] ?? "";
+    expect(rule).toContain("color: var(--vf-ink-attention);");
+    expect(rule).not.toContain("--vf-ink-danger");
   });
 
   it("New browser profile… opens its Name field under its row; Create makes it with the name", async () => {
@@ -334,5 +349,100 @@ describe("BP mend 3 — the badge's list holds the keyboard", () => {
     expect(store.state()).toBeNull();
     press("Backspace", document.body);
     expect(reached).toEqual(["Backspace"]);
+  });
+});
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "Its list": it closes as a choice's list does) — it closes once what it grew from
+// moves (a zoom, a camera move, the pane moved: the window's list follows its badge), under the palette's scrim, and Esc
+// in its Name field puts the value back first.
+describe("BP mend 3 — the badge's list closes as a choice's list does", () => {
+  const typeName = (value: string) =>
+    act(() => {
+      const input = host.querySelector<HTMLInputElement>(".vf-profile-menu-input");
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const escIn = (target: EventTarget) =>
+    act(() => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    });
+
+  it("Esc in its Name field puts the value back first; Esc again closes the list", () => {
+    render();
+    open(doorOf().door);
+    act(() => host.querySelector<HTMLButtonElement>('[data-act="new-profile"]')?.click());
+    typeName("Clie");
+    const input = host.querySelector<HTMLInputElement>(
+      ".vf-profile-menu-input",
+    ) as HTMLInputElement;
+    escIn(input);
+    expect(store.state()).not.toBeNull();
+    expect(host.querySelector<HTMLInputElement>(".vf-profile-menu-input")?.value).toBe("");
+    escIn(input);
+    expect(store.state()).toBeNull();
+  });
+
+  it("closes once what it grew from moves: the window's list follows its badge, and stops following once closed", () => {
+    let moved: (() => void) | undefined;
+    let stopped = 0;
+    render();
+    act(() => {
+      store.open({
+        key: "pane-1",
+        badge: { x0: 400, y0: 200, x1: 450, y1: 216 },
+        view: { width: 1280, height: 800 },
+        door: doorOf().door,
+        follow: (close) => {
+          moved = close;
+          return () => {
+            stopped += 1;
+          };
+        },
+      });
+    });
+    expect(moved).toBeDefined();
+    act(() => moved?.());
+    expect(store.state()).toBeNull();
+    expect(stopped).toBe(1);
+  });
+
+  it("followBadge closes on a move of the camera or the pane, never on a change that moves neither", () => {
+    let told: (() => void) | undefined;
+    let stand = "0 0 1 10 10 300 200";
+    const close = vi.fn();
+    const stop = followBadge({
+      watch: (fn) => {
+        told = fn;
+        return () => {
+          told = undefined;
+        };
+      },
+      stand: () => stand,
+    })(close);
+    told?.();
+    expect(close).not.toHaveBeenCalled();
+    stand = "0 0 1.25 10 10 300 200";
+    told?.();
+    expect(close).toHaveBeenCalledTimes(1);
+    stop();
+    expect(told).toBeUndefined();
+  });
+
+  it("is hidden under the palette's scrim, as whenever the bar would hide", () => {
+    const none = { covered: false, boardOut: false, docsOpen: false, showSettings: false };
+    expect(profileMenuHidden({ ...none, paletteOpen: false })).toBe(false);
+    expect(profileMenuHidden({ ...none, paletteOpen: true })).toBe(true);
+    for (const key of Object.keys(none))
+      expect(profileMenuHidden({ ...none, [key]: true, paletteOpen: false }), key).toBe(true);
+    const chrome = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../src/field/ChromeLayer.tsx"),
+      "utf8",
+    );
+    expect(chrome).toContain(
+      "hidden={profileMenuHidden({ covered, boardOut, docsOpen, showSettings, paletteOpen })}",
+    );
   });
 });

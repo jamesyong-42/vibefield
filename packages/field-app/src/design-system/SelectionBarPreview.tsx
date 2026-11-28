@@ -31,7 +31,8 @@ import type { ObjectWords } from "../field/desk/desk-object-words";
 // Custom's fields open, two panes on different devices (Mixed), and an act its kind says is disabled beside a swatch.
 // OM-2: the simulator's Finish, a swatch choice — the swatch pill, its current finish's dot and the chevron.
 // BP-S5b (2026-11-28; BP-D16 B): the pane's Browser profile before Device — its pill the current profile's name ("Mixed"
-// across two profiles), its list this Mac's profiles with their lights and New browser profile… at the foot.
+// across two profiles), its list this Mac's profiles by name (BP mend 3: no light; §2.11) and, at its foot, New browser
+// profile… and Browser settings….
 
 /** The clock's own act glyph (examples/plugins/desk-clock `SECONDS_GLYPH`): data, as a kind declares it. */
 const STOPWATCH = "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 13l3-3M10 2h4M12 2v3";
@@ -64,19 +65,18 @@ const SOUND_PATH = "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 8 C19 10 19 14 16 16 M18 5 
 /** The pane's `person` (plugins/browser-pane `PROFILE_GLYPH`): data, as its kind declares it. */
 const PROFILE_PATH = "M8 8 A4 4 0 1 0 16 8 A4 4 0 1 0 8 8 M4.5 20.5 A7.5 7.5 0 0 1 19.5 20.5";
 
-/** The pane's profile choices as its kind says them (plugins/browser-pane `profileChoices`): Default unlit, two named
- * profiles with their lights (the product's own tokens here: the plugin's dress is its own, the shape is the plate's
- * subject), the current one marked, and New browser profile… asking for a Name. */
+/** The pane's profile choices as its kind says them (plugins/browser-pane `profileChoices`): Default and two named
+ * profiles by name alone (BP mend 3), the current one marked, New browser profile… asking for a Name, and Browser
+ * settings…. */
 const profiles = (current: string | undefined): readonly ActChoice[] => [
   ...[
-    ["desk", "Default", undefined],
-    ["p-work00000000000000", "Work", "var(--vf-profile-violet)"],
-    ["p-home00000000000000", "Home", "var(--vf-profile-aqua)"],
-  ].map(([id = "", label = "", swatch]) => ({
+    ["desk", "Default"],
+    ["p-work00000000000000", "Work"],
+    ["p-home00000000000000", "Home"],
+  ].map(([id = "", label = ""]) => ({
     id,
     label,
     group: "profiles",
-    ...(swatch === undefined ? {} : { swatch }),
     ...(id === current ? { current: true } : {}),
   })),
   {
@@ -85,6 +85,7 @@ const profiles = (current: string | undefined): readonly ActChoice[] => [
     group: "new",
     fields: [{ id: "name", label: "Name", kind: "text", value: "", maxLength: 40 }],
   },
+  { id: "browser-settings", label: "Browser settings…", group: "new" },
 ];
 
 /** The pane's device choices as its kind says them (plugins/browser-pane `deviceChoices`), the laptop current. */

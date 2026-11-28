@@ -473,6 +473,33 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
 });
 
 describe("the catalog's plate of the Browser's page (BP-S6; docs/UI_SYSTEM.md, Catalog fidelity)", () => {
+  // BP mend 3 (2026-11-28; docs/UI_SYSTEM.md: a visual constant is DESIGN.md's first) — every browser profile token
+  // tokens.css carries is named in DESIGN.md with its value: the four lights (§2.11) and the chrome badge's four (§8)
+  it("DESIGN.md names every browser profile token tokens.css carries, with its value", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+    const tokens = readFileSync(join(root, "packages/design-kit/src/tokens.css"), "utf8");
+    const design = readFileSync(join(root, "DESIGN.md"), "utf8").replace(/\s+/gu, " ");
+    const named = [...tokens.matchAll(/(--vf-profile-[a-z-]+):\s*([^;]+);/gu)];
+    expect(named.map(([, token]) => token)).toEqual([
+      "--vf-profile-violet",
+      "--vf-profile-aqua",
+      "--vf-profile-rose",
+      "--vf-profile-lime",
+      "--vf-profile-badge",
+      "--vf-profile-badge-name",
+      "--vf-profile-badge-ring-in",
+      "--vf-profile-badge-ring-out",
+    ]);
+    // its value beside it, in prose or in §2.11's table
+    for (const [, token, value] of named) {
+      const said = new RegExp(
+        `\`${token}\`[ |]*\`${(value ?? "").replace(/[()/]/gu, "\\$&")}\``,
+        "u",
+      );
+      expect(said.test(design), token).toBe(true);
+    }
+  });
+
   it("draws the Browser's rows as its manifest declares them", () => {
     const manifest = JSON.parse(
       readFileSync(

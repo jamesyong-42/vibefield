@@ -14,7 +14,7 @@
 //    is whatever the schema actually said. A probe that stops failing fails
 //    generation — the rule it documented is gone, and the docs must move with it.
 
-import { PluginManifestV1 } from "@vibefield/contracts";
+import { HOST_SERVED_ROWS, PluginManifestV1 } from "@vibefield/contracts";
 
 export interface CtxFaceRow {
   readonly face: string;
@@ -184,17 +184,42 @@ function behavior(overrides: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
-/** BP-S6 — the probes mutate this minimal settings act, which the host serves for the browser's power. */
+/** BP-S6 — the probes mutate this minimal settings act, which the host serves for the browser's power. BP mend 3
+ * (2026-11-28): in the host's own words (`HOST_SERVED_ROWS`), which a row the host serves must say. */
 function settingsAct(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    kind: "act",
+    ...HOST_SERVED_ROWS["surface.browser"]?.["clear-all"],
     id: "clear-all",
-    title: "Clear all",
     servedBy: { power: "surface.browser", source: "clear-all" },
-    act: "Clear all…",
-    ask: { line: "This clears everything.", confirm: "Clear all" },
-    destroys: true,
     ...overrides,
+  };
+}
+
+/** BP mend 3 — a plugin with a service of its own that serves a settings row: `x.com.example.demo.rows`. */
+function servesRows(rows: unknown[]): ProbeManifest {
+  return {
+    ...base(),
+    entries: { renderer: "./dist/renderer.js", service: "./dist/service.js" },
+    capabilities: ["services.provide", "storage.self"],
+    contributes: {
+      services: [
+        {
+          namespace: "x.com.example.demo",
+          methods: [
+            {
+              kind: "query",
+              name: "rows",
+              requiredCapability: "storage.self",
+              idempotent: true,
+              locality: "local",
+              input: {},
+              output: {},
+            },
+          ],
+        },
+      ],
+      settings: { properties: {}, rows },
+    },
   };
 }
 
@@ -293,12 +318,20 @@ export const INVARIANT_PROBES: readonly InvariantProbe[] = [
     },
   },
   {
-    topic: "an act that asks first says so with its ellipsis",
+    topic: "a settings row the host serves says the host's words",
     manifest: {
       ...base(),
       capabilities: ["surface.browser"],
-      contributes: { settings: { properties: {}, rows: [settingsAct({ act: "Clear all" })] } },
+      contributes: {
+        settings: { properties: {}, rows: [settingsAct({ act: "Refresh…", destroys: false })] },
+      },
     },
+  },
+  {
+    topic: "an act that asks first says so with its ellipsis",
+    manifest: servesRows([
+      settingsAct({ servedBy: { service: "x.com.example.demo.rows" }, act: "Clear all" }),
+    ]),
   },
   {
     topic: "canvas behaviors require canvas.write",

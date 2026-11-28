@@ -4,6 +4,10 @@
 // and light in the record, its rect on the desk, and where it comes from (a host's service, by the pane's durable key). A
 // head with no badge is the head it was: the same key, the same layout. No GPU and no DOM: the head is drawn on a context
 // that measures every letter at half its size (a Node canvas is the head maker's alone — imports.test.ts).
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   BROWSER_PROFILES,
   type BrowserProfiles,
@@ -18,6 +22,7 @@ import { describe, expect, it, vi } from "vitest";
 import lent from "../playground/services";
 import {
   BADGE_MASK_MARGIN,
+  BADGE_PALETTE,
   type BadgePlace,
   BROWSER,
   BROWSER_PANE_PALETTE,
@@ -570,6 +575,22 @@ describe("the record: where the badge lies, its light, and its flag", () => {
     expect(paneLook(host).badge).toEqual(look.badge);
   });
 
+  // BP mend 3 (2026-11-28; DESIGN.md §2.11, docs/UI_SYSTEM.md: a visual constant is DESIGN.md's, projected into tokens.css)
+  // — the pane's own copy of the four lights, its name's near-white and the film's black are HELD TO tokens.css: a retune
+  // there that leaves the glass on the old colours is red here (the palette above checks hex literals of its own).
+  it("its four lights, its name's light and the film's black are tokens.css's, value for value", () => {
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../packages/design-kit/src/tokens.css"),
+      "utf8",
+    );
+    const token = (name: string): string | undefined =>
+      new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6});`, "u").exec(css)?.[1]?.toLowerCase();
+    for (const [id, ref] of Object.entries(BADGE_PALETTE.lights))
+      expect(ref.css, id).toBe(token(`vf-profile-${id}`));
+    expect(BADGE_PALETTE.name.css).toBe(token("vf-profile-badge-name"));
+    expect(BROWSER_PANE_PALETTE.panelOff.css).toBe(token("vf-profile-badge"));
+  });
+
   it("its rect on the desk is the capsule as the pane's own eye sees it — bigger when the pane is lifted", () => {
     const r = badgeRect(G, place);
     const k = G.eye.h / (G.eye.h - G.centre[2]);
@@ -806,6 +827,58 @@ describe("the kind wears it: its head says the badge, its record the light — a
     const ctx = ctxOf({}, local);
     const r = k.record(k.resolve(ctx) as PaneGeometry, ctx) as PaneInstance;
     expect(r.head.key.includes("say:Couldn’t save that. Try again.")).toBe(true);
+  });
+
+  // BP mend 3 (2026-11-28) — the badge's tap target and its list's anchor come from the SAME build as its drawing: the G the
+  // desk keeps for its picks carries the place the record just laid, as the desk runs them (resolve, then record). It
+  // read the last head's in resolve, so a redirect that moved the address left the tap where the badge had been.
+  it("the G the desk keeps carries the badge the record just laid — a moved address, a capsule saying something", async () => {
+    const at = (x: number): BadgePlace => ({ cap: [x, -215.4, 15, 8.1], dot: [x - 10, 1.97] });
+    const moving: HeadRaster = {
+      raster: (_S, st) => ({
+        bytes: new Uint8Array(8 * 6 * 4),
+        width: 8,
+        height: 6,
+        h: 2,
+        at: 4,
+        ...(st.badge === undefined || st.saying !== undefined
+          ? {}
+          : { badge: at(-20 - st.display.length) }),
+      }),
+    };
+    const profiles: BrowserProfiles = {
+      list: () => [{ id: "desk", name: "Default", light: null }],
+      own: () => "desk",
+      choose: async () => ({ is: "refused", said: "Couldn’t save that. Try again." }),
+      create: async () => ({ is: "refused", said: "Couldn’t save that. Try again." }),
+    };
+    const local = createPaneLocal({
+      pass: () => undefined,
+      use: <T>(key: { name: string }) =>
+        (key.name === HEAD_RASTER.name
+          ? moving
+          : key.name === PANE_BADGES.name
+            ? { badge: () => WORK }
+            : key.name === BROWSER_PROFILES.name
+              ? profiles
+              : undefined) as T | undefined,
+      keyOf: (e: Entity) => `peer-${e}`,
+    });
+    const build = (props: Record<string, unknown>) => {
+      const ctx = ctxOf(props, local);
+      const G = k.resolve(ctx) as PaneGeometry;
+      k.record(G, ctx);
+      return G;
+    };
+    const first = build({ url: "about:blank" });
+    expect(first.badge).toEqual(local.badgePlace(1 as Entity));
+    const moved = build({ url: "https://a-much-longer-address.example.com/" });
+    expect(moved.badge).toEqual(local.badgePlace(1 as Entity));
+    expect(moved.badge).not.toEqual(first.badge);
+    // a capsule saying something lays no badge: nothing of the old one stays tappable over the words
+    local.chooseProfile?.([1 as Entity], { id: "p-work00000000000000" });
+    await new Promise((done) => setTimeout(done, 0));
+    expect(build({ url: "about:blank" }).badge).toBeUndefined();
   });
 
   it("by night its light lays a pool on the mat, so a blank pane's quad grows by the glow's reach, as a lit page's does", () => {

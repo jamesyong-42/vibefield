@@ -102,7 +102,7 @@ import {
   readoutKey,
 } from "./notice";
 import { PAGE_REMAKE_MS } from "./pass";
-import { NEW_PROFILE, profileChoices } from "./profile";
+import { BROWSER_SETTINGS, NEW_PROFILE, profileChoices } from "./profile";
 
 /** The pass's doors the local reads (the root pass, once the ground has made it). */
 interface PaneDoors {
@@ -559,6 +559,16 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
         const key = own === undefined ? undefined : host?.keyOf?.(e);
         if (own === undefined || key === undefined) return false;
         panes.push({ e, key, own });
+      }
+      // BP mend 3: Browser settings… opens the Browser's page in Plugins… (the host's door), for the first pane's kind
+      if (taken.id === BROWSER_SETTINGS) {
+        const [first] = panes;
+        if (first === undefined || profiles.openSettings === undefined) return false;
+        try {
+          return profiles.openSettings(first.key) === true;
+        } catch {
+          return false;
+        }
       }
       if (taken.id === NEW_PROFILE) {
         const name = taken.values?.name;

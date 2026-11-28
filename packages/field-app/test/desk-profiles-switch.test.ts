@@ -6,6 +6,8 @@
 // same door and land the same profile, and the profile the pane now reads is another face's entry (a new surface). A run's
 // pane and one that lives on another desktop are none of the person's here. An agent never switches one: no agent tool
 // names a profile, and the store refuses an agent's token (fieldd's objects-home-doors rows).
+
+import { Camera, guardedTransaction, Position } from "@vibecook/ice";
 import {
   BROWSER_PROFILE_PROP,
   type BrowserProfiles,
@@ -21,6 +23,7 @@ import { publishHomes } from "../src/field/desk/homes/homes";
 import { paneProfileOf, profileAtMaking } from "../src/field/desk/profiles/pane-profile";
 import {
   badgeOnScreen,
+  badgeStandOf,
   createProfileMenu,
   placeProfileMenu,
   profileMenuRows,
@@ -358,9 +361,10 @@ describe("BP-S5b — the badge's list: its rows and where it grows", () => {
       ],
       own: (key: string) => (key === "mine" ? WORK : undefined),
     };
+    // (BP mend 3: by name alone — no light)
     expect(profileMenuRows(door, "mine")).toEqual([
-      { id: "desk", name: "Default", light: null, current: false },
-      { id: WORK, name: "Work", light: "violet", current: true },
+      { id: "desk", name: "Default", current: false },
+      { id: WORK, name: "Work", current: true },
     ]);
     expect(profileMenuRows(door, "a run's")).toBeUndefined();
     expect(profileMenuRows({ ...door, list: () => undefined }, "mine")).toBeUndefined();
@@ -483,5 +487,37 @@ describe("BP-S5b (EL7) — an agent never switches a pane's profile", () => {
       .map(([name]) => [name, scopeOf(name)]);
     expect(taking).toEqual([["agent_spawn", "profiles"]]);
     expect(JSON.stringify(pane.browserPaneManifest)).toContain('"tools":[]');
+  });
+});
+
+// BP mend 3 (2026-11-28; §8 "Its list": it closes as a choice's list does) — where the list grew from, as the window reads it:
+// the desk's camera and the pane. A zoom, a pan or the pane moved is another stand, and the list closes on it.
+describe("BP mend 3 — where the badge's list grew from", () => {
+  it("is the camera and the pane: a zoom, a pan and the pane moved each change it; nothing else does", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const at = badgeStandOf(d.ce, key);
+    expect(at).toBeDefined();
+    expect(badgeStandOf(d.ce, key)).toBe(at);
+    const camera = d.ce.world.getResource(Camera) ?? { x: 0, y: 0, zoom: 1 };
+    d.ce.world.setResource(Camera, { ...camera, zoom: camera.zoom * 1.25 });
+    const zoomed = badgeStandOf(d.ce, key);
+    expect(zoomed).not.toBe(at);
+    d.ce.world.setResource(Camera, { ...camera, x: camera.x + 40 });
+    expect(badgeStandOf(d.ce, key)).not.toBe(zoomed);
+    d.ce.world.setResource(Camera, camera);
+    expect(badgeStandOf(d.ce, key)).toBe(at);
+    const e = d.entity(key);
+    if (e === undefined) throw new Error("no pane");
+    const pos = d.ce.world.get(e, Position) ?? { x: 0, y: 0 };
+    const session = d.ce.docs.current();
+    if (session === undefined) throw new Error("no document");
+    guardedTransaction(session.store, d.ce.world, (tx) => {
+      tx.edit(e).set(Position, { x: pos.x + 12, y: pos.y });
+    });
+    expect(badgeStandOf(d.ce, key)).not.toBe(at);
+    expect(badgeStandOf(d.ce, "no-such-pane")).toBeUndefined();
   });
 });

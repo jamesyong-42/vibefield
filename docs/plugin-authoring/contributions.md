@@ -223,6 +223,10 @@ confirm in the danger ink, and its word ends with `…`. Each row names what
 serves it in `servedBy`: `{ service }`, a method its own services declare, sent
 a `SettingsRowRequest`; or `{ power, source }`, the host, for a capability the
 manifest asks for. Nothing in them is stored, and no code reads them.
+A row the host serves says the host's words (contracts `HOST_SERVED_ROWS`):
+its title, line, act word, ask, `destroys`, `removes` and `add` must equal
+them, and the law refuses one that words them otherwise, or names a source
+the host does not serve. A manifest places such a row; it never words it.
 
 Row kinds:
 

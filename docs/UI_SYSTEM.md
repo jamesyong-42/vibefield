@@ -274,6 +274,14 @@ The catalog currently mounts these shipping views directly:
   builds it, MK-6 its plates)" and named Discover's empty plate "No plugin registry yet". MK-4a
   mounted it with its plates (DESIGN.md §8's own correction, MK-4a's Q7), and Discover's words are
   "Nothing to discover yet" since MK-O5 (James's pick, 2026-11-11 22:34:14Z).*
+  *Added 2026-11-28 (BP mend 3; BP-S6 and BP mend 2 built them):* the BP plates. The Browser's page with its two
+  host-served rows (this Mac's browser profiles, Clear all browsing data) mounts the shipping page over
+  `plugins-fixtures.ts`'s fixture main (`BROWSER_SETTINGS_ROWS`, `PLUGINS_FIXTURE_BROWSER_SNAPSHOT`), as
+  `sections/PluginsSection.tsx` holds them. The badge's list (`PaneProfileMenuPreview.tsx`, in
+  `sections/ChromeSection.tsx`) mounts the shipping `PaneProfileMenu` over a fixture `BROWSER_PROFILES` door and a list
+  that stands open, binding none of the window's closers and taking no focus. And the selection bar's Browser profile
+  cell rides `SelectionBarPreview.tsx`'s pane fixture through the product's model. None is a copy of its markup or CSS
+  (`ui-system-boundaries.test.ts` holds both).
 - the desk's selection bar (DK-11): `SelectionBarView` over fixture selections, a plate per state —
   one object with its kind's own act (drawn by the bar's one path renderer), two ("Make a card";
   *amended 2026-11-14, item 400: this said "Send 2 to…"*), taped ("Lift the tape"), a missing face

@@ -11,7 +11,7 @@ import { BROWSER_ROW_WORDS } from "../frame/plugins/plugins-words";
 // BP mend 2 (2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"; docs/UI_SYSTEM.md, Catalog fidelity) — THE
 // BADGE'S LIST on its plate: the shipping `PaneProfileMenu` over a fixture adapter, never a copy of its markup or CSS. The
 // catalog stands in for two things the window supplies. One is the host's `BROWSER_PROFILES` door: this Mac's three
-// profiles (Default, unlit, and two named ones with their lights), the pane's own marked, a switch that moves the mark,
+// profiles (Default and two named ones, by name alone: BP mend 3), the pane's own marked, a switch that moves the mark,
 // and a way into Plugins… so the list's foot shows. The other is the window's one list, a store whose list stands open on
 // the plate and is never closed by it. The rows are read by the product's own `profileMenuRows`, placed by its own
 // `placeProfileMenu` from the badge's box in the plate's view, and said in its own words. The pane and its badge are

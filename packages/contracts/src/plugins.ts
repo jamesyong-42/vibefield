@@ -1257,6 +1257,110 @@ export const SettingsRowContribution: z.ZodType<
 > = z.discriminatedUnion("kind", [SettingsListRow, SettingsActRow]);
 export type SettingsRowContribution = z.infer<typeof SettingsRowContribution>;
 
+/**
+ * BP mend 3 (2026-11-28; DESIGN.md §9 "The Browser's rows", their questions) — THE HOST PINS THE WORDS OF A ROW IT SERVES.
+ * A row the host serves for a power acts on what the host keeps (the Browser's: main's browser profiles), so what it says
+ * is the host's to say, never a manifest's: a plugin holding `surface.browser` could otherwise put main's Clear all and
+ * Delete… under words of its own ("Refresh…", in no danger ink). For each power and source the host serves, its title,
+ * its line, its act word, its ask's line and confirm, whether it destroys and (an item's act) whether it removes, and a
+ * list's add, are these. A manifest may PLACE such a row (its id, its place among the rows, the power and source), never
+ * WORD it: the law refuses a row whose words differ from these, or one for a source the host does not serve, and the page
+ * draws these whatever a record carries.
+ */
+export const HOST_SERVED_ROWS: Readonly<
+  Record<
+    string,
+    Readonly<
+      Record<
+        string,
+        Omit<SettingsListRow, "id" | "servedBy"> | Omit<SettingsActRow, "id" | "servedBy">
+      >
+    >
+  >
+> = {
+  "surface.browser": {
+    profiles: {
+      kind: "list",
+      title: "Browser profiles",
+      description: "Each keeps its own sign-ins and site data, on this Mac.",
+      itemActs: [
+        {
+          id: "clear",
+          act: "Clear data…",
+          ask: {
+            line: "This signs {name} out of every site and deletes what its sites stored on this Mac. Its open pages reload.",
+            confirm: "Clear data",
+          },
+          destroys: true,
+        },
+        {
+          id: "delete",
+          act: "Delete…",
+          ask: {
+            line: "This deletes {name} and what its sites stored on this Mac. Its panes stay on your desk and ask for another profile.",
+            confirm: "Delete",
+          },
+          destroys: true,
+          removes: true,
+        },
+      ],
+      add: { act: "New browser profile…", confirm: "Create" },
+    },
+    "clear-all": {
+      kind: "act",
+      title: "Clear all browsing data",
+      description: "Signs every profile out of every site, open or not.",
+      act: "Clear all data…",
+      ask: {
+        line: "This signs every browser profile out of every site and deletes what their sites stored on this Mac, open or not. Open pages reload.",
+        confirm: "Clear all data",
+      },
+      destroys: true,
+    },
+  },
+};
+
+/** BP mend 3 — the host's words for the row it serves for `power` by `source`, or undefined: it serves none there. */
+export function hostServedRow(
+  power: string,
+  source: string,
+): (typeof HOST_SERVED_ROWS)[string][string] | undefined {
+  const sources = Object.hasOwn(HOST_SERVED_ROWS, power) ? HOST_SERVED_ROWS[power] : undefined;
+  return sources !== undefined && Object.hasOwn(sources, source) ? sources[source] : undefined;
+}
+
+/** BP mend 3 — a declared row's words, as the host pins them: what a manifest may not change (its id and server aside). */
+export function rowWords(row: Record<string, unknown>): string {
+  const act = (a: Record<string, unknown>) => {
+    const ask = (a["ask"] ?? {}) as Record<string, unknown>;
+    return {
+      id: a["id"],
+      act: a["act"],
+      ask: { line: ask["line"], confirm: ask["confirm"] },
+      destroys: a["destroys"],
+      removes: a["removes"] === true,
+    };
+  };
+  const add = row["add"] as Record<string, unknown> | undefined;
+  return JSON.stringify(
+    row["kind"] === "act"
+      ? {
+          kind: "act",
+          title: row["title"],
+          description: row["description"] ?? null,
+          ...act(row),
+          id: undefined,
+        }
+      : {
+          kind: row["kind"],
+          title: row["title"],
+          description: row["description"] ?? null,
+          itemActs: ((row["itemActs"] ?? []) as Record<string, unknown>[]).map(act),
+          add: add === undefined ? null : { act: add["act"], confirm: add["confirm"] },
+        },
+  );
+}
+
 /** What the page sends a row's service method (`servedBy.service`): `read` a list's items; `act` one of its acts, on
  * an item of a list or (with no `item`) the act row's own; `add` a list's new item by its name. `row` names the row, so
  * one method may serve several. */
@@ -1833,6 +1937,24 @@ export const PluginManifestV1: z.ZodEffects<typeof PluginManifestV1Shape> =
           `settings row ${row.id} is served for ${server.power}, a power the plugin does not ask for`,
           [...path, "servedBy", "power"],
         );
+      else if (typeof server.power === "string") {
+        // BP mend 3 (2026-11-28): the host's words, never the manifest's, for a row it serves
+        const source = (row.servedBy as { source?: unknown }).source;
+        const pinned = typeof source === "string" ? hostServedRow(server.power, source) : undefined;
+        if (pinned === undefined)
+          issue(
+            `settings row ${row.id}: the host serves no ${String(source)} for ${server.power}`,
+            [...path, "servedBy", "source"],
+          );
+        else if (
+          rowWords(row as unknown as Record<string, unknown>) !==
+          rowWords(pinned as unknown as Record<string, unknown>)
+        )
+          issue(
+            `settings row ${row.id}: a row the host serves says the host's words (HOST_SERVED_ROWS), never its own`,
+            path,
+          );
+      }
       const words =
         row.kind === "act"
           ? [row.act]

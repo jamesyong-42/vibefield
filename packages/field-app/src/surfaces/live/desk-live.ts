@@ -1236,6 +1236,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     for (const key of [...ghostsRested]) if (!kept.has(key)) ghostsRested.delete(key);
     return rows;
   };
+  /** BP mend 3 — pages a switch left that were being rested when the switch let go of them: let go when the rest ends. */
+  const leaveAfterRest = new Set<string>();
   /** A let-go page PUT TO REST (its slot is wanted): asked hibernated through a lane of the service's own, let go again
    * once it says so. Its still is the last one taken while its pane stood (nothing is read of a page nobody shows). */
   const restGhost = (key: string): Promise<void> => {
@@ -1259,8 +1261,11 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
         off?.();
         handle.release();
         ghostsResting.delete(key);
-        // (a pane back on the desk meanwhile — an undo — is a lane's again, and no ghost)
-        if (!laneHolds(key)) ghostsRested.add(key);
+        // BP mend 3: a page a switch left is let go now that its rest is over (`letGoOthers`)
+        if (leaveAfterRest.delete(key) && !laneHolds(key) && pool.drop?.(poolKey(key)) === true) {
+          gone.delete(key);
+          ghostsRested.delete(key);
+        } else if (!laneHolds(key)) ghostsRested.add(key);
         counts.rests += 1;
         resolve();
       };
@@ -1282,10 +1287,16 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     const own = poolKey(entry);
     const base = poolKey(key);
     for (const row of pool.snapshot().entries) {
-      if (row.key === own || row.holders !== 0) continue;
+      if (row.key === own) continue;
       if (row.key !== base && !row.key.startsWith(`${base}~p-`)) continue;
-      if (!pool.drop(row.key)) continue;
       const ghost = row.key.slice(POOL_PREFIX.length);
+      // BP mend 3 (2026-11-28): at the cap the face's close plans again at once, and the page it left may be held by the
+      // service's own resting lane: it is let go once that rest ends, never left in the grace to be held again
+      if (row.holders !== 0) {
+        if (ghostsResting.has(ghost)) leaveAfterRest.add(ghost);
+        continue;
+      }
+      if (!pool.drop(row.key)) continue;
       gone.delete(ghost);
       ghostsRested.delete(ghost);
     }
@@ -2691,9 +2702,27 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       counts.stillsShown += 1;
       return true;
     };
+    /** BP mend 3 (2026-11-28; DESIGN.md §9, Delete…'s ask: "This deletes Work and what its sites stored on this Mac"): its
+     * browser profile was DELETED — main ended its page, or the pane names a profile this Mac removed. Its photograph is
+     * of that profile's pages: forgotten off the shelf (`wipeStills`), and never shown under its notice. */
+    const profileDeleted = (): boolean => {
+      if (profileGone) return true;
+      const now = deps.profileOf?.(key);
+      return now?.is === "failed" && now.why === "removed" && profileRefOf(now) === profile;
+    };
+    let stillsWiped = false;
+    const wipeStills = (): void => {
+      if (stillsWiped || closed) return;
+      stillsWiped = true;
+      dropWaiting();
+      letGo();
+      forgetNow(key);
+      wordsOwed = true;
+      tell();
+    };
     /** Does the face want its still now: its page failed (the still of THAT address stands under the words), or no live
-     * frame of the page as it is has landed in its texture. */
-    const wantsStill = (): boolean => failing(handle.state) || !liveShown;
+     * frame of the page as it is has landed in its texture — never once its profile was deleted (BP mend 3). */
+    const wantsStill = (): boolean => !profileDeleted() && (failing(handle.state) || !liveShown);
     /**
      * PT-5b — THE STILL, SHOWN: where the shelf keeps one OF THE ADDRESS THE PANE IS AT (a still is a photograph of one
      * address — the document may have moved the pane while this device was away: then the film, and the next take replaces
@@ -2701,6 +2730,11 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
      */
     const showStill = (): Promise<void> => {
       if (closed || !stillsKept()) return Promise.resolve();
+      // BP mend 3: a deleted profile's still is forgotten, never shown
+      if (profileDeleted()) {
+        wipeStills();
+        return Promise.resolve();
+      }
       showing += 1;
       const turn = showing;
       const mine = (kept: PageStill): boolean =>
@@ -2756,7 +2790,11 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       const allowedBefore = seat.allowed;
       // BP-S7 (2026-11-27): the lane the host closed said why on its last summary, read off the presentation that held
       // it (before the next one replaces it): a page ended because its browser profile was deleted
-      if (lostNow && profileEnded(presentation?.summary)) profileGone = true;
+      if (lostNow && profileEnded(presentation?.summary)) {
+        profileGone = true;
+        // BP mend 3: and what it last showed of that profile's pages goes with it
+        wipeStills();
+      }
       if (state.presentation !== presentation) listen(state.presentation);
       // a lane gone live is told the spec's device (a page re-bound after a reload may have been told another)
       if (state.status === "live") tellDevice();

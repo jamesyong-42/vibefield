@@ -20,6 +20,7 @@ import {
 } from "../src/field/desk/profiles/pane-profile";
 import {
   createWindowProfiles,
+  relistMs,
   type WindowProfilesState,
 } from "../src/field/desk/profiles/window-profiles";
 import type { FieldBrowserProfilesHost } from "../src/host";
@@ -134,6 +135,56 @@ describe("BP-S4 — this Mac's list as the window holds it", () => {
       expect(list.state()).toEqual({ is: "unreadable" });
       list.dispose();
     }
+  });
+
+  // BP mend 3 (2026-11-28): it read main's list ONCE — a first read that failed (no user attached yet, the file briefly
+  // unreadable) left every named pane saying it can't read the list until a reload. It asks again until a read lists:
+  // after 1 s, then twice as long each time, at most a minute; a change main tells meanwhile is the list.
+  it("a failed read is asked again, waiting longer each time, until it lists — and stops once main tells a change or it is disposed", async () => {
+    const answers: Promise<BrowserProfilesListResult>[] = [
+      Promise.reject(new Error("no user attached yet")),
+      Promise.resolve({ status: "unreadable", problem: "unreadable" }),
+      Promise.resolve({ status: "listed", list: LIST }),
+    ];
+    let asked = 0;
+    const main = fakeMain(Promise.resolve({ status: "listed", list: LIST }));
+    const door = {
+      ...main.door,
+      list: () =>
+        answers[Math.min(asked++, answers.length - 1)] as Promise<BrowserProfilesListResult>,
+    } as FieldBrowserProfilesHost;
+    const waits: number[] = [];
+    let due: (() => void) | undefined;
+    const list = createWindowProfiles(door, (ms, fn) => {
+      waits.push(ms);
+      due = fn;
+      return () => {
+        due = undefined;
+      };
+    });
+    await microtasks();
+    expect(list.state()).toEqual({ is: "unreadable" });
+    due?.();
+    await microtasks();
+    expect(list.state()).toEqual({ is: "unreadable" });
+    due?.();
+    await microtasks();
+    expect(list.state()).toEqual({ is: "listed", list: LIST });
+    expect([asked, waits]).toEqual([3, [1000, 2000]]);
+    expect(relistMs(1)).toBe(1000);
+    expect(relistMs(12)).toBe(60_000);
+    list.dispose();
+    // a change told stops the asking; so does dispose
+    const told = fakeMain(Promise.reject(new Error("no")));
+    let cancelled = 0;
+    const again = createWindowProfiles(told.door, () => () => {
+      cancelled += 1;
+    });
+    await microtasks();
+    told.tell(LIST);
+    expect(again.state()).toEqual({ is: "listed", list: LIST });
+    expect(cancelled).toBe(1);
+    again.dispose();
   });
 
   it("a change main told while the first read was in flight outranks the read's older answer; no door: `absent`", async () => {

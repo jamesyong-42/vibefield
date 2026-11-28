@@ -1,4 +1,5 @@
 import {
+  hostServedRow,
   PLUGIN_POWER_WORDS,
   type PluginPowerId,
   type PluginPowerWords,
@@ -975,10 +976,19 @@ function serverOf(record: PluginRecord, row: DeclaredRow): RowServer | null {
     : null;
 }
 
-/** BP-S6: a declared row that keeps no value, as the page draws it, or null where nothing here serves it. */
-function servedRowOf(record: PluginRecord, row: DeclaredRow): PageServedRow | null {
-  const server = serverOf(record, row);
+/** BP-S6: a declared row that keeps no value, as the page draws it, or null where nothing here serves it. BP mend 3
+ * (2026-11-28; contracts `HOST_SERVED_ROWS`): a row the host serves for a power says the HOST's words — its title, its
+ * line, its act word, its ask, whether it destroys or removes, a list's add — whatever the record carries; a source the
+ * host does not serve, or a kind other than the host's, gives no row. A manifest places such a row, never words it. */
+function servedRowOf(record: PluginRecord, declared: DeclaredRow): PageServedRow | null {
+  const server = serverOf(record, declared);
   if (server === null) return null;
+  let row: DeclaredRow = declared;
+  if (server.by === "power") {
+    const pinned = hostServedRow(server.power, server.source);
+    if (pinned === undefined || pinned.kind !== declared.kind) return null;
+    row = { ...pinned, id: declared.id, servedBy: declared.servedBy } as DeclaredRow;
+  }
   const said = { key: row.id, title: row.title, description: row.description ?? null, server };
   if (row.kind === "act") {
     return {

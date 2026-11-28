@@ -38,6 +38,7 @@ import { stillBadge, stillSplit } from "./head-still";
 import { PANE_ON_ITS_BOARD, type PaneWhere, paneProps } from "./home";
 import { BROWSER_PANE_KIND, PANE_SCHEMES, type PaneScheme, SAMPLE_URL } from "./ids";
 import {
+  type BadgePlace,
   BROWSER,
   type BrowserLaw,
   castPane,
@@ -213,6 +214,13 @@ export function paneOpening(law: BrowserLaw = BROWSER): OpenBinding {
   };
 }
 
+/** BP mend 3 — the badge's place on the G the desk keeps for this build (resolve made it; the record lays the head). */
+function placeBadge(G: PaneGeometry, place: BadgePlace | undefined): void {
+  const kept = G as { badge?: BadgePlace };
+  if (place === undefined) delete kept.badge;
+  else kept.badge = place;
+}
+
 /** The film's words' light as a CSS colour: the look's notice ink (PT-5b). */
 const inkOf = (look: PaneLookValues): string => {
   const [r, g, b] = look.notice;
@@ -383,6 +391,10 @@ export function browserPaneKind(
       const tpu = bandDensity(S, bandFor(ctx.view.zoom * ctx.view.dpr));
       const laid = local?.head(ctx.entity, S, state, tpu);
       const head = headPlanOf(laid?.key ?? headKey(S, state, tpu), laid?.bitmap);
+      // BP mend 3 (2026-11-28): the badge's tap target and its list's anchor are the head's JUST laid — this build's, never
+      // the last one's. The desk keeps this G for its picks (pickPane, the tap, the held part, the list's rect), so it is
+      // given the place now: a redirect that moves the address, or a capsule saying something (no badge), moves them too.
+      placeBadge(G, badge === undefined ? undefined : local?.badgePlace(ctx.entity));
       const t = face?.texture();
       // A FAILED PAGE says why in a person's words (the lent raster draws them — none lent, no words), with "Try again"
       // where there is something to try — over the FILM, or (PT-5b) over the page's last still where the host shows one

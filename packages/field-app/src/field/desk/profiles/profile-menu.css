@@ -1,9 +1,9 @@
 /* THE BADGE'S LIST (track BP, BP-S5b, 2026-11-28; DESIGN.md §8 "A pane's browser profile", "Its list"; §5 "Menus are
  * solid"): the frame's solid menu (menu.css's anatomy) grown from a pane's badge — placed by the view
  * (`--vf-profile-menu-x`, `-y`, `-h` while it scrolls), over the stage and under the frame, the bar's layer. Each
- * profile's row: the check 14 at its start in primary ink (as a choice's list checks), the profile's light a 6 dot
- * (§2.11, the chrome's badge's dot: one value in both themes), the name. A hairline, then New browser profile…, its
- * Name field opening under it with Create at its end. Tokens only. */
+ * profile's row: the check 14 at its start in primary ink (as a choice's list checks), then the name. BP mend 3
+ * (2026-11-28; §2.11): by name alone — a profile's light is drawn in one place, the badge, and this list drew a dot.
+ * A hairline, then New browser profile…, its Name field opening under it with Create at its end. Tokens only. */
 
 .vf-profile-menu {
   position: absolute;
@@ -35,34 +35,6 @@
   flex: none;
   align-items: center;
   color: var(--vf-text-primary);
-}
-
-/* a profile's light: a 6 dot with its own glow; Default wears none (its place kept, the names in one column) */
-.vf-profile-menu-light {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-}
-
-.vf-profile-menu-light[data-light="violet"] {
-  background: var(--vf-profile-violet);
-  box-shadow: 0 0 4px var(--vf-profile-violet);
-}
-
-.vf-profile-menu-light[data-light="aqua"] {
-  background: var(--vf-profile-aqua);
-  box-shadow: 0 0 4px var(--vf-profile-aqua);
-}
-
-.vf-profile-menu-light[data-light="rose"] {
-  background: var(--vf-profile-rose);
-  box-shadow: 0 0 4px var(--vf-profile-rose);
-}
-
-.vf-profile-menu-light[data-light="lime"] {
-  background: var(--vf-profile-lime);
-  box-shadow: 0 0 4px var(--vf-profile-lime);
 }
 
 .vf-profile-menu-name {
@@ -135,10 +107,11 @@
   cursor: default;
 }
 
-/* a refusal in the form's words, under the rows */
+/* a refusal in the form's words, under the rows: the attention ink (§2.5 keeps danger for the act that destroys; BP mend
+ * 3, 2026-11-28, where it wore the danger ink) */
 .vf-profile-menu-said {
   margin: 0;
   padding: 2px 10px 6px 34px;
-  color: var(--vf-ink-danger);
+  color: var(--vf-ink-attention);
   font: 400 11px / 1.35 var(--vf-font-sans);
 }

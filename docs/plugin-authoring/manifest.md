@@ -47,6 +47,7 @@ the schema itself says — `check` prints it verbatim with a pointer.
 | settings access from code requires storage.self | `capabilities` | settings access from code requires the storage.self capability |
 | a settings row the host serves is served for a power the plugin asks for | `contributes.settings.rows.0.servedBy.power` | settings row clear-all is served for surface.browser, a power the plugin does not ask for |
 | a settings row the plugin serves is served by a method its own services declare | `contributes.settings.rows.0.servedBy.service` | settings row clear-all is served by x.com.example.demo.rows, a method the plugin's services do not declare |
+| a settings row the host serves says the host's words | `contributes.settings.rows.0` | `settings row clear-all: a row the host serves says the host's words (HOST_SERVED_ROWS), never its own` |
 | an act that asks first says so with its ellipsis | `contributes.settings.rows.0` | settings row clear-all: an act that asks first ends its word with … |
 | canvas behaviors require canvas.write | `capabilities` | canvas behaviors require the canvas.write capability |
 | onStartup is a background power, and pays the honesty tax | `activation` | onStartup requires entries.service |

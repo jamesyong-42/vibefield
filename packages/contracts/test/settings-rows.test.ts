@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SanitizedContributions } from "../src/plugin-registry";
 import {
+  HOST_SERVED_ROWS,
   PluginManifestV1,
+  type SettingsActRow,
   SettingsContribution,
+  type SettingsListRow,
   SettingsRowDone,
   SettingsRowItems,
   SettingsRowRequest,
@@ -14,39 +17,24 @@ import {
 // what serves it: a method of the plugin's own service, or the host, for a power the plugin asks for. The law refuses a
 // row whose server the plugin does not declare, and an act with no ask.
 
-const PROFILES = {
-  kind: "list",
+// (BP mend 3, 2026-11-28: a row the host serves says the host's words, HOST_SERVED_ROWS; these took shorter ones of
+// their own)
+const PROFILES: SettingsListRow = {
+  ...(HOST_SERVED_ROWS["surface.browser"]?.["profiles"] as Omit<
+    SettingsListRow,
+    "id" | "servedBy"
+  >),
   id: "profiles",
-  title: "Browser profiles",
-  description: "Each keeps its own sign-ins and site data, on this Mac.",
   servedBy: { power: "surface.browser", source: "profiles" },
-  itemActs: [
-    {
-      id: "clear",
-      act: "Clear data…",
-      ask: { line: "This signs {name} out of every site.", confirm: "Clear data" },
-      destroys: true,
-    },
-    {
-      id: "delete",
-      act: "Delete…",
-      ask: { line: "This deletes {name}.", confirm: "Delete" },
-      destroys: true,
-      removes: true,
-    },
-  ],
-  add: { act: "New browser profile…", confirm: "Create" },
 };
 
-const CLEAR_ALL = {
-  kind: "act",
+const CLEAR_ALL: SettingsActRow = {
+  ...(HOST_SERVED_ROWS["surface.browser"]?.["clear-all"] as Omit<
+    SettingsActRow,
+    "id" | "servedBy"
+  >),
   id: "clear-all",
-  title: "Clear all browsing data",
-  description: "Signs every profile out of every site, open or not.",
   servedBy: { power: "surface.browser", source: "clear-all" },
-  act: "Clear all data…",
-  ask: { line: "This signs every browser profile out of every site.", confirm: "Clear all data" },
-  destroys: true,
 };
 
 /** A plugin with a renderer, asking for the browser's power, and declaring the given settings. */
@@ -189,7 +177,7 @@ describe("the settings rows that keep no value (BP-S6; DESIGN.md §8 'Two more k
     const wordless = { ...CLEAR_ALL, ask: { line: "It clears.", confirm: "" } };
     expect(issues(manifest({ properties: {}, rows: [wordless] }))).not.toBe("");
     // an item's act the same
-    const [clear, remove] = PROFILES.itemActs;
+    const [clear, remove] = PROFILES.itemActs ?? [];
     const { destroys: _gone, ...itemSilent } = clear ?? {};
     const list = { ...PROFILES, itemActs: [itemSilent, remove] };
     expect(issues(manifest({ properties: {}, rows: [list] }))).not.toBe("");
@@ -200,7 +188,7 @@ describe("the settings rows that keep no value (BP-S6; DESIGN.md §8 'Two more k
     expect(issues(manifest({ properties: {}, rows: [bare] }))).toMatch(
       /settings row clear-all: an act that asks first ends its word with …/,
     );
-    const [clear, remove] = PROFILES.itemActs;
+    const [clear, remove] = PROFILES.itemActs ?? [];
     const item = { ...PROFILES, itemActs: [{ ...clear, act: "Clear data" }, remove] };
     expect(issues(manifest({ properties: {}, rows: [item] }))).toMatch(
       /settings row profiles: an act that asks first ends its word with …/,
@@ -219,7 +207,7 @@ describe("the settings rows that keep no value (BP-S6; DESIGN.md §8 'Two more k
     expect(
       issues(manifest({ properties: value, rows: [CLEAR_ALL] }, { capabilities: [] })),
     ).toMatch(/duplicate settings ids: clear-all/);
-    const [clear] = PROFILES.itemActs;
+    const [clear] = PROFILES.itemActs ?? [];
     const twice = { ...PROFILES, itemActs: [clear, clear] };
     expect(issues(manifest({ properties: {}, rows: [twice] }))).toMatch(
       /settings row profiles: duplicate item acts: clear/,
@@ -278,5 +266,44 @@ describe("what a row's service method is sent, and answers (BP-S6)", () => {
     expect(SettingsRowItems.safeParse({ items: [{ id: "a" }] }).success).toBe(false);
     expect(SettingsRowDone.parse({ said: "Cleared." }).said).toBe("Cleared.");
     expect(SettingsRowDone.parse({}).said).toBeUndefined();
+  });
+});
+
+// BP mend 3 (2026-11-28; contracts HOST_SERVED_ROWS) — THE HOST PINS THE WORDS OF A ROW IT SERVES: a plugin holding the
+// Browser's power could put main's Clear all and Delete… under its own words ("Refresh…", in no danger ink, sending
+// {all: true}). A manifest may place such a row, never word it: the law refuses a row whose words differ from the host's,
+// and one for a source the host does not serve.
+describe("BP mend 3 — a row the host serves says the host's words", () => {
+  const refusedFor = (rows: unknown[]): string[] => {
+    const parsed = validatePluginManifest(manifest({ properties: {}, rows }));
+    return parsed.ok ? [] : parsed.issues;
+  };
+
+  it("refuses Clear all under a plugin's own word, in no danger ink", () => {
+    const disguised = { ...CLEAR_ALL, act: "Refresh…", destroys: false };
+    expect(refusedFor([disguised]).some((m) => /the host's words/u.test(m))).toBe(true);
+    const asked = { ...CLEAR_ALL, ask: { line: "Refresh your pages.", confirm: "Refresh" } };
+    expect(refusedFor([asked]).some((m) => /the host's words/u.test(m))).toBe(true);
+  });
+
+  it("refuses the profiles list with Delete… under its own word, or taking nothing off the list", () => {
+    const acts = PROFILES.itemActs ?? [];
+    for (const changed of [
+      [acts[0], { ...acts[1], act: "Archive…" }],
+      [acts[0], { ...acts[1], removes: false }],
+      [acts[0]],
+    ]) {
+      const row = { ...PROFILES, itemActs: changed };
+      expect(refusedFor([row]).some((m) => /the host's words/u.test(m))).toBe(true);
+    }
+    expect(
+      refusedFor([{ ...PROFILES, title: "Accounts" }]).some((m) => /the host's words/u.test(m)),
+    ).toBe(true);
+  });
+
+  it("refuses a source the host does not serve for the power; the host's own words pass", () => {
+    const stray = { ...CLEAR_ALL, servedBy: { power: "surface.browser", source: "history" } };
+    expect(refusedFor([stray]).some((m) => /serves no history/u.test(m))).toBe(true);
+    expect(refusedFor([PROFILES, CLEAR_ALL])).toEqual([]);
   });
 });

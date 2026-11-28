@@ -15,10 +15,15 @@ import type {
   MenuActionDef,
 } from "@vibefield/plugin-sdk/desk";
 import { keeperOf, type PaneKeeper } from "./home";
-import { BADGE_PALETTE } from "./theme";
 
 /** The new-profile choice's id: no profile's id is it (theirs are "desk" and `p-…`). */
 export const NEW_PROFILE = "new-profile";
+
+/** BP mend 3 (2026-11-28): Browser settings…'s choice id: no profile's id is it either. */
+export const BROWSER_SETTINGS = "browser-settings";
+
+/** The most choices ICE reads of an act (0.23.0's `readActChoices`, its MAX_CHOICES): any past it are cut, last first. */
+export const ACT_CHOICES_MAX = 64;
 
 /** The longest name New browser profile… takes (DESIGN.md §9, ‹draft›). */
 export const PROFILE_NAME_MAX = 40;
@@ -28,6 +33,8 @@ export const PROFILE_WORDS = {
   label: "Browser profile",
   create: "New browser profile…",
   name: "Name",
+  /** BP mend 3: the bar's list's foot, as the badge's list's (DESIGN.md §8 "The bar's cell": its list is the badge's) */
+  settings: "Browser settings…",
   /** BP mend 3: a pane's profile this Mac's list does not hold, where its host says no words for it (‹draft›). */
   gone: "Not on this Mac",
 } as const;
@@ -37,23 +44,22 @@ export const PROFILE_GLYPH = {
   path: "M8 8 A4 4 0 1 0 16 8 A4 4 0 1 0 8 8 M4.5 20.5 A7.5 7.5 0 0 1 19.5 20.5",
 };
 
-/** A light's swatch at a row's start: the badge's own dress for it (theme.ts), none for an id this build does not know. */
-const swatchOf = (light: string | null): string | undefined =>
-  light === null || !Object.hasOwn(BADGE_PALETTE.lights, light)
-    ? undefined
-    : BADGE_PALETTE.lights[light as keyof typeof BADGE_PALETTE.lights].css;
-
 /**
- * THE CELL'S CHOICES NOW: each of this Mac's profiles (Default first, unlit), its light at the row's start, the one every
+ * THE CELL'S CHOICES NOW: each of this Mac's profiles by name alone (Default first; BP mend 3, 2026-11-28, DESIGN.md
+ * §2.11: a profile's light is drawn in one place, the badge — its rows wore a swatch), the one every
  * pane is in marked (none marked while they stand in different ones: the pill says Mixed), then New browser profile…
  * asking for a Name. Undefined — nothing offered — where the list can't be read, or a pane is none of the person's
  * (`owns` holds an undefined: a run's pane, one living elsewhere).
  * BP mend 3 (2026-11-28; DESIGN.md §8 "When its profile is gone"): panes all in ONE profile the list does not hold (deleted,
  * or not on this Mac) are not Mixed: the cell names that state in `gone`'s words (their badge's), marked, at the list's
  * head in a group of its own, and the list offers the others. Taking it switches nothing.
+ * BP mend 3 (§8 "The bar's cell": its list is the badge's): Browser settings… stands at its foot after New browser
+ * profile… where the host lends a way into Plugins… (`openSettings`). And the list keeps within the ACT_CHOICES_MAX ICE
+ * reads, so its foot is never cut: at the most a Mac keeps (Default and 63, 64 in all) the profiles give way first — never
+ * Default and never the panes' own — the last in the list's order, each still in the badge's list.
  */
 export function profileChoices(
-  profiles: Pick<BrowserProfiles, "list">,
+  profiles: Pick<BrowserProfiles, "list" | "openSettings">,
   owns: readonly (string | undefined)[],
   gone?: string,
 ): ActChoice[] | undefined {
@@ -67,19 +73,12 @@ export function profileChoices(
   }
   if (list === undefined || list.length === 0) return undefined;
   const on = owns.every((own) => own === first) ? first : undefined;
-  const rows: ActChoice[] = list.map((profile) => {
-    const swatch = swatchOf(profile.light);
-    return {
-      id: profile.id,
-      label: profile.name,
-      group: "profiles",
-      ...(swatch === undefined ? {} : { swatch }),
-      ...(profile.id === on ? { current: true } : {}),
-    };
-  });
-  if (on !== undefined && !list.some((profile) => profile.id === on))
-    rows.unshift({ id: on, label: gone ?? PROFILE_WORDS.gone, group: "gone", current: true });
-  rows.push({
+  const head: ActChoice[] =
+    on !== undefined && !list.some((profile) => profile.id === on)
+      ? [{ id: on, label: gone ?? PROFILE_WORDS.gone, group: "gone", current: true }]
+      : [];
+  const foot: ActChoice[] = [];
+  foot.push({
     id: NEW_PROFILE,
     label: PROFILE_WORDS.create,
     group: "new",
@@ -93,7 +92,26 @@ export function profileChoices(
       },
     ],
   });
-  return rows;
+  if (profiles.openSettings !== undefined)
+    foot.push({ id: BROWSER_SETTINGS, label: PROFILE_WORDS.settings, group: "new" });
+  // within ICE's bound: Default and the panes' own always, then the others in the list's order while there is room
+  const room = ACT_CHOICES_MAX - head.length - foot.length;
+  const kept = new Set<string>();
+  for (const profile of list)
+    if (profile === list[0] || owns.includes(profile.id)) kept.add(profile.id);
+  for (const profile of list) {
+    if (kept.size >= room) break;
+    kept.add(profile.id);
+  }
+  const rows: ActChoice[] = list
+    .filter((profile) => kept.has(profile.id))
+    .map((profile) => ({
+      id: profile.id,
+      label: profile.name,
+      group: "profiles",
+      ...(profile.id === on ? { current: true } : {}),
+    }));
+  return [...head, ...rows, ...foot];
 }
 
 /** The pane keeper the act reaches: the kind's local where a context hands it, else its world's (hand.ts registers it). */
