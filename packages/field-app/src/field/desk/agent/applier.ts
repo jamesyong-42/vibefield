@@ -220,6 +220,13 @@ const WORDS = {
   // kept there alone, so it would come back here without it (a run's pane as a person's). The person's ⌘Z is named so
   // nobody is sent to it: an agent's change is written outside the board's undo (`undoable: false`, OB-D11), so ⌘Z
   // reaches it on no desktop.
+  // WO mend B3, the words by cause (2026-11-28): an act's undo there brings nothing back, so it says only that it was left
+  undoActElsewhere: (livesOn: ObjectLivesOn): string =>
+    `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it, so this change to it was left as it is. The user's ⌘Z does not undo an agent's change, on this desktop or that one.`,
+  // WO mend B3, the words by cause: fieldd says where objects live cannot be known (A4: its data cannot be kept), so
+  // trying again changes nothing until that is mended; mend A's UNAVAILABLE words, as the homes say them
+  unavailable: (u: { readonly service: string; readonly state: string }): string =>
+    `UNAVAILABLE ${u.service}: ${u.state} — where the object lives cannot be known on this desktop`,
   undoElsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and what it keeps is kept on that desktop alone. Undone from this desktop, it would come back without it, so it was left as it is. The user's ⌘Z does not undo an agent's change, on this desktop or that one.`,
 } as const;
@@ -436,6 +443,13 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
   const typeOf = (e: Entity): string | undefined => {
     const id = world.get(e, PrefabId)?.id;
     return typeof id === "string" ? id : undefined;
+  };
+
+  /** WO mend B3, the words by cause (2026-11-28): why a where-made object is not worked here yet: fieldd's UNAVAILABLE
+   * where the homes say it, else settling (it will be known) */
+  const waitWords = (): string => {
+    const unavailable = homesFor(engine)?.unavailable();
+    return unavailable === undefined ? WORDS.settling : WORDS.unavailable(unavailable);
   };
 
   /** WO mend A (2026-11-28, A7, A8): whether the object `e` is of a where-made kind that is not run here yet: where it
@@ -797,7 +811,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       if (whereMadeOfTypes(inverse.type) !== undefined) {
         const device = homesNow?.device();
         if (homesNow === null || device === undefined)
-          return refused(intent, "unavailable", WORDS.settling);
+          return refused(intent, "unavailable", waitWords());
         if (inverse.home !== undefined && inverse.home.device !== device) {
           const livesOn = desktopOf(roster, inverse.home.device);
           return { ...refused(intent, "elsewhere", WORDS.undoElsewhere(livesOn)), livesOn };
@@ -862,10 +876,10 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     if (e === undefined) return refused(intent, "gone", WORDS.gone);
     // WO mend B2 (2026-11-28): never read against its kind's defaults while where it lives settles (its undo would be
     // dropped as a conflict, or write what stays to the board), and never undone on a desktop it does not live on
-    if (notSettled(intent.key, e)) return refused(intent, "unavailable", WORDS.settling);
+    if (notSettled(intent.key, e)) return refused(intent, "unavailable", waitWords());
     const livesOn = livesOnOf(intent.key);
     if (livesOn !== undefined)
-      return { ...refused(intent, "elsewhere", WORDS.undoElsewhere(livesOn)), livesOn };
+      return { ...refused(intent, "elsewhere", WORDS.undoActElsewhere(livesOn)), livesOn };
     if (handOn(e)) return refused(intent, "held", WORDS.held);
     const props = propsOf(e);
     if (!agentActStillHolds(props, inverse)) return refused(intent, "conflict", WORDS.conflict);
@@ -898,7 +912,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     // WO mend A (A7): never read, opened or worked against its kind's defaults while where it lives settles; the board's
     // act (remove) stays anyone's
     if (intent.op !== "remove" && notSettled(intent.key, e))
-      return refused(intent, "unavailable", WORDS.settling);
+      return refused(intent, "unavailable", waitWords());
     if (intent.op === "open")
       return type === undefined
         ? refused(intent, "gone", WORDS.gone)

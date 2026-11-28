@@ -79,6 +79,12 @@ export const HOMES_REFUSED = {
   notYours: "that object is not of this kind: nothing of it is kept or read here",
   stays: (refused: readonly StayRefused[]) => stayRefusedWords(refused),
   custody: (name: string) => `${name} is set by VibeField, never by a kind`,
+  // WO mend B3, the words by cause (2026-11-28): a run's address is its page's own moves, on a run's pane alone
+  runOnly: (name: string) => `${name} is kept only on a pane that names a run`,
+  // the desk's homes have not started (no board id yet, a harness): where it lives is not known, not "elsewhere"
+  notKnown:
+    "where that object lives is not known on this desktop yet: nothing of it is kept until it is",
+  noObject: "no object on this board has that key: nothing is kept for it",
   unreadable:
     "what this desktop keeps for that object cannot be read: nothing of it is written until it can",
 } as const;
@@ -148,9 +154,15 @@ export function deskHomesService(
   /** `patch` for `key`, held to its kind's schema; refused, nothing written, where it names what the kind does not keep */
   const keep = async (key: string, patch: Readonly<Record<string, unknown>>): Promise<void> => {
     const h = homes();
-    if (h === null) throw new KeepRefused(NOT_KEPT_HERE, [{ why: "not-here" }]);
+    // WO mend B3, the words by cause (2026-11-28): each cause says its own fact, and its own word in the log
+    if (h === null) throw new KeepRefused(HOMES_REFUSED.notKnown, [{ why: "not-started" }]);
     const type = typeOfKey(key);
-    if (type === undefined) throw new KeepRefused(NOT_KEPT_HERE, [{ why: "not-here" }]);
+    if (type === undefined) throw new KeepRefused(HOMES_REFUSED.noObject, [{ why: "no-object" }]);
+    const state = h.stateOf(key);
+    if (state === "elsewhere") throw new KeepRefused(NOT_KEPT_HERE, [{ why: "elsewhere" }]);
+    // settling, no home yet, or a home this build cannot read: the homes' own words for it (WO mend A)
+    if (state !== undefined && state !== "here")
+      throw new KeepRefused(h.refusal(key) ?? HOMES_REFUSED.notKnown, [{ why: state }]);
     if (unknownHere(key)) throw new KeepRefused(HOMES_REFUSED.unreadable, [{ why: "unreadable" }]);
     const { ok, refused } = checkStays(engine, type, patch, whereMade);
     if (refused.length > 0)
@@ -234,14 +246,16 @@ export function deskHomesService(
         tellKeepRefused(type, why, names);
         throw new Error(text);
       };
-      if (typeOfKey(key) !== type) refuse("not-yours", HOMES_REFUSED.notYours);
+      const its = typeOfKey(key);
+      if (its === undefined) refuse("no-object", HOMES_REFUSED.noObject);
+      if (its !== type) refuse("not-yours", HOMES_REFUSED.notYours);
       if (Object.hasOwn(own, PAGES_PANE_RUN_PROP))
         refuse("custody", HOMES_REFUSED.custody(PAGES_PANE_RUN_PROP));
       // a run's address is its page's own moves, on a pane that names a run: never one that makes a person's pane a run's
       if (Object.hasOwn(own, PAGES_PANE_ADDRESS_PROP)) {
         const run = keptOf(key)?.[PAGES_PANE_RUN_PROP];
         if (typeof run !== "string" || run === "")
-          refuse("custody", HOMES_REFUSED.custody(PAGES_PANE_ADDRESS_PROP));
+          refuse("not-a-run", HOMES_REFUSED.runOnly(PAGES_PANE_ADDRESS_PROP));
       }
       try {
         await keep(key, own);
