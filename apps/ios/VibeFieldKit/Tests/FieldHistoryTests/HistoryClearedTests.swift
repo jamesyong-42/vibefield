@@ -12,11 +12,12 @@ import Testing
 //
 // No key path and no `try` inside an #expect/#require argument: hoisted into a `let` first (T10f's kit trap).
 
-/// A door whose `index.session` answers per session: held, cleared (NOT_FOUND), or not answering.
+/// A door whose `index.session` answers per session: held, cleared (NOT_FOUND with fieldd's reason), not found for a
+/// reason it does not say (a bare NOT_FOUND), or not answering.
 @MainActor
 private final class ClearDoor: HistoryDoor {
   enum Answer {
-    case held, cleared, silent
+    case held, cleared, notFound, silent
   }
 
   var status: JSONValue
@@ -38,7 +39,10 @@ private final class ClearDoor: HistoryDoor {
       askedSessions.append(id)
       switch sessions[id] ?? .held {
       case .held: return try Fixture.json("index-session.valid")
-      case .cleared: throw FieldProductError(kind: "NOT_FOUND", message: "no such session")
+      case .cleared:
+        throw FieldProductError(
+          kind: "NOT_FOUND", message: "no such session", details: .object(["reason": .string("cleared")]))
+      case .notFound: throw FieldProductError(kind: "NOT_FOUND", message: "no such session")
       case .silent: throw FieldProductError(kind: "UNAVAILABLE", message: "the desktop did not answer")
       }
     case "index.timeline":
@@ -191,16 +195,23 @@ struct HistoryClearedTests {
     next.close()
   }
 
-  @Test("a kept copy opened before the phone heard: drawn with the cleared line, and gone from the cache")
+  // Changed in the open (mend of 2026-11-27, S16 as amended): this case held that any NOT_FOUND on open was a clear.
+  // A session can answer NOT_FOUND with no clear (one no store selects after the split), so a NOT_FOUND is a clear
+  // only when it says so itself: fieldd's details `{reason: "cleared"}`. The way without the reason is
+  // `notFoundWithoutTheReason`, below.
+  @Test("a kept copy opened before the phone heard: a NOT_FOUND that says cleared draws the line, and the copy goes")
   @MainActor
   func openedCopySaysSo() async throws {
     let cache = HistoryCache(directory: scratch())
     keeping(["s-gone"], in: cache)
-    // a desktop before HR-V4 says no mark: the NOT_FOUND on open still finds it
+    // a desktop that says no mark (no sweep runs): the NOT_FOUND on open says the session was cleared
     let door = ClearDoor(status: try Fixture.json("index-status.valid"))
     door.sessions = ["s-gone": .cleared, "s-never": .cleared]
     let reader = HistoryDesktopReader(deviceId: "dev-1", name: "studio", door: door, cache: cache)
     reader.start()
+    await settle("the standing") { door.asked.contains("index.status") }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(door.askedSessions.isEmpty, "no mark, no sweep")
     reader.need(.session(device: "dev-1", id: "s-gone"))
     await settle("the cleared line") { reader.cleared.contains("s-gone") }
     let drawn = reader.corpus.document("s-gone")
@@ -219,6 +230,31 @@ struct HistoryClearedTests {
     door.sessions["s-gone"] = .held
     reader.need(.session(device: "dev-1", id: "s-gone"))
     await settle("read again") { !reader.cleared.contains("s-gone") }
+    reader.close()
+  }
+
+  @Test("a NOT_FOUND on open that does not say cleared keeps today's path, whatever the desktop cleared: drawn and kept")
+  @MainActor
+  func notFoundWithoutTheReason() async throws {
+    let cache = HistoryCache(directory: scratch())
+    keeping(["s-gone"], in: cache)
+    // the desktop has cleared something (its mark swept for already), and this session is not found for a reason it
+    // does not say (one no store selects after the split, or a desktop before the reason): no clear
+    cache.keepClearedMark(clearedMark, device: "dev-1")
+    let door = ClearDoor(status: try Fixture.json("index-status.cleared"))
+    door.sessions = ["s-gone": .notFound]
+    let reader = HistoryDesktopReader(deviceId: "dev-1", name: "studio", door: door, cache: cache)
+    reader.start()
+    await settle("the standing") { door.asked.contains("index.status") }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(door.askedSessions.isEmpty, "the mark was swept for already")
+    reader.need(.session(device: "dev-1", id: "s-gone"))
+    await settle("the refusal") { reader.failure != nil }
+    #expect(!reader.cleared.contains("s-gone"), "no cleared line")
+    let drawn = reader.corpus.document("s-gone")
+    #expect(drawn?.title == "Kept s-gone", "the kept copy is drawn, as before")
+    #expect(cache.latestDocument(device: "dev-1", session: "s-gone") != nil, "and stays on this phone")
+    #expect(reader.standing == .connected)
     reader.close()
   }
 

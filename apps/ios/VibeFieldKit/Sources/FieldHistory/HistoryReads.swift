@@ -620,6 +620,13 @@ public final class HistoryDesktopReader: Identifiable {
     (error as? FieldProductError)?.kind == "NOT_FOUND"
   }
 
+  /// HR-V7 (mend, 2026-11-27, S16 as amended) — a NOT_FOUND that says the session was cleared: its details carry
+  /// `{reason: "cleared"}`. Any other NOT_FOUND is not found for a reason unknown.
+  static func isCleared(_ error: any Error) -> Bool {
+    guard let refusal = error as? FieldProductError, refusal.kind == "NOT_FOUND" else { return false }
+    return refusal.details?["reason"]?.stringValue == "cleared"
+  }
+
   /// HR-V7 — a session its desktop no longer holds leaves this phone: every kept copy at once. The one open (or last
   /// opened) stays on screen with the cleared line under its head, and goes with the page; any other goes now.
   private func leave(_ sessionId: String) {
@@ -668,8 +675,11 @@ public final class HistoryDesktopReader: Identifiable {
           .decode(IndexSessionResult.self).session
       } catch {
         // HR-V7 — a kept session its desktop no longer holds was cleared there: the kept copy is drawn with the
-        // cleared line under its head, and leaves this phone
-        if Self.isNotFound(error), !Task.isCancelled, corpus.documents[sessionId] != nil || kept(sessionId) {
+        // cleared line under its head, and leaves this phone. Mend (2026-11-27, S16 as amended): only when the
+        // NOT_FOUND says so itself (`{reason: "cleared"}`: a standing tomb names the session). A session can answer
+        // NOT_FOUND with no clear (one no store selects after the split), and a desktop before the reason sends none:
+        // then the copy is drawn and kept, as before HR-V7.
+        if Self.isCleared(error), !Task.isCancelled, corpus.documents[sessionId] != nil || kept(sessionId) {
           replayDocument(sessionId)
           leave(sessionId)
           return
