@@ -3012,7 +3012,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         thread.
       - *Added 2026-11-25 (Spark QA F2):* bold and italic may hold `code`: "**`review-until-clean` flow: can't be
         done.**" is bold, its code inside it. Nothing inside the code is read, so its own asterisks close nothing.
-      - *Amended 2026-11-26 (track HR; HR-D7; ruled at its lean (Q9) by James 2026-11-26):* on the Mac a reply is
+      - *Amended 2026-11-26 (track HR; HR-D7; ruled at its lean by James 2026-11-26, build question 9):* on the Mac a reply is
         drawn by the shared view's markdown, the one History's room reads with: a heading is drawn as a heading, and
         fenced code is highlighted by its language, besides everything above. A link is still drawn as its words,
         inert (EL7), and nothing an agent wrote is drawn as an act. The phone keeps the named subset (§8 "The phone's
@@ -3123,8 +3123,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a), ruled by James). One picture stands as wide as the
     reply, at most 420, keeping its shape, corners 16. Two or more, or pictures with a video, stand as the shared
     view's rail of tiles. A video shows its first frame, its length and its size, and plays in place with a
-    scrubber. A press on a picture opens History's gallery (ruled at its lean (Q10) by James 2026-11-26). In the
-    packaged app a video plays in place through the window's own media grant (ruled yes (Q1) by James 2026-11-26).
+    scrubber. A press on a picture opens History's gallery (ruled at its lean by James 2026-11-26, build question 10). In the
+    packaged app a video plays in place through the window's own media grant (ruled yes by James 2026-11-26, build question 1).
     Without that grant a video is History's tile, its name and its size, which opens whole, as History's does. A
     video's ground, its play disc and the pills of its length and size are the shared view's look:
     VibeField names no colour for them.
@@ -5400,13 +5400,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       - A kind History cannot read just now (its state unavailable, or one this build does not know) keeps its row
         under the agent's name; its facts say
         "Not available right now."
-        and no act stands on that row (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at
-        its lean*).
+        and no act stands on that row (*amended 2026-11-26, track HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
       - When History cannot say its kinds, the section says "History isn't available right now." in their place.
       - With no agent on this Mac at all, none that ran here and none with sessions to bring in, the section says
         the sentence today's page says, in place of the blocks, with **Look again** beside its title as ever:
         "No past sessions on this Mac yet. New ones appear in History as you work."
-        (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
+        (*amended 2026-11-26, track HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
     - **Agent Profiles** (HR-D2, HR-D25), its line "A profile's sessions are kept while the profile exists." One row
       per profile: the `folder` glyph at 18, its name, its agents and figures under it
       ("Claude Code and Codex · 88 sessions · 420 MB"), and **Clear…**. Its question, at the section's edge:
@@ -5415,10 +5414,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       "Work keeps its sign-ins and its settings. The sparks that worked under Work keep their conversations."
       with **Clear** and **Cancel**. A deleted profile whose history was kept (below) stays listed, its name
       "Work · deleted", with **Clear…** as any (ruled 2026-11-26, build question 7). With no profile to list, the section
-      is not drawn (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
+      is not drawn (*amended 2026-11-26, track HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
       A profile whose kind History cannot read just now keeps its row and its name; its small line says
       "Not available right now."
-      and no act stands on it (*Amended 2026-11-27 (track HR; the lead, after Q33)*; as This Mac's kinds above).
+      and no act stands on it (*Amended 2026-11-27 (track HR; the lead, after build question 33)*; as This Mac's kinds above).
     - **A profile's delete asks about its history** (track HR; HR-D4, HR-D26 ruled by James 2026-11-26): on the
       profile's own page (Settings → Agent Profiles), **Delete this agent profile** over
       "Deletes Work’s folder and the 2 sign-ins in it."
@@ -5433,18 +5432,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       default. The profile's folder holds the agent's own files and is deleted, so unticked, History keeps the only
       copy of those conversations; the line under the box says so. Where History cannot say the figures, the detail
       is its second sentence alone, "Unticked, they stay in History, which then holds their only copy."
-      (*Amended 2026-11-27 (track HR; the lead, after Q33):* the box asks its question with this second sentence alone, no figures; this said the state
+      (*Amended 2026-11-27 (track HR; the lead, after build question 33):* the box asks its question with this second sentence alone, no figures; this said the state
       waited on the lead.) The row is
       the tick's box (§8 "The Setup Assistant's agent chapter", the tick), 18 in a column of 18, 10 from its label
       (12.5/18), its detail at 11.5 in the tertiary ink, the row padded 8 10 with corners 10 on the foreground at
       3.5%. The sparks that worked under the profile keep their conversations in the sparks' own (HR-D17).
       When History holds none of the profile's sessions, the box that asks about them is not drawn, and the question
-      is today's (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
+      is today's (*amended 2026-11-26, track HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
       With its box ticked the delete gains one refusal: while History is still sorting what it kept before into its
       kinds, it refuses before anything else, so no session stops and no sign-in is signed out, and says, where
       the profile's page says its refusals (*Amended 2026-11-27 (track HR; the lead, after ds-1b's third review)*),
       "History is still reading this. You can delete ‹profile› when it's done."
-      (‹profile› the profile's name; *Q33, ruled at its lean*). Sessions running under it stop first, as the
+      (‹profile› the profile's name; *ruled 2026-11-27, build question 33*). Sessions running under it stop first, as the
       question says. One that will not stop refuses the delete as it does today, ticked or not (`deleteSet`'s
       `sessions-running`), and so do today's other refusals. *Amended 2026-11-26 (track HR; the review of this
       passage):* a clear refused (below) said its three sentences answered this delete too; they are the clear's alone.
@@ -5453,11 +5452,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       (§8 "Settings → Sparks"), then "14 sparks' conversations" over
       "212 conversations · 640 MB", and **Sparks settings** with `chevron` 12 after the word (the small quiet pill),
       which opens Settings → Sparks. History's room still lists the sparks' conversations and its search finds them
-      (HR-D19); only their clearing lives on that page. *Amended 2026-11-26 (track HR; Q33, ruled at its lean):*
+      (HR-D19); only their clearing lives on that page. *Amended 2026-11-26 (track HR; ruled 2026-11-27, build question 33):*
       this said a spark's face at 24, which the page drew as a stand-in.
       When History cannot read the sparks' kind just now, the row keeps its name; its small line says
       "Not available right now."
-      and no act stands on it, **Sparks settings** among them (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
+      and no act stands on it, **Sparks settings** among them (*Amended 2026-11-27 (track HR; the lead, after build question 33)*).
       With one spark the title reads "1 spark's conversations". When no spark conversation is kept, the row keeps
       its glyph and **Sparks settings**, and in place of its two figure lines says the page's own
       "No spark conversations are kept on this Mac."
@@ -5510,8 +5509,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       - a clear that failed: "Couldn't clear. Nothing was removed."
       - a clear asked while History is still reading that kind, or is still sorting what it kept before into its
         kinds: "History is still reading this. You can clear it when it's done."
-      - a clear asked while sessions of that kind run here (Q31: you stop them first; a clear never runs under a
-        live session): "‹N› sessions are still running here. Stop them, then clear."
+      - a clear asked while sessions of that kind run here (you stop them first, ruled 2026-11-26, build question 31; a
+        clear never runs under a live session): "‹N› sessions are still running here. Stop them, then clear."
     - *Retires with HR-V4 (marked 2026-11-26; HR-D17, HR-D25):* the entry under this line is today's act. The code
       says its question until Clear all of History… lands; delete the entry with it.
       **Clear History…** is the section's act, a quiet pill beside its title, off while there is nothing to clear. It is
@@ -5533,7 +5532,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   History; new): the sparks' own page, one page in the Workspace group after History, its rail glyph `sparkle`
   (§13). Its line: "Your sparks, and the conversations VibeField keeps for them."
   No tag stands beside it in the rail: the page drew a "New" one, and the kit has none (*amended 2026-11-26, track
-  HR: a state the page did not draw; Q33, ruled at its lean*).
+  HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
   Sparks have a history of their own, kept apart from the rest of History and cleared only here, and only whole
   (HR-D17); Settings had no page for sparks or Chat before it. The page says three things: what is kept, for which
   sparks, and the one act. It also says the fact that would otherwise surprise: a spark you deleted leaves its
@@ -5555,7 +5554,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     says its count and its last activity alone (ruled 2026-11-26, build question 12). The last activity is "now", "today",
     "yesterday" or the day, "Nov 20", as Settings says a last use (ruled 2026-11-26, build question 7). It is "now" while
     the spark is at work, or within a minute of its last line; after that, "today" (*amended 2026-11-26, track HR:
-    a cut the page did not draw; Q33, ruled at its lean*). While the figures are
+    a cut the page did not draw; ruled 2026-11-27, build question 33*). While the figures are
     still being read, the total says "Measuring…" (ruled 2026-11-26, build question 7).
   - **Clear spark history…** asks once, in the page, at the section's edge, in Settings → History's question box:
     "Clear every spark's conversations?"
@@ -5579,16 +5578,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     under that spark: the refusal's `sparks`, or, from a fieldd that sends none, its `remaining`, which counts runs
     (*Amended 2026-11-27 (track HR; the lead, after the review of this passage):* this said the count waited on the
     lead).
-    (*amended 2026-11-26, track HR: a state the page did not draw; Q33, ruled at its lean*).
+    (*amended 2026-11-26, track HR: a state the page did not draw; ruled 2026-11-27, build question 33*).
   - **After**, the total and the rows give way to one line, "No spark conversations are kept on this Mac.", and
     **Clear spark history…** is off. Before any spark, and whenever no spark conversation is kept (`total` counts
     none, the sparks you deleted included), the page says the same line, its act off (*Amended 2026-11-27 (track
     HR; the lead, after ds-1b's third review)*). When the page cannot be read, an older fieldd's METHOD_NOT_FOUND
     included, the section says, in place of the total and the rows,
     "Couldn't read spark history."
-    (*amended 2026-11-26, track HR: two states the page did not draw; Q33, ruled at its lean*).
+    (*amended 2026-11-26, track HR: two states the page did not draw; ruled 2026-11-27, build question 33*).
     While the page cannot be read, **Clear spark history…** is off, and nothing is said beside it: the section
-    already says it could not read (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
+    already says it could not read (*Amended 2026-11-27 (track HR; the lead, after build question 33)*).
   - **No act of History's touches it**: not a kind's clear, not a profile's delete, not Clear all of History…
     (HR-D17). History's room still lists the sparks' conversations under each spark's folder and its search finds
     them (HR-D19); only their clearing lives here.
@@ -5662,14 +5661,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     "**Claude Code and Codex have earlier sessions on this Mac.** 4.4 GB from outside VibeField."
     With one agent it names it and says when it was last used:
     "**Codex has earlier sessions on this Mac.** 304 MB from outside VibeField, last used yesterday." Three or more are
-    named as a list ("‹A›, ‹B› and ‹C›"; *Q33, ruled at its lean*), and the figure is their sizes together, as the
+    named as a list ("‹A›, ‹B› and ‹C›"; *ruled 2026-11-27, build question 33*), and the figure is their sizes together, as the
     census counts them. The acts: **Bring them in** (the primary) · **Not now**. It no longer waits for History's
     question to be answered with something brought in: the room opens by itself (§8 "History", before its past),
     and this row is the way in that
     the Setup Assistant's "Bring it in anytime from History." promises. **Bring them in** brings in every agent it
     names in one act (`index.enroll` with their kinds; what is brought in only grows) and the row leaves; History's
     circle then shows the import, "Importing · 188 MB read", as today. A refusal stays on the row in the red at 11.5/16,
-    "Couldn't bring in your history." (§9, IS-282-1; on this row, *Q33, ruled at its lean*). **Not now** retires it
+    "Couldn't bring in your history." (§9, IS-282-1; on this row, *ruled 2026-11-27, build question 33*). **Not now** retires it
     for good. Either act retires the moment of every agent it named (`agent-past:‹agent›`, as before), and after it
     the offer waits only in History's circle (§8 "History", the import's sign) and in Settings → History. An agent
     whose moment was never retired, one installed
@@ -9324,7 +9323,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       foreground at **70, 45, 28 and 16%** (the record darkest), the archive's share in memory a 2px hatch at 135° of
       its own 45%.
       *Amended 2026-11-26 (track HR; a state the page One Road for History draws and its words table does not name;
-      Q33, ruled at its lean):* in **Agents** the ones done stand one row each, in the section's own grid: the mark,
+      ruled 2026-11-27, build question 33):* in **Agents** the ones done stand one row each, in the section's own grid: the mark,
       the name, and under the name
       "‹N› sessions · ran in VibeField"
       with `check` 14 at the row's end, for an agent whose sessions ran here, or
@@ -9332,7 +9331,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       for an agent you brought in.
       An agent whose sessions both ran here and were brought in stands on one row, the brought-in form,
       "‹N› sessions" with no check: bringing it in took every session, those that ran here among them
-      (*Amended 2026-11-27 (track HR; the lead, after Q33)*).
+      (*Amended 2026-11-27 (track HR; the lead, after build question 33)*).
       *Retires with HR-V4 (marked 2026-11-26):* in the panel above, the one line for the agents done, with their
       marks, "Ready to browse", is today's panel. The code says it until the rows land; delete those words with it.
     - **The column card retires** (IM-D3): with the sign up the projects column draws no import card. The cold start's
@@ -9360,7 +9359,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       are cleared (HR-D8). Bring in brings that agent alone in (`index.enroll` with its kind; what is brought in only
       grows), says **Bringing in…** while it runs (§7's running press), and then the agent leaves this group and
       stands with the ones History reads, importing. A refusal is said under the rows in the attention ink,
-      "Couldn't bring in your history." (§9, IS-282-1; here, *Q33, ruled at its lean*). The section's count counts
+      "Couldn't bring in your history." (§9, IS-282-1; here, *ruled 2026-11-27, build question 33*). The section's count counts
       the agents History reads and no others. The census is fieldd's (`index.discoveries`: sizes, never content),
       asked when the panel opens and again after a Bring in; an index that does not answer shows no such rows. With
       no agent History reads and none it could, the section is not drawn. The words are VibeField's; the room's sign names only what the index reads.
@@ -12486,8 +12485,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       the card's words and the attention ink (Q4), where the Mac says it on its status line. One that went as asked
       says nothing there: the flow says it.
   - **The thread** (PC-D2): the spark's transcript drawn as Chat, read through the home. Its rows are the Mac's (§8
-    "Chat's thread"), folded by a port of the Mac's own fold and held to goldens that fold writes (IOS-12c), at touch
-    pitch.
+    "Chat's thread") at touch pitch.
     *Amended 2026-11-26 (track HR; HR-D10, HR-D16 and HR-D29 (a), ruled by James; slice HR-V7):* the thread reads the
     conversation from the keeping desktop's History service by History's own road: a grant from the phone's home for
     each session, then a direct read of that desktop, as the phone's History reads a session's document. A
@@ -12497,8 +12495,6 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     Mac's rule and held to goldens the Mac writes. Its new rows below are the Mac's too, at touch pitch: the line
     where the agent summarized its conversation, Catching up…, the two lines for a conversation not available right
     now, the cleared line (HR-D30), and a reply as it arrives (HR-D11, slice HR-V5b).
-    *Retires with HR-V7 (marked 2026-11-26):* "folded by a port of the Mac's own fold and held to goldens that fold
-    writes (IOS-12c)", above. The kit folds the record until its thread reads History; delete those words with it.
     - **The head:** back, the face at 30 (§2.10; the thread's one live face), then the name 17 semibold over its
       status word 13 tertiary, in the attention ink for Asking you, Needs your OK, Stuck and Rate limited (the row's
       rule). While the spark sleeps, **Wake** (`resume` 14) stands at the head's end, the row menu's wake
@@ -12522,6 +12518,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       size, with a play disc of 44 at its centre; a press plays it in place, and leaving its row pauses it.
       *Amended 2026-11-27 (track HR; HR-D29 (a); the lead, after the post-join review):* this said two or more
       stand as History's rail, which on the phone is the viewer's row of thumbnails.
+      *Amended 2026-11-28 (track HR; HR-D29 (a); the lead, after the phone's second review):* the figures the phone
+      draws and this passage did not give. A picture's place while it is read is the fill, 4 to 3 for a single
+      picture and square for a tile. A video where the column is not known stands 280 wide, in the shape of 16 to 9
+      until its first frame is read, on the fill; its caption sits 6 under it, 13 tertiary in tabular figures,
+      "‹length› · ‹size›". A picture that can't be had keeps its place on the fill and says
+      "Couldn't load this picture."
+      13 tertiary, centred, over **Try again** at 13 medium in primary ink, 6 between, the place padded 8. The rows of
+      a stretch opened in place say "Earlier steps", "Reading…" and "Couldn't read these steps." in the quiet lines'
+      look, 13 tertiary with no glyph; a tool's row is its kind at 13 in secondary ink over what it touched in mono
+      12.5 tertiary, 2 apart, at most three lines.
     - What it did stands as quiet lines in the lead's place, 13 tertiary, the glyph at 14. Its tools are one line a
       turn, "Used 3 tools" (`code`), whose rows open when it is pressed: each tool's kind in VibeField's words, then
       what it touched in mono. VibeField's own acts are one line each: a wake that told it something (`resume`), an
@@ -12548,8 +12554,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       right now wear the same hold's sizes, with the Mac's sentences word for word: the mark in its box of 99 × 44,
       the line 26 pt under it, 14 regular in `inkSecondary`, and what stands under the line 4 pt under it, 12.5
       regular in `inkTertiary`. Catching up… stands at the flow's foot, under what the thread holds; the pair holds
-      the thread's place. A reply as it arrives ends in the Mac's caret, in its ink and 1 after the last word, at
-      the phone's size: 2 wide and 17 tall, corners 1, its foot 2 under the baseline.
+      the thread's place. **Try again** under the pair is a plain button, 15 medium in primary ink, 20 under the
+      second line. Catching up… leaves when the read is live again, whether or not a changed turn follows. A read
+      the phone could not have, and that is no refusal of fieldd's (the desktop did not answer it, no grant came,
+      its History gave no pages), is this same pair with **Try again**, which asks the read again; fieldd's own words
+      stand only for a grant fieldd refused (above, "The spark's transcript"). A reply as it arrives ends in the
+      Mac's caret, in tertiary ink and 1 after the last word, at the phone's size: 2 wide and 17 tall, corners 1,
+      its foot 2 under the baseline.
     - **No second road** (track HR, 2026-11-26; HR-D16, ruled by James; slice HR-V7). When the keeping desktop's
       History can't be read and the phone holds nothing of the conversation, the thread's place holds as the
       phone's History does (§8 "The phone's History waits in the hold"), with the mark at rest, since no work moves,
@@ -12559,7 +12570,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       - "‹desktop› is asleep" over "‹name›'s conversation opens when it wakes." while it sleeps;
       - "‹desktop› can't show this conversation yet" over "Update VibeField on ‹desktop›." for a desktop on a
         VibeField from before this change, which has no spine to give. Send keeps working there (ruled at its lean
-        (Q13) by James 2026-11-26).
+        by James 2026-11-26, build question 13).
       The composer's away lines stand as before (§8, the composer, below). Opened while the phone still holds it,
       the thread stays as it last read, under the away line (PC-L4). The thread never falls back to another road.
     - New rows that arrive while you read up the page show History's arrival pill, "3 new ↓", 36.
@@ -14036,7 +14047,7 @@ Chat", its thread, and the phone's History notes):*
   "‹desktop› isn't answering" over "‹name›'s conversation opens when it answers." ·
   "‹desktop› is asleep" over "‹name›'s conversation opens when it wakes." ·
   "‹desktop› can't show this conversation yet" over "Update VibeField on ‹desktop›."
-  Send keeps working under the last (ruled at its lean (Q13) by James 2026-11-26).
+  Send keeps working under the last (ruled at its lean by James 2026-11-26, build question 13).
 - **The thread's new lines** are the Mac's ("Chat's words", below), with ‹name› for the spark: the line where it
   summarized its conversation, Catching up…, the two lines while History's service restarts, and the cleared line.
 - **History on the phone**: "No projects yet" over
@@ -14192,9 +14203,9 @@ and what it keeps. The acts are **Bring in** ("Bringing in…" while it runs), *
 and the update
 "History now keeps what you run in VibeField."
 over "Sessions from outside VibeField still wait until you bring them in." (§8 "The moments"). The words for states
-the page did not draw wait on a ruling (Q6, Q7, Q8) and are marked so where they stand (§8 "Settings → History",
-"Settings → Sparks", "The status line").
-*Amended 2026-11-26 (track HR; Q33, ruled at its lean):* the states Q33 lists have their words where they stand,
+the page did not draw are ruled (2026-11-26, build questions 6, 7 and 8) and carry their question where they stand
+(§8 "Settings → History", "Settings → Sparks", "The status line").
+*Amended 2026-11-26 (track HR; ruled 2026-11-27, build question 33):* the states build question 33 lists have their words where they stand,
 each marked with it (§8 "Settings → History", "Settings → Sparks", "The moments" and the import's sign), among them
 "Not available right now." for a kind History cannot read just now and "Couldn't read spark history." for a page
 that cannot be read.
