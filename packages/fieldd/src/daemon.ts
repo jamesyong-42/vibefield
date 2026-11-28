@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -236,6 +236,7 @@ import {
   createNoopLogger,
   createPrivateDir,
   durableRenameSync,
+  type Logger,
   type NodeLogging,
   PluginLogRouter,
   pluginLogProvenance,
@@ -437,6 +438,7 @@ import {
   type ServiceLeaseObservation,
 } from "./service-host";
 import { ServiceRegistry } from "./service-registry";
+import { SessionMarks } from "./session-marks";
 import { SettingsDocService } from "./settings-doc";
 import { SetupLedgerStore } from "./setup-ledger";
 import {
@@ -962,6 +964,9 @@ export interface FielddDaemon {
    * `index.enrollRuntime`. */
   enrollment: EnrollmentStore;
   index: IndexService;
+  /** HR-V1 (vfm-3, 2026-11-28) — the marks record (S14): which agent sessions ran in VibeField and which a clear took
+   * out. Tests read its folds. */
+  marks: SessionMarks;
   /** DS-6 — this desktop's history catalog: rosetta's `/ws/meta` followed into
    * two rows tables (`projects`, `sessions`) the peers replicate. Tests read
    * its tables and drive `resnapshot` directly. */
@@ -1293,6 +1298,19 @@ export async function bootstrap(
     path: join(config.dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE),
     logger: logger.child({ component: "index_enrollment" }),
   });
+  // HR-V1 (vfm-3, 2026-11-28; S14.1, S14.3) — THE MARKS RECORD: which agent sessions ran in VibeField, and which a
+  // clear took out (session-marks.ts). Beside the enrollment record, in the index folder, fieldd's own: no clear moves
+  // it. Read once now; the runtime's every statement that a run holds a session appends to it (`onSessionBound`,
+  // below), and the session records seed it at every boot. Each appended mark is audited as the system actor.
+  const marksDir = join(config.dataDir, ...LAYOUT.INDEX_DIR);
+  ownerOnlyFolder(marksDir, logger);
+  const marks = new SessionMarks({
+    path: join(config.dataDir, ...LAYOUT.INDEX_MARKS_FILE),
+    keyPath: join(config.dataDir, ...LAYOUT.INDEX_MARKS_KEY_FILE),
+    logger: logger.child({ component: "index_marks" }),
+    audit: (mutation, effect, describe) => audit.requiredSystem(mutation, effect, describe),
+  });
+  marks.load();
   // AO-2 — the Setup Assistant's ledger (design-03 §4.3's `setup.*`): which of
   // its steps this user answered and which they put off. Loaded now; written
   // only by the setup.* doors below.
@@ -1338,13 +1356,18 @@ export async function bootstrap(
     supervisor: rosettad,
     store: enrollment,
     expectedProtocolVersion: ROSETTA_PROTOCOL_VERSION,
-    // HD-1 — what `index.clear` leaves in the index directory: fieldd's own three (the record, the announce
-    // directory, the per-start credentials). Every other entry there is rosettad's.
+    // HD-1 — what `index.clear` leaves in the index directory: fieldd's own (the record, the announce directory, the
+    // per-start credentials; HR-V1, vfm-3, 2026-11-28: the marks record and its key, S14.1). Every other entry
+    // there is rosettad's.
     files: {
       dir: join(config.dataDir, ...LAYOUT.INDEX_DIR),
-      keep: [LAYOUT.INDEX_ENROLLMENT_FILE, LAYOUT.INDEX_DAEMONS_DIR, LAYOUT.INDEX_AUTH_DIR].map(
-        (parts) => parts[parts.length - 1] as string,
-      ),
+      keep: [
+        LAYOUT.INDEX_ENROLLMENT_FILE,
+        LAYOUT.INDEX_DAEMONS_DIR,
+        LAYOUT.INDEX_AUTH_DIR,
+        LAYOUT.INDEX_MARKS_FILE,
+        LAYOUT.INDEX_MARKS_KEY_FILE,
+      ].map((parts) => parts[parts.length - 1] as string),
     },
     ...(config.agentCatalog !== undefined ? { catalog: config.agentCatalog } : {}),
     logger: logger.child({ component: "index_service" }),
@@ -1687,6 +1710,14 @@ export async function bootstrap(
     if (spark !== undefined) transcriptRecorder.entered({ ...entered, spark });
   });
   agents.onRunEnded((runtimeRunId) => transcriptRecorder.forget(runtimeRunId));
+  // HR-V1 (vfm-3, 2026-11-28; S14.2, S14.3) — every statement that a run holds an agent session is a mark (the store
+  // appends one only for a session it does not hold live, and none that a standing tomb outranks); then the seed: one
+  // mark for each verified session record whose bound id has no line yet, at EVERY boot, so a mark a crash lost before
+  // its sync, or one a set-aside dropped, is made again (S14.1 item 7). Both before the first publish of the record.
+  agents.onSessionBound((bound) => {
+    marks.note(bound);
+  });
+  marks.seed(agents.markableRecords());
   // PG-9 S4c — DEBUG: a recorded synthetic swarm plays this desktop's boards and monitor in place of
   // the runtime's fold and bus; the runtime above stands, unread by them (debug/swarm-replay.ts)
   const swarm =
@@ -10826,6 +10857,7 @@ export async function bootstrap(
       rosettad,
       enrollment,
       index,
+      marks,
       indexCatalog,
       indexTail,
       indexMesh: indexMesh as IndexMesh,
@@ -10906,6 +10938,32 @@ export async function bootstrap(
  * A fieldd whose harness names none, and every packaged one, probes both. */
 function agentInstallHome(searchPath: string, userRoot: string): string {
   return splitPathList(searchPath)[0] ?? userRoot;
+}
+
+/** HR-V1 (vfm-3, 2026-11-28; S14.1's "0600 in a 0700 folder") — the index folder, where the marks record and its key
+ * live, made owner-only at boot: a folder that already stood with a mode that grants group or others anything (made
+ * by an older build, or by hand, with the default mode) is tightened, since the store makes the folder 0700 only when
+ * it makes it. Not on Windows, whose modes say nothing of this. Never fatal: a folder that cannot be read or changed is
+ * logged, and the store then keeps its file as it would anywhere. */
+function ownerOnlyFolder(dir: string, logger: Logger): void {
+  if (process.platform === "win32") return;
+  try {
+    const mode = statSync(dir).mode & 0o777;
+    if ((mode & 0o077) === 0) return;
+    chmodSync(dir, 0o700);
+    logger.info("fieldd.index.folder_tightened", "The index folder was made owner-only", {
+      was: mode.toString(8),
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    logger.warn(
+      "fieldd.index.folder_untightened",
+      "The index folder could not be made owner-only",
+      {
+        error: error instanceof Error ? error.message : String(error),
+      },
+    );
+  }
 }
 
 /** TC-D6(a) — Node's diagnostic report is the only stdlib window onto rlimits.
