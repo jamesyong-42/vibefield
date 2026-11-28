@@ -160,7 +160,7 @@ describe("the handoff (S18): the preview and its row are never both drawn", () =
   });
 
   it("a message first held before the row of the one before it lands is hidden when that row lands (the accepted limit)", () => {
-    // (e) review 2's case M, as the thread composes the functions: one session, one turn
+    // (e) as the thread composes the functions, one session, one turn: msg_02's first frame held before msg_01's row
     const at = (ms: number) => new Date(T0 + ms).toISOString();
     const draws: (string | null)[] = [];
     let held: ReadonlyMap<string, StreamHeld> = NONE;
@@ -260,5 +260,24 @@ describe("the reader's stream (what the thread subscribes to)", () => {
     stream.heard(frame());
     await vi.advanceTimersByTimeAsync(PREVIEW_LINGER_MS);
     expect(heard).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it("a timer that fires while the clock reads short of 2 s since the clear arms again for the time left", async () => {
+    // 2026-11-28: the reader's clock and the timer's are not one; a timer that fired while the clock read 1,999 ms
+    // since the clear left the cleared reply held, and armed nothing more, so it stood until the next frame
+    vi.useFakeTimers({ now: T0 });
+    let clock = T0;
+    const stream = transcriptStream(() => clock);
+    stream.heard(frame());
+    stream.cleared(PARTIAL.run);
+    clock = T0 + PREVIEW_LINGER_MS - 1;
+    await vi.advanceTimersByTimeAsync(PREVIEW_LINGER_MS);
+    expect(stream.current().has(PARTIAL.run)).toBe(true);
+    clock = T0 + PREVIEW_LINGER_MS;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stream.current().has(PARTIAL.run)).toBe(false);
+    // nothing cleared is held: nothing more is armed
+    expect(vi.getTimerCount()).toBe(0);
+    stream.dispose();
   });
 });

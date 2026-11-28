@@ -112,6 +112,17 @@ export function streamAt(
   return next ?? held;
 }
 
+/** How long until the first cleared stream held at `now` leaves (at least 1 ms), or null when none is held. */
+function lingerLeft(held: ReadonlyMap<string, StreamHeld>, now: number): number | null {
+  let left: number | null = null;
+  for (const each of held.values()) {
+    if (each.clearedAt === null) continue;
+    const wait = Math.max(1, each.clearedAt + PREVIEW_LINGER_MS - now);
+    if (left === null || wait < left) left = wait;
+  }
+  return left;
+}
+
 /** The view's newest turn as a baseline: no session before the view told one. */
 export function baselineOf(latest: StreamLatest | null): StreamBaseline {
   return latest === null
@@ -246,11 +257,17 @@ export function transcriptStream(now: () => number = () => Date.now()): Transcri
     held = next;
     for (const listener of [...listeners]) listener();
   };
-  const leaveLater = (): void => {
+  // a timer that fires while the reader's clock reads short of the linger (the two clocks are not one) arms again for
+  // the shortest time left, so a cleared reply never stands until the next frame (2026-11-28)
+  const leaveLater = (wait: number = PREVIEW_LINGER_MS): void => {
     const timer = setTimeout(() => {
       timers.delete(timer);
-      set(streamAt(held, now()));
-    }, PREVIEW_LINGER_MS);
+      if (disposed) return;
+      const at = now();
+      set(streamAt(held, at));
+      const left = lingerLeft(held, at);
+      if (left !== null) leaveLater(left);
+    }, wait);
     timers.add(timer);
   };
   return {
