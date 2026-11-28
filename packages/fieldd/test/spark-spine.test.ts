@@ -37,10 +37,12 @@ import { transcriptHostLaunch } from "./transcript-host-bundle";
 import { helloAs, until, WsRpc } from "./ws-rpc";
 
 // HR-V2 (vfs-6, 2026-11-28; S17 items 1, 2, 3 and 5) — THE THREAD'S SPINE, WRITTEN. A spark run's own file names the
-// sessions rosetta holds of it, by rosetta's id, at the time of each move and in move order: a later id waits behind an
-// earlier one rosetta does not list yet; the same id is never written twice in a row; what waits is asked again at
-// the next boot from the marks. The sparks store's sessions under a spark's folder that no mark and no line names are
-// attached to the run whose span holds their first activity. Over the real transcript store (signed lines in a temp
+// sessions rosetta holds of it, by rosetta's id, at the time of each move and in move order while rosetta lists them:
+// a later id it lists is written though an earlier one waits, and an earlier line written after a later one is followed
+// by the run's latest line again, so the file read in order ends on the session the run is in; the same id is never
+// written twice in a row; what waits is asked again at the next boot from the marks. The sparks store's sessions under
+// a spark's folder that no mark and no line names are attached to the run whose span holds their first activity. Over
+// the real transcript store (signed lines in a temp
 // folder) and the recorder's `session()`; rosetta's listings, the marks and the sparks are stand-ins. No agent id
 // literal: the provider and its kind are this file's own words.
 
@@ -113,6 +115,24 @@ function world() {
     sparks.push({ id: spark, folder });
     return folder;
   };
+  /** A `turn` line with edge `failed`, as the run writes one when its agent fails a turn. */
+  const failTurn = (spark: SparkId, run: string, at: string) => {
+    const body = { kind: "turn", edge: "failed", at } as TranscriptBody;
+    expect(transcripts.append(spark, run, body), "the failed line").toBeDefined();
+  };
+  /** S20.2 — each failed line's session as the Mac's and the phone's threads read it, in FILE order: the run's last
+   * `session` line before it (field-app's thread-facts.ts, the kit's ChatThreadRules.swift). */
+  const failedOf = (spark: SparkId, run: string) => {
+    const read = transcripts.read(spark, run);
+    if (!("lines" in read)) return [];
+    let session: string | null = null;
+    const of: (string | null)[] = [];
+    for (const line of read.lines) {
+      if (line.kind === "session") session = line.session;
+      if (line.kind === "turn" && line.edge === "failed") of.push(session);
+    }
+    return of;
+  };
   return {
     dir,
     transcripts,
@@ -125,6 +145,8 @@ function world() {
     begin,
     spineOf,
     sparkHome,
+    failTurn,
+    failedOf,
   };
 }
 
@@ -224,10 +246,12 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     expect(spine.waiting()).toBe(0);
   });
 
-  it("B listed before A is written at once, at its own time; A, listed later, is written after it in the file and before it by `at`, so the chain ends on B", () => {
+  it("B listed before A is written at once, at its own time; A, listed later, is written after it in the file and before it by `at`, and B's line follows it again, so the chain and the file both end on B", () => {
     // HR-V2 (vfs-6, 2026-11-28; S17 item 1 as amended): this row said B waits behind A while
     // rosetta does not list A. An earlier move that is never listed then held the run's session out of its thread
-    // for good; a later move rosetta lists is written now, and the chain's order is `at`'s
+    // for good; a later move rosetta lists is written now, and the chain's order is `at`'s.
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the file ended on A's line, so the readers of the file in order (the
+    // recorder's twice-in-a-row check, a failed line's session) read the run as in A; B's line is said again after it
     const w = world();
     w.begin(VELA, RUN, T(0));
     const spine = w.spine();
@@ -246,9 +270,49 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     expect(lines.map(({ session, at }) => [session, at])).toEqual([
       [ID("nat-b"), T(2)],
       [ID("nat-a"), T(1)],
+      [ID("nat-b"), T(2)],
     ]);
     expect(spine.waiting()).toBe(0);
     expect(chainOf(lines)).toEqual([ID("nat-a"), ID("nat-b")]);
+  });
+
+  it("A listed after B was written, then the run goes back to A: the move back is written, so the chain ends on A, the session the run is in (S17 item 3)", () => {
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 3): A's line, written after B's, was the file's last
+    // `session` line, so the move back to A read as the same id twice in a row and was never written: the chain read
+    // [A, B] while the run was in A
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    const spine = w.spine();
+    spine.bound(move("nat-a", T(1)));
+    spine.bound(move("nat-b", T(2)));
+    spine.selected([listed("nat-b")]);
+    spine.selected([listed("nat-a")]);
+    spine.bound(move("nat-a", T(3)));
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(1)],
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(3)],
+    ]);
+    expect(chainOf(lines)).toEqual([ID("nat-b"), ID("nat-a")]);
+    expect(spine.waiting()).toBe(0);
+  });
+
+  it("A listed after B was written: a turn the run fails while in B is B's, as the Mac and the phone read a failed line's session in file order (S20.2)", () => {
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S20.2, a failed line and its session): A's line, written after B's, stood
+    // between B's and the failed line, so both threads put B's failed turn on A
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    const spine = w.spine();
+    spine.bound(move("nat-a", T(1)));
+    spine.bound(move("nat-b", T(2)));
+    spine.selected([listed("nat-b")]);
+    w.failTurn(VELA, RUN, T(3));
+    spine.selected([listed("nat-a")]);
+    w.failTurn(VELA, RUN, T(4));
+    expect(w.failedOf(VELA, RUN)).toEqual([ID("nat-b"), ID("nat-b")]);
+    expect(chainOf(w.spineOf(VELA, RUN)).at(-1)).toBe(ID("nat-b"));
   });
 
   it("a run bound to A at its spawn that moved to B before A was ever written: B's line is written now, and again at a boot that restores both from the marks; A holds nothing back", () => {
@@ -445,15 +509,15 @@ describe("the thread's spine: a run's moves, in move order (S17 item 1)", () => 
     spine.listingChanged();
     await spine.idle();
     const lines = w.spineOf(VELA, RUN);
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the attached line is followed by the run's latest again, so the file,
+    // read in order, ends on the session the run is in as the chain does
     expect(lines.map(({ session, at }) => [session, at])).toEqual([
       [ID("nat-now"), T(7)],
       [ID("nat-before"), T(2)],
+      [ID("nat-now"), T(7)],
     ]);
-    // the chain's order (S17 item 3: `at`, then `seq`): the session the run is in now is last
-    const chain = [...lines]
-      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.seq - b.seq)
-      .map((line) => line.session);
-    expect(chain).toEqual([ID("nat-before"), ID("nat-now")]);
+    // the chain's order (S17 item 3: `at`, then `seq`, an id at its last line): the session the run is in now is last
+    expect(chainOf(lines)).toEqual([ID("nat-before"), ID("nat-now")]);
   });
 
   it("a seeded move waits for a listing that times its session: a reload's row alone does not write it", async () => {
@@ -551,9 +615,12 @@ describe("the sessions no line names (S17 item 5)", () => {
     spine.listingChanged();
     await spine.idle();
     const first = w.spineOf(VELA, RUN).map(({ session, at }) => [session, at]);
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): z, earlier than the untimed line before it, is followed by that line
+    // again, so the file read in order ends on the latest by the chain's order
     expect(first).toEqual([
       [ID("nat-untimed"), T(10)],
       [ID("nat-z"), T(5)],
+      [ID("nat-untimed"), T(10)],
       [ID("nat-x"), T(20)],
     ]);
     expect(w.spineOf(VELA, RUN2).map(({ session, at }) => [session, at])).toEqual([
@@ -567,7 +634,7 @@ describe("the sessions no line names (S17 item 5)", () => {
     const next = w.spine();
     next.listingChanged();
     await next.idle();
-    expect(w.spineOf(VELA, RUN)).toHaveLength(3);
+    expect(w.spineOf(VELA, RUN).map(({ session, at }) => [session, at])).toEqual(first);
     expect(w.spineOf(VELA, RUN2)).toHaveLength(1);
   });
 
@@ -595,6 +662,30 @@ describe("the sessions no line names (S17 item 5)", () => {
       [ID("nat-named"), T(31)],
       [ID("nat-own"), T(32)],
     ]);
+  });
+
+  it("a session attached at its first_at, before the run's own latest line, is followed by that line again: the run's failed line stays its own session's", async () => {
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 5, S20.2): the attached line was the file's last
+    // `session` line, so a turn the run failed after it read as the attached conversation's
+    const w = world();
+    const folder = w.sparkHome(VELA);
+    w.begin(VELA, RUN, T(0));
+    w.catalog.push(catalogRow("nat-own"));
+    const spine = w.spine();
+    spine.bound(move("nat-own", T(30)));
+    // a conversation of the run before its own session, begun where VibeField could not see it start
+    w.store.rows = [storeRow("nat-before", folder, MS(10))];
+    spine.listingChanged();
+    await spine.idle();
+    const lines = w.spineOf(VELA, RUN);
+    expect(lines.map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-own"), T(30)],
+      [ID("nat-before"), T(10)],
+      [ID("nat-own"), T(30)],
+    ]);
+    expect(chainOf(lines)).toEqual([ID("nat-before"), ID("nat-own")]);
+    w.failTurn(VELA, RUN, T(31));
+    expect(w.failedOf(VELA, RUN)).toEqual([ID("nat-own")]);
   });
 
   it("a spark with no kept run takes nothing, and a burst of listing changes is read once", async () => {
@@ -653,6 +744,39 @@ describe("the recorder's session() (S17 item 1) and the ticket (S17 item 2)", ()
       ID("nat-a"),
       ID("nat-b"),
       ID("nat-a"),
+    ]);
+  });
+
+  it("an earlier line written after a later one is followed by the run's latest line again, its id and its `at`; a line at the latest's own time or after is not; nothing is said twice in a row", () => {
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 item 1): the file's last `session` line is always the session the run
+    // is in, the latest by the chain's order (`at`, then `seq`), for the readers that read a run's file in order
+    const w = world();
+    w.begin(VELA, RUN, T(0));
+    expect(w.recorder.session(VELA, RUN, ID("nat-b"), T(2))).toBe("written");
+    expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(1)), "earlier than B").toBe("written");
+    expect(w.recorder.session(VELA, RUN, ID("nat-c"), T(2)), "at B's own time").toBe("written");
+    expect(w.recorder.session(VELA, RUN, ID("nat-a"), T(5))).toBe("written");
+    expect(w.recorder.session(VELA, RUN, ID("nat-b"), T(2)), "B's move, named").toBe("named");
+    expect(w.spineOf(VELA, RUN).map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(1)],
+      [ID("nat-b"), T(2)],
+      [ID("nat-c"), T(2)],
+      [ID("nat-a"), T(5)],
+    ]);
+    // a file whose follow-up the disk did not take (B's line, then A's earlier one, and no B after it): a line of B
+    // earlier still is written, and B is not said again after it
+    w.begin(VELA, RUN2, T(0));
+    for (const [session, at] of [
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(1)],
+    ] as const)
+      expect(w.transcripts.append(VELA, RUN2, { kind: "session", session, at })).toBeDefined();
+    expect(w.recorder.session(VELA, RUN2, ID("nat-b"), T(0))).toBe("written");
+    expect(w.spineOf(VELA, RUN2).map(({ session, at }) => [session, at])).toEqual([
+      [ID("nat-b"), T(2)],
+      [ID("nat-a"), T(1)],
+      [ID("nat-b"), T(0)],
     ]);
   });
 
@@ -841,21 +965,29 @@ describe("the spine, wired into fieldd (HR-V2, vfs-6)", () => {
           )
         : [];
     };
-    await until(() => spineOf().length >= 2, 20_000, "the run's two session lines");
+    await until(
+      () => new Set(spineOf().map((line) => line.session)).size >= 2,
+      20_000,
+      "the run's two sessions",
+    );
     const lines = spineOf();
-    expect(lines.map(({ session, at }) => [session, at]).sort()).toEqual(
+    // HR-V2 (vf-fieldd.2's mend, 2026-11-28): the earlier conversation's line, attached after the run's own, is
+    // followed by the run's own again, so this row reads the two moves as a set and the file's last line
+    expect(
+      [...new Set(lines.map(({ session, at }) => JSON.stringify([session, at])))].sort(),
+    ).toEqual(
       [
         [idOf("sess-own"), "2026-11-28T03:20:00.000Z"],
         [idOf("sess-before"), "2026-11-28T03:05:00.000Z"],
-      ].sort(),
+      ]
+        .map((pair) => JSON.stringify(pair))
+        .sort(),
     );
-    const chain = [...lines]
-      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.seq - b.seq)
-      .map((line) => line.session);
-    expect(chain, "the session the run is in now is the chain's last").toEqual([
+    expect(chainOf(lines), "the session the run is in now is the chain's last").toEqual([
       idOf("sess-before"),
       idOf("sess-own"),
     ]);
+    expect(lines.at(-1)?.session, "and the file's last session line").toBe(idOf("sess-own"));
     // the ticket door says this desktop writes the spine (S17 item 2), through the real worker
     await until(
       () => daemon.transcripts.supervisor.health().phase === "ready",

@@ -678,7 +678,15 @@ export class SparkTranscriptRecorder {
    * agent's, AR-L1) for the spark's run since `at`, the time of the move. Its `session` line is written unless the
    * run's last `session` line names the same id (never twice in a row) or a line of the run names this same move (that
    * id at that instant: nothing is attached twice). A line never begins a file: a run whose file holds no line that
-   * verifies answers `absent`, and the spine asks again later. Any run of the spark's, live or ended. */
+   * verifies answers `absent`, and the spine asks again later. Any run of the spark's, live or ended.
+   *
+   * HR-V2 (vf-fieldd.2's mend, 2026-11-28; S17 items 1 and 3, S20.2): a line earlier than the run's latest `session`
+   * line by the chain's order (`at`, then `seq`) is followed by that latest line again, its id and its `at`: a move
+   * rosetta listed after a later one was written, or a session attached at its first activity (item 5). So the file's
+   * last `session` line is always the session the run is in, for the readers that read a run's file in order: this
+   * check of twice in a row, and a failed line's session on the Mac and the phone. The chain does not change (it keeps
+   * an id's last line by `at`). A follow-up the disk does not take is said in the log by the store; the line asked for
+   * stands written. */
   session(spark: SparkId, runtimeRunId: string, session: string, at: string): SpineWrite {
     const held = this.store.read(spark, runtimeRunId);
     if ("absent" in held) return "absent";
@@ -693,15 +701,28 @@ export class SparkTranscriptRecorder {
     if (held.lines.length === 0) return "absent";
     const instant = Date.parse(at);
     let last: string | undefined;
+    let latest:
+      | { readonly session: string; readonly at: string; readonly ms: number; readonly seq: number }
+      | undefined;
     for (const line of held.lines) {
       if (line.kind !== "session") continue;
-      if (line.session === session && Date.parse(line.at) === instant) return "named";
+      const ms = Date.parse(line.at);
+      if (line.session === session && ms === instant) return "named";
       last = line.session;
+      if (latest === undefined || ms > latest.ms || (ms === latest.ms && line.seq > latest.seq))
+        latest = { session: line.session, at: line.at, ms, seq: line.seq };
     }
     if (last === session) return "repeated";
-    return this.store.append(spark, runtimeRunId, { kind: "session", session, at }) === undefined
-      ? "unwritten"
-      : "written";
+    if (this.store.append(spark, runtimeRunId, { kind: "session", session, at }) === undefined)
+      return "unwritten";
+    // the run's latest line again after an earlier one, never the same id twice in a row
+    if (latest !== undefined && instant < latest.ms && latest.session !== session)
+      this.store.append(spark, runtimeRunId, {
+        kind: "session",
+        session: latest.session,
+        at: latest.at,
+      });
+    return "written";
   }
 
   /** A run ended: what it held is let go. */

@@ -21,7 +21,9 @@ import type { SpineWrite } from "./spark-transcripts";
 //   back a later one it lists (HR-V2, vfs-6, 2026-11-28: a run bound at its spawn that moved on before its agent
 //   wrote a file holds a session that is never listed): the later line is written at once at its own time, the
 //   earlier one waits and is written if it is listed, and the chain's order (`at`, S17 item 3) keeps the session the
-//   run is in now last. The same id is never written twice in a row in one run.
+//   run is in now last. An earlier line written after a later one is followed by the run's latest line again (the
+//   recorder's `session()`; HR-V2, vf-fieldd.2's mend, 2026-11-28), so a reader of the file in order meets the session
+//   the run is in last too. The same id is never written twice in a row in one run.
 // - rosetta's id is found from the reload's `selected[]` (its `listed` rows), else from the sparks store's own
 //   listing (S2.2, read for item 5 below), else from the catalog's rows, by the agent's kind and native id. An id not
 //   listed yet waits in memory, and at the next boot it is asked again from the marks (session-marks.ts): every live
@@ -307,7 +309,8 @@ export class SparkSpine {
   /** One run's moves (S17 item 1; HR-V2, vfs-6, 2026-11-28): written in their order while rosetta lists each. A
    * move it does not list waits, and a later move it lists is written all the same, at its own time: an earlier
    * session that is never listed holds nothing back, and one listed later is written then, after it in the file and
-   * before it by `at`, which is the chain's order (item 3). A later move whose id the run's last line already names
+   * before it by `at`, which is the chain's order (item 3), and the run's latest line follows it again (the recorder's
+   * `session()`, so the file's last line is the session the run is in). A later move whose id the run's last line names
    * (`repeated`) waits behind the earlier ones: it says nothing now, and it is owed once one of them is written between
    * the two (a line written moves the run's last line, so every later move behind it is asked again: HR-V2, vfs-6,
    * 2026-11-28). Two moves of one session that come side by side as the ones between them are written stand as the
