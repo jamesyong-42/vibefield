@@ -17,11 +17,15 @@ import {
   Viewport,
 } from "@vibecook/ice";
 import { NOTE_TYPE, PHOTO_TYPE } from "@vibecook/ice/desk/objects";
-import type { ObjectIntent, ObjectIntentAnswer } from "@vibefield/contracts";
+import {
+  BROWSER_PROFILE_PROP,
+  type ObjectIntent,
+  type ObjectIntentAnswer,
+} from "@vibefield/contracts";
 import { FielddRpcError } from "@vibefield/fieldd-client";
 import * as pane from "@vibefield/plugin-browser-pane";
 import * as phone from "@vibefield/plugin-simulator";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type ApplierDeps,
   createDeskApplier,
@@ -1139,7 +1143,7 @@ describe("EY-1 (1f): the browser pane a run's pages room places", () => {
     };
     const propsOf = (key: string): Record<string, unknown> =>
       declaredProps(ce, ce.docs.current()?.store.resolve(key as never) as Entity);
-    return { ce, applier, told, panes, propsOf, left };
+    return { ce, applier, told, panes, propsOf, left, desk };
   }
 
   // A run's own close (2026-11-24): the pages room removes a run's pane when its run closes the page (browser_close).
@@ -1246,6 +1250,77 @@ describe("EY-1 (1f): the browser pane a run's pages room places", () => {
     }
     expect(told).toEqual({ adopted: [], declined: [] });
     expect(panes()).toBe(0);
+  });
+
+  // BP-S4 (2026-11-28; EL7, DESIGN.md §8 "A pane's browser profile": "Only the person switches") — a pane's browser
+  // profile is never an agent's to set: a place naming it is refused whole, the made page let go, nothing placed
+  it("BP-S4: refuses a place that names the pane's browser profile, whatever it names: nothing placed, the made page let go", () => {
+    const { applier, told, panes } = paneBoard();
+    for (const profile of ["p-work0000000000000000", "desk", ""]) {
+      const answer = applier.apply(
+        intent({
+          op: "place",
+          kind: pane.BROWSER_PANE_TYPE,
+          props: { agentRun: RUN, [BROWSER_PROFILE_PROP]: profile },
+          made: MADE,
+        }),
+      );
+      expect(answer.ok, profile).toBe(false);
+      if (answer.ok) continue;
+      expect(answer.fact).toBe("bad-input");
+      expect(answer.text).toBe(
+        "A page's browser profile is the user's to choose, never an agent's. Leave out `profile`.",
+      );
+    }
+    expect(told).toEqual({ adopted: [], declined: [MADE, MADE, MADE] });
+    expect(panes()).toBe(0);
+  });
+
+  it("BP-S4: refuses an act that would write the pane's browser profile — through any kind's own tool: nothing written", async () => {
+    const { ce, applier, desk, propsOf } = paneBoard();
+    // WO mend B2: a where-made kind is worked only where its homes run and say it lives here (BP mend 4, 2026-11-29)
+    const store = fakeDoor("local-x");
+    const homes = startDeskHomes({
+      engine: ce,
+      docId: "doc-1",
+      door: store.door,
+      settle: heldSettle().settle,
+      whereMade: WHERE_MADE,
+    });
+    const unpublish = publishHomes(homes);
+    onTestFinished(() => {
+      unpublish();
+      homes.dispose();
+    });
+    await microtasks();
+    const placed = applier.apply(
+      intent({ op: "place", kind: pane.BROWSER_PANE_TYPE, props: { agentRun: RUN }, made: MADE }),
+    );
+    if (!placed.ok) throw new Error(`refused: ${placed.fact}: ${placed.text}`);
+    const key = (placed.value as { key: string }).key;
+    await microtasks();
+    expect(homes.stateOf(key)).toBe("here");
+    const acting = createDeskApplier(desk, {
+      onCanvas: () => true,
+      handOn: () => false,
+      halves: () => ({
+        summary: () => null,
+        act: {
+          switch_profile: (api) => {
+            api.setProps({ [BROWSER_PROFILE_PROP]: "p-work0000000000000000" });
+            return { value: "switched" };
+          },
+        },
+      }),
+    });
+    const answer = acting.apply(
+      intent({ op: "act", tool: "switch_profile", doing: "switching", key, input: {} }),
+    );
+    expect(answer).toMatchObject({ ok: false, fact: "bad-input" });
+    expect(propsOf(key)[BROWSER_PROFILE_PROP]).toBe("");
+    // nor in this desktop's store, where the profile lives (BP mend 4, 2026-11-29): no write names it
+    expect(store.entries.get(key)?.props[BROWSER_PROFILE_PROP]).toBeUndefined();
+    expect(store.sets.filter((set) => set.patch?.[BROWSER_PROFILE_PROP] !== undefined)).toEqual([]);
   });
 
   // L8 (2026-11-24, the first live run): the agent's pane landed on top of the person's own browser pane, covering part

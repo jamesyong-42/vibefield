@@ -108,6 +108,8 @@ describe("the move of a claimed object's staying props (WO-3)", () => {
         userAgentMode: "device",
         navigatorPlatform: "",
         inputMode: "device",
+        // BP-S4 (2026-11-28): the pane's browser profile stays too; one made before profiles names none (Default)
+        profile: "",
       },
       // WO mend A (the put-back, bounded): what it took, the board's own values before the claim, kept once
       took: {
@@ -119,6 +121,8 @@ describe("the move of a claimed object's staying props (WO-3)", () => {
         userAgentMode: "device",
         navigatorPlatform: "",
         inputMode: "device",
+        // BP-S4: and its browser profile as the board held it, its kind's default (BP mend 4, 2026-11-29)
+        profile: "",
       },
     });
     expect(a.store.entries.get(phone)).toEqual({

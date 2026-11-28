@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validatePluginManifest } from "@vibefield/contracts";
+import {
+  BROWSER_PROFILE_PROP,
+  BROWSER_PROFILE_REF_PATTERN,
+  validatePluginManifest,
+} from "@vibefield/contracts";
 import { canonicalJson } from "@vibefield/plugin-build";
 import { DESK_OBJECT, isObjectKind } from "@vibefield/plugin-sdk/desk";
 import {
@@ -21,6 +25,7 @@ import {
   PANE_MIN_SIZE,
   PANE_SCHEMES,
   PANE_SIZE,
+  PANE_STAYS,
   SAMPLE_URL,
   viewportOf,
 } from "../src";
@@ -74,6 +79,7 @@ describe("vibefield.browser-pane", () => {
       "inputMode",
       "muted",
       "navigatorPlatform",
+      "profile",
       "runAddress",
       "scheme",
       "url",
@@ -193,6 +199,7 @@ describe("vibefield.browser-pane", () => {
       "inputMode",
       "muted",
       "navigatorPlatform",
+      "profile",
       "runAddress",
       "url",
       "userAgent",
@@ -204,10 +211,25 @@ describe("vibefield.browser-pane", () => {
     // the manifests' law: `travels` names only declared props
     const bad = validatePluginManifest({
       ...browserPaneManifest,
-      contributes: { objects: [{ ...row, travels: [...(row.travels ?? []), "profile"] }] },
+      contributes: { objects: [{ ...row, travels: [...(row.travels ?? []), "viewport"] }] },
     });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.issues.join(" · ")).toMatch(/travels/);
+  });
+
+  // BP-S4 (2026-11-28; DESIGN.md §8 "A pane's browser profile", BP-D10 A, BP-D17 B; WO-D2 A)
+  it("BP-S4: a pane's browser profile is a prop it declares by the host's name, and it stays on its Mac — never on the board", () => {
+    const profile = row?.props[BROWSER_PROFILE_PROP];
+    expect(profile).toEqual({ kind: "string", default: "", maxLength: 34 });
+    // the longest id the host mints or reads fits: `p-` and 32
+    expect(`p-${"a".repeat(32)}`).toMatch(BROWSER_PROFILE_REF_PATTERN);
+    expect(`p-${"a".repeat(32)}`.length).toBe(34);
+    // it never travels, so it is kept in this desktop's store (home.ts), and the board's ⌘Z never reaches it
+    expect(row?.travels ?? []).not.toContain(BROWSER_PROFILE_PROP);
+    expect(Object.hasOwn(PANE_STAYS, BROWSER_PROFILE_PROP)).toBe(true);
+    expect(PANE_STAYS[BROWSER_PROFILE_PROP]).toBe("");
+    // and in the cell of the props, never the url's (the page's own cell)
+    expect(row?.groups?.page ?? []).not.toContain(BROWSER_PROFILE_PROP);
   });
 
   // BP-S6 (2026-11-27; BP-D19 A, BP-D21 A; DESIGN.md §8 "The Browser's rows", §9's words): the Browser's settings are

@@ -53,8 +53,10 @@ import { announceMissing } from "./desk/desk-notices";
 import { objectWords, stagedTitles } from "./desk/desk-object-words";
 import { type DeskUnavailableWords, degradedNotice, unavailableWords } from "./desk/desk-words";
 import { deskHomesService, livesHereOf } from "./desk/homes/home-service";
-import { homesFor } from "./desk/homes/homes";
+import { homesFor, subscribeHomes } from "./desk/homes/homes";
 import { PeersOnTheMat } from "./desk/peers/PeersOnTheMat";
+import { paneBadgesOf, paneProfileOf } from "./desk/profiles/pane-profile";
+import { windowProfiles } from "./desk/profiles/window-profiles";
 import { bindDeskZoomFeedback } from "./desk/zoom-feedback";
 
 interface BenchFaceClock {
@@ -257,6 +259,17 @@ export function CanvasStage({
             graceMs: surfaceGraceMs,
             // EY-1 (1f): a run's pane mints into its run's own session, and leaves the desk by the one path
             runOf: eyes.runOf,
+            // BP-S4 (2026-11-28): a person's pane opens in its own browser profile, kept on this Mac and read against
+            // this Mac's list; a list that moves (or a pane's kept profile) is read again
+            profileOf: (key) => paneProfileOf(ce, key, windowProfiles().state()),
+            onProfiles: (fn) => {
+              const offList = windowProfiles().subscribe(fn);
+              const offHomes = subscribeHomes(fn);
+              return () => {
+                offList();
+                offHomes();
+              };
+            },
             leave: (key, why) =>
               madePanes.leave(key, why === "never-reached" ? "never-reached" : "run-ended"),
           });
@@ -289,6 +302,15 @@ export function CanvasStage({
       deskHold: deskHold(ce, { livesHere: livesHereOf(ce, homes) }),
       // WO-4 (2026-11-27) — WHERE THE DESK'S OBJECTS LIVE, lent to kinds (the mounted desk's homes, the window's roster)
       deskHomes: homes,
+      // BP-S4 (2026-11-28) — THE BADGE EACH BROWSER PANE WEARS: its profile's name and light, read where it lives
+      badges: paneBadgesOf({
+        engine: ce,
+        list: () => windowProfiles().state(),
+        onList: (fn) => windowProfiles().subscribe(fn),
+        onHomes: subscribeHomes,
+        livesHere: homes.livesHere,
+        runOf: eyes.runOf,
+      }),
     });
     // the kinds of what is ON (DK-9): a plugin that is off has its types left out of the catalog the
     // layer is mounted with — read once, at the mount, as ICE reads it

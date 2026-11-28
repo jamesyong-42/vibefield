@@ -19,7 +19,7 @@ import { homeOf, type WhereMadeOf } from "../src/field/desk/homes/home-cell";
 import type { HomeDoor } from "../src/field/desk/homes/home-door";
 import { endGuard, guardCells, importPeer } from "../src/field/desk/homes/home-guard";
 import type { Settle, SettleOutcome } from "../src/field/desk/homes/home-settle";
-import { type DeskHomes, startDeskHomes } from "../src/field/desk/homes/homes";
+import { type DeskHomes, type DeskHomesDeps, startDeskHomes } from "../src/field/desk/homes/homes";
 import { createFieldEngine } from "../src/field-engine";
 import { bothKinds } from "./desk-kinds-bundled";
 
@@ -155,6 +155,8 @@ export function desktop(
     readonly onStood?: (d: Desktop, key: string, e: Entity) => void;
     /** WO mend A5 (2026-11-28): a later window of the same desktop: its fieldd's store, as an earlier window left it */
     readonly store?: ReturnType<typeof fakeDoor>;
+    /** BP-S4 (2026-11-28): what this desktop adds to an object made here (a new pane's browser profile) */
+    readonly madeStays?: (ce: CanvasEngine) => NonNullable<DeskHomesDeps["madeStays"]>;
   } = {},
 ): Desktop {
   const ce = createFieldEngine(bothKinds());
@@ -198,6 +200,7 @@ export function desktop(
           over.onStood?.(me, key, e);
         },
         onLost: (key) => me.lost.push(key),
+        ...(over.madeStays === undefined ? {} : { madeStays: over.madeStays(ce) }),
       });
       return me.homes;
     },

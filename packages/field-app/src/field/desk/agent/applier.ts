@@ -21,6 +21,7 @@ import {
 import { inkTypingOn } from "@vibecook/ice/desk/kit";
 import {
   AGENT_PLACEABLE_LIVE,
+  BROWSER_PROFILE_PROP,
   DeskInverse,
   deskKind,
   type IntentListValue,
@@ -214,6 +215,10 @@ const WORDS = {
   // WO mend B3 (2026-11-28): each says why, the bound named for one past it (home-props.ts `stayRefusedWords`)
   badStays: (refused: readonly StayRefused[]): string =>
     `The desk refused it: ${stayRefusedWords(refused)}.`,
+  // BP-S4 (2026-11-28; EL7, DESIGN.md §8 "A pane's browser profile": "Only the person switches"): a pane's browser profile
+  // is never an agent's to set, at a place or in an act
+  profile:
+    "A page's browser profile is the user's to choose, never an agent's. Leave out `profile`.",
   // WO-4 (2026-11-27): an object that lives on another of the user's desktops is worked there alone (DESIGN.md §8)
   elsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
@@ -597,6 +602,13 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     if (room !== undefined && intent.made === undefined)
       return refused(intent, "no-tool", WORDS.roomPlaces(said.title, room));
     const props: Record<string, unknown> = { ...intent.props };
+    // BP-S4 (2026-11-28; EL7): an agent never names a pane's browser profile — the person's alone (its kept value is
+    // written by this desktop's making: the profile used last)
+    if (Object.hasOwn(props, BROWSER_PROFILE_PROP)) {
+      // (a page main made for it is let go at once, as for any place refused)
+      if (intent.made !== undefined) desk.live?.declineMade(intent.made);
+      return refused(intent, "bad-input", WORDS.profile);
+    }
     if (intent.title !== undefined) {
       const titleProp = deskKind(intent.kind)?.titleProp;
       if (titleProp === undefined) return refused(intent, "bad-input", WORDS.noTitle(said.title));
@@ -787,6 +799,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       return refused(intent, "failed", WORDS.tooBig);
     const change = recording.inverse();
     if (change === undefined) return answered(intent, result?.value ?? null);
+    // BP-S4 (2026-11-28; EL7): nor through a kind's own act — nothing of the act is written
+    if (Object.hasOwn(change.after, BROWSER_PROFILE_PROP))
+      return refused(intent, "bad-input", WORDS.profile);
     writeProps(e, type, change.after, metaOf(intent));
     return answered(intent, result?.value ?? null, {
       inverse: { op: "props", ...change },

@@ -409,6 +409,33 @@ describe("surface pool", () => {
     expect(clock.pending).toBe(0);
   });
 
+  it("BP-S4: DROP lets a key nobody holds go now, its grace cut short and its custody paid back — a re-acquire then mints anew; one somebody holds is not dropped", async () => {
+    const { host, clock, tickets, pool } = await poolHarness();
+    const left = pool.acquire("desk:pane", { tickets, initialDemand: LIVE_30 });
+    await settle();
+    const before = left.presentation;
+    // held: nothing is let go
+    expect(pool.drop?.("desk:pane")).toBe(false);
+    expect(pool.drop?.("desk:nobody")).toBe(false);
+    left.release();
+    expect(pool.snapshot().pendingGraceTimers).toBe(1);
+    expect(pool.drop?.("desk:pane")).toBe(true);
+    await settle();
+    expect(pool.snapshot().entries).toHaveLength(0);
+    expect(pool.snapshot().pendingGraceTimers).toBe(0);
+    expect(clock.pending).toBe(0);
+    expect(host.detaches).toHaveLength(1);
+    expect(tickets.closed).toEqual(["custody_1"]);
+    // inside what was its grace, the same key is a NEW page: minted again, never the one let go
+    clock.advance(GRACE_MS / 4);
+    const again = pool.acquire("desk:pane", { tickets, initialDemand: LIVE_30 });
+    await settle();
+    expect(again.status).toBe("live");
+    expect(again.presentation).not.toBe(before);
+    expect(tickets.minted).toHaveLength(2);
+    expect(host.attaches).toHaveLength(2);
+  });
+
   it("coalesces holders to the strongest intent at monotonic, never-repeated revisions", async () => {
     const { host, tickets, pool } = await poolHarness();
 

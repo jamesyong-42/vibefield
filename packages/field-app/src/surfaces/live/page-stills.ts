@@ -9,8 +9,9 @@
 //    (`docStillPrefix`), which is how they are forgotten with it.
 //  - WHAT IS KEPT: ONE container a still — the picture's encoded bytes behind a small header that says what it is a
 //    photograph OF: the ADDRESS the page was at, its LOGICAL size (the pane's density law must hold for a still), the
-//    picture's own size and type, when it was taken. One file, replaced whole: a still and its address can never be torn
-//    apart (the shelf writes a file and its type separately; this needs no second file).
+//    picture's own size and type, when it was taken — and (BP-S4, 2026-11-28) the BROWSER PROFILE it was open in. One
+//    file, replaced whole: a still and its address can never be torn apart (the shelf writes a file and its type
+//    separately; this needs no second file).
 //  - THE BOUND: `PAGE_STILLS_MAX_BYTES` a device (64 MB). Held at each keep: the shelf's index is read (the directory
 //    itself — desk-blobs `list`) and the OLDEST stills are forgotten first until what is kept fits; the one just kept is
 //    never the one forgotten. A trim that fails (the shelf could not be listed) is that keep's alone: the next one trims.
@@ -21,6 +22,7 @@
 //    made of the object's key through `part` (plain, or its digest), so the standing objects' names are the whole truth
 //    for both — no digest is ever read back.
 
+import { BROWSER_PROFILE_ID_PATTERN } from "@vibefield/contracts";
 import { deskBlobs, type KeptEntry } from "../../field/desk/desk-blobs";
 
 /** Every page still's name begins so. */
@@ -44,6 +46,10 @@ export interface PageStill {
   readonly image: Uint8Array<ArrayBuffer>;
   /** When it was taken, ms since the epoch. */
   readonly takenAt: number;
+  /** BP-S4 (2026-11-28): the NAMED browser profile the page was open in (its `p-` id), so a still of one profile is never
+   * shown as another's. Absent for the desk's profile, Default, and a run's page (its run's own session) — as on every
+   * still kept before profiles — and for a source that has none (a bound Simulator's). */
+  readonly profile?: string;
 }
 
 /** The keyed shelf as the stills use it (the desk's byte store's). */
@@ -75,6 +81,7 @@ export function packStill(still: PageStill): Uint8Array<ArrayBuffer> {
       size: [still.size[0], still.size[1]],
       type: still.type,
       takenAt: still.takenAt,
+      ...(still.profile === undefined ? {} : { profile: still.profile }),
     }),
   );
   const out = new Uint8Array(HEAD + header.byteLength + still.image.byteLength);
@@ -99,8 +106,14 @@ export function unpackStill(bytes: Uint8Array): PageStill | undefined {
     return undefined;
   }
   if (typeof said !== "object" || said === null) return undefined;
-  const { address, logical, size, type, takenAt } = said as Record<string, unknown>;
+  const { address, logical, size, type, takenAt, profile } = said as Record<string, unknown>;
   if (typeof address !== "string" || address.length === 0) return undefined;
+  // BP-S4: a profile it names is a profile's id, or the still is none (never read as one of no profile)
+  if (
+    profile !== undefined &&
+    (typeof profile !== "string" || !BROWSER_PROFILE_ID_PATTERN.test(profile))
+  )
+    return undefined;
   if (!pair(logical) || !pair(size)) return undefined;
   // (PT-5b2: a still is at most `PAGE_STILL_MAX_PX` on its long side — a container that says more is none this desk kept)
   if (Math.max(size[0], size[1]) > PAGE_STILL_MAX_PX) return undefined;
@@ -113,6 +126,7 @@ export function unpackStill(bytes: Uint8Array): PageStill | undefined {
     type,
     image: bytes.slice(HEAD + length) as Uint8Array<ArrayBuffer>,
     takenAt,
+    ...(typeof profile === "string" ? { profile } : {}),
   };
 }
 

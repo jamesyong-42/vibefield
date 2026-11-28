@@ -293,12 +293,18 @@ export function setup(over: Partial<DeskLiveDeps> = {}) {
   const hooks: { acquired?: (handle: ReturnType<typeof fakeHandle>) => void } = {};
   /** EY-1 (1f): what the desk said on the window's port: its room for agent pages, and the made pages it declined. */
   const said = { rooms: [] as number[], declined: [] as string[] };
+  /** BP-S4 (2026-11-28): the keys the service let go at once (`drop`), in order, and how many handles each key had then
+   * (a handle of a key from before its drop is gone: never re-held, never in the snapshot). */
+  const dropped: string[] = [];
+  const droppedAt = new Map<string, number>();
+  const kept = (h: { readonly key: string }, at: number): boolean =>
+    at >= (droppedAt.get(h.key) ?? 0);
   const deps: DeskLiveDeps = {
     pool: () =>
       ({
         disposed: false,
         acquire(key: string, opts: SurfaceAcquireOptions) {
-          const prior = handles.filter((x) => x.key === key).at(-1);
+          const prior = handles.filter((x, at) => x.key === key && kept(x, at)).at(-1);
           const h = fakeHandle(key, opts);
           handles.push(h);
           // the key's lane stands (the pool's grace kept it): a new holder sees it as it is, at once
@@ -310,20 +316,30 @@ export function setup(over: Partial<DeskLiveDeps> = {}) {
         // it, its lane's status, and — held by nobody — when its grace lapses
         snapshot: () =>
           ({
-            entries: [...new Set(handles.map((h) => h.key))].map((key) => {
-              const of = handles.filter((h) => h.key === key);
-              const holders = of.filter((h) => h.released === 0).length;
-              return {
-                key,
-                demand: of[0]?.wire ?? null,
-                surfaceId: of[0]?.surfaceId ?? null,
-                holders,
-                status: of[of.length - 1]?.status,
-                graceDeadlineAt: holders === 0 ? graceAt.at : null,
-              };
-            }),
+            entries: [...new Set(handles.filter((h, at) => kept(h, at)).map((h) => h.key))].map(
+              (key) => {
+                const of = handles.filter((h, at) => h.key === key && kept(h, at));
+                const holders = of.filter((h) => h.released === 0).length;
+                return {
+                  key,
+                  demand: of[0]?.wire ?? null,
+                  surfaceId: of[0]?.surfaceId ?? null,
+                  holders,
+                  status: of[of.length - 1]?.status,
+                  graceDeadlineAt: holders === 0 ? graceAt.at : null,
+                };
+              },
+            ),
           }) as never,
         dispose: () => {},
+        // BP-S4: a key nobody holds let go at once; one somebody holds is not
+        drop: (key: string) => {
+          const of = handles.filter((h, at) => h.key === key && kept(h, at));
+          if (of.length === 0 || of.some((h) => h.released === 0)) return false;
+          dropped.push(key);
+          droppedAt.set(key, handles.length);
+          return true;
+        },
         sayRoom: (agentPages: number) => said.rooms.push(agentPages),
         declineMade: (made: string) => said.declined.push(made),
       }) as never,
@@ -372,7 +388,7 @@ export function setup(over: Partial<DeskLiveDeps> = {}) {
     ...over,
   };
   const live = createDeskLiveSources(deps);
-  return { live, deps, handles, writers, device, requests, graceAt, hooks, said };
+  return { live, deps, handles, writers, device, requests, graceAt, hooks, said, dropped };
 }
 
 /** A face opened and attached live, its presentation in hand. */

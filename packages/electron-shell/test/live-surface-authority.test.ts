@@ -1162,3 +1162,56 @@ describe("BP-S7 — custody ends the pages of a deleted profile, and no other", 
     expect(authority.state().runtimes).toBe(2);
   });
 });
+
+// BP-S4 (2026-11-28; finding 1) — MAIN'S DEDUPE TAKES THE PROFILE: a pane's reuse key names its page across a reload, and a
+// page in a person's persistent browser profile is that profile's alone. One reuse key in two profiles is two surfaces, so a
+// switch can never come back in the profile it left, whatever key a renderer sends; the same profile again re-binds.
+describe("BP-S4: main's dedupe takes a page's browser profile", () => {
+  const work = `p-${"w7".repeat(10)}`;
+  const persistent = (ref: string) =>
+    ({
+      ...BROWSER_SOURCE,
+      profile: { mode: "persistent", ref },
+    }) as ShellSurfacesMintParams["source"];
+
+  it("one reuse key in two profiles is two surfaces; each profile again, after a reload, binds its own", () => {
+    const { authority, factories, windows } = fixture({
+      browserProfiles: { mintable: (ref) => (ref === work ? "listed" : "unlisted") },
+    });
+    const before = participant("window-1", "document-1");
+    windows.set(before.incarnation, { webContentsId: 7 });
+    const inDesk = authority.mint(
+      mintParams(before, persistent(BROWSER_DESK_PROFILE_REF), { reuseKey: "pane-1" }),
+    );
+    const inWork = authority.mint(mintParams(before, persistent(work), { reuseKey: "pane-1" }));
+    expect(inWork.surfaceId).not.toBe(inDesk.surfaceId);
+    expect(factories.browser).toHaveBeenCalledTimes(2);
+
+    const after = participant("window-1", "document-2");
+    windows.delete(before.incarnation);
+    windows.set(after.incarnation, { webContentsId: 7 });
+    expect(
+      authority.mint(mintParams(after, persistent(work), { reuseKey: "pane-1" })).surfaceId,
+    ).toBe(inWork.surfaceId);
+    expect(
+      authority.mint(
+        mintParams(after, persistent(BROWSER_DESK_PROFILE_REF), { reuseKey: "pane-1" }),
+      ).surfaceId,
+    ).toBe(inDesk.surfaceId);
+    expect(factories.browser).toHaveBeenCalledTimes(2);
+  });
+
+  it("a memory session's page keeps the key it had: one reuse key, one surface, as before", () => {
+    const { authority, factories, windows } = fixture();
+    const alice = participant("window-1", "document-1");
+    windows.set(alice.incarnation, { webContentsId: 7 });
+    const memory = {
+      ...BROWSER_SOURCE,
+      profile: { mode: "memory", ref: "scratch" },
+    } as ShellSurfacesMintParams["source"];
+    const first = authority.mint(mintParams(alice, memory, { reuseKey: "pane-2" }));
+    const second = authority.mint(mintParams(alice, memory, { reuseKey: "pane-2" }));
+    expect(second.surfaceId).toBe(first.surfaceId);
+    expect(factories.browser).toHaveBeenCalledTimes(1);
+  });
+});

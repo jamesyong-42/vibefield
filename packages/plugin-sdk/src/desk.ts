@@ -336,6 +336,34 @@ export interface BrowserNavigation {
 /** The key the host lends a browser kind its pages' navigation under (`KindHost.use(BROWSER_NAVIGATION)`). */
 export const BROWSER_NAVIGATION = serviceKey<BrowserNavigation>("vibefield.browser.navigation");
 
+// docs:begin pane-badges
+/**
+ * A BROWSER PANE'S BADGE (track BP; drawn since BP-S5a, lent by the host since BP-S4, 2026-11-28; DESIGN.md §8 "A pane's
+ * browser profile"): the browser profile a pane's pages open in, as the badge leading its address — the profile's name as
+ * it was named, and its light's id (violet, aqua, rose or lime). A pane's profile is kept on its own Mac, off the board, so
+ * no prop a kind reads says it: the host reads it there and in this Mac's list, by the pane's durable key
+ * (`KindHost.keyOf`). It answers none for Default (and so for every pane while no second profile exists), for a run's pane
+ * (its pages never use a person's profiles) and for a pane that lives on another desktop. A kind reads the answer
+ * tolerantly: it is another package's.
+ */
+export interface PaneBadge {
+  readonly text: string;
+  readonly color: string;
+}
+
+/** What the host lends under `PANE_BADGES`. */
+export interface PaneBadges {
+  /** The badge the pane `key` wears now, or undefined: none. */
+  badge(key: string): PaneBadge | undefined;
+  /** Tell `listener` whenever any pane's badge may have moved (a switch, a rename, another light, a profile deleted): the
+   * kind remakes the panes it asked about. Answers the way to stop telling it. */
+  changed?(listener: () => void): () => void;
+}
+
+/** The key the host lends a pane's badges under (`KindHost.use(PANE_BADGES)`). */
+export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges");
+// docs:end pane-badges
+
 // docs:begin live-browser-failure
 /**
  * WHY A BROWSER FACE FAILED (PT-5a) — VibeField's contract for a failed browser face's `LiveState.reason` (ICE leaves the
@@ -356,7 +384,12 @@ export const BROWSER_NAVIGATION = serviceKey<BrowserNavigation>("vibefield.brows
  *  - EY-1 (1f, 2026-11-19), a page an agent's run made: `never-opened` (it never reached this window: main let it go
  *    first) and `run-ended` (its run's page was closed, and nothing brings it back: the closed still). No `retry`;
  *  - BP-S7 (2026-11-27): `profile-removed`: the page's browser profile was deleted on this Mac, and the host ended its
- *    page. Nothing opens in that profile again, so no `retry`: another profile is the person's to choose;
+ *    page. Nothing opens in that profile again, so no `retry`: another profile is the person's to choose. BP-S4
+ *    (2026-11-28): and a pane whose profile is deleted is named so before anything is opened for it;
+ *  - BP-S4 (2026-11-28): `profile-unknown`: the pane names a browser profile this Mac does not list (it was never made
+ *    here). No `retry`: another profile is the person's to choose. `profiles-unreadable`: this Mac's list of browser
+ *    profiles can't be read, so nothing opens in a named one. No `retry`: the page opens by itself when the list can be
+ *    read again;
  *  - `failed`: anything else.
  */
 export const LIVE_BROWSER_FAILURES = [
@@ -377,6 +410,8 @@ export const LIVE_BROWSER_FAILURES = [
   "never-opened",
   "run-ended",
   "profile-removed",
+  "profile-unknown",
+  "profiles-unreadable",
   "failed",
 ] as const;
 export type LiveBrowserFailure = (typeof LIVE_BROWSER_FAILURES)[number];

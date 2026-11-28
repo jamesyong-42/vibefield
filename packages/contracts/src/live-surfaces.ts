@@ -227,6 +227,14 @@ export function isBrowserProfileRef(ref: string): boolean {
   return BROWSER_PROFILE_REF_PATTERN.test(ref);
 }
 
+/** BP-S4 (2026-11-28) — the declared prop a browser kind keeps a pane's BROWSER PROFILE in: the id of the profile its
+ * pages open in (BROWSER_DESK_PROFILE_REF, or a listed `p-` id), or "" for a pane that names none (one made before
+ * profiles existed: it opens in the desk's, Default). It is a prop that STAYS on the pane's Mac (WO-D2 A: its kind's
+ * `travels` never names it), so it lives in that desktop's own store, never on the board: ⌘Z never reaches it (BP-D17 B)
+ * and an agent never writes it (the store's doors refuse an agent's token; the window's applier refuses it on an
+ * agent's place). The host reads it by this name, as it reads PAGES_PANE_RUN_PROP; a run's pane's pages never use it. */
+export const BROWSER_PROFILE_PROP = "profile";
+
 /** BP-D10 (2026-11-25) — the most browser profiles a person's list holds (`BrowserDataClearResult.profiles`' bound). */
 export const BROWSER_PROFILES_MAX = 64;
 

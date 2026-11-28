@@ -40,3 +40,7 @@ export const URL_MAX = 2048;
  * desktop it lives on (home.ts).
  */
 export const PANE_TRAVELS = ["device", "deviceScaleFactor", "finish", "scheme"] as const;
+
+/** BP-S4 (2026-11-28) — the longest browser profile id a pane keeps: `p-` and at most 32 characters (the host's id rule,
+ * the contracts' `BROWSER_PROFILE_REF_PATTERN`; "desk" is shorter). */
+export const PROFILE_ID_MAX = 34;

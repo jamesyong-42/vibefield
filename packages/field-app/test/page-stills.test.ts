@@ -151,6 +151,18 @@ describe("a page's last still, kept (PT-5b ruling 1)", () => {
     ]);
   });
 
+  it("BP-S4: its header carries the NAMED browser profile its page was open in; none for Default; one that is no profile's id is no still", () => {
+    const work = still({ profile: "p-work0000000000000000" });
+    expect(unpackStill(packStill(work))).toEqual(work);
+    expect(unpackStill(packStill(still()))?.profile).toBeUndefined();
+    expect(new TextDecoder().decode(packStill(still()))).not.toContain("profile");
+    for (const bad of ["", "desk", "Work", "p-", 7, null])
+      expect(
+        unpackStill(packStill(still({ profile: bad as never }))),
+        JSON.stringify(bad),
+      ).toBeUndefined();
+  });
+
   it("is read back whole or NOT AT ALL: a torn file, another version, a header that lies — never half a still", () => {
     const packed = packStill(still());
     expect(unpackStill(packed.subarray(0, 8))).toBeUndefined();

@@ -2,6 +2,8 @@ import { getBoardStatus, subscribeBoardStatus } from "../../../board-status";
 import { getDocSyncStatuses, subscribeDocSync } from "../../../doc-sync-store";
 import { getRendererLogger } from "../../../logging";
 import { currentDesk, type MountedDesk, subscribeDesk } from "../desk-door";
+import { profileAtMaking } from "../profiles/pane-profile";
+import { windowProfiles } from "../profiles/window-profiles";
 import { readAtWorkElsewhere, shareAtWork } from "./at-work-share";
 import type { HomeDoor } from "./home-door";
 import { type Settle, type SettleSources, settleOver } from "./home-settle";
@@ -73,6 +75,8 @@ export function followDeskHomes(
           });
       },
       ...(deps.whereMade !== undefined ? { whereMade: deps.whereMade } : {}),
+      // BP-S4 (2026-11-28; BP-D18 A): a pane made here starts in the browser profile used last on this Mac
+      madeStays: profileAtMaking(mounted.engine, () => windowProfiles().state(), deps.whereMade),
       // WO-3: a claim that stands moves the object's staying props off the board, once (home-move.ts). WO mend A
       // (2026-11-28): the homes run the move themselves, at each scan until it has landed; a move that did not finish
       // (fieldd away, the window closing) is asked again, and said here, by its reason alone

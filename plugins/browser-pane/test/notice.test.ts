@@ -100,6 +100,18 @@ describe("PT-5a — what a failed page's film says", () => {
       ),
     ).toEqual(deleted);
   });
+
+  it("BP-S4: a profile this Mac does not list, and a list it can't read, each in §9's words", () => {
+    expect(failureWords(liveBrowserFailureReason("profile-unknown"))).toEqual({
+      headline: "This page’s browser profile isn’t on this Mac",
+      detail: "Open it in another from its badge.",
+    });
+    expect(failureWords(liveBrowserFailureReason("profiles-unreadable"))).toEqual({
+      headline: "VibeField can’t read this Mac’s browser profiles",
+      detail:
+        "This page opens again when it can. The desktop’s log says why (Settings › Diagnostics).",
+    });
+  });
 });
 
 describe("PT-5a — where the notice lies, and what a press on it is", () => {

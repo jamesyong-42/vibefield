@@ -124,6 +124,9 @@ describe("PT-5a — why a browser face failed: the host's word, read by the kind
       "run-ended",
       // BP-S7 (2026-11-27): the page's browser profile was deleted on this Mac, and the host ended its page
       "profile-removed",
+      // BP-S4 (2026-11-28): a profile this Mac does not list, and a list that can't be read
+      "profile-unknown",
+      "profiles-unreadable",
       "failed",
     ]);
   });

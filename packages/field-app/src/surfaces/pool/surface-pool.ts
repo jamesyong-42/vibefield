@@ -251,6 +251,10 @@ export interface SurfacePool<TFrame extends LiveSurfaceClosableFrame> {
   sayRoom?(agentPages: number): void;
   /** EY-1 (1f): the desk will not place a page main made for a run (`made-declined`): main lets it go at once. */
   declineMade?(made: string): void;
+  /** BP-S4 (2026-11-28): let the key nobody holds go NOW, its grace cut short (its custody paid back, as a grace's lapse
+   * pays it): a pane switched to another browser profile keeps no page of the one it left. False: no such key, or one
+   * somebody holds (nothing is done). Optional, as `sayRoom` is: a pool that is not the window's own need not drop. */
+  drop?(key: string): boolean;
 }
 
 interface PoolEntry<TFrame extends LiveSurfaceClosableFrame> {
@@ -523,6 +527,14 @@ class SurfaceAttachmentPool<TFrame extends LiveSurfaceClosableFrame>
       (transport) => transport.declineMade(made),
       () => false,
     );
+  }
+
+  drop(key: string): boolean {
+    if (this.#disposed) return false;
+    const entry = this.#entries.get(key);
+    if (entry === undefined || entry.holders.size > 0) return false;
+    this.#dropEntry(entry);
+    return true;
   }
 
   snapshot(): SurfacePoolSnapshot {

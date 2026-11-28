@@ -100,6 +100,11 @@
             "kind": "string",
             "maxLength": 32
           },
+          "profile": {
+            "default": "",
+            "kind": "string",
+            "maxLength": 34
+          },
           "runAddress": {
             "default": "",
             "kind": "string",

@@ -210,6 +210,13 @@ export interface DeskHomesDeps {
    * page (a board switched away and back, a desk remounted) begin from what was last read rather than from nothing.
    * Absent: none kept (a row's desktops, each its own). */
   readonly memory?: HomeReadings;
+  /** BP-S4 (2026-11-28): what this desktop keeps for an object made here beside what its maker handed over (`handed`;
+   * undefined: ICE's own makers, which hand none), written with them once its stamp is: a new pane's browser profile, the
+   * one used last (profiles/pane-profile.ts `profileAtMaking`). What a maker handed outranks it. A claim takes none. */
+  readonly madeStays?: (
+    type: string,
+    handed: Readonly<Record<string, unknown>> | undefined,
+  ) => Readonly<Record<string, unknown>>;
 }
 
 /** WO mend A, 2026-11-28 (A8): a board's homes as this window last read them from its fieldd. */
@@ -1016,7 +1023,10 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     }
     // after the stamps it hands over are written (or found written by another window: T4)
     for (const key of stamped) {
-      const stays = awaiting.get(key)?.stays;
+      // BP-S4 (2026-11-28): with what this desktop adds for a making (a new pane's browser profile), under what was handed
+      const at = s.store.resolve(key as never) as Entity | undefined;
+      const waited = awaiting.get(key)?.stays;
+      const stays = at === undefined ? waited : withMade(at, waited);
       if (stays !== undefined) handed.push({ key, stays });
       awaiting.delete(key);
     }
@@ -1032,6 +1042,17 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     judge(s);
     for (const { key, stays } of handed) keepHanded(key, stays);
   }
+
+  /** BP-S4: what an object made here keeps, its maker's handing over what this desktop adds for a making (none: nothing) */
+  const withMade = (
+    e: Entity,
+    handing: Readonly<Record<string, unknown>> | undefined,
+  ): Readonly<Record<string, unknown>> | undefined => {
+    const type = typeOfEntity(world, e);
+    const made = type === undefined ? {} : (deps.madeStays?.(type, handing) ?? {});
+    const out = { ...made, ...(handing ?? {}) };
+    return Object.keys(out).length > 0 ? out : undefined;
+  };
 
   /** WO-5 (2026-11-27): what this desktop keeps for `key`: fieldd's last word, this window's writes in flight over it.
    * WO mend A (A9): a claim of this desktop's whose move has not landed reads the board's own staying values under them,
@@ -1229,8 +1250,10 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       const key = s.store.keyOf(e) as string | undefined;
       if (type === undefined || whereMade(type) === undefined || key === undefined) return;
       seen.add(key);
-      const handing =
-        stays !== undefined && Object.keys(stays).length > 0 ? { ...stays } : undefined;
+      const handing = withMade(
+        e,
+        stays !== undefined && Object.keys(stays).length > 0 ? { ...stays } : undefined,
+      );
       if (readHome(world, e).is !== "none") {
         if (handing !== undefined) keepHanded(key, handing);
         return;

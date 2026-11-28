@@ -529,9 +529,14 @@ export class LiveSurfaceAuthority {
 
     // PT-S2 (R10): a bound phone dedupes on its canonical key EVEN WITH a reuse key (desk-live always sends one: keyed
     // by it, every phone would cost its own stream of one window); the reuse key still says it survives a reload
+    // BP-S4 (2026-11-28; finding 1): a page in a person's PERSISTENT browser profile dedupes on that profile too, so a pane
+    // switched to another profile is a new surface even under the reuse key it had; a run's page (its memory session)
+    // keeps the key its adoption was made under (`#adopt`)
+    const profile = persistentProfileOf(source);
+    const persistent = profile === null ? "" : `\u0000${profile}`;
     const dedupeKey =
       params.reuseKey !== undefined && params.source.kind !== "ios-simulator-device"
-        ? `reuse\u0000${participant.participantId}\u0000${params.source.kind}\u0000${params.reuseKey}`
+        ? `reuse\u0000${participant.participantId}\u0000${params.source.kind}\u0000${params.reuseKey}${persistent}`
         : canonicalSourceKey(params.source);
 
     let entry = dedupeKey === null ? undefined : this.#byDedupeKey.get(dedupeKey);

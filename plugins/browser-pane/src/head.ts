@@ -113,22 +113,11 @@ export function headStateOf(
 
 /**
  * BP-S5a (2026-11-27) — WHERE A PANE'S BADGE COMES FROM: the host says which browser profile's badge a pane wears, by the
- * pane's durable key (`KindHost.keyOf`). A pane's profile is kept on its own Mac, off the board (WO-D2 A), so no prop says
- * it; the host reads it there and in this Mac's list (BP-S4). Where none is lent (today, and a still that lends none) no pane
- * wears a badge and the glass is as it was. The host answers none for Default, for every pane while no second profile
- * exists, and for a pane that lives on another desktop; a run's pane, whose pages never use your profiles, wears none
- * whatever it answers (kind.ts). The key is the pane's own until the SDK's door carries the profiles (BP-S5b).
+ * pane's durable key, under the SDK's `PANE_BADGES` (its shape moved there at BP-S4, 2026-11-28, when the host first lent
+ * it: a host never spells a plugin's key). Where none is lent (a still that lends none, an older host) no pane wears a
+ * badge and the glass is as it was; a run's pane wears none whatever it answers (kind.ts).
  */
-export interface PaneBadges {
-  /** The badge the pane `key` wears now, or undefined: none. */
-  badge(key: string): HeadBadge | undefined;
-  /** Tell `listener` whenever any pane's badge may have moved (a switch, a rename, another light): the kind remakes the
-   * panes it asked about. Answers the way to stop telling it. */
-  changed?(listener: () => void): () => void;
-}
-
-/** The key a host lends a pane's badges under (`KindHost.use(PANE_BADGES)`). */
-export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges");
+export { PANE_BADGES, type PaneBadges } from "@vibefield/plugin-sdk/desk";
 
 /** The most characters a badge's name holds: a profile's label's bound (the contracts' `BROWSER_PROFILE_LABEL_MAX`). */
 export const BADGE_TEXT_MAX = 64;

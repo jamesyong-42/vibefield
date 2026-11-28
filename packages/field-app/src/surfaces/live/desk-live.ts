@@ -6,7 +6,9 @@
 //    effective capabilities — `surface.attach` and `surface.browser` for a browser page, a failed face with the words otherwise.
 //    Nothing a kind writes in its spec grants anything.
 //  - THE KEYS (ruling 4): the pool's key is `desk:<key>` (apart from any panel's); the mint's `reuseKey` is the durable key
-//    itself, so a reload re-attaches the SAME running page (fieldd forwards it to custody since PT-2).
+//    itself, so a reload re-attaches the SAME running page (fieldd forwards it to custody since PT-2). BP-S4 (2026-11-28):
+//    a page in a NAMED browser profile is `desk:<key>~<profile>` and `<key>:<profile>` (`pageEntryOf`, `pageReuseKeyOf`),
+//    so a switch is a new surface; the desk's profile, Default, keeps the key alone for both.
 //  - ONE COPY (ruling 1): a frame is taken through the presentation's `presentLatestVia` — its lease released on every path —
 //    straight into ICE's writer, on the DESK's device, from LSF's `visibleRect`, with its `logicalSize` as the texture's
 //    `logical` (the page's CSS viewport — what PT-3's hand maps into). LSF's own texture store is not used here.
@@ -27,7 +29,10 @@
 //    twice is nothing at the producer). A re-spec lays the page out at the spec's viewport FIRST — the demand goes down the
 //    same port ahead of the emulation — so a page that reloads for its new device loads at that device's size.
 //  - ONE PROFILE (PT-4 ruling 3): every desk page is minted into the SAME persistent profile (`DESK_PROFILE`), as the tabs
-//    of one browser are — main keeps it under the user's data, apart from the app's own session.
+//    of one browser are — main keeps it under the user's data, apart from the app's own session. Corrected 2026-11-28
+//    (BP-S4; BP-D10 A): a person's pane opens in ITS OWN browser profile, kept on its Mac (`profileOf`: the desk's, Default,
+//    unless it names one of this Mac's listed profiles), read at its face's open and again at each mint — a profile it may
+//    not open in is named on its face and nothing is minted. A run's pane keeps its run's own session.
 //  - THE PARKED DESK (PT-5a ruling 5; design-019 §8): while the desk's loop is parked its kinds are not ticked and cannot
 //    ask, so the service asks for them — `park(true)` pauses every page (LSF mutes a page that is not asked for live:
 //    ruling 4), `park(false)` gives each page its face's LAST ask back.
@@ -93,6 +98,7 @@ import {
   SHELL_SURFACES_MADE_CLOSED,
   SHELL_SURFACES_SERVICE,
   SurfaceOpenResultV1,
+  SurfaceReuseKeyV1,
 } from "@vibefield/contracts";
 import {
   type BrowserNavigation,
@@ -149,6 +155,20 @@ export type PaneRunReading =
   | { readonly is: "none" }
   | { readonly is: "unknown" };
 
+/** BP-S4 (2026-11-28): why a person's pane's browser profile is none its pages may open in — deleted on this Mac, not on
+ * this Mac's list, or the list can't be read (DESIGN.md §8 "A pane's browser profile", "When its profile is gone"). */
+export type PaneProfileFailure = "removed" | "unknown" | "unreadable";
+
+/** BP-S4 (2026-11-28): what the window reads of the browser profile a person's pane opens in — its kept `profile` read
+ * against this Mac's list (field/desk/profiles/pane-profile.ts), fail-closed. The desk's own (Default); one of this Mac's
+ * listed profiles; a NAMED failure; or `waiting`: the list has not been heard yet, so nothing opens in that profile and
+ * nothing is said. `ref` is the profile's id ("" for a failure whose kept value is no profile id). Never a guess. */
+export type PaneProfileReading =
+  | { readonly is: "default" }
+  | { readonly is: "listed"; readonly ref: string }
+  | { readonly is: "failed"; readonly ref: string; readonly why: PaneProfileFailure }
+  | { readonly is: "waiting"; readonly ref: string };
+
 export interface DeskLiveDeps {
   /** Diagnostic hooks for the staged simulator benchmark. */
   readonly onArrived?: (key: string) => void;
@@ -192,6 +212,14 @@ export interface DeskLiveDeps {
    * A run's pane after its run (2026-11-24): or its run's end was first learned at a mount's first mint, for a pane
    * this device placed for a run. Never called for a pane it did not place, nor for the person's own. */
   readonly leave?: (key: string, why: MadePaneGone) => void;
+  /** BP-S4 (2026-11-28): the browser profile pane `key`'s pages open in, read at its face's OPEN (its pool entry and its
+   * reuse key are that profile's: a switch is a new face, a new surface) and again at each mint of a person's page, where a
+   * failure is NAMED on the face and nothing is minted (`waiting`: nothing said). A run's page never asks it: its run's own
+   * session, whatever its profile says. Absent: every person's page in the desk's profile, as before. */
+  readonly profileOf?: (key: string) => PaneProfileReading;
+  /** BP-S4: told whenever this Mac's list of profiles (or a pane's kept profile) may have moved: a face whose mint waited
+   * on the list, or was refused by it, reads its profile again, and mints when it can. Returns the unsubscribe. */
+  readonly onProfiles?: (fn: () => void) => () => void;
   /** The clock and the timers (a test's own). */
   readonly now?: () => number;
   readonly timers?: {
@@ -684,8 +712,10 @@ export function emulationOf(page: LiveBrowserSpec): LiveSurfaceBrowserEmulationV
 
 /** LSF's browser source for a page: the desk's one profile, laid out at the page's viewport at its device's density (LSF
  * sizes its frame by the two multiplied, and lays the page out at the viewport), born on its device. EY-1 (1f,
- * 2026-11-19): a run's pane (`run`) is its run's own session instead — in memory, signed out, never the desk's. */
-function browserSource(page: LiveBrowserSpec, run?: string) {
+ * 2026-11-19): a run's pane (`run`) is its run's own session instead — in memory, signed out, never the desk's. BP-S4
+ * (2026-11-28): a person's pane's own browser profile (`profile`: the desk's, Default, unless it names a listed one); a
+ * run's pane keeps its run's session whatever its profile says. */
+function browserSource(page: LiveBrowserSpec, run?: string, profile: string = DESK_PROFILE) {
   return {
     kind: "browser" as const,
     initialUrl: page.url,
@@ -694,13 +724,37 @@ function browserSource(page: LiveBrowserSpec, run?: string) {
     whenStopped: "say" as const,
     profile:
       run === undefined
-        ? { mode: "persistent" as const, ref: DESK_PROFILE }
+        ? { mode: "persistent" as const, ref: profile }
         : { mode: "memory" as const, ref: `${PAGES_RUN_PROFILE_PREFIX}${run}` },
     logicalViewport: { width: page.viewport[0], height: page.viewport[1] },
     deviceScaleFactor: page.deviceScaleFactor,
     emulation: emulationOf(page),
   };
 }
+
+/**
+ * BP-S4 (2026-11-28) — A PAGE'S POOL ENTRY AND ITS REUSE KEY, by its pane's key AND its browser profile (finding 1, the
+ * simulator's way: its entry is its key and its binding, `${key}~${address}`). The desk's profile, Default, keeps the
+ * key alone for both: the entry and the key every pane had before profiles, so the desk's panes re-bind as they were. A
+ * named profile's are `<key>~<profile>` and `<key>:<profile>`: a switch is another entry and another reuse key, so its
+ * mint is a new surface and never re-holds the page the pool's grace keeps of the profile it left (main dedupes by the
+ * reuse key and, since BP-S4, the persistent profile too: authority.ts).
+ */
+export const pageEntryOf = (key: string, profile: string): string =>
+  profile === DESK_PROFILE ? key : `${key}~${profile}`;
+export const pageReuseKeyOf = (key: string, profile: string): string =>
+  profile === DESK_PROFILE ? key : `${key}:${profile}`;
+
+/** BP-S4: the profile id a reading is of (the desk's for Default). */
+const profileRefOf = (reading: PaneProfileReading): string =>
+  reading.is === "default" ? DESK_PROFILE : reading.ref;
+
+/** BP-S4: the SDK's word for a person's pane whose profile is gone (`LIVE_BROWSER_FAILURES`; DESIGN.md §9's words). */
+const PROFILE_FAILURE_WORDS: Readonly<Record<PaneProfileFailure, LiveBrowserFailure>> = {
+  removed: "profile-removed",
+  unknown: "profile-unknown",
+  unreadable: "profiles-unreadable",
+};
 
 /** PT-5a: what the page asked for and may not have, as the face's words carry it (`LiveBrowserRefusal`) — a refused
  * permission with its word (BP-D1). */
@@ -830,6 +884,8 @@ interface Lane {
   went(url: string): void;
   /** PT-S2 — a bound Simulator's act, run when its face's words still offer it (a press on words that moved is nothing). */
   act?(act: SimulatorAct): void;
+  /** BP-S4 (2026-11-28) — a page's: this Mac's list of browser profiles (or its pane's kept profile) may have moved. */
+  profilesMoved?(): void;
 }
 
 /** How much a pane's ask holds the page: a rest that a pick-up or a look overtook is not done. */
@@ -1216,6 +1272,25 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     });
   };
 
+  /** BP-S4 (2026-11-28): the pages the pool's grace keeps of pane `key` in ANOTHER browser profile than its face's `entry`
+   * (a switch left them) are let go at once: one pane holds one page, so a switch back inside the grace mints anew, never
+   * re-holding the page it left (with its history and whatever was typed into it). Only an entry nobody holds: a face
+   * holds its own alone, and a ghost being rested is the service's own until it is. */
+  const letGoOthers = (key: string, entry: string): void => {
+    const pool = deps.pool();
+    if (pool === null || pool.drop === undefined) return;
+    const own = poolKey(entry);
+    const base = poolKey(key);
+    for (const row of pool.snapshot().entries) {
+      if (row.key === own || row.holders !== 0) continue;
+      if (row.key !== base && !row.key.startsWith(`${base}~p-`)) continue;
+      if (!pool.drop(row.key)) continue;
+      const ghost = row.key.slice(POOL_PREFIX.length);
+      gone.delete(ghost);
+      ghostsRested.delete(ghost);
+    }
+  };
+
   /** One timer for the plan made again by itself: a lane's attach hold lapsing. */
   let planTimer: unknown = null;
   let planDue = Number.POSITIVE_INFINITY;
@@ -1531,6 +1606,9 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     readonly settling: () => boolean;
     readonly address: () => string;
     readonly held: () => boolean;
+    /** BP-S4 (2026-11-28): the named browser profile the source is open in, said in the still's header (undefined: none
+     * — the desk's, a run's session, a device's). */
+    readonly profile?: () => string | undefined;
   }): StillClock => {
     let timer: unknown = null;
     const clock: StillClock = {
@@ -1555,6 +1633,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
           return Promise.resolve(false);
         clock.fresh = false;
         const address = o.address();
+        const profile = o.profile?.();
         const face = film.writer.face;
         const logical: readonly [number, number] = [face.logical[0], face.logical[1]];
         const at = now();
@@ -1584,6 +1663,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
               type: taken.type,
               image: taken.image,
               takenAt: at,
+              ...(profile === undefined ? {} : { profile }),
             });
             counts.stillsTaken += 1;
             return true;
@@ -2284,6 +2364,37 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     if (pool === null) return refuse(key, "live pages are unavailable in this window");
     const label = `${gate.type}/live ${key}`;
     /**
+     * BP-S4 (2026-11-28) — ITS BROWSER PROFILE, read at the open: the face is of ONE profile, its pool entry and its reuse
+     * key that profile's (`pageEntryOf`, `pageReuseKeyOf`). A switch is the kind's to make (it opens a face of the new
+     * one); the page a switch left is let go at once, so even a switch back inside the pool's grace mints anew: one pane
+     * holds one page, and a page cannot change profile in place. At each mint of a person's page the profile is read
+     * again (`profileRefused`): a failure is named on the face (DESIGN.md §9: deleted, not on this Mac, a list it can't
+     * read) and nothing is minted, never minted and refused; `waiting` mints nothing and says nothing. A run's page never
+     * reads it.
+     */
+    const opening = deps.profileOf?.(key) ?? ({ is: "default" } as const);
+    // a pane whose props can't be read here names no profile to open in: nothing is opened, never a guess
+    if (opening.is === "waiting" && opening.ref === "")
+      return refuse(key, "the pane's browser profile can't be read here");
+    const profile = profileRefOf(opening);
+    const entry = pageEntryOf(key, profile);
+    const reuseKey = pageReuseKeyOf(key, profile);
+    if (!SurfaceReuseKeyV1.safeParse(reuseKey).success)
+      return refuse(key, "the pane's key cannot carry its browser profile");
+    let profileRefused:
+      | Exclude<PaneProfileReading, { is: "default" } | { is: "listed" }>
+      | undefined;
+    /** The pane's profile as a mint of a person's page reads it now: undefined, its pages may open in it; else why not. */
+    const profileStanding = ():
+      | Exclude<PaneProfileReading, { is: "default" } | { is: "listed" }>
+      | undefined => {
+      const now = deps.profileOf?.(key) ?? ({ is: "default" } as const);
+      // the pane's profile moved under this face: its kind opens a face of the new one; this one mints nothing meanwhile
+      if (profileRefOf(now) !== profile) return { is: "waiting", ref: profileRefOf(now) };
+      return now.is === "default" || now.is === "listed" ? undefined : now;
+    };
+    letGoOthers(key, entry);
+    /**
      * EY-1 (1f, 2026-11-19) — A RUN'S PANE: the run its object names (read at EVERY mint), the run a mint into whose
      * session main ACCEPTED (item 581: only then is the face an agent's at the cap, never by the prop alone), and why
      * its page is gone for good: it never reached this window, or main closed its run's page. Gone, it never mints
@@ -2321,6 +2432,23 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
         if (reading.is === "unknown")
           throw new Error("the run this pane names cannot be read now: nothing is minted");
         const run = reading.is === "run" ? reading.run : undefined;
+        // BP-S4 (2026-11-28): a person's page opens in its pane's profile, read again now: one it may not open in is
+        // NAMED on its face (or, waiting on the list, nothing is said), and nothing is minted
+        if (run === undefined) {
+          const standing = profileStanding();
+          const moved = JSON.stringify(standing) !== JSON.stringify(profileRefused);
+          profileRefused = standing;
+          if (moved) {
+            wordsOwed = true;
+            tell();
+          }
+          if (standing !== undefined)
+            throw new Error(
+              standing.is === "waiting"
+                ? "the pane's browser profile can't be read yet: nothing is minted"
+                : `the pane's browser profile is ${standing.why}: nothing is minted`,
+            );
+        } else profileRefused = undefined;
         const made = pendingMade.get(key);
         // a made page is adopted only into its run's own session, never the desk's profile: no run named, no mint
         if (made !== undefined && run === undefined) {
@@ -2329,8 +2457,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
           throw new Error("a made page names no run to be adopted into");
         }
         const params = {
-          source: browserSource(page, run),
-          reuseKey: key,
+          source: browserSource(page, run, profile),
+          reuseKey,
           ...(made === undefined ? {} : { made }),
         };
         try {
@@ -2352,7 +2480,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     };
     let handle: SurfaceHandle<ProductSurfaceFrame>;
     try {
-      handle = pool.acquire(poolKey(key), {
+      handle = pool.acquire(poolKey(entry), {
         // paused until the kind's law has seen the face AND the cap lets its page be alive: nothing is made of it yet
         initialDemand: liveDemandIntent({
           mode: "paused",
@@ -2367,8 +2495,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       return refuse(key, error instanceof Error ? error.message : String(error));
     }
     // the page is a lane's again: what the service knew of it while it was let go is over
-    gone.delete(key);
-    ghostsRested.delete(key);
+    gone.delete(entry);
+    ghostsRested.delete(entry);
     const openedAt = now();
 
     let closed = false;
@@ -2455,6 +2583,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       // filed under the address NOW: an address that moved within the document is this document's
       address: () => addressNow(),
       held: () => asked?.mode === "live" && asked.interactive,
+      // BP-S4 (2026-11-28): and the named profile its page is open in
+      profile: () => stillProfile(),
     });
     let waiting: { readonly bitmap: ImageBitmap; readonly kept: PageStill } | undefined;
     let showing = 0;
@@ -2486,6 +2616,15 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     const notifyFrame = preview?.frame ?? tell;
     /** The address the page is at (its producer's word), else the one its pane names — what a still is a photograph of. */
     const addressNow = (): string => handle.state.browser?.url ?? page.url;
+    /** BP-S4 (2026-11-28): the browser profile a still's header names: a person's page's in a NAMED profile; none for one
+     * in the desk's, Default, nor for a run's (its run's own session) — as every still kept before profiles says none. */
+    const stillProfile = (): string | undefined => {
+      if (profile === DESK_PROFILE || accepted !== undefined) return undefined;
+      return runNow().is === "run" ? undefined : profile;
+    };
+    /** BP-S4: a still of another profile is never shown as this page's (one kept before profiles is the desk's or a
+     * run's: never a named profile's). */
+    const stillOfProfile = (kept: PageStill): boolean => kept.profile === stillProfile();
     /** Where the pane was last SENT (`go`), until its page says an address of its own again; and the address a still is
      * shown for: where the pane is headed, else where its page is. */
     let headed: string | undefined;
@@ -2565,7 +2704,11 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       showing += 1;
       const turn = showing;
       const mine = (kept: PageStill): boolean =>
-        !closed && turn === showing && wantsStill() && sameAddress(kept.address, paneAddress());
+        !closed &&
+        turn === showing &&
+        wantsStill() &&
+        sameAddress(kept.address, paneAddress()) &&
+        stillOfProfile(kept);
       return track(
         (async () => {
           // (a still that cannot be read rejects: nothing is laid — the film)
@@ -2793,6 +2936,16 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
         // BP-S7 (2026-11-27): its browser profile was deleted and main ended its page: said, with nothing to try
         if (profileGone)
           return { is: "failed", reason: liveBrowserFailureReason("profile-removed") };
+        // BP-S4 (2026-11-28): a person's page whose profile it may not open in, named before any mint (nothing to try:
+        // another profile is the person's to choose, and a list that can't be read is tried again when it moves); one
+        // waiting on the list is not started yet
+        if (profileRefused !== undefined)
+          return profileRefused.is === "waiting"
+            ? { is: "starting" }
+            : {
+                is: "failed",
+                reason: liveBrowserFailureReason(PROFILE_FAILURE_WORDS[profileRefused.why]),
+              };
         const state = liveStateOf(handle.state, {
           mint: () => handle.retry(),
           reload: () => {
@@ -2903,7 +3056,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       close(): void {
         if (closed) return;
         // what the cap knows of the page it lets go of (the pool's grace keeps it)
-        gone.set(key, { seenAt: seat.seenAt, alive: seat.alive() });
+        gone.set(entry, { seenAt: seat.seenAt, alive: seat.alive() });
         closed = true;
         preview?.close();
         lanes.delete(key);
@@ -2940,8 +3093,8 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
           key,
           source: "browser",
           demand: asked,
-          wire: wireOf(key),
-          surface: surfaceOf(key),
+          wire: wireOf(entry),
+          surface: surfaceOf(entry),
           state: face.state(),
           info,
           favicon: icon?.key ?? null,
@@ -2975,7 +3128,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     const lane: Lane = {
       key,
       source: "browser",
-      entry: key,
+      entry,
       handle,
       openedAt,
       // PT-4: the spec moved under the open page — laid out at its viewport first where that moved (the demand goes ahead of
@@ -3050,6 +3203,17 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
           if (!closed && lanes.has(key)) replan();
         }
       },
+      // BP-S4 (2026-11-28): a mint its profile refused reads it again; one it may open in now is minted (the pool's retry
+      // of its lost lane), and a refusal that moved is said
+      profilesMoved() {
+        if (closed || profileRefused === undefined) return;
+        const standing = profileStanding();
+        if (JSON.stringify(standing) === JSON.stringify(profileRefused)) return;
+        profileRefused = standing;
+        wordsOwed = true;
+        tell();
+        if (standing === undefined) handle.retry();
+      },
     };
     lanes.set(key, lane);
     // PT-5b: a still the shelf keeps of this page's address is shown at once — before its page's first frame
@@ -3112,6 +3276,12 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
   };
 
   tellRoom();
+  // BP-S4 (2026-11-28): this Mac's browser profiles moved (a list read at last, a profile made, deleted or listed again):
+  // each page whose mint its profile refused reads it again
+  const offProfiles = deps.onProfiles?.(() => {
+    if (disposed) return;
+    for (const lane of [...lanes.values()]) lane.profilesMoved?.();
+  });
   return {
     open,
     handOver: (key, why) => (disposed ? false : (handing.get(key)?.(why) ?? false)),
@@ -3184,6 +3354,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     faces: () => [...faces.values()].map((f) => f.row()),
     dispose() {
       disposed = true;
+      offProfiles?.();
       for (const { face } of [...faces.values()]) face.close();
       faces.clear();
       handing.clear();

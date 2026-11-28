@@ -19,6 +19,8 @@ import {
   DESK_HOLD,
   DESK_HOMES,
   type DeskHold,
+  PANE_BADGES,
+  type PaneBadges,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
@@ -91,6 +93,28 @@ describe("the field's desk layer lends its kinds what the stage hands it", () =>
       DESK_HOLD.name,
       ...HOST_LENT,
     ]);
+  });
+
+  it("BP-S4: the badge each browser pane wears, under the SDK's PANE_BADGES, last — and never where the stage hands none", async () => {
+    const { fieldDeskLayer } = await import("../src/field/desk/desk-layer");
+    const badges: PaneBadges = { badge: () => undefined };
+    fieldDeskLayer({ engine, theme: "light", live, deskHold, badges });
+    expect(lent()?.slice(0, 4)).toEqual([
+      { name: LIVE.name, value: live },
+      { name: BROWSER_NAVIGATION.name, value: navigation },
+      { name: DESK_HOLD.name, value: deskHold },
+      { name: PANE_BADGES.name, value: badges },
+    ]);
+    // WO mend B2: the host's own two, after them (BP mend 4, 2026-11-29)
+    expect(
+      lent()
+        ?.slice(4)
+        .map((l) => l.name),
+    ).toEqual(HOST_LENT);
+    // the key the pane reads its badge under (BP-S5a's), now the SDK's
+    expect(PANE_BADGES.name).toBe("vibefield.browser-pane.badges");
+    fieldDeskLayer({ engine, theme: "light", live });
+    expect(lent()?.map((l) => l.name)).not.toContain(PANE_BADGES.name);
   });
 
   it("IK: lends the desk's hand — the three baked faces by ICE's pen names, every mount the page's one lender", async () => {

@@ -16,6 +16,8 @@ import {
   DESK_HOLD as DESK_HOLD_KEY,
   DESK_HOMES,
   type DeskHold,
+  PANE_BADGES,
+  type PaneBadges,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
@@ -121,6 +123,9 @@ export interface FieldDeskLayerOptions {
    * and reads and writes the props it keeps on its own desktop. WO mend B (2026-11-28): lent to each kind as its own view
    * (`deskScopeLent`, as WO mend B2 named it), never desk-wide. */
   readonly deskHomes?: HostHomes;
+  /** BP-S4 (2026-11-28) — the badge each browser pane wears (`profiles/pane-profile.ts` `paneBadgesOf`), lent under the
+   * SDK's `PANE_BADGES`: its browser profile's name and light, none for Default, a run's pane or one living elsewhere. */
+  readonly badges?: PaneBadges;
 }
 
 /**
@@ -203,6 +208,8 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
       : [service(BROWSER_NAVIGATION, opts.live.navigation)]),
     ...(opts.devices === undefined ? [] : [service(SIMULATOR_DEVICES, opts.devices)]),
     ...(opts.deskHold === undefined ? [] : [service(DESK_HOLD_KEY, opts.deskHold)]),
+    ...(opts.badges === undefined ? [] : [service(PANE_BADGES, opts.badges)]),
+    // WO mend B2: the host's own two, last on every desk (BP mend 4, 2026-11-29: after the badges and the profiles too)
     ...deskScopeLent(opts.engine, opts.deskHomes),
   ];
   return deskLayer({

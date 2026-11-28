@@ -6,6 +6,7 @@ import {
   PANE_FINISHES,
   PANE_SCHEMES,
   PANE_TRAVELS,
+  PROFILE_ID_MAX,
   SAMPLE_URL,
   URL_MAX,
 } from "./ids";
@@ -94,6 +95,11 @@ export const browserPaneManifest: PluginManifestV1 = {
           // plugin; "" names no run (the person's own pane, and every pane saved before this prop). 128 is a run id's
           // bound on the control call (ShellSurfacesControlParams.run)
           agentRun: { kind: "string", default: "", maxLength: 128 },
+          // BP-S4 (2026-11-28; DESIGN.md §8 "A pane's browser profile", BP-D10 A, BP-D18 A): the browser profile its pages
+          // open in — the desk's ("desk", Default) or one of this Mac's listed ids; "" names none (a pane made before
+          // profiles existed: Default). It stays on the pane's Mac (`travels` never names it), so ⌘Z never reaches it
+          // (BP-D17 B); the host writes the one used last when a pane is made here, and only the person switches it
+          profile: { kind: "string", default: "", maxLength: PROFILE_ID_MAX },
         },
         // on the pegboard (ICE design-017 §8): a pane on a shelf under the portals' own category, hung at its own
         // aspect, its specimen drawn with the kind's desk state (its head engraved by the host's service)

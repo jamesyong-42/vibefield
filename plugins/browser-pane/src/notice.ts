@@ -98,6 +98,17 @@ export const NOTICE_WORDS: Readonly<Record<LiveBrowserFailure, NoticeWords>> = {
     headline: "This page’s browser profile was deleted",
     detail: "Open it in another from its badge.",
   },
+  // BP-S4 (2026-11-28; the same §8 and §9): the pane names a profile this Mac does not list, or the list can't be read.
+  // Neither has a Try again: another profile is chosen from the badge, and the page opens by itself once the list reads
+  "profile-unknown": {
+    headline: "This page’s browser profile isn’t on this Mac",
+    detail: "Open it in another from its badge.",
+  },
+  "profiles-unreadable": {
+    headline: "VibeField can’t read this Mac’s browser profiles",
+    detail:
+      "This page opens again when it can. The desktop’s log says why (Settings › Diagnostics).",
+  },
   failed: {
     headline: "This page couldn’t be shown",
     detail: "Something went wrong.",
