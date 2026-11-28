@@ -379,13 +379,19 @@ const rawOf = (field: { readonly kind?: string } | undefined, value: unknown): u
   field?.kind === "json" && typeof value !== "string" ? JSON.stringify(value) : value;
 
 /** Whether every value in `values` (a kind's reading: a json prop parsed) is its staying prop's default. A name its kind
- * does not declare as staying counts for nothing. */
+ * does not declare as staying counts for nothing. *Corrected WO mend A6, 2026-11-28 (F4):* such a name (a later build's,
+ * kept here before a downgrade) now makes the answer false: this build cannot say it is a default, so it is never dropped
+ * as nothing worth keeping. */
 export function keptAtDefaults(
   widget: WidgetType,
   travels: readonly string[],
   values: Readonly<Record<string, unknown>>,
 ): boolean {
-  for (const { group, names } of staysOf(widget, travels)) {
+  const stays = staysOf(widget, travels);
+  // WO mend A6 (F4): a name this build does not declare as staying is a value it cannot judge: never at its default
+  const declared = new Set(stays.flatMap(({ names }) => names));
+  if (Object.keys(values).some((name) => !declared.has(name))) return false;
+  for (const { group, names } of stays) {
     const defaults = rawDefaults(widget, group);
     for (const name of names)
       if (Object.hasOwn(values, name) && rawOf(group.fields[name], values[name]) !== defaults[name])

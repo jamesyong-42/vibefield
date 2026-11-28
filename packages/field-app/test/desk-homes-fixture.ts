@@ -17,7 +17,7 @@ import type {
 } from "@vibefield/contracts";
 import { homeOf, type WhereMadeOf } from "../src/field/desk/homes/home-cell";
 import type { HomeDoor } from "../src/field/desk/homes/home-door";
-import { guardCells, importPeer } from "../src/field/desk/homes/home-guard";
+import { endGuard, guardCells, importPeer } from "../src/field/desk/homes/home-guard";
 import type { Settle, SettleOutcome } from "../src/field/desk/homes/home-settle";
 import { type DeskHomes, startDeskHomes } from "../src/field/desk/homes/homes";
 import { createFieldEngine } from "../src/field-engine";
@@ -211,6 +211,7 @@ export function desktop(
     },
     dispose: () => {
       me.homes?.dispose();
+      endGuard(session);
       ce.dispose();
     },
   };

@@ -99,12 +99,24 @@ export function importPeer(session: DocSession, bytes: Uint8Array): void {
   }
 }
 
+/** WO mend A6, 2026-11-28 (F6): end the guard of `session`'s board with the board, as the window closes it (no guard,
+ * nothing to end). */
+export function endGuard(session: DocSession | undefined): void {
+  if (session !== undefined) guards.get(session.store)?.dispose();
+}
+
+/** WO mend A6 (F6): how many boards' guards watch now: one for each board the window has open. */
+export function guardsWatching(): number {
+  return watching.size;
+}
+
 /** What the host last knew of each object's two cells, by the board's store: kept for the session's life, across homes
  * started again in it (a desk remounted), and after an object goes (a redo brings it back with what it held). */
 const known = new WeakMap<object, Map<string, HostCells>>();
 
+const sameCell = (a: unknown, b: unknown): boolean => sameValue(a ?? null, b ?? null);
 const same = (a: HostCells, b: HostCells): boolean =>
-  sameValue(a.home ?? null, b.home ?? null) && sameValue(a.mark ?? null, b.mark ?? null);
+  sameCell(a.home, b.home) && sameCell(a.mark, b.mark);
 
 const objectsQ = defineQuery([PrefabId, Not(Specimen)]);
 
@@ -159,16 +171,32 @@ export function guardCells(engine: CanvasEngine, session: DocSession): CellGuard
       }
     });
   };
-  /** what a host write or a host import left is the host's word; a forge it left as it was stays a forge */
+  /** what a host write or a host import left is the host's word; a forge it left as it was stays a forge. WO mend A6,
+   * 2026-11-28 (F1): CELL BY CELL. A forged cell still as the forge left it keeps its forge, and what the host knew of it,
+   * when the host's word changes only the object's other cell (a peer's mark over a forged home): taken as a pair, the
+   * forged home was taken in with the peer's mark. */
   const takeIn = (): void => {
     for (const key of ledger.keys()) {
       const e = present(key);
       if (e === undefined) continue;
       const now = cellsOf(e);
       const forge = forged.get(key);
-      if (forge !== undefined && same(now, forge.left)) continue;
-      forged.delete(key);
-      ledger.set(key, now);
+      if (forge === undefined) {
+        ledger.set(key, now);
+        continue;
+      }
+      // a cell the forge changed, and that is still as it left it, stays forged; any other is the host's word now
+      const stands = (cell: keyof HostCells): boolean =>
+        !sameCell(forge.left[cell], forge.was[cell]) && sameCell(now[cell], forge.left[cell]);
+      const home = stands("home");
+      const mark = stands("mark");
+      const was: HostCells = {
+        home: home ? forge.was.home : now.home,
+        mark: mark ? forge.was.mark : now.mark,
+      };
+      ledger.set(key, was);
+      if (home || mark) forged.set(key, { was, left: now });
+      else forged.delete(key);
     }
   };
   /** each known object whose cells changed with no word of the host's: a forge, put back in this task */

@@ -6279,6 +6279,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   claim takes the board's values), or after 30 days, whichever comes first; sooner, oldest first, where that Mac needs the
   room for another of the board's 256. It is shown again only if the object comes
   back to live there by the home it had, as after a loss someone forged and then put back.
+  *Corrected 2026-11-28 (WO mend A6)* ‹draft›: "after 30 days" is at its daemon's first start after 30 days. The daemon
+  lets kept values go only when it starts, so while it runs, a copy older than that waits for its next start. It still
+  goes first, oldest first, where the room is needed.
   On the desktop it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is
   taken into that desktop's store and then cleared, unless that desktop changed the same value itself since it last
   cleared it, and never a value a put-back carries (it is older than the move). **Each Mac keeps what stays for

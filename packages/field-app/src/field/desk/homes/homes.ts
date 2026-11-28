@@ -529,7 +529,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
    * never sent to a peer (the `objects.home.*` doors answer this desktop's windows alone), never written to the board.
    * It goes when its object leaves the board (`markGone`), at that prune, or before a claim of this desktop's takes the
    * object again (`scan`); it is read again only if the object comes back to live here by the home it had (a loss a
-   * forge made, put back). */
+   * forge made, put back). *Corrected WO mend A6, 2026-11-28 (F5):* fieldd lets it go at its first START after
+   * `GONE_KEEP_MS` (its one prune), so a copy waits past them while fieldd runs, gone first where entries are needed. */
   const retire = (key: string): void => {
     retired.add(key);
     if (marking.has(key) || kept.get(key)?.gone === true) return;

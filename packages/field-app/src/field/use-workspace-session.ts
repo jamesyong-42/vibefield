@@ -23,7 +23,7 @@ import { currentDesk, deskCensus } from "./desk/desk-door";
 import { watchPacksLearned } from "./desk/desk-packs";
 import { seedsExamples, seedTryTypes } from "./desk/desk-seed";
 import { createDeskStills } from "./desk/desk-stills";
-import { guardCells, importPeer } from "./desk/homes/home-guard";
+import { endGuard, guardCells, importPeer } from "./desk/homes/home-guard";
 import { isBeforeTheDesk, rootIsBeforeTheDesk } from "./desk/pre-desk";
 import { attachDocumentPresence } from "./document-presence";
 import { bindPersistence } from "./persistence-controller";
@@ -298,6 +298,8 @@ export function useWorkspaceSession(
       unbindCapabilities();
       unregisterReopen();
       stopLearning();
+      // WO mend A6 (2026-11-28, F6): the board's guard ends with the board
+      endGuard(ce.docs.current());
       ce.docs.close();
     };
     if (pending.initialBytes !== null) {
@@ -314,7 +316,8 @@ export function useWorkspaceSession(
             { reason: res.reason },
           );
         setBoardStatus({ state: "quarantined", detail: res.reason });
-        ce.docs.create();
+        // WO mend A6 (2026-11-28, F6): a board made here has its guard at load too
+        guardCells(ce, ce.docs.create());
         connectPresence();
         behaviorConnection?.refresh();
         ce.world.sync();
@@ -326,6 +329,7 @@ export function useWorkspaceSession(
         // authority, and it says `ice.default`. Closed before anything binds —
         // no journal applied, no presence, no persistence — and refused as above.
         behaviorConnection?.close("before-the-desk-close");
+        endGuard(ce.docs.current());
         ce.docs.close();
         getRendererLogger()
           .child({ component: "board.session", docId: pending.docId })
@@ -351,6 +355,7 @@ export function useWorkspaceSession(
         // closing, then create a fresh generation before the quarantined blank document.
         behaviorConnection?.close("quarantined-journal-reset");
         unbindCapabilities();
+        endGuard(ce.docs.current());
         ce.docs.close();
         const detail = error instanceof Error ? error.message : String(error);
         getRendererLogger()
@@ -363,7 +368,7 @@ export function useWorkspaceSession(
           );
         setBoardStatus({ state: "quarantined", detail });
         behaviorConnection = connectBehaviorEpisode();
-        ce.docs.create();
+        guardCells(ce, ce.docs.create());
         connectPresence();
         behaviorConnection?.refresh();
         ce.world.sync();
@@ -409,6 +414,8 @@ export function useWorkspaceSession(
       openedWhole = true;
     } else {
       const session = ce.docs.create();
+      // WO mend A6 (2026-11-28, F6): a new board's guard at its load, as an opened board's
+      guardCells(ce, session);
       // ICE stamps the whole catalog on a new board; the binding keeps a plugin enabled later
       unbindCapabilities = bindCapabilityUpgrades(ce, registry, capabilityOptions);
       registerReopen();
@@ -482,6 +489,7 @@ export function useWorkspaceSession(
       unregisterStills();
       stills.dispose();
       unbindPersistence();
+      endGuard(ce.docs.current());
       ce.docs.close();
     };
   }, [ce, manager, pending, plugins, profile, registry, runtimeGeneration, beforeTheDesk]);
