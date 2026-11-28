@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { DeskInverse } from "../src/desk-kinds";
 import { METHODS } from "../src/methods";
 import {
   OBJECT_HOME_LIMITS,
@@ -172,5 +173,27 @@ describe("the per-Mac store's doors (WO-3)", () => {
     expect(ObjectsHomeSnapshot.safeParse(frame(OBJECT_HOME_LIMITS.ENTRIES + 1)).success).toBe(
       false,
     );
+  });
+});
+
+// WO mend B (2026-11-28) — an agent's remove records the home its object carried, so its undo puts the same cell back.
+describe("a remove's undo carries the object's home (WO mend B, B1)", () => {
+  const REMOVE = {
+    op: "remove",
+    type: "vibefield.browser-pane",
+    rect: { x: 0, y: 0, w: 640, h: 400 },
+    props: { device: "laptop" },
+  };
+  const HOME = { device: "local-a", at: "2026-11-28T00:00:00.000Z", how: "made" };
+
+  it("reads the home it carried, and one recorded before it as none", () => {
+    expect(DeskInverse.parse({ ...REMOVE, home: HOME })).toMatchObject({ home: HOME });
+    expect(DeskInverse.parse(REMOVE)).not.toHaveProperty("home");
+  });
+
+  it("reads a home it cannot read as none, never refusing the undo for it", () => {
+    const read = DeskInverse.parse({ ...REMOVE, home: { device: "", how: "moved" } });
+    expect(read).toMatchObject({ op: "remove", type: REMOVE.type });
+    expect((read as { home?: unknown }).home).toBeUndefined();
   });
 });

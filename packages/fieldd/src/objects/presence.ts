@@ -48,6 +48,9 @@ interface Row {
   lastChange?: string;
   /** removes a released row once the desk has shown it leaving */
   leaving?: ReturnType<typeof setTimeout>;
+  /** WO mend B (2026-11-28) — begun before fieldd heard where its object lives: held off the feed and off every caller's
+   * list until its answer says the object lives here (`reveal`), or dropped unseen when it lives on another desktop */
+  quiet?: true;
 }
 
 interface Board {
@@ -90,12 +93,13 @@ export class ObjectPresenceBoard {
     for (const [ref, board] of this.#boards) {
       const at = this.opts.locate(ref);
       if (at === undefined) continue;
-      if (board.rows.size === 0 && board.holder === undefined) continue;
+      const seen = [...board.rows.values()].some((row) => row.quiet !== true);
+      if (!seen && board.holder === undefined) continue;
       objects.push({
         ref,
         docId: at.docId,
         key: at.key,
-        agents: [...board.rows.values()].map(atWork),
+        agents: [...board.rows.values()].filter((row) => row.quiet !== true).map(atWork),
         ...(board.holder !== undefined ? { holder: this.#runOf(board, board.holder) } : {}),
         ...(board.waiters.length > 0
           ? { waiters: board.waiters.map((key) => this.#runOf(board, key)) }
@@ -110,7 +114,7 @@ export class ObjectPresenceBoard {
   agentsOn(ref: ObjectRef): { handle: string; state: AtWorkState }[] {
     const rows = this.#boards.get(ref)?.rows.values() ?? [];
     return [...rows]
-      .filter((row) => row.real !== "released")
+      .filter((row) => row.real !== "released" && row.quiet !== true)
       .map(({ facts, state }) => ({ handle: facts.handle, state }));
   }
 
@@ -168,9 +172,19 @@ export class ObjectPresenceBoard {
     this.#set(ref, run, "open");
   }
 
-  /** An operation starts: `reading` or `acting`, until its answer arrives. */
-  begin(ref: ObjectRef, run: string, state: "reading" | "acting"): void {
-    this.#set(ref, run, state);
+  /** An operation starts: `reading` or `acting`, until its answer arrives. WO mend B (2026-11-28): `quiet`, a row this
+   * call makes is held off the feed until `reveal` (fieldd has not heard where the object lives); a row already shown
+   * stays shown. */
+  begin(ref: ObjectRef, run: string, state: "reading" | "acting", quiet = false): void {
+    this.#set(ref, run, state, quiet);
+  }
+
+  /** WO mend B (2026-11-28) — a quiet row's answer said its object lives here: the feed shows it from now on. */
+  reveal(ref: ObjectRef, run: string): void {
+    const row = this.#boards.get(ref)?.rows.get(run);
+    if (row?.quiet !== true) return;
+    delete row.quiet;
+    this.#changed();
   }
 
   /** An operation's answer arrived. A row that has left since it began stays left: a late answer revives nothing. */
@@ -186,6 +200,8 @@ export class ObjectPresenceBoard {
     if (board === undefined) return;
     this.#dropLease(board, this.#keyOf(run));
     const row = board.rows.get(run);
+    // a quiet row released is shown leaving, as any (WO mend B)
+    if (row !== undefined) delete row.quiet;
     if (row !== undefined && row.real !== "released") {
       row.real = "released";
       row.state = "released";
@@ -288,13 +304,21 @@ export class ObjectPresenceBoard {
     for (const ref of [...this.#boards.keys()]) this.released(ref, run);
   }
 
-  #set(ref: ObjectRef, run: string, state: AtWorkState): void {
+  #set(ref: ObjectRef, run: string, state: AtWorkState, quiet = false): void {
     const board = this.#board(ref);
     const shown: AtWorkState = board.held ? "paused" : state;
     const row = board.rows.get(run);
     const facts = this.opts.facts(run);
     if (row === undefined) {
-      board.rows.set(run, { run, facts, real: state, state: shown, since: this.#now() });
+      board.rows.set(run, {
+        run,
+        facts,
+        real: state,
+        state: shown,
+        since: this.#now(),
+        // a row made quiet is quiet before anyone is told of it (WO mend B)
+        ...(quiet ? { quiet: true as const } : {}),
+      });
     } else {
       if (row.leaving !== undefined) {
         clearTimeout(row.leaving);

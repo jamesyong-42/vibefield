@@ -23,7 +23,9 @@ vi.mock("@vibecook/ice/desk", async (original) => {
 // test/setup.ts loads the field's engine, and with it this module, before the mock above stands: the copy read after
 // the reset is the one whose ICE is watched
 vi.resetModules();
-const { buildObjectType, typeDefinition } = await import("../src/plugin-host/build-widget");
+const { buildFacelessObjectType, buildObjectType, typeDefinition } = await import(
+  "../src/plugin-host/build-widget"
+);
 
 const FACTS = ["lives", "elsewhere", "travels"] as const;
 
@@ -101,5 +103,33 @@ describe("the window reads where a kind's objects live (WO-1)", () => {
       for (const fact of FACTS)
         expect(Object.hasOwn(definition ?? {}, fact), `${name} ${fact}`).toBe(false);
     }
+  });
+});
+
+// WO mend B (2026-11-28; the panel's D10) — a row whose kind could not be bound compiles FACELESS and keeps its data. It
+// keeps where it lives too: a desktop whose pane module failed to bind still lists those panes as living on their
+// desktop, never claims one, and writes nothing of one that lives elsewhere.
+describe("a faceless registration keeps where its objects live (WO mend B, B14)", () => {
+  it("carries a where-made row's facts when its kind could not be bound", () => {
+    const pane = kindRow("unbound-pane", {
+      lives: "where-made",
+      elsewhere: "own",
+      travels: ["finish"],
+    });
+    buildFacelessObjectType(pane.row);
+    expect(typeDefinition(pane.row.type)).toMatchObject({
+      face: "faceless",
+      lives: "where-made",
+      elsewhere: "own",
+      travels: ["finish"],
+    });
+  });
+
+  it("carries none of the three for a faceless row that lives everywhere", () => {
+    const plain = kindRow("unbound-plain");
+    buildFacelessObjectType(plain.row);
+    const definition = typeDefinition(plain.row.type);
+    expect(definition?.face).toBe("faceless");
+    for (const fact of FACTS) expect(Object.hasOwn(definition ?? {}, fact), fact).toBe(false);
   });
 });

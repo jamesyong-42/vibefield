@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { OBJECT_RECORD_FORMAT, ObjectRecord, ObjectRef, RECORD_STORES } from "@vibefield/contracts";
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
@@ -153,6 +153,20 @@ export class ObjectsStore {
       writeFileSync(temp, `${JSON.stringify({ ...unsigned, signature })}\n`, { mode: 0o600 });
       durableRenameSync(temp, path);
     } catch (error) {
+      throw unwritten(codeOf(error));
+    }
+  }
+
+  /** WO mend B (2026-11-28) — forget a name the registry merged into another (an undo's remap): its file goes, so a
+   * restart never finds two names for one object. A file already gone is no failure; one the disk will not let go
+   * throws `unwritten`, as a write does. */
+  forget(ref: ObjectRef): void {
+    this.#guard.writable(ref);
+    const path = join(this.opts.dir, `${ref.slice(REF_PREFIX.length)}.json`);
+    try {
+      unlinkSync(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
       throw unwritten(codeOf(error));
     }
   }

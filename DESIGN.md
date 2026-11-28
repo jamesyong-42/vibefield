@@ -6206,6 +6206,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   what it shows, the covered face. **A copy made here lives here** and starts as a new one does here: a pane on its
   sample page, a phone unbound (the page: "A copy made on another Mac lives on that Mac and starts blank"). It moves,
   resizes, tapes and goes from any desktop, as any object.
+  *Corrected 2026-11-28 (WO mend B)* ‹draft›: that is a copy of an object that lives on another desktop. **A copy made on
+  the desktop its object lives on** by the bar's **Duplicate** (or More's) keeps what its object keeps there: a pane its
+  address, its mute and the Custom device's settings, a phone its binding, so a bound phone's copy is bound. It never
+  takes a run's custody, its run and its run's address: the copy is yours. **⌘D** and the **⌥-drag copy** are ICE's own
+  and do not tell VibeField which object they copied, so their copies start as a new one does here until ICE names the
+  source (petition BP-2).
   **An agent at work on it** (WO-D3 A, "your own Macs") shows on your other desktops as on its own: the stroke and the
   stickers of "At work on the mat" (above), drawn there from the rows of the desktop where it lives, moving and saying
   what they say there, in **the neutral pearl** (`--vf-atwork-neutral`, §2.9) whatever its project. A project's

@@ -17,7 +17,16 @@ import { createDeskApplier } from "../src/field/desk/agent/applier";
 import type { MountedDesk } from "../src/field/desk/desk-door";
 import { createHomeRoster } from "../src/field/desk/homes/home-roster";
 import { publishHomes } from "../src/field/desk/homes/homes";
-import { type Desktop, DOC, desktop, iceMakes, keysOf, link, PANE } from "./desk-homes-fixture";
+import {
+  type Desktop,
+  DOC,
+  desktop,
+  iceMakes,
+  keysOf,
+  link,
+  microtasks,
+  PANE,
+} from "./desk-homes-fixture";
 
 const BASE = { run: "run-1", handle: "claude·2", expiresAt: Number.MAX_SAFE_INTEGER };
 let serial = 0;
@@ -215,5 +224,68 @@ describe("an agent and an object whose home is settling (WO mend A, 2026-11-28, 
     expect(ran).toEqual([]);
     // the board's own act is anyone's: a remove is taken
     expect(applier.apply(intent({ op: "remove", key: pane })).ok).toBe(true);
+  });
+});
+
+describe("an agent's undo of a remove puts the object back where it lived (WO mend B, B1)", () => {
+  it("on a desktop where it does not live, restores its home as the person's ⌘Z does: it lives on its own desktop again, and nothing is kept here", async () => {
+    const t = await board();
+    const net = link([t.a, t.b]);
+    const applier = t.applierOn(t.b);
+    const homeBefore = t.a.homeOf(t.pane);
+    t.b.ce.step(16);
+    expect(homeBefore?.device).toBe("local-a");
+    const removed = applier.apply(intent({ op: "remove", key: t.pane }));
+    expect(removed.ok).toBe(true);
+    const inverse = (removed as Ok).inverse;
+    // a frame since the last import, as a live desk has (ICE writes nothing while an import's diagnostics wait for one)
+    t.b.ce.step(16);
+    const undone = applier.apply(intent({ op: "undo", key: t.pane, inverse }));
+    expect(undone.ok).toBe(true);
+    const key = ((undone as Ok).value as { key: string }).key;
+    expect(key).not.toBe(t.pane);
+    await microtasks();
+    // b put its home back whole: a's, made there, at the moment a made it (never b's stamp)
+    expect(t.b.homeOf(key)?.device).toBe("local-a");
+    expect(t.b.homeOf(key)).toEqual(homeBefore);
+    expect(inverse).toMatchObject({ op: "remove", home: homeBefore });
+    expect(t.b.homes.stateOf(key)).toBe("elsewhere");
+    // and b's store was asked to keep nothing for it
+    expect(t.b.store.sets.filter((set) => set.key === key)).toEqual([]);
+    // a reads it as its own again
+    await net.settleDown();
+    expect(t.a.homeOf(key)).toEqual(homeBefore);
+    expect(t.a.homes.stateOf(key)).toBe("here");
+  });
+
+  it("where it lives, restores its home too, and what it kept follows it to the new key", async () => {
+    const t = await board();
+    const applier = t.applierOn(t.a);
+    await t.a.homes.keep(t.pane, { url: "https://mail.example/inbox" });
+    const homeBefore = t.a.homeOf(t.pane);
+    t.a.ce.step(16);
+    const removed = applier.apply(intent({ op: "remove", key: t.pane }));
+    const inverse = (removed as Ok).inverse;
+    const undone = applier.apply(intent({ op: "undo", key: t.pane, inverse }));
+    const key = ((undone as Ok).value as { key: string }).key;
+    await microtasks();
+    expect(t.a.homeOf(key)).toEqual(homeBefore);
+    expect(inverse).toMatchObject({ op: "remove", home: homeBefore });
+    expect(t.a.homes.stateOf(key)).toBe("here");
+    expect(t.a.homes.kept(key)?.props).toMatchObject({ url: "https://mail.example/inbox" });
+  });
+});
+
+describe("the window's refusal names where it lives (WO mend B, B10)", () => {
+  it("carries livesOn on the elsewhere refusal, so fieldd learns it from a read or an act it had not heard of", async () => {
+    const t = await board();
+    const applier = t.applierOn(t.b);
+    const livesOn = { device: "local-a", name: "Studio Mac", online: true };
+    const read = applier.apply(intent({ op: "read", key: t.pane, tool: "look", input: {} }));
+    expect(read).toMatchObject({ ok: false, fact: "elsewhere", livesOn });
+    const act = applier.apply(
+      intent({ op: "act", key: t.pane, tool: "go", input: {}, doing: "going" }),
+    );
+    expect(act).toMatchObject({ ok: false, fact: "elsewhere", livesOn });
   });
 });

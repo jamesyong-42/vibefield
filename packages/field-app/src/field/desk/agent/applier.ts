@@ -50,10 +50,10 @@ import { askAgain } from "../../../reconnect";
 import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
-import { whereMadeOfTypes } from "../homes/home-cell";
+import { homeOf, whereMadeOfTypes, writeHome } from "../homes/home-cell";
 import { propsHere, splitForMaking } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
-import { homesFor } from "../homes/homes";
+import { type DeskHomes, homesFor } from "../homes/homes";
 import { publishPresence } from "./presence-store";
 
 // THE WINDOW'S APPLIER (OB-3c; thinking-objects-at-work.md §5.5, CP-D13, OB-L4, OB-L5). fieldd records an intent and this
@@ -650,12 +650,15 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     const container = world.getRelation(e, ChildOf);
     const parent =
       container === undefined ? undefined : (session.store.keyOf(container) as string | undefined);
+    // WO mend B (2026-11-28): and the home it carries (a where-made kind's), which its undo puts back as the person's ⌘Z does
+    const home = homeOf(world, e);
     const inverse: DeskInverse = {
       op: "remove",
       type,
       ...(parent === undefined ? {} : { parent }),
       rect: { x: at.x, y: at.y, w: size.w, h: size.h },
       props: propsOf(e),
+      ...(home === undefined ? {} : { home: { device: home.device, at: home.at, how: home.how } }),
     };
     // A run's own close (2026-11-24): a pane a room placed for a run (the pages room's browser pane) leaves by the
     // host's one path where this mount has one (the live service's leaveMade). It waits out the pane's at-work mark
@@ -779,9 +782,26 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         return refused(intent, "gone", WORDS.gone);
       }
       project(e);
-      // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once
-      homesFor(engine)?.madeHere(e, back.stays);
       const key = session.store.keyOf(e) as string | undefined;
+      const homes = homesFor(engine);
+      if (inverse.home === undefined)
+        // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once (a kind that
+        // lives everywhere stamps nothing; an object removed with no home is one made here now)
+        homes?.madeHere(e, back.stays);
+      else {
+        // WO mend B (2026-11-28): the home it carried, put back whole in the same task as the spawn, before the homes'
+        // scan can take it for a making here: an object that lived on another desktop lives there again, and nothing of it
+        // is kept on this one. Where it lived here, what it kept follows its ref to the new key (fieldd's remap, OB-D11),
+        // and what this window recorded is kept again once the homes read it as here
+        const recorded = inverse.home;
+        guardedTransaction(session.store, world, (tx) => writeHome(tx, world, e, recorded), {
+          undoable: false,
+          meta: metaOf(intent),
+        });
+        world.sync();
+        if (homes !== null && key !== undefined && recorded.device === homes.device())
+          keepOnceHere(homes, key, back.stays);
+      }
       return key === undefined
         ? refused(intent, "failed", "The object did not reach the desk.")
         : answered(intent, { key });
@@ -826,8 +846,10 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         ? refused(intent, "gone", WORDS.gone)
         : answered(intent, opened(type, e, livesOn));
     // WO-4: its own tools run only on the desktop it lives on; the board's acts (remove) stay anyone's
+    // WO mend B (2026-11-28): the refusal names the desktop (`livesOn`, as the list and the open do), so a fieldd that had
+    // not heard where it lives learns it and refuses the next call itself, with no mark shown at work on it
     if (livesOn !== undefined && (intent.op === "read" || intent.op === "act"))
-      return refused(intent, "elsewhere", WORDS.elsewhere(livesOn));
+      return { ...refused(intent, "elsewhere", WORDS.elsewhere(livesOn)), livesOn };
     if (intent.op === "read") return read(intent, e);
     // your hand wins (OB-L5): an object in the person's hand is read as it stands, and changed by nobody else
     if (handOn(e)) return refused(intent, "held", WORDS.held);
@@ -855,6 +877,32 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       }
     },
   };
+}
+
+/** WO mend B (2026-11-28): keep `stays` for `key` once the homes read it as living here (a re-spawn's home is read at their
+ * next scan); dropped, never written, if they read it as anything but here or settling first. Logged by name when fieldd
+ * refuses it. */
+function keepOnceHere(
+  homes: DeskHomes,
+  key: string,
+  stays: Readonly<Record<string, unknown>>,
+): void {
+  if (Object.keys(stays).length === 0) return;
+  let done = false;
+  const tryKeep = (): void => {
+    const state = homes.stateOf(key);
+    if (done || state === "settling") return;
+    done = true;
+    off();
+    if (state !== "here") return;
+    void homes.keep(key, stays).catch((cause: unknown) =>
+      log().warn("renderer.desk.agent_kept_refused", "What an object keeps here was not kept", {
+        reason: cause instanceof Error ? cause.message : "unknown",
+      }),
+    );
+  };
+  const off = homes.subscribe(tryKeep);
+  tryKeep();
 }
 
 const FEED_REFUSED = {

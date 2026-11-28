@@ -31,6 +31,19 @@ const mintRef = (): ObjectRef => {
 
 const placeOf = (docId: string, key: string): string => `${docId}\u0000${key}`;
 
+/** WO mend B (2026-11-28): two records' kept props for one object, as one (`newer`'s laid over `older`'s). */
+function mergedHome(
+  older: ObjectRecord["home"],
+  newer: NonNullable<ObjectRecord["home"]>,
+): NonNullable<ObjectRecord["home"]> {
+  const moved = older?.moved === true || newer.moved === true;
+  return {
+    version: Math.max(older?.version ?? 0, newer.version) + 1,
+    props: { ...(older?.props ?? {}), ...newer.props },
+    ...(moved ? { moved: true } : {}),
+  };
+}
+
 export interface ObjectsRegistryOptions {
   readonly store: ObjectsStore;
   readonly now?: () => number;
@@ -277,12 +290,29 @@ export class ObjectsRegistry {
     for (const listener of [...this.#homeListeners]) listener(docId);
   }
 
-  /** OB-D11 — a remove's undo re-spawned the object under a new key: its ref follows it. */
+  /** OB-D11 — a remove's undo re-spawned the object under a new key: its ref follows it.
+   * WO mend B (2026-11-28): the window may have kept the re-spawned object's props under the new key before this lands
+   * (its re-spawn's keep, or its kind's own write as its face mounts), which minted a second record for the key. That
+   * record is MERGED into this one and goes: its kept props laid over this one's (they are the newer word), the move's
+   * mark from either, a version past both, and its grants handed to this ref. One record names one key, so the board's
+   * frame never carries a stale entry back, and a drop takes every value. */
   remap(ref: ObjectRef, key: string): void {
     const record = this.#required(ref);
     if (record.key === key) return;
+    const strayRef = this.#places.get(placeOf(record.docId, key));
+    const stray = strayRef === undefined ? undefined : this.#records.get(strayRef);
+    const home = stray?.home === undefined ? record.home : mergedHome(record.home, stray.home);
     this.#places.delete(placeOf(record.docId, record.key));
-    this.#keep({ ...record, key });
+    const { home: _was, ...name } = record;
+    this.#keep({ ...name, key, ...(home === undefined ? {} : { home }) });
+    if (stray !== undefined && stray.ref !== ref) {
+      for (const grant of this.#grants.on(stray.ref))
+        if (this.#grants.of(ref, grant.holder) === undefined) this.#grants.give({ ...grant, ref });
+      this.#grants.take((grant) => grant.ref === stray.ref);
+      this.#records.delete(stray.ref);
+      this.opts.store.forget(stray.ref);
+    }
+    if (home !== undefined) this.#homeChanged(record.docId);
   }
 
   #required(ref: ObjectRef): ObjectRecord {

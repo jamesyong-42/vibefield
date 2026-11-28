@@ -8,7 +8,7 @@ import {
   OBJECT_LIMITS,
   type ObjectActInput,
   type ObjectGrant,
-  type ObjectLivesOn,
+  ObjectLivesOn,
   type ObjectManual,
   type ObjectOnlyInput,
   type ObjectOpenInput,
@@ -332,13 +332,13 @@ const declaredTool = (
 export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
   const { objects } = deps;
   const { registry, intents, presence } = objects;
-  /** WO-4 (2026-11-27) — the objects the window last named as living on another desktop (its list's or its open's
-   * `livesOn`), by ref: their tools are refused here before the window is asked. Kept for this process alone; after a
-   * restart the window's next list or open says it again. */
-  const livesOnBy = new Map<ObjectRef, ObjectLivesOn>();
+  /** WO-4 (2026-11-27) — where the window last said each object lives (its list's, its open's or, WO mend B
+   * (2026-11-28), its refusal's `livesOn`; null: it lives here, as its answer said), by ref: the tools of one living on
+   * another desktop are refused here before the window is asked. Kept for this process alone; after a restart the
+   * window's next list, open, answer or refusal says it again. */
+  const livesOnBy = new Map<ObjectRef, ObjectLivesOn | null>();
   const learnWhere = (ref: ObjectRef, livesOn: ObjectLivesOn | undefined): void => {
-    if (livesOn === undefined) livesOnBy.delete(ref);
-    else livesOnBy.set(ref, livesOn);
+    livesOnBy.set(ref, livesOn ?? null);
   };
 
   /** MT-L4: what the caller holds of this object, and where it is. */
@@ -357,15 +357,37 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
     state: "reading" | "acting",
     work: () => Promise<T>,
   ): Promise<T> => {
-    presence.begin(ref, agent.run, state);
+    // WO mend B (2026-11-28): where it lives is not heard yet (a restart): its mark is held off the feed until the window
+    // answers, since one that lives on another desktop is refused there and never shown at work here
+    const heard = livesOnBy.has(ref);
+    presence.begin(ref, agent.run, state, !heard);
     objects.offerOn(ref, agent.run);
     try {
       const out = await work();
+      // answered: it lives here (the window refuses one that does not)
+      if (!heard) {
+        learnWhere(ref, undefined);
+        presence.reveal(ref, agent.run);
+      }
       presence.settle(ref, agent.run, "open");
       return out;
     } catch (err) {
       const fact =
         err instanceof RpcCallError ? (err.details as { fact?: unknown })?.fact : undefined;
+      if (fact === "elsewhere") {
+        // it lives on another desktop: the refusal fills the cache, and the agent is off it at once, with no leaving
+        const said = ObjectLivesOn.safeParse(
+          ((err as RpcCallError).details as { livesOn?: unknown } | undefined)?.livesOn,
+        );
+        if (said.success) {
+          learnWhere(ref, said.data);
+          presence.forget(ref, agent.run);
+          throw livesElsewhere(ref, said.data);
+        }
+        presence.forget(ref, agent.run);
+        throw err;
+      }
+      if (!heard) presence.reveal(ref, agent.run);
       if (fact === "gone") presence.drop(ref);
       else if (fact === "needs-you") presence.settle(ref, agent.run, "needs-you");
       else if (fact === "held" || (err as RpcCallError).kind === "UNAVAILABLE")
@@ -582,7 +604,13 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
     async object_read(caller, input) {
       const run = caller.runtimeRunId;
       const { record } = held(input.ref, run);
-      const tool = declaredTool(objects, record, input.tool, false, livesOnBy.get(input.ref));
+      const tool = declaredTool(
+        objects,
+        record,
+        input.tool,
+        false,
+        livesOnBy.get(input.ref) ?? undefined,
+      );
       const toolInput = input.input ?? {};
       checkToolInput(tool, toolInput);
       const agent = objects.who(run);
@@ -606,7 +634,13 @@ export function createDeskVerbs(deps: DeskDeps): DeskVerbs {
     async object_act(caller, input) {
       const run = caller.runtimeRunId;
       const { record } = held(input.ref, run);
-      const tool = declaredTool(objects, record, input.tool, true, livesOnBy.get(input.ref));
+      const tool = declaredTool(
+        objects,
+        record,
+        input.tool,
+        true,
+        livesOnBy.get(input.ref) ?? undefined,
+      );
       const toolInput = input.input ?? {};
       checkToolInput(tool, toolInput);
       // OB-L5: the person's hand wins at once, and the act is answered, never replayed

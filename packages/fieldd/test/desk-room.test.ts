@@ -970,3 +970,59 @@ describe("an object that lives on another desktop (WO-4)", () => {
     expect(win.seen.map((i) => i.op)).toEqual(["list", "list", "read"]);
   });
 });
+
+// WO mend B (2026-11-28; the panel's E10) — after a restart fieldd has not heard where an object lives (its cache of the
+// window's `livesOn` is this process's alone). A read or an act on it then asks the window, which refuses one living on
+// another desktop: that refusal never shows the agent at work on it there, and it fills the cache, so the next call is
+// refused here, before the window.
+describe("an object that lives elsewhere, asked of a fieldd that has not heard where it lives (WO mend B, B10)", () => {
+  const LIVES_ON = {
+    device: "local-5d0a3c1e-8f2b-4c6d-9e7a-1b2c3d4e5f60",
+    name: "Studio Mac",
+    online: true,
+  };
+  const ELSEWHERE: Answer = {
+    ok: false,
+    fact: "elsewhere",
+    text: "That object lives on Studio Mac, and only that desktop works it. Place one of your own instead: it lives on this desktop.",
+    livesOn: LIVES_ON,
+  } as Answer;
+
+  it("shows no mark at work on it, refuses with the desktop, and refuses the next call before the window", async () => {
+    const h = world();
+    const { verbs, win } = room(h, (intent) =>
+      intent.op === "read" || intent.op === "act" ? ELSEWHERE : ordinaryWindow(intent),
+    );
+    const ref = handed(h);
+    /** every row the presence feed held for the object, as it changed */
+    const shown: string[] = [];
+    const off = h.desk.presence.onChange(() => {
+      for (const object of h.desk.presence.snapshot().objects)
+        if (object.ref === ref) for (const agent of object.agents) shown.push(agent.state);
+    });
+    const first = await verbs
+      .object_read(A, { ref, tool: "read_text" })
+      .catch((err: unknown) => err);
+    expect(shown).toEqual([]);
+    expect(h.desk.presence.agentsOn(ref)).toEqual([]);
+    expect(first).toMatchObject({ details: { fact: "elsewhere", livesOn: LIVES_ON } });
+    expect((first as Error).message).toContain("Studio Mac");
+    const second = await verbs
+      .object_act(A, { doing: "Change it", ref, tool: "write_text", input: { text: "x" } })
+      .catch((err: unknown) => err);
+    expect(second).toMatchObject({ details: { fact: "elsewhere", livesOn: LIVES_ON } });
+    expect(win.seen.map((i) => i.op)).toEqual(["read"]);
+    expect(shown).toEqual([]);
+    off();
+  });
+
+  it("a read the window answers from an object that lives here still shows the agent on it", async () => {
+    const h = world();
+    const { verbs } = room(h);
+    const ref = handed(h);
+    await expect(verbs.object_read(A, { ref, tool: "read_text" })).resolves.toMatchObject({
+      result: { text: "eggs" },
+    });
+    expect(h.desk.presence.agentsOn(ref)).toEqual([{ handle: expect.any(String), state: "open" }]);
+  });
+});

@@ -4,6 +4,7 @@ import {
   OBJECT_ROOM,
   ObjectIntent,
   type ObjectIntentAnswer,
+  ObjectLivesOn,
 } from "@vibefield/contracts";
 import { RpcCallError } from "../native-link";
 
@@ -157,9 +158,14 @@ export class DeskIntents {
         ...(answer.changed !== undefined ? { changed: answer.changed } : {}),
       });
     } else {
+      // WO mend B (2026-11-28): a refusal that an object lives on another desktop names it (`livesOn`, as the window's
+      // list and open do), read as the contract says; anything else of a refusal stays the window's
+      const livesOn =
+        answer.fact === "elsewhere" ? ObjectLivesOn.safeParse(answer["livesOn"]) : undefined;
       pending.reject(
         new RpcCallError("PRECONDITION_FAILED", answer.text, answer.fact === "held", {
           fact: answer.fact,
+          ...(livesOn?.success === true ? { livesOn: livesOn.data } : {}),
         }),
       );
     }

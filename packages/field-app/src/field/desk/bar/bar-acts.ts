@@ -8,6 +8,7 @@ import {
 } from "@vibecook/ice";
 import type { DeskEditor, EditorCommand } from "@vibecook/ice/desk";
 import { getRendererLogger } from "../../../logging";
+import { duplicateKeeping } from "../homes/home-props";
 import type { DeskKeys } from "./bar-model";
 import { pasteUnread, wordsMissed } from "./bar-words-more";
 
@@ -168,7 +169,8 @@ export function runBarAct(engine: CanvasEngine, id: BarActId, locked: boolean): 
   const selection = selectedEntities(engine.world);
   switch (id) {
     case "duplicate":
-      engine.ops.duplicateSelection();
+      // WO mend B (2026-11-28): ICE's op, its copies keeping what their sources keep on this desktop (home-props.ts)
+      duplicateKeeping(engine);
       return;
     case "tape":
       engine.ops.setLocked(selection, !locked);

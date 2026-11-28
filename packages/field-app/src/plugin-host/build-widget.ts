@@ -70,9 +70,11 @@ export interface TypeDefinition {
   readonly binding?: ObjectBinding;
   /** What its manifest says it offers an agent (OB-2): the faces a card of it carries. */
   readonly agent?: ObjectAgentHalf;
-  /** WO-1 (2026-11-27): where its objects live, as contracts' `whereMade` reads the row (`kind` only: a faceless type
-   * mounts no face anywhere). A where-made kind carries all three, a kind that lives everywhere none. The window's own
-   * reading of the kind, never handed to ICE's `defineObject`; the desk acts on it from WO-4. */
+  /** WO-1 (2026-11-27): where its objects live, as contracts' `whereMade` reads the row. A where-made kind carries all
+   * three, a kind that lives everywhere none. The window's own reading of the kind, never handed to ICE's `defineObject`;
+   * the desk acts on it from WO-4. *Corrected 2026-11-28 (WO mend B):* this said `kind` only. An `objects` row whose kind
+   * could not be bound (faceless) carries them too, so its objects are still read as living where they were made; a
+   * ghost stub carries none (its row's facts are not kept with it). */
   readonly lives?: "where-made";
   /** what a desktop the object does not live on draws in its place (WO-1) */
   readonly elsewhere?: ObjectElsewhere;
@@ -233,6 +235,7 @@ export function buildFacelessType(
   row: FacelessRow,
   owner?: { pluginId: string; pluginTitle: string },
   behaviorBindings: ReadonlyMap<string, { readonly handle: AnyBehaviorDef }> = new Map(),
+  where?: Pick<TypeDefinition, "lives" | "elsewhere" | "travels">,
 ): WidgetType {
   const cached = built.get(row.type);
   if (cached !== undefined) return cached;
@@ -244,7 +247,13 @@ export function buildFacelessType(
   // definition-time validation is the enforcement net behind this seam.
   const widget = defineWidget(def as Parameters<typeof defineWidget>[0]);
   built.set(row.type, widget);
-  definitions.set(row.type, { face: "faceless", schemaVersion: row.schemaVersion });
+  definitions.set(row.type, {
+    face: "faceless",
+    schemaVersion: row.schemaVersion,
+    // WO mend B (2026-11-28): a faceless row keeps where its objects live, as its data, so the desk still lists them as
+    // living on their desktop and never claims nor writes one that lives elsewhere (it draws ICE's missing face either way)
+    ...(where ?? {}),
+  });
   return widget;
 }
 
@@ -255,5 +264,5 @@ export function buildFacelessObjectType(
   owner?: { pluginId: string; pluginTitle: string },
   behaviorBindings: ReadonlyMap<string, { readonly handle: AnyBehaviorDef }> = new Map(),
 ): WidgetType {
-  return buildFacelessType(o, owner, behaviorBindings);
+  return buildFacelessType(o, owner, behaviorBindings, whereMade(o));
 }

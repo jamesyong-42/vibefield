@@ -21,6 +21,7 @@ import { declaredProps } from "../agent/applier";
 import { agentHalfOf } from "../agent-kinds";
 import { heldNow, type MountedDesk, plainWords } from "../desk-door";
 import { encodePng, type PngEncoder } from "../desk-stills";
+import { propsHere } from "../homes/home-props";
 import {
   type CopiedAgent,
   type CopiedObject,
@@ -73,14 +74,16 @@ export function captureRect(
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-/** An object's durable props: the cells of its type's groups, merged (what `__vfDesk.objects` reads). */
+/** An object's durable props: the cells of its type's groups, merged (what `__vfDesk.objects` reads). WO mend B
+ * (2026-11-28): read as this desktop reads it (homes/home-props.ts `propsHere`): a where-made object's props that stay
+ * are what this desktop keeps for it where it lives, and their defaults where it does not, never the board's. */
 export function objectProps(engine: CanvasEngine, entity: Entity): Record<string, unknown> {
   const type = engine.world.get(entity, PrefabId)?.id;
   const widget = typeof type === "string" ? engine.catalog.widget(type) : undefined;
   const props: Record<string, unknown> = {};
   for (const group of widget?.groups ?? [])
     Object.assign(props, (engine.world.get(entity, group.component) as object | undefined) ?? {});
-  return props;
+  return propsHere(engine, entity, props);
 }
 
 /** An object's props as its kind declares them, read now (`AgentReadApi`'s promise: a `json` prop parsed); null once it has gone
@@ -93,7 +96,8 @@ export function propsNow(
   const entity = engine.docs.current()?.store.resolve(object.key as never) as Entity | undefined;
   if (entity === undefined) return null;
   try {
-    return declaredProps(engine, entity);
+    // WO mend B (2026-11-28): as this desktop reads it, never the board's props that stay
+    return propsHere(engine, entity, declaredProps(engine, entity));
   } catch {
     return null;
   }

@@ -1,4 +1,11 @@
-import type { CanvasEngine, Entity, WidgetType } from "@vibecook/ice";
+import {
+  Active,
+  type CanvasEngine,
+  type Entity,
+  selectedEntities,
+  type WidgetType,
+} from "@vibecook/ice";
+import { PAGES_PANE_ADDRESS_PROP, PAGES_PANE_RUN_PROP } from "@vibefield/contracts";
 import { staysOf, typeOfEntity, type WhereMadeOf, whereMadeOfTypes } from "./home-cell";
 import { homesFor } from "./homes";
 
@@ -48,11 +55,13 @@ export function propsHere(
 ): Record<string, unknown> {
   const type = typeOfEntity(engine.world, e);
   const kind = type === undefined ? undefined : whereMade(type);
+  // a kind that lives everywhere is its board's props, asked nothing more
+  if (kind === undefined) return { ...board };
   const widget = type === undefined ? undefined : engine.catalog.widget(type);
   const homes = homesFor(engine);
   const key = engine.docs.current()?.store.keyOf(e) as string | undefined;
   const state = key === undefined ? undefined : (homes?.stateOf(key) ?? "settling");
-  if (kind === undefined || widget === undefined || state === undefined) return { ...board };
+  if (widget === undefined || state === undefined) return { ...board };
   const stays = staysAtDefaults(widget, kind.travels);
   const out: Record<string, unknown> = { ...board, ...stays };
   if (state === "here" && key !== undefined && homes !== null)
@@ -82,6 +91,57 @@ export function splitForMaking(
   for (const [name, value] of Object.entries(props))
     (staying.has(name) ? stays : board)[name] = value;
   return { board, stays };
+}
+
+// ── copies (WO mend B, 2026-11-28) ─────────────────────────────────────────────────────────────────────────────────────
+
+/** The props that stay which are a run's CUSTODY: its run and its run's address, set by VibeField for a pane a run's room
+ * placed. A copy never carries them (it is the person's, never the run's), and no plugin writes the run. */
+export const CUSTODY_PROPS: readonly string[] = [PAGES_PANE_RUN_PROP, PAGES_PANE_ADDRESS_PROP];
+
+/** What a copy of `key` takes of what this desktop keeps for it: all of it but a run's custody; nothing where it does not
+ * live here (a copy made here of one that lives elsewhere starts as a new one does here). */
+export function keptForCopy(engine: CanvasEngine, key: string): Record<string, unknown> {
+  const homes = homesFor(engine);
+  if (homes === null || homes.stateOf(key) !== "here") return {};
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(homes.kept(key)?.props ?? {}))
+    if (!CUSTODY_PROPS.includes(name)) out[name] = value;
+  return out;
+}
+
+/**
+ * The bar's Duplicate (and More's): ICE's own `ops.duplicateSelection`, with each copy made where its source lives here
+ * keeping what the source keeps on this desktop (DESIGN.md §8, "A copy made here", corrected 2026-11-28). ICE answers its
+ * copies in its sources' order, a source of a type with no widget left out, so they are paired here with the selection
+ * read the way it reads it; a pairing that does not hold keeps nothing. ⌘D and the ⌥-drag copy are ICE's alone and name
+ * no source to the host: those copies start as a new one does (petition BP-2).
+ */
+export function duplicateKeeping(engine: CanvasEngine): void {
+  const world = engine.world;
+  const store = engine.docs.current()?.store;
+  const homes = homesFor(engine);
+  const sources =
+    store === undefined
+      ? []
+      : selectedEntities(world).filter((e) => {
+          const type = typeOfEntity(world, e);
+          return (
+            world.hasTag(e, Active) &&
+            store.keyOf(e) !== undefined &&
+            type !== undefined &&
+            engine.catalog.widget(type) !== undefined
+          );
+        });
+  const copies = engine.ops.duplicateSelection();
+  if (homes === null || store === undefined || copies.length !== sources.length) return;
+  copies.forEach((copy, i) => {
+    const source = sources[i];
+    const key = source === undefined ? undefined : (store.keyOf(source) as string | undefined);
+    if (key === undefined || !world.isAlive(copy)) return;
+    const kept = keptForCopy(engine, key);
+    if (Object.keys(kept).length > 0) homes.madeHere(copy, kept);
+  });
 }
 
 // ── the kit's placeholder (DESIGN.md §8 "An object that lives on another desktop", §9; ‹draft›) ────────────────────────

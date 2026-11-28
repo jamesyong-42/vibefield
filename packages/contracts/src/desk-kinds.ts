@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INK_TOOLS } from "./ink-tools";
-import type { ObjectConcurrency } from "./objects";
+import { type ObjectConcurrency, ObjectHome } from "./objects";
 import type { ObjectAgentFace, ObjectAgentTool } from "./plugins";
 
 // THE BUILT-IN KINDS' DURABLE HALVES (OB-2, §5.3, OB-L2: a kind declares its faces and tools once). A plugin's kind says
@@ -172,6 +172,10 @@ export const DeskInverse = z.discriminatedUnion("op", [
     parent: z.string().min(1).optional(),
     rect: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }),
     props: z.record(z.unknown()),
+    /** WO mend B (2026-11-28) — the home the object carried (a where-made kind's, `ObjectHome`): its undo puts the same
+     * cell back, as the person's ⌘Z does, so an object that lived on another desktop lives there again, never on the
+     * desktop that undid its removal. Absent for a kind that lives everywhere, and in an undo recorded before it. */
+    home: ObjectHome.optional().catch(undefined),
   }),
 ]);
 export type DeskInverse = z.infer<typeof DeskInverse>;
