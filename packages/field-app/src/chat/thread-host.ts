@@ -9,6 +9,7 @@ import {
   type ActFact,
   type FailedFact,
   heldPromptFactsOf,
+  laterConversationSince,
   notHeldOf,
   type PromptFacts,
   type RecordFailedPlaces,
@@ -98,7 +99,13 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
     out.push(top("earlier", FLOW_WORDS.earlier(spine.hidden), { count: spine.hidden }));
   if (reading.dropped > 0) out.push(top("dropped", FLOW_WORDS.dropped));
   const clearedAt = entry.spark.historyClearedAt ?? null;
-  if (clearedAt !== null && !replyHeld(latest, lineTime(clearedAt)))
+  // after a clear: until the next conversation has its first reply, and never again once another began (S20.4 as
+  // amended 2026-11-28)
+  if (
+    clearedAt !== null &&
+    !laterConversationSince(spine, lineTime(clearedAt)) &&
+    !replyHeld(latest, lineTime(clearedAt))
+  )
     out.push(top("cleared", THREAD_WORDS.cleared(name, dateWords(lineTime(clearedAt), locale))));
   const isNew = sparkIsNew(entry);
   // folded, an earlier conversation is not read and says nothing of what History holds (`notHeldOf`)

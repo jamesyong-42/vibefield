@@ -365,6 +365,58 @@ describe("the lines at the thread's top, over the reading the window holds (thre
     expect(lines.map((top) => top.line)).toEqual(["earlier"]);
     expect(lines[0]?.count).toBe(1);
   });
+
+  it("after a clear, a later conversation does not start under the cleared line, with no view or one (S20.4 as amended 2026-11-28)", () => {
+    // vf-chat.2 review 2, finding 4 (its case C): two conversations after the clear, folded, the later one live with no
+    // reply yet. The line said the earlier conversations were cleared at the later one's start, beside "Earlier
+    // conversations (1)", which holds a conversation that was not cleared
+    const clearedAt = new Date(NOW - 5 * 60 * 60_000).toISOString();
+    const second: SparkTranscriptRun = {
+      runtimeRunId: "run-02",
+      startedAt: new Date(NOW - 3 * 60 * 60_000).toISOString(),
+      fresh: true,
+    };
+    const third: SparkTranscriptRun = {
+      runtimeRunId: "run-03",
+      startedAt: new Date(NOW - 60_000).toISOString(),
+      fresh: true,
+    };
+    const who = entry({
+      spark: {
+        historyClearedAt: clearedAt,
+        session: { runtimeRunId: third.runtimeRunId, terminalSessionId: "pty-3", live: true },
+      },
+      row: { runtimeRunId: third.runtimeRunId, status: "working" },
+    });
+    const thirdLines = (named: boolean) => [
+      line("run", { seq: 1, at: third.startedAt, runtimeRunId: third.runtimeRunId, fresh: true }),
+      ...(named ? [sessionLine(2, "c3")] : []),
+    ];
+    const latest = {
+      sessionId: "c3",
+      turnKey: "t-1",
+      firstAt: NOW - 30_000,
+      replies: 0,
+      lastReplyOrdinal: null,
+      outcome: { state: "open" },
+      running: true,
+    } as unknown as ConversationLatest;
+    const topOf = (runs: readonly SparkTranscriptRun[], named: boolean) => {
+      const reading = transcriptReadingOf(runs, new Map([[third.runtimeRunId, thirdLines(named)]]));
+      const spine = threadSpineOf(reading, false, third.runtimeRunId);
+      expect(spine.chain).toEqual(named ? ["c3"] : []);
+      const facts = threadFactsOf({ entry: who, reading, spine });
+      return threadTopOf({ entry: who, reading, spine, facts, latest: named ? latest : null }).map(
+        (top) => top.line,
+      );
+    };
+    // no view (its run names no session yet), and the view on its first turn with no reply
+    expect(topOf([second, third], false)).toEqual(["earlier"]);
+    expect(topOf([second, third], true)).toEqual(["earlier"]);
+    // with the one conversation after the clear, the line stands while it holds no reply
+    expect(topOf([third], false)).toEqual(["cleared"]);
+    expect(topOf([third], true)).toEqual(["cleared"]);
+  });
 });
 
 describe("the record's failed line, over the turns the view drew (S20.2 as amended 2026-11-27)", () => {
