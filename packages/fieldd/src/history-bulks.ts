@@ -389,6 +389,40 @@ export class HistoryBulks {
     return this.#serial(() => this.#clearEvery()).finally(() => this.#release(asked));
   }
 
+  /** A profile's delete with its history (S16 item 5 as amended; S15.7's try in its `ending` mode): the refusals it
+   * meets BEFORE anything of the profile changes, so no account is retired and no session stopped for a delete that
+   * would be refused. In order: `splitting` while today's index is split into stores; `reading` while the record is
+   * not written again since it was lost (`written()`); then the record `endProfile(set, "clear")` would publish,
+   * tried (`wouldPublish(bulk, [], at, {ending: true})`), its refusal answered as every clear's try is. A profile that
+   * keeps no bulk meets none of them: it has no history to clear (HR-V4, vh-6, 2026-11-28). */
+  async refuseProfileEnd(set: string): Promise<void> {
+    let stores: StoresResponse;
+    try {
+      stores = await this.#client.stores();
+    } catch (error) {
+      throw this.#failed("rosetta's list of stores could not be read", error);
+    }
+    if (stores.split?.state === "running") throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SPLITTING);
+    const id = bulkIdOf({ of: "profile", set });
+    let def: BulkDef | undefined;
+    try {
+      def = this.#record.bulks().find((bulk) => bulk.id === id);
+    } catch (error) {
+      throw this.#failed("the record's bulks could not be read", error);
+    }
+    if (!this.#record.written()) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
+    if (def === undefined) return;
+    let refused: { readonly rule: string; readonly message: string } | undefined;
+    try {
+      refused = this.#record.wouldPublish(id, [], this.#opts.now().toISOString(), {
+        ending: true,
+      });
+    } catch (error) {
+      throw this.#failed("the record the profile's end would publish could not be tried", error);
+    }
+    if (refused !== undefined) throw this.#tryRefused(id, refused, "all");
+  }
+
   /** A profile's delete asks what becomes of its history (S16 item 5): `keep` keeps its store and its sessions;
    * `clear` deletes its store (no tomb: its root is gone with the profile), refused `splitting` while today's index
    * is being split. `none` when the profile kept no bulk. */
@@ -595,13 +629,13 @@ export class HistoryBulks {
       // names no store, lists every store folder as retired: This Mac's, each profile's, the sparks'. None of them
       // is a store "no bulk names": deleted now, with no tomb, each would be named again by the record's first
       // publish with every live mark in it, and what this clear answered as cleared would be read back. Refused
-      // `reading`, changing nothing, until the record names a bulk (HR-V4, 2026-11-28). The port has no member that
-      // says "not written since it was lost", so the window is read by its signature; the cost is that a written
-      // record that names no bulk at all, beside a retired store, is refused the same way.
-      if (named.length === 0 && stores.stores.some(servedUnnamed)) {
+      // `reading`, changing nothing, until the record is written again (HR-V4, vh-6, 2026-11-28; S16 item 3 as
+      // amended, `BulkRecordPort.written()`). A WRITTEN record that names no bulk beside a retired store is no such
+      // window: "clear all" deletes that store.
+      if (!this.#record.written()) {
         this.#logger.warn(
           "fieldd.history.clear_all_unwritten",
-          "Clear all was refused: the record names no bulk yet and rosetta serves stores it does not name",
+          "Clear all was refused: the record is not written again since it was lost",
         );
         throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
       }
@@ -656,7 +690,8 @@ export class HistoryBulks {
         ...(row !== undefined ? { sessions: row.sessions, bytes: row.bytes } : {}),
       };
     }
-    // clear: no tomb, its root is gone with the profile (S15.7 step 4); refused while a split runs (S16 item 5)
+    // clear: no tomb, its root is gone with the profile (S15.7 step 4); refused while a split runs (S16 item 5), and
+    // while the record is not written again since it was lost (vh-6, 2026-11-28; §Q5.2 item 7)
     let stores: StoresResponse;
     try {
       stores = await this.#client.stores();
@@ -664,6 +699,7 @@ export class HistoryBulks {
       throw this.#failed("rosetta's list of stores could not be read", error);
     }
     if (stores.split?.state === "running") throw refusal(HISTORY_CLEAR_REFUSALS.STATE_SPLITTING);
+    if (!this.#record.written()) throw refusal(HISTORY_CLEAR_REFUSALS.STATE_READING);
     const row = stores.stores.find((each) => each.name === def.store);
     this.#hold([id]);
     try {

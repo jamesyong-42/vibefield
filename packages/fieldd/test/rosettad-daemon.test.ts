@@ -541,7 +541,11 @@ describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () =
     expect(missing.data?.kind).toBe("NOT_FOUND");
   });
 
-  it("index.clear answers clear-failed and moves nothing: rosettad's files, the record and the marks stay (S16 item 3)", async () => {
+  // HR-V4 (vh-6, 2026-11-28) — changed in the open: `index.clear` is wired to "clear all" over the record of stores
+  // (S16 item 3). It answered `clear-failed` while it was not; under the scripted daemon, whose stores have not read
+  // their roots, it is refused `reading` and moves nothing. The folder mover stays retired. Every clear is audited, and
+  // each door's handler refuses a caller that is not a desktop window although its token holds the scope (EL7).
+  it("index.clear is clear all: refused reading while the stores read, moving nothing; every clear audited; a non-window caller refused (S16 item 3, EL7)", async () => {
     const { dataDir, daemon } = await setup();
     const { pid } = await ready(daemon);
     await until(() => seeded(dataDir), 10_000);
@@ -552,11 +556,35 @@ describe("the index doors (AR-1, HR-V2) — against the scripted rosettad", () =
     const { win } = await shellAndWindow(daemon, ["index.read", "index.manage"], "c1");
     const err = await win.callErr("index.clear", {});
     expect(err.data?.kind).toBe("UNAVAILABLE");
-    expect(err.data?.details).toMatchObject({ service: "index", state: "clear-failed" });
+    expect(err.data?.details).toMatchObject({ service: "index", state: "reading" });
     expect(readdirSync(dir).sort()).toEqual(before);
     expect(readdirSync(join(dir, "rosetta.db.stores"))).toEqual(["sparks"]);
     expect(daemon.health().rosettad.pid).toBe(pid);
-    expect(auditText(dataDir)).toContain('"action":"index.clear"');
+    // the other two clears, from the window: each answers in its own words, and each is audited
+    expect((await win.callErr("index.bulks.clear", { bulk: "out:nope" })).data?.kind).toBe(
+      "NOT_FOUND",
+    );
+    expect((await win.callErr("compose.sparks.history.clear", {})).data?.kind).toBe("UNAVAILABLE");
+    const ledger = auditText(dataDir);
+    for (const action of ["index.clear", "index.bulks.clear", "compose.sparks.history.clear"])
+      expect(ledger).toContain(`"action":"${action}"`);
+    // a token that holds the scope, presented by a client that is not a window: refused at every door, nothing asked
+    const minted = daemon.tokens.mint(
+      ["index.read", "index.manage", "agent.spawn"],
+      "not-a-window",
+    );
+    const stranger = await openRpc(daemon.controlPort);
+    await helloAs(stranger, minted.token, "plugin-worker");
+    for (const [method, params] of [
+      ["index.clear", {}],
+      ["index.bulks", {}],
+      ["index.bulks.clear", { bulk: "out:nope" }],
+      ["compose.sparks.history", {}],
+      ["compose.sparks.history.clear", {}],
+      ["agents.profileSets.delete", { set: "work", history: "clear" }],
+    ] as const)
+      expect((await stranger.callErr(method, params)).data?.kind, method).toBe("FORBIDDEN_SCOPE");
+    expect(readdirSync(dir).sort()).toEqual(before);
   });
 
   it("an enrolled root (a persona) rides the record: a format-1 file migrates to format 2 at the first publish; labelled, provenance enrolled, its path never projected; retiring keeps its source and its name", async () => {

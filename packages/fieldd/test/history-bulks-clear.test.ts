@@ -1458,10 +1458,83 @@ describe("index.clear also removes the retired stores no bulk names (S16 item 3,
       state: "reading",
     });
     expect(log).toEqual([]);
-    // a record that names no bulk over a History that lists nothing retired is a fresh one: nothing to clear
+    // HR-V4 (vh-6, 2026-11-28; §Q3 item 5) — changed in the open: the window is read by `written()`, never by its
+    // look. A record not written again refuses even over a History that lists nothing retired (it answered "nothing
+    // to clear" by the look before); the next row holds the other side, a written record that names no bulk.
     listed = [];
-    expect(await bulks.clearAll()).toEqual({ sessions: 0, bytes: 0 });
+    expect((await refusedWith(bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "reading",
+    });
     expect(log).toEqual([]);
+  });
+
+  // HR-V4 (vh-6, 2026-11-28; settle-4 AFTER vf-doors.1 row 2) — a WRITTEN record that names no bulk beside a retired
+  // store is no lost record's window: "clear all" deletes that store through the door, with no tomb. The interim
+  // (the window by its look) refused it `reading` for good.
+  it("a written record that names no bulk beside a retired store: clear all deletes it, no tomb; written() false refuses", async () => {
+    const log: string[] = [];
+    let listed: StoreRow[] = [retiredStore("out-codex", 2)];
+    let written = true;
+    const record: BulkRecordPort = {
+      bulks: () => [],
+      unfinished: () => [],
+      clear: () => {
+        throw new Error("a bulk was cleared");
+      },
+      apply: async () => {
+        throw new Error("a record was published");
+      },
+      bringIn: () => false,
+      endProfile: () => ({ deleting: null }),
+      members: () => [],
+      wouldPublish: () => undefined,
+      written: () => written,
+    };
+    const w = world();
+    const bulks = new HistoryBulks({
+      record,
+      client: {
+        stores: async () => ({ format: 2, stores: listed, legacy: null, split: null }),
+        storeSessions: async () => [],
+        reloadEnrollment: async () => {
+          throw new Error("reloaded outside the record");
+        },
+        deleteStore: async (name) => {
+          log.push(`deleteStore ${name}`);
+          const gone = listed.find((each) => each.name === name);
+          listed = listed.filter((each) => each !== gone);
+          return {
+            deleted: name,
+            sessions: gone?.sessions ?? 0,
+            bytes: gone?.bytes ?? null,
+            removed: true,
+          };
+        },
+      },
+      census: async () => [],
+      sparks: () => [],
+      homes: HOMES,
+      marks: w.marks,
+      runs: {
+        settled: () => true,
+        liveIn: () => [],
+        stopIn: async () => ({ stopped: 0, remaining: 0, left: [] }),
+      },
+      now: () => new Date(AT),
+    });
+    written = false;
+    expect((await refusedWith(bulks.clearAll())).details).toEqual({
+      service: "index",
+      state: "reading",
+    });
+    expect(log).toEqual([]);
+    written = true;
+    const cleared = await bulks.clearAll();
+    expect(log).toEqual(["deleteStore out-codex"]);
+    expect(cleared.sessions).toBe(2);
+    expect(w.marks.tombs()).toEqual([]);
+    expect((await bulks.list()).retired).toBeNull();
   });
 
   it("a store by the sparks' name, at any generation, is never a retired store no bulk names, whatever the record names: not counted, not deleted; a name that only looks like one is", async () => {

@@ -295,7 +295,8 @@ describe("the marks record, wired into fieldd (HR-V1, vfm-3)", () => {
 
   it("index.clear moves nothing: rosettad's file, the marks record and its key stay, and the marks stand (HR-V2, vfs-3b: the folder mover is retired, S16 item 3)", async () => {
     // Changed in the open (vfs-3b, 2026-11-28): this row held the mover's keep list (vfm-3); the mover itself is
-    // retired with the first record of stores, and the door answers clear-failed until the clears are wired (vh-6)
+    // retired with the first record of stores. Changed again (vh-6, 2026-11-28): the door is "clear all" now, and
+    // under the scripted daemon, whose stores have not read their roots, it is refused `reading`, moving nothing
     const dataDir = userRoot();
     writeRecords(dataDir, [record("r-one", "sess-a")]);
     const dir = join(dataDir, ...LAYOUT.INDEX_DIR);
@@ -306,7 +307,7 @@ describe("the marks record, wired into fieldd (HR-V1, vfm-3)", () => {
     const before = lines(dataDir);
     const rpc = await windowOf(daemon);
     const refused = await rpc.callErr("index.clear", {});
-    expect(refused.data?.details).toMatchObject({ service: "index", state: "clear-failed" });
+    expect(refused.data?.details).toMatchObject({ service: "index", state: "reading" });
     expect(existsSync(join(dir, "rosetta.db")), "rosettad's file stays").toBe(true);
     expect(existsSync(marksFile(dataDir))).toBe(true);
     expect(existsSync(join(dataDir, ...LAYOUT.INDEX_MARKS_KEY_FILE))).toBe(true);

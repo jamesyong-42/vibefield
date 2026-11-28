@@ -69,6 +69,8 @@ import {
   CONTRACTS_VERSION,
   ComposeSparksCrewsSubscribeParams,
   ComposeSparksHatchParams,
+  ComposeSparksHistoryClearParams,
+  ComposeSparksHistoryParams,
   ComposeSparksListParams,
   ComposeSparksOpenParams,
   ComposeSparksSayParams,
@@ -104,6 +106,8 @@ import {
   type IndexArtifactEntryRow,
   IndexArtifactsParams,
   IndexArtifactsResult,
+  IndexBulksClearParams,
+  IndexBulksParams,
   IndexCatalogSubscribeParams,
   IndexChangesSubscribeParams,
   IndexClearParams,
@@ -327,6 +331,9 @@ import {
   freewayDeclaration,
 } from "./freeway";
 import { grantedScopesOf } from "./granted-scopes";
+import { HistoryBulks } from "./history-bulks";
+import { admitHistoryWindow, ClearedSessions, liveRunsOver } from "./history-doors";
+import type { BulkRecordPort } from "./history-ports";
 import { clipActivity, createActivityReader, monitorHistoryPort } from "./index-activity";
 import { IndexApps, newestOf } from "./index-apps";
 import { type AppProjectJoin, AppsMesh } from "./index-apps-mesh";
@@ -455,6 +462,7 @@ import {
   ShellAbsence,
 } from "./shell-absence";
 import { ShellLease } from "./shell-lease";
+import { SparkHistoryClear } from "./spark-history-clear";
 import { SparkSpine, withSpine } from "./spark-spine";
 import { SparkTranscriptRecorder, SparkTranscripts } from "./spark-transcripts";
 import { createSurfaceService } from "./surface-service";
@@ -3656,7 +3664,11 @@ export async function bootstrap(
           "expected { sessionId: string, device?: string }",
           false,
         );
-      return await index.session(parsed.data.sessionId);
+      // HR-V4 (vh-6, 2026-11-28; S16, the third settle's row) — a session a standing tomb names answers NOT_FOUND with
+      // details `{reason: "cleared"}`; any other NOT_FOUND carries none
+      return await clearedSessions.answer(parsed.data.sessionId, () =>
+        index.session(parsed.data.sessionId),
+      );
     });
     api.register("index.project", async (ctx, params) => {
       const parsed = IndexProjectParams.safeParse(params ?? {});
@@ -3733,12 +3745,14 @@ export async function bootstrap(
       const limit =
         tailnetRowLimit(ctx.principal, parsed.data.limit, INDEX_TIMELINE.PAGE_DEFAULT_LIMIT) ??
         asked;
-      return await index.timeline({
-        sessionId: parsed.data.sessionId,
-        cursor: parsed.data.cursor,
-        limit,
-        boundedBelow: limit < asked,
-      });
+      return await clearedSessions.answer(parsed.data.sessionId, () =>
+        index.timeline({
+          sessionId: parsed.data.sessionId,
+          cursor: parsed.data.cursor,
+          limit,
+          boundedBelow: limit < asked,
+        }),
+      );
     });
     api.registerSubscription("index.session.subscribe", async (ctx, params, emit) => {
       const parsed = IndexSessionSubscribeParams.safeParse(params ?? {});
@@ -3751,7 +3765,9 @@ export async function bootstrap(
       // the header first: a session the index does not hold is NOT_FOUND
       // here, in fieldd's own words — rosetta's socket would greet, send an
       // internal error and close, and its client would retry that for ever
-      await index.session(parsed.data.sessionId);
+      await clearedSessions.answer(parsed.data.sessionId, () =>
+        index.session(parsed.data.sessionId),
+      );
       const opened = await indexTail.subscribe(
         parsed.data.sessionId,
         {
@@ -3820,9 +3836,66 @@ export async function bootstrap(
     // CP-1c (tool-plane/sparks.ts) — the sparks: their signed records under LAYOUT.SPARKS_DIR, each one's folder under
     // LAYOUT.SPARK_HOMES_DIR, and the window's three doors. CP-1d's route A is prepared at every runtime birth,
     // including run-id, native-id and idle resumes; no launch configuration is written into the spark's folder.
+    // HR-V4 (vh-6, 2026-11-28; S15.7, S16) — HISTORY'S BULKS, WIRED (history-bulks.ts): the two reads and the three
+    // clears of Settings → History and Settings → Sparks over the record's model, rosetta's store routes on the index
+    // service, the roll call, the sparks, the marks, and the runs live now (`LiveRunsPort` over the runtime,
+    // history-doors.ts: each run's current session placed by `placeOf`, the Sparks clear's stop over `endRun`, and
+    // whether this boot's re-attach has settled). `readingOf` is not wired: no figure fieldd holds says a store's
+    // streamed bytes, so `readBytes` reads null, unsaid.
+    const historyHomes = indexRecordEnv(recordCatalog, indexHome, sparkHomes, refusedKinds).homes;
+    const historyRuns = liveRunsOver({
+      rows: () => agents.list().sessions,
+      isLive: (runtimeRunId) => agents.isLive(runtimeRunId),
+      endRun: (runtimeRunId) => agents.endRun(runtimeRunId),
+      settled: () => agents.reattachSettled(),
+      homes: historyHomes,
+      sparks: () => sparkStore.list(),
+      logger: logger.child({ component: "history_runs" }),
+    });
+    // the record's model with the index service's publish-and-reload (`IndexRecord` implements the rest of the port)
+    const historyRecord: BulkRecordPort = {
+      bulks: () => indexRecord.bulks(),
+      bringIn: (kinds, at) => indexRecord.bringIn(kinds, at),
+      wouldPublish: (bulk, rows, at, opts) => indexRecord.wouldPublish(bulk, rows, at, opts),
+      written: () => indexRecord.written(),
+      clear: (bulk, at) => indexRecord.clear(bulk, at),
+      endProfile: (set, mode, at) => indexRecord.endProfile(set, mode, at),
+      apply: () => index.apply(),
+      members: (bulk) => indexRecord.members(bulk),
+      unfinished: () => indexRecord.unfinished(),
+    };
+    const historyBulks = new HistoryBulks({
+      record: historyRecord,
+      client: index,
+      census: async () => (await index.discoveries()).discoveries,
+      sparks: () => sparkStore.list(),
+      homes: historyHomes,
+      ...(config.agentCatalog !== undefined
+        ? { catalog: createAgentCatalogReaders(config.agentCatalog) }
+        : {}),
+      marks,
+      runs: historyRuns,
+      now: () => new Date(),
+      logger: logger.child({ component: "history_bulks" }),
+    });
+    // a cleared session's NOT_FOUND says so (S16, the third settle's row): rosetta's id read back through the
+    // local catalog to the agent and its own id, against the standing tombs (history-doors.ts)
+    const clearedSessions = new ClearedSessions({
+      sessions: indexCatalog.sessions,
+      tombs: () => marks.tombs(),
+    });
+    // a profile's delete asks History's bulks what becomes of its history (S16 item 5)
+    agents.profiles.setHistory({
+      refuseEnd: (set) => historyBulks.refuseProfileEnd(set),
+      end: (set, mode) => historyBulks.endProfile(set, mode),
+    });
     const sparks = new SparkService({
       store: sparkStore,
       homes: join(config.dataDir, ...LAYOUT.SPARK_HOMES_DIR),
+      // HR-V4 (vh-6) — a wake or a hatch waits for a Sparks clear asked, and writes a spark's record first under one
+      // committed and unfinished (tool-plane/sparks.ts)
+      sparkHistoryClear: () => historyBulks.sparksClearUnderWay(),
+      sparkHistoryUnfinishedAt: () => historyBulks.sparksUnfinishedAt(),
       requireSupport: (provider) => briefings.requireSupported(provider),
       profileSets: async () => (await agents.profiles.sets()).sets,
       runs: () => agents.list().sessions,
@@ -3865,6 +3938,17 @@ export async function bootstrap(
       },
       now: () => new Date(),
       logger: logger.child({ component: "compose.sparks" }),
+    });
+    // HR-V4 (vh-6) — the Sparks bulk's one clear (spark-history-clear.ts), built before the boot's first
+    // `finishInterrupted()` so I8 finds the sparks' own half registered
+    const sparkHistory = new SparkHistoryClear({
+      bulks: historyBulks,
+      runs: historyRuns,
+      store: sparkStore,
+      filesDir: join(config.dataDir, ...LAYOUT.SPARK_FILES_DIR),
+      wakes: () => sparks.wakesUnderWay(),
+      now: () => new Date(),
+      logger: logger.child({ component: "compose.spark_history" }),
     });
     // CP-2 (`draft/compose-plane/cp2-talk-room.md`, ruled 2026-10-31) — every session's one input queue (CP-L5), kept
     // under LAYOUT.AGENT_INPUTS_DIR across a restart (CP2-D3), signed under LAYOUT.AGENT_INPUTS_KEY_FILE since CP-3 so
@@ -4265,6 +4349,23 @@ export async function bootstrap(
     projectGroups.onChange(() => refreshDesk());
     // what ended while fieldd was down holds nothing now, judged once the re-attach has settled
     needs.joinSettle("objects", () => deskObjects.reconcile());
+    // HR-V4 (vh-6, 2026-11-28; S15.3 I8) — a clear left committed and unfinished is finished once this boot's
+    // re-attach has settled (a Sparks clear waits for it: its own half must see a spark talking now) and at every
+    // ready of the index daemon, after a lost record's seed; the boot's first publish was preceded by one too
+    const finishClears = (when: string): void => {
+      void historyBulks.finishInterrupted().catch((error: unknown) => {
+        logger.warn("fieldd.history.finish_failed", "Unfinished clears were not finished now", {
+          when,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      });
+    };
+    needs.joinSettle("history-clears", () => finishClears("settled"));
+    // eleven of the boot's services follow the index daemon's transitions, this one among them
+    rosettad?.setMaxListeners(20);
+    rosettad?.on("transition", (state: { phase: string }) => {
+      if (state.phase === "ready") void index.seeded().then(() => finishClears("ready"));
+    });
     // EY-2 (2b, 2026-11-19) — the pages room's stills: a private folder per run under LAYOUT.PAGES_STILLS_DIR. A folder
     // goes when its run's record is forgotten, or once its newest still is older than PAGES_STILLS_MAX_AGE_MS (swept now
     // and daily), each removal inside one audit line: the folder's hash, its count and bytes, never a path
@@ -4321,6 +4422,13 @@ export async function bootstrap(
         indexSessionFor: async (nativeSessionId) =>
           (await index.sessionByNativeId(nativeSessionId))?.id,
         indexPhase: async () => (await index.status()).phase,
+        // HR-V4 (vh-6) — a session History holds no words of is said by the marks: ran here, cleared, or neither
+        markOf: (agent, nativeSessionId) =>
+          marks.isMarked(agent, nativeSessionId)
+            ? "ran-here"
+            : marks.tombs().some((tomb) => tomb.agent === agent && tomb.session === nativeSessionId)
+              ? "cleared"
+              : "unmarked",
         indexSessionProfile: async (sessionId) => ({
           profileId: (await index.session(sessionId)).session.profileId,
         }),
@@ -4995,16 +5103,82 @@ export async function bootstrap(
         (result) => ({ attrs: { changed: result.changed, phase: result.status.phase } }),
       );
     });
-    // HD-1 — everything History read on this Mac goes, and it asks again before it reads (`IndexService.clear`).
-    // Audited as the consent acts beside it are: it withdraws consent too.
+    // HD-1 — everything History read on this Mac goes. HR-V4 (vh-6, 2026-11-28; S16 item 3 as amended): "clear all"
+    // over the record of stores (`HistoryBulks.clearAll`): every bulk but the sparks', the split's remnant, every store
+    // rosetta lists retired that no bulk names, and every bring-in ends. A desktop window's act alone, audited as the
+    // consent acts beside it are: it withdraws consent too. The retired folder mover is never called.
     api.register("index.clear", async (ctx, params) => {
+      admitHistoryWindow(ctx, "index.clear");
       if (!IndexClearParams.safeParse(params ?? {}).success)
         throw new RpcCallError("PRECONDITION_FAILED", "expected {}", false);
       return await audit.required(
         ctx,
         { action: "index.clear", target: { kind: "index", id: "data" } },
-        () => index.clear(),
-        (result) => ({ attrs: { phase: result.status.phase } }),
+        async () => {
+          const cleared = await historyBulks.clearAll();
+          return { status: await index.status(), cleared };
+        },
+        (result) => ({
+          attrs: {
+            phase: result.status.phase,
+            sessions: result.cleared.sessions,
+            ...(result.cleared.bytes !== null ? { bytes: result.cleared.bytes } : {}),
+          },
+        }),
+      );
+    });
+    // HR-V3, HR-V4 (vh-6, 2026-11-28; S16 items 1, 2, 7, 8) — History's bulks: the read Settings → History draws from
+    // and the clear of ONE bulk; Settings → Sparks' read and the Sparks bulk's one clear. `index.manage`, local; each a
+    // desktop window's alone (`admitHistoryWindow`: a plugin, an agent's MCP session, a phone, a guest and a peer
+    // are refused whatever scope they hold, EL7). Every clear is audited; the reads change nothing.
+    api.register("index.bulks", async (ctx, params) => {
+      admitHistoryWindow(ctx, "index.bulks");
+      if (!IndexBulksParams.safeParse(params ?? {}).success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected {}", false);
+      return await historyBulks.list();
+    });
+    api.register("index.bulks.clear", async (ctx, params) => {
+      admitHistoryWindow(ctx, "index.bulks.clear");
+      const parsed = IndexBulksClearParams.safeParse(params);
+      if (!parsed.success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { bulk }", false);
+      const { bulk } = parsed.data;
+      return await audit.required(
+        ctx,
+        { action: "index.bulks.clear", target: { kind: "index-bulk", id: bulk } },
+        async () => {
+          const cleared = await historyBulks.clear(bulk);
+          return { cleared, status: await index.status() };
+        },
+        (result) => ({
+          attrs: {
+            sessions: result.cleared.sessions,
+            ...(result.cleared.bytes !== null ? { bytes: result.cleared.bytes } : {}),
+          },
+        }),
+      );
+    });
+    api.register("compose.sparks.history", async (ctx, params) => {
+      admitHistoryWindow(ctx, "compose.sparks.history");
+      if (!ComposeSparksHistoryParams.safeParse(params ?? {}).success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected {}", false);
+      return await historyBulks.sparks();
+    });
+    api.register("compose.sparks.history.clear", async (ctx, params) => {
+      admitHistoryWindow(ctx, "compose.sparks.history.clear");
+      if (!ComposeSparksHistoryClearParams.safeParse(params ?? {}).success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected {}", false);
+      return await audit.required(
+        ctx,
+        { action: "compose.sparks.history.clear", target: { kind: "index-bulk", id: "sparks" } },
+        () => sparkHistory.clear(),
+        (result) => ({
+          attrs: {
+            conversations: result.cleared.conversations,
+            sparks: result.sparks,
+            stopped: result.stopped,
+          },
+        }),
       );
     });
     // AR-2 — the agent runtime doors (thinking-ar-data-topology.md §4;
@@ -5162,15 +5336,27 @@ export async function bootstrap(
     });
     api.register("agents.profileSets.delete", async (ctx, params) => {
       const parsed = AgentsProfileSetsDeleteParams.safeParse(params);
-      if (!parsed.success) throw new RpcCallError("PRECONDITION_FAILED", "expected { set }", false);
+      if (!parsed.success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { set, history? }", false);
+      // HR-V4 (vh-6, 2026-11-28; S16 item 5) — `history: "clear"` clears the profile's bulk with it, a desktop
+      // window's act alone (EL7); absent is `keep`, as a window before HR-V4 asks
+      const history = parsed.data.history ?? "keep";
+      if (history === "clear") admitHistoryWindow(ctx, "agents.profileSets.delete");
       return await audit.required(
         ctx,
         {
           action: "agents.profile_sets.delete",
           target: { kind: "agent-profile", id: parsed.data.set },
+          attrs: { history },
         },
-        () => agents.profiles.deleteSet(parsed.data.set),
-        (result) => ({ attrs: { deleted: result.deleted, stopped: result.stopped } }),
+        () => agents.profiles.deleteSet(parsed.data.set, history),
+        (result) => ({
+          attrs: {
+            deleted: result.deleted,
+            stopped: result.stopped,
+            ...(result.history !== undefined ? { historyState: result.history.state } : {}),
+          },
+        }),
       );
     });
     api.register("agents.profileSets.discard", async (ctx, params) => {
@@ -10640,6 +10826,9 @@ export async function bootstrap(
       // names the cause in the health detail, honestly. HR-V2 (vfs-3b,
       // 2026-11-28): a lost record writes the start record instead, and is
       // seeded at the daemon's ready (agent-index.ts, `prepareStart`).
+      // HR-V4 (vh-6, 2026-11-28; S15.3 I8) — a clear a fieldd left committed and unfinished is finished first, so the
+      // boot's first publish carries it (a Sparks clear waits for a ready after the runs settle: history-bulks.ts)
+      await historyBulks.finishInterrupted();
       index.prepareStart();
     }
     indexCatalog.start(); // DS-6 — follows the daemon's transitions from its first

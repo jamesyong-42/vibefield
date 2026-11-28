@@ -19,6 +19,7 @@ import type { AgentRuntime, ProfileSetInfo } from "@vibefield/puppeteer-runtime"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexService } from "../src/agent-index";
 import { AgentProfileService, type PersonaSessions } from "../src/agent-profiles";
+import { RpcCallError } from "../src/native-link";
 import { ProfileDraftsStore } from "../src/profile-drafts";
 import { recordsUnreadable, UNREADABLE_WORDS } from "../src/signed-record";
 
@@ -242,6 +243,126 @@ describe("AgentProfileService — what it deletes, and what it keeps", () => {
     expect(existsSync(work.dataRoot)).toBe(true);
     // its sign-ins are signed out, and finish when those sessions end
     expect(state.profiles[0]?.retiredAt).toBe(NOW);
+  });
+
+  // HR-V4 (vh-6, 2026-11-28; S16 item 5 as amended, AFTER-CORRECT §J, settle-4 AFTER vf-doors.1 rows 3 and 7) — a
+  // delete with its history meets History's refusals FIRST: `splitting`, `reading` while the record is not written
+  // again, the record's try in its ending mode. After one of them no account is retired, no session stopped, nothing
+  // signed out or deleted. Then the profile's end in History's record takes the place of the sign-ins' retire.
+  it("a delete with its history refused by History before anything: no account retired, a session under it still runs", async () => {
+    for (const refusal of [
+      { service: "index", state: "splitting" },
+      { service: "index", state: "reading" },
+      { service: "index", state: "clear-failed" },
+    ]) {
+      const root = userRoot();
+      const work = account(root, "work", "p-claude");
+      mkdirSync(work.dataRoot, { recursive: true });
+      const state = { sets: [managedSet(root, "work")], profiles: [work] };
+      const calls: string[] = [];
+      const watching: PersonaSessions = {
+        ...idleSessions,
+        liveUnder: () => 1,
+        stopUnder: async () => {
+          calls.push("stopUnder");
+          return { stopped: 1, remaining: 0 };
+        },
+      };
+      const runtime = stubRuntime(state, {
+        retireProfile: async () => {
+          calls.push("retireProfile");
+          return work;
+        },
+        signOutProfile: async () => {
+          calls.push("signOutProfile");
+          return { ran: true };
+        },
+      });
+      const { profiles } = service(root, runtime, watching);
+      profiles.setHistory({
+        refuseEnd: async (set) => {
+          calls.push(`refuseEnd ${set}`);
+          throw new RpcCallError("UNAVAILABLE", "History is still reading this", true, refusal);
+        },
+        end: async () => {
+          calls.push("end");
+          return { state: "cleared" };
+        },
+      });
+      await expect(profiles.deleteSet("work", "clear")).rejects.toMatchObject({
+        kind: "UNAVAILABLE",
+        details: refusal,
+      });
+      expect(calls).toEqual(["refuseEnd work"]);
+      expect(state.profiles[0]?.retiredAt).toBeUndefined();
+      expect(state.sets).toHaveLength(1);
+      expect(existsSync(work.dataRoot)).toBe(true);
+      // a delete that keeps the history is not asked History's refusals
+      calls.length = 0;
+      await expect(profiles.deleteSet("work", "keep")).resolves.toMatchObject({
+        deleted: true,
+        history: { state: "cleared" },
+      });
+      expect(calls).toEqual(["retireProfile", "stopUnder", "signOutProfile", "end"]);
+    }
+  });
+
+  it("a delete ends the profile in History's record once its sessions stopped and it is unregistered, in place of the retire", async () => {
+    const root = userRoot();
+    const work = account(root, "work", "p-claude");
+    mkdirSync(work.dataRoot, { recursive: true });
+    const state = { sets: [managedSet(root, "work")], profiles: [work] };
+    const order: string[] = [];
+    const runtime = stubRuntime(state, {
+      removeProfileSet: async (id: string) => {
+        order.push("removeProfileSet");
+        const info = state.sets.find((entry) => entry.set.id === id)!;
+        const profiles = state.profiles.filter((entry) => entry.set === id);
+        state.sets = [];
+        state.profiles = [];
+        return { set: info.set, profiles };
+      },
+    });
+    const retired = vi.spyOn(index, "retireEnrolled");
+    const { profiles } = service(root, runtime);
+    profiles.setHistory({
+      refuseEnd: async () => {
+        order.push("refuseEnd");
+      },
+      end: async (set, mode) => {
+        order.push(`end ${set} ${mode}`);
+        return mode === "clear"
+          ? { state: "cleared", sessions: 4, bytes: 4096 }
+          : { state: "kept" };
+      },
+    });
+    await expect(profiles.deleteSet("work", "clear")).resolves.toEqual({
+      deleted: true,
+      stopped: 0,
+      history: { state: "cleared", sessions: 4, bytes: 4096 },
+    });
+    expect(order).toEqual(["refuseEnd", "removeProfileSet", "end work clear"]);
+    expect(retired).not.toHaveBeenCalled();
+    expect(existsSync(work.dataRoot)).toBe(false);
+    // History's end that fails is said, never a half-deleted profile: the folder still goes
+    const root2 = userRoot();
+    const home = account(root2, "home", "p-home");
+    mkdirSync(home.dataRoot, { recursive: true });
+    const state2 = { sets: [managedSet(root2, "home")], profiles: [home] };
+    const second = service(root2, stubRuntime(state2));
+    second.profiles.setHistory({
+      refuseEnd: async () => undefined,
+      end: async () => {
+        throw new Error("the record could not be published");
+      },
+    });
+    await expect(second.profiles.deleteSet("home")).resolves.toEqual({
+      deleted: true,
+      stopped: 0,
+      history: { state: "unknown" },
+    });
+    expect(existsSync(home.dataRoot)).toBe(false);
+    retired.mockRestore();
   });
 
   it("answers what a sign-out does to the credential, from the adapter's own word", async () => {

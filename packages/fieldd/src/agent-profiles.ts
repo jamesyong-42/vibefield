@@ -162,6 +162,20 @@ export interface AgentProfileServiceOptions {
 /** What a sign-out does to an agent's credential, from its adapter. */
 type CredentialClaim = "signed-out" | "in-folder" | "unknown";
 
+/** HR-V4 (vh-6, 2026-11-28; S16 item 5): what a profile's delete asks of History's bulks (`HistoryBulks`), wired by the
+ * daemon once both exist (`setHistory`). */
+export interface ProfileHistoryPort {
+  /** the refusals a delete with its history meets BEFORE anything of the profile changes: `splitting`, `reading`
+   * while the record is not written again, the record's try in its ending mode (`HistoryBulks.refuseProfileEnd`) */
+  refuseEnd(set: string): Promise<void>;
+  /** what becomes of the profile's history once its sessions stopped and it is unregistered: `keep` keeps its store
+   * and its sessions, `clear` deletes its store (`HistoryBulks.endProfile`) */
+  end(
+    set: string,
+    mode: "clear" | "keep",
+  ): Promise<{ state: "cleared" | "kept" | "none"; sessions?: number; bytes?: number | null }>;
+}
+
 export class AgentProfileService {
   /** puppeteer's `rootsDirectory`: every set's folder is allocated here */
   readonly profilesDir: string;
@@ -180,6 +194,8 @@ export class AgentProfileService {
   private sweepAgain = false;
   /** the identity reads a caller asked for and is waiting on: the feed's `reading` */
   private reading = 0;
+  /** HR-V4 (vh-6) — History's bulks, for a delete's history step; null until the daemon wires it */
+  private history: ProfileHistoryPort | null = null;
   private readonly identities: ProfileIdentityMonitor;
   private readonly subscribers = new Set<(frame: AgentsProfileSetsListResult) => void>();
   private publishTimer: NodeJS.Timeout | null = null;
@@ -337,11 +353,27 @@ export class AgentProfileService {
     return { set: await this.projectOne(info) };
   }
 
+  /** HR-V4 (vh-6, 2026-11-28) — History's bulks, which a delete asks what becomes of the profile's history. */
+  setHistory(history: ProfileHistoryPort): void {
+    this.history = history;
+  }
+
   /** The record's P7 act: stop the sessions running under the profile, sign
    * every sign-in in it out, unregister it, delete its folder. In that order,
    * and each step only once the one before it held: nothing is deleted while
-   * a process still runs in the folder or a vendor's sign-out failed. */
-  async deleteSet(setId: string): Promise<AgentsProfileSetsDeleteResult> {
+   * a process still runs in the folder or a vendor's sign-out failed.
+   *
+   * HR-V4 (vh-6, 2026-11-28; S16 item 5 as amended): `history` says what becomes of the profile's history (absent is
+   * `keep`: a window before HR-V4 never asks for a clear). With `clear`, History's refusals come FIRST, beside the
+   * `deleting` refusal and the records' read: `splitting`, `reading` while the record is not written again, the
+   * record's try (`ProfileHistoryPort.refuseEnd`). After one of them no account is retired, no session stopped, no
+   * sign-in signed out. The profile's end in the record (`end`) takes the place of the sign-ins' retire, once its
+   * sessions stopped and it is unregistered; the sparks that worked under it keep their conversations either way
+   * (I7). */
+  async deleteSet(
+    setId: string,
+    history: "clear" | "keep" = "keep",
+  ): Promise<AgentsProfileSetsDeleteResult> {
     const info = await this.requireSet(setId);
     if (info.set.kind !== "managed") {
       throw new RpcCallError(
@@ -367,6 +399,8 @@ export class AgentProfileService {
     }
     // item 177: the sessions' records say what runs in the set; one that cannot read them refuses before anything
     this.opts.sessions.readable();
+    // HR-V4 (vh-6) — History's refusals of a delete with its history, before anything of the profile changes
+    if (history === "clear") await this.history?.refuseEnd(setId);
     this.deletingSets.add(setId);
     // every account the set holds, a retired one still waiting included
     const members = () =>
@@ -415,7 +449,28 @@ export class AgentProfileService {
       const gone = new Set(removed.profiles.map((profile) => profile.id));
       for (const id of gone) this.deleting.add(id);
       this.opts.sessions.forgetUnder(gone);
-      await this.retireIndex(removed.profiles);
+      // HR-V4 (vh-6) — the profile's end in History's record, in place of its sign-ins' retire (which is the road
+      // only while no bulks are wired). The delete goes on whatever History answers: its accounts are signed out and
+      // unregistered already, and a refusal here is said, never a half-deleted profile (`unknown`: History's page
+      // says what it keeps).
+      let historyEnd: NonNullable<AgentsProfileSetsDeleteResult["history"]> | undefined;
+      if (this.history === null) await this.retireIndex(removed.profiles);
+      else {
+        try {
+          historyEnd = await this.history.end(setId, history);
+        } catch (error) {
+          this.logger.warn(
+            "fieldd.agents.profile_history_end_failed",
+            "A deleted profile's history was not ended in History's record",
+            {
+              set: setId,
+              history,
+              error: error instanceof Error ? error.message : String(error),
+            },
+          );
+          historyEnd = { state: "unknown" };
+        }
+      }
       // 5. the folder, and any adopted root that sat outside it
       const directory = removed.set.directory ?? info.set.directory;
       if (directory !== undefined) this.deleteOwned(directory);
@@ -439,8 +494,13 @@ export class AgentProfileService {
         set: setId,
         signIns: removed.profiles.length,
         stopped,
+        ...(historyEnd !== undefined ? { history: historyEnd.state } : {}),
       });
-      return { deleted: true, stopped };
+      return {
+        deleted: true,
+        stopped,
+        ...(historyEnd !== undefined ? { history: historyEnd } : {}),
+      };
     } finally {
       for (const id of ids) this.deleting.delete(id);
       this.deletingSets.delete(setId);

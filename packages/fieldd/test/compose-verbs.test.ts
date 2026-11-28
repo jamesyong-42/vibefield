@@ -254,7 +254,11 @@ describe("the read verbs, held to a spark's profiles (CP-1b; TL-D5)", () => {
 
   // Spark QA F8 (2026-11-25) — found in real use with History not brought in: every agent_read answered an empty
   // list and nothing else, and the spark read it as "my words never arrived" and sent them again
-  it("agent_read: a session History holds no words of answers no turns WITH its reason, by History's phase", async () => {
+  // HR-V4 (vh-6, 2026-11-28) — changed in the open: the note says why by the marks too. `awaiting_consent` now means
+  // that what ran outside VibeField is not brought in (a session that ran here is always taken in), so an unmarked
+  // session's note says it began outside what VibeField saw; one that ran here is only not read yet; a cleared one is
+  // said so. "History is not on for this Mac" stays for a Mac with no History at all (`unconfigured`).
+  it("agent_read: a session History holds no words of answers no turns WITH its reason, by History's phase and the marks", async () => {
     const none = { indexSessionFor: async () => undefined };
     const off = await deps({
       ...none,
@@ -263,11 +267,40 @@ describe("the read verbs, held to a spark's profiles (CP-1b; TL-D5)", () => {
     expect(off).toEqual({
       session: "run-work",
       turns: [],
-      note: "History is not on for this Mac, so VibeField has no copy of this session's words. Turning it on is the person's to do, in History.",
+      note: "This session is not in History: it began outside what VibeField saw, and this agent's sessions from outside VibeField are not brought in. Bringing them in is the person's to do, in History.",
     });
-    const late = await deps({ ...none, indexPhase: async () => "live" }).verbs.agent_read(SPARK, {
-      session: "run-work",
-    });
+    const asked: string[] = [];
+    const ranHere = await deps({
+      ...none,
+      indexPhase: async () => "awaiting_consent",
+      markOf: (agent, nativeSessionId) => {
+        asked.push(`${agent}/${nativeSessionId}`);
+        return "ran-here";
+      },
+    }).verbs.agent_read(SPARK, { session: "run-work" });
+    expect(ranHere.note).toBe("History has not read this session yet. Read it again in a moment.");
+    // the marks are asked by the run's own agent and native id
+    expect(asked).toEqual(["claude/native-run-work"]);
+    const cleared = await deps({
+      ...none,
+      markOf: () => "cleared",
+    }).verbs.agent_read(SPARK, { session: "run-work" });
+    expect(cleared.note).toBe(
+      "This session was cleared from History on this Mac, so VibeField no longer has a copy of its words.",
+    );
+    const noHistory = await deps({
+      ...none,
+      indexPhase: async () => "unconfigured",
+      markOf: () => "ran-here",
+    }).verbs.agent_read(SPARK, { session: "run-work" });
+    expect(noHistory.note).toBe(
+      "History is not on for this Mac, so VibeField has no copy of this session's words.",
+    );
+    const late = await deps({
+      ...none,
+      indexPhase: async () => "live",
+      markOf: () => "ran-here",
+    }).verbs.agent_read(SPARK, { session: "run-work" });
     expect(late.note).toBe("History has not read this session yet. Read it again in a moment.");
     expect(late.turns).toEqual([]);
     const down = await deps({ ...none, indexPhase: async () => "failed" }).verbs.agent_read(SPARK, {
@@ -294,6 +327,27 @@ describe("the read verbs, held to a spark's profiles (CP-1b; TL-D5)", () => {
     const grok = deps();
     await grok.verbs.history_search(SPARK, { query: "acp", agent: "grok" });
     expect(grok.searched).toEqual(["rt-work-grok"]);
+  });
+
+  // HR-V4 (vh-6, 2026-11-28; S16 item 11, ruling Q28) — the rule's other side. A spark filed under This Mac reads what
+  // History holds of This Mac; one that is NOT filed under This Mac gets no hit from This Mac's runtime and no read
+  // of a session filed there, whatever History holds of it.
+  it("a spark not filed under This Mac gets no hit and no read from it (Q28's other side)", async () => {
+    const WORK_ONLY: SparkRecord = { ...SPARK, id: "sp-2w9r4k7m", profiles: ["work"] };
+    const searched = deps();
+    await searched.verbs.history_search(WORK_ONLY, { query: "acp" });
+    expect(searched.searched).not.toContain("rt-native-claude");
+    expect(searched.searched.sort()).toEqual(["rt-work-claude", "rt-work-grok"]);
+    // a History session with no persona is This Mac's: refused to a spark filed elsewhere
+    const { verbs } = deps({ indexSessionProfile: async () => ({}) });
+    await expect(verbs.history_read(WORK_ONLY, { session: "ix-native-1" })).rejects.toMatchObject({
+      kind: "FORBIDDEN_SCOPE",
+    });
+    await expect(verbs.agent_read(WORK_ONLY, { session: "run-native" })).rejects.toMatchObject({
+      kind: "FORBIDDEN_SCOPE",
+    });
+    // and the same session, read by a spark filed under This Mac, is read
+    expect((await verbs.history_read(SPARK, { session: "ix-native-1" })).turns).toHaveLength(2);
   });
 
   it("history_read: a session filed under another profile is refused", async () => {

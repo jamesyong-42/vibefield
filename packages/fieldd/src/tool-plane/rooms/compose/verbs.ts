@@ -40,21 +40,27 @@ import { RpcCallError } from "../../../native-link";
 const TURN_TEXT_MAX = 4000;
 const TURNS_DEFAULT = 4;
 
+/** HR-V4 (vh-6, 2026-11-28) — what the marks record says of a run's session (S14): it ran in VibeField and stands
+ * (`ran-here`), a clear took it out (`cleared`: a standing tomb names it), or no line names it (`unmarked`: it began
+ * where VibeField could not see it start, HR-D13). */
+export type SessionMarkState = "ran-here" | "cleared" | "unmarked";
+
 /** Spark QA F8 (2026-11-25) — agent_read's note for a session History holds no words of, by History's phase: it is
- * not on for this Mac (nobody has let it read), it is not running, or it has not read the session yet. A spark that
- * was told nothing read an empty list as "my words never arrived" and sent them again. */
-export function unreadNote(phase: IndexPhase): string {
-  switch (phase) {
-    case "awaiting_consent":
-    case "unconfigured":
-      return "History is not on for this Mac, so VibeField has no copy of this session's words. Turning it on is the person's to do, in History.";
-    case "failed":
-    case "stopped":
-    case "unknown":
-      return "History is not running just now, so this session's words cannot be read.";
-    default:
-      return "History has not read this session yet. Read it again in a moment.";
-  }
+ * not running, it has not read the session yet, or it does not hold it. A spark that was told nothing read an empty
+ * list as "my words never arrived" and sent them again. HR-V4 (vh-6, 2026-11-28) — and, by the marks, why History
+ * does not hold it: a session that ran in VibeField is always taken in and is only not read yet; one a clear took out
+ * is said so; one no mark names began outside what VibeField saw and comes in only when the person brings in that
+ * agent's sessions from outside VibeField. */
+export function unreadNote(phase: IndexPhase, mark: SessionMarkState = "unmarked"): string {
+  if (phase === "failed" || phase === "stopped" || phase === "unknown")
+    return "History is not running just now, so this session's words cannot be read.";
+  if (mark === "cleared")
+    return "This session was cleared from History on this Mac, so VibeField no longer has a copy of its words.";
+  if (mark === "ran-here" && phase !== "unconfigured")
+    return "History has not read this session yet. Read it again in a moment.";
+  if (phase === "unconfigured")
+    return "History is not on for this Mac, so VibeField has no copy of this session's words.";
+  return "This session is not in History: it began outside what VibeField saw, and this agent's sessions from outside VibeField are not brought in. Bringing them in is the person's to do, in History.";
 }
 const SEARCH_DEFAULT = 20;
 const MODELS_WAIT_MS = 4000;
@@ -79,6 +85,9 @@ export interface VerbDeps {
   indexSessionFor(nativeSessionId: string): Promise<string | undefined>;
   /** History's phase now (`index.status`), read only when a session has no index row: it words agent_read's note */
   indexPhase(): Promise<IndexPhase>;
+  /** HR-V4 (vh-6) — what the marks record says of an agent's session (`SessionMarks`), read only when a session has
+   * no index row: it says why in agent_read's note. Absent: `unmarked`. */
+  markOf?(agent: string, nativeSessionId: string): SessionMarkState;
   /** The persona a History session was filed under (`index.session`), to hold history_read to the profiles. */
   indexSessionProfile(sessionId: string): Promise<{ profileId?: string | undefined }>;
   /** One backward page of a session's timeline: the newest rows first asked, `cursor` for older. */
@@ -304,7 +313,14 @@ export function createComposeVerbs(deps: VerbDeps): ComposeVerbs {
       const indexId = await deps.indexSessionFor(row.sessionId);
       // Spark QA F8 (2026-11-25) — no turns is said with its reason: History is the one copy of a session's words
       if (!indexId)
-        return { session: input.session, turns: [], note: unreadNote(await deps.indexPhase()) };
+        return {
+          session: input.session,
+          turns: [],
+          note: unreadNote(
+            await deps.indexPhase(),
+            deps.markOf?.(row.kind, row.sessionId) ?? "unmarked",
+          ),
+        };
       const out = await read(indexId, input.before, input.turns);
       return { ...out, session: input.session };
     },
