@@ -22,7 +22,7 @@ export interface ThreadPortsOptions extends SessionPortOptions {
   /** S19.2/S19.5: the packaged app's video door (`getHost().media`, `thread-media.ts`). Given it, every grant the
    * thread's leases are given is pushed to it, and the asset source answers a video's address on History's service's
    * origin, with no credential in it, and may be asked for it before play. Absent, nothing is pushed and a video is
-   * read whole on play, as History's. *Amended 2026-11-27 (vct-5): this was a flag; the door itself is handed now, so
+   * read whole on play, as History's. *Amended 2026-11-27 (S19.5, the video's address): this was a flag; the door itself is handed now, so
    * the ports push its grants.* */
   readonly media?: FieldMediaHost | null | undefined;
 }

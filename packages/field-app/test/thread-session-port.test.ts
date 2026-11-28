@@ -370,7 +370,7 @@ describe("the grant each lease holds (S19.1; for the packaged app's video door, 
   });
 
   it("a listener that throws stops nothing: the open resolves, the next listener hears, a renewal keeps the lease's streams open", async () => {
-    // 2026-11-27 (vf-chat.1's review, finding 4): the video door's push is validated and can throw; a throw there once
+    // 2026-11-27 (S19.5): the video door's push is validated and can throw; a throw there once
     // rejected the open after its lease was held, and at a renewal it was read as the ticket refused
     vi.useFakeTimers({ now: 1_000_000 });
     FakeSocket.opened = [];
