@@ -71,11 +71,11 @@ public enum SparkTranscriptReading: Equatable, Sendable {
     return .ready(runs: runs, lines: lines, dropped: dropped, whole: whole)
   }
 
-  /// HR-V7 (2026-11-27, S17) — the thread's spine: the conversations of the reading (`spine(of:lines:)`), empty
-  /// before it is ready.
+  /// HR-V7 (2026-11-27, S17) — the thread's spine: the conversations of the reading (`spine(of:lines:whole:)`),
+  /// empty before it is ready.
   public var spine: [ChatSpineConversation] {
-    guard case .ready(let runs, let lines, _, _) = self else { return [] }
-    return Self.spine(of: runs, lines: lines)
+    guard case .ready(let runs, let lines, _, let whole) = self else { return [] }
+    return Self.spine(of: runs, lines: lines, whole: whole)
   }
 
   /// HR-V7 (2026-11-27, S17 item 3) — the thread's spine. Conversations are fresh runs, as the thread groups them: a
@@ -85,9 +85,15 @@ public enum SparkTranscriptReading: Equatable, Sendable {
   /// always its chain's last, and a run that goes A, B, A reads [B, A]. A run with no `session` line among the lines
   /// held is `unbound`; the thread reads a live one of them as pending. A time that does not read is 0, as the
   /// record's other times are read (`SparkEntries.time`).
-  public static func spine(of runs: [SparkTranscriptRun], lines: [String: [SparkTranscriptKnownLine]])
-    -> [ChatSpineConversation]
-  {
+  ///
+  /// Mend (2026-11-27, S17 item 3 as amended; the Mac's `threadSpineOf` after its own mend): every conversation stays
+  /// in the spine, and each says whether it is `read`: the reading holds its runs' lines, every conversation's when
+  /// `whole`, else one of whose runs has lines in the reading (folded, the latest, and any a reading kept from
+  /// before). A conversation not read names nothing: what it holds is not known. It was every conversation alike, so
+  /// one never read came back as an empty chain, the same value as one History holds nothing of.
+  public static func spine(
+    of runs: [SparkTranscriptRun], lines: [String: [SparkTranscriptKnownLine]], whole: Bool = false
+  ) -> [ChatSpineConversation] {
     var conversations: [[(index: Int, run: SparkTranscriptRun)]] = []
     for (index, run) in runs.enumerated() {
       if conversations.isEmpty || run.fresh {
@@ -119,7 +125,7 @@ public enum SparkTranscriptReading: Equatable, Sendable {
       for move in moves.reversed() where met.insert(move.id).inserted { chain.append(move.id) }
       return ChatSpineConversation(
         runs: members.map(\.run.runtimeRunId), sessions: chain.reversed(), startedAt: members[0].run.startedAt,
-        unbound: unbound)
+        unbound: unbound, read: whole || members.contains { lines[$0.run.runtimeRunId] != nil })
     }
   }
 
@@ -141,14 +147,18 @@ public struct ChatSpineConversation: Sendable, Equatable {
   public let sessions: [String]
   /// its first run's time (ISO)
   public let startedAt: String
-  /// its runs with no `session` line among the lines held, oldest first
+  /// its runs with no `session` line among the lines held, oldest first; every run of it while it is not read
   public let unbound: [String]
+  /// the reading holds its runs' lines (mend, 2026-11-27): a conversation not read names nothing yet, so neither its
+  /// sessions nor its unbound runs say anything of it
+  public let read: Bool
 
-  public init(runs: [String], sessions: [String], startedAt: String, unbound: [String]) {
+  public init(runs: [String], sessions: [String], startedAt: String, unbound: [String], read: Bool) {
     self.runs = runs
     self.sessions = sessions
     self.startedAt = startedAt
     self.unbound = unbound
+    self.read = read
   }
 }
 

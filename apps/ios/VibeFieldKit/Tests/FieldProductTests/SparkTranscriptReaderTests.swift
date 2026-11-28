@@ -487,7 +487,10 @@ struct SparkTranscriptReaderTests {
     ]
     let spine = SparkTranscriptReading.spine(of: runs, lines: lines)
     #expect(
-      spine == [ChatSpineConversation(runs: ["a"], sessions: ["s1", "s2"], startedAt: runs[0].startedAt, unbound: [])])
+      spine == [
+        ChatSpineConversation(
+          runs: ["a"], sessions: ["s1", "s2"], startedAt: runs[0].startedAt, unbound: [], read: true)
+      ])
   }
 
   @Test("HR-V7 (S17 item 3) — a resume keeps its session once, and a run that goes back reads the LAST occurrence")
@@ -540,13 +543,40 @@ struct SparkTranscriptReaderTests {
     let spine = SparkTranscriptReading.spine(of: runs, lines: lines)
     #expect(
       spine == [
-        ChatSpineConversation(runs: ["a", "b"], sessions: ["s1"], startedAt: runs[0].startedAt, unbound: ["b"]),
-        ChatSpineConversation(runs: ["c", "d"], sessions: ["s2"], startedAt: runs[2].startedAt, unbound: ["d"]),
+        ChatSpineConversation(
+          runs: ["a", "b"], sessions: ["s1"], startedAt: runs[0].startedAt, unbound: ["b"], read: true),
+        ChatSpineConversation(
+          runs: ["c", "d"], sessions: ["s2"], startedAt: runs[2].startedAt, unbound: ["d"], read: true),
       ])
     #expect(SparkTranscriptReading.spine(of: [], lines: [:]).isEmpty)
     let none = SparkTranscriptReading.spine(of: [Self.run("a", 1, fresh: true)], lines: [:])
-    #expect(none == [ChatSpineConversation(runs: ["a"], sessions: [], startedAt: runs[0].startedAt, unbound: ["a"])])
+    #expect(
+      none == [
+        ChatSpineConversation(runs: ["a"], sessions: [], startedAt: runs[0].startedAt, unbound: ["a"], read: false)
+      ])
+    let asked = SparkTranscriptReading.spine(of: [Self.run("a", 1, fresh: true)], lines: [:], whole: true)
+    #expect(asked.map(\.read) == [true], "a whole reading reads every conversation, lines or none")
     #expect(SparkTranscriptReading.reading.spine.isEmpty)
+  }
+
+  // Mend (2026-11-27, S17 item 3 as amended; vf-phone.1's review, minor 4): folded, the reader holds the latest
+  // conversation's lines alone, so an earlier conversation names no session. It came back as an empty chain with every
+  // run unbound, the same value as one History holds nothing of; it now says it is not read.
+  @Test("HR-V7 (S17 item 3) — folded, an earlier conversation is not read: it names nothing, and says so")
+  func spineNotRead() {
+    let runs = [Self.run("a", 1, fresh: true), Self.run("b", 2, fresh: false), Self.run("c", 3, fresh: true)]
+    let lines = ["c": [Self.moved(2, day: 3, minute: 1, "s2")]]
+    let folded = SparkTranscriptReading.ready(runs: runs, lines: lines, dropped: 0, whole: false).spine
+    #expect(folded.map(\.read) == [false, true])
+    #expect(folded.first?.sessions == [] && folded.first?.unbound == ["a", "b"])
+    #expect(folded.last?.sessions == ["s2"])
+    // a reading that kept an earlier conversation's lines from before reads it too
+    let kept = SparkTranscriptReading.spine(
+      of: runs, lines: ["b": [Self.said(1, day: 2)], "c": [Self.moved(2, day: 3, minute: 1, "s2")]])
+    #expect(kept.map(\.read) == [true, true])
+    // whole, every conversation is read, one with no lines held included
+    let whole = SparkTranscriptReading.ready(runs: runs, lines: lines, dropped: 0, whole: true).spine
+    #expect(whole.map(\.read) == [true, true])
   }
 
   @Test("HR-V7 (S17) — the reader holds the record's session lines and says whether the desktop writes the spine")
