@@ -296,12 +296,23 @@ interface TurnSpec {
   readonly key: string;
   /** the prompt's words, or null for a turn with no prompt */
   readonly prompt: string | null;
+  /** the prompt is kept as a member: History holds its first 2,048 characters as its preview (S20.1 as amended) */
+  readonly member?: true;
   readonly at: string;
   readonly parts?: readonly PartSpec[];
   readonly state?: string;
   readonly reason?: string | null;
   readonly omitted?: number;
 }
+
+/** How much of a member's text History keeps as its preview (rosetta's 2 KiB, one byte a character here). */
+const MEMBER_PREVIEW_CHARS = 2_048;
+
+/** A say past the inline bound: a log pasted whole. Its preview is cut inside a word. */
+const LONG_SAY = `Why does this fail?\n${Array.from(
+  { length: 90 },
+  (_, n) => `step ${n + 1}: compiled the shared view and its sheet`,
+).join("\n")}`;
 
 /** A session's turns, oldest first, its ordinals counted from 100. */
 function turnsOf(session: string, specs: readonly TurnSpec[]): ConversationTurn[] {
@@ -319,7 +330,20 @@ function turnsOf(session: string, specs: readonly TurnSpec[]): ConversationTurn[
             promptAt,
             {
               type: "user",
-              text: { type: "inline", text: spec.prompt },
+              text:
+                spec.member === true
+                  ? {
+                      type: "member",
+                      asset: {
+                        url: `/api/assets/${"c".repeat(64)}.txt`,
+                        digest: `sha256:${"c".repeat(64)}`,
+                        media_type: "text/plain",
+                        byte_len: spec.prompt.length,
+                      },
+                      preview: spec.prompt.slice(0, MEMBER_PREVIEW_CHARS),
+                      byte_len: spec.prompt.length,
+                    }
+                  : { type: "inline", text: spec.prompt },
               attachments: [],
             } as TimelineEntry["body"],
             false,
@@ -1065,6 +1089,37 @@ const CASES: readonly ThreadCase[] = [
     },
   },
   {
+    name: "member-prompt",
+    about:
+      "A say History keeps as a member (its text over 32 KiB, a 2 KiB preview of it held): the prompt is matched by the preview's words, its last character dropped, beginning the say's, and wears its receipt; the say does not stand twice (S20.1 as amended 2026-11-27)",
+    spark: sparkInput(),
+    runs: [ONLY],
+    raw: {
+      [RUN]: [
+        runLine(ONLY),
+        moved(2, "2026-11-27T10:00:01.000Z", "s-m1"),
+        said(3, "2026-11-27T10:03:00.000Z", { text: LONG_SAY, input: "in-m1", state: "queued" }),
+        outcome(4, "2026-11-27T10:03:01.000Z", "in-m1"),
+      ],
+    },
+    turns: {
+      "s-m1": turnsOf("s-m1", [
+        {
+          key: "t-m1",
+          prompt: LONG_SAY,
+          member: true,
+          at: "2026-11-27T10:03:02.000Z",
+          parts: [
+            {
+              reply: "Read it. The third step is the one that fails.",
+              at: "2026-11-27T10:03:20.000Z",
+            },
+          ],
+        },
+      ]),
+    },
+  },
+  {
     name: "moved-back",
     about:
       "A run that went A, B, A: the chain reads [B, A], A the live one, at work; two sessions of one conversation stand with no line between them",
@@ -1565,6 +1620,7 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
         "moved-back",
         "upgraded",
         "failed-unheld",
+        "member-prompt",
       ]),
     );
   });

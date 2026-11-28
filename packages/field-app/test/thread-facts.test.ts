@@ -17,6 +17,7 @@ import { type SparkEntry, sparkEntriesOf } from "../src/chat/spark-status";
 import {
   FAILED_LINE_GRACE_MS,
   type FailedFact,
+  heldPromptFactsOf,
   ownPromptOf,
   PROMPT_MATCH_MS,
   type PromptFacts,
@@ -319,6 +320,33 @@ describe("the prompt rule (S20.1; build question 29, ruled 2026-11-26): words an
     expect(ownPromptOf([prompt("p", "   ", T0)], [sayFact("s", " ", T0)]).size).toBe(0);
   });
 
+  // 2026-11-27 (vf-chat.1's review, finding 3; S20.1 amended by the lead): a prompt History keeps as a member (over
+  // 32 KiB) was matched by its 2 KiB preview's equality, which never held, so a long say stood twice in the thread
+  it("matches a stored member's preview by its start, its last character dropped, under the same time rule", () => {
+    const long = `${"Here is the build log. ".repeat(100)}And the end.`;
+    // cut inside a word, as a byte bound cuts it: its last character may be half a character
+    const member = (at: number): PromptFacts => ({
+      key: "t:s1:m",
+      text: long.slice(0, 2_047),
+      at,
+      preview: true,
+    });
+    const said = sayFact("say:r:2", long, T0);
+    expect(ownPromptOf([member(T0 + 1_000)], [said]).get("t:s1:m")?.key).toBe("say:r:2");
+    expect(ownPromptOf([member(T0 + PROMPT_MATCH_MS + 1)], [said]).size).toBe(0);
+    // words that only begin the same are no match unless the prompt's words are a preview
+    const { preview: _cut, ...inline } = member(T0 + 1_000);
+    expect(ownPromptOf([inline], [said]).size).toBe(0);
+    // another say whose words do not begin with the preview's takes nothing
+    expect(ownPromptOf([member(T0 + 1_000)], [sayFact("say:r:3", "Here is", T0)]).size).toBe(0);
+    // a preview cut inside a paste wrapper matches nothing: the wrapper is only taken off a whole prompt
+    const wrapped = {
+      ...member(T0 + 1_000),
+      text: `<pasted_content id="p1">\n${long.slice(0, 2_000)}`,
+    };
+    expect(ownPromptOf([wrapped], [said]).size).toBe(0);
+  });
+
   it("leaves the matched says out of the items, keeps the rest and every act, and places only a failed line no span holds", () => {
     const facts: ThreadFact[] = [
       sayFact("say:r:2", "go", T0),
@@ -464,7 +492,27 @@ describe("a turn's prompt and its sides", () => {
       prompt: userRow({ type: "member", preview: "a long paste…" }),
       parts: [],
     } as ConversationTurn;
-    expect(promptFactsOf("s1", member)?.text).toBe("a long paste…");
+    // 2026-11-27 (S20.1 amended): the preview is marked so, and a whole text held is read in its place
+    expect(promptFactsOf("s1", member)).toEqual({
+      key: "t:s1:t-2",
+      text: "a long paste…",
+      at: T0,
+      preview: true,
+    });
+    expect(promptFactsOf("s1", member, "a long paste, whole")).toEqual({
+      key: "t:s1:t-2",
+      text: "a long paste, whole",
+      at: T0,
+    });
+    // as the shared view hands the host a prompt: its preview until it has read the whole, the whole after
+    const row = member.prompt as NonNullable<ConversationTurn["prompt"]>;
+    const handed = { sessionId: "s1", turnKey: "t-2", row, at: T0 };
+    expect(heldPromptFactsOf({ ...handed, text: "a long paste…" }).preview).toBe(true);
+    expect(heldPromptFactsOf({ ...handed, text: "a long paste, whole" })).toEqual({
+      key: "t:s1:t-2",
+      text: "a long paste, whole",
+      at: T0,
+    });
     expect(
       promptFactsOf("s1", { ...base, key: "t-3", prompt: null, parts: [] } as ConversationTurn),
     ).toBeNull();

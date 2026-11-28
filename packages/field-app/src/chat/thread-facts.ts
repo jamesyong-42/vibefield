@@ -3,6 +3,7 @@ import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import type { ConversationTurn, TurnPart } from "@vibefield/rosetta-protocol";
 import type {
   ConversationHostItem,
+  ConversationPrompt,
   ConversationRowRef,
   ConversationRowSides,
   ConversationRowsInput,
@@ -36,7 +37,9 @@ import type { TranscriptReading } from "./transcript-port";
 // - A turn's prompt is VibeField's when its words equal a say's (a paste's wrapper taken off, every run of whitespace
 //   one space, trimmed) and it began within two minutes of the say's delivery, else of the say's own time. Pairs are
 //   taken nearest first, a tie going to the older prompt; a say matches one prompt, a prompt one say. No prompt id is
-//   used: the record holds none (build question 29, ruled 2026-11-26).
+//   used: the record holds none (build question 29, ruled 2026-11-26). A prompt History's service keeps as a member
+//   (over 32 KiB, a 2 KiB preview) is matched by its whole text where it is held, else when the say's words begin
+//   with the preview's, the preview's last character dropped first (it may be cut) (S20.1 as amended 2026-11-27).
 // - A say not matched, and an act, stand as items by their time (S10.3's placement). The record's failed line
 //   (S20.2 as amended 2026-11-27) is drawn after the turn whose span holds its time while that turn reads `unknown` or
 //   `open` (an agent whose ends History's service does not record: its newest turn reads `open`, and an open turn's
@@ -92,6 +95,8 @@ export interface PromptFacts {
   readonly key: string;
   readonly text: string;
   readonly at: number | null;
+  /** its words are a stored member's preview, its whole text not held (S20.1 as amended): matched by its start */
+  readonly preview?: true;
 }
 
 /** How near a prompt's time must be to a say's for the two to be one (S20.1). */
@@ -296,10 +301,15 @@ export function ownPromptOf(
   for (const prompt of prompts) {
     const promptAt = prompt.at;
     if (promptAt === null) continue;
-    const words = promptWords(prompt.text);
+    const preview = prompt.preview === true;
+    // a member's preview may be cut inside its last character: it is dropped first, and the rest is a start
+    const words = preview
+      ? Array.from(promptWords(prompt.text)).slice(0, -1).join("")
+      : promptWords(prompt.text);
     if (words === "") continue;
     says.forEach((say, index) => {
-      if (sayWords[index] !== words) return;
+      const said = sayWords[index] ?? "";
+      if (preview ? !said.startsWith(words) : said !== words) return;
       const distance = Math.abs(promptAt - say.anchor);
       if (distance <= PROMPT_MATCH_MS) pairs.push({ prompt, promptAt, say, distance });
     });
@@ -318,18 +328,35 @@ export function ownPromptOf(
   return matched;
 }
 
-/** A turn's prompt as the rule reads it: its row's words (a stored member's preview until the whole is read, as the
- * view hands the host), its row's time. Null for a turn with no prompt. */
-export function promptFactsOf(sessionId: string, turn: ConversationTurn): PromptFacts | null {
+/** A turn's prompt as the rule reads it: its row's words, its row's time; a stored member's whole text when it is held
+ * (`whole`), else its preview, marked so (S20.1 as amended 2026-11-27). Null for a turn with no prompt. */
+export function promptFactsOf(
+  sessionId: string,
+  turn: ConversationTurn,
+  whole?: string,
+): PromptFacts | null {
   const row = turn.prompt;
   if (row === null) return null;
-  const text =
-    row.body.type === "user" && row.body.text !== null
-      ? row.body.text.type === "inline"
-        ? row.body.text.text
-        : row.body.text.preview
-      : "";
-  return { key: `t:${sessionId}:${turn.key}`, text, at: row.at };
+  return promptRowFactsOf(`t:${sessionId}:${turn.key}`, row, whole);
+}
+
+/** A prompt as the shared view hands it to the host (S10.2): its words are a stored member's preview until the view
+ * has read its whole text, and the whole after. */
+export function heldPromptFactsOf(prompt: ConversationPrompt): PromptFacts {
+  const text = prompt.row.body.type === "user" ? prompt.row.body.text : null;
+  const whole = text?.type === "member" && prompt.text === text.preview ? undefined : prompt.text;
+  return promptRowFactsOf(`t:${prompt.sessionId}:${prompt.turnKey}`, prompt.row, whole);
+}
+
+function promptRowFactsOf(
+  key: string,
+  row: NonNullable<ConversationTurn["prompt"]>,
+  whole: string | undefined,
+): PromptFacts {
+  const text = row.body.type === "user" ? row.body.text : null;
+  if (text?.type === "member" && whole === undefined)
+    return { key, text: text.preview, at: row.at, preview: true };
+  return { key, text: whole ?? (text?.type === "inline" ? text.text : ""), at: row.at };
 }
 
 /** The items the view places among the turns (S20.2): every act, every say no prompt matched, and each record failed

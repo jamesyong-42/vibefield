@@ -8,6 +8,7 @@ import type { SparkEntry } from "./spark-status";
 import {
   type ActFact,
   type FailedFact,
+  heldPromptFactsOf,
   notHeldOf,
   type PromptFacts,
   type RecordFailedPlaces,
@@ -122,13 +123,16 @@ export class ThreadBook {
 
   /** A prompt the view drew: true when the book learned something. */
   notePrompt(prompt: ConversationPrompt): boolean {
-    const key = `t:${prompt.sessionId}:${prompt.turnKey}`;
-    const was = this.prompts.get(key)?.facts;
-    if (was !== undefined && was.text === prompt.text && was.at === prompt.at) return false;
-    this.prompts.set(key, {
-      session: prompt.sessionId,
-      facts: { key, text: prompt.text, at: prompt.at },
-    });
+    const facts = heldPromptFactsOf(prompt);
+    const was = this.prompts.get(facts.key)?.facts;
+    if (
+      was !== undefined &&
+      was.text === facts.text &&
+      was.at === facts.at &&
+      was.preview === facts.preview
+    )
+      return false;
+    this.prompts.set(facts.key, { session: prompt.sessionId, facts });
     return true;
   }
 
