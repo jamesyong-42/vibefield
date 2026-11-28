@@ -41,9 +41,10 @@ import type { TranscriptReading } from "./transcript-port";
 //   (over 32 KiB, a 2 KiB preview) is matched by its whole text where it is held, else when the say's words begin
 //   with the preview's, the preview's last character dropped first (it may be cut) (S20.1 as amended 2026-11-27).
 // - A say not matched, and an act, stand as items by their time (S10.3's placement). The record's failed line
-//   (S20.2 as amended 2026-11-27) is drawn after the turn whose span holds its time while that turn reads `unknown` or
-//   `open` (an agent whose ends History's service does not record: its newest turn reads `open`, and an open turn's
-//   span has no upper bound); a line two spans hold is the later turn's; a turn draws at most one failed line,
+//   (S20.2 as amended 2026-11-27 and 2026-11-28) is drawn after the turn of its own session whose span holds its time
+//   (a line written before its run named a session: any turn's, by time) while that turn reads `unknown` or `open` (an
+//   agent whose ends History's service does not record: its newest turn reads `open`, and an open turn's span has no
+//   upper bound); a line two spans hold is the later turn's; a turn draws at most one failed line,
 //   History's own when the service says the turn failed; a turn cut off, stopped or finished draws none. A line no
 //   span holds stands as an item by its time, unless the last turn before it in its session reads `failed`.
 //
@@ -411,6 +412,13 @@ export function turnSpanHolds(turn: TurnSpan, at: number): boolean {
   return at <= (turn.lastAt ?? turn.firstAt) + FAILED_LINE_GRACE_MS;
 }
 
+/** Whether a turn holds the record's failed line (S20.2 as amended 2026-11-28): a line whose session is known only in a
+ * turn of that session, and there by its span; a line written before its run named a session by its time alone. So an
+ * earlier session's newest turn, open for good once its run moved on, never takes a later session's line. */
+export function turnHoldsFailed(turn: TurnSpan, fact: FailedFact): boolean {
+  return (fact.session === null || fact.session === turn.session) && turnSpanHolds(turn, fact.at);
+}
+
 /** Where the record's failed lines are drawn. */
 export interface RecordFailedPlaces {
   /** by turn key, the one record line drawn after that turn */
@@ -419,12 +427,12 @@ export interface RecordFailedPlaces {
   readonly items: readonly FailedFact[];
 }
 
-/** Where the record's failed lines are drawn, over the turns given in their order (S20.2 as amended 2026-11-27, after
- * vf-chat.1's review, finding 2). A line belongs to the LATEST turn whose span holds it (by first activity, then the
- * turns' order). A turn that reads `unknown` or `open` (History's service has not said how it ended: for an agent
- * whose ends it does not record, its newest turn is open) draws the first line it holds; a turn that reads `failed`
- * draws History's own line and none of the record's; one cut off, stopped or finished draws none. A line no span holds
- * stands as an item by its time, unless the last turn before it in its session reads `failed`. */
+/** Where the record's failed lines are drawn, over the turns given in their order (S20.2 as amended 2026-11-27 and
+ * 2026-11-28). A line belongs to the LATEST turn that holds it (`turnHoldsFailed`: its own session's, by first
+ * activity, then the turns' order). A turn that reads `unknown` or `open` (History's service has not said how it
+ * ended: for an agent whose ends it does not record, its newest turn is open) draws the first line it holds; a turn
+ * that reads `failed` draws History's own line and none of the record's; one cut off, stopped or finished draws none.
+ * A line no turn holds stands as an item by its time, unless the last turn before it in its session reads `failed`. */
 export function recordFailedPlacesOf(
   turns: readonly TurnSpan[],
   facts: readonly ThreadFact[],
@@ -441,7 +449,7 @@ export function recordFailedPlacesOf(
   for (const { fact } of failed) {
     let owner: { turn: TurnSpan; place: number } | null = null;
     for (const each of placed)
-      if (turnSpanHolds(each.turn, fact.at) && (owner === null || later(each, owner) > 0))
+      if (turnHoldsFailed(each.turn, fact) && (owner === null || later(each, owner) > 0))
         owner = each;
     if (owner !== null) {
       const state = threadTurnState(owner.turn.state);

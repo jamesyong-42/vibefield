@@ -1286,6 +1286,46 @@ const CASES: readonly ThreadCase[] = [
       ]),
     },
   },
+  {
+    name: "failed-moved",
+    about:
+      "The record's failed line and its session (S20.2 as amended 2026-11-28): a run that went A then B; A's newest turn still open (an agent whose ends History does not record), B's two turns finished, and the record failed between them: the line is B's, so it stands as an item by its time, never after A's open turn far up the thread",
+    spark: sparkInput(),
+    runs: [ONLY],
+    raw: {
+      [RUN]: [
+        runLine(ONLY),
+        moved(2, "2026-11-27T10:00:01.000Z", "s-fa"),
+        moved(3, "2026-11-27T10:10:00.000Z", "s-fb"),
+        failedLine(4, "2026-11-27T10:13:00.000Z"),
+      ],
+    },
+    turns: {
+      "s-fa": turnsOf("s-fa", [
+        {
+          key: "t-fa1",
+          prompt: "Start the build",
+          at: "2026-11-27T10:00:05.000Z",
+          parts: [{ tools: 2, at: "2026-11-27T10:00:10.000Z" }],
+          state: "open",
+        },
+      ]),
+      "s-fb": turnsOf("s-fb", [
+        {
+          key: "t-fb1",
+          prompt: "Pick it up here",
+          at: "2026-11-27T10:10:05.000Z",
+          parts: [{ reply: "Picked up where it stopped.", at: "2026-11-27T10:11:00.000Z" }],
+        },
+        {
+          key: "t-fb2",
+          prompt: "And now the tests",
+          at: "2026-11-27T10:15:00.000Z",
+          parts: [{ reply: "They pass.", at: "2026-11-27T10:16:00.000Z" }],
+        },
+      ]),
+    },
+  },
 ];
 
 /** `receipts`' spark, read four ways: idle, at work, waiting on you in its pane, and holding an item. */
@@ -1621,6 +1661,7 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
         "upgraded",
         "failed-unheld",
         "member-prompt",
+        "failed-moved",
       ]),
     );
   });

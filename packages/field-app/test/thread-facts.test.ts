@@ -457,6 +457,25 @@ describe("the record's failed line (S20.2 as amended 2026-11-27)", () => {
     expect(turnSpanHolds(turn("t", "unknown", null, null), T0)).toBe(false);
     expect(itemsOf([turn("t", "unknown", null, null)], [failed(T0)])).toEqual([T0]);
   });
+
+  it("a turn holds only its own session's line, and a line that names no session by its time alone (S20.2 as amended 2026-11-28)", () => {
+    // a run that went A then B: A's newest turn reads `open` for good (an agent whose ends History's service does not
+    // record), B's two turns finished, and the record failed between them. The line is B's: an item by its time,
+    // never drawn after A's open turn far up the thread
+    const a = turn("a-1", "open", T0, T0 + 10_000, "sA");
+    const b1 = turn("b-1", "finished", T0 + 60_000, T0 + 90_000, "sB");
+    const b2 = turn("b-2", "finished", T0 + 180_000, T0 + 200_000, "sB");
+    expect(afterOf([a, b1, b2], [failed(T0 + 120_000, "sB")])).toEqual([]);
+    expect(itemsOf([a, b1, b2], [failed(T0 + 120_000, "sB")])).toEqual([T0 + 120_000]);
+    // A's own line is A's
+    expect(afterOf([a, b1, b2], [failed(T0 + 120_000, "sA")])).toEqual([
+      ["sA\u0000a-1", T0 + 120_000],
+    ]);
+    // a line written before its run named a session: by time, as before
+    expect(afterOf([a, b1, b2], [failed(T0 + 120_000, null)])).toEqual([
+      ["sA\u0000a-1", T0 + 120_000],
+    ]);
+  });
 });
 
 describe("a turn's prompt and its sides", () => {
