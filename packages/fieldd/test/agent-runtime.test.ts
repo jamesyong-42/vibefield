@@ -55,7 +55,9 @@ import {
   ENV_PREFIXES,
   type IndexDiscoveriesResult,
   type IndexEnrollmentRecord,
+  type IndexEnrollmentRecordV2,
   type IndexStatus,
+  type IndexStoreSpec,
   LAYOUT,
   SOCKETS,
   visibleCatalog,
@@ -240,11 +242,18 @@ async function window(daemon: FielddDaemon, scopes: string[], suffix: string): P
 
 const ready = (daemon: FielddDaemon) =>
   until(() => daemon.health().rosettad.phase === "ready", 8_000);
-const readRecord = (dataDir: string): IndexEnrollmentRecord =>
+/** HR-V2 (vfs-3b, 2026-11-28): the record on disk is format 2 (S15.5), each Agent Profile's sign-in roots the sources
+ * of its store. The rows read the index service's view of it in format 1's words (`IndexService.record()`: the roots
+ * it reads as `runtimes`, its `retired` rows), the view the persona reconcile compares, and the file where the store
+ * itself is the claim. */
+const recordOnDisk = (dataDir: string): IndexEnrollmentRecordV2 =>
   JSON.parse(readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8"));
-/** the record's runtimes, [] when no daemon has published a record yet */
-const recordRuntimes = (dataDir: string): IndexEnrollmentRecord["runtimes"] =>
-  existsSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE)) ? readRecord(dataDir).runtimes : [];
+const recordView = (daemon: FielddDaemon): IndexEnrollmentRecord => daemon.index.record();
+/** the store of one Agent Profile's sign-ins in the record on disk (S15.1: its bulk names the set) */
+const profileStore = (dataDir: string, set: string): IndexStoreSpec | undefined =>
+  recordOnDisk(dataDir).stores.find(
+    (store) => store.bulk?.of === "profile" && store.bulk.set === set,
+  );
 /** a record as an earlier daemon would have written it (AC-D8's scenario: the
  * binary changes under an enrolled kind) */
 function writeRecord(dataDir: string, record: IndexEnrollmentRecord): void {
@@ -314,7 +323,7 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     expect(err.data?.kind).toBe("FORBIDDEN_SCOPE");
   });
 
-  it("signing an agent into an Agent Profile allocates its root INSIDE the profile's folder (0700), persists the registry v2 (0600), enrolls the observation root under the JOINED kind, bounces the daemon, and the persona carries its runtimeId", async () => {
+  it("signing an agent into an Agent Profile allocates its root INSIDE the profile's folder (0700), persists the registry v2 (0600), files the observation root under the JOINED kind in the profile's store, reloads the daemon in place, and the persona carries its runtimeId", async () => {
     const { dataDir, daemon } = await setup();
     await ready(daemon);
     const firstPid = daemon.health().rosettad.pid;
@@ -338,7 +347,10 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
       set: "work",
     });
     expect(persona).not.toHaveProperty("dataRoot");
-    expect(persona.runtimeId).toBe("rt-claude-code-enrolled-1");
+    // HR-V2 (vfs-3b, 2026-11-28): under format 2 the scripted daemon's runtime id is a hash of the kind and the root
+    // (its header), and no row asserts it; the persona carries the id the daemon lists for its root, which
+    // index.status names below
+    expect(persona.runtimeId).toMatch(/\S/);
 
     // the root: inside the profile's folder, named for the agent, never reused
     const entries = readdirSync(folder);
@@ -368,15 +380,26 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     ]);
     // the record: the observation root (claude's = the profile root), the
     // kind the roll call joined (`~/.claude` ⇒ claude-code), the persona named
-    expect(readRecord(dataDir).runtimes).toEqual([
+    expect(recordView(daemon).runtimes).toEqual([
       { kind: "claude-code", data_root: root, label: "Work", profile_id: persona.profileId },
     ]);
-    // the daemon read it: a new generation, the runtime enrolled and watched
-    expect(daemon.health().rosettad.pid).not.toBe(firstPid);
+    // HR-V2 (vfs-3b, 2026-11-28): on disk it is a source of Work's own store (S15.1, S15.2)
+    expect(profileStore(dataDir, "work")?.sources).toEqual([
+      expect.objectContaining({
+        kind: "claude-code",
+        root,
+        label: "Work",
+        profile_id: persona.profileId,
+        set: "work",
+      }),
+    ]);
+    // the daemon read it: the change is reloaded in place (S15.6), no new generation, and the
+    // runtime is enrolled and watched
+    expect(daemon.health().rosettad.pid).toBe(firstPid);
     const status = (await win.call("index.status", {})) as IndexStatus;
     expect(status.runtimes).toEqual([
       expect.objectContaining({
-        runtimeId: "rt-claude-code-enrolled-1",
+        runtimeId: persona.runtimeId,
         kind: "claude-code",
         provenance: "enrolled",
         label: "Work",
@@ -391,7 +414,7 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     })) as AgentsProfilesListResult;
     expect(listed.personas.map((p) => [p.profileId, p.runtimeId])).toEqual([
       ["claude:native-default", undefined],
-      [persona.profileId, "rt-claude-code-enrolled-1"],
+      [persona.profileId, persona.runtimeId],
     ]);
     expect(JSON.stringify(listed)).not.toContain(dataDir);
     // a profile holds one sign-in per agent; This Mac takes none
@@ -428,7 +451,7 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     })) as AgentsProfilesCreateResult;
     expect(persona).toMatchObject({ provider: "pi", kind: "managed", label: "Research" });
     expect(persona.runtimeId).toBeUndefined();
-    expect(readRecord(dataDir).runtimes).toEqual([]);
+    expect(recordView(daemon).runtimes).toEqual([]);
     expect(daemon.health().rosettad.pid).toBe(pid); // nothing changed, nothing bounced
     expect(auditText(dataDir)).toContain('"indexed":false');
 
@@ -470,7 +493,7 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     expect(existsSync(root)).toBe(false);
     // the profile is still there, empty: signing out leaves the place
     expect(existsSync(folder)).toBe(true);
-    const record = readRecord(dataDir);
+    const record = recordView(daemon);
     expect(record.runtimes).toEqual([]);
     expect(record.retired).toEqual([
       expect.objectContaining({
@@ -480,12 +503,33 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
         profile_id: persona.profileId,
       }),
     ]);
-    expect(daemon.health().rosettad.pid).not.toBe(pid); // the daemon read the change
+    // HR-V2 (vfs-3b, 2026-11-28): the file names the retired root too, and its store keeps the source (S16.4)
+    expect(recordOnDisk(dataDir).retired).toEqual([
+      expect.objectContaining({
+        kind: "claude-code",
+        data_root: root,
+        profile_id: persona.profileId,
+      }),
+    ]);
+    expect(profileStore(dataDir, "temp")?.sources).toEqual([
+      expect.objectContaining({ kind: "claude-code", root }),
+    ]);
+    // the daemon read the change, reloaded in place (S15.6)
+    expect(daemon.health().rosettad.pid).toBe(pid);
     const status = (await win.call("index.status", {})) as IndexStatus;
     expect(status.enrollment.retired).toEqual([
       expect.objectContaining({ kind: "claude-code", label: "Temp", profileId: persona.profileId }),
     ]);
-    expect(status.runtimes).toEqual([]);
+    // HR-V2 (vfs-3b, 2026-11-28): the retired root keeps its source (S16.4), so the daemon still lists its runtime,
+    // its rows kept (AR-D19); it is no longer watched
+    expect(status.runtimes.filter((rt) => rt.watched)).toEqual([]);
+    expect(status.runtimes).toEqual([
+      expect.objectContaining({
+        kind: "claude-code",
+        profileId: persona.profileId,
+        watched: false,
+      }),
+    ]);
     const listed = (await win.call("agents.profiles.list", {
       provider: "claude",
     })) as AgentsProfilesListResult;
@@ -534,13 +578,21 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
       },
     });
     await untilAsync(
-      async () => readRecord(dataDir).runtimes.some((rt) => rt.profile_id === "pre1"),
+      async () => recordView(daemon).runtimes.some((rt) => rt.profile_id === "pre1"),
       10_000,
     );
-    expect(readRecord(dataDir).runtimes).toEqual([
+    expect(recordView(daemon).runtimes).toEqual([
       { kind: "claude-code", data_root: preRoot, label: "Before", profile_id: "pre1" },
     ]);
-    // the bounce that followed lands ready with the runtime enrolled…
+    // HR-V2 (vfs-3b, 2026-11-28): the file names it as a source (S15.2)
+    await untilAsync(
+      async () =>
+        recordOnDisk(dataDir).stores.some((store) =>
+          store.sources.some((source) => source.profile_id === "pre1" && source.root === preRoot),
+        ),
+      10_000,
+    );
+    // the reload that followed lands with the runtime enrolled…
     await untilAsync(
       () =>
         daemon.index
@@ -557,8 +609,11 @@ describe("personas (AR-2) — the persona path against the scripted rosettad", (
     const listed = (await win.call("agents.profiles.list", {
       provider: "claude",
     })) as AgentsProfilesListResult;
+    // the id the daemon lists for the root (the scripted daemon's own id is never asserted, HR-V2)
+    const enrolled = (await daemon.index.status()).runtimes.find((rt) => rt.profileId === "pre1");
+    expect(enrolled?.runtimeId).toMatch(/\S/);
     expect(listed.personas.find((p) => p.profileId === "pre1")?.runtimeId).toBe(
-      "rt-claude-code-enrolled-1",
+      enrolled?.runtimeId,
     );
   });
 });
@@ -679,7 +734,11 @@ describe("Agent Profiles (AR-S2) — puppeteer's profile sets, one folder each u
     expect(renamed.set.personas.map((p) => p.label)).toEqual(["Acme"]);
     expect(existsSync(join(dataDir, ...LAYOUT.AGENT_PROFILE_SETS_DIR, "client-demo"))).toBe(true);
     // the index names the sign-in by the profile's new name
-    expect(readRecord(dataDir).runtimes).toEqual([
+    expect(recordView(daemon).runtimes).toEqual([
+      expect.objectContaining({ label: "Acme", profile_id: persona.profileId }),
+    ]);
+    // HR-V2 (vfs-3b, 2026-11-28): and so does its source in the profile's store, which keeps its set
+    expect(profileStore(dataDir, "client-demo")?.sources).toEqual([
       expect.objectContaining({ label: "Acme", profile_id: persona.profileId }),
     ]);
 
@@ -730,7 +789,7 @@ describe("Agent Profiles (AR-S2) — puppeteer's profile sets, one folder each u
     })) as AgentsProfileSetsDeleteResult;
     expect(deleted).toEqual({ deleted: true, stopped: 0 });
     expect(existsSync(folder)).toBe(false);
-    expect(readRecord(dataDir).retired).toEqual([
+    expect(recordOnDisk(dataDir).retired).toEqual([
       expect.objectContaining({ profile_id: persona.profileId, label: "Work" }),
     ]);
     expect(JSON.parse(readFileSync(join(dataDir, ...LAYOUT.AGENT_PROFILES_FILE), "utf8"))).toEqual({
@@ -1518,6 +1577,8 @@ async function setupAt(
     real?: boolean;
     /** the scripted daemon's knobs */
     env?: Record<string, string>;
+    /** AC-3: the catalog the doors answer from (default: THE table) */
+    catalog?: readonly AgentCatalogEntry[];
   },
 ): Promise<{ dataDir: string; daemon: FielddDaemon }> {
   const dataDir = join(root, ...LAYOUT.USERS_DIR, "1");
@@ -1546,6 +1607,7 @@ async function setupAt(
     ...(config.real ? {} : { rosettadSpawn: fakeSpawner("ok", config.env ?? {}) }),
     rosettadHome: home,
     vibefieldRoot: root,
+    ...(config.catalog !== undefined ? { agentCatalog: config.catalog } : {}),
     agentSearchPath: bin,
     agentFetch: fakeFetch,
   });
@@ -1915,7 +1977,7 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
         set: "lab",
         provider: "pi",
       })) as AgentsProfilesCreateResult;
-      const record = readRecord(dataDir);
+      const record = recordView(daemon);
       const inFolder = (set: string) => {
         const folder = join(dataDir, ...LAYOUT.AGENT_PROFILE_SETS_DIR, set);
         return join(folder, readdirSync(folder)[0] as string);
@@ -1978,7 +2040,7 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       }
       expect(existsSync(claudeRoot)).toBe(false);
       expect(existsSync(piRoot)).toBe(false);
-      const after = readRecord(dataDir);
+      const after = recordView(daemon);
       expect(after.runtimes).toEqual([]);
       expect(after.retired?.map((rt) => rt.profile_id).sort()).toEqual(
         [claude.persona.profileId, pi.persona.profileId].sort(),
@@ -1989,11 +2051,12 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       expect(finalStatus.runtimes.filter((rt) => rt.watched)).toEqual([]);
     }, 120_000);
 
-    it("AC-D8 against the real daemon: a record naming a kind its registry lacks is refused at start, the root is subtracted with the daemon's own reason, and the index comes up", async () => {
-      // the refusal is read off rosettad's stderr (`rosettad: --enroll …:
-      // runtime #1 (kind "…", data_root "…"): unknown agent kind`); this row
-      // is the live witness of that wording at the pin — the scripted daemon
-      // only mirrors it
+    it("AC-D8 against the real daemon, in format 2: a migrated root of a kind neither the catalog nor the daemon knows is withheld by the render and never handed to the daemon; its store stays, the root is kept, and the index comes up", async () => {
+      // HR-V2 (vfs-3b, 2026-11-28; S15.3 as amended): this row was the live witness of the daemon's format-1 refusal
+      // (`runtime #1 (kind "…", data_root "…"): unknown agent kind`), read off its stderr, the root then retired with
+      // the reason. A record of stores never hands the daemon a kind this build has no own root for: the render keeps
+      // its source in its store's `withheld`, whole, and nothing is refused. The witness of the daemon's own format-2
+      // line (a kind the catalog names and the binary lacks) is rosettad-daemon.test.ts's real row.
       const root = mkdtempSync(join(tmpdir(), "vf-real-d8-"));
       cleanup.push(() => rmSync(root, { recursive: true, force: true }));
       const dataDir = join(root, ...LAYOUT.USERS_DIR, "1");
@@ -2008,13 +2071,32 @@ describe.skipIf(REAL_BIN === undefined || REAL_BIN === "" || !existsSync(REAL_BI
       });
       const { daemon } = await setupAt(root, { real: true });
       await until(() => daemon.health().rosettad.phase === "ready", 60_000);
-      const record = readRecord(dataDir);
-      expect(record.runtimes).toEqual([]);
-      expect(record.retired?.[0]).toMatchObject({ kind: "nope-agent", profile_id: "nope:1" });
-      expect(record.retired?.[0]?.refused?.detail).toContain("unknown agent kind");
+      const record = recordOnDisk(dataDir);
+      expect(record.format).toBe(2);
+      const store = record.stores.find((held) =>
+        (held.withheld ?? []).some((source) => source.kind === "nope-agent"),
+      );
+      expect(store?.bulk?.of).toBe("profile");
+      expect(store?.sources).toEqual([]);
+      expect(store?.withheld).toEqual([
+        expect.objectContaining({
+          kind: "nope-agent",
+          root: ghostRoot,
+          label: "Ghost",
+          profile_id: "nope:1",
+        }),
+      ]);
+      expect(record.retired ?? []).toEqual([]);
+      // the root is kept, never dropped: it is read again once its kind is
+      expect(recordView(daemon).runtimes).toEqual([
+        expect.objectContaining({ kind: "nope-agent", data_root: ghostRoot }),
+      ]);
+      // and the daemon stays up on it
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(daemon.health().rosettad.phase).toBe("ready");
       const win = await window(daemon, ALL, "live-d8");
       const status = (await win.call("index.status", {})) as IndexStatus;
-      expect(status.enrollment.retired[0]?.refused).toEqual({ reason: "unknown agent kind" });
+      expect(status.enrollment.retired).toEqual([]);
       expect(JSON.stringify(status)).not.toContain(dataDir);
     }, 120_000);
   },
@@ -2197,12 +2279,20 @@ describe("the catalog (AC-3) — the doors answer from the table, the roll call 
     expect(runtime?.agent).toBe("claude");
   });
 
-  it("AC-D8 — a persona created with no daemon is NOT enrolled on the catalog's word (no witness); a record naming a kind the daemon's registry lacks is subtracted at start; the index comes up; the refusal is on the record", async () => {
+  it("AC-D8 — a persona created with no daemon is NOT enrolled on the catalog's word (no witness); a record naming a kind the daemon's registry lacks has that kind's source withheld at start, its store kept; the index comes up", async () => {
+    // HR-V2 (vfs-3b, 2026-11-28; S15.3 as amended): under format 2 the scripted daemon registers hermes, as rosetta
+    // does, so the scenario AC-D8 is for (a binary under an enrolled kind that does not register it) is composed by
+    // the catalog: hermes's row names a rosetta kind no daemon here knows. The refusal no longer retires the root:
+    // the kind's source leaves `sources` for its store's `withheld`, the store stays, and nothing is said retired.
+    const catalog = catalogWith("hermes", {
+      seams: { puppeteer: { provider: "hermes" }, rosetta: { kind: "nope-agent" } },
+      layoutRoot: "~/.nope-agent",
+    });
     // boot 1: no index daemon at all — no witness, so the persona exists in
     // the registry and waits for a ready (R4); the record is not written on
     // the catalog's word alone (the review's finding: that word is what a
     // daemon refuses at its next start)
-    const first = await setup({ rosettadBin: "" });
+    const first = await setup({ rosettadBin: "", catalog });
     expect(first.daemon.health().rosettad.phase).toBe("unconfigured");
     const win = await window(first.daemon, ALL, "c5");
     // AR-S2: a persona is a sign-in inside an Agent Profile (a profile set)
@@ -2212,43 +2302,62 @@ describe("the catalog (AC-3) — the doors answer from the table, the roll call 
       provider: "hermes",
     })) as AgentsProfilesCreateResult;
     expect(persona.runtimeId).toBeUndefined();
-    expect(recordRuntimes(first.dataDir)).toEqual([]);
+    expect(recordView(first.daemon).runtimes).toEqual([]);
     await first.daemon.stop();
     // the scenario AC-D8 is for: a record an earlier daemon (one that
-    // registered hermes) wrote, and a binary under it that does not
+    // registered the kind) wrote, and a binary under it that does not
     const ghostRoot = join(first.dataDir, ...LAYOUT.AGENT_ROOTS_DIR, "hermes", "ghost-root");
     mkdirSync(ghostRoot, { recursive: true, mode: 0o700 });
     writeRecord(first.dataDir, {
       format: 1,
       enabled_kinds: [],
       runtimes: [
-        { kind: "hermes", data_root: ghostRoot, label: "Ghost", profile_id: persona.profileId },
+        {
+          kind: "nope-agent",
+          data_root: ghostRoot,
+          label: "Ghost",
+          profile_id: persona.profileId,
+        },
       ],
     });
-    // boot 2: the scripted daemon does not register hermes and refuses the
-    // file at start (exit 2, "unknown agent kind") — fieldd subtracts the
-    // root, restarts the daemon, and it comes up
-    const second = await setupAt(first.root, {});
+    // boot 2: the scripted daemon does not register the kind and refuses the
+    // record at start (exit 2, "unknown agent kind") — fieldd withholds the
+    // kind's source, restarts the daemon, and it comes up
+    const second = await setupAt(first.root, { catalog });
     await until(() => second.daemon.health().rosettad.phase === "ready", 15_000);
-    const record = readRecord(second.dataDir);
-    expect(record.runtimes.some((rt) => rt.kind === "hermes")).toBe(false);
-    const retired = record.retired?.find((rt) => rt.kind === "hermes");
-    expect(retired?.profile_id).toBe(persona.profileId);
-    expect(retired?.refused?.detail).toContain("unknown agent kind");
+    const withheldIn = () =>
+      recordOnDisk(second.dataDir).stores.find((store) =>
+        (store.withheld ?? []).some((source) => source.kind === "nope-agent"),
+      );
+    await until(() => withheldIn() !== undefined, 15_000);
+    const store = withheldIn();
+    expect(store?.bulk?.of).toBe("profile");
+    expect(store?.sources.some((source) => source.kind === "nope-agent")).toBe(false);
+    expect(store?.withheld).toEqual([
+      expect.objectContaining({
+        kind: "nope-agent",
+        root: ghostRoot,
+        profile_id: persona.profileId,
+      }),
+    ]);
+    // kept, never dropped: read again once the kind is
+    expect(
+      recordView(second.daemon).runtimes.some(
+        (rt) => rt.kind === "nope-agent" && rt.profile_id === persona.profileId,
+      ),
+    ).toBe(true);
     const win2 = await window(second.daemon, ALL, "c5b");
     const status = (await win2.call("index.status", {})) as IndexStatus;
-    // the projection says WHEN and WHY, never the root (no paths leave fieldd)
-    expect(status.enrollment.retired.find((r) => r.kind === "hermes")?.refused).toMatchObject({
-      reason: "unknown agent kind",
-    });
+    // nothing is said retired, and never the root (no paths leave fieldd)
+    expect(status.enrollment.retired).toEqual([]);
     expect(JSON.stringify(status)).not.toContain(second.dataDir);
     const { providers } = (await win2.call("agent.providers", {})) as AgentProvidersResult;
     expect(providers.find((p) => p.id === "hermes")).toMatchObject({ history: "unavailable" });
-    // the ready-time reconcile cannot re-add it: the roll call does not
-    // spell ~/.hermes, so the daemon stays up and the record stays subtracted
+    // the ready-time reconcile cannot hand it back: the roll call does not
+    // spell the kind's root, so the daemon stays up and the source stays withheld
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(second.daemon.health().rosettad.phase).toBe("ready");
-    expect(readRecord(second.dataDir).runtimes.some((rt) => rt.kind === "hermes")).toBe(false);
+    expect(withheldIn()?.sources.some((source) => source.kind === "nope-agent")).toBe(false);
   });
 
   it("the census fills in behind the ready line: a persona registered before this fieldd is still enrolled at the first ready (the reconcile waits for the roll call), and agent.providers asked at once says indexed, never unavailable", async () => {
@@ -2266,7 +2375,7 @@ describe("the catalog (AC-3) — the doors answer from the table, the roll call 
     );
     mkdirSync(preRoot, { recursive: true, mode: 0o700 });
     cleanup.push(() => rmSync(root, { recursive: true, force: true }));
-    const { dataDir, daemon } = await setupAt(root, {
+    const { daemon } = await setupAt(root, {
       env: { FAKE_ROSETTAD_CENSUS_DELAY_MS: "1200" },
       profiles: {
         version: 1,
@@ -2283,10 +2392,10 @@ describe("the catalog (AC-3) — the doors answer from the table, the roll call 
       },
     });
     await untilAsync(
-      async () => recordRuntimes(dataDir).some((rt) => rt.profile_id === "late1"),
+      async () => recordView(daemon).runtimes.some((rt) => rt.profile_id === "late1"),
       15_000,
     );
-    expect(readRecord(dataDir).runtimes).toEqual([
+    expect(recordView(daemon).runtimes).toEqual([
       { kind: "claude-code", data_root: preRoot, label: "Late", profile_id: "late1" },
     ]);
     // the bounce that followed comes up ready with its own empty window, and

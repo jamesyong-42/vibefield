@@ -844,14 +844,8 @@ describe.skipIf(
       ["index.read", "index.search", "index.manage"],
       "real1",
     );
-    await untilAsync(
-      () =>
-        world.daemon.index
-          .status()
-          .then((s) => s.phase === "awaiting_consent")
-          .catch(() => false),
-      20_000,
-    );
+    // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
+    // record's own change, published and reloaded (S15.6), and the daemon then reads the kind's store live
     await win.call("index.enroll", { kinds: ["claude-code"] });
     await untilAsync(
       () =>

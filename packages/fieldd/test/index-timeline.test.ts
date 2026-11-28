@@ -544,10 +544,10 @@ describe("index.timeline — one backward page of one session (SP-6)", () => {
     expect(bounded.entries.at(-1)?.ordinal).toBe(150);
     expect(bounded.clipped).toBe(true);
     expect(bounded.nextCursor).not.toBeNull();
-    // rosettad was asked for the bound, never the phone's 300
-    expect(world.asked().at(-1)).toBe(
-      `/api/sessions/s2/timeline?limit=${INDEX_TAILNET_LIMITS.MAX_ROWS}`,
-    );
+    // rosettad was asked for the bound, never the phone's 300. HR-V2 (vfs-3b, 2026-11-28): the door's own ask is
+    // read among the timeline asks, not as the daemon's last request: the record's reload (S15.6) lands between them
+    const asks = () => world.asked().filter((url) => url.startsWith("/api/sessions/s2/timeline"));
+    expect(asks().at(-1)).toBe(`/api/sessions/s2/timeline?limit=${INDEX_TAILNET_LIMITS.MAX_ROWS}`);
     // the phone pages on from the cut
     const rest = await page(phone, {
       sessionId: "s2",
@@ -570,7 +570,7 @@ describe("index.timeline — one backward page of one session (SP-6)", () => {
     expect(whole.entries).toHaveLength(150);
     expect(whole.nextCursor).toBeNull();
     expect(whole.clipped).toBe(false);
-    expect(world.asked().at(-1)).toBe("/api/sessions/s2/timeline?limit=300");
+    expect(asks().at(-1)).toBe("/api/sessions/s2/timeline?limit=300");
   }, 30_000);
 
   it("a session the index does not hold is NOT_FOUND; a bad ask is the caller's; no daemon is the honest unconfigured", async () => {
@@ -1199,12 +1199,10 @@ async function realWorld(): Promise<{
   cleanup.push(() => daemon.stop());
   await until(() => daemon.health().rosettad.phase === "ready", 30_000);
   const win = await windowOf(daemon, ["index.read", "index.search", "index.manage"]);
-  await untilAsync(
-    async () => (await daemon.index.status()).phase === "awaiting_consent",
-    30_000,
-    "consent",
-  );
+  // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
+  // record's own change, published and reloaded (S15.6), and the daemon then reads the kind's store live
   await win.call("index.enroll", { kinds: ["claude-code"] });
+  await untilAsync(async () => (await daemon.index.status()).phase === "live", 60_000, "live");
   const sid = await untilIndexed(win, FIXTURE_NATIVE_ID, 90_000);
   return { daemon, mock, win, sid, home };
 }

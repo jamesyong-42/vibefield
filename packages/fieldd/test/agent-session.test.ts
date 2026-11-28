@@ -3774,8 +3774,15 @@ describe("Agent Profiles over the REAL floor (AR-S2) — sessions and sign-ins",
     // roll call spells is at its creation), and the conversation is filed there.
     // The runtime row is scripted beside the enrolled one, so it outlives the
     // sign-out below as rosetta keeps a retired root's rows (AR-D19)
+    // HR-V2 (vfs-3b, 2026-11-28): a spec names the Agent Profile set its root is filed under (S15.1)
     await daemon.index.enrollRuntimes([
-      { kind: "scripted", dataRoot: work.root, label: "Work", profileId: work.profileId },
+      {
+        kind: "scripted",
+        dataRoot: work.root,
+        set: work.set,
+        label: "Work",
+        profileId: work.profileId,
+      },
     ]);
     await indexReady(win);
     writeFileSync(

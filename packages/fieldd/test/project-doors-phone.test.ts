@@ -16,7 +16,15 @@
 //     derived preset holds `project.read`;
 //   · a plugin can never hold `project.read`; the phone cannot act (P2).
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -741,15 +749,35 @@ describe.skipIf(process.platform === "win32")(
       })) as { persona: { profileId: string } };
       const folder = join(dataDir, ...LAYOUT.AGENT_PROFILE_SETS_DIR, made.set.id);
       const root = join(folder, readdirSync(folder)[0] as string);
+      // HR-V2 (vfs-3b, 2026-11-28): a spec names the Agent Profile set its root is filed under (S15.1)
       await daemon.index.enrollRuntimes([
-        { kind: "scripted", dataRoot: root, label: "Work", profileId: persona.profileId },
+        {
+          kind: "scripted",
+          dataRoot: root,
+          set: made.set.id,
+          label: "Work",
+          profileId: persona.profileId,
+        },
       ]);
       await eventually(
         async () => daemon.health().rosettad.phase === "ready",
         30_000,
         "the index is back after the enrollment",
       );
-      phoneWorld.fileConversation("conv-work", placePath, "rt-scripted-enrolled-1");
+      // HR-V2 (vfs-3b, 2026-11-28): this world's catalog gives the scripted agent no own root, so the record of stores
+      // withholds the root's source from the daemon (S15.3 as amended) and the daemon lists no runtime of its own for
+      // it. The runtime row is scripted beside the record's root, as rosetta lists an enrolled root's, and the record
+      // files the conversation under Work by that root (the persona join reads the record, never the daemon's id)
+      const runtimesFile = join(phoneWorld.root, "rosetta-runtimes.json");
+      const runtimes = JSON.parse(readFileSync(runtimesFile, "utf8")) as unknown[];
+      writeFileSync(
+        runtimesFile,
+        JSON.stringify([
+          ...runtimes,
+          { id: "rt-work", kind: "scripted", data_root: root, provenance: "enrolled" },
+        ]),
+      );
+      phoneWorld.fileConversation("conv-work", placePath, "rt-work");
 
       // the phone names no persona: the index's is adopted
       let resumed: AgentSpawnResult | undefined;
