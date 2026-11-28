@@ -6202,12 +6202,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   dark with nothing said, and never the sample page. Nothing of it runs or takes input, and **the bar** carries the
   board's acts alone, as for one that lives elsewhere: no act of its kind's and no Open, since none of them would write
   anything here. An agent's tool on it is answered with a wait (§9), never with its kind's defaults. A desktop that has
-  read where its objects live keeps that reading while its daemon's connection drops and comes back, so a pane on its own
-  Mac stays live through it; only a desktop that has never read it shows them covered.
-  *Corrected 2026-11-28 (WO mend A2)* ‹draft›: this said a pane stays live "through a bounce", a daemon restart. It does
-  not: a restart replaces the window's document, and every live page with it. The desktop then reads where its objects
-  live again, and what lives here runs as soon as its daemon answers: an object made here, and one an earlier claim
-  already moved, without waiting out a claim's settle again. Only a claim whose move has not landed waits.
+  read where its objects live keeps that reading while its connection to the same daemon drops and comes back, so a pane
+  on its own Mac stays live through it; only a desktop that has never read it shows them covered.
+  *Corrected 2026-11-28 (WO mend A2)* ‹draft›: this said a pane stays live "through a bounce", a daemon restart. A
+  restart replaces the window's document, and every live page with it. The desktop then reads where its objects live
+  again, and no claimed object waits its settle: what lives here, made here or claimed and moved, runs as soon as its
+  daemon answers. Only a claim the restart caught before its move reached this Mac's store (in the seconds after it was
+  first written) settles as a new claim does.
   **Nothing of it runs here, and nothing takes input:** the kind's live face is never mounted (no page, no simulator,
   and nothing that carries a press or a key to either), and the desk refuses to open one for it. **The bar** on it
   carries the board's acts alone, **Make a card**, **Duplicate**, **Tape it down**, **More** and **Delete** (§8 "The

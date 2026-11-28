@@ -120,8 +120,8 @@ import type { Settle } from "./home-settle";
 //
 // FAIL CLOSED ONLY WHERE NOTHING IS KNOWN (WO mend A, A8): a window that has never read this
 // desktop's homes for the board runs no where-made object (settling, its face covered, UNAVAILABLE's words where fieldd
-// refused). One that has read them once keeps its last reading across a dropped subscription (asked again on CP-3's
-// pattern, A5), and homes started again in the same page (a board switched away and back, a desk remounted) begin from
+// refused). One that has read them once keeps its last reading across a dropped subscription to the same fieldd (asked
+// again on CP-3's pattern, A5), and homes started again in the same page (a board switched away and back, a desk remounted) begin from
 // it (`memory`); the next frame fieldd sends is read over it.
 // *Corrected WO mend A2, 2026-11-28 (R4):* this said the reading lasts "across a fieldd restart". A restart replaces the
 // window's document (main's boot fence), and the page's memory with it: the homes start from nothing, and what lives

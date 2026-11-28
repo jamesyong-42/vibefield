@@ -524,7 +524,7 @@ describe("a desk fails closed only where nothing is known (A8)", () => {
     expect(homes.kept(key)?.props["url"]).toBe(NEWER);
   });
 
-  it("homes started again in the same page (a board switched away and back) stay live on the last reading, then read fieldd's", async () => {
+  it("homes started again in one page over the same fieldd begin from the window's last reading before it answers, then read its next frame", async () => {
     const memory: HomeReadings = new Map();
     const a = open("a");
     const first = startOver(a, a.store.door, { memory });
@@ -536,7 +536,7 @@ describe("a desk fails closed only where nothing is known (A8)", () => {
     await first.keep(key, { url: SECRET });
     await microtasks();
     expect(first.stateOf(key)).toBe("here");
-    // the daemon bounces: the window's client is new, and its homes start over before fieldd answers
+    // the homes start over in the same page, over the same fieldd, and it has not answered yet
     first.dispose();
     const hand = handDoor(a);
     hand.set({ is: "hold" });
@@ -778,7 +778,7 @@ describe("the homes' core, second pass (WO mend A2, 2026-11-28)", () => {
 });
 
 describe("a fieldd restart replaces the window's document (WO mend A2, 2026-11-28, R4, R5)", () => {
-  it("reads where its objects live again on the new document, and runs a claim whose move landed at once, never after its settle", async () => {
+  it("reads where its objects live again on the new document: what lives here, made or claimed, comes up live with no settle wait", async () => {
     const a = open("a");
     const key = legacyPane(a);
     a.start();
@@ -786,21 +786,31 @@ describe("a fieldd restart replaces the window's document (WO mend A2, 2026-11-2
     a.settles.standAll();
     for (let i = 0; i < 4; i += 1) await microtasks();
     expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
+    // and one made here, after homes
+    iceMakes(a, PANE);
+    await microtasks();
+    const made = keysOf(a, PANE).find((k) => k !== key);
+    if (made === undefined) throw new Error("no pane made");
+    await a.homes.keep(made, { url: NEWER });
     // fieldd restarts: main replaces the window's document; the new one opens the saved board, over the same fieldd
     const saved = a.session.exportEnvelope(2);
     a.homes.dispose();
     const again = open("a", saved);
     const homes = startOver(again, a.store.door);
     await microtasks();
-    // what this desktop already moved runs as soon as fieldd answers; its claim settles again meanwhile
+    // as soon as fieldd answers: the one made here runs, and so does the claim already moved, its settle run meanwhile
+    const gate = createLiveGate({
+      engine: again.ce,
+      registry: buildRegistry(),
+      homes: () => homes,
+    });
+    expect(homes.stateOf(made)).toBe("here");
+    expect(homes.kept(made)?.props["url"]).toBe(NEWER);
+    expect(gate(made)).toEqual({ type: PANE });
     expect(homes.stateOf(key)).toBe("here");
     expect(again.settles.waits.map((wait) => wait.saved)).toEqual([true]);
     expect(homes.kept(key)?.props["url"]).toBe(SECRET);
-    expect(
-      createLiveGate({ engine: again.ce, registry: buildRegistry(), homes: () => homes })(key),
-    ).toEqual({
-      type: PANE,
-    });
+    expect(gate(key)).toEqual({ type: PANE });
     expect(cellOf(again, key, "page")["url"]).toBe(SAMPLE_URL);
   });
 });

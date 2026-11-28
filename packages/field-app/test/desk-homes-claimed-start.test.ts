@@ -1,6 +1,6 @@
 // @vitest-environment node
-// WO mend A2, 2026-11-28 (R5) — a CLAIMED pane (a legacy pane whose claim stood and moved): homes started again run it
-// at once, never after a 15 s settle.
+// WO mend A2, 2026-11-28 (R5) — a CLAIMED pane (a legacy pane whose claim stood and moved): homes started again in one
+// page over the same fieldd run it at once, never after a 15 s settle.
 import { describe, expect, it } from "vitest";
 import { type HomeReadings, startDeskHomes } from "../src/field/desk/homes/homes";
 import { buildRegistry } from "../src/field-engine";
@@ -9,8 +9,8 @@ import { DOC, desktop, microtasks, PANE, WHERE_MADE } from "./desk-homes-fixture
 
 const SECRET = "https://mail.example.com/inbox?account=7";
 
-describe("a claimed pane through a fieldd bounce", () => {
-  it("stays live on the last reading", async () => {
+describe("a claimed pane whose homes start again in one page over the same fieldd", () => {
+  it("runs at once from the last reading, never after a settle", async () => {
     const memory: HomeReadings = new Map();
     const a = desktop("a");
     const widget = a.ce.catalog.widget(PANE);
@@ -42,7 +42,7 @@ describe("a claimed pane through a fieldd bounce", () => {
     for (let i = 0; i < 6; i += 1) await microtasks();
     expect(first.stateOf(key)).toBe("here");
     expect(a.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
-    // the daemon bounces: the window's homes start again from its memory
+    // the homes start again in the same page (a board switched away and back), from the window's memory
     first.dispose();
     const again = start();
     const sync = again.stateOf(key);
