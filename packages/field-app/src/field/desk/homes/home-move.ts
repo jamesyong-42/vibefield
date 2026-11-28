@@ -11,6 +11,7 @@ import {
   writeMoveMark,
 } from "./home-cell";
 import type { HomeDoor } from "./home-door";
+import { asHost } from "./home-guard";
 
 // WO-3 (2026-11-27) — THE MOVE: an object made before homes carries its private props on the board (its address, its
 // run's address, its run, its binding, its settings), and so does every older build's copy of the board. On the desktop
@@ -109,23 +110,26 @@ export async function moveStays(deps: MoveDeps): Promise<MoveOutcome> {
   if (homeOf(world, after.e)?.device !== self) return "waiting";
   // the mark goes with a clear that changes the board, and only then: a board this move found at its defaults says
   // nothing of who moved
+  // WO mend A4, 2026-11-28 (U2): the host's own write of its cells (home-guard.ts)
   if (staysAway(world, after.e, after.widget, after.travels))
-    guardedTransaction(
-      session.store,
-      world,
-      (tx) => {
-        const written = clearStays(tx, world, after.e, after.widget, after.travels);
-        writeMoveMark(
-          tx,
-          world,
-          after.e,
-          after.widget,
-          after.travels,
-          { device: self, how: "moved" },
-          written,
-        );
-      },
-      { undoable: false, meta: { label: "vibefield.home.move" } },
+    asHost(() =>
+      guardedTransaction(
+        session.store,
+        world,
+        (tx) => {
+          const written = clearStays(tx, world, after.e, after.widget, after.travels);
+          writeMoveMark(
+            tx,
+            world,
+            after.e,
+            after.widget,
+            after.travels,
+            { device: self, how: "moved" },
+            written,
+          );
+        },
+        { undoable: false, meta: { label: "vibefield.home.move" } },
+      ),
     );
   world.sync();
   return "moved";

@@ -51,6 +51,7 @@ import { agentHalfOf } from "../agent-kinds";
 import { atWorkStore } from "../at-work/at-work-store";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { homeOf, whereMadeOfTypes, writeHome } from "../homes/home-cell";
+import { asHost } from "../homes/home-guard";
 import { propsHere, splitForMaking } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { type DeskHomes, homesFor } from "../homes/homes";
@@ -805,10 +806,13 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         // is kept on this one. Where it lived here, what it kept follows its ref to the new key (fieldd's remap, OB-D11),
         // and what this window recorded is kept again once the homes read it as here
         const recorded = inverse.home;
-        guardedTransaction(session.store, world, (tx) => writeHome(tx, world, e, recorded), {
-          undoable: false,
-          meta: metaOf(intent),
-        });
+        // WO mend A4, 2026-11-28 (U2): the host's own write of its cells (homes/home-guard.ts)
+        asHost(() =>
+          guardedTransaction(session.store, world, (tx) => writeHome(tx, world, e, recorded), {
+            undoable: false,
+            meta: metaOf(intent),
+          }),
+        );
         world.sync();
         if (homes !== null && key !== undefined && recorded.device === homes.device())
           keepOnceHere(homes, key, back.stays);

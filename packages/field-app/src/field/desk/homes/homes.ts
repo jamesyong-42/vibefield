@@ -33,6 +33,7 @@ import {
   writeMoveMark,
 } from "./home-cell";
 import type { HomeDoor, HomeFrame } from "./home-door";
+import { asHost, type CellGuard, guardCells } from "./home-guard";
 import { moveStays } from "./home-move";
 import type { Settle } from "./home-settle";
 
@@ -299,6 +300,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       return () => clearTimeout(timer);
     });
   const session: DocSession | undefined = engine.docs.current();
+  /** WO mend A4 (U2): the guard over the board's host cells (made with the session's subscriptions, below) */
+  let guard: CellGuard | undefined;
 
   let device: string | undefined;
   let unavailable: UnavailableDetails | undefined;
@@ -411,21 +414,29 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     stamps: readonly { readonly e: Entity; readonly clears: boolean; readonly as: string }[],
     claims: readonly Entity[],
   ): void => {
-    guardedTransaction(
-      s.store,
-      world,
-      (tx) => {
-        for (const { e, clears, as } of stamps) {
-          writeHome(tx, world, e, homeAs("made", as));
-          if (!clears) continue;
-          const kind = kindOf(e);
-          if (kind !== undefined) clearStays(tx, world, e, kind.widget, kind.travels);
-        }
-        if (device !== undefined)
-          for (const e of claims) writeHome(tx, world, e, homeAs("claimed", device));
-      },
-      { undoable: false, meta: META },
+    // WO mend A4 (U2): the host's own write of its cells (home-guard.ts)
+    asHost(() =>
+      guardedTransaction(
+        s.store,
+        world,
+        (tx) => {
+          for (const { e, clears, as } of stamps) {
+            writeHome(tx, world, e, homeAs("made", as));
+            if (!clears) continue;
+            const kind = kindOf(e);
+            if (kind !== undefined) clearStays(tx, world, e, kind.widget, kind.travels);
+          }
+          if (device !== undefined)
+            for (const e of claims) writeHome(tx, world, e, homeAs("claimed", device));
+        },
+        { undoable: false, meta: META },
+      ),
     );
+    // what it stamped is known from now (an object first seen in this write)
+    for (const { e } of stamps) {
+      const key = s.store.keyOf(e) as string | undefined;
+      if (key !== undefined) guard?.know(key, e);
+    }
   };
 
   const startSettle = (key: string, since: number, saved = false): void => {
@@ -496,24 +507,26 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     const self = device;
     let wrote = false;
     try {
-      guardedTransaction(
-        s.store,
-        world,
-        (tx) => {
-          const written = restoreStays(tx, world, e, kind.widget, kind.travels, took);
-          writeMoveMark(
-            tx,
-            world,
-            e,
-            kind.widget,
-            kind.travels,
-            { device: self, how: "restored" },
-            written,
-          );
-          // R2: only a put-back that puts a value back counts toward the bound; a mark alone spends nothing
-          wrote = Object.keys(written).length > 0;
-        },
-        { undoable: false, meta: RESTORE_META },
+      asHost(() =>
+        guardedTransaction(
+          s.store,
+          world,
+          (tx) => {
+            const written = restoreStays(tx, world, e, kind.widget, kind.travels, took);
+            writeMoveMark(
+              tx,
+              world,
+              e,
+              kind.widget,
+              kind.travels,
+              { device: self, how: "restored" },
+              written,
+            );
+            // R2: only a put-back that puts a value back counts toward the bound; a mark alone spends nothing
+            wrote = Object.keys(written).length > 0;
+          },
+          { undoable: false, meta: RESTORE_META },
+        ),
       );
       if (wrote) putBacks.set(key, n + 1);
     } catch (cause) {
@@ -652,24 +665,26 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     const self = device;
     let cleared: Readonly<Record<string, unknown>> = {};
     try {
-      guardedTransaction(
-        s.store,
-        world,
-        (tx) => {
-          const written = clearStays(tx, world, e, kind.widget, kind.travels);
-          cleared = written;
-          if (how === "claimed")
-            writeMoveMark(
-              tx,
-              world,
-              e,
-              kind.widget,
-              kind.travels,
-              { device: self, how: "moved" },
-              written,
-            );
-        },
-        { undoable: false, meta: TIDY_META },
+      asHost(() =>
+        guardedTransaction(
+          s.store,
+          world,
+          (tx) => {
+            const written = clearStays(tx, world, e, kind.widget, kind.travels);
+            cleared = written;
+            if (how === "claimed")
+              writeMoveMark(
+                tx,
+                world,
+                e,
+                kind.widget,
+                kind.travels,
+                { device: self, how: "moved" },
+                written,
+              );
+          },
+          { undoable: false, meta: TIDY_META },
+        ),
       );
       // T3: only the props this clear took off the board are forgotten; a navigation of another prop still stands
       const mine = keptSinceClear.get(key);
@@ -713,6 +728,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       changed = true;
     };
     eachWhereMade(s, (e, key) => {
+      // WO mend A4 (U2): cells a local commit of anyone else's wrote, not yet put back, are read as none can read them
+      if (guard?.forged(key) === true) return set(key, "unreadable");
       const read = readHome(world, e);
       if (read.is === "none") return set(key, "unhomed");
       // A2: a home this build cannot read is left alone: neither claimed, nor run, nor lost
@@ -760,6 +777,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     pending = null;
     const s = live();
     if (s === undefined) return;
+    // WO mend A4 (U2): what a local commit of anyone else's wrote to the host's cells, put back first
+    guard?.putBack();
     world.sync();
     const writable = !s.readOnly;
     const onlyLocal = asked.local && !asked.other;
@@ -774,6 +793,9 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     eachWhereMade(s, (e, key) => {
       const fresh = !seen.has(key);
       seen.add(key);
+      // WO mend A4 (U2): known from now; cells forged and not put back are left alone (neither stamped nor claimed)
+      guard?.know(key, e);
+      if (guard?.forged(key) === true) return;
       const read = readHome(world, e);
       if (read.is === "unreadable") return;
       const waiting = awaiting.get(key);
@@ -907,6 +929,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   };
 
   if (session !== undefined) {
+    // WO mend A4 (U2): the host's cells, guarded (home-guard.ts): every object of the board known as it stands now
+    const guarded = guardCells(session, world);
+    guard = guarded;
+    offs.push(() => guarded.dispose());
+    eachWhereMade(session, (e, key) => guarded.know(key, e));
     offs.push(session.store.subscribeOutbound(() => queue("local")));
     offs.push(session.subscribeRemote(() => queue("other")));
   }
