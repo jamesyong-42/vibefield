@@ -359,12 +359,45 @@ extension ConversationRead {
   }
 }
 
+/// One renewal of a grant at a time, shared by every ask that comes while it is on its way (HR-V7, 2026-11-28;
+/// S11 item 5 as amended: a host for which a renewal is costly shares one among the GETs in flight). A renewal is a
+/// round trip through the phone's home that mints a grant, so the reads that answer `expired` at one expiry (a
+/// stretch's tiles, a video's ranged reads, the periodic renewal) make ONE ask and each awaits its answer. An ask that
+/// comes after it ended starts the next. The shared renewal never takes a caller's cancellation.
+@MainActor
+final class ConversationRenewal {
+  private let renew: @MainActor () async -> Bool
+  private var flight: (id: Int, task: Task<Bool, Never>)?
+  private var flights = 0
+
+  init(_ renew: @escaping @MainActor () async -> Bool) {
+    self.renew = renew
+  }
+
+  /// The renewal on its way, or a new one: true when a fresh grant was set.
+  func callAsFunction() async -> Bool {
+    if let flight { return await flight.task.value }
+    flights += 1
+    let id = flights
+    let renew = self.renew
+    let task = Task { @MainActor [weak self] () -> Bool in
+      let renewed = await renew()
+      if self?.flight?.id == id { self?.flight = nil }
+      return renewed
+    }
+    flight = (id, task)
+    return await task.value
+  }
+}
+
 /// rosetta's client as a conversation read's source.
 @MainActor
 final class DirectConversationSource: ConversationSource {
   private let client: RosettaClient
   private let session: URLSession
   private let ticket: @MainActor () async throws -> FieldProduct.JSONValue
+  /// every renewal of the read's grant: the periodic one, a GET's that answered `expired`, the media loader's
+  private lazy var shared = ConversationRenewal { [weak self] in await self?.renewOnce() ?? false }
 
   init(
     client: RosettaClient, session: URLSession, ticket: @escaping @MainActor () async throws -> FieldProduct.JSONValue
@@ -398,12 +431,18 @@ final class DirectConversationSource: ConversationSource {
     try client.playableMember(asset, renew: renewal)
   }
 
-  /// The media loader's renewal: one fresh grant for a ranged read that answered `expired`.
+  /// The media loader's renewal: one fresh grant for a ranged read that answered `expired`, shared as every renewal is.
   private var renewal: @Sendable () async -> Bool {
     { [weak self] in await self?.renew() ?? false }
   }
 
+  /// A fresh grant for later requests and reconnects, shared with every ask while it is on its way.
   func renew() async -> Bool {
+    await shared()
+  }
+
+  /// One round trip through the home for a fresh grant, set on the client.
+  private func renewOnce() async -> Bool {
     do {
       let fresh = try IndexOpenTicket(json: try await ticket())
       client.setCredential(.grant(fresh.grant))

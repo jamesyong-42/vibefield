@@ -75,6 +75,69 @@ final class ScriptedConversationSource: ConversationSource {
   func close() { closed = true }
 }
 
+/// A source whose pictures each answer `expired` once, and whose renewal is shared as the app's is
+/// (`ConversationRenewal`): each grant is counted, and the first is answered only once `expecting` pictures have asked,
+/// so every read that answers `expired` at that expiry meets it on its way. No clock is read.
+@MainActor
+final class ExpiringSource: ConversationSource {
+  final class Subscription: ConversationSubscription {
+    func close() {}
+  }
+
+  private(set) var tickets = 0
+  private(set) var asks: [String] = []
+  private let expecting: Int
+  private var expired: Set<String> = []
+  private var shared: ConversationRenewal?
+  private var allAsked: CheckedContinuation<Void, Never>?
+
+  init(expecting: Int) { self.expecting = expecting }
+
+  /// One grant asked of the home: counted, answered once every expected picture has asked.
+  private func grant() async -> Bool {
+    tickets += 1
+    if asks.count < expecting { await withCheckedContinuation { allAsked = $0 } }
+    return true
+  }
+
+  func subscribe(_ sessionId: String, limit: Int, handlers: TurnsSubscriptionHandlers) -> any ConversationSubscription {
+    Subscription()
+  }
+
+  func turns(_ sessionId: String, limit: Int, before: Int64, watermark: String) async throws -> TurnPage {
+    throw CancellationError()
+  }
+
+  func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
+    TimelinePage(entries: [], watermark: "w1", cursor: nil)
+  }
+
+  func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data {
+    asks.append(asset.digest)
+    if asks.count == expecting {
+      allAsked?.resume()
+      allAsked = nil
+    }
+    guard expired.contains(asset.digest) else {
+      expired.insert(asset.digest)
+      throw RosettaError.unauthorized(reason: .expired, message: "the grant expired")
+    }
+    return Data(asset.digest.utf8)
+  }
+
+  func firstFrame(_ asset: AssetRef, maximumSize: CGSize) async throws -> CGImage { throw CancellationError() }
+
+  func playable(_ asset: AssetRef) throws -> PlayableMember { throw CancellationError() }
+
+  func renew() async -> Bool {
+    let shared = self.shared ?? ConversationRenewal { [weak self] in await self?.grant() ?? false }
+    self.shared = shared
+    return await shared()
+  }
+
+  func close() {}
+}
+
 /// What a read said to its sink, in order, as words a test compares.
 @MainActor
 final class ConversationFrames {
@@ -146,6 +209,45 @@ extension ConversationSink {
         one.raw(turn)
         other.raw(turn)
       })
+  }
+}
+
+/// The home's grants for one session, counted. While `holding`, an answer waits for `release()`, so a renewal asked
+/// while another is on its way meets it in flight; `firstAsk()` waits until an ask reached the home. No clock is read.
+@MainActor
+final class CountingTickets {
+  private(set) var asked = 0
+  private var holding = true
+  private var gate: CheckedContinuation<Void, Never>?
+  private var heard: CheckedContinuation<Void, Never>?
+
+  func answer() async throws -> FieldProduct.JSONValue {
+    asked += 1
+    let grant = "grant-\(asked)"
+    heard?.resume()
+    heard = nil
+    if holding { await withCheckedContinuation { gate = $0 } }
+    return .object([
+      "device": .string("dev-1"),
+      "endpoints": .object([
+        "sessionUrl": .string("ws://desk.test:9424/ws/sessions/s1"), "restUrl": .string("http://desk.test:9424"),
+      ]),
+      "grant": .string(grant),
+      "expiresAt": .int(1_790_000_060_000),
+    ])
+  }
+
+  /// Until an ask reached the home.
+  func firstAsk() async {
+    guard asked == 0 else { return }
+    await withCheckedContinuation { heard = $0 }
+  }
+
+  /// The held answer goes, and every later one is answered at once.
+  func release() {
+    holding = false
+    gate?.resume()
+    gate = nil
   }
 }
 
@@ -248,6 +350,52 @@ struct ConversationReadTests {
       ([conversationWireTurn("t1", first: 10, at: 1), conversationWireTurn("t2", first: 20, at: 2)], "w2", false, false))
     handlers.onStatus?(.live)
     #expect(fed.feed.reads["s1"] == .live && fed.feed.turns["s1"]?.map(\.key) == ["t1", "t2"])
+    withExtendedLifetime(read) {}
+  }
+
+  @Test("one renewal for the GETs in flight at one expiry: each asks it, one grant is asked of the home")
+  func oneRenewalInFlight() async throws {
+    let plane = CountingTickets()
+    let client = RosettaClient(
+      baseURL: try #require(URL(string: "http://desk.test:9424")), session: URLSession(configuration: .ephemeral),
+      credential: .grant("grant-0"))
+    let source = DirectConversationSource(client: client, session: URLSession(configuration: .ephemeral)) {
+      try await plane.answer()
+    }
+    // six asks at one expiry, each on the main actor in turn: the first starts the renewal, the five after it meet it
+    // on its way (the renewal's own task runs after them), and the home answers once all six wait
+    let asks = (0..<6).map { _ in Task { @MainActor in await source.renew() } }
+    await plane.firstAsk()
+    plane.release()
+    var renewed: [Bool] = []
+    for ask in asks { renewed.append(await ask.value) }
+    #expect(renewed == Array(repeating: true, count: 6))
+    #expect(plane.asked == 1, "one ticket for the six")
+    #expect(client.credential == .grant("grant-1"))
+    // a later expiry asks again
+    #expect(await source.renew())
+    #expect(plane.asked == 2 && client.credential == .grant("grant-2"))
+  }
+
+  @Test("six pictures whose reads answer `expired` at one expiry: one grant is asked, and each is read again")
+  func picturesShareOneRenewal() async throws {
+    let source = ExpiringSource(expecting: 6)
+    let read = ConversationRead(
+      sessionId: "s1", open: { _ in .success(source) }, sink: ConversationFrames().sink, renewEvery: .seconds(3_600))
+    await read.start()
+    let assets = (0..<6).map { index in
+      AssetRef(
+        url: "/api/assets/\(index).png", digest: String(repeating: "\(index)", count: 64), mediaType: "image/png",
+        byteLen: 3)
+    }
+    var read6: [Data] = []
+    try await withThrowingTaskGroup(of: Data.self) { group in
+      for asset in assets { group.addTask { try await read.picture(asset, variant: .tile, maxBytes: 100) } }
+      for try await one in group { read6.append(one) }
+    }
+    #expect(read6.count == 6)
+    #expect(source.tickets == 1, "one renewal for the six")
+    #expect(source.asks.count == 12, "each picture asked, then asked again once")
     withExtendedLifetime(read) {}
   }
 
