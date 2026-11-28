@@ -212,7 +212,7 @@
     },
     {
       "name": "late-opener",
-      "about": "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold, and the same message's next frame is not drawn either",
+      "about": "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold; the same message's next frame is not drawn either, nor once the view is gone, nor when the view names a new session with no reply: a message the handoff hid is never drawn again",
       "steps": [
         {
           "at": "2026-11-27T10:00:02.000Z",
@@ -274,6 +274,30 @@
           "latest": {
             "sessionId": "s1",
             "lastReplyOrdinal": 845
+          },
+          "draws": null
+        },
+        {
+          "at": "2026-11-27T10:00:03.200Z",
+          "heard": {
+            "type": "partial",
+            "run": "r1",
+            "message": "msg_01",
+            "turn": "t9",
+            "turnAt": "2026-11-27T10:00:01.000Z",
+            "index": 0,
+            "text": "Halfway through it all, and on",
+            "at": "2026-11-27T10:00:03.200Z"
+          },
+          "latest": null,
+          "draws": null
+        },
+        {
+          "at": "2026-11-27T10:00:03.500Z",
+          "heard": null,
+          "latest": {
+            "sessionId": "s2",
+            "lastReplyOrdinal": null
           },
           "draws": null
         }

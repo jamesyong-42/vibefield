@@ -1768,15 +1768,19 @@ const STREAM_CASES: readonly {
   },
   {
     // S18 as amended 2026-11-28: the turn the view tells holds a reply, so the handoff hides the message for good, and
-    // its next frame is not drawn either (a turn with no reply now takes it: `no-view`)
+    // its next frame is not drawn either (a turn with no reply now takes it: `no-view`). Its last two steps are ones in
+    // which rules (1) to (5) alone would draw the message, so the golden holds the hidden mark itself (2026-11-28): the
+    // view gone with the same message's next frame (rule 4), then a new session's turn with no reply (rule 1)
     name: "late-opener",
     about:
-      "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold, and the same message's next frame is not drawn either",
+      "a message first held before the view told any newest turn, then a turn that holds a reply: not drawn, never beside a row the view may already hold; the same message's next frame is not drawn either, nor once the view is gone, nor when the view names a new session with no reply: a message the handoff hid is never drawn again",
     steps: [
       { at: tick(0), heard: partialAt(0, "Halfway through"), latest: null },
       { at: tick(300), heard: partialAt(300, "Halfway through it"), latest: null },
       { at: tick(600), heard: null, latest: S1(845) },
       { at: tick(900), heard: partialAt(900, "Halfway through it all"), latest: S1(845) },
+      { at: tick(1_200), heard: partialAt(1_200, "Halfway through it all, and on"), latest: null },
+      { at: tick(1_500), heard: null, latest: { sessionId: "s2", lastReplyOrdinal: null } },
     ],
   },
   {
