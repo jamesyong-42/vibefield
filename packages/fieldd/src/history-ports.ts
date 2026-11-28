@@ -58,7 +58,9 @@ export interface BulkRecordPort {
   bringIn(kinds: readonly string[], at: string): boolean;
   /** Tries the record this clear would publish, and changes nothing (2026-11-27; step 3's try, before any tomb): the
    * bulk's store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as
-   * tombs of that store. Answers undefined when that record renders and validates, else the refusal. */
+   * tombs of that store. Answers undefined when that record renders and validates, else the refusal. The try's own
+   * rules (2026-11-28) are `unseeded`, `bulk-unknown` and `not-read` (the bulk's store does not read a source it takes
+   * in by folder): each a wait; every other rule is the render's or the validator's, a fault. */
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],

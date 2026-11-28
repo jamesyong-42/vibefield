@@ -906,6 +906,8 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
   // list. The try passed, the clear committed, and the next generation read the same folder with no exclude for that
   // session: the cleared history came back with the kind.
   it("B: wouldPublish refuses a clear while its bulk's store does not read a source it takes in by folder — a kept profile's and the sparks'; a This Mac clear, an outside clear and a profile of a kind that is read still pass, and so does the refused one once its kind is read again and published", () => {
+    // 2026-11-28 (LEAD-DECISIONS-3 §Q3, changed in the open): the try's own word is `not-read`, never the
+    // validator's `withheld`, which is a renderer fault
     const w = world();
     const work = profileRoot(w, "work", "codex-1a2b3c4d");
     const home = profileRoot(w, "home", "claude-5e6f7a8b");
@@ -933,8 +935,8 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
 
     // the daemon refuses the kind. Before any publish says so the try refuses already: nothing of the kind is read now
     w.refused.add(CX);
-    expect(ruleOf(record, "profile:work")).toBe("withheld");
-    expect(ruleOf(record, "sparks", sparks)).toBe("withheld");
+    expect(ruleOf(record, "profile:work")).toBe("not-read");
+    expect(ruleOf(record, "sparks", sparks)).toBe("not-read");
     record.publish();
     const text = w.text();
     const withheld = storeOf(w.onDisk(), "profile-work");
@@ -944,10 +946,10 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     expect(withheld.withheld?.[0]).not.toHaveProperty("include");
     expect(record.members("profile:work")).toEqual([]);
     const refused = record.wouldPublish("profile:work", [], AT);
-    expect(refused?.rule).toBe("withheld");
+    expect(refused?.rule).toBe("not-read");
     expect(refused?.message).toContain("is not read now");
     // the sparks' sources take in the homes folder
-    expect(ruleOf(record, "sparks", sparks)).toBe("withheld");
+    expect(ruleOf(record, "sparks", sparks)).toBe("not-read");
     // a store that takes in by session id alone, a clear that writes no tomb and starts no next generation, and a
     // profile of a kind that is read: each still passes
     expect(storeOf(w.onDisk(), "here-codex").withheld).toMatchObject([
@@ -962,14 +964,14 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
 
     // read back from the file after a restart, the same
     const reborn = w.make();
-    expect(ruleOf(reborn, "profile:work")).toBe("withheld");
-    expect(ruleOf(reborn, "sparks", sparks)).toBe("withheld");
+    expect(ruleOf(reborn, "profile:work")).toBe("not-read");
+    expect(ruleOf(reborn, "sparks", sparks)).toBe("not-read");
     expect(ruleOf(reborn, `ran:${CX}`, here)).toBeUndefined();
     expect(ruleOf(reborn, `out:${CX}`)).toBeUndefined();
 
     // the kind is read again: refused until the record that names the source again is published, then each passes
     w.refused.clear();
-    expect(ruleOf(record, "profile:work")).toBe("withheld");
+    expect(ruleOf(record, "profile:work")).toBe("not-read");
     record.publish();
     expect(w.text()).not.toContain("withheld");
     expect(ruleOf(record, "profile:work")).toBeUndefined();
@@ -982,7 +984,7 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
       ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
     });
     record.publish();
-    expect(ruleOf(record, "profile:work")).toBe("withheld");
+    expect(ruleOf(record, "profile:work")).toBe("not-read");
     expect(ruleOf(record, "profile:home")).toBeUndefined();
     // a withheld source written with `include: null` reads its root whole too
     const byHand = w.onDisk();
@@ -990,7 +992,28 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     if (source === undefined) throw new Error("the profile's store withholds no source");
     source.include = null;
     w.write(byHand);
-    expect(ruleOf(w.make(), "profile:work")).toBe("withheld");
+    expect(ruleOf(w.make(), "profile:work")).toBe("not-read");
+  });
+
+  it("B: a validator refusal still comes out of wouldPublish under its own rule, never one of the try's three", () => {
+    const w = world();
+    // past S1's bound on one list: This Mac's ran-here list of one agent holds 100,001 sessions
+    w.live = Array.from({ length: 100_001 }, (_, i) => mark(CODEX, `s${i}`));
+    const record = w.fresh();
+    record.bringIn([CX], AT);
+    let rule: string | undefined;
+    try {
+      record.preview();
+    } catch (error) {
+      rule = (error as { rule?: string }).rule;
+    }
+    expect(rule).toBe("bounds");
+    w.live = [];
+    record.publish();
+    w.live = Array.from({ length: 100_001 }, (_, i) => mark(CODEX, `s${i}`));
+    const refused = record.wouldPublish(`out:${CX}`, [], AT);
+    expect(refused?.rule).toBe("bounds");
+    expect(["unseeded", "bulk-unknown", "not-read"]).not.toContain(refused?.rule);
   });
 
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {

@@ -507,8 +507,13 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
    * store of that bulk.
    *
-   * A record that stands is still refused, rule `withheld`, while the bulk's store does not read a source it takes
-   * in by folder (HR-V2, vfs-3a, 2026-11-28). The clear tombstones what rosetta lists of the store and what the marks
+   * The try's own rules are three (HR-V2, vf-fieldd.2's first step, 2026-11-28; LEAD-DECISIONS-3 §Q3): `unseeded` (a
+   * lost record not seeded yet), `bulk-unknown` (the record holds no store of that bulk) and `not-read`; every other
+   * rule is the render's or the validator's (`SetsRefusal`), a fault, never a wait.
+   *
+   * A record that stands is still refused, rule `not-read`, while the bulk's store does not read a source it takes
+   * in by folder (HR-V2, vfs-3a, 2026-11-28; named `withheld` until §Q3 gave the try a word of its own: the
+   * validator's `withheld` is a renderer fault). The clear tombstones what rosetta lists of the store and what the marks
    * place in the bulk. A session under a folder rosetta does not read now, with no mark, is in neither list: the next
    * generation would take the same folder in with no exclude for it, and the cleared session would come back when
    * its kind is read again. Such a source is one the record last written or read withholds, or one of a kind that is
@@ -543,7 +548,7 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     // the record stands; what the clear would remove must be listed too
     if (bulkIdParts(bulk)?.of !== "outside" && this.#unreadByFolder(store))
       return {
-        rule: "withheld",
+        rule: "not-read",
         message:
           "a source of this bulk's store is not read now: rosetta cannot list what the clear would remove",
       };
