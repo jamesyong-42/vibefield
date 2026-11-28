@@ -31,6 +31,9 @@
  * - A receded lane is lent like any other, and opens like any other.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   AgentRecordedLanesResult,
   type FrameView,
@@ -53,10 +56,16 @@ import {
   openEndedLane,
   type RecordedSessionRow,
   resetOpenEndedLaneForTest,
+  UNSEEN_NOTICE_ID,
+  UNSEEN_WORDS,
 } from "../src/godview/monitor/open-ended-lane";
 import { getHistoryOpenAt, resetHistoryOpenAtForTest } from "../src/history/open-at";
 import { type FieldHost, setHost } from "../src/host";
 import { getRendererLogger, type RendererLogger, setRendererLogger } from "../src/logging";
+import {
+  onHistorySettingsAsked,
+  takeHistorySettingsFocus,
+} from "../src/panels/history-settings-focus";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -489,6 +498,167 @@ describe("a refusal is said on the status line, once", () => {
     openEndedLane(TODAY.id);
     await settle();
     expect(asks).toHaveLength(2);
+  });
+});
+
+describe("the unseen line: a conversation VibeField did not see start (HR-V3, HR-D13)", () => {
+  /** The lookup, and the bring-in's answer for each agent asked, settled by the test. */
+  function unseenPort(broughtIn: (agent: string) => Promise<boolean | undefined>) {
+    const port = fakeSessions();
+    const asked: string[] = [];
+    return {
+      port,
+      asked,
+      lent: {
+        sessions: port.sessions,
+        broughtIn: (agent: string) => {
+          asked.push(agent);
+          return broughtIn(agent);
+        },
+      },
+    };
+  }
+  const SAYS_CODEX = UNSEEN_WORDS.says("codex");
+  let opened: Array<string | null> = [];
+  let stopAsked: (() => void) | undefined;
+  beforeEach(() => {
+    opened = [];
+    // the frame's chrome, as it answers the door (ChromeLayer): Settings → History, about the agent asked
+    stopAsked = onHistorySettingsAsked(() =>
+      opened.push(takeHistorySettingsFocus()?.agent ?? null),
+    );
+  });
+  afterEach(() => {
+    stopAsked?.();
+    takeHistorySettingsFocus();
+  });
+
+  it("no recorded session and the agent not brought in: says why and offers the way in, one act, held", async () => {
+    const { port, asked, lent } = unseenPort(async () => false);
+    lendEndedLanes({ ended: [OTHER], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    await settle();
+    expect(asked).toEqual(["codex"]);
+    const notice = getStatusNotice();
+    expect(notice?.id).toBe(UNSEEN_NOTICE_ID);
+    // the lane names its agent by the catalog's label, and no machinery
+    expect(notice?.text).toBe(SAYS_CODEX);
+    expect(notice?.text).toBe(
+      "This conversation isn't in History. It began inside codex, where VibeField couldn't see it start. Bring in codex's sessions to read it here.",
+    );
+    // one act (build question 8: no Not now); a notice with an act holds past the line's 2.4s
+    expect(notice?.act?.label).toBe("Bring in…");
+    vi.advanceTimersByTime(10_000);
+    expect(getStatusNotice()?.id).toBe(UNSEEN_NOTICE_ID);
+    expect(getHistoryOpenAt()).toBeNull();
+    expect(viewAsked).toEqual([]);
+    // Bring in… opens Settings → History on that agent's row, and the notice goes
+    notice?.act?.run();
+    expect(opened).toEqual(["codex"]);
+    expect(getStatusNotice()).toBeNull();
+  });
+
+  it("the agent brought in: today's refusal, no session is recorded", async () => {
+    const { port, lent } = unseenPort(async () => true);
+    lendEndedLanes({ ended: [OTHER], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    await settle();
+    expect(getStatusNotice()).toEqual(UNRECORDED);
+  });
+
+  it.each([
+    ["History cannot say", async () => undefined],
+    [
+      "the bring-in's read is refused",
+      async () => Promise.reject(new Error("no index.bulks here")),
+    ],
+  ])("%s: today's refusal, never a guess", async (_name, answer) => {
+    const { port, lent } = unseenPort(answer);
+    lendEndedLanes({ ended: [OTHER], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    await settle();
+    expect(getStatusNotice()).toEqual(UNRECORDED);
+  });
+
+  it("a recorded session opens, and the bring-in is never asked", async () => {
+    const { port, asked, lent } = unseenPort(async () => false);
+    lendEndedLanes({ ended: [OTHER], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([row("ses-other", "nat-other")]);
+    await settle();
+    expect(asked).toEqual([]);
+    expect(getHistoryOpenAt()).toEqual({ sessionId: "ses-other", timelineId: null });
+  });
+
+  it("leaves at the next pick, and when Godview does", async () => {
+    const { port, lent } = unseenPort(async () => false);
+    lendEndedLanes({ ended: [OTHER, TODAY], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    await settle();
+    expect(getStatusNotice()?.id).toBe(UNSEEN_NOTICE_ID);
+    // the next pick takes it away at once, before its own answer
+    openEndedLane(TODAY.id);
+    expect(getStatusNotice()).toBeNull();
+    await port.answer([]);
+    await settle();
+    expect(getStatusNotice()?.id).toBe(UNSEEN_NOTICE_ID);
+    frameIn("history");
+    expect(getStatusNotice()).toBeNull();
+  });
+
+  it("a newer pick wins over the bring-in's late answer, and an answer after Godview was left says nothing", async () => {
+    const gate: { land?: (value: boolean) => void } = {};
+    const { port, lent } = unseenPort(
+      () =>
+        new Promise((resolve) => {
+          gate.land = resolve;
+        }),
+    );
+    lendEndedLanes({ ended: [OTHER, TODAY], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    openEndedLane(TODAY.id);
+    gate.land?.(false);
+    await settle();
+    expect(statusLineSaid()).toEqual([]);
+    await port.answer([row("ses-today", "nat-today")]);
+    expect(getHistoryOpenAt()).toEqual({ sessionId: "ses-today", timelineId: null });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    frameIn("canvas");
+    gate.land?.(false);
+    await settle();
+    expect(statusLineSaid()).toEqual([]);
+  });
+
+  it("with nothing to open Settings → History, the notice holds with no act: never a press that does nothing", async () => {
+    stopAsked?.();
+    stopAsked = undefined;
+    const { port, lent } = unseenPort(async () => false);
+    lendEndedLanes({ ended: [OTHER], port: lent });
+    openEndedLane(OTHER.id);
+    await port.answer([]);
+    await settle();
+    expect(getStatusNotice()?.text).toBe(SAYS_CODEX);
+    expect(getStatusNotice()?.act).toBeUndefined();
+    vi.advanceTimersByTime(10_000);
+    expect(getStatusNotice()?.id).toBe(UNSEEN_NOTICE_ID);
+  });
+
+  it("says DESIGN.md's words (S21)", () => {
+    const design = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../DESIGN.md"),
+      "utf8",
+    );
+    const says = UNSEEN_WORDS.says("‹agent›");
+    const [title, ...rest] = says.split(". ");
+    expect(design).toContain(`**${title}.**`);
+    expect(design).toContain(rest.join(". "));
+    expect(design).toContain(`**${UNSEEN_WORDS.act}**`);
   });
 });
 

@@ -62,6 +62,10 @@ export interface RecordedLanesPort {
    * lookup): what an ended lane opens in History by (`open-ended-lane.ts`). A
    * refusal propagates, and is said. */
   sessions(nativeSessionIds: readonly string[]): Promise<readonly RecordedSessionRow[]>;
+  /** HR-V3 (2026-11-27) — whether an agent's sessions from outside VibeField are brought in, by its catalog id
+   * (`index.bulks`: its `outside` bulk `waiting` is not; `undefined` where History cannot say). An ended lane with no
+   * recorded session asks it (`open-ended-lane.ts`, the unseen line); a door without it keeps today's refusal. */
+  broughtIn?(agent: string): Promise<boolean | undefined>;
 }
 
 /** The backend's answer as the SDK's snapshot: the OS mark kept only when it is

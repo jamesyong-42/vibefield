@@ -1,9 +1,10 @@
 import { AgentProviderId } from "@vibefield/contracts";
 import type { MonitorEndedRow } from "@vibefield/puppeteer-view-sdk/model";
-import { type StatusNotice, sayStatus } from "../../frame/status-line";
-import { getActiveView, requestView } from "../../frame/view-state";
+import { type StatusNotice, sayStatus, withdrawStatus } from "../../frame/status-line";
+import { getActiveView, requestView, subscribeActiveView } from "../../frame/view-state";
 import { openHistoryAt } from "../../history/open-at";
 import { getRendererLogger } from "../../logging";
+import { historySettingsReachable, openHistorySettings } from "../../panels/history-settings-focus";
 
 // TV-8 (RULED 2026-10-11) — AN ENDED LANE OPENS ITS SESSION IN HISTORY: the
 // host's half. A view names the lane by its `past:` id (`MonitorEndedRow.id`),
@@ -27,6 +28,14 @@ import { getRendererLogger } from "../../logging";
 // §8 "The status line"), each sentence once, in the Peek's pattern for a pick
 // that could not be shown ("Could not jump — ‹why›") — and logged.
 //
+// HR-V3 (2026-11-27, HR-D13; DESIGN.md §8 "The status line", a conversation VibeField did not see start): a lane
+// with no recorded session whose agent's sessions from outside VibeField are not brought in began inside the
+// agent's own screen, where VibeField could not see it start. The line says so and offers the way in, one act
+// (build question 8, ruled 2026-11-26: no Not now): Bring in… opens Settings → History on that agent's row. The
+// notice holds while Godview shows and leaves at the next pick or when Godview does. Whether the agent is brought
+// in is the port's to say (`broughtIn`, from `index.bulks`); a port that cannot say it, or an agent brought in,
+// keeps today's "no session is recorded".
+//
 // The view side's contract (puppeteer `dce6adb`): a view reads the command's
 // PRESENCE once, when it mounts — so the function exists from the first render,
 // before any past does, and is never swapped — and calls it synchronously from
@@ -49,6 +58,10 @@ export interface RecordedSessionRow {
 /** The index's lookup, as an opening asks it. A refusal propagates. */
 export interface RecordedSessionsPort {
   sessions(nativeSessionIds: readonly string[]): Promise<readonly RecordedSessionRow[]>;
+  /** HR-V3 (2026-11-27): whether the agent's sessions from outside VibeField are brought in, by its catalog id
+   * (`index.bulks`: its `outside` bulk `waiting` is not). `undefined`, a refusal, or no member at all: History
+   * cannot say, and the lane keeps today's refusal. */
+  broughtIn?(agent: string): Promise<boolean | undefined>;
 }
 
 /** What the past's hook lends an opening: the ended lanes the view is drawing
@@ -71,6 +84,60 @@ const SAYS = {
   unrecorded: "Could not open — no session is recorded for this run",
 } as const;
 type Refusal = keyof typeof SAYS;
+
+/** The unseen line's notice (DESIGN.md §8 "The status line"; S21): its id, words and one act. */
+export const UNSEEN_NOTICE_ID = "ended-lane:outside";
+export const UNSEEN_WORDS = {
+  says: (agent: string) =>
+    `This conversation isn't in History. It began inside ${agent}, where VibeField couldn't see it start. Bring in ${agent}'s sessions to read it here.`,
+  act: "Bring in…",
+} as const;
+
+/** the view watch that takes the unseen notice away when Godview goes */
+let unseenWatch: (() => void) | null = null;
+
+/** The unseen notice goes: at the next pick, when Godview is left, or when its act is taken. */
+function withdrawUnseen(): void {
+  unseenWatch?.();
+  unseenWatch = null;
+  withdrawStatus(UNSEEN_NOTICE_ID);
+}
+
+/** Say the unseen line for `agent` (its catalog id), named by `label`. Its act stands only while something opens
+ * Settings → History when asked (never a press that does nothing); it holds either way. */
+function sayUnseen(lane: string, agent: string, label: string): void {
+  withdrawUnseen();
+  const reachable = historySettingsReachable();
+  sayStatus({
+    id: UNSEEN_NOTICE_ID,
+    text: UNSEEN_WORDS.says(label),
+    hold: true,
+    ...(reachable
+      ? {
+          act: {
+            label: UNSEEN_WORDS.act,
+            run: () => {
+              withdrawUnseen();
+              openHistorySettings(agent);
+            },
+          },
+        }
+      : {}),
+  });
+  unseenWatch = subscribeActiveView(() => {
+    if (getActiveView() !== "godview") withdrawUnseen();
+  });
+  getRendererLogger()
+    .child({ component: "godview" })
+    .info(
+      "renderer.godview.ended_lane_unseen",
+      "an ended lane began where VibeField could not see it",
+      {
+        lane,
+        agent,
+      },
+    );
+}
 
 let lent: EndedLanesLent | null = null;
 /** the asks, numbered: only the newest pick's answer lands */
@@ -185,6 +252,44 @@ function leftGodview(lane: string): boolean {
   return true;
 }
 
+/** No session is recorded for the lane. When its agent's sessions from outside VibeField are not brought in, the
+ * conversation began where VibeField could not see it start, and the line says so with its way in (HR-V3); else, or
+ * when that cannot be said, today's refusal. The second answer obeys the first's rules: only the newest pick's lands,
+ * and nothing after Godview was left. */
+function unrecorded(
+  port: RecordedSessionsPort,
+  lane: MonitorEndedRow,
+  provider: string,
+  mine: number,
+): void {
+  const ask = port.broughtIn;
+  if (typeof ask !== "function") {
+    refuse("unrecorded", lane.id);
+    return;
+  }
+  asking = lane.id;
+  new Promise<boolean | undefined>((resolve) => resolve(ask.call(port, provider)))
+    .then(
+      (broughtIn) => broughtIn,
+      () => undefined,
+    )
+    .then((broughtIn) => {
+      if (mine !== asked) return;
+      asking = null;
+      if (leftGodview(lane.id)) return;
+      if (broughtIn === false) {
+        sayUnseen(
+          lane.id,
+          provider,
+          lane.provider?.id === provider ? lane.provider.label : provider,
+        );
+        return;
+      }
+      refuse("unrecorded", lane.id);
+    })
+    .catch((cause: unknown) => fault(lane.id, cause));
+}
+
 /** One pick, as far as its ask (`openEndedLane` is the door a view calls). */
 function pick(id: string): void {
   if (typeof id !== "string" || !id.startsWith(ENDED_LANE_PREFIX)) {
@@ -206,6 +311,8 @@ function pick(id: string): void {
   asked += 1;
   const mine = asked;
   asking = null;
+  // the unseen line leaves at the next pick (HR-V3)
+  withdrawUnseen();
   const lane = lent?.ended.find((entry) => entry.id === id);
   if (lent === null || lane === undefined) {
     refuse("gone", id);
@@ -235,7 +342,7 @@ function pick(id: string): void {
           return;
         }
         if (session === undefined) {
-          refuse("unrecorded", id);
+          unrecorded(port, lane, provider, mine);
           return;
         }
         // the Peek's past pick from Godview, call for call (`FramePeek.openPast`):
@@ -270,9 +377,11 @@ export function openEndedLane(id: string): void {
   }
 }
 
-/** Test seam: nothing lent, no ask in flight. */
+/** Test seam: nothing lent, no ask in flight, no unseen notice watched. */
 export function resetOpenEndedLaneForTest(): void {
   lent = null;
   asked += 1;
   asking = null;
+  unseenWatch?.();
+  unseenWatch = null;
 }
