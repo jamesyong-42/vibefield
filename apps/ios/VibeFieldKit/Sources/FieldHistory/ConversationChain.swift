@@ -96,6 +96,23 @@ public final class ConversationChain {
     }
   }
 
+  /// The conversation's newest turn, as the handoff of a reply as it arrives reads it (HR-V5b, vfp-9, 2026-11-28; S18;
+  /// the shared view's `latestNow`): from the chain's newest session down, the newest turn held; a session that holds
+  /// none and is still read, or could not be read, tells none; one read whole with no turn is passed. None while the
+  /// chain is empty: no view is drawn.
+  public var latest: ChatStreamLatest? {
+    for session in chain.reversed() {
+      guard let newest = feed.turns[session]?.last else {
+        switch feed.reads[session] {
+        case .live?, .kept?: continue
+        default: return nil
+        }
+      }
+      return held[session]?[newest.key].map { ConversationTurns.latest(session, $0) }
+    }
+    return nil
+  }
+
   /// The read of `session`, while it is open: its stretches' rows, its pictures, its videos.
   public func read(_ session: String) -> ConversationRead? { reads[session] }
 

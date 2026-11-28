@@ -247,6 +247,37 @@ struct SparkTranscriptWireTests {
     #expect(throws: WireDecodeError.self) { try SparkTranscriptFrame(json: pause) }
   }
 
+  @Test("HR-V5b (S18) — a reply as it arrives and its clear, read as the contracts read them; an unknown key is kept")
+  func partialFrames() throws {
+    let partial = try? SparkTranscriptFrame(json: try Fixture.json("spark-transcript-frame.partial"))
+    let wanted = SparkTranscriptPartial(
+      run: "r1", message: "msg_01", turn: "t9", turnAt: "2026-11-27T10:00:01.000Z", index: 0,
+      text: "The badge took its ink", at: "2026-11-27T10:00:02.120Z")
+    #expect(partial == .partial(wanted))
+    let clear = try? SparkTranscriptFrame(json: try Fixture.json("spark-transcript-frame.partial-clear"))
+    #expect(clear == .partialClear(run: "r1"))
+    // the tolerant reader: an unknown key is kept beside the frame, and `turn` may be absent
+    var fields = try Fixture.json("spark-transcript-frame.partial").objectValue ?? [:]
+    fields["final"] = .bool(true)
+    fields["turn"] = nil
+    guard case .partial(let more)? = try? SparkTranscriptFrame(json: .object(fields)) else {
+      Issue.record("a partial frame with an unknown key did not read")
+      return
+    }
+    #expect(more.turn == nil && more.unknownFields == ["final"] && more.text == wanted.text)
+    // what the contracts refuse does not read: an empty text, a negative index, text past PARTIAL_MAX_CHARS
+    let base = try Fixture.json("spark-transcript-frame.partial").objectValue ?? [:]
+    let refusals: [[String: JSONValue]] = [
+      ["text": .string("")], ["index": .int(-1)], ["message": .string("")], ["run": .string("")],
+      ["text": .string(String(repeating: "a", count: SparkTranscriptLimits.partialMaxChars + 1))],
+    ]
+    for change in refusals {
+      let edited = JSONValue.object(base.merging(change) { $1 })
+      #expect(throws: WireDecodeError.self, "\(change.keys.sorted())") { try SparkTranscriptFrame(json: edited) }
+    }
+    #expect(SparkTranscriptLimits.partialMaxChars == 262_144)
+  }
+
   @Test("HR-V7 (S17) — the spine's line: rosetta's session id, read as the contracts read it")
   func sessionLine() throws {
     let line = try? Self.line("session")
@@ -301,6 +332,8 @@ struct SparkTranscriptWireTests {
     case .caughtUp: "caught-up"
     case .run: "run"
     case .refused: "refused"
+    case .partial: "partial"
+    case .partialClear: "partial-clear"
     }
   }
 }

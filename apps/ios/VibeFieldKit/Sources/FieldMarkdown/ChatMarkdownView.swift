@@ -8,6 +8,10 @@ import SwiftUI
 // code is the same mono at 1.45 on the fill, corners 10, padded 10 12, scrolling within itself; a list's marker stands
 // in a column of 24; a quote is set in by 10 behind a 2-wide strong hairline, in secondary ink. Blocks stand 10 apart.
 //
+// HR-V5b (vfp-9, 2026-11-28; DESIGN.md §8 "The phone's Chat", a reply as it arrives) — a growing reply ends in the
+// Mac's caret (`caret`): after the last word of its last text block (a paragraph, the last item of a closing list, the
+// last block of a closing quote); none after a fenced code block, as on the Mac.
+//
 // Item 362d — those figures are `ChatMarkdownMeasure.chat`, the default. The History tab's session document draws a
 // recorded message's words with this view at its own measure (`HistoryWords`, DESIGN.md §8 "The phone's session
 // document" → its words).
@@ -55,14 +59,17 @@ public struct ChatMarkdownMeasure: Sendable, Equatable {
 public struct ChatMarkdownView: View {
   let blocks: [ChatMarkdownBlock]
   let measure: ChatMarkdownMeasure
+  /// the words are a reply as it arrives: its last text block ends in the caret (HR-V5b)
+  let caret: Bool
 
-  public init(blocks: [ChatMarkdownBlock], measure: ChatMarkdownMeasure = .chat) {
+  public init(blocks: [ChatMarkdownBlock], measure: ChatMarkdownMeasure = .chat, caret: Bool = false) {
     self.blocks = blocks
     self.measure = measure
+    self.caret = caret
   }
 
   public var body: some View {
-    ChatMarkdownBlocks(blocks: blocks, measure: measure)
+    ChatMarkdownBlocks(blocks: blocks, measure: measure, caret: caret)
       .font(ChromeType.sans(measure.size))
       .foregroundStyle(ChromePalette.ink)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,24 +111,31 @@ public struct ChatMarkdownView: View {
   }
 }
 
-/// The blocks, 10 apart; a quote holds blocks of its own.
+/// The blocks, 10 apart; a quote holds blocks of its own. `caret`: the last block ends in the caret.
 private struct ChatMarkdownBlocks: View {
   let blocks: [ChatMarkdownBlock]
   let measure: ChatMarkdownMeasure
+  var caret = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: measure.blockGap) {
-      ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-        self.block(block)
+      ForEach(Array(blocks.enumerated()), id: \.offset) { at, block in
+        self.block(block, caret: caret && at == blocks.count - 1)
       }
     }
   }
 
+  /// A block's words, ending in the caret when it is the reply's last.
+  private func ended(_ text: Text, _ caret: Bool) -> Text {
+    caret ? Text("\(text)\(ChatInk.caret())") : text
+  }
+
   @ViewBuilder
-  private func block(_ block: ChatMarkdownBlock) -> some View {
+  private func block(_ block: ChatMarkdownBlock, caret: Bool) -> some View {
     switch block {
     case .paragraph(let lines, let strong):
-      prose(ChatMarkdownView.text(lines: lines, measure: measure).fontWeight(strong ? .semibold : nil))
+      prose(
+        ended(ChatMarkdownView.text(lines: lines, measure: measure).fontWeight(strong ? .semibold : nil), caret))
     case .code(let code):
       ScrollView(.horizontal, showsIndicators: false) {
         Text(verbatim: code)
@@ -149,13 +163,13 @@ private struct ChatMarkdownBlocks: View {
             Text(verbatim: ordered ? "\(at + 1)." : "•")
               .monospacedDigit()
               .frame(width: 24, alignment: .leading)
-            prose(ChatMarkdownView.text(lines: item, measure: measure))
+            prose(ended(ChatMarkdownView.text(lines: item, measure: measure), caret && at == items.count - 1))
           }
         }
       }
     case .quote(let inner):
       // a quote holds blocks: drawn through a type-erased view, since a view can't hold its own type
-      AnyView(ChatMarkdownBlocks(blocks: inner, measure: measure))
+      AnyView(ChatMarkdownBlocks(blocks: inner, measure: measure, caret: caret))
         .foregroundStyle(ChromePalette.inkSecondary)
         .padding(.leading, 10)
         .overlay(alignment: .leading) {

@@ -103,7 +103,7 @@ struct ChatThreadView: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       let now = Int64((context.date.timeIntervalSince1970 * 1000).rounded())
-      page(model.model(entry, away: away, now: now))
+      page(model.model(entry, away: away, now: now), preview: model.preview(now: now))
     }
     // a tap outside @'s box folds it and keeps what was typed; the flow takes its touches again once it has
     .overlay {
@@ -251,7 +251,7 @@ struct ChatThreadView: View {
   // MARK: - The page
 
   @ViewBuilder
-  private func page(_ drawn: ChatThreadModel) -> some View {
+  private func page(_ drawn: ChatThreadModel, preview: ChatStreamPreview?) -> some View {
     VStack(spacing: 0) {
       if let away, drawn.hold == nil {
         // PC-L4: the desktop's line, as the list says it, over what the phone holds
@@ -270,7 +270,7 @@ struct ChatThreadView: View {
       if let hold = drawn.hold {
         holdPlace(hold)
       } else {
-        rows(drawn.rows)
+        rows(drawn.rows, preview: preview)
       }
     }
   }
@@ -324,10 +324,17 @@ struct ChatThreadView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private func rows(_ items: [ChatThreadFlowItem]) -> some View {
+  private func rows(_ items: [ChatThreadFlowItem], preview: ChatStreamPreview?) -> some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Self.rowGap) {
-        ForEach(ChatThreads.drawn(items)) { drawn in row(drawn) }
+        ForEach(ChatThreads.page(items, preview: preview, latest: model.latest)) { paged in
+          switch paged {
+          case .row(let drawn):
+            row(drawn)
+          case .preview(_, let text, let lead):
+            growing(text, lead: lead)
+          }
+        }
       }
       .padding(.horizontal, Self.side)
       .padding(.top, 6)
@@ -445,6 +452,15 @@ struct ChatThreadView: View {
       }
     case .catchingUp(_, let words):
       ChatCatchingUp(words: words)
+    }
+  }
+
+  /// HR-V5b (vfp-9, 2026-11-28; DESIGN.md §8 "The phone's Chat", a reply as it arrives) — the reply as it arrives: its
+  /// words as a landed reply's, its face leading where the landed reply's would, ending in the Mac's caret.
+  private func growing(_ text: String, lead: Bool) -> some View {
+    HStack(alignment: .top, spacing: Self.leadGap) {
+      face(lead)
+      ChatMarkdownView(blocks: ChatMarkdown.blocks(text), caret: true)
     }
   }
 

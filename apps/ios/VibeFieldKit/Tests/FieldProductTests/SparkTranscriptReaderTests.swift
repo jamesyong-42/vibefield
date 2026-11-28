@@ -125,6 +125,24 @@ private final class Naps: @unchecked Sendable {
   }
 }
 
+/// The reader's clock for a stream's linger: each wait moves it on by what was asked, at once.
+private final class StreamClock: @unchecked Sendable {
+  private let lock = NSLock()
+  private var at: Int64 = 1_764_237_600_000
+  private var taken: [Duration] = []
+  var now: Int64 { lock.withLock { at } }
+  var waits: [Duration] { lock.withLock { taken } }
+  var sleep: SparkTranscriptReader.Sleep {
+    { [self] duration in
+      lock.withLock {
+        taken.append(duration)
+        at += Int64(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+      }
+      await Task.yield()
+    }
+  }
+}
+
 @MainActor
 private func waitFor(_ what: String, timeout: Duration = .seconds(5), _ condition: @MainActor () async -> Bool) async {
   let deadline = ContinuousClock.now.advanced(by: timeout)
@@ -431,6 +449,30 @@ struct SparkTranscriptReaderTests {
     try await Task.sleep(for: .milliseconds(50))
     #expect(door.asked.count == 1 && naps.all.isEmpty)
     #expect(reader.reading == .reading)
+  }
+
+  @Test("HR-V5b (S18) — a reply as it arrives is held by its run, cleared at its end, gone 2 s after and at a stop")
+  func stream() async throws {
+    let transport = TranscriptTransport()
+    let clock = StreamClock()
+    let reader = SparkTranscriptReader(
+      spark: Golden.spark, door: TranscriptDoor(), transport: transport, sleep: clock.sleep,
+      clock: { clock.now })
+    reader.start()
+    let socket = try await caughtUp(transport, [(Golden.latest, "run")])
+    try await socket.feed(try Fixture.json("spark-transcript-frame.partial"))
+    await waitFor("the reply as it arrives") { reader.stream["r1"]?.text == "The badge took its ink" }
+    // a frame this build does not know is passed over, and what is held stays
+    await socket.feedText(#"{"type":"partial-future","run":"r1"}"#)
+    // its clear: held 2 s more (the reader's own linger), then gone
+    try await socket.feed(try Fixture.json("spark-transcript-frame.partial-clear"))
+    await waitFor("the clear") { reader.stream.isEmpty }
+    #expect(clock.waits.contains(.milliseconds(ChatThreadStreams.lingerMs)), "\(clock.waits)")
+    // a stop leaves nothing drawn of it
+    try await socket.feed(try Fixture.json("spark-transcript-frame.partial"))
+    await waitFor("the next reply") { reader.stream["r1"] != nil }
+    reader.cancel()
+    #expect(reader.stream.isEmpty)
   }
 
   @Test("the latest conversation is the runs from the last fresh start")

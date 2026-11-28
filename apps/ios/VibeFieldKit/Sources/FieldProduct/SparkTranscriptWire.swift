@@ -36,6 +36,8 @@ public enum SparkTranscriptLimits {
   public static let servePort = 9426
   /// The door that hands a ticket (`methods.ts`).
   public static let openTicketMethod = "compose.sparks.transcript.openTicket"
+  /// `SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS`: the most a streamed reply's text carries (HR-V5b, S18).
+  public static let partialMaxChars = 262_144
 }
 
 // MARK: - Ids and bounds (spark-transcript.ts, workspace.ts, compose.ts, agent-session.ts)
@@ -321,6 +323,47 @@ public struct SparkTranscriptRun: Sendable, Equatable {
   }
 }
 
+/// HR-V5b (vfp-9, 2026-11-28; S18) — a reply as it arrives (`SparkTranscriptPartial`): the run's newest message so far,
+/// never stored, never a line of the file. `text` is the whole text so far; a newer frame for the run replaces the
+/// older one, a newer `message` included. `turn`, `turnAt` and `index` are read and kept, never judged (S18 as amended
+/// 2026-11-28: the handoff reads the view's newest turn, `ChatThreadStreams`).
+public struct SparkTranscriptPartial: Sendable, Equatable {
+  public let run: String
+  public let message: String
+  public let turn: String?
+  public let turnAt: String
+  /// the message's place among its turn's distinct messages
+  public let index: Int64
+  public let text: String
+  public let at: String
+  /// keys the wire carried that this build does not read (the tolerant reader)
+  public let unknownFields: [String]
+
+  public init(
+    run: String, message: String, turn: String?, turnAt: String, index: Int64, text: String, at: String
+  ) {
+    self.run = run
+    self.message = message
+    self.turn = turn
+    self.turnAt = turnAt
+    self.index = index
+    self.text = text
+    self.at = at
+    unknownFields = []
+  }
+
+  init(_ object: inout WireObject) throws {
+    run = try object.text("run", TranscriptWire.runId)
+    message = try object.text("message", 1...256)
+    turn = try object.typedString("turn", 1...256)
+    turnAt = try object.text("turnAt", TranscriptWire.anyText)
+    index = try object.integer("index", atLeast: 0)
+    text = try object.text("text", 1...SparkTranscriptLimits.partialMaxChars)
+    at = try object.text("at", TranscriptWire.anyText)
+    unknownFields = object.unknownFields
+  }
+}
+
 /// What the worker sends (`SparkTranscriptServerFrame`), one JSON text frame each. A type this build does not know
 /// does not read, and the reader passes it over.
 public enum SparkTranscriptFrame: Sendable, Equatable {
@@ -334,6 +377,10 @@ public enum SparkTranscriptFrame: Sendable, Equatable {
   case run(SparkTranscriptRun)
   /// the open is refused, then the socket closes: the worker's word, OPEN
   case refused(reason: String)
+  /// HR-V5b (S18) — a reply as it arrives: the run's newest message so far
+  case partial(SparkTranscriptPartial)
+  /// HR-V5b (S18) — the run's streamed text is over (its turn or the run ended)
+  case partialClear(run: String)
 
   public init(text: String) throws {
     try self.init(json: try JSONValue.parse(Data(text.utf8)))
@@ -355,6 +402,10 @@ public enum SparkTranscriptFrame: Sendable, Equatable {
       self = .run(try object.requiredObject("run", SparkTranscriptRun.init(json:)))
     case "refused":
       self = .refused(reason: try object.text("reason", TranscriptWire.reason))
+    case "partial":
+      self = .partial(try SparkTranscriptPartial(&object))
+    case "partial-clear":
+      self = .partialClear(run: try object.text("run", TranscriptWire.runId))
     default:
       throw WireDecodeError(shape: shape, reason: "`type` is `\(type)`, not a frame this build reads")
     }

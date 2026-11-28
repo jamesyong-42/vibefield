@@ -9,7 +9,9 @@ import SwiftUI
 // words that look like one; spans that don't fit the words draw none, and the words stand as typed.
 //
 // SwiftUI draws no background behind part of a Text, so a marked run carries `ChatInkMark` and `ChatInkRenderer`
-// fills its box before the glyphs. Its side padding is room in the line itself: an en space at twice the padding's
+// fills its box before the glyphs. HR-V5b (vfp-9, 2026-11-28; DESIGN.md §8 "The phone's Chat", a reply as it arrives):
+// the caret that ends a growing reply is a mark too, drawn by the renderer 1 after the last word, 2 wide and 17 tall,
+// corners 1, its foot 2 under the baseline, in the words' own ink. Its side padding is room in the line itself: an en space at twice the padding's
 // size (an en is half an em), held to the run by word joiners so a line never breaks between a mark and its room.
 
 /// A marked run of a Text: a chip you sent, or a spark's inline code. `index` keeps two marks side by side apart.
@@ -17,12 +19,20 @@ struct ChatInkMark: TextAttribute {
   enum Kind: Hashable {
     case chip
     case code
+    /// a growing reply's caret (HR-V5b)
+    case caret
   }
 
   let kind: Kind
   let index: Int
 
-  var corners: CGFloat { kind == .chip ? 6 : 5 }
+  var corners: CGFloat {
+    switch kind {
+    case .chip: 6
+    case .code: 5
+    case .caret: ChatInk.caretCorners
+    }
+  }
 }
 
 public enum ChatInk {
@@ -59,6 +69,21 @@ public enum ChatInk {
     }
   }
 
+  /// The caret's figures (DESIGN.md §8 "The phone's Chat", a reply as it arrives): 1 after the last word, 2 wide and
+  /// 17 tall, corners 1, its foot 2 under the baseline.
+  static let caretGap: CGFloat = 1
+  static let caretSize = CGSize(width: 2, height: 17)
+  static let caretCorners: CGFloat = 1
+  static let caretFoot: CGFloat = 2
+
+  /// The caret's run, set after a growing reply's last word: a word joiner holds it to that word, and an en space at
+  /// 6 (3 wide) is the room it stands in.
+  static func caret() -> Text {
+    let joiner = Text(verbatim: "\u{2060}")
+    let room = Text(verbatim: "\u{2002}").font(ChromeType.sans(2 * (caretGap + caretSize.width)))
+    return Text("\(joiner)\(room)").customAttribute(ChatInkMark(kind: .caret, index: 0))
+  }
+
   /// A mark's run: its words with room either side, `room` points wide, all of it carrying the mark.
   static func marked(_ words: Text, _ kind: ChatInkMark.Kind, _ index: Int, room: CGFloat) -> Text {
     let side = Text(verbatim: "\u{2002}").font(ChromeType.sans(2 * room))
@@ -83,15 +108,25 @@ public struct ChatInkRenderer: TextRenderer {
           boxes.append((mark, box))
         }
       }
-      for (mark, box) in boxes {
+      for (mark, box) in boxes where mark.kind != .caret {
         let shape = Path(roundedRect: box.insetBy(dx: 0, dy: -1), cornerRadius: mark.corners, style: .continuous)
         switch mark.kind {
         case .chip:
           context.fill(shape, with: .color(ChromePalette.menuSurface))
           context.stroke(shape, with: .color(ChromePalette.ruleStrong), lineWidth: 1)
-        case .code:
+        case .code, .caret:
           context.fill(shape, with: .color(ChromePalette.fill))
         }
+      }
+      // the caret: 1 after the last word, its foot 2 under the line's baseline, in the words' ink
+      if let caret = boxes.first(where: { $0.mark.kind == .caret }) {
+        let baseline = line.typographicBounds.origin.y
+        let rect = CGRect(
+          x: caret.box.minX + ChatInk.caretGap, y: baseline + ChatInk.caretFoot - ChatInk.caretSize.height,
+          width: ChatInk.caretSize.width, height: ChatInk.caretSize.height)
+        context.fill(
+          Path(roundedRect: rect, cornerRadius: ChatInk.caretCorners, style: .continuous),
+          with: .color(ChromePalette.ink))
       }
     }
     for line in layout {

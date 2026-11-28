@@ -23,6 +23,8 @@ import os
 @MainActor
 protocol ChatThreadReader: AnyObject {
   var reading: SparkTranscriptReading { get }
+  /// HR-V5b (S18) — the replies as they arrive, by run, as the record's socket streams them
+  var stream: ChatStreamHeld { get }
   /// HR-V7 (S17 item 2) — whether the keeping desktop writes the spine, as its latest ticket said; nil before one
   var writesSpine: Bool? { get }
   func start()
@@ -34,6 +36,8 @@ protocol ChatThreadReader: AnyObject {
 extension ChatThreadReader {
   /// A reader that hears no ticket does not say.
   var writesSpine: Bool? { nil }
+  /// A reader that hears no stream holds none.
+  var stream: ChatStreamHeld { [:] }
 }
 
 extension SparkTranscriptReader: ChatThreadReader {}
@@ -244,12 +248,55 @@ enum ChatThreads {
       return ChatDrawnRow(id: repeats == 0 ? item.key : "\(item.key)#\(repeats)", item: item)
     }
   }
+
+  /// HR-V5b (vfp-9, 2026-11-28; S18; DESIGN.md §8 "The phone's Chat") — the page's rows: the thread's, and the reply as
+  /// it arrives where one is drawn (`ChatThread.preview`), at the thread's foot as on the Mac: in Thinking…'s place,
+  /// with its lead; else at the foot, above Catching up…, its face leading unless the newest turn already holds a
+  /// reply. With none drawn, the thread's rows as they are.
+  static func page(
+    _ items: [ChatThreadFlowItem], preview: ChatStreamPreview?, latest: ChatStreamLatest?
+  ) -> [ChatPageRow] {
+    var rows = drawn(items).map(ChatPageRow.row)
+    guard let preview else { return rows }
+    if let at = rows.firstIndex(where: { $0.thinkingLead != nil }), let lead = rows[at].thinkingLead {
+      rows[at] = .preview(run: preview.run, text: preview.text, lead: lead)
+      return rows
+    }
+    let lead = latest.map { $0.replies == 0 } ?? true
+    let at = rows.last?.catchingUp == true ? rows.count - 1 : rows.count
+    rows.insert(.preview(run: preview.run, text: preview.text, lead: lead), at: at)
+    return rows
+  }
 }
 
 /// One row as the page draws it: the fold's row, and the identity the page gives it.
 struct ChatDrawnRow: Identifiable, Equatable {
   let id: String
   let item: ChatThreadFlowItem
+}
+
+/// HR-V5b — one row of the page: the thread's own, or the reply as it arrives at its foot.
+enum ChatPageRow: Identifiable, Equatable {
+  case row(ChatDrawnRow)
+  case preview(run: String, text: String, lead: Bool)
+
+  var id: String {
+    switch self {
+    case .row(let drawn): drawn.id
+    case .preview(let run, _, _): "preview:\(run)"
+    }
+  }
+
+  /// Thinking…'s lead, for Thinking… alone.
+  var thinkingLead: Bool? {
+    if case .row(let drawn) = self, case .thinking(_, _, let lead) = drawn.item { return lead }
+    return nil
+  }
+
+  var catchingUp: Bool {
+    if case .row(let drawn) = self, case .catchingUp = drawn.item { return true }
+    return false
+  }
 }
 
 /// The arrival pill's count (History's): rows that land while you read up the page. At the foot nothing is new; a row
@@ -317,6 +364,10 @@ final class ChatThread {
   private(set) var heldSpine: Bool?
   /// HR-V7 — each stretch opened in place, by its row's key: its rows as read, once.
   private(set) var runRows: [String: ChatRunRows] = [:]
+  /// HR-V5b (vfp-9, 2026-11-28; S18 as amended 2026-11-28) — each streamed message with what the handoff kept of it,
+  /// judged in each render against the conversation's newest turn and kept after it (the Mac's `useStreamPreviews`):
+  /// not observed, so keeping it draws nothing again.
+  @ObservationIgnored private var previews: ChatStreamPreviews = [:]
   /// A send, or the head's Wake, holds the thread: one act at a time.
   private(set) var busy = false
   /// The head's Wake runs ("Waking…").
@@ -409,6 +460,19 @@ final class ChatThread {
   func retry() {
     chain?.retry()
   }
+
+  /// HR-V5b (vfp-9, 2026-11-28; S18 as amended 2026-11-28; DESIGN.md §8 "The phone's Chat") — the reply as it
+  /// arrives that this render draws at the thread's foot, if any: what the reader streams, each message judged against
+  /// the conversation's newest turn of this same render (none while no session of the chain is held: no view is
+  /// drawn), and the outcome kept for the next render. Never beside its landed row.
+  func preview(now: Int64) -> ChatStreamPreview? {
+    let held = ChatThreadStreams.at(reader?.stream ?? [:], now: now)
+    previews = ChatThreadStreams.previewsOf(held, previews, latest)
+    return ChatThreadStreams.previewOf(previews, latest, now: now)
+  }
+
+  /// HR-V5b — the conversation's newest turn, as the handoff reads it: none while no session of the chain is held.
+  var latest: ChatStreamLatest? { (chain ?? heldChain)?.latest }
 
   /// HR-V7 — the thread's place for `entry`, now: its rows, or a hold (`ChatThreadModels.model`).
   func model(_ entry: SparkEntry, away: ChatAway?, now: Int64) -> ChatThreadModel {

@@ -77,6 +77,19 @@ public enum ConversationTurns {
     return out
   }
 
+  /// The turn as the handoff of a reply as it arrives reads it (HR-V5b, vfp-9, 2026-11-28; S18; the shared view's
+  /// `latestOf`): its session, its newest reply's ordinal, and how many replies it holds.
+  public static func latest(_ session: String, _ turn: ConversationTurn) -> ChatStreamLatest {
+    var replies = 0
+    var last: Int64?
+    for part in turn.parts {
+      guard case .reply(let entry) = part else { continue }
+      replies += 1
+      last = entry.ordinal
+    }
+    return ChatStreamLatest(sessionId: session, lastReplyOrdinal: last, replies: replies)
+  }
+
   /// A stretch's opened row as the thread's rules read it (`ChatThreadRules.rowWords`): the row's every field, as
   /// rosetta sent it (vfp-6b, 2026-11-28).
   public static func row(_ entry: TimelineEntry) -> FieldProduct.JSONValue {

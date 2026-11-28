@@ -1,0 +1,10 @@
+{
+  "type": "partial",
+  "run": "r1",
+  "message": "msg_01",
+  "turn": "t9",
+  "turnAt": "2026-11-27T10:00:01.000Z",
+  "index": 0,
+  "text": "The badge took its ink",
+  "at": "2026-11-27T10:00:02.120Z"
+}

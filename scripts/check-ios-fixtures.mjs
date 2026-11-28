@@ -395,6 +395,9 @@ const sparkFixtures = [
 const transcriptFixtures = [
   "spark-transcript-frame.caught-up.json",
   "spark-transcript-frame.line.json",
+  // HR-V5b (vfp-9, 2026-11-28; S18) — a reply as it arrives on the record's socket, and its clear
+  "spark-transcript-frame.partial.json",
+  "spark-transcript-frame.partial-clear.json",
   "spark-transcript-frame.ready.json",
   "spark-transcript-frame.refused.json",
   "spark-transcript-frame.run.json",
@@ -502,7 +505,8 @@ const requiredMirrors = [
   ["sparks", sparkFixtures, ["Tests/FieldProductTests"]],
   // IOS-12c (M-c1) — the phone's Chat: the markdown golden (in its own folder), and the say door's wire
   ["chat", chatFlowGoldens.map((name) => `chat-flow/${name}`), ["Tests/FieldProductTests"]],
-  // HR-V7 (S20.4) — the thread's goldens (in their own folder), which the kit's ChatThreadRules is held to
+  // HR-V7 (S20.4) — the thread's goldens (in their own folder), which the kit's ChatThreadRules is held to; and
+  // HR-V5b (vfp-9, S18) the handoff golden among them, which the kit's ChatThreadStreams is held to
   ["chat", chatThreadGoldens.map((name) => `chat-thread/${name}`), ["Tests/FieldProductTests"]],
   // ES-5a — the starters' golden, written by the Mac's own model, which the kit's ChatStarters is held to
   ["chat", ["chat-starters/chat-starters.golden.json"], ["Tests/FieldProductTests"]],

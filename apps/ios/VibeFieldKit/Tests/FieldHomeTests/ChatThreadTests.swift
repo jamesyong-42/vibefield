@@ -38,6 +38,8 @@ struct ChatThreadTests {
     var reading: SparkTranscriptReading
     /// HR-V7 — what the keeping desktop's ticket said of the spine (nil: none heard yet)
     var writesSpine: Bool?
+    /// HR-V5b — the replies as they arrive, as the record's socket streams them
+    var stream: ChatStreamHeld = [:]
     var started = 0
     var whole = 0
     var reconnects = 0
@@ -937,6 +939,91 @@ struct ChatThreadTests {
     // opened again, nothing is read again
     await thread.openRun(key: key, session: "s1", turn: "t1", first: 11, last: 13)
     #expect(session.rowAsks.count == 4)
+    thread.close()
+  }
+
+  // MARK: - HR-V5b (vfp-9): a reply as it arrives
+
+  /// A turn of `session` holding one reply row at `ordinal`, as History's service sends it.
+  static func replied(_ key: String, session: String, ordinal: Int64) throws -> ConversationTurn {
+    let json = """
+      {"key":"\(key)","session_id":"\(session)","first_ordinal":\(ordinal - 1),"last_ordinal":\(ordinal),"prompt":null,
+       "parts":[{"kind":"reply","row":{"timeline_id":"r\(ordinal)","session_id":"\(session)","ordinal":\(ordinal),
+        "group":{"derivation":"native","id":"g\(ordinal)","kind":"agent_cycle"},
+        "response":{"derivation":"native","id":"resp-\(ordinal)"},"block_index":0,"native_id":"n\(ordinal)",
+        "parent_native_id":null,"parent_tool_native_id":null,"at":1764099970000,"model":null,"effort":null,
+        "body":{"type":"text","text":"The badge took its ink."},
+        "usage":{"billed_pico_usd":null,"cache_read":null,"cache_write":null,"cache_write_1h":null,"input":null,
+         "output":null,"requests":null,"route":null,"scope":"request","service_tier":null,"thinking":null,
+         "web_searches":null},
+        "provenance":{"agent_version":"2.1.240","src_cursor":7,"src_offset":82000}}}],
+       "parts_omitted":0,"first_at":1762419661000,"last_at":1762419665000,"outcome":{"state":"open"}}
+      """
+    return try JSONDecoder().decode(ConversationTurn.self, from: Data(json.utf8))
+  }
+
+  static func partial(_ message: String, _ text: String, at: String) -> SparkTranscriptPartial {
+    SparkTranscriptPartial(
+      run: "run-sp-7k2m9q4x", message: message, turn: nil, turnAt: "2026-11-06T09:00:01.000Z", index: 0, text: text,
+      at: at)
+  }
+
+  @Test("the reply as it arrives stands in Thinking…'s place, else at the foot above Catching up…, never doubled")
+  func pageFoot() {
+    let frame = ChatStreamFrame(Self.partial("msg_01", "The badge", at: "2026-11-06T09:00:02.000Z"))
+    let preview = ChatStreamPreview(frame: frame, baseline: ChatStreamBaseline(nil), hidden: false)
+    let hello: ChatThreadFlowItem = .day(key: "d1", words: "Today")
+    let thinking: ChatThreadFlowItem = .thinking(key: "thinking", words: "Thinking…", lead: false)
+    let catching: ChatThreadFlowItem = .catchingUp(key: "catching-up", words: "Catching up…")
+    let growing = { (lead: Bool) in ChatPageRow.preview(run: "run-sp-7k2m9q4x", text: "The badge", lead: lead) }
+    // none drawn: the thread's rows as they are
+    let plain = ChatThreads.page([hello, thinking], preview: nil, latest: nil).map { $0.id }
+    #expect(plain == ["d1", "thinking"])
+    // in Thinking…'s place, with its lead
+    let replaced = ChatThreads.page([hello, thinking], preview: preview, latest: nil)
+    let replacedIds = replaced.map { $0.id }
+    #expect(replacedIds == ["d1", "preview:run-sp-7k2m9q4x"])
+    #expect(replaced.last == growing(false))
+    // no Thinking…: at the foot, above Catching up…; its face leads while the newest turn holds no reply
+    let footed = ChatThreads.page(
+      [hello, catching], preview: preview, latest: ChatStreamLatest(sessionId: "s1", lastReplyOrdinal: nil))
+    let footedIds = footed.map { $0.id }
+    #expect(footedIds == ["d1", "preview:run-sp-7k2m9q4x", "catching-up"])
+    #expect(footed[1] == growing(true))
+    let after = ChatThreads.page(
+      [hello], preview: preview, latest: ChatStreamLatest(sessionId: "s1", lastReplyOrdinal: 9, replies: 1))
+    #expect(after.last == growing(false))
+  }
+
+  @Test("the thread draws the reader's growing reply until its row lands from History, then never again")
+  func previewHandsOff() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.spined("s1")
+    thread.follow()
+    await settle("the session's read") { road.sessions["s1"]?.handlers != nil }
+    let session = try #require(road.sessions["s1"])
+    // the newest turn holds its reply at 845: the baseline
+    session.handlers?.onSnapshot?(([try Self.replied("t1", session: "s1", ordinal: 845)], "w", false, false))
+    #expect(thread.latest == ChatStreamLatest(sessionId: "s1", lastReplyOrdinal: 845, replies: 1))
+    reader.stream = ChatThreadStreams.heard([:], Self.partial("msg_02", "Then the scrubber", at: "2026-11-06T09:00:03Z"))
+    let now: Int64 = 1_762_419_700_000
+    #expect(thread.preview(now: now)?.text == "Then the scrubber")
+    // it grows
+    reader.stream = ChatThreadStreams.heard(
+      reader.stream, Self.partial("msg_02", "Then the scrubber took", at: "2026-11-06T09:00:04Z"))
+    #expect(thread.preview(now: now)?.text == "Then the scrubber took")
+    // the reply lands (a reply past the baseline): the render that draws the row draws no preview
+    session.handlers?.onTurn?(try Self.replied("t1", session: "s1", ordinal: 846))
+    #expect(thread.preview(now: now) == nil)
+    // and the same message is never drawn again, whatever the view tells next
+    reader.stream = ChatThreadStreams.heard(
+      reader.stream, Self.partial("msg_02", "Then the scrubber took its", at: "2026-11-06T09:00:05Z"))
+    #expect(thread.preview(now: now) == nil)
     thread.close()
   }
 

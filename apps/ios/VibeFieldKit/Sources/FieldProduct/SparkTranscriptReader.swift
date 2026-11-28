@@ -180,11 +180,18 @@ public final class SparkTranscriptReader {
   public private(set) var writesSpine: Bool?
   /// lines heard of a kind this build does not read (logged once)
   @ObservationIgnored public private(set) var skipped = 0
+  /// HR-V5b (vfp-9, 2026-11-28; S18) — the replies as they arrive, by run: each run's newest frame of the record's
+  /// socket, and when its stream was cleared; a cleared one leaves `ChatThreadStreams.lingerMs` later. Never stored.
+  public private(set) var stream: ChatStreamHeld = [:]
 
   @ObservationIgnored private let door: any SparkTranscriptDoor
   @ObservationIgnored private let transport: any ProductTransport
   @ObservationIgnored private let sleep: Sleep
   @ObservationIgnored private let openTimeout: Duration
+  /// epoch ms, as the stream's clears and their linger read it
+  @ObservationIgnored private let clock: @MainActor () -> Int64
+  /// the linger's wait, after which a cleared stream leaves
+  @ObservationIgnored private var lingering: Task<Void, Never>?
 
   @ObservationIgnored private var runs: [SparkTranscriptRun] = []
   @ObservationIgnored private var lines: [String: [SparkTranscriptKnownLine]] = [:]
@@ -210,7 +217,8 @@ public final class SparkTranscriptReader {
     spark: String, device: String? = nil, door: any SparkTranscriptDoor, transport: any ProductTransport,
     whole: Bool = false, held: SparkTranscriptReading = .reading,
     sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
-    openTimeout: Duration = .milliseconds(SparkTranscriptLimits.openTimeoutMs)
+    openTimeout: Duration = .milliseconds(SparkTranscriptLimits.openTimeoutMs),
+    clock: @escaping @MainActor () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
   ) {
     self.spark = spark
     self.device = device
@@ -219,6 +227,7 @@ public final class SparkTranscriptReader {
     self.whole = whole
     self.sleep = sleep
     self.openTimeout = openTimeout
+    self.clock = clock
     if case .ready(let runs, let lines, let dropped, _) = held {
       self.runs = runs
       self.lines = lines
@@ -263,6 +272,10 @@ public final class SparkTranscriptReader {
     task?.cancel()
     task = nil
     dropSocket()
+    // a reading kept on screen after its reader stopped draws no growing reply of it (the Mac's `dispose`)
+    lingering?.cancel()
+    lingering = nil
+    stream = [:]
   }
 
   // MARK: - The loop
@@ -346,6 +359,8 @@ public final class SparkTranscriptReader {
     defer {
       deadline.cancel()
       if socket?.number == number { socket = nil }
+      // the socket ended: every run's stream cleared at once; the worker sends the newest to the next open (S18)
+      clearStream(ChatThreadStreams.clearedAll(stream, now: clock()))
     }
     let open = SparkTranscriptOpen(
       ticket: ticket.ticket, runs: wanted.map { .init(run: $0.runtimeRunId, after: lines[$0.runtimeRunId]?.last?.seq) })
@@ -391,6 +406,29 @@ public final class SparkTranscriptReader {
     case .refused(let reason):
       // the worker closes the socket after it: the close asks again
       Self.logger.info("the transcript worker refused the open: \(reason, privacy: .public)")
+    case .partial(let partial):
+      stream = ChatThreadStreams.heard(stream, partial)
+    case .partialClear(let run):
+      clearStream(ChatThreadStreams.cleared(stream, run: run, now: clock()))
+    }
+  }
+
+  /// A stream cleared: what it holds stays `ChatThreadStreams.lingerMs` more, then leaves (the Mac's `leaveLater`; a
+  /// wait that wakes short of the linger waits again for the time left).
+  private func clearStream(_ next: ChatStreamHeld) {
+    guard next != stream else { return }
+    stream = next
+    lingering?.cancel()
+    // a pass for each cleared stream at most: each wait ends at the first one's leaving
+    let passes = next.count + 1
+    lingering = Task { [weak self] in
+      for _ in 0..<passes {
+        guard let self, !Task.isCancelled, let left = ChatThreadStreams.lingerLeft(self.stream, now: self.clock())
+        else { return }
+        do { try await self.sleep(.milliseconds(left)) } catch { return }
+        guard !Task.isCancelled else { return }
+        self.stream = ChatThreadStreams.at(self.stream, now: self.clock())
+      }
     }
   }
 
