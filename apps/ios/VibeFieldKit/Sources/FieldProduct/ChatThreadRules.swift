@@ -146,12 +146,16 @@ public struct ChatThreadTurn: Sendable, Equatable {
     if let row = json["prompt"], row.objectValue != nil {
       var text = ""
       var preview = false
-      if row["body"]?["type"]?.stringValue == "user", let words = row["body"]?["text"], words.objectValue != nil {
-        if words["type"]?.stringValue == "inline" {
+      // a user's words: inline, or a stored member's preview; any other kind of text reads as no words
+      if row["body"]?["type"]?.stringValue == "user", let words = row["body"]?["text"] {
+        switch words["type"]?.stringValue {
+        case "inline":
           text = words["text"]?.stringValue ?? ""
-        } else {
+        case "member":
           text = words["preview"]?.stringValue ?? ""
           preview = true
+        default:
+          break
         }
       }
       prompt = Prompt(at: row["at"]?.intValue, text: text, preview: preview)
@@ -256,11 +260,21 @@ public struct ChatThreadAct: Sendable, Equatable {
   public let crew: String?
 }
 
-/// A turn the record says failed (item 230).
+/// A turn the record says failed (item 230). Drawn in the honest lines' look, with no face: placed as an item it leads
+/// nothing.
 public struct ChatThreadFailedLine: Sendable, Equatable {
   public let key: String
   public let at: Int64
   public let words: String
+  /// the session its run held when the record wrote it (the run's last `session` line before it), else nil (S20.2)
+  public let session: String?
+
+  public init(key: String, at: Int64, words: String, session: String? = nil) {
+    self.key = key
+    self.at = at
+    self.words = words
+    self.session = session
+  }
 }
 
 /// One of VibeField's facts, in its record's order.
@@ -285,10 +299,13 @@ public enum ChatThreadFact: Sendable, Equatable {
     }
   }
 
-  /// whose it is, for the agent's lead: a say is yours, an act and a failed line the agent's
+  /// whose it is, for the agent's lead: a say is yours, an act the agent's, a failed line no one's
   var side: ChatThreadRules.Side {
-    if case .say = self { return .person }
-    return .agent
+    switch self {
+    case .say: .person
+    case .act: .agent
+    case .failed: .none
+    }
   }
 }
 
@@ -475,9 +492,13 @@ public enum ChatThreadRules {
       var facts: [ChatThreadFact] = []
       var crews: [String: Int] = [:]
       for run in conversation.runs {
+        // the session the run holds as its lines go (S17): a failed line is its session's (S20.2)
+        var session: String?
         for line in lines[run] ?? [] {
           let at = SparkEntries.time(line.at)
           switch line.body {
+          case .session(let id):
+            session = id
           case .you(let you):
             // words typed into the terminal are never drawn from the record (S20.1)
             if you.via == "terminal" { break }
@@ -506,7 +527,8 @@ public enum ChatThreadRules {
             if edge == "failed" {
               facts.append(
                 .failed(
-                  ChatThreadFailedLine(key: "failed:\(run):\(line.seq)", at: at, words: ChatFlowWords.failed(name))))
+                  ChatThreadFailedLine(
+                    key: "failed:\(run):\(line.seq)", at: at, words: ChatFlowWords.failed(name), session: session)))
             }
           default:
             break
@@ -580,8 +602,10 @@ public enum ChatThreadRules {
     let sayWords = says.map { promptWords($0.text) }
     for prompt in prompts {
       guard let promptAt = prompt.at else { continue }
-      // a member's preview may be cut inside its last character: it is dropped before the words are read
-      let words = promptWords(prompt.preview ? String(prompt.text.dropLast()) : prompt.text)
+      // a member's preview may be cut inside its last character: it is dropped first (from its words, a code point, as
+      // the Mac drops it), and the rest is a start
+      let read = promptWords(prompt.text)
+      let words = prompt.preview ? String(String.UnicodeScalarView(read.unicodeScalars.dropLast())) : read
       if words.isEmpty { continue }
       for (index, say) in says.enumerated() {
         let same = prompt.preview ? sayWords[index].hasPrefix(words) : sayWords[index] == words
@@ -629,42 +653,68 @@ public enum ChatThreadRules {
     return at <= (turn.lastAt ?? from) + failedLineGraceMs
   }
 
-  /// The record's failed lines placed (S20.2 as amended): the one each turn draws after it, by its row's key, and the
-  /// lines no turn's span holds, which stand as items. A line two spans hold belongs to the later turn alone; a turn
+  /// The record's failed lines placed (S20.2 as amended, the Mac's `recordFailedPlacesOf`): the one each turn draws
+  /// after it, by its row's key, and the lines no turn's span holds, which stand as items. The lines are taken in time
+  /// order. A line belongs to the LATEST turn whose span holds it (by first activity, then the chain's order); a turn
   /// that reads `unknown` or `open` draws the first line it holds, one at most; a turn that reads `failed` draws its own
-  /// outcome instead, and a turn that reads anything else draws none. A line no span holds is not drawn when the turn
-  /// before it reads `failed` (the service already says so).
+  /// outcome instead, and a turn cut off, stopped or finished draws none. A line no span holds stands as an item by its
+  /// time, unless the last turn before it in its session reads `failed`.
   static func failedLines(
     chain: [String], turns: [String: [ChatThreadTurn]], facts: [ChatThreadFact]
   ) -> (drawnAfter: [String: ChatThreadFailedLine], unheld: [ChatThreadFailedLine]) {
-    var ordered: [(key: String, turn: ChatThreadTurn, at: Int64?)] = []
-    var before: Int64?
+    struct Span {
+      let key: String
+      let session: String
+      let turn: ChatThreadTurn
+      let place: Int
+
+      /// later by first activity, then by the chain's order
+      func later(than other: Span) -> Bool {
+        let (mine, theirs) = (turn.firstAt ?? 0, other.turn.firstAt ?? 0)
+        return mine != theirs ? mine > theirs : place > other.place
+      }
+    }
+    var spans: [Span] = []
     for session in chain {
       for turn in turns[session] ?? [] {
-        let at = turn.firstAt ?? before
-        ordered.append(("t:\(session):\(turn.key)", turn, at))
-        before = at
+        spans.append(Span(key: "t:\(session):\(turn.key)", session: session, turn: turn, place: spans.count))
       }
     }
-    var owned: [String: ChatThreadFailedLine] = [:]
-    var unheld: [ChatThreadFailedLine] = []
-    for fact in facts {
-      guard case .failed(let line) = fact else { continue }
-      if let owner = ordered.last(where: { spanHolds($0.turn, line.at) }) {
+    let lines = facts.enumerated().compactMap { order, fact -> (line: ChatThreadFailedLine, order: Int)? in
+      if case .failed(let line) = fact { return (line, order) }
+      return nil
+    }.sorted { a, b in a.line.at != b.line.at ? a.line.at < b.line.at : a.order < b.order }
+    var after: [String: ChatThreadFailedLine] = [:]
+    var unheld: [String] = []
+    for (line, _) in lines {
+      var owner: Span?
+      for span in spans where spanHolds(span.turn, line.at) {
+        if let held = owner, !span.later(than: held) { continue }
+        owner = span
+      }
+      if let owner {
         let state = turnState(owner.turn.state)
-        guard state == "unknown" || state == "open" else { continue }
-        // one line a turn: the first its span holds
-        if let held = owned[owner.key], held.at <= line.at { continue }
-        owned[owner.key] = line
+        // at most one a turn: the first its span holds
+        if state == "unknown" || state == "open", after[owner.key] == nil { after[owner.key] = line }
         continue
       }
-      if let previous = ordered.last(where: { ($0.at ?? .max) <= line.at }), turnState(previous.turn.state) == "failed"
-      {
-        continue
+      // no span holds it: an item by its time, unless History's service says the turn before it failed
+      var before: Span?
+      for span in spans where span.session == line.session {
+        guard let first = span.turn.firstAt, first <= line.at else { continue }
+        if let held = before, !span.later(than: held) { continue }
+        before = span
       }
-      unheld.append(line)
+      if let before, turnState(before.turn.state) == "failed" { continue }
+      unheld.append(line.key)
     }
-    return (owned, unheld)
+    // the items stand in the facts' order
+    let items = Set(unheld)
+    let ordered = facts.compactMap { fact -> ChatThreadFailedLine? in
+      if case .failed(let line) = fact, items.contains(line.key) { return line }
+      return nil
+    }
+    return (after, ordered)
   }
 
   /// The sides a turn row opens and ends on, as the shared view reads them for the agent's lead: a prompt is yours,
@@ -1003,7 +1053,6 @@ public enum ChatThreadRules {
 
     // ── the rows ──
     let many = Set(spine.chain.compactMap { spine.conversationOf[$0]?.index }).count > 1
-    var failedDrawn = Set<String>()
     var before: String?
     for row in rows {
       switch row.kind {
@@ -1069,7 +1118,7 @@ public enum ChatThreadRules {
         if let outcome = Self.outcomeWords(turn.state, name: name) {
           flow.append(.failed(key: "failed:\(session):\(turn.key)", from: .history, words: outcome))
         }
-        if let line = placed.drawnAfter[row.key], failedDrawn.insert(line.key).inserted {
+        if let line = placed.drawnAfter[row.key] {
           flow.append(.failed(key: line.key, from: .record, words: line.words))
         }
       case .item:
@@ -1081,9 +1130,7 @@ public enum ChatThreadRules {
           flow.append(
             .act(key: act.key, what: act.what, words: act.words, crew: act.crew, lead: leads.contains(row.key)))
         case .failed(let line):
-          if failedDrawn.insert(line.key).inserted {
-            flow.append(.failed(key: line.key, from: .record, words: line.words))
-          }
+          flow.append(.failed(key: line.key, from: .record, words: line.words))
         }
       case .tail:
         if input.catchingUp {

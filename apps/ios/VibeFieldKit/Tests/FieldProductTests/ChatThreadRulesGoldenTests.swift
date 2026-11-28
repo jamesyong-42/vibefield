@@ -29,8 +29,9 @@ struct ChatThreadRulesAmendedTests {
       pending: false)
   }
 
+  /// A record failed line of the one session the flow reads.
   static func failed(_ key: String, at: Int64) -> ChatThreadFact {
-    .failed(ChatThreadFailedLine(key: key, at: at, words: ChatFlowWords.failed("Vela")))
+    .failed(ChatThreadFailedLine(key: key, at: at, words: ChatFlowWords.failed("Vela"), session: "s1"))
   }
 
   static func turn(_ key: String, from: Int64, to: Int64?, state: String, prompt: String? = nil) -> ChatThreadTurn {
