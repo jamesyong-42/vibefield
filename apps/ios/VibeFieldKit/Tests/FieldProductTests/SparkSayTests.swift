@@ -32,7 +32,7 @@ struct SparkSayTests {
     #expect(delivered.state == "delivered" && delivered.position == nil)
     // a state this build does not name is kept as it came: the flow says nothing for it
     let other = try SparkSayResult(
-      json: ChatFlowGoldenTests.with(try Fixture.json("compose-sparks-say.queued"), ["state": .string("migrated")]))
+      json: ChatFlowFactsTests.with(try Fixture.json("compose-sparks-say.queued"), ["state": .string("migrated")]))
     #expect(other.state == "migrated")
     #expect(ChatFlows.receipt(other.state, Self.idle, last: true) == nil)
   }
@@ -44,7 +44,7 @@ struct SparkSayTests {
       ["queued": .bool(false)], ["requestId": .string("short")], ["position": .int(0)], ["state": .string("")],
     ] {
       #expect(throws: (any Error).self, "\(change)") {
-        try SparkSayResult(json: ChatFlowGoldenTests.with(queued, change))
+        try SparkSayResult(json: ChatFlowFactsTests.with(queued, change))
       }
     }
   }

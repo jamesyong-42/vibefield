@@ -1,19 +1,18 @@
 import Foundation
 
-// IOS-12c (M-c1; PC-L1, one Chat; DESIGN.md §8 "Chat's thread", §9 "Chat's words") — THE FLOW, AS DATA, on the phone:
-// field-app's `transcriptItemsOf` (`packages/field-app/src/chat/transcript-items.ts`), ported line for line and held
-// to the goldens that fold writes (`packages/field-app/test/fixtures/chat-flow/`, ChatFlowGoldenTests). Pure: Chat's
-// reading of the spark, its record as the reader holds it (`SparkTranscriptReading`, SP-7a's M-b) and this phone's own
-// sends the record does not show yet, in; the flow's rows, top to bottom, out. The latest conversation (its runs
-// joined) is drawn, the earlier ones behind one row until asked for; your words with their chips and their receipt,
-// its replies whole, its tools one line a turn by kind, VibeField's own acts, the hello while the spark is new and its
-// conversation empty, Thinking… while its own run works, day lines, and the four honest lines (the fourth, a turn
-// that couldn't finish: item 230, 2026-11-12). A word this build does
-// not know draws no word of its own (the tolerant reader).
+// IOS-12c (M-c1; PC-L1, one Chat; DESIGN.md §8 "Chat's thread", §9 "Chat's words") — WHAT CHAT READS OF A SPARK, AND
+// ITS WORDS, on the phone: the facts the Mac reads of a spark's entry (`ChatFlowSpark`), this phone's sends the record
+// does not show yet, a bubble's receipt, and Chat's words, which the thread's rules (`ChatThreadRules`) draw with.
+// HR-V7 (vfp-7, 2026-11-28; S20.5) — the record's fold that stood here (field-app's `transcriptItemsOf`, ported line
+// for line and held to the nine `chat-flow.*` goldens) is retired with those goldens: the thread draws History's turns
+// and VibeField's facts (`ChatThreadRules`, held to the `chat-thread` goldens), and the fold read by nothing since
+// vfp-6b goes, with its rows (`ChatFlowItem`, `ChatFlow`), its honest kinds (`ChatHonest`) and the two lines only it
+// said (the record began after the spark first worked; a part written while VibeField restarted). A word this build
+// does not know draws no word of its own (the tolerant reader).
 //
-// The fold reads a spark as `ChatFlowSpark`: the nine facts the Mac's fold reads of its entry, and nothing else. Each
-// plane derives them from its own entry; the phone's derivation is `ChatFlowSpark(entry:)`, below, with its one
-// departure stated there.
+// The thread reads a spark as `ChatFlowSpark`: the nine facts the Mac reads of its entry, and nothing else. Each plane
+// derives them from its own entry; the phone's derivation is `ChatFlowSpark(entry:)`, below, with its one departure
+// stated there.
 
 /// What the flow reads of a spark (the Mac's `SparkEntry`, as `transcriptItemsOf` reads it).
 public struct ChatFlowSpark: Sendable, Equatable {
@@ -104,12 +103,6 @@ public struct ChatReceipt: Sendable, Equatable {
   }
 }
 
-/// One tool of a turn's folded line: its kind's words and what it touched.
-public struct ChatToolRow: Sendable, Equatable {
-  public let words: String
-  public let detail: String?
-}
-
 /// One starter of the hello: a job it offers, pressed to be sent as Send sends.
 public struct ChatStarter: Sendable, Equatable {
   public enum Glyph: String, Sendable, Equatable {
@@ -118,65 +111,6 @@ public struct ChatStarter: Sendable, Equatable {
 
   public let glyph: Glyph
   public let words: String
-}
-
-/// Which honest line: the record began after the spark first worked, a part written while VibeField restarted, a
-/// part the worker could not check, or a turn that couldn't finish (item 230, 2026-11-12).
-public enum ChatHonest: String, Sendable, Equatable {
-  case before, gap, dropped, failed
-}
-
-/// One row of the flow (`FlowItem`). `lead`: its face leads the row (once per run of its rows).
-public enum ChatFlowItem: Sendable, Equatable, Identifiable {
-  case earlier(key: String, count: Int)
-  case day(key: String, words: String)
-  case honest(key: String, which: ChatHonest, words: String)
-  case hello(key: String, seed: UInt32, status: SparkStatus, words: String, starters: [ChatStarter])
-  case you(key: String, text: String, chips: [SparkTranscriptChip], receipt: ChatReceipt?)
-  case reply(key: String, text: String, lead: Bool)
-  case tools(key: String, words: String, rows: [ChatToolRow], lead: Bool)
-  /// SP-1e2 — a crew's line names its crew: its card hangs under it, and a later line of the crew replaces it.
-  case act(key: String, what: String, words: String, lead: Bool, crew: String?)
-  case thinking(key: String, lead: Bool)
-
-  public var id: String { key }
-
-  public var key: String {
-    switch self {
-    case .earlier(let key, _), .day(let key, _), .honest(let key, _, _), .hello(let key, _, _, _, _),
-      .you(let key, _, _, _), .reply(let key, _, _), .tools(let key, _, _, _), .act(let key, _, _, _, _),
-      .thinking(let key, _):
-      key
-    }
-  }
-
-  /// Its face's rows: a reply, a quiet line or Thinking….
-  var isTheSpark: Bool {
-    switch self {
-    case .reply, .tools, .act, .thinking: true
-    default: false
-    }
-  }
-
-  /// The row with its face leading or not.
-  func leading(_ lead: Bool) -> ChatFlowItem {
-    switch self {
-    case .reply(let key, let text, _): .reply(key: key, text: text, lead: lead)
-    case .tools(let key, let words, let rows, _): .tools(key: key, words: words, rows: rows, lead: lead)
-    case .act(let key, let what, let words, _, let crew):
-      .act(key: key, what: what, words: words, lead: lead, crew: crew)
-    case .thinking(let key, _): .thinking(key: key, lead: lead)
-    default: self
-    }
-  }
-}
-
-/// What the flow draws: its rows, or why there are none to draw yet.
-public enum ChatFlow: Sendable, Equatable {
-  case reading
-  /// fieldd's words, and the desktop that said them when it named one.
-  case unreadable(reason: String, device: String?)
-  case ready([ChatFlowItem])
 }
 
 // MARK: - The words (§9 "Chat's words")
@@ -190,10 +124,6 @@ public enum ChatFlowWords {
   public static func conversation(_ date: String) -> String { "A new conversation · \(date)" }
   public static let thinking = "Thinking…"
   public static func tools(_ count: Int) -> String { "Used \(count) \(count == 1 ? "tool" : "tools")" }
-  public static func before(_ name: String) -> String { "Earlier messages are in \(name)'s terminal" }
-  public static func gap(_ name: String) -> String {
-    "Part of this conversation happened while VibeField restarted — it's in \(name)'s terminal"
-  }
   public static func failed(_ name: String) -> String {
     "\(name) couldn't finish — what happened is in \(name)'s terminal"
   }
@@ -224,18 +154,6 @@ public enum ChatFlowWords {
     case "notify": "\(name) told you: \(text)"
     default: text
     }
-  }
-
-  /// A chip's words in your bubble: its span of your words (UTF-16 units, as the window counts), and for a session
-  /// the words before the run id it carries for the spark's tools, which is never drawn ("Claude Code in
-  /// vibe-field").
-  public static func chip(_ text: String, _ chip: SparkTranscriptChip) -> String {
-    let units = Array(text.utf16)
-    let start = min(max(chip.start, 0), units.count)
-    let end = min(start + max(chip.length, 0), units.count)
-    let words = String(decoding: units[start..<end], as: UTF16.self)
-    guard chip.kind == "session" else { return words }
-    return words.replacingOccurrences(of: #"\s*\(session [^)]*\)\z"#, with: "", options: .regularExpression)
   }
 
   /// NS-D4's hello: what a new spark does, as its first words, in its voice. VibeField's words: never sent to the
@@ -276,9 +194,9 @@ public enum ChatFlowWords {
 // MARK: - The thread's own words (HR-V7)
 
 /// HR-V7 (2026-11-27; DESIGN.md §9 "Chat's words", the thread read from History's service) — the lines the thread
-/// says that the fold above never said, word for word the Mac's (`THREAD_WORDS`, `THREAD_VIEW_WORDS` in
-/// `packages/field-app/src/chat/thread-words.ts`), held to the thread's words golden (ChatThreadRulesGoldenTests).
-/// The fold's own words stay above for the fold, which HR-V7's last step retires.
+/// says that the record's fold (retired with vfp-7, 2026-11-28) never said, word for word the Mac's (`THREAD_WORDS`,
+/// `THREAD_VIEW_WORDS` in `packages/field-app/src/chat/thread-words.ts`), held to the thread's words golden
+/// (ChatThreadRulesGoldenTests).
 extension ChatFlowWords {
   /// where the agent summarized its own conversation to keep going (HR-D7)
   public static func compaction(_ name: String) -> String { "\(name) summarized the conversation so far" }
@@ -339,96 +257,9 @@ extension ChatFlows {
   }
 }
 
-// MARK: - The projection
+// MARK: - The sends the record shows, and time
 
 public enum ChatFlows {
-  /// The flow's rows, top to bottom (`transcriptItemsOf`). `now` is the phone's clock (epoch ms); the day lines read
-  /// it in `timeZone`.
-  public static func flow(
-    spark: ChatFlowSpark, reading: SparkTranscriptReading, pending: [ChatPendingSay] = [], earlier: Bool = false,
-    now: Int64, locale: Locale = .current, timeZone: TimeZone = .current
-  ) -> ChatFlow {
-    let runs: [SparkTranscriptRun]
-    let held: [String: [SparkTranscriptKnownLine]]
-    let dropped: Int
-    switch reading {
-    case .reading:
-      return .reading
-    case .unreadable(let reason, let device):
-      return .unreadable(reason: reason, device: device)
-    case .ready(let readRuns, let lines, let readDropped, _):
-      runs = readRuns
-      held = lines
-      dropped = readDropped
-    }
-    let clock = Clock(now: now, locale: locale, timeZone: timeZone)
-    let name = spark.name
-    let conversations = Self.conversations(of: runs)
-    let shown = earlier ? conversations : Array(conversations.suffix(1))
-    let hidden = conversations.count - shown.count
-    let lines = runs.flatMap { held[$0.runtimeRunId] ?? [] }
-    var items: [ChatFlowItem] = []
-    if hidden > 0 { items.append(.earlier(key: "earlier", count: hidden)) }
-    if dropped > 0 { items.append(.honest(key: "dropped", which: .dropped, words: ChatFlowWords.dropped)) }
-
-    // the record began after the spark first worked: those turns are in its terminal only, said at the top of the
-    // first conversation, once it is drawn
-    if let turnedAt = spark.turnedAt, hidden == 0,
-      runs.first.map({ time($0.startedAt) > time(turnedAt) }) ?? true
-    {
-      items.append(.honest(key: "before", which: .before, words: ChatFlowWords.before(name)))
-    }
-
-    let said = saidRequests(runs: runs, lines: held)
-    var latest: [Row] = []
-    var latestSince: Int64?
-    for (index, conversation) in shown.enumerated() {
-      let opening = conversation.first
-      var since: Int64?
-      if earlier, conversations.count > 1, let opening {
-        let at = time(opening.startedAt)
-        since = at
-        items.append(
-          .day(
-            key: "conversation:\(opening.runtimeRunId)",
-            words: ChatFlowWords.conversation(ChatFlowWords.date(at: at, locale: locale, timeZone: timeZone))))
-      }
-      let rows = Self.rows(
-        of: conversation.flatMap { held[$0.runtimeRunId] ?? [] }, name: name, key: opening?.runtimeRunId ?? "none")
-      if index < shown.count - 1 {
-        items += withDays(receipted(rows, spark, lines), since: since, clock)
-      } else {
-        latest += rows
-        latestSince = since
-      }
-    }
-
-    // this phone's sends the record does not show yet, newest last
-    let waiting = pending.filter { !said.contains($0.requestId) }
-    for say in waiting {
-      latest.append(
-        Row(
-          at: time(say.at),
-          item: .draft(
-            YouDraft(
-              key: "pending:\(say.requestId)", text: say.text, chips: say.chips, input: nil, state: say.state,
-              terminal: false))))
-    }
-
-    // the hello: the first row, while the spark is new and its conversation holds no words of yours or its own
-    let empty = waiting.isEmpty && !lines.contains { $0.kind == "you" || $0.kind == "reply" }
-    if empty, spark.isNew {
-      items.append(
-        .hello(
-          key: "hello", seed: spark.seed, status: spark.status, words: ChatFlowWords.hello(name),
-          starters: ChatFlowWords.starters))
-    }
-    items += withDays(receipted(latest, spark, lines), since: latestSince, clock)
-    // Thinking… at the foot while its own run works, from its board row; it carries no text
-    if spark.awake, spark.working { items.append(.thinking(key: "thinking", lead: true)) }
-    return .ready(leads(items))
-  }
-
   /// The request ids of your sends the record shows (its `you` lines that carry one): their bubbles are the record's,
   /// and this phone's own are let go.
   public static func saidRequests(_ reading: SparkTranscriptReading) -> Set<String> {
@@ -446,204 +277,7 @@ public enum ChatFlows {
     return said
   }
 
-  /// One conversation: its runs, joined, oldest first.
-  static func conversations(of runs: [SparkTranscriptRun]) -> [[SparkTranscriptRun]] {
-    var out: [[SparkTranscriptRun]] = []
-    for run in runs {
-      if out.isEmpty || run.fresh { out.append([run]) } else { out[out.count - 1].append(run) }
-    }
-    return out
-  }
-
-  // MARK: The rows
-
-  /// Your words before their receipt is laid: the input they were queued as, the state they were queued with, and
-  /// where they came from.
-  struct YouDraft {
-    let key: String
-    let text: String
-    let chips: [SparkTranscriptChip]
-    let input: String?
-    let state: String?
-    let terminal: Bool
-  }
-
-  enum RowItem {
-    case item(ChatFlowItem)
-    case draft(YouDraft)
-
-    var key: String {
-      switch self {
-      case .item(let item): item.key
-      case .draft(let draft): draft.key
-      }
-    }
-  }
-
-  /// A row with its receipt laid, before its day line and its lead are.
-  typealias Laid = (at: Int64, item: ChatFlowItem)
-
-  /// A row before its day line and its lead are laid.
-  struct Row {
-    let at: Int64
-    let item: RowItem
-  }
-
-  /// A conversation's lines as rows: replies (the latest for a message id, where it first stood), tools folded one
-  /// line a turn (VibeField's own left out), your words with what their receipt needs, VibeField's acts, and the gap
-  /// line. Turn edges and run lines are read for grouping; a failed turn's edge draws its honest line (item 230,
-  /// 2026-11-12), and nothing else of them is drawn. An outcome is read into its bubble's receipt.
-  static func rows(of lines: [SparkTranscriptKnownLine], name: String, key: String) -> [Row] {
-    var rows: [Row] = []
-    var replies: [String: Int] = [:]
-    // SP-1e2 (SPE-Q39 (a)) — a crew's act line, where it first stood: a later line of the crew says its latest words
-    var crews: [String: Int] = [:]
-    var toolsAt: Int64 = 0
-    var toolsTurn: String?
-    var toolsKey = ""
-    var toolRows: [ChatToolRow]?
-    func closeTools() {
-      if let held = toolRows, !held.isEmpty {
-        rows.append(
-          Row(
-            at: toolsAt,
-            item: .item(.tools(key: toolsKey, words: ChatFlowWords.tools(held.count), rows: held, lead: false))))
-      }
-      toolRows = nil
-    }
-    for line in lines {
-      let at = time(line.at)
-      switch line.body {
-      case .tool(let tool):
-        if toolRows == nil || toolsTurn != tool.turn {
-          closeTools()
-          toolRows = []
-          toolsAt = at
-          toolsTurn = tool.turn
-          toolsKey = "tools:\(key):\(line.seq)"
-        }
-        if !tool.ours { toolRows?.append(ChatToolRow(words: ChatFlowWords.tool(tool.toolKind), detail: tool.detail)) }
-      case .turn(let edge, _):
-        if edge != "start" { closeTools() }
-        // item 230 (2026-11-12): a failed turn says so where it ended; why it failed stays inside
-        if edge == "failed" {
-          let item = ChatFlowItem.honest(
-            key: "failed:\(key):\(line.seq)", which: .failed, words: ChatFlowWords.failed(name))
-          rows.append(Row(at: at, item: .item(item)))
-        }
-      case .run, .outcome, .session:
-        break
-      case .reply(let messageId, _, let text):
-        closeTools()
-        let item = ChatFlowItem.reply(key: "reply:\(messageId)", text: text, lead: false)
-        if let held = replies[messageId], rows.indices.contains(held) {
-          rows[held] = Row(at: rows[held].at, item: .item(item))
-        } else {
-          replies[messageId] = rows.count
-          rows.append(Row(at: at, item: .item(item)))
-        }
-      case .you(let you):
-        closeTools()
-        rows.append(
-          Row(
-            at: at,
-            item: .draft(
-              YouDraft(
-                key: "you:\(key):\(line.seq)", text: you.text, chips: you.chips ?? [], input: you.input,
-                state: you.state, terminal: you.via == "terminal"))))
-      case .act(let what, let text, let lineCrew):
-        closeTools()
-        let crew = what == "crew" ? lineCrew : nil
-        let item = ChatFlowItem.act(
-          key: crew.map { "act:crew:\($0)" } ?? "act:\(key):\(line.seq)", what: what,
-          words: ChatFlowWords.act(what, text, name), lead: false, crew: crew)
-        if let crew, let held = crews[crew], rows.indices.contains(held) {
-          rows[held] = Row(at: rows[held].at, item: .item(item))
-        } else {
-          if let crew { crews[crew] = rows.count }
-          rows.append(Row(at: at, item: .item(item)))
-        }
-      case .gap:
-        closeTools()
-        rows.append(
-          Row(
-            at: at,
-            item: .item(.honest(key: "gap:\(key):\(line.seq)", which: .gap, words: ChatFlowWords.gap(name)))))
-      }
-    }
-    closeTools()
-    return rows
-  }
-
-  /// Your bubbles' receipts, laid once every bubble of the conversation is known: the record's latest outcome for its
-  /// input over the state it was queued with, a pending send's own receipt, and "Delivered" under the last bubble
-  /// alone. Words typed into the terminal have none.
-  static func receipted(_ rows: [Row], _ spark: ChatFlowSpark, _ lines: [SparkTranscriptKnownLine]) -> [Laid] {
-    var outcomes: [String: String] = [:]
-    for line in lines {
-      if case .outcome(let of, let state, _) = line.body { outcomes[of] = state }
-    }
-    let lastYou =
-      rows.lastIndex { row in
-        if case .draft(let draft) = row.item { return !draft.terminal }
-        return false
-      } ?? -1
-    return rows.enumerated().map { index, row in
-      switch row.item {
-      case .item(let item):
-        return (row.at, item)
-      case .draft(let draft):
-        let state = draft.input.flatMap { outcomes[$0] } ?? draft.state
-        return (
-          row.at,
-          .you(
-            key: draft.key, text: draft.text, chips: draft.chips,
-            receipt: draft.terminal ? nil : receipt(state, spark, last: index == lastYou))
-        )
-      }
-    }
-  }
-
-  /// The phone's clock and how it reads a day.
-  struct Clock {
-    let now: Int64
-    let locale: Locale
-    let timeZone: TimeZone
-  }
-
-  /// Day lines laid where the day changes: before the first row, unless the line above it (a conversation's opening)
-  /// already said that day.
-  static func withDays(_ rows: [Laid], since: Int64?, _ clock: Clock) -> [ChatFlowItem] {
-    let calendar = Self.calendar(clock.locale, clock.timeZone)
-    var out: [ChatFlowItem] = []
-    var day = since.map { calendar.dateComponents([.year, .month, .day], from: date($0)) }
-    for row in rows {
-      let here = calendar.dateComponents([.year, .month, .day], from: date(row.at))
-      if here != day {
-        out.append(
-          .day(
-            key: "day:\(row.item.key)",
-            words: ChatFlowWords.day(at: row.at, now: clock.now, locale: clock.locale, timeZone: clock.timeZone)))
-      }
-      day = here
-      out.append(row.item)
-    }
-    return out
-  }
-
-  /// Its face leads once per run of its rows: a reply, a quiet line or Thinking… right after another of its rows does
-  /// not repeat it.
-  static func leads(_ items: [ChatFlowItem]) -> [ChatFlowItem] {
-    items.enumerated().map { index, item in
-      guard item.isTheSpark else { return item }
-      return item.leading(index == 0 || !items[index - 1].isTheSpark)
-    }
-  }
-
   // MARK: Time
-
-  /// An ISO time as epoch ms; 0 for one it cannot read (the Mac's `Date.parse` NaN, read as 0).
-  static func time(_ iso: String) -> Int64 { SparkEntries.time(iso) }
 
   static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 

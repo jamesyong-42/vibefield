@@ -145,7 +145,7 @@ struct ChatThreadRulesGoldenTests {
   }
 
   /// What the thread reads of a spark, from the golden's `entry` (the Mac's reading of its own entry; the phone's own
-  /// reading of its entry is ChatFlowGoldenTests' rows, `ChatFlowSpark(entry:)`).
+  /// reading of its entry is ChatFlowFactsTests' rows, `ChatFlowSpark(entry:)`).
   static func spark(_ json: JSONValue) throws -> ChatThreadSpark {
     func flag(_ key: String) throws -> Bool { try #require(json[key]?.boolValue as Bool?) }
     let word = try #require(json["status"]?.stringValue)

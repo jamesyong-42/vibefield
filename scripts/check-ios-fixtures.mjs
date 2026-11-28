@@ -63,10 +63,11 @@ const phoneViewGoldens = [
   "phone-timeline.golden.json",
   "phone-spend.golden.json",
 ];
-// IOS-12c (M-c1; the 12c plan's Q1 (a)) — the phone's Chat goldens, written by field-app's own fold
-// (packages/field-app/test/chat-flow-goldens.test.ts, `VF_WRITE_GOLDENS=1`), which the kit's ChatFlow and
-// ChatMarkdown are held to (FieldProductTests). Read from their folder, so a case the fold's test adds is a required
-// mirror the moment it is committed. Each basename is its own: the walk below maps a copy to its origin by basename.
+// IOS-12c (M-c1; the 12c plan's Q1 (a)) — the phone's Chat goldens, written by field-app's own reader
+// (packages/field-app/test/chat-flow-goldens.test.ts, `VF_WRITE_GOLDENS=1`), which the kit's ChatMarkdown is held to
+// (FieldProductTests). Read from their folder, so a golden the test adds is a required mirror the moment it is
+// committed. Each basename is its own: the walk below maps a copy to its origin by basename. HR-V7 (vfp-7, 2026-11-28;
+// S20.5): the record fold's nine `chat-flow.*` goldens left with the kit's fold; the markdown golden stays.
 const CHAT_FLOW = join(root, "packages/field-app/test/fixtures/chat-flow");
 let chatFlowGoldens = [];
 try {
@@ -499,7 +500,7 @@ const requiredMirrors = [
   ["remote", [...remoteFixtures, "phone-fold.golden.json"], ["Tests/FieldProductTests"]],
   // IOS-12b — the sparks' and the needs' lists, and each kind of item, read by Chat on the phone
   ["sparks", sparkFixtures, ["Tests/FieldProductTests"]],
-  // IOS-12c (M-c1) — the phone's Chat: the Mac fold's goldens (in their own folder), and the say door's wire
+  // IOS-12c (M-c1) — the phone's Chat: the markdown golden (in its own folder), and the say door's wire
   ["chat", chatFlowGoldens.map((name) => `chat-flow/${name}`), ["Tests/FieldProductTests"]],
   // HR-V7 (S20.4) — the thread's goldens (in their own folder), which the kit's ChatThreadRules is held to
   ["chat", chatThreadGoldens.map((name) => `chat-thread/${name}`), ["Tests/FieldProductTests"]],
@@ -542,13 +543,6 @@ const requiredMirrors = [
   [
     "chat",
     ["needs-item.held-spawn.json", "needs-item.agent-ask.json", "agent-catalog.valid.json"],
-    ["Sources/FieldHome"],
-  ],
-  // IOS-12c (M-c2) — the Mac fold's cases Chat's demo door drew under `-vf-mock` until HR-V7 (2026-11-28); read by
-  // nothing since, they leave with the fold's goldens (HR-V7, vfp-7)
-  [
-    "chat",
-    ["at-rest", "earlier", "hello", "receipts"].map((c) => `chat-flow/chat-flow.${c}.golden.json`),
     ["Sources/FieldHome"],
   ],
   // HR-V7 (vfp-6b, 2026-11-28) — the thread cases Chat's demo door draws under `-vf-mock` (ChatFixtureDoor): each

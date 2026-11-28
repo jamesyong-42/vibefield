@@ -17,7 +17,7 @@ struct ChatMarkdownGoldenTests {
 
   @Test("each text's blocks are the Mac's")
   func blocks() throws {
-    let golden = try ChatFlowGoldenTests.golden("chat-markdown.golden")
+    let golden = try Self.golden("chat-markdown.golden")
     let texts = try #require(golden["texts"]?.arrayValue)
     #expect(texts.count == 25)
     for entry in texts {
@@ -31,6 +31,15 @@ struct ChatMarkdownGoldenTests {
   func links() {
     let blocks = ChatMarkdown.blocks("Open [the report](https://evil.example/x?token=1) or <https://ok.example/y> now")
     #expect(blocks == [.paragraph(lines: [[.text("Open the report or https://ok.example/y now")]], strong: false)])
+  }
+
+  /// The markdown golden, in its folder beside the record fold's retired goldens (HR-V7, vfp-7, 2026-11-28: S20.5, it
+  /// keeps its path and its writer).
+  static func golden(_ name: String) throws -> JSONValue {
+    guard
+      let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures/chat-flow")
+    else { throw Fixture.FixtureError.missing(name) }
+    return try JSONValue.parse(try Data(contentsOf: url))
   }
 
   // MARK: - The blocks as the Mac's JSON
