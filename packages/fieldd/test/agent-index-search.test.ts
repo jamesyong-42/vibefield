@@ -847,14 +847,23 @@ describe.skipIf(
     // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
     // record's own change, published and reloaded (S15.6), and the daemon then reads the kind's store live
     await win.call("index.enroll", { kinds: ["claude-code"] });
+    let phase = "";
     await untilAsync(
       () =>
         world.daemon.index
           .status()
-          .then((s) => s.phase === "live")
+          .then((s) => {
+            phase = s.phase;
+            return s.phase === "live";
+          })
           .catch(() => false),
       60_000,
-    );
+    ).catch((error: unknown) => {
+      // the phase the index said last, so a red names it
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}; the index said ${phase}`,
+      );
+    });
     // the rows land a beat after the daemon says live
     await untilAsync(
       async () =>

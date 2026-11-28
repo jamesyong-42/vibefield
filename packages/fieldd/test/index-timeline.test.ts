@@ -1200,9 +1200,8 @@ async function realWorld(): Promise<{
   await until(() => daemon.health().rosettad.phase === "ready", 30_000);
   const win = await windowOf(daemon, ["index.read", "index.search", "index.manage"]);
   // HR-V2 (vfs-3b, 2026-11-28): a record of stores never waits for consent (S1 rule 12): the bring-in is the
-  // record's own change, published and reloaded (S15.6), and the daemon then reads the kind's store live
+  // record's own change, published and reloaded (S15.6), and the session is waited for here
   await win.call("index.enroll", { kinds: ["claude-code"] });
-  await untilAsync(async () => (await daemon.index.status()).phase === "live", 60_000, "live");
   const sid = await untilIndexed(win, FIXTURE_NATIVE_ID, 90_000);
   return { daemon, mock, win, sid, home };
 }
