@@ -7,7 +7,7 @@ import { ViewsTrackView } from "../frame/ViewsTrack";
 import type { ViewKeys } from "../frame/views";
 import { projectIntent } from "../history/acts";
 import { HistoryBeforeCard } from "../history/HistoryCard";
-import { HistoryOfferCard } from "../history/HistoryOffer";
+import { HistoryOfferCard, HistoryUpdateCard } from "../history/HistoryOffer";
 import { HistoryRoomView } from "../history/HistoryRoomView";
 import { offerFor } from "../history/history-offer";
 import { historySample } from "../history/history-sample";
@@ -41,9 +41,12 @@ import {
 // kept between runs (`storage={null}`): a catalog writes no preferences. The
 // room draws no search of its own: History's search is the frame's Peek
 // (2026-10-08), staged over the same demo in `PeekPreview.tsx`. HG-2: the
-// consent plate is History before its past — the shipping card over the
+// before plate is History before its past — the shipping card over the
 // census's fixture, in the view's own layer over the sample, which is the
 // product's (`history/history-sample.ts`, the projects plate's fieldd too).
+// HR-V3 (2026-11-28): the card stands while no session is listed (HR-D9), its
+// rows the agents not brought in on round ticks; the offer and the update rows
+// are the shipping head's two rows over the census's fixture.
 
 /** The view in one state, filling whatever plate holds it. */
 export function HistoryPreview({ state = "room" }: { state?: HistoryState }): ReactElement {
@@ -69,12 +72,15 @@ function HistoryStatePreview({ state }: { state: HistoryState }): ReactElement {
       keys="mac"
       act={
         // HR-V3 (HR-D23) — the shipping offer row at the room's head, over the fixture agent; a catalog acts on no one
-        state === "new-agent" && offer !== null ? (
+        state === "offer" && offer !== null ? (
           <HistoryOfferCard offer={offer} onBringIn={() => undefined} onNotNow={() => undefined} />
+        ) : state === "update" ? (
+          // HR-V3 (HR-D31) — the update row, both acts: OK, and History Settings… (the frame answers its door)
+          <HistoryUpdateCard onOk={() => undefined} onSettings={() => undefined} />
         ) : null
       }
-      card={state === "consent" ? <HistoryBeforeItsPastCard /> : undefined}
-      before={state === "consent"}
+      card={state === "before" ? <HistoryBeforeItsPastCard /> : undefined}
+      before={state === "before"}
     />
   );
 }

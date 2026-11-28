@@ -25,8 +25,15 @@ import {
   profileAgentSubpage,
   SignInCard,
 } from "../panels/agents/ProfilesView";
-import { agentRow, inOnWords, profilePage, signInNote } from "../panels/agents/profiles-model";
+import {
+  agentRow,
+  inOnWords,
+  profileHistoryOf,
+  profilePage,
+  signInNote,
+} from "../panels/agents/profiles-model";
 import type { SettingsSubpage } from "../panels/SettingsDialog";
+import { FIXTURE_HISTORY_BULKS } from "./account-fixtures";
 import {
   FIXTURE_CATALOG,
   FIXTURE_CHECK_RUN,
@@ -554,6 +561,9 @@ export function ProfilesSettingsPreview({
       onMakeDefault={inert}
       onReveal={inert}
       onDelete={inert}
+      // HR-V4 (HR-D4) — what History holds of the profile, so Delete…'s question asks about its sessions with the box
+      // ticked, its figures History's (the fixture `index.bulks`; a profile it holds nothing of asks today's question)
+      deleteHistory={profileHistoryOf(FIXTURE_HISTORY_BULKS, set.id)}
       onPlanAct={inert}
       onNewProfile={state === "this mac, alone" ? inert : undefined}
     />

@@ -38,7 +38,7 @@ export function PackageCirclePlate({
     <div className="vf-ds-package-plate" data-state={state}>
       <div className="vf-ds-package-ground">
         {state === "history" ? (
-          <HistoryPreview state="consent" />
+          <HistoryPreview state="before" />
         ) : (
           <GodviewPreview
             theme={dark ? "dark" : "light"}

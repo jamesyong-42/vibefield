@@ -144,7 +144,7 @@ function PeekHistoryPlate({
 }): ReactElement {
   const [demo] = useState(() => createRoomDemo());
   const [ports] = useState<RoomPorts>(() =>
-    state === "open" ? createDemoPorts(demo) : historyFixturePorts("consent", demo.now),
+    state === "open" ? createDemoPorts(demo) : historyFixturePorts("before", demo.now),
   );
   const [port] = useState(() => peekFixturePort(demo));
   const [surface, setSurface] = useState<FrameSurface | null>(state === "open" ? "search" : null);

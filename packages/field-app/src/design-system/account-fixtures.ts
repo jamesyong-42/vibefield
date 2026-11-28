@@ -1,4 +1,10 @@
-import { AGENT_CATALOG, type IndexStatus } from "@vibefield/contracts";
+import {
+  AGENT_CATALOG,
+  ComposeSparksHistoryResult,
+  IndexBulksResult,
+  type IndexStatus,
+  type SparkSummary,
+} from "@vibefield/contracts";
 import type { AccountMe, AccountPerson } from "../account/use-account";
 import type { UnreadAgents } from "../frame/unread-agents";
 import type { HistoryAgentRow } from "../setup/history-consent";
@@ -109,12 +115,6 @@ export const FIXTURE_HISTORY_NOW = Date.parse("2026-10-27T12:00:00Z");
  * agent not used since the summer, never asked about. */
 export const FIXTURE_NEW_AGENT_PAST = FIXTURE_HISTORY_CENSUS.rows[2] ?? null;
 
-/** AO-3 — what Settings → History's specimen says History reads now: the
- * census's first agent, brought in already. */
-export const FIXTURE_HISTORY_CONSENTED: ReadonlySet<string> = new Set(
-  FIXTURE_HISTORY_CENSUS.rows.slice(0, 1).map((row) => row.kind),
-);
-
 /** HD-7 — the agents not in History as the import sign's panel lists them: the census's rows past the first, which
  * is brought in. */
 export const FIXTURE_UNREAD_AGENTS: UnreadAgents = {
@@ -195,3 +195,165 @@ export const FIXTURE_FIRST_READING_FOUND = firstReading(
   { state: "queued", filesSkimmed: 5912, sessionsTotal: 4441 },
   74,
 );
+
+/** HR-V4 — `index.bulks` in the shape of SEAMS S16 item 1's example, for Settings → History's plates, over the census
+ * fixture's agents (no agent is named here: AR-L1): the first ran here and was brought in, the others wait outside;
+ * one profile, Work (the profiles fixtures' own), and the sparks. Moved here from the Settings dialog's specimen. */
+const FIXTURE_HISTORY_AGENTS = FIXTURE_HISTORY_CENSUS.rows.flatMap((row) =>
+  row.agent === null ? [] : [{ ...row, agent: row.agent }],
+);
+export const FIXTURE_HISTORY_BULKS = IndexBulksResult.parse({
+  bulks: [
+    ...FIXTURE_HISTORY_AGENTS.flatMap((row, index): unknown[] => {
+      const of = { agent: row.agent, agentKind: row.kind, root: row.root };
+      return index === 0
+        ? [
+            {
+              id: `ran:${row.kind}`,
+              kind: "ran-here",
+              ...of,
+              state: "kept",
+              sessions: 312,
+              bytes: 1_288_490_188,
+              readBytes: null,
+            },
+            {
+              id: `out:${row.kind}`,
+              kind: "outside",
+              ...of,
+              state: "kept",
+              sessions: 1_842,
+              bytes: 4_402_341_478,
+              broughtInAt: "2026-11-26T05:31:00Z",
+            },
+          ]
+        : [
+            {
+              id: `out:${row.kind}`,
+              kind: "outside",
+              ...of,
+              state: "waiting",
+              sessions: null,
+              bytes: null,
+              census: { bytes: row.bytes, files: 41, newestModifiedMs: row.newestModifiedMs },
+            },
+          ];
+    }),
+    {
+      id: "profile:work",
+      kind: "profile",
+      profileSet: "work",
+      label: "Work",
+      deleted: false,
+      agents: FIXTURE_HISTORY_AGENTS.slice(0, 2).map((row) => row.agent),
+      state: "kept",
+      sessions: 88,
+      bytes: 440_401_920,
+    },
+    { id: "sparks", kind: "sparks", state: "kept", sessions: 212, bytes: 671_088_640, sparks: 14 },
+  ],
+  keptBytes: 6_802_322_226,
+  legacy: null,
+});
+export const FIXTURE_HISTORY_LABELS: ReadonlyMap<string, string> = new Map(
+  FIXTURE_HISTORY_AGENTS.map((row) => [row.agent, row.label] as const),
+);
+export const FIXTURE_HISTORY_BULKS_NOW = Date.parse("2026-11-26T20:00:00Z");
+
+/** HR-V4 — the states Settings → History's plate draws (DESIGN.md §8 "Settings → History"): kept; a kind of This Mac's
+ * being cleared, its question standing with its pill at "Clearing…" until the row settles; no spark conversation
+ * kept; one spark; and History that cannot answer. */
+export const HISTORY_SETTINGS_FIXTURE_STATES = [
+  "kept",
+  "clearing",
+  "no spark conversations",
+  "one spark",
+  "unavailable",
+] as const;
+export type HistorySettingsFixtureState = (typeof HISTORY_SETTINGS_FIXTURE_STATES)[number];
+
+/** `index.bulks` for one of the plate's states: the example with one bulk changed, or null where History cannot
+ * answer. */
+export function historyBulksFixture(state: HistorySettingsFixtureState): IndexBulksResult | null {
+  if (state === "unavailable") return null;
+  const change: Record<string, Record<string, unknown>> = state === "clearing"
+    ? { [FIXTURE_HISTORY_BULKS.bulks[0]?.id ?? ""]: { state: "clearing" } }
+    : state === "no spark conversations"
+      ? { sparks: { sessions: 0, bytes: 0, sparks: 14 } }
+      : state === "one spark"
+        ? { sparks: { sessions: 9, bytes: 31_000_000, sparks: 1 } }
+        : {};
+  return IndexBulksResult.parse({
+    ...FIXTURE_HISTORY_BULKS,
+    bulks: FIXTURE_HISTORY_BULKS.bulks.map((bulk) => ({ ...bulk, ...(change[bulk.id] ?? {}) })),
+  });
+}
+
+/** HR-V4 — the catalog's clock for Settings → Sparks' rows, so they say "now", "today", "yesterday" and a day. */
+export const FIXTURE_SPARKS_HISTORY_NOW = Date.parse("2026-11-26T15:00:00Z");
+
+/** The sparks Settings → Sparks names and faces: five of the catalog's spark faces (`spark-fixtures.ts`' seeds), the
+ * first at work. The agent is the catalog's first, never a literal id (R23b). */
+const sparkOf = (id: string, name: string, seed: number, live: boolean): SparkSummary => ({
+  id,
+  name,
+  face: { seed },
+  agent: AGENT_CATALOG[0]?.id ?? "",
+  profiles: ["native"],
+  thinksUnder: "native",
+  folder: `/fixture/sparks/${name.toLowerCase()}`,
+  createdAt: "2026-10-29T11:02:10.118Z",
+  updatedAt: "2026-10-29T11:02:10.118Z",
+  session: { runtimeRunId: `run-${id}`, live },
+});
+export const FIXTURE_SPARK_SUMMARIES: readonly SparkSummary[] = [
+  sparkOf("sp-vela0001", "Vela", 7, true),
+  sparkOf("sp-lyra0001", "Lyra", 4211, false),
+  sparkOf("sp-juno0001", "Juno", 90210, false),
+  sparkOf("sp-kiwi0001", "Kiwi", 31337, false),
+  sparkOf("sp-orion001", "Orion", 2718, false),
+];
+
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+
+/** `compose.sparks.history` in the shape of SEAMS S16 item 7's example, over those sparks: three shown and two folded,
+ * one size History cannot say without a scan (Q12), three sparks deleted. */
+export const FIXTURE_SPARKS_HISTORY = ComposeSparksHistoryResult.parse({
+  state: "kept",
+  sparks: [
+    {
+      id: "sp-vela0001",
+      conversations: 96,
+      lastActiveAt: FIXTURE_SPARKS_HISTORY_NOW - 10 * MINUTE,
+      bytes: 310_000_000,
+    },
+    {
+      id: "sp-lyra0001",
+      conversations: 12,
+      lastActiveAt: FIXTURE_SPARKS_HISTORY_NOW - 3 * 60 * MINUTE,
+      bytes: 51_000_000,
+    },
+    {
+      id: "sp-juno0001",
+      conversations: 1,
+      lastActiveAt: FIXTURE_SPARKS_HISTORY_NOW - DAY,
+      bytes: 4_000_000,
+    },
+    {
+      id: "sp-kiwi0001",
+      conversations: 40,
+      lastActiveAt: FIXTURE_SPARKS_HISTORY_NOW - 6 * DAY,
+      bytes: null,
+    },
+    {
+      id: "sp-orion001",
+      conversations: 11,
+      lastActiveAt: FIXTURE_SPARKS_HISTORY_NOW - 9 * DAY,
+      bytes: 9_000_000,
+    },
+  ],
+  deleted: { sparks: 3, conversations: 52, bytes: 120_000_000 },
+  total: { sparks: 5, conversations: 212, bytes: 671_088_640 },
+  clearedAt: null,
+});

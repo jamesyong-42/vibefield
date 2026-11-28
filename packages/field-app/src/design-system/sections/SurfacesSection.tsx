@@ -1,5 +1,4 @@
 import type { ThemePreference } from "@vibefield/contracts";
-import { IndexBulksResult } from "@vibefield/contracts";
 import { SegmentedControl as UiSegmentedControl, UnavailableState } from "@vibefield/design-kit";
 import { type ReactElement, useState } from "react";
 import {
@@ -32,11 +31,16 @@ import { updateWaits } from "../../panels/update-words";
 import { finishSetupRows } from "../../setup/ledger";
 import { AgentsSettingsPreview } from "../AgentsSettingsPreview";
 import {
-  FIXTURE_HISTORY_CENSUS,
+  FIXTURE_HISTORY_BULKS,
+  FIXTURE_HISTORY_BULKS_NOW,
   FIXTURE_HISTORY_KEPT_STATUS,
+  FIXTURE_HISTORY_LABELS,
   FIXTURE_ME,
   FIXTURE_OTHERS_WAITING,
   FIXTURE_SETUP_LEDGER,
+  HISTORY_SETTINGS_FIXTURE_STATES,
+  type HistorySettingsFixtureState,
+  historyBulksFixture,
 } from "../account-fixtures";
 import { AGENTS_FIXTURE_STATES, type AgentsFixtureState } from "../agents-fixtures";
 import { CommandPalettePreview } from "../CommandPalettePreview";
@@ -56,6 +60,11 @@ import {
   type ProfilesFixtureState,
 } from "../profiles-fixtures";
 import { SoundSettingsPreview } from "../SoundSettingsPreview";
+import {
+  SPARKS_SETTINGS_STATES,
+  SparksSettingsPreview,
+  type SparksSettingsState,
+} from "../SparksSettingsPreview";
 import { TerminalSettingsPreview } from "../TerminalSettingsPreview";
 import { TERMINAL_FIXTURE_STATES, type TerminalFixtureState } from "../terminal-settings-fixtures";
 import {
@@ -68,70 +77,6 @@ import {
   type UpdatesFixtureState,
   updatesFixture,
 } from "../updates-settings-fixtures";
-
-/** HR-V4 — `index.bulks` in the shape of SEAMS S16 item 1's example, for Settings → History's plate, over the census
- * fixture's agents (no agent is named here: AR-L1): the first ran here and was brought in, the others wait outside;
- * one profile, the sparks (the catalog's fixtures take it in vh-12). */
-const FIXTURE_HISTORY_AGENTS = FIXTURE_HISTORY_CENSUS.rows.flatMap((row) =>
-  row.agent === null ? [] : [{ ...row, agent: row.agent }],
-);
-const FIXTURE_HISTORY_BULKS = IndexBulksResult.parse({
-  bulks: [
-    ...FIXTURE_HISTORY_AGENTS.flatMap((row, index): unknown[] => {
-      const of = { agent: row.agent, agentKind: row.kind, root: row.root };
-      return index === 0
-        ? [
-            {
-              id: `ran:${row.kind}`,
-              kind: "ran-here",
-              ...of,
-              state: "kept",
-              sessions: 312,
-              bytes: 1_288_490_188,
-              readBytes: null,
-            },
-            {
-              id: `out:${row.kind}`,
-              kind: "outside",
-              ...of,
-              state: "kept",
-              sessions: 1_842,
-              bytes: 4_402_341_478,
-              broughtInAt: "2026-11-26T05:31:00Z",
-            },
-          ]
-        : [
-            {
-              id: `out:${row.kind}`,
-              kind: "outside",
-              ...of,
-              state: "waiting",
-              sessions: null,
-              bytes: null,
-              census: { bytes: row.bytes, files: 41, newestModifiedMs: row.newestModifiedMs },
-            },
-          ];
-    }),
-    {
-      id: "profile:work",
-      kind: "profile",
-      profileSet: "work",
-      label: "Work",
-      deleted: false,
-      agents: FIXTURE_HISTORY_AGENTS.slice(0, 2).map((row) => row.agent),
-      state: "kept",
-      sessions: 88,
-      bytes: 440_401_920,
-    },
-    { id: "sparks", kind: "sparks", state: "kept", sessions: 212, bytes: 671_088_640, sparks: 14 },
-  ],
-  keptBytes: 6_802_322_226,
-  legacy: null,
-});
-const FIXTURE_HISTORY_LABELS: ReadonlyMap<string, string> = new Map(
-  FIXTURE_HISTORY_AGENTS.map((row) => [row.agent, row.label] as const),
-);
-const FIXTURE_HISTORY_BULKS_NOW = Date.parse("2026-11-26T20:00:00Z");
 
 export function SurfacesSection(): ReactElement {
   const [appearancePick, setAppearancePick] = useState<ThemePreference>("auto");
@@ -220,8 +165,14 @@ export function SurfacesSection(): ReactElement {
                 onAsk={(ask) => setHistoryClearAsked(ask.bulk)}
                 onConfirm={() => setHistoryClearAsked(null)}
                 onCancel={() => setHistoryClearAsked(null)}
-                onOpenSparks={() => undefined}
+                onOpenSparks={() => {
+                  setSettingsPage("sparks");
+                  setSettingsVisit((visit) => visit + 1);
+                }}
               />
+            ) : settingsPage === "sparks" ? (
+              // HR-V4 — Settings → Sparks, the shipping view over a fixture reading of the sparks' history
+              <SparksSettingsPreview key={settingsVisit} state="kept" />
             ) : settingsPage === "terminal" ? (
               <TerminalSettingsPreview
                 key={settingsVisit}
@@ -249,6 +200,22 @@ export function SurfacesSection(): ReactElement {
 
       <Specimen title="Agents settings" source="panels/agents/AgentsSection.tsx" bleed>
         <AgentsSettingsSpecimen />
+      </Specimen>
+
+      <Specimen
+        title="Settings → History — each kind listed, measured and cleared on its own; a kind being cleared keeps its question at Clearing… until it settles (HR-V4)"
+        source="panels/HistorySettings.tsx"
+        bleed
+      >
+        <HistorySettingsSpecimen />
+      </Specimen>
+
+      <Specimen
+        title="Settings → Sparks — every spark's conversations, the ones you deleted, and the one clear that reaches them (HR-V4)"
+        source="panels/SparksSettings.tsx"
+        bleed
+      >
+        <SparksSettingsSpecimen />
       </Specimen>
 
       <Specimen
@@ -380,6 +347,104 @@ function AgentsSettingsSpecimen(): ReactElement {
         subpage={subpage}
       >
         <AgentsSettingsPreview key={state} state={state} onSubpage={setSubpage} />
+      </SettingsDialog>
+    </div>
+  );
+}
+
+/** HR-V4 — Settings → History in the shipping dialog, one state at a time: the shipping view over the shipping model of
+ * a fixture `index.bulks` (`account-fixtures.ts`). In the clearing state the kind's own Clear… is gone and the
+ * question it asked stands under its row, its pill running, as the controller holds it while the clear finishes. */
+function HistorySettingsSpecimen(): ReactElement {
+  const [state, setState] = useState<HistorySettingsFixtureState>("kept");
+  const [asked, setAsked] = useState<string | null>(null);
+  const model = historySettingsOf(
+    historyBulksFixture(state),
+    FIXTURE_HISTORY_LABELS,
+    FIXTURE_HISTORY_BULKS_NOW,
+  );
+  // the question a clear answered `clearing` keeps standing: the one This Mac's first kind asked while it was kept
+  const kept = historySettingsOf(
+    FIXTURE_HISTORY_BULKS,
+    FIXTURE_HISTORY_LABELS,
+    FIXTURE_HISTORY_BULKS_NOW,
+  );
+  const firstAct = kept.thisMac.kind === "agents" ? kept.thisMac.blocks[0]?.kinds[0]?.act : null;
+  const held = state === "clearing" && firstAct?.kind === "clear" ? firstAct.ask : null;
+  return (
+    <div className="vf-ds-settings-stage vf-ds-agents-stage" data-history-settings-catalog="">
+      <div className="vf-ds-production-statebar">
+        <span>Production state</span>
+        <UiSegmentedControl
+          options={HISTORY_SETTINGS_FIXTURE_STATES}
+          value={state}
+          onChange={(next) => {
+            setState(next);
+            setAsked(null);
+          }}
+          label="History settings state"
+        />
+      </div>
+      <SettingsDialog
+        className="vf-ds-settings-dialog"
+        activePage="history"
+        onSelectPage={() => undefined}
+        onClose={() => undefined}
+        onUndo={() => undefined}
+        onRedo={() => undefined}
+        historyBusy={false}
+        undoAvailable={false}
+        redoAvailable={false}
+        account={{ me: FIXTURE_ME, others: FIXTURE_OTHERS_WAITING, onSwitch: () => undefined }}
+        subpage={null}
+      >
+        <HistorySettingsView
+          model={model}
+          kept={historyKeptOf(FIXTURE_HISTORY_KEPT_STATUS)}
+          asking={held?.bulk ?? asked}
+          busy={held?.bulk ?? null}
+          held={held}
+          refusal={null}
+          onLookAgain={() => undefined}
+          onBringIn={() => undefined}
+          onAsk={(ask) => setAsked(ask.bulk)}
+          onConfirm={() => setAsked(null)}
+          onCancel={() => setAsked(null)}
+          onOpenSparks={() => undefined}
+        />
+      </SettingsDialog>
+    </div>
+  );
+}
+
+/** HR-V4 — Settings → Sparks in the shipping dialog, one state at a time (`SparksSettingsPreview`). */
+function SparksSettingsSpecimen(): ReactElement {
+  const [state, setState] = useState<SparksSettingsState>("kept");
+  return (
+    <div className="vf-ds-settings-stage vf-ds-agents-stage" data-sparks-settings-catalog="">
+      <div className="vf-ds-production-statebar">
+        <span>Production state</span>
+        <UiSegmentedControl
+          options={SPARKS_SETTINGS_STATES}
+          value={state}
+          onChange={setState}
+          label="Sparks settings state"
+        />
+      </div>
+      <SettingsDialog
+        className="vf-ds-settings-dialog"
+        activePage="sparks"
+        onSelectPage={() => undefined}
+        onClose={() => undefined}
+        onUndo={() => undefined}
+        onRedo={() => undefined}
+        historyBusy={false}
+        undoAvailable={false}
+        redoAvailable={false}
+        account={{ me: FIXTURE_ME, others: FIXTURE_OTHERS_WAITING, onSwitch: () => undefined }}
+        subpage={null}
+      >
+        <SparksSettingsPreview key={state} state={state} />
       </SettingsDialog>
     </div>
   );

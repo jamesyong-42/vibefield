@@ -100,7 +100,7 @@ export function HistorySection(): ReactElement {
         <HistoryImportSignPlate moment="rest" />
       </Specimen>
       <Specimen
-        title="An agent not in History — under the ones it reads, with the census's facts and the switch that brings it in (HD-7)"
+        title="From outside VibeField, not brought in — under the ones it reads, with the census's facts and its Bring in (HD-7; HR-V4)"
         source="frame/HistoryImportSign.tsx"
         bleed
       >
@@ -117,12 +117,12 @@ export function HistorySection(): ReactElement {
         </div>
       </Specimen>
       <Specimen
-        title="History before its past — the History pane in the Setup Assistant's glass, over the room itself, frosted (HG-2)"
+        title="History before its past — while no session is listed, the card on the glass over the room itself, frosted, its rows the agents not brought in (HG-2; HR-D9)"
         source="history/HistoryGlass.tsx"
         bleed
       >
-        <div className="vf-ds-history-plate" data-state="consent">
-          <HistoryPreview state="consent" />
+        <div className="vf-ds-history-plate" data-state="before">
+          <HistoryPreview state="before" />
         </div>
       </Specimen>
       <Specimen
@@ -130,8 +130,17 @@ export function HistorySection(): ReactElement {
         source="history/HistoryOffer.tsx"
         bleed
       >
-        <div className="vf-ds-history-plate" data-state="new-agent">
-          <HistoryPreview state="new-agent" />
+        <div className="vf-ds-history-plate" data-state="offer">
+          <HistoryPreview state="offer" />
+        </div>
+      </Specimen>
+      <Specimen
+        title="History keeps what you run — the update row, said once, with OK and History Settings… (HR-D31)"
+        source="history/HistoryOffer.tsx"
+        bleed
+      >
+        <div className="vf-ds-history-plate" data-state="update">
+          <HistoryPreview state="update" />
         </div>
       </Specimen>
       <Specimen

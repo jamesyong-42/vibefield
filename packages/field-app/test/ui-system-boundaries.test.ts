@@ -1200,6 +1200,34 @@ describe("UI system ownership boundaries", () => {
     }
   });
 
+  it("stands Settings → History's and Settings → Sparks' plates on the shipping views over fixture readings — never their markup or CSS (HR-V4)", () => {
+    // HR-V4 (2026-11-28): each page is its shipping view over its shipping model of a fixture reading
+    // (`account-fixtures.ts`: `index.bulks` and `compose.sparks.history` in the seams' shapes); no plate draws a page
+    // class of its own, and no catalog sheet styles one
+    const sparks = source("design-system/SparksSettingsPreview.tsx");
+    expect(sparks).toMatch(/<SparksSettingsView\s/u);
+    expect(sparks).toContain('from "../panels/SparksSettings"');
+    expect(sparks).toContain("sparksPageOf(");
+    expect(sparks).not.toMatch(/vf-sparks-settings/u);
+    const surfaces = source("design-system/sections/SurfacesSection.tsx");
+    expect(surfaces).toMatch(/<HistorySettingsView\s/u);
+    expect(surfaces).toContain("historySettingsOf(");
+    expect(surfaces).toMatch(/<SparksSettingsPreview\s/u);
+    expect(surfaces).not.toMatch(/vf-(?:history|sparks)-settings/u);
+    // the Settings → History fixture lives with the catalog's fixtures, not inline in a section
+    expect(surfaces).not.toContain("IndexBulksResult.parse(");
+    expect(source("design-system/account-fixtures.ts")).toContain(
+      "export const FIXTURE_HISTORY_BULKS = IndexBulksResult.parse(",
+    );
+    const catalogCss = [
+      source("design-system/styles/catalog-shell.css"),
+      source("design-system/styles/foundations.css"),
+      source("design-system/styles/scenes.css"),
+      source("design-system/styles/tweaks.css"),
+    ].join("\n");
+    expect(catalogCss).not.toMatch(/^\.vf-(?:history|sparks)-settings/mu);
+  });
+
   it("stands the profiles column's plates on the shipping view and the controller's own reading — never its markup or CSS (UM-3)", () => {
     // The catalog stands in for what the stage's controller keeps (what is open, pinned, pointed
     // at) and mounts the shipping column view over the Agent Profiles fixtures, its circles read
@@ -1746,7 +1774,10 @@ describe("UI system ownership boundaries", () => {
     expect(page).toMatch(/<StageBoard\s/u);
     expect(viewFrame).toMatch(/<StageBoard\s/u);
     // …and History's plates mounted on the page in each state the host owns
-    // (AR-8c): the room, a choice with Resume live, unavailable, consent.
+    // (AR-8c): the room, a choice with Resume live, unavailable, before its past
+    // (HR-V3, 2026-11-28: History has no gate, so the plate is no longer a
+    // consent; the glass stands while no session is listed, HR-D9), the offer and
+    // the update row at the room's head.
     expect(page).toMatch(/<HistoryPreview state="room"/u);
     expect(page).toMatch(/<HistoryResumePlate\s/u);
     // …and a choice that runs here, the line's create saying Jump to (P3)
@@ -1754,7 +1785,9 @@ describe("UI system ownership boundaries", () => {
     expect(page).toMatch(/<PeekPlate state="closed"/u);
     expect(page).toMatch(/<PeekPlate state="open"/u);
     expect(page).toMatch(/<HistoryPreview state="unavailable"/u);
-    expect(page).toMatch(/<HistoryPreview state="consent"/u);
+    expect(page).toMatch(/<HistoryPreview state="before"/u);
+    expect(page).toMatch(/<HistoryPreview state="offer"/u);
+    expect(page).toMatch(/<HistoryPreview state="update"/u);
     // …and the faces before the room (2026-10-04): opening, could not open.
     expect(page).toMatch(/<HistoryOpeningState\s*\/>/u);
     expect(page).toMatch(/<HistoryOpenFailedState\s/u);
@@ -1920,6 +1953,9 @@ describe("UI system ownership boundaries", () => {
       "hud/PluginSurfaceSlot.css",
       "panels/devices.css",
       "panels/settings.css",
+      // HR-V4 — the question box Settings → History and Settings → Sparks share, and Settings → Sparks' own sheet
+      "panels/settings-ask.css",
+      "panels/sparks-settings.css",
       "panels/terminal/terminal-settings.css",
       "godview/deck-zoom.css",
       "godview/godview-head.css",

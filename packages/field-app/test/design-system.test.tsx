@@ -615,15 +615,15 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(measure.textContent).toContain("Pick a session, or search with ⌘F.");
     // PJ-4 — History by project's plate (its rows: history-projects-plate.test.tsx)
     expect(history("projects")?.querySelector(".vf-history .ah-frame")).not.toBeNull();
-    // HG-2 — History before its past: the shipping card in the Setup Assistant's glass over the sample room, the
-    // room's own slot holding the marker (the layer's rules: history-glass.test.tsx)
+    // HG-2 — History before its past: the shipping card on the glass over the sample room (the layer's rules:
+    // history-glass.test.tsx); HR-V3 (HR-D9) — it stands while no session is listed, over a live index
     expect(
-      history("consent")?.querySelector(
+      history("before")?.querySelector(
         ".vf-history-glass .vf-history-glass-card .vf-history-consent",
       ),
     ).not.toBeNull();
     expect(
-      history("consent")?.querySelector(".vf-history-glass .vf-history-sample[inert]"),
+      history("before")?.querySelector(".vf-history-glass .vf-history-sample[inert]"),
     ).not.toBeNull();
     // HN-7 — Resume's plates draw it where it lives now: the palette's History row, after New
     // terminal (the line's create there, the project shown in its tooltip)
@@ -635,13 +635,24 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       );
     }
     // HR-V3 (HR-D23) — earlier sessions, offered once: the shipping offer row at the room's head
-    const head = history("new-agent")?.querySelector(".vf-history .vf-history-offer");
+    const head = history("offer")?.querySelector(".vf-history .vf-history-offer");
     expect(head?.querySelector(".vf-history-offer-words")?.textContent).toMatch(
       /^.+ has earlier sessions on this Mac\. 240 MB from outside VibeField, last used in August\.$/u,
     );
     expect([...(head?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
       "Bring them in",
       "Not now",
+    ]);
+    // HR-V3 (HR-D31) — the update row, said once at the room's head with both its acts
+    const update = history("update")?.querySelector(
+      '.vf-history .vf-history-offer[data-kind="update"]',
+    );
+    expect(update?.querySelector(".vf-history-offer-words")?.textContent).toBe(
+      "History now keeps what you run in VibeField. Sessions from outside VibeField still wait until you bring them in.",
+    );
+    expect([...(update?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "OK",
+      "History Settings…",
     ]);
     expect(
       [...(container?.querySelectorAll(".vf-ds-peek-plate") ?? [])].map((plate) =>
@@ -998,6 +1009,67 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       container?.querySelector("[data-spawn-bloom-list-catalog] .vf-monitor-list-new"),
     ).not.toBeNull();
     expect(container?.querySelectorAll(".vf-pane-launcher-cap-under")).toHaveLength(4);
+  });
+
+  it("stands Settings → History and Settings → Sparks on their shipping views, one fixture reading per state (HR-V4)", async () => {
+    const stage = (name: string): Element | null =>
+      container?.querySelector(`[data-${name}-settings-catalog]`) ?? null;
+    const press = async (at: Element | null, label: string): Promise<void> => {
+      const hit = Array.from(at?.querySelectorAll("button") ?? []).find(
+        (each) => each.textContent?.trim() === label,
+      );
+      if (hit === undefined) throw new Error(`no button "${label}"`);
+      await act(async () => hit.click());
+    };
+    // Settings → History: This Mac's agents, Agent Profiles, Sparks, On this Mac — each Clear… on its own row
+    const history = stage("history");
+    expect(Array.from(history?.querySelectorAll("section h3") ?? [], (h) => h.textContent)).toEqual(
+      ["This Mac", "Agent Profiles", "Sparks", "On this Mac"],
+    );
+    expect(history?.querySelector('[data-bulk="sparks"]')?.textContent).toContain(
+      "14 sparks' conversations",
+    );
+    // a kind being cleared: its own Clear… gone, the question it asked standing under it, its pill at Clearing…
+    await press(history, "clearing");
+    const asked = history?.querySelector(".vf-settings-ask");
+    expect(asked?.querySelector(".vf-settings-ask-question")?.textContent).toMatch(
+      /^Clear the .+ sessions you ran in VibeField\?$/u,
+    );
+    expect(asked?.querySelector("[data-running]")?.textContent).toBe("Clearing…");
+    // no spark conversation kept: the page's own sentence in the row's place, Sparks settings kept
+    await press(history, "no spark conversations");
+    const sparksRow = history?.querySelector('[data-bulk="sparks"]');
+    expect(sparksRow?.querySelector(".vf-history-settings-row-name")?.textContent).toBe(
+      "No spark conversations are kept on this Mac.",
+    );
+    expect(sparksRow?.querySelector(".vf-history-settings-row-line")).toBeNull();
+    await press(history, "one spark");
+    expect(
+      history?.querySelector('[data-bulk="sparks"] .vf-history-settings-row-name')?.textContent,
+    ).toBe("1 spark's conversations");
+    // Settings → Sparks: three sparks shown, the rest folded, the ones you deleted on one row
+    const sparks = stage("sparks");
+    expect(sparks?.querySelector(".vf-sparks-settings-total")?.textContent).toBe(
+      "5 sparks · 212 conversations · 671.1 MB",
+    );
+    expect(sparks?.querySelectorAll(".vf-sparks-settings-row[data-spark]")).toHaveLength(3);
+    expect(sparks?.querySelector('[data-row="more"]')?.textContent).toContain("2 more sparks");
+    expect(sparks?.querySelector('[data-row="deleted"]')?.textContent).toContain(
+      "3 sparks you deleted",
+    );
+    await press(sparks, "refused");
+    expect(sparks?.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't stop 1 spark. Nothing was removed.",
+    );
+    await press(sparks, "deleted only");
+    expect(sparks?.querySelector('[data-row="deleted"]')).not.toBeNull();
+    expect(
+      Array.from(sparks?.querySelectorAll("button") ?? []).find(
+        (each) => each.textContent?.trim() === "Clear spark history…",
+      )?.disabled,
+    ).toBe(false);
+    await press(sparks, "unread");
+    expect(sparks?.textContent).toContain("Couldn't read spark history.");
   });
 
   it("exposes theme: the page follows its toggle dark, and the stages and plates with it", async () => {

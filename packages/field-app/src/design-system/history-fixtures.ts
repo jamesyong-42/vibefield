@@ -12,22 +12,32 @@ import { historySample, SAMPLE_SESSION } from "../history/history-sample";
 // year of figures, two transcripts — all relative to now), never a copy of the
 // room's markup or CSS. What this file adds is only what a HOST supplies in
 // the two states the package's demo does not draw: an index that cannot
-// answer, and one waiting for consent — each a catalog port whose answers say
-// so, the way fieldd's doors would.
+// answer, and one live with no session listed yet — each a catalog port whose
+// answers say so, the way fieldd's doors would. *HR-V3 (2026-11-28; HR-D9):*
+// History has no gate: the glass stands while no session is listed, whatever
+// the index waits on. An OLDER daemon that still waits for consent is kept as
+// a state of its own, for the tests that hold the room to it.
 
 /** The states the catalog draws History in. `projects`: History BY PROJECT
  * (PJ-4) — the shipping adapter (`history/doors.ts`) over a fixture fieldd
  * that answers `project.list`, the keyed listing and the merged figures: since
  * HG-2 the product's sample (`history/history-sample.ts`), one fieldd for both.
- * `new-agent`: the room with AO-6b's new agent with a past at its head (the
- * shipping row over the census's fixture agent, `account-fixtures.ts`). */
+ * HR-V3 (2026-11-28): `before`, History before its past (a live index with no
+ * session listed, the card on the glass); `consent`, an older daemon that
+ * still waits for consent (no plate draws it; the room's slot then holds the
+ * marker); `offer`, the room with earlier
+ * sessions offered once at its head (the shipping row over the census's
+ * fixture agent, `account-fixtures.ts`); `update`, the room with the update
+ * row that says once what History now keeps. */
 export const HISTORY_STATES = [
   "room",
   "chosen",
   "projects",
   "unavailable",
+  "before",
   "consent",
-  "new-agent",
+  "offer",
+  "update",
 ] as const;
 export type HistoryState = (typeof HISTORY_STATES)[number];
 
@@ -69,8 +79,8 @@ function unavailableCatalog(catalog: CatalogPort): CatalogPort {
   };
 }
 
-/** An index that has found agents and reads nothing until it is told which:
- * an empty topology, and the ingest phase that says why. */
+/** An older daemon's index that has found agents and reads nothing until it is told which: an empty topology, and
+ * the ingest phase that says why. */
 const AWAITING_CONSENT: CatalogStatus = {
   canonicalReady: false,
   searchReadiness: "building",
@@ -80,7 +90,18 @@ const AWAITING_CONSENT: CatalogStatus = {
   uptimeMs: 0,
 };
 
-function consentCatalog(catalog: CatalogPort): CatalogPort {
+/** An index that is live and lists no session yet: an empty topology, and no
+ * cold-start board (HR-D9: nothing to wait for). */
+const LIVE_EMPTY: CatalogStatus = {
+  canonicalReady: true,
+  searchReadiness: "ready",
+  searchProgress: null,
+  ingest: null,
+  startedAt: null,
+  uptimeMs: 0,
+};
+
+function emptyCatalog(catalog: CatalogPort, status: CatalogStatus = LIVE_EMPTY): CatalogPort {
   return {
     ...catalog,
     subscribeMeta(handlers) {
@@ -96,7 +117,7 @@ function consentCatalog(catalog: CatalogPort): CatalogPort {
         },
       };
     },
-    status: async () => AWAITING_CONSENT,
+    status: async () => status,
   };
 }
 
@@ -106,7 +127,9 @@ export function historyFixturePorts(state: HistoryState, now: number = Date.now(
   const ports = createDemoPorts(demo);
   if (state === "projects") return historySample(now).ports;
   if (state === "unavailable") return { ...ports, catalog: unavailableCatalog(ports.catalog) };
-  if (state === "consent") return { ...ports, catalog: consentCatalog(ports.catalog) };
+  if (state === "before") return { ...ports, catalog: emptyCatalog(ports.catalog) };
+  if (state === "consent")
+    return { ...ports, catalog: emptyCatalog(ports.catalog, AWAITING_CONSENT) };
   return ports;
 }
 
