@@ -20,6 +20,7 @@ import {
   microtasks,
   PANE,
   PHONE,
+  peerImport,
   WHERE_MADE,
 } from "./desk-homes-fixture";
 
@@ -71,7 +72,7 @@ function relay(all: Desktop[]) {
       const mine = has.get(d) as Set<number>;
       for (const id of [...union].sort((x, y) => x - y))
         if (!mine.has(id)) {
-          d.session.applyRemote(payloads[id] as Uint8Array);
+          peerImport(d, payloads[id] as Uint8Array);
           mine.add(id);
         }
     }

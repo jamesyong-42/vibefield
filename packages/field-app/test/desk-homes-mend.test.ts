@@ -34,6 +34,7 @@ import {
   microtasks,
   PANE,
   PHONE,
+  peerImport,
   WHERE_MADE,
 } from "./desk-homes-fixture";
 import { HOME_CELL } from "./desk-kinds-bundled";
@@ -154,7 +155,7 @@ function peerWrites(d: Desktop, key: string, name: string, value: unknown): void
   if (!(entity instanceof LoroMap)) throw new Error(`no object ${key}`);
   entity.set(name, value);
   doc.commit();
-  d.session.applyRemote(doc.export({ mode: "update", from }));
+  peerImport(d, doc.export({ mode: "update", from }));
   d.ce.step(1);
 }
 

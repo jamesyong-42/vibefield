@@ -4,7 +4,7 @@
 import { LoroDoc, LoroMap } from "loro-crdt";
 import { describe, expect, it } from "vitest";
 import { moveMarkOf, readHome } from "../src/field/desk/homes/home-cell";
-import { type Desktop, desktop, microtasks, PANE } from "./desk-homes-fixture";
+import { type Desktop, desktop, microtasks, PANE, peerImport } from "./desk-homes-fixture";
 
 function peerWrites(d: Desktop, key: string, name: string, value: unknown): void {
   const doc = new LoroDoc();
@@ -14,7 +14,7 @@ function peerWrites(d: Desktop, key: string, name: string, value: unknown): void
   if (!(entity instanceof LoroMap)) throw new Error(`no object ${key}`);
   entity.set(name, value);
   doc.commit();
-  d.session.applyRemote(doc.export({ mode: "update", from }));
+  peerImport(d, doc.export({ mode: "update", from }));
   d.ce.step(1);
 }
 

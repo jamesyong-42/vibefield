@@ -60,6 +60,7 @@ import { type CoverRecord, coverCaptures, coverRecords } from "./cover-still";
 import { DESK_FACE_URLS, deskText } from "./desk-assets";
 import { deskBlobs } from "./desk-blobs";
 import type { ObjectWords } from "./desk-object-words";
+import { importPeer } from "./homes/home-guard";
 import { peersRenders } from "./peers/PeersOnTheMat";
 import { type PeersRecord, peersRecord } from "./peers/peers-reflector";
 import { type BoardStats, readBoardStats } from "./pegboard/board-stats";
@@ -865,7 +866,8 @@ function docRelay(engine: CanvasEngine): Pick<VfDeskDoor, "docSnapshot" | "docTa
       follow();
       const session = engine.docs.current();
       if (session === undefined) return 0;
-      for (const payload of payloads) session.applyRemote(fromBase64(payload));
+      // WO mend A5 (2026-11-28, b): as the lane hands a peer's, through the host's one import door (home-guard.ts)
+      for (const payload of payloads) importPeer(session, fromBase64(payload));
       return payloads.length;
     },
   };

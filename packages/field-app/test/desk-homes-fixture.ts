@@ -17,6 +17,7 @@ import type {
 } from "@vibefield/contracts";
 import { homeOf, type WhereMadeOf } from "../src/field/desk/homes/home-cell";
 import type { HomeDoor } from "../src/field/desk/homes/home-door";
+import { guardCells, importPeer } from "../src/field/desk/homes/home-guard";
 import type { Settle, SettleOutcome } from "../src/field/desk/homes/home-settle";
 import { type DeskHomes, startDeskHomes } from "../src/field/desk/homes/homes";
 import { createFieldEngine } from "../src/field-engine";
@@ -24,7 +25,9 @@ import { bothKinds } from "./desk-kinds-bundled";
 
 // WO-2, WO-3 (2026-11-27) — desktops on one board, for the homes' rows: real engines and real documents, each desktop's
 // per-Mac store a fake of fieldd's doors, its settle in the row's hand, and the transport between desktops a TIMER's, as
-// the window's autosave and fieldd's lane are (so a desktop never holds part of what another did in one task).
+// the window's autosave and fieldd's lane are (so a desktop never holds part of what another did in one task). WO mend A5
+// (2026-11-28): each desktop's board guard is made as it opens, and a peer's update is imported as the window imports
+// one (`peerImport`); an import made any other way is a forge, as in the window.
 
 export const DOC = "doc-homes";
 export const PANE = "vibefield.browser-pane";
@@ -159,6 +162,8 @@ export function desktop(
     session = opened.session;
   }
   ce.step(1);
+  // WO mend A5 (2026-11-28): the board's guard over the host's cells, made at its load, as the window makes it
+  guardCells(ce, session);
   const device = `local-${name}`;
   const store = over.store ?? fakeDoor(device);
   const settles = heldSettle();
@@ -224,7 +229,7 @@ export function link(desktops: readonly Desktop[]) {
       const fresh = from.sent.slice(at);
       carried.set(from, from.sent.length);
       for (const to of desktops)
-        if (to !== from) for (const payload of fresh) to.session.applyRemote(payload);
+        if (to !== from) for (const payload of fresh) importPeer(to.session, payload);
     }
   };
   return {
@@ -250,9 +255,10 @@ export function link(desktops: readonly Desktop[]) {
   };
 }
 
-/** WO mend A5 (2026-11-28): `bytes` imported into `d`'s board as a peer's update reaches it (the lane's push). */
+/** WO mend A5 (2026-11-28): `bytes` imported into `d`'s board as a peer's update reaches it (the lane's push): the
+ * rows' one helper for a peer's import, flagged as the window's own importers flag theirs (home-guard.ts `importPeer`). */
 export function peerImport(d: Desktop, bytes: Uint8Array): void {
-  d.session.applyRemote(bytes);
+  importPeer(d.session, bytes);
 }
 
 /** Let the microtasks queued now (and those they queue) run. */

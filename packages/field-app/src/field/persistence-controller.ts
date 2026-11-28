@@ -2,6 +2,7 @@ import { type CanvasEngine, ENGINE_SCHEMA_VERSION } from "@vibecook/ice";
 import type { DocLaneClient } from "@vibefield/fieldd-client/doclane";
 import { setBoardStatus } from "../board-status";
 import type { DocManager, DocSessionPending } from "../doc-manager";
+import { importPeer } from "./desk/homes/home-guard";
 
 // PersistenceController (§5.4.3): binds committed ICE document changes to the
 // current doc lane and coordinates durable flush on close. Extracted VERBATIM
@@ -51,7 +52,8 @@ export function bindPersistence(opts: {
     const session = ce.docs.current();
     if (session === undefined) return;
     try {
-      session.applyRemote(update);
+      // WO mend A5 (2026-11-28, b): a peer's update as the host imports it (home-guard.ts): its word, by this door alone
+      importPeer(session, update);
     } catch (error) {
       setBoardStatus({
         state: "quarantined",

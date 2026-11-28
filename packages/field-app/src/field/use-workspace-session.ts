@@ -23,6 +23,7 @@ import { currentDesk, deskCensus } from "./desk/desk-door";
 import { watchPacksLearned } from "./desk/desk-packs";
 import { seedsExamples, seedTryTypes } from "./desk/desk-seed";
 import { createDeskStills } from "./desk/desk-stills";
+import { guardCells, importPeer } from "./desk/homes/home-guard";
 import { isBeforeTheDesk, rootIsBeforeTheDesk } from "./desk/pre-desk";
 import { attachDocumentPresence } from "./document-presence";
 import { bindPersistence } from "./persistence-controller";
@@ -341,7 +342,10 @@ export function useWorkspaceSession(
       if (!res.session.readOnly)
         unbindCapabilities = bindCapabilityUpgrades(ce, registry, capabilityOptions);
       try {
-        for (const update of pending.initialUpdates) res.session.applyRemote(update);
+        // WO mend A5 (2026-11-28, b): the board's guard over the host's cells, made at its load, before any kind is made
+        // or can commit; the journal comes in as the host imports a peer's update (home-guard.ts)
+        guardCells(ce, res.session);
+        for (const update of pending.initialUpdates) importPeer(res.session, update);
       } catch (error) {
         // The failed session is a real close edge. Reverse its exact behavior generation before
         // closing, then create a fresh generation before the quarantined blank document.

@@ -1,9 +1,12 @@
 import {
+  type CanvasEngine,
   type DocSession,
+  defineQuery,
   type Entity,
   guardedTransaction,
+  Not,
   PrefabId,
-  type World,
+  Specimen,
 } from "@vibecook/ice";
 import { HomeCell, MoveMarkCell, sameValue } from "./home-cell";
 
@@ -32,10 +35,21 @@ import { HomeCell, MoveMarkCell, sameValue } from "./home-cell";
 // flag held around the call (`asHost`) tells it from every other local commit. Petition WO-mendA-2 asks ICE for the real
 // door (a component guard, or a commit observer that names a commit's meta).
 //
-// What it cannot close: a peer's forged update is a peer's word (carried with E7a); a plugin
-// that imports bytes straight into the store (`store.applyRemote`, which skips the session's import word) is caught only
-// at the next scan, and taken for a peer's word if a session import comes first; a key the host has never seen (a new
-// object) is taken as it comes; and while no homes run for the board, nothing is watched.
+// What it cannot close: a peer's forged update is a peer's word (carried with E7a); a key the host has never seen (a new
+// object) is taken as it comes.
+// *Corrected WO mend A5, 2026-11-28 (b, and the forge before the homes start):* this said a plugin that imports bytes
+// straight into the store (`store.applyRemote`, which the world each kind is handed reaches: `world.inbound`) is caught
+// only at the next scan and taken for a peer's word if a session import comes first, and that while no homes run for the
+// board nothing is watched. Now:
+//  - a peer's word is ONLY an import the host makes itself, through `importPeer` (the lane's push, the board's journal at
+//    its open, the desk door's hand-in: the window's three importers). Any other import, by any door, is a forge: put
+//    back, never acted on;
+//  - before each of the host's own writes and imports, the cells are read against what the host last knew, so a change
+//    no word of the host's explains (an import straight into the store) is a forge before anything is taken in;
+//  - the guard is made at the board's LOAD (use-workspace-session.ts), before any kind is made or can commit, and lives
+//    as long as the board's session; the homes use it when they start. It knows every object of the board as it stands
+//    then, and those a host import brings, and it puts a forge back itself, in the forge's own task, whether or not the
+//    homes run (the put-back rides the same save as the forge, so no peer reads the forge alone).
 
 /** The two host cells of one object, as the document holds them (undefined: no such cell). */
 interface HostCells {
@@ -47,14 +61,41 @@ interface HostCells {
 const GUARD_META = { label: "vibefield.home.guard" };
 
 let hostWriting = 0;
+/** WO mend A5 (b): the host's own imports in progress */
+let hostImporting = 0;
+
+/** WO mend A5 (b): each board's guard, by its store, and the guards of the boards open now (asked before each of the
+ * host's own writes and imports) */
+const guards = new WeakMap<object, CellGuard>();
+const watching = new Set<{ readonly check: () => void }>();
+
+/** Before a write or an import of the host's own (the outermost): a change no word of the host's explains is a forge. */
+const readFirst = (): void => {
+  if (hostWriting > 0 || hostImporting > 0) return;
+  for (const guard of [...watching]) guard.check();
+};
 
 /** Run `fn` as one of the host's own writes of its cells (WO mend A4): a local commit sealed inside it is the host's. */
 export function asHost<T>(fn: () => T): T {
+  readFirst();
   hostWriting += 1;
   try {
     return fn();
   } finally {
     hostWriting -= 1;
+  }
+}
+
+/** WO mend A5, 2026-11-28 (b): import a peer's update into `session` as the host does (the lane's push, the board's
+ * journal at its open, the desk door's hand-in): what it changes of the host's cells is that peer's word. Every import
+ * the window makes goes through here; one that does not is a forge. */
+export function importPeer(session: DocSession, bytes: Uint8Array): void {
+  readFirst();
+  hostImporting += 1;
+  try {
+    session.applyRemote(bytes);
+  } finally {
+    hostImporting -= 1;
   }
 }
 
@@ -65,19 +106,26 @@ const known = new WeakMap<object, Map<string, HostCells>>();
 const same = (a: HostCells, b: HostCells): boolean =>
   sameValue(a.home ?? null, b.home ?? null) && sameValue(a.mark ?? null, b.mark ?? null);
 
+const objectsQ = defineQuery([PrefabId, Not(Specimen)]);
+
 export interface CellGuard {
-  /** whether `key`'s cells were written by a local commit that was not the host's, and are not put back yet */
+  /** whether `key`'s cells were written by a commit or an import that was not the host's, and are not put back yet */
   forged(key: string): boolean;
   /** an object of the board the host meets: what it holds is known from now (one first seen is taken as it comes) */
   know(key: string, e: Entity): void;
+  /** WO mend A5 (b): read the cells against what the host last knew; a change none of its words explains is a forge */
+  check(): void;
   /** put back what was forged (at a scan, outside any commit); answers whether it wrote */
   putBack(): boolean;
   dispose(): void;
 }
 
-/** The guard over `session`'s board, for the homes of `world`. */
-export function guardCells(session: DocSession, world: World): CellGuard {
+/** The guard over `session`'s board in `engine`: one per board, made at its load (or by the homes, where none was). */
+export function guardCells(engine: CanvasEngine, session: DocSession): CellGuard {
   const store = session.store;
+  const had = guards.get(store);
+  if (had !== undefined) return had;
+  const world = engine.world;
   const ledger =
     known.get(store) ??
     (() => {
@@ -87,6 +135,9 @@ export function guardCells(session: DocSession, world: World): CellGuard {
     })();
   /** forged keys, each with what the host last knew of it and what the forge left */
   const forged = new Map<string, { readonly was: HostCells; readonly left: HostCells }>();
+  let ended = false;
+  let backSoon = false;
+  let learnSoon = false;
 
   const cellsOf = (e: Entity): HostCells => ({
     home: store.getComponent(e, HomeCell.component),
@@ -97,33 +148,19 @@ export function guardCells(session: DocSession, world: World): CellGuard {
     const e = store.resolve(key as never) as Entity | undefined;
     return e !== undefined && store.getComponent(e, PrefabId) !== undefined ? e : undefined;
   };
-
-  const offLocal = store.subscribeOutbound(() => {
-    if (hostWriting > 0) {
-      // the host's own write: what it wrote is known (a put-back of a forge ends it). A forge it did not write over
-      // stays one: a host write of another object never takes it in
-      for (const key of ledger.keys()) {
-        const e = present(key);
-        if (e === undefined) continue;
-        const now = cellsOf(e);
-        const forge = forged.get(key);
-        if (forge !== undefined && same(now, forge.left)) continue;
-        forged.delete(key);
-        ledger.set(key, now);
+  /** every object of the board, known as it stands now (one known already keeps what was known) */
+  const learn = (): void => {
+    world.sync();
+    world.query(objectsQ).each((batch) => {
+      for (const row of batch) {
+        const e = batch.entity(row);
+        const key = store.keyOf(e) as string | undefined;
+        if (key !== undefined && !ledger.has(key)) ledger.set(key, cellsOf(e));
       }
-      return;
-    }
-    // anyone else's local commit: a change it made to a known object's cells is a forge
-    for (const [key, was] of ledger) {
-      if (forged.has(key)) continue;
-      const e = present(key);
-      if (e === undefined) continue; // gone (a removal, an undo of a making): nothing to put back
-      const now = cellsOf(e);
-      if (!same(now, was)) forged.set(key, { was, left: now });
-    }
-  });
-  const offRemote = session.subscribeRemote(() => {
-    // a peer's update: what it changed is its word; a forge it left as it was stays a forge
+    });
+  };
+  /** what a host write or a host import left is the host's word; a forge it left as it was stays a forge */
+  const takeIn = (): void => {
     for (const key of ledger.keys()) {
       const e = present(key);
       if (e === undefined) continue;
@@ -133,10 +170,58 @@ export function guardCells(session: DocSession, world: World): CellGuard {
       forged.delete(key);
       ledger.set(key, now);
     }
+  };
+  /** each known object whose cells changed with no word of the host's: a forge, put back in this task */
+  const markForged = (): void => {
+    let found = false;
+    for (const [key, was] of ledger) {
+      if (forged.has(key)) continue;
+      const e = present(key);
+      if (e === undefined) continue; // gone (a removal, an undo of a making): nothing to put back
+      const now = cellsOf(e);
+      if (same(now, was)) continue;
+      forged.set(key, { was, left: now });
+      found = true;
+    }
+    if (found && !backSoon) {
+      backSoon = true;
+      queueMicrotask(() => {
+        backSoon = false;
+        if (!ended) putBack();
+      });
+    }
+  };
+  /** the board's session is still the one open (a closed or replaced one is no longer watched) */
+  const open = (): boolean => {
+    try {
+      return engine.docs.current() === session;
+    } catch {
+      return false;
+    }
+  };
+
+  const offLocal = store.subscribeOutbound(() => {
+    if (hostWriting > 0) takeIn();
+    else markForged(); // anyone else's local commit
+  });
+  const offRemote = session.subscribeRemote(() => {
+    if (hostImporting === 0) {
+      // WO mend A5 (b): an import the host did not make itself is no peer's word
+      markForged();
+      return;
+    }
+    takeIn();
+    // what the import brought is known from now, in this task
+    if (learnSoon) return;
+    learnSoon = true;
+    queueMicrotask(() => {
+      learnSoon = false;
+      if (!ended && open()) learn();
+    });
   });
 
   const putBack = (): boolean => {
-    if (forged.size === 0 || session.readOnly) return false;
+    if (forged.size === 0 || session.readOnly || !open()) return false;
     world.sync();
     const back = [...forged].flatMap(([key, { was }]) => {
       const e = present(key);
@@ -167,17 +252,42 @@ export function guardCells(session: DocSession, world: World): CellGuard {
     return true;
   };
 
-  return {
+  const dispose = (): void => {
+    if (ended) return;
+    ended = true;
+    offLocal();
+    offRemote();
+    watching.delete(watcher);
+    guards.delete(store);
+  };
+  const watcher = {
+    check: (): void => {
+      if (ended) return;
+      if (!open()) {
+        dispose();
+        return;
+      }
+      try {
+        markForged();
+      } catch {
+        dispose();
+      }
+    },
+  };
+  watching.add(watcher);
+  learn();
+
+  const guard: CellGuard = {
     forged: (key) => forged.has(key),
     know: (key, e) => {
       if (ledger.has(key)) return;
       if (store.getComponent(e, PrefabId) === undefined) return;
       ledger.set(key, cellsOf(e));
     },
+    check: watcher.check,
     putBack,
-    dispose: () => {
-      offLocal();
-      offRemote();
-    },
+    dispose,
   };
+  guards.set(store, guard);
+  return guard;
 }

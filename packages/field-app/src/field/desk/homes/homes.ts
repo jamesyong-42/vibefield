@@ -963,7 +963,9 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     pending = null;
     const s = live();
     if (s === undefined) return;
-    // WO mend A4 (U2): what a local commit of anyone else's wrote to the host's cells, put back first
+    // WO mend A4 (U2): what a local commit of anyone else's wrote to the host's cells, put back first. WO mend A5 (b): and
+    // what an import the host did not make wrote, read against what it last knew
+    guard?.check();
     guard?.putBack();
     world.sync();
     const writable = !s.readOnly;
@@ -1124,10 +1126,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   };
 
   if (session !== undefined) {
-    // WO mend A4 (U2): the host's cells, guarded (home-guard.ts): every object of the board known as it stands now
-    const guarded = guardCells(session, world);
+    // WO mend A4 (U2): the host's cells, guarded (home-guard.ts): every object of the board known as it stands now.
+    // WO mend A5 (2026-11-28): the board's guard, made at its load (one is made here where none was); it outlives the
+    // homes, so a forge while they do not run (a desk remounting) is put back all the same
+    const guarded = guardCells(engine, session);
     guard = guarded;
-    offs.push(() => guarded.dispose());
     eachWhereMade(session, (e, key) => guarded.know(key, e));
     offs.push(session.store.subscribeOutbound(() => queue("local")));
     offs.push(session.subscribeRemote(() => queue("other")));

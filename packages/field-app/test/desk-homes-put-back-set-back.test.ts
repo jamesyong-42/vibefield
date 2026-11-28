@@ -13,6 +13,7 @@ import {
   iceMakes,
   microtasks,
   PANE,
+  peerImport,
   WHERE_MADE,
 } from "./desk-homes-fixture";
 
@@ -35,7 +36,7 @@ function relay(all: Desktop[]) {
     for (const d of group)
       for (const id of [...union].sort((x, y) => x - y))
         if (!has.get(d)?.has(id)) {
-          d.session.applyRemote(payloads[id] as Uint8Array);
+          peerImport(d, payloads[id] as Uint8Array);
           has.get(d)?.add(id);
         }
   };

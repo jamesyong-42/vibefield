@@ -21,6 +21,7 @@ import {
   link,
   microtasks,
   PANE,
+  peerImport,
   WHERE_MADE,
 } from "./desk-homes-fixture";
 
@@ -51,7 +52,7 @@ function peerWrites(d: Desktop, key: string, name: string, value: unknown): void
   if (!(entity instanceof LoroMap)) throw new Error(`no object ${key}`);
   entity.set(name, value);
   doc.commit();
-  d.session.applyRemote(doc.export({ mode: "update", from }));
+  peerImport(d, doc.export({ mode: "update", from }));
   d.ce.step(1);
 }
 
@@ -241,9 +242,9 @@ describe("a plugin that writes the host's own cells", () => {
     expect(forge).toBeDefined();
     expect(back.length).toBeGreaterThan(0);
     // a hears the forge first, alone, and scans; then b's put-back
-    a.session.applyRemote(forge as Uint8Array);
+    peerImport(a, forge as Uint8Array);
     for (let i = 0; i < 6; i += 1) await microtasks();
-    for (const bytes of back) a.session.applyRemote(bytes);
+    for (const bytes of back) peerImport(a, bytes);
     for (let i = 0; i < 6; i += 1) await microtasks();
     // the window the forge opened ends with nothing to do
     expect(windows.length).toBeGreaterThan(0);

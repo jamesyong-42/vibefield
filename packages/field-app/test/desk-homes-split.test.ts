@@ -14,6 +14,7 @@ import {
   keysOf,
   microtasks,
   PANE,
+  peerImport,
 } from "./desk-homes-fixture";
 
 const SECRET = "https://mail.example.com/inbox?account=7";
@@ -26,7 +27,7 @@ function mesh() {
         if (to === from) continue;
         const k = `${from.name}>${to.name}`;
         const at = carried.get(k) ?? 0;
-        for (const p of from.sent.slice(at)) to.session.applyRemote(p);
+        for (const p of from.sent.slice(at)) peerImport(to, p);
         carried.set(k, from.sent.length);
       }
   };
