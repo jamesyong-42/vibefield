@@ -17,7 +17,8 @@ import Foundation
 //   say's words BEGIN WITH the preview's, the preview's last character dropped first (it may be cut). Pairs are taken
 //   nearest first, a tie going to the older prompt; a say matches one prompt, a prompt one say. No prompt id is used.
 // - A say not matched, and an act, stand as items by their time (S10.3). The record's failed line belongs to the turn
-//   whose span holds its time (the later turn where two spans do), and is drawn after it only while that turn reads
+//   of its own session whose span holds its time (a line written before its run named a session: any turn's, by
+//   time; the later turn where two spans do; amended 2026-11-28), and is drawn after it only while that turn reads
 //   `unknown` or `open` (an agent whose ends History's service does not record; an `open` turn is its session's
 //   newest, its span unbounded), one line a turn; when the service says the turn failed, its outcome draws the line
 //   once. A failed line no span holds stands as an item by its time, unless the turn before it reads `failed`.
@@ -653,9 +654,18 @@ public enum ChatThreadRules {
     return at <= (turn.lastAt ?? from) + failedLineGraceMs
   }
 
+  /// Whether a turn of `session` holds the record's failed line (S20.2 as amended 2026-11-28, the Mac's
+  /// `turnHoldsFailed`): a line whose session is known only in a turn of that session, and there by its span; a line
+  /// written before its run named a session by its time alone. So an earlier session's newest turn, open for good once
+  /// its run moved on, never takes a later session's line.
+  static func holdsFailed(_ turn: ChatThreadTurn, of session: String, _ line: ChatThreadFailedLine) -> Bool {
+    (line.session == nil || line.session == session) && spanHolds(turn, line.at)
+  }
+
   /// The record's failed lines placed (S20.2 as amended, the Mac's `recordFailedPlacesOf`): the one each turn draws
   /// after it, by its row's key, and the lines no turn's span holds, which stand as items. The lines are taken in time
-  /// order. A line belongs to the LATEST turn whose span holds it (by first activity, then the chain's order); a turn
+  /// order. A line belongs to the LATEST turn of its own session whose span holds it (`holdsFailed`; by first
+  /// activity, then the chain's order); a turn
   /// that reads `unknown` or `open` draws the first line it holds, one at most; a turn that reads `failed` draws its own
   /// outcome instead, and a turn cut off, stopped or finished draws none. A line no span holds stands as an item by its
   /// time, unless the last turn before it in its session reads `failed`.
@@ -688,7 +698,7 @@ public enum ChatThreadRules {
     var unheld: [String] = []
     for (line, _) in lines {
       var owner: Span?
-      for span in spans where spanHolds(span.turn, line.at) {
+      for span in spans where holdsFailed(span.turn, of: span.session, line) {
         if let held = owner, !span.later(than: held) { continue }
         owner = span
       }

@@ -8,19 +8,18 @@ import Testing
 // copied from VibeField's line once the Mac's mend of the spine is on it (LEAD-DECISIONS-3 §J2, §K). Until then the
 // amended halves of the two rules are held by their own cases, below.
 
-/// HR-V7 (2026-11-27; S20.1 and S20.2 as the lead amended them) — the two rules' amended halves, built to the seam's
-/// rows ahead of the Mac's goldens for them (`member-prompt`, `failed-unheld`, written by field-app and mirrored when
-/// they are on the line).
+/// HR-V7 (2026-11-27 and 2026-11-28; S20.1 and S20.2 as amended) — the rules' amended halves, each by a case of its
+/// own beside the Mac's goldens for them (`member-prompt`, `failed-unheld`, `failed-moved`).
 @Suite("HR-V7 — the two rules as amended: a member prompt, the record's failed line")
 struct ChatThreadRulesAmendedTests {
   static let at: Int64 = 1_795_600_000_000
 
-  static func spark(working: Bool = false) -> ChatThreadSpark {
+  static func spark(working: Bool = false, clearedAt: String? = nil) -> ChatThreadSpark {
     ChatThreadSpark(
       facts: ChatFlowSpark(
         name: "Vela", seed: 7, status: .ready, turnedAt: "2026-11-02T09:05:00.000Z", isNew: false, awake: true,
         blocked: false, waiting: false, working: working),
-      historyClearedAt: nil, live: nil)
+      historyClearedAt: clearedAt, live: nil)
   }
 
   static func say(_ key: String, _ text: String, at: Int64) -> ChatThreadSay {
@@ -29,9 +28,10 @@ struct ChatThreadRulesAmendedTests {
       pending: false)
   }
 
-  /// A record failed line of the one session the flow reads.
-  static func failed(_ key: String, at: Int64) -> ChatThreadFact {
-    .failed(ChatThreadFailedLine(key: key, at: at, words: ChatFlowWords.failed("Vela"), session: "s1"))
+  /// A record failed line of the one session the flow reads, or of the session named (nil: written before its run
+  /// named one).
+  static func failed(_ key: String, at: Int64, session: String? = "s1") -> ChatThreadFact {
+    .failed(ChatThreadFailedLine(key: key, at: at, words: ChatFlowWords.failed("Vela"), session: session))
   }
 
   static func turn(_ key: String, from: Int64, to: Int64?, state: String, prompt: String? = nil) -> ChatThreadTurn {
@@ -44,16 +44,32 @@ struct ChatThreadRulesAmendedTests {
   static func flow(_ turns: [ChatThreadTurn], _ facts: [ChatThreadFact]) -> [ChatThreadFlowItem] {
     let conversation = ChatThreadConversation(
       index: 0, runs: ["r1"], sessions: ["s1"], startedAt: "", unbound: [], read: true)
+    return flow(conversations: [conversation], turns: ["s1": turns], facts)
+  }
+
+  /// The flow over the given conversations (oldest first), folded: the chain is the latest one's sessions, and each
+  /// earlier one is hidden.
+  static func flow(
+    conversations: [ChatThreadConversation], turns: [String: [ChatThreadTurn]], _ facts: [ChatThreadFact],
+    of shown: ChatThreadSpark? = nil, now: Int64? = nil
+  ) -> [ChatThreadFlowItem] {
+    let latest = conversations.last
+    let chain = latest?.sessions ?? []
+    var conversationOf: [String: ChatThreadConversation] = [:]
+    for session in chain { conversationOf[session] = latest }
     let spine = ChatThreadSpine(
-      conversations: [conversation], chain: ["s1"], runs: ["r1"], conversationOf: ["s1": conversation], hidden: 0,
-      pending: false)
+      conversations: conversations, chain: chain, runs: latest?.runs ?? [], conversationOf: conversationOf,
+      hidden: max(0, conversations.count - 1), pending: false)
     let reading = SparkTranscriptReading.ready(
-      runs: [SparkTranscriptRun(runtimeRunId: "r1", startedAt: "2026-11-27T10:00:00.000Z", fresh: true)],
+      runs: conversations.flatMap(\.runs).map {
+        SparkTranscriptRun(runtimeRunId: $0, startedAt: "2026-11-27T10:00:00.000Z", fresh: true)
+      },
       lines: [:], dropped: 0, whole: false)
     return ChatThreadRules.flow(
       ChatThreadFlowInput(
-        spark: spark(), reading: reading, spine: spine, facts: facts, turns: ["s1": turns], now: at + 60_000,
-        locale: Locale(identifier: "en_US_POSIX"), timeZone: TimeZone(identifier: "UTC") ?? .gmt))
+        spark: shown ?? spark(), reading: reading, spine: spine, facts: facts, turns: turns,
+        now: now ?? at + 60_000, locale: Locale(identifier: "en_US_POSIX"),
+        timeZone: TimeZone(identifier: "UTC") ?? .gmt))
   }
 
   static func failedKeys(_ flow: [ChatThreadFlowItem]) -> [String] {
@@ -161,5 +177,37 @@ struct ChatThreadRulesAmendedTests {
     #expect(
       Self.failedKeys(Self.flow([failed], [Self.failed("failed:r1:7", at: Self.at + 60_000)]))
         == ["failed:s1:t1@history"])
+  }
+
+  @Test("S20.2 (2026-11-28) — a failed line is held only by a turn of its own session: A's open turn never takes B's")
+  func failedLineKeepsItsSession() {
+    // a run that went A then B: A's newest turn reads open for good, B's two turns are finished
+    let conversation = ChatThreadConversation(
+      index: 0, runs: ["r1"], sessions: ["sA", "sB"], startedAt: "", unbound: [], read: true)
+    let turns = [
+      "sA": [Self.turn("tA", from: Self.at, to: Self.at + 1_000, state: "open")],
+      "sB": [
+        Self.turn("tB1", from: Self.at + 10_000, to: Self.at + 20_000, state: "finished"),
+        Self.turn("tB2", from: Self.at + 200_000, to: Self.at + 210_000, state: "finished"),
+      ],
+    ]
+    let moved = Self.flow(
+      conversations: [conversation], turns: turns, [Self.failed("failed:r1:9", at: Self.at + 120_000, session: "sB")],
+      now: Self.at + 300_000)
+    #expect(Self.failedKeys(moved) == ["failed:r1:9@record"])
+    let keys = moved.map(\.key)
+    let line = keys.firstIndex(of: "failed:r1:9") ?? -1
+    // an item by its time, between B's two turns: not after A's turn
+    #expect(line > (keys.firstIndex(of: "answer:sB:tB1-r") ?? Int.max), "after B's first turn")
+    #expect(line < (keys.firstIndex(of: "answer:sB:tB2-r") ?? -1), "before B's second turn")
+    // a line written before its run named a session is judged by its time alone: A's open turn holds it
+    let unnamed = Self.flow(
+      conversations: [conversation], turns: turns, [Self.failed("failed:r1:3", at: Self.at + 120_000, session: nil)],
+      now: Self.at + 300_000)
+    let unnamedKeys = unnamed.map(\.key)
+    #expect(Self.failedKeys(unnamed) == ["failed:r1:3@record"])
+    #expect(
+      unnamedKeys.firstIndex(of: "failed:r1:3") == (unnamedKeys.firstIndex(of: "answer:sA:tA-r") ?? -2) + 1,
+      "right after A's turn")
   }
 }
