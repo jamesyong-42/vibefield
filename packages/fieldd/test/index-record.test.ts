@@ -19,7 +19,7 @@ import {
 } from "@vibefield/contracts";
 import type { LogFields, Logger } from "@vibefield/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BulkRecordPort } from "../src/history-ports";
+import type { BulkId, BulkRecordPort } from "../src/history-ports";
 import {
   BulkUnknown,
   IndexRecord,
@@ -898,6 +898,99 @@ describe("B: the bulks' port, the record's half (S15.7)", () => {
     w.live = [];
     w.tombs = [tomb(CLAUDE, "a1", `ran:${CC}`, "here-claude-code")];
     expect(record.publish().record.stores).toEqual(tried.stores);
+  });
+
+  // HR-V2 (vfs-3a, 2026-11-28): a clear tombstones what rosetta lists of the bulk's store and what the marks place in
+  // the bulk. While a source of that store which takes sessions in by folder is not read (its kind refused by the
+  // running daemon, or with no own root in this build), a session under that folder that has no mark is in neither
+  // list. The try passed, the clear committed, and the next generation read the same folder with no exclude for that
+  // session: the cleared history came back with the kind.
+  it("B: wouldPublish refuses a clear while its bulk's store does not read a source it takes in by folder — a kept profile's and the sparks'; a This Mac clear, an outside clear and a profile of a kind that is read still pass, and so does the refused one once its kind is read again and published", () => {
+    const w = world();
+    const work = profileRoot(w, "work", "codex-1a2b3c4d");
+    const home = profileRoot(w, "home", "claude-5e6f7a8b");
+    // no mark is the profile's: what its root holds, rosetta alone can list
+    w.live = [
+      mark(CODEX, "s1", { spark: "sp-vela00000000", cwd: `${w.homes[0]}/vela` }),
+      mark(CODEX, "c1"),
+    ];
+    const record = w.fresh();
+    record.enrollRoot({ kind: CX, dataRoot: work, set: "work" });
+    record.enrollRoot({ kind: CC, dataRoot: home, set: "home" });
+    record.bringIn([CX], AT);
+    record.publish();
+    record.accept();
+    const sparks = [{ agent: CODEX, session: "s1", set: "native" }];
+    const here = [{ agent: CODEX, session: "c1", set: "native" }];
+    const ruleOf = (
+      from: IndexRecord,
+      bulk: BulkId,
+      rows: readonly { agent: string; session: string; set?: string }[] = [],
+    ): string | undefined => from.wouldPublish(bulk, rows, AT)?.rule;
+    // every kind read: each clear's record stands
+    expect(ruleOf(record, "profile:work")).toBeUndefined();
+    expect(ruleOf(record, "sparks", sparks)).toBeUndefined();
+
+    // the daemon refuses the kind. Before any publish says so the try refuses already: nothing of the kind is read now
+    w.refused.add(CX);
+    expect(ruleOf(record, "profile:work")).toBe("withheld");
+    expect(ruleOf(record, "sparks", sparks)).toBe("withheld");
+    record.publish();
+    const text = w.text();
+    const withheld = storeOf(w.onDisk(), "profile-work");
+    expect(withheld.sources).toEqual([]);
+    expect(withheld.withheld).toMatchObject([{ kind: CX, root: work }]);
+    // the profile's source reads its root whole, and no mark names what is in it
+    expect(withheld.withheld?.[0]).not.toHaveProperty("include");
+    expect(record.members("profile:work")).toEqual([]);
+    const refused = record.wouldPublish("profile:work", [], AT);
+    expect(refused?.rule).toBe("withheld");
+    expect(refused?.message).toContain("is not read now");
+    // the sparks' sources take in the homes folder
+    expect(ruleOf(record, "sparks", sparks)).toBe("withheld");
+    // a store that takes in by session id alone, a clear that writes no tomb and starts no next generation, and a
+    // profile of a kind that is read: each still passes
+    expect(storeOf(w.onDisk(), "here-codex").withheld).toMatchObject([
+      { kind: CX, include: { sessions: ["c1"] } },
+    ]);
+    expect(ruleOf(record, `ran:${CX}`, here)).toBeUndefined();
+    expect(ruleOf(record, `out:${CX}`)).toBeUndefined();
+    expect(ruleOf(record, "profile:home")).toBeUndefined();
+    // the try changed nothing
+    expect(w.text()).toBe(text);
+    expect(record.publish().changed).toBe(false);
+
+    // read back from the file after a restart, the same
+    const reborn = w.make();
+    expect(ruleOf(reborn, "profile:work")).toBe("withheld");
+    expect(ruleOf(reborn, "sparks", sparks)).toBe("withheld");
+    expect(ruleOf(reborn, `ran:${CX}`, here)).toBeUndefined();
+    expect(ruleOf(reborn, `out:${CX}`)).toBeUndefined();
+
+    // the kind is read again: refused until the record that names the source again is published, then each passes
+    w.refused.clear();
+    expect(ruleOf(record, "profile:work")).toBe("withheld");
+    record.publish();
+    expect(w.text()).not.toContain("withheld");
+    expect(ruleOf(record, "profile:work")).toBeUndefined();
+    expect(ruleOf(record, "sparks", sparks)).toBeUndefined();
+
+    // a kind with no own root in this build is as unread as one the daemon refuses
+    const full = w.env;
+    w.env = () => ({
+      ...full(),
+      ownRoots: new Map([...ownRoots].filter(([kind]) => kind !== CX)),
+    });
+    record.publish();
+    expect(ruleOf(record, "profile:work")).toBe("withheld");
+    expect(ruleOf(record, "profile:home")).toBeUndefined();
+    // a withheld source written with `include: null` reads its root whole too
+    const byHand = w.onDisk();
+    const source = storeOf(byHand, "profile-work").withheld?.[0];
+    if (source === undefined) throw new Error("the profile's store withholds no source");
+    source.include = null;
+    w.write(byHand);
+    expect(ruleOf(w.make(), "profile:work")).toBe("withheld");
   });
 
   it("B: preview() renders on a copy, with a clear and its tombs, and changes neither the model nor the file", () => {

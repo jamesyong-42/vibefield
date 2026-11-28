@@ -21,6 +21,7 @@ import {
   IndexEnrollmentRecord as IndexEnrollmentRecordSchema,
   IndexEnrollmentRecordV2,
   type IndexRetiredRuntime,
+  type IndexStoreSource,
   LAYOUT,
   NATIVE_PROFILE_SET_ID,
   type SessionTombFacts,
@@ -28,6 +29,7 @@ import {
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
 import type { BulkDef, BulkId, BulkRecordPort, MarksPort } from "./history-ports";
 import {
+  excusedIn,
   folderKey,
   generationOfName,
   heldSources,
@@ -200,6 +202,13 @@ function setFromPath(root: string): string | undefined {
   }
   return undefined;
 }
+
+/** A source that takes sessions in by folder: its whole root (`include` absent or `null`), or the folders its
+ * include names. One that takes in by session id alone holds only what a mark named. */
+const takesInByFolder = (source: Pick<IndexStoreSource, "include">): boolean =>
+  source.include === undefined ||
+  source.include === null ||
+  (source.include.projects ?? []).length > 0;
 
 /** A root equal to, inside or around an agent's own root, of any kind. */
 const nestsAnOwnRoot = (root: string, ownRoots: ReadonlyMap<string, string>): boolean =>
@@ -496,7 +505,17 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
    * store moved to `delete`, its next generation in its place where the bulk lives on, `rows` standing as tombs of
    * that store, each with the bulk's id), rendered and validated on a copy. Changes nothing. Answers undefined when
    * that record stands, else the refusal: the render's (`SetsRefusal`), or `bulk-unknown` when the record holds no
-   * store of that bulk. */
+   * store of that bulk.
+   *
+   * A record that stands is still refused, rule `withheld`, while the bulk's store does not read a source it takes
+   * in by folder (HR-V2, vfs-3a, 2026-11-28). The clear tombstones what rosetta lists of the store and what the marks
+   * place in the bulk. A session under a folder rosetta does not read now, with no mark, is in neither list: the next
+   * generation would take the same folder in with no exclude for it, and the cleared session would come back when
+   * its kind is read again. Such a source is one the record last written or read withholds, or one of a kind that is
+   * not read now (refused by the running daemon, or with no own root in this build), whatever that record says. The
+   * refusal ends when the kind is read again AND the record that names the source again is published. Never for an
+   * outside bulk: its clear writes no tomb and starts no next generation. Never for a source that takes in by
+   * session id alone (This Mac's): its next generation starts from the marks. */
   wouldPublish(
     bulk: BulkId,
     rows: readonly { agent: string; session: string; set?: string }[],
@@ -517,11 +536,18 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
     }));
     try {
       this.preview({ clear: bulk, tombs, at });
-      return undefined;
     } catch (error) {
       if (error instanceof SetsRefusal) return { rule: error.rule, message: error.message };
       throw error;
     }
+    // the record stands; what the clear would remove must be listed too
+    if (bulkIdParts(bulk)?.of !== "outside" && this.#unreadByFolder(store))
+      return {
+        rule: "withheld",
+        message:
+          "a source of this bulk's store is not read now: rosetta cannot list what the clear would remove",
+      };
+    return undefined;
   }
 
   /** render → validate → a durable write (temp, fsync, rename, the folder synced), 0600 in a 0700 folder. Writes
@@ -572,6 +598,19 @@ export class IndexRecord implements Omit<BulkRecordPort, "apply"> {
   }
 
   // ── inside ──
+
+  /** True when that store of the record last written or read holds a source that takes sessions in by folder and is
+   * not read now: one the record withholds, or one of a kind the running daemon refuses or that has no own root in
+   * this build (HR-V2, vfs-3a, 2026-11-28). rosetta cannot list every session of such a source. */
+  #unreadByFolder(name: string): boolean {
+    const store = this.#written?.stores.find((each) => each.name === name);
+    if (store === undefined) return false;
+    const excused = excusedIn(this.#opts.env());
+    return (
+      (store.withheld ?? []).some(takesInByFolder) ||
+      store.sources.some((source) => takesInByFolder(source) && excused(source.kind))
+    );
+  }
 
   /** Applies the kept seed list to a model (this one, or a preview's copy). Monotone: a generation only rises, and a
    * name only joins `deleted`, so applying it again changes nothing it already did. */
