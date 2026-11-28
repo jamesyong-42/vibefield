@@ -320,7 +320,7 @@ describe("the prompt rule (S20.1; build question 29, ruled 2026-11-26): words an
     expect(ownPromptOf([prompt("p", "   ", T0)], [sayFact("s", " ", T0)]).size).toBe(0);
   });
 
-  // 2026-11-27 (vf-chat.1's review, finding 3; S20.1 amended):a prompt History keeps as a member (over
+  // 2026-11-27 (S20.1 as amended): a prompt History keeps as a member (over
   // 32 KiB) was matched by its 2 KiB preview's equality, which never held, so a long say stood twice in the thread
   it("matches a stored member's preview by its start, its last character dropped, under the same time rule", () => {
     const long = `${"Here is the build log. ".repeat(100)}And the end.`;
@@ -383,7 +383,7 @@ const failed = (at: number, session: string | null = "s1"): FailedFact => ({
   session,
 });
 
-// 2026-11-27 (vf-chat.1's review, finding 2; S20.2 amended):the line was drawn only while its turn read
+// 2026-11-27 (S20.2 as amended): the line was drawn only while its turn read
 // `unknown`, and a row here asserted that a turn reading `open` draws none. For an agent whose ends History's service
 // does not record, the turn that just failed is the newest and reads `open`: the thread said nothing until the person
 // sent something else. The rows below are the amended rule.

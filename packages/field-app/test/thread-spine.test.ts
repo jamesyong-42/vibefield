@@ -132,7 +132,7 @@ describe("the thread's spine (S17 item 3)", () => {
     expect(spine.runs).toEqual(["run-a", "run-b"]);
   });
 
-  // vf-chat.1's review, finding 1: this case built its folded reading from every run's lines, a reading the product
+  // 2026-11-27: this case built its folded reading from every run's lines, a reading the product
   // never holds (the reader asks for the latest conversation's lines alone until the earlier ones are asked for). It
   // reads as the reader reads now.
   it("shows the latest conversation and hides the earlier ones behind one row, then opens them", () => {

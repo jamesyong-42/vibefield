@@ -631,11 +631,10 @@ export interface ThreadPlacement {
   ): ReadonlySet<string>;
 }
 
-/** Whether the spark's own run works now: Thinking… stands at the foot, from its board row (TH-Q2 (a)). */
 /** Whether History's service does not hold some of the spark's conversation, by the record (the not-held line's
  * reading, the flow's and the thread's top alike): a record that names no run, or a run whose lines name no session
  * that is not the live one. Only a conversation whose lines are read says what History holds of it: folded, an
- * earlier one is not read (vf-chat.1's review, finding 1). */
+ * earlier one is not read (2026-11-27). */
 export function notHeldOf(
   entry: SparkEntry,
   reading: Extract<TranscriptReading, { readonly state: "ready" }>,
@@ -650,6 +649,7 @@ export function notHeldOf(
   );
 }
 
+/** Whether the spark's own run works now: Thinking… stands at the foot, from its board row (TH-Q2 (a)). */
 export function sparkWorking(entry: SparkEntry): boolean {
   return entry.awake && entry.run?.alive === true && entry.run.status === "working";
 }

@@ -1428,7 +1428,7 @@ function askedOf(threadCase: ThreadCase, whole: boolean): readonly string[] {
 }
 
 /** One way of the thread: folded (`whole` false) or with the earlier conversations asked for. The reading holds the
- * lines the reader holds that way: folded, only the latest conversation's (vf-chat.1's review, finding 1). */
+ * lines the reader holds that way: folded, only the latest conversation's (2026-11-27). */
 function wayOf(threadCase: ThreadCase, whole: boolean) {
   const entry = entryOf(threadCase.spark);
   const asked = new Set(askedOf(threadCase, whole));

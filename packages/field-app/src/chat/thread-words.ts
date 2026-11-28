@@ -132,8 +132,8 @@ export const THREAD_WORDS = {
   notHeld: (name: string) => `${name}'s earlier conversation isn't in History.`,
 } as const;
 
-/** The shared view's seven drawn strings in VibeField's words (HR-V5, 2026-11-27, the lead's words for the view's
- * `words` slot): a stretch's rows while they are read, when they can't be (the whole line: why is not said), the row
+/** The shared view's seven drawn strings in VibeField's words (HR-V5, 2026-11-27, for the view's `words`
+ * slot): a stretch's rows while they are read, when they can't be (the whole line: why is not said), the row
  * that reads older ones, a turn whose oldest parts were not sent, a picture that can't be had and its retry, and a
  * video's play button. The compiler holds them to the view's `ConversationViewWords`: a slot is the whole line. */
 export const THREAD_VIEW_WORDS: ConversationViewWords = Object.freeze({
