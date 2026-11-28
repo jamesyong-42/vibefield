@@ -355,7 +355,10 @@ class Model implements BulkRecordPort {
       clearedAt?: string | undefined;
     };
     const store = this.record.stores.find((each) => idOf(each) === bulk);
-    if (store !== undefined) this.#clearIn(copy, store, at);
+    // as the record's model answers: a record that holds no store of the bulk (HR-V4, 2026-11-28)
+    if (store === undefined)
+      return { rule: "bulk-unknown", message: "the record holds no store of this bulk" };
+    this.#clearIn(copy, store, at);
     const tombed = new Set(rows.map((t) => keyOf(t.agent, t.session)));
     try {
       renderStores(
@@ -364,7 +367,7 @@ class Model implements BulkRecordPort {
           marks: this.marks.live().filter((m) => !tombed.has(keyOf(m.agent, m.session))),
           tombs: [
             ...this.marks.tombs(),
-            ...rows.map((t) => ({ ...t, bulk, store: store?.name ?? "", at })),
+            ...rows.map((t) => ({ ...t, bulk, store: store.name, at })),
           ],
         }),
       );

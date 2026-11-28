@@ -275,6 +275,9 @@ function env(setup: Setup = {}) {
     wouldPublish: (bulk, rows) => {
       log.push(`wouldPublish ${bulk} ${rows.length}`);
       if (faults.tryAnswer !== undefined) return faults.tryAnswer;
+      // as the record's model answers: a record that holds no store of the bulk (HR-V4, 2026-11-28)
+      if (storeName === null)
+        return { rule: "bulk-unknown", message: "the record holds no store of this bulk" };
       // S1's bound on the tombs is passed by the rows the clear would tombstone: the try before the stop has none
       // (HR-V4, 2026-11-28)
       return faults.tryRefused && rows.length > 0
