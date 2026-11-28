@@ -172,6 +172,87 @@ describe("the transcript worker, a real child of fieldd's (TH-1)", () => {
     ).toBe(true);
   }, 60_000);
 
+  // HR-V5b (vct-8, 2026-11-28; S18 as amended, settle-4 AFTER vf-doors.1 row 1) — a reply as it streams, down the
+  // supervisor's pipe to the real worker: an open window hears it; a late opener mid-message gets the newest frame
+  // after caught-up; a late opener after a message's final text gets none; after a newer message's first frame, that
+  // one. The reader's frame never carries `final`.
+  it("hands a streamed reply to the spark's windows, and a late opener only a message still being written", async () => {
+    const f = folder();
+    const supervisor = new TranscriptHostSupervisor({
+      launch: { kind: "launch", launch },
+      dir: f.dir,
+      key: () => f.store.secret(),
+      allowedOrigins: ["file://"],
+    });
+    cleanup.push(() => supervisor.stop());
+    supervisor.start();
+    expect(
+      await came(() => supervisor.health().phase === "ready"),
+      waited("the worker to say ready"),
+    ).toBe(true);
+    const openWindow = async () => {
+      const ticket = randomBytes(32).toString("base64url");
+      const { port } = await supervisor.request("registerTicket", {
+        ticket,
+        spark: VELA,
+        clientId: "tok-window",
+        expiresAt: Date.now() + 60_000,
+      });
+      return await read(`ws://127.0.0.1:${port}/transcripts`, ticket, [RUN]);
+    };
+    const partial = (
+      message: string,
+      text: string,
+      more: { final?: true; index?: number } = {},
+    ) => ({
+      t: "partial" as const,
+      spark: VELA,
+      run: RUN,
+      message,
+      turnAt: "2026-11-27T10:00:01.000Z",
+      index: more.index ?? 0,
+      text,
+      at: "2026-11-27T10:00:02.120Z",
+      ...(more.final === true ? { final: true as const } : {}),
+    });
+    const texts = (frames: SparkTranscriptServerFrame[]) =>
+      frames.flatMap((fr) => (fr.type === "partial" ? [fr.text] : []));
+    const open = await openWindow();
+    supervisor.preview(partial("msg_01", "The badge"));
+    expect(
+      await came(() => texts(open.frames).includes("The badge")),
+      waited("the open window's partial frame"),
+    ).toBe(true);
+    const mid = await openWindow();
+    expect(
+      await came(() => texts(mid.frames).includes("The badge")),
+      waited("the late opener's partial frame"),
+    ).toBe(true);
+    expect(mid.frames.findIndex((fr) => fr.type === "caught-up")).toBeLessThan(
+      mid.frames.findIndex((fr) => fr.type === "partial"),
+    );
+    supervisor.preview(partial("msg_01", "The badge took its ink.", { final: true }));
+    expect(
+      await came(() => texts(open.frames).includes("The badge took its ink.")),
+      waited("the final frame"),
+    ).toBe(true);
+    expect(open.frames.some((fr) => fr.type === "partial" && "final" in fr)).toBe(false);
+    const afterFinal = await openWindow();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(texts(afterFinal.frames)).toEqual([]);
+    supervisor.preview(partial("msg_02", "Next", { index: 1 }));
+    const afterNewer = await openWindow();
+    expect(
+      await came(() => texts(afterNewer.frames).includes("Next")),
+      waited("the newer message's frame"),
+    ).toBe(true);
+    supervisor.preview({ t: "partial-clear", spark: VELA, run: RUN });
+    expect(
+      await came(() => open.frames.some((fr) => fr.type === "partial-clear")),
+      waited("the partial-clear frame"),
+    ).toBe(true);
+  }, 60_000);
+
   it("restarts as a new generation: the sockets it served close, and a new ticket serves on the next", async () => {
     const f = folder();
     let child: ChildProcess | undefined;

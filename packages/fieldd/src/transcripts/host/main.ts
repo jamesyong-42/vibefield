@@ -107,6 +107,13 @@ export function runTranscriptHost(): void {
       case "appended":
         listener?.appended(String(message.spark), String(message.run));
         return;
+      // HR-V5b (vct-8, S18) — a reply as it streams, and its end
+      case "partial":
+        listener?.partial(message);
+        return;
+      case "partial-clear":
+        listener?.partialClear(String(message.spark), String(message.run));
+        return;
       case "shutdown":
         void shutdown(0);
         return;

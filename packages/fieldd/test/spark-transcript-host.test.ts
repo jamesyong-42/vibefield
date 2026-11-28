@@ -275,6 +275,101 @@ describe("the transcript worker's listener (TH-1)", () => {
     expect(window.frames.some((f) => f.type === "line" && f.run === "run-kiwi-1")).toBe(false);
   });
 
+  // HR-V5b (vct-8, 2026-11-28; S18 as amended, settle-4 AFTER vf-doors.1 row 1) — a reply as it streams: handed to the
+  // spark's caught-up readers, the newest per run kept for a late opener after `caught-up`, never a message whose
+  // final text was sent, a newer message replacing it, `partial-clear` forgetting it. Never a line of the file.
+  it("streams a reply to the spark's readers, and hands a late opener only a message still being written", async () => {
+    const w = await world();
+    const frame = (message: string, text: string, more: { final?: true; index?: number } = {}) => ({
+      t: "partial" as const,
+      spark: VELA,
+      run: RUN,
+      message,
+      turn: "t-9",
+      turnAt: "2026-11-27T10:00:01.000Z",
+      index: more.index ?? 0,
+      text,
+      at: "2026-11-27T10:00:02.120Z",
+      ...(more.final === true ? { final: true as const } : {}),
+    });
+    const before = readFileSync(w.file(VELA, RUN), "utf8");
+    const open = async () => {
+      const window = await dial(w.listener.port);
+      window.open(w.ticket(), [{ run: RUN }]);
+      expect(
+        await window.frameWithin((f) => f.type === "caught-up"),
+        waited("a caught-up frame"),
+      ).toBeDefined();
+      return window;
+    };
+    const first = await open();
+    // the open reader hears each frame as it comes; the reader's frame carries no `final`
+    w.listener.partial(frame("msg_01", "The badge"));
+    expect(
+      await first.frameWithin((f) => f.type === "partial" && f.text === "The badge"),
+      waited("the first partial frame"),
+    ).toEqual({
+      type: "partial",
+      run: RUN,
+      message: "msg_01",
+      turn: "t-9",
+      turnAt: "2026-11-27T10:00:01.000Z",
+      index: 0,
+      text: "The badge",
+      at: "2026-11-27T10:00:02.120Z",
+    });
+    w.listener.partial(frame("msg_01", "The badge took its ink"));
+    // a late opener mid-message is handed the newest frame, after caught-up
+    const late = await open();
+    const lateFrame = await late.frameWithin((f) => f.type === "partial");
+    expect(lateFrame, waited("the late opener's partial frame")).toMatchObject({
+      text: "The badge took its ink",
+    });
+    expect(late.frames.findIndex((f) => f.type === "caught-up")).toBeLessThan(
+      late.frames.indexOf(lateFrame as SparkTranscriptServerFrame),
+    );
+    // the message's final text: forwarded, and nothing kept for a late opener of the run
+    w.listener.partial(frame("msg_01", "The badge took its ink.", { final: true }));
+    expect(
+      await first.frameWithin((f) => f.type === "partial" && f.text === "The badge took its ink."),
+      waited("the final frame"),
+    ).not.toHaveProperty("final");
+    const afterFinal = await open();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(afterFinal.frames.some((f) => f.type === "partial")).toBe(false);
+    // a newer message's first frame is the one kept
+    w.listener.partial(frame("msg_02", "Next", { index: 1 }));
+    const afterNewer = await open();
+    expect(
+      await afterNewer.frameWithin((f) => f.type === "partial"),
+      waited("the newer message's frame"),
+    ).toMatchObject({ message: "msg_02", text: "Next", index: 1 });
+    // partial-clear: forgotten and told
+    w.listener.partialClear(VELA, RUN);
+    expect(
+      await first.frameWithin((f) => f.type === "partial-clear"),
+      waited("a partial-clear frame"),
+    ).toEqual({ type: "partial-clear", run: RUN });
+    const afterClear = await open();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(afterClear.frames.some((f) => f.type === "partial")).toBe(false);
+    // another spark's frame reaches no reader of Vela's, and a frame of no spark's id is dropped
+    w.listener.partial({ ...frame("msg_k", "kiwi"), spark: KIWI, run: "run-kiwi-1" });
+    w.listener.partial({ ...frame("msg_x", "nobody"), spark: "../escape" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      first.frames.some(
+        (f) =>
+          f.type === "partial" &&
+          f.text !== "The badge" &&
+          f.message !== "msg_01" &&
+          f.message !== "msg_02",
+      ),
+    ).toBe(false);
+    // never a line of the file
+    expect(readFileSync(w.file(VELA, RUN), "utf8")).toBe(before);
+  });
+
   it("closes a revoked window's sockets, and a closed ticket's", async () => {
     const w = await world();
     const revoked = await dial(w.listener.port);

@@ -4,7 +4,14 @@ import { SPARK_TRANSCRIPT_SERVICE } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
 import { workerEnvironment } from "../workspace/supervisor";
 import type { TranscriptHostLaunchSpec } from "./launch";
-import { type FromHost, type HostError, type HostOps, readFromHost, type ToHost } from "./protocol";
+import {
+  type FromHost,
+  type HostError,
+  type HostOps,
+  type PartialToHost,
+  readFromHost,
+  type ToHost,
+} from "./protocol";
 
 // TranscriptHostSupervisor (TH-1, TH0-Q5 (b)): fieldd owns ONE transcript worker per user root, started with the
 // daemon and stopped with it, in the files worker's supervision (workspace/supervisor.ts) without its engine and its
@@ -209,6 +216,14 @@ export class TranscriptHostSupervisor extends EventEmitter {
     const generation = this.#current;
     if (generation === null || !generation.ready || generation.terminating) return;
     this.#send(generation, { t: "appended", spark, run });
+  }
+
+  /** HR-V5b (vct-8, 2026-11-28; S18) — a reply as it streams, or its end: the ready worker hands it to the spark's open
+   * readers. Never stored; dropped while no worker is ready (a reader that opens later reads the reply's row). */
+  preview(frame: PartialToHost | { t: "partial-clear"; spark: string; run: string }): void {
+    const generation = this.#current;
+    if (generation === null || !generation.ready || generation.terminating) return;
+    this.#send(generation, frame);
   }
 
   /** Stop for good: a `shutdown` message, then signals; resolves after the real exit. */

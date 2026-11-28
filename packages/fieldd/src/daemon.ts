@@ -1641,6 +1641,7 @@ export async function bootstrap(
     logger: logger.child({ component: "transcript_host" }),
   });
   sparkTranscripts.onAppend((spark, run) => transcriptHost.appended(spark, run));
+  transcriptRecorder.previews((frame) => transcriptHost.preview(frame)); // HR-V5b (vct-8, S18) — a reply as it streams
   // SP-7a (D2) — a phone's road reads the roster, the mesh's live serves and this device's id, which the boot builds
   // below (`transcriptRoad`, assigned beside the worker's routed serve). Until it is, no phone is minted: there is no
   // serve to name, and a forward naming any device reads as a desktop's.

@@ -16,6 +16,7 @@ import {
   canonicalJson,
   RECORD_STORES,
   SPARK_KEPT_FORMAT,
+  SPARK_TRANSCRIPT,
   SPARK_TRANSCRIPT_FORMAT,
   SPARK_TRANSCRIPT_SERVICE,
   type SparkKeptRecord,
@@ -31,6 +32,7 @@ import {
   SparkTranscriptRecorder,
   SparkTranscripts,
   type TranscriptAgent,
+  type TranscriptPreview,
 } from "../src/spark-transcripts";
 import { SparkCrews } from "../src/tool-plane/crews";
 
@@ -407,6 +409,126 @@ describe("the spark's transcript, kept (TH-1)", () => {
     expect(store.append(VELA, "../escape", { kind: "turn", edge: "start" })).toBeUndefined();
     expect(store.append("not-a-spark", RUN, { kind: "turn", edge: "start" })).toBeUndefined();
     expect(() => statSync(join(h.root, "escape.jsonl"))).toThrow();
+  });
+});
+
+// HR-V5b (vct-8, 2026-11-28; S18 as amended, settle-4 AFTER vf-doors.1 row 1) — a reply as it streams, handed to the
+// transcript worker as frames: the text so far at a floor of PARTIAL_FLOOR_MS, the trailing edge always sent, a
+// message's final text at once and marked `final`, its turn's start and its place among the turn's messages, never
+// past PARTIAL_MAX_CHARS; a turn's end, a new turn and the run's end send `partial-clear`. The file is the same, line
+// for line, with the frames handed on or not.
+describe("the recorder's streamed reply (HR-V5b, S18)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const stream = (withPreviews: boolean, runtimeRunId: string) => {
+    const h = harness();
+    const recorder = new SparkTranscriptRecorder(h.open());
+    const frames: TranscriptPreview[] = [];
+    if (withPreviews) recorder.previews((frame) => frames.push(frame));
+    const run = fakeAgent();
+    recorder.entered({ agent: run.agent, spark: VELA, runtimeRunId, begun: "spawn" });
+    return { h, recorder, frames, run };
+  };
+  const words = (raw: Record<string, unknown>[]) =>
+    raw.map(({ mac: _mac, at: _at, ...line }) => line);
+
+  it("sends the text so far at the floor, the trailing edge, the final at once and marked; the turn's end clears it; the file is unchanged", () => {
+    vi.useFakeTimers({ now: Date.parse(AT) });
+    const plays = (w: ReturnType<typeof stream>) => {
+      w.run.emit("turn:started", { turnId: "t-1" }, { timestamp: "2026-11-05T04:00:01.000Z" });
+      w.run.emit("conversation:assistant-message", { messageId: "m-1", text: "The", final: false });
+      w.run.emit("conversation:assistant-message", {
+        messageId: "m-1",
+        text: "The badge",
+        final: false,
+      });
+      w.run.emit("conversation:assistant-message", {
+        messageId: "m-1",
+        text: "The badge took",
+        final: false,
+      });
+      vi.advanceTimersByTime(SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS);
+      w.run.emit("conversation:assistant-message", {
+        messageId: "m-1",
+        text: "The badge took its ink.",
+        final: true,
+      });
+      // the second message, right after the final: held by the floor, sent at its trailing edge
+      w.run.emit("conversation:assistant-message", {
+        messageId: "m-2",
+        text: "Next",
+        final: false,
+      });
+      vi.advanceTimersByTime(SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS);
+      // a third held back when the turn ends is dropped: the turn's end clears the stream
+      w.run.emit("conversation:assistant-message", {
+        messageId: "m-2",
+        text: "Next one",
+        final: false,
+      });
+      w.run.emit("turn:completed", { turnId: "t-1" });
+    };
+    const on = stream(true, RUN);
+    plays(on);
+    const sent = on.frames.map((frame) =>
+      frame.t === "partial"
+        ? [frame.message, frame.index, frame.text, frame.final === true, frame.turn, frame.turnAt]
+        : [frame.t],
+    );
+    expect(sent).toEqual([
+      // the first at once; the second held back by the floor and replaced by the third, sent at its trailing edge
+      ["m-1", 0, "The", false, "t-1", "2026-11-05T04:00:01.000Z"],
+      ["m-1", 0, "The badge took", false, "t-1", "2026-11-05T04:00:01.000Z"],
+      // the final at once, marked
+      ["m-1", 0, "The badge took its ink.", true, "t-1", "2026-11-05T04:00:01.000Z"],
+      // the turn's second distinct message
+      ["m-2", 1, "Next", false, "t-1", "2026-11-05T04:00:01.000Z"],
+      // the turn's end
+      ["partial-clear"],
+    ]);
+    expect(on.frames.every((frame) => frame.spark === VELA && frame.run === RUN)).toBe(true);
+    // the file, line for line, as without the frames
+    const off = stream(false, RUN);
+    plays(off);
+    expect(off.frames).toEqual([]);
+    expect(words(on.h.raw(VELA, RUN))).toEqual(words(off.h.raw(VELA, RUN)));
+  });
+
+  it("never past PARTIAL_MAX_CHARS, never a replay's or a child's message; a new turn and the run's end clear what streams", () => {
+    vi.useFakeTimers({ now: Date.parse(AT) });
+    const w = stream(true, RUN);
+    w.run.emit("turn:started", { turnId: "t-1" });
+    w.run.emit("conversation:assistant-message", {
+      messageId: "m-big",
+      text: "x".repeat(SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS + 1),
+      final: false,
+    });
+    w.run.emit(
+      "conversation:assistant-message",
+      { messageId: "m-r", text: "old", final: false },
+      { replay: true },
+    );
+    w.run.emit(
+      "conversation:assistant-message",
+      { messageId: "m-c", text: "child", final: false },
+      { agentId: "sub-1" },
+    );
+    expect(w.frames).toEqual([]);
+    w.run.emit("conversation:assistant-message", { messageId: "m-1", text: "Half", final: false });
+    // a new turn ends the last one's stream, and its messages count from 0 again
+    w.run.emit("turn:started", { turnId: "t-2" });
+    vi.advanceTimersByTime(SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS);
+    w.run.emit("conversation:assistant-message", { messageId: "m-9", text: "Again", final: false });
+    // the run ends while it streams: cleared
+    w.recorder.forget(RUN);
+    expect(
+      w.frames.map((frame) => (frame.t === "partial" ? [frame.message, frame.index] : [frame.t])),
+    ).toEqual([["m-1", 0], ["partial-clear"], ["m-9", 0], ["partial-clear"]]);
+    // nothing is sent once the run is let go, and a held trailing frame never leaves after a clear
+    vi.advanceTimersByTime(1_000);
+    expect(w.frames).toHaveLength(4);
   });
 });
 

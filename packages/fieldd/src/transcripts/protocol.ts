@@ -8,6 +8,11 @@
 //   never in the worker's environment, EL7), the Origins a window may send, and the generation it serves as;
 // - `req {id, op, args}`, answered by one `res {id, ok, value | error}`;
 // - `appended {spark, run}`: a line was written to that run's file (the tail's nudge, ids only);
+// - `partial {spark, run, message, turn?, turnAt, index, text, at, final?}` and `partial-clear {spark, run}` (HR-V5b,
+//   S18): a reply as it streams, the agent's text so far for one message, never stored and never a line of the file;
+//   the worker hands it to the open readers of that spark, keeps the newest per run for a late opener (none after a
+//   message's final text), and forgets it at `partial-clear`. The reply's words are the record's own facts, which
+//   the record's lines carry too: the same plane's custody, never rosetta's bytes;
 // - `shutdown`.
 // worker → fieldd: `ready {pid, port}` once its listener is up; `res`; `log`; `fatal {reason}` (it cannot serve, and
 // leaves).
@@ -47,7 +52,29 @@ export type ToHost =
     }
   | { t: "req"; id: number; op: HostOp; args: unknown }
   | { t: "appended"; spark: string; run: string }
+  | PartialToHost
+  | { t: "partial-clear"; spark: string; run: string }
   | { t: "shutdown" };
+
+/** HR-V5b (vct-8, 2026-11-28; S18 as amended) — one streamed reply's text so far, for one message of a spark's run.
+ * `final` is set on a message's final text (the runtime's `final: true`): the worker forwards it and then keeps
+ * nothing for a late opener of that run until the run's next frame. The reader's frame never carries it. */
+export interface PartialToHost {
+  readonly t: "partial";
+  readonly spark: string;
+  readonly run: string;
+  readonly message: string;
+  readonly turn?: string;
+  /** ISO: the turn's start */
+  readonly turnAt: string;
+  /** the message's place among the turn's distinct messages */
+  readonly index: number;
+  /** the whole text so far */
+  readonly text: string;
+  /** ISO: when fieldd heard it */
+  readonly at: string;
+  readonly final?: true;
+}
 
 export type FromHost =
   | { t: "ready"; pid: number; port: number }

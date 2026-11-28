@@ -42,6 +42,7 @@ import {
   runOfFile,
   tailOf,
 } from "./spark-transcript-lines";
+import type { PartialToHost } from "./transcripts/protocol";
 
 // TH-1 — THE SPARK'S TRANSCRIPT, KEPT (TH0-Q1 = O1, VF-PM 2026-11-04 05:01Z; DESIGN.md §8 "Chat's thread", the
 // spark's transcript; the line and the wire are contracts' `spark-transcript.ts`). VibeField keeps a spark's
@@ -436,12 +437,41 @@ const promptWords = (text: string): string => text.replace(/\s+/gu, " ").trim();
 const PASTE_WRAPPER =
   /^\s*<pasted_content id="([^"\n]*)">\r?\n([\s\S]*?)\r?\n<\/pasted_content(?: id="\1")?>\s*$/u;
 
+/** HR-V5b (vct-8) — an envelope's time in the records' own form; the hearing's when it does not read as one. */
+function timeOf(timestamp: string): string {
+  const ms = Date.parse(timestamp);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : new Date().toISOString();
+}
+
 /** A prompt's own words: what a whole-prompt paste wrapper holds, else the prompt as it is. */
 export function pastedWords(prompt: string): string {
   return PASTE_WRAPPER.exec(prompt)?.[2] ?? prompt;
 }
 
 type ToolBody = Extract<TranscriptBody, { kind: "tool" }>;
+
+/** HR-V5b (vct-8, 2026-11-28; S18) — what the recorder hands the transcript worker of a reply as it streams: a
+ * message's text so far, or the end of the run's stream. Never stored, never a line of the file. */
+export type TranscriptPreview = PartialToHost | { t: "partial-clear"; spark: string; run: string };
+
+/** A run's streamed reply, as the recorder sends it (S18): the turn it belongs to, the turn's distinct messages, the
+ * floor's clock and the trailing frame it holds. */
+interface Streaming {
+  turn: string | undefined;
+  /** ISO: the turn's start (its `turn:started`, else the first message heard in it) */
+  turnAt: string | undefined;
+  /** the turn's distinct messages, in the order first heard: a frame's `index` */
+  readonly messages: string[];
+  /** messages past PARTIAL_MAX_CHARS: no more frames for them */
+  readonly past: Set<string>;
+  /** a frame left since the run's last `partial-clear` */
+  sent: boolean;
+  /** when the last frame left (ms) */
+  lastSentMs: number;
+  /** the trailing frame the floor holds back */
+  queued: PartialToHost | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
 
 interface Recording {
   readonly spark: SparkId;
@@ -453,10 +483,14 @@ interface Recording {
   credits: number;
   /** the last reply kept since the run's last turn started, trimmed: a turn's end saying the same adds none (item 227) */
   said: string | undefined;
+  /** HR-V5b (vct-8) — the reply as it streams */
+  readonly streaming: Streaming;
 }
 
 export class SparkTranscriptRecorder {
   readonly #runs = new Map<string, Recording>();
+  /** HR-V5b (vct-8) — where a reply's streamed frames go (the transcript worker's supervisor); none until set */
+  #previews: ((frame: TranscriptPreview) => void) | undefined;
 
   constructor(
     readonly store: SparkTranscripts,
@@ -469,7 +503,23 @@ export class SparkTranscriptRecorder {
   entered(run: SparkRunEntered): void {
     const { agent, spark, runtimeRunId, begun } = run;
     if (this.#runs.has(runtimeRunId)) return;
-    const state: Recording = { spark, prompts: [], pending: [], credits: 0, said: undefined };
+    const state: Recording = {
+      spark,
+      prompts: [],
+      pending: [],
+      credits: 0,
+      said: undefined,
+      streaming: {
+        turn: undefined,
+        turnAt: undefined,
+        messages: [],
+        past: new Set(),
+        sent: false,
+        lastSentMs: 0,
+        queued: undefined,
+        timer: undefined,
+      },
+    };
     this.#runs.set(runtimeRunId, state);
     const held = this.store.read(spark, runtimeRunId);
     const lines = "lines" in held ? held.lines : [];
@@ -494,6 +544,8 @@ export class SparkTranscriptRecorder {
     agent.on("conversation:assistant-message", (envelope) => {
       if (!ownLive(envelope)) return;
       const message = envelope.event;
+      // HR-V5b (vct-8) — the reply as it streams, before anything is kept (a frame is never a line)
+      this.#stream(runtimeRunId, state, envelope);
       if (message.displayOnly === true || message.final === false || message.text.trim() === "")
         return;
       reply(
@@ -505,6 +557,10 @@ export class SparkTranscriptRecorder {
     agent.on("turn:started", (envelope) => {
       if (!ownLive(envelope)) return;
       state.said = undefined;
+      // HR-V5b (vct-8) — a new turn: what streamed in the last one is over, and this one's messages count from 0
+      this.#streamEnd(runtimeRunId, state);
+      state.streaming.turn = envelope.event.turnId ?? envelope.turnId;
+      state.streaming.turnAt = timeOf(envelope.timestamp);
       // Spark QA F3 — the words, out of the agent's own paste wrapper: matched and kept as what was said
       const prompt =
         envelope.event.prompt === undefined ? undefined : pastedWords(envelope.event.prompt);
@@ -526,6 +582,8 @@ export class SparkTranscriptRecorder {
       if (words !== undefined && text !== "" && text !== state.said)
         reply(words.messageId, turn, words.text);
       this.store.append(spark, runtimeRunId, { kind: "turn", edge, turn });
+      // HR-V5b (vct-8, S18) — a turn's end ends its stream: `partial-clear`
+      this.#streamEnd(runtimeRunId, state);
     };
     // Item 227: a turn's end carries its last words, and for a run whose hooks are live they are the only copy heard.
     // Puppeteer withholds the transcript's copy of a message from such a run, and the hook's copy is display-only.
@@ -725,10 +783,146 @@ export class SparkTranscriptRecorder {
     return "written";
   }
 
-  /** A run ended: what it held is let go. */
+  /** A run ended: what it held is let go. HR-V5b (vct-8): a reply still streaming ends with it (`partial-clear`). */
   forget(runtimeRunId: string): void {
     this.#flush(runtimeRunId);
+    const recording = this.#runs.get(runtimeRunId);
+    if (recording !== undefined) this.#streamEnd(runtimeRunId, recording);
     this.#runs.delete(runtimeRunId);
+  }
+
+  /** HR-V5b (vct-8, 2026-11-28; S18) — where a spark run's reply goes as it streams: the transcript worker, which hands
+   * it to the spark's open readers. Frames are never stored and never change the file. */
+  previews(sink: (frame: TranscriptPreview) => void): void {
+    this.#previews = sink;
+  }
+
+  /** HR-V5b (vct-8, S18 as amended) — one message's text so far: sent at a floor of PARTIAL_FLOOR_MS, the trailing
+   * edge always sent, a message's final text at once and marked `final`; never past PARTIAL_MAX_CHARS. `index` is the
+   * message's place among the turn's distinct messages; `turnAt` the turn's start. A display event's text streams
+   * too: it is what the agent shows as it writes. */
+  #stream(
+    runtimeRunId: string,
+    state: Recording,
+    envelope: {
+      readonly event: {
+        readonly messageId?: string | undefined;
+        readonly turnId?: string | undefined;
+        readonly text: string;
+        readonly final?: boolean | undefined;
+      };
+      readonly turnId?: string | undefined;
+      readonly timestamp: string;
+    },
+  ): void {
+    const sink = this.#previews;
+    if (sink === undefined) return;
+    const event = envelope.event;
+    if (event.text.trim() === "") return;
+    const streaming = state.streaming;
+    const named = event.turnId ?? envelope.turnId;
+    if (streaming.turnAt === undefined || (named !== undefined && named !== streaming.turn)) {
+      // a message of a turn no `turn:started` began: the turn starts with it
+      if (named !== undefined && streaming.turn !== undefined && named !== streaming.turn)
+        this.#streamEnd(runtimeRunId, state);
+      streaming.turn = named;
+      streaming.turnAt = timeOf(envelope.timestamp);
+    }
+    // a message that names no turn is the turn's the run is in
+    const turn = named ?? streaming.turn;
+    const message = event.messageId ?? `turn-${turn ?? "of-run"}`;
+    if (streaming.past.has(message)) return;
+    if (event.text.length > SPARK_TRANSCRIPT.PARTIAL_MAX_CHARS) {
+      streaming.past.add(message);
+      return;
+    }
+    let index = streaming.messages.indexOf(message);
+    if (index < 0) {
+      streaming.messages.push(message);
+      index = streaming.messages.length - 1;
+    }
+    // a message's final text: the runtime's `final: true`, and a message that never streamed (no `final` at all)
+    const final = event.final !== false;
+    const frame: PartialToHost = {
+      t: "partial",
+      spark: state.spark,
+      run: runtimeRunId,
+      message,
+      ...(turn !== undefined ? { turn } : {}),
+      turnAt: streaming.turnAt ?? timeOf(envelope.timestamp),
+      index,
+      text: event.text,
+      at: new Date().toISOString(),
+      ...(final ? { final: true as const } : {}),
+    };
+    const send = (out: PartialToHost) => {
+      streaming.lastSentMs = Date.now();
+      streaming.sent = true;
+      try {
+        sink(out);
+      } catch (error) {
+        this.logger.warn(
+          "fieldd.transcripts.preview_failed",
+          "A streamed reply was not handed on",
+          {
+            runtimeRunId,
+            reason: error instanceof Error ? error.message : String(error),
+          },
+        );
+      }
+    };
+    if (final) {
+      if (streaming.timer !== undefined) clearTimeout(streaming.timer);
+      streaming.timer = undefined;
+      streaming.queued = undefined;
+      send(frame);
+      return;
+    }
+    const floor = SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS;
+    const since = Date.now() - streaming.lastSentMs;
+    if (streaming.timer === undefined && since >= floor) {
+      send(frame);
+      return;
+    }
+    streaming.queued = frame;
+    if (streaming.timer !== undefined) return;
+    streaming.timer = setTimeout(
+      () => {
+        streaming.timer = undefined;
+        const queued = streaming.queued;
+        streaming.queued = undefined;
+        if (queued !== undefined) send(queued);
+      },
+      Math.max(0, floor - since),
+    );
+    streaming.timer.unref?.();
+  }
+
+  /** HR-V5b (vct-8, S18) — the run's stream is over (its turn ended, a new one began, the run ended): the trailing frame
+   * held back is dropped, and `partial-clear` sent when a frame left since the last one. */
+  #streamEnd(runtimeRunId: string, state: Recording): void {
+    const streaming = state.streaming;
+    if (streaming.timer !== undefined) clearTimeout(streaming.timer);
+    streaming.timer = undefined;
+    streaming.queued = undefined;
+    streaming.messages.length = 0;
+    streaming.past.clear();
+    streaming.turn = undefined;
+    streaming.turnAt = undefined;
+    if (!streaming.sent) return;
+    streaming.sent = false;
+    try {
+      this.#previews?.({ t: "partial-clear", spark: state.spark, run: runtimeRunId });
+    } catch (error) {
+      this.logger.warn(
+        "fieldd.transcripts.preview_failed",
+        "A streamed reply's end was not handed on",
+        {
+          runtimeRunId,
+          reason: error instanceof Error ? error.message : String(error),
+        },
+      );
+    }
   }
 
   /** Whether `prompt` is one fieldd pasted into the run; the one it is leaves the waiting list. */

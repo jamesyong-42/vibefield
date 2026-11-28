@@ -6,6 +6,7 @@ import {
   RECORD_STORES,
   SPARK_TRANSCRIPT,
   SparkTranscriptOpen,
+  SparkTranscriptPartial,
   type SparkTranscriptRun,
   type SparkTranscriptServerFrame,
 } from "@vibefield/contracts";
@@ -18,7 +19,7 @@ import {
   readLines,
   runOfFile,
 } from "../../spark-transcript-lines";
-import { type TicketRegistration, TRANSCRIPT_PATH } from "../protocol";
+import { type PartialToHost, type TicketRegistration, TRANSCRIPT_PATH } from "../protocol";
 
 // TH-1 (TH0-Q5 (b)) — THE TRANSCRIPT WORKER'S LISTENER. One loopback WebSocket server (`/transcripts`), each socket one
 // window reading one spark's runs:
@@ -157,6 +158,9 @@ export class TranscriptListener {
   readonly #now: () => number;
   readonly #tickets = new Map<string, Ticket>();
   readonly #readers = new Set<Reader>();
+  /** HR-V5b (vct-8, S18) — each run's newest streamed frame, by `<spark>/<run>`, for a late opener: never one whose
+   * message's final text was sent (a late opener would draw it beside its landed row), forgotten at `partial-clear` */
+  readonly #previews = new Map<string, SparkTranscriptPartial>();
   #stopped = false;
 
   private constructor(server: WebSocketServer, opts: TranscriptListenerOptions) {
@@ -233,11 +237,47 @@ export class TranscriptListener {
     }
   }
 
+  /** HR-V5b (vct-8, 2026-11-28; S18 as amended) — a reply as it streams, for one message of `run`: each caught-up
+   * reader of that spark is handed it at once; the newest is kept for a late opener, except a message's final text,
+   * after which nothing is kept for that run until its next frame. A frame the contract does not read (an id that is
+   * not a spark's or a run's, a text past PARTIAL_MAX_CHARS) is dropped. Never stored. */
+  partial(ipc: PartialToHost): void {
+    if (!isKeptSparkId(ipc.spark) || !isKeptRunId(ipc.run)) return;
+    const read = SparkTranscriptPartial.safeParse({
+      type: "partial",
+      run: ipc.run,
+      message: ipc.message,
+      ...(ipc.turn !== undefined ? { turn: ipc.turn } : {}),
+      turnAt: ipc.turnAt,
+      index: ipc.index,
+      text: ipc.text,
+      at: ipc.at,
+    });
+    if (!read.success) return;
+    const frame = read.data;
+    const key = `${ipc.spark}/${ipc.run}`;
+    if (ipc.final === true) this.#previews.delete(key);
+    else this.#previews.set(key, frame);
+    for (const reader of this.#readers)
+      if (reader.spark === ipc.spark && reader.caughtUp) this.#send(reader.socket, frame);
+  }
+
+  /** HR-V5b (vct-8, S18) — the run's streamed text is over (its turn or the run ended): forgotten, and every
+   * caught-up reader of that spark told. */
+  partialClear(spark: string, run: string): void {
+    if (!isKeptSparkId(spark) || !isKeptRunId(run)) return;
+    this.#previews.delete(`${spark}/${run}`);
+    for (const reader of this.#readers)
+      if (reader.spark === spark && reader.caughtUp)
+        this.#send(reader.socket, { type: "partial-clear", run });
+  }
+
   async close(): Promise<void> {
     if (this.#stopped) return;
     this.#stopped = true;
     for (const ticket of this.#tickets.values()) if (ticket.timer) clearTimeout(ticket.timer);
     this.#tickets.clear();
+    this.#previews.clear();
     for (const reader of this.#readers) reader.socket.terminate();
     this.#readers.clear();
     await new Promise<void>((resolve) => this.#server.close(() => resolve()));
@@ -386,6 +426,9 @@ export class TranscriptListener {
       if (!asked.has(run)) reader.runs.set(run, await this.#endOf(reader.spark, run));
     this.#send(socket, { type: "caught-up", dropped });
     reader.caughtUp = true;
+    // HR-V5b (vct-8, S18) — a late opener is handed each run's message still being written, after `caught-up`
+    for (const [key, frame] of this.#previews)
+      if (key.startsWith(`${reader.spark}/`)) this.#send(socket, frame);
     // what was written while the open was being served: each run read on once, each new run announced (a folder the
     // disk does not answer now is the tail's: the next nudge announces what it holds)
     for (const [run, cursor] of reader.runs) this.#readOn(reader, run, cursor);
