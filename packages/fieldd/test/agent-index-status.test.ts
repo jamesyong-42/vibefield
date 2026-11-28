@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IndexStatus } from "@vibefield/contracts";
 import { createNoopLogger } from "@vibefield/logging";
-import type { RuntimeBackfill, RuntimeRow, StatusResponse } from "@vibefield/rosetta-protocol";
+import type {
+  RuntimeBackfill,
+  RuntimeIngestStatus,
+  RuntimeRow,
+  StatusResponse,
+} from "@vibefield/rosetta-protocol";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { IndexService, type RosettaProjectBackfill } from "../src/agent-index";
 import type { RosettadSupervisor } from "../src/rosettad-supervisor";
@@ -309,5 +314,110 @@ describe("rosetta 0.1.3 — a runtime's admission course reaches History's room"
       ).status(),
     );
     expect(folded.runtimes[0]?.backfill?.admissionCourse).toBe("unknown");
+  });
+});
+
+/** A runtime's live counters as `/api/status` carries them. */
+const liveOf = (runtimeId: string, events: number, liveRows: number, last: number | null) =>
+  ({
+    kind: "claude-code",
+    runtime_id: runtimeId,
+    label: null,
+    ticks: 1,
+    events,
+    polls: 1,
+    rescans: 0,
+    admissions: 0,
+    live_rows: liveRows,
+    last_activity_ms: last,
+  }) satisfies RuntimeIngestStatus;
+/** a status row as a daemon of stores lists it: under the store that reads it (S5 item 3, an unknown field here) */
+const inStore = <T extends object>(row: T, store: string): T => ({ ...row, store });
+
+describe("S5 item 3 (HR-V2, vfs-3b) — one runtime read by two stores is one row of the status", () => {
+  it("its backfills fold to the counters summed, the least advanced state and the first course; its live counters to the sums and the latest activity; rows keyed by (store, runtime id)", async () => {
+    const rows = [runtimeRow("rt-claude", "claude-code", "~/.claude")];
+    const daemon = body().daemon;
+    const here = backfillOf("rt-claude", "claude-code", "per_tree");
+    here.state = "done";
+    const sparks = backfillOf("rt-claude", "claude-code", "at_runtime_close");
+    sparks.state = "skimming";
+    const again = backfillOf("rt-claude", "claude-code", "per_tree");
+    again.state = "done";
+    again.files_total = 6;
+    const status = IndexStatus.parse(
+      await service(
+        body({
+          daemon: {
+            runtimes: [
+              inStore(liveOf("rt-claude", 5, 2, 1_000), "here-claude-code"),
+              inStore(liveOf("rt-claude", 2, 3, 2_000), "sparks"),
+            ],
+            ingest: {
+              ...daemon.ingest,
+              runtimes: [
+                inStore(here, "here-claude-code"),
+                inStore(sparks, "sparks"),
+                // the same store and runtime again: the later row stands for it, never a third share
+                inStore(again, "here-claude-code"),
+              ],
+            },
+          },
+        }),
+        "ready",
+        rows,
+      ).status(),
+    );
+    expect(status.runtimes).toHaveLength(1);
+    expect(status.runtimes[0]?.backfill).toEqual({
+      state: "skimming",
+      filesTotal: 10,
+      bytesTotal: 800,
+      filesSkimmed: 8,
+      bytesStreamed: 200,
+      sessionsTotal: 6,
+      records: 18,
+      admissionCourse: "per_tree",
+    });
+    expect(status.runtimes[0]?.live).toEqual({ events: 7, liveRows: 5, lastActivityMs: 2_000 });
+  });
+
+  it("a runtime one store reads, or a daemon that names no store, is its own row unchanged", async () => {
+    const rows = [runtimeRow("rt-claude", "claude-code", "~/.claude")];
+    const daemon = body().daemon;
+    for (const store of ["here-claude-code", undefined]) {
+      const place = <T extends object>(row: T): T =>
+        store === undefined ? row : inStore(row, store);
+      const status = IndexStatus.parse(
+        await service(
+          body({
+            daemon: {
+              runtimes: [place(liveOf("rt-claude", 5, 2, null))],
+              ingest: {
+                ...daemon.ingest,
+                runtimes: [place(backfillOf("rt-claude", "claude-code", "per_tree"))],
+              },
+            },
+          }),
+          "ready",
+          rows,
+        ).status(),
+      );
+      expect(status.runtimes[0]?.backfill, String(store)).toEqual({
+        state: "streaming",
+        filesTotal: 4,
+        bytesTotal: 400,
+        filesSkimmed: 4,
+        bytesStreamed: 100,
+        sessionsTotal: 3,
+        records: 9,
+        admissionCourse: "per_tree",
+      });
+      expect(status.runtimes[0]?.live, String(store)).toEqual({
+        events: 5,
+        liveRows: 2,
+        lastActivityMs: null,
+      });
+    }
   });
 });
