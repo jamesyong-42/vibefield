@@ -178,6 +178,11 @@ export function mountProductHost(
         // HN-5 — a copy's picture, and its words, through main's door; the web's write is denied
         writeImage: (png, text) => window.vibefield.clipboard.writeImage(png, text),
       },
+      // HR-V5 (S19.5) — a video in Chat's thread plays from its address: the thread's newest grant, straight onto the
+      // preload's one door; main adds it to this window's media requests for History's asset route
+      media: {
+        setGrant: (grant) => window.vibefield.media.setGrant(grant),
+      },
       // Item 578 — a print's picture saved through main's own save panel; the page names no file and no place
       pictures: {
         save: (bytes) => window.vibefield.pictures.save(bytes),

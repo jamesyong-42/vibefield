@@ -56,6 +56,7 @@ import {
 import { type FielddEnsure, FielddStoppingError } from "./fieldd-handle-coordinator";
 import { createHandFileDoor, createHandKeptDoor, createHandPictureDoor } from "./hand-pictures";
 import { shellIdentity } from "./login-shell";
+import { createMediaGrantDoor, type MediaGrantHolder } from "./media-grant";
 import { createPictureSaveDoor, type PictureSaveDoorOptions } from "./picture-save-door";
 import { createScreenshotDoor } from "./screenshot-door";
 import { createScreenshotPreviewDoor } from "./screenshot-preview";
@@ -418,6 +419,42 @@ export function registerBrowserProfiles(
     return BrowserProfilesDoneResult.parse(
       await attached.setLastUsed(BrowserProfilesLastUsedParams.parse(raw)),
     );
+  });
+}
+
+/** HR-V5 (2026-11-28, S19.5) — the product window's video door, main's half: the grant a window hands over for
+ * History's service is held (one grant; the newest replaces it; the window's `null` clears its own), and the one hook
+ * (`installMediaGrantHook`) adds it to that window's media requests for the asset route. Policy in media-grant.ts;
+ * this is the ipcMain wiring only. An event, not an invoke: the door answers nothing, and the preload refuses a
+ * malformed grant before it is sent. The registered-sender gate is `registry.owns`, as at every door here, and only
+ * the window's main frame may hand one over. A refusal is logged with the window's id and the reason, never the
+ * grant. */
+export function registerMediaGrantDoor(
+  registry: WindowRegistry,
+  holder: MediaGrantHolder,
+  logger?: Logger,
+): void {
+  const door = createMediaGrantDoor<WebContents>({
+    owns: (sender) => registry.owns(sender),
+    holder,
+    onRefused: (webContentsId, refusal) => {
+      logger?.warn(
+        "desktop.ipc.media_grant_refused",
+        "Electron refused a grant handed to the window's video door",
+        { webContentsId, refusal },
+      );
+    },
+  });
+  ipcMain.on(IPC_CHANNELS.mediaGrant, (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame) {
+      logger?.warn(
+        "desktop.ipc.media_grant_refused",
+        "Electron refused a grant handed to the window's video door",
+        { webContentsId: event.sender.id, refusal: "frame" },
+      );
+      return;
+    }
+    door(event.sender, raw);
   });
 }
 

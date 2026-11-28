@@ -87,6 +87,7 @@ import {
   WindowLightsState as WindowLightsStateSchema,
 } from "@vibefield/contracts";
 import { contextBridge, ipcRenderer, sharedTexture, webUtils } from "electron";
+import { readMediaGrant } from "../main/media-grant";
 import { PreloadBrowserProfilesBridge } from "./browser-profiles";
 import { PreloadDesktopStateBridge } from "./desktop-state";
 import {
@@ -600,6 +601,19 @@ contextBridge.exposeInMainWorld("vibefield", {
         throw ClipboardCopyRefusal.parse({ reason: "not-an-image" });
       }
       throw mainTooLarge(png.byteLength, result.bytes);
+    },
+  },
+  /** HR-V5 (2026-11-28, S19.5) — the window's video door: the newest grant one of Chat's thread's leases holds for
+   * History's service, or `null` when the thread lets its leases go. Main holds it and adds it to this window's media
+   * requests for the service's asset route alone, so a video plays in place from an address that carries no
+   * credential. Validated here first, by the same reading main does (`readMediaGrant`: the service's loopback origin
+   * alone, a grant fit for a header, a time): a refusal throws, synchronously, and nothing is sent. Nothing comes
+   * back. The grant's value is never logged, and never in a refusal's words. */
+  media: {
+    setGrant: (grant: unknown): void => {
+      const read = readMediaGrant(grant);
+      if (!read.ok) throw new Error(`the video door refused a grant (${read.refusal})`);
+      ipcRenderer.send(IPC_CHANNELS.mediaGrant, read.grant);
     },
   },
   /** Item 578 — a print's picture saved where the person chooses (DESIGN.md §8 "The bar grown": Download…). The

@@ -150,7 +150,8 @@ export interface MediaGrantSender {
       readonly isSameDocument: boolean;
     }) => void,
   ): unknown;
-  on(event: "render-process-gone" | "destroyed", listener: () => void): unknown;
+  on(event: "render-process-gone", listener: () => void): unknown;
+  on(event: "destroyed", listener: () => void): unknown;
 }
 
 export interface MediaGrantDoorOptions<Sender extends MediaGrantSender> {
