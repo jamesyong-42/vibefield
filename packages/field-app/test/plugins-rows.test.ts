@@ -9,6 +9,7 @@ import {
   type PageAct,
   type PageList,
   pluginPage,
+  servedRowLive,
   settingsOf,
 } from "../src/frame/plugins/plugins-model";
 import { pluginsPortOver } from "../src/frame/plugins/plugins-port";
@@ -110,7 +111,10 @@ describe("the page's rows that keep no value (BP-S6)", () => {
     ).toEqual(settings);
   });
 
-  it("gives no row for a power the plugin does not hold — taken back, denied, or never asked for", () => {
+  // BP mend 3 (2026-11-28; DESIGN.md §8 "Its settings", ‹draft›): a row the host serves acts on what the host keeps (main's
+  // browser profiles), and main's Clear needs no plugin. It was given only while the plugin held the power, so a Browser
+  // denied it (or off and denied) left no Clear anywhere. It stands now; only a power never asked for gives none.
+  it("keeps a host-served row while the plugin is denied its power — taken back, off and denied — and gives none for a power never asked for", () => {
     const browser = recordOf(BROWSER);
     expect(holdsPower(browser, "surface.browser")).toBe(true);
     // taken back on this desktop while it is on: fieldd grants it no more
@@ -120,15 +124,17 @@ describe("the page's rows that keep no value (BP-S6)", () => {
       deniedCapabilities: [{ capability: "surface.browser", reason: "revoked" }],
     };
     expect(holdsPower(revoked, "surface.browser")).toBe(false);
-    expect(settingsOf(revoked)).toBeNull();
-    // off, and denied: it would not hold it once on
+    expect(settingsOf(revoked)?.served.map((row) => row.key)).toEqual(["profiles", "clear-all"]);
+    // off, and denied: it would not hold it once on — its rows are the host's still
     const deniedOff: PluginRecord = {
       ...revoked,
       enabled: false,
       state: "disabled",
       grantedCapabilities: [],
     };
-    expect(settingsOf(deniedOff)).toBeNull();
+    const off = settingsOf(deniedOff);
+    expect(off?.served.map((row) => row.key)).toEqual(["profiles", "clear-all"]);
+    expect(off?.served.every((row) => servedRowLive(row, off))).toBe(true);
     // never asked for
     const unasked: PluginRecord = {
       ...browser,
@@ -139,7 +145,7 @@ describe("the page's rows that keep no value (BP-S6)", () => {
     expect(settingsOf(unasked)).toBeNull();
   });
 
-  it("while the plugin is off, keeps the rows it would hold once on, taking no input, and says how to change them", () => {
+  it("while the plugin is off, keeps its rows: the host's take input and say nothing of turning it on; its own service's take none", () => {
     const off: PluginRecord = {
       ...recordOf(BROWSER),
       enabled: false,
@@ -149,7 +155,13 @@ describe("the page's rows that keep no value (BP-S6)", () => {
     expect(holdsPower(off, "surface.browser")).toBe(true);
     const settings = settingsOf(off);
     expect(settings?.served.map((row) => row.key)).toEqual(["profiles", "clear-all"]);
-    expect([settings?.live, settings?.offLine]).toEqual([false, words.SETTINGS_WORDS.off]);
+    // BP mend 3: its rows are all the host's, which take input while it is off: no line says to turn it on
+    expect([settings?.live, settings?.offLine]).toEqual([false, null]);
+    expect(settings?.served.every((row) => servedRowLive(row, settings))).toBe(true);
+    // a row of the plugin's own service takes none while it is off, and the off line says so
+    const own = settingsOf(servedBy(off, { service: "x.vibefield.browser-pane.rows" }));
+    expect(own?.offLine).toBe(words.SETTINGS_WORDS.off);
+    expect(own?.served.some((row) => servedRowLive(row, own))).toBe(false);
   });
 
   it("resolves a row served by the plugin's own service to its method, and gives none for a row served by both or neither", () => {

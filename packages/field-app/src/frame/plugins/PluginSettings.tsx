@@ -16,6 +16,7 @@ import {
   type PageServedRow,
   type PageSetting,
   type PageSettings,
+  servedRowLive,
   settingAct,
   settingDraft,
   settingToSend,
@@ -817,13 +818,14 @@ export function PluginSettings({
             away={away}
           />
         ))}
+        {/* BP mend 3 (2026-11-28): a row the host serves takes input while the plugin is off, failed or denied */}
         {drawn.map((one) =>
           one.row.kind === "list" ? (
             <ListRow
               key={one.row.key}
               row={one.row}
               door={one.door as ListDoor}
-              live={settings.live}
+              live={servedRowLive(one.row, settings)}
               away={away}
             />
           ) : (
@@ -831,7 +833,7 @@ export function PluginSettings({
               key={one.row.key}
               row={one.row}
               door={one.door as ActDoor}
-              live={settings.live}
+              live={servedRowLive(one.row, settings)}
               away={away}
             />
           ),

@@ -10177,6 +10177,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           A manifest places such a row; the law refuses one that words it otherwise.
         - Under way, Refused, While it is off and Away are a setting's (above). An outcome is said under its row, in
           §9's words, never the error's own text.
+          *Added 2026-11-28 (BP mend 3, ‹draft›):* **a row the host serves stays live while its plugin is off, failed
+          or denied its power.** It acts on what the host keeps (the Browser's rows: main's browser profiles), and the
+          host's Clear needs no plugin, so the rows stand where they are, on the plugin's page in Plugins…, and take
+          presses in every state of the plugin's. A page whose every row is the host's says nothing of turning the
+          plugin on. Only Away (fieldd not answering) takes their presses, as it takes every row's. A row the plugin's
+          own service serves is still a setting's: inert while the plugin is off. *Said:* until this, the Browser's
+          Clear rows took no press while it was off and were not drawn while it was denied `surface.browser`, so with
+          Settings › General's card gone (BP-D21 A) nothing could clear a Mac's browsing data then.
       - **The Browser's rows** (BP-D19 A, ruled by James 2026-11-27 05:14:13Z: Clear data… per profile, Delete… per
         profile but Default's, and Clear all data…; BP-D21 A; the page's words, the rest ‹draft›):
         - **Browser profiles**, its line "Each keeps its own sign-ins and site data, on this Mac.": a list of this Mac's

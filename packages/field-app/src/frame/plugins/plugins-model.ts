@@ -964,17 +964,26 @@ type DeclaredRow = NonNullable<
 >[number];
 
 /** What serves a declared row here, or null: a row served by both or by neither (the manifest's law refuses both), or
- * the host for a power the plugin does not hold, gives no row. */
+ * the host for a power the plugin never asks for, gives no row.
+ * BP mend 3 (2026-11-28; DESIGN.md §8 "Its settings", ‹draft›): a row the host serves stands while the plugin is off,
+ * failed or denied its power — it acts on what the host keeps (the Browser's: main's browser profiles), and the host's
+ * Clear needs no plugin. It was given only while the plugin held the power, so a Browser that was off or denied left no
+ * Clear anywhere. A plugin that never asks for the power still gives none (the law refuses its manifest besides). */
 function serverOf(record: PluginRecord, row: DeclaredRow): RowServer | null {
   const declared = row.servedBy as { service?: unknown; power?: unknown; source?: unknown };
   if (typeof declared.service === "string") {
     return declared.power === undefined ? { by: "service", method: declared.service } : null;
   }
   if (typeof declared.power !== "string" || typeof declared.source !== "string") return null;
-  return holdsPower(record, declared.power)
+  return record.requestedCapabilities.includes(declared.power)
     ? { by: "power", power: declared.power, source: declared.source }
     : null;
 }
+
+/** BP mend 3 — whether a served row takes input: a row the host serves whatever the plugin's state (the host keeps what it
+ * acts on), a row of the plugin's own service while the plugin is on and working. */
+export const servedRowLive = (row: PageServedRow, settings: Pick<PageSettings, "live">): boolean =>
+  row.server.by === "power" || settings.live;
 
 /** BP-S6: a declared row that keeps no value, as the page draws it, or null where nothing here serves it. BP mend 3
  * (2026-11-28; contracts `HOST_SERVED_ROWS`): a row the host serves for a power says the HOST's words — its title, its
@@ -1036,12 +1045,14 @@ export function settingsOf(record: PluginRecord): PageSettings | null {
     };
   });
   const synced = entries.some(([, property]) => property.scope === "user");
+  // BP mend 3: a page whose every row is the host's takes input while the plugin is off, so it says nothing of turning on
+  const hostsAll = rows.length === 0 && served.every((row) => row.server.by === "power");
   return {
     rows,
     served,
     live: record.enabled && record.state === "enabled",
     foot: synced ? SETTINGS_WORDS.footSynced : SETTINGS_WORDS.footHere,
-    offLine: record.enabled ? null : SETTINGS_WORDS.off,
+    offLine: record.enabled || hostsAll ? null : SETTINGS_WORDS.off,
   };
 }
 

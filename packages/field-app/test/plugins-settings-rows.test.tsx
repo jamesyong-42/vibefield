@@ -422,17 +422,35 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
     expect(kept.querySelector(".vf-ui-unavailable-state")).toBeNull();
   });
 
-  it("while the plugin is off, the rows show and take no press, and the off line says how to change them", async () => {
+  // BP mend 3 (2026-11-28; DESIGN.md §8 "Its settings", ‹draft›): the Browser's rows are the host's (main's browser profiles,
+  // main's Clear), so they stay live while its plugin is off, failed or denied its power: they took no press, and with
+  // Settings › General's card gone that left no Clear anywhere
+  it("while the plugin is off, failed or denied its power, its host-served rows show and take presses, and no line says to turn it on", async () => {
     const browser = PLUGINS_FIXTURE_BROWSER_SNAPSHOT.plugins.find(
       (plugin) => plugin.id === BROWSER,
     );
     if (browser === undefined) throw new Error("the Browser");
-    const settings = await open({
-      record: { ...browser, enabled: false, state: "disabled", grantedCapabilities: [] },
-    });
-    expect(settings.textContent).toContain(SETTINGS_WORDS.off);
-    expect(settings.querySelectorAll("[data-item]")).toHaveLength(3);
-    expect(buttons(settings).every((button) => button.disabled)).toBe(true);
+    for (const record of [
+      { ...browser, enabled: false, state: "disabled", grantedCapabilities: [] },
+      { ...browser, state: "failed" },
+      {
+        ...browser,
+        grantedCapabilities: ["surface.attach"],
+        deniedCapabilities: [{ capability: "surface.browser", reason: "revoked" }],
+      },
+    ] as PluginRecord[]) {
+      const settings = await open({ record });
+      expect(settings.textContent, record.state).not.toContain(SETTINGS_WORDS.off);
+      expect(settings.querySelectorAll("[data-item]")).toHaveLength(3);
+      expect(buttons(settings).length).toBeGreaterThan(0);
+      expect(
+        buttons(settings).every((button) => !button.disabled),
+        record.state,
+      ).toBe(true);
+      act(() => root.unmount());
+      for (const node of document.body.querySelectorAll(".vf-plugins")) node.remove();
+      root = createRoot(host);
+    }
   });
 
   it("while fieldd isn't answering, nothing takes a press", async () => {
@@ -441,17 +459,18 @@ describe("the Browser's page in Plugins… (BP-S6; DESIGN.md §8 'The Browser's 
     expect(buttons(settings).every((button) => button.disabled)).toBe(true);
   });
 
-  it("a power the plugin does not hold gives no rows: its page has no Settings section", async () => {
+  it("a power the plugin never asks for gives no rows: its page has no Settings section", async () => {
     const browser = PLUGINS_FIXTURE_BROWSER_SNAPSHOT.plugins.find(
       (plugin) => plugin.id === BROWSER,
     );
     if (browser === undefined) throw new Error("the Browser");
-    const revoked: PluginRecord = {
+    // (BP mend 3: one DENIED the power keeps its host-served rows, above; one that never asks for it has none)
+    const unasked: PluginRecord = {
       ...browser,
+      requestedCapabilities: ["surface.attach"],
       grantedCapabilities: ["surface.attach"],
-      deniedCapabilities: [{ capability: "surface.browser", reason: "revoked" }],
     };
-    act(() => root.render(<Page record={revoked} />));
+    act(() => root.render(<Page record={unasked} />));
     await settle();
     expect(document.body.querySelector(".vf-plugins-page")).not.toBeNull();
     expect(document.body.querySelector(".vf-plugins-settings")).toBeNull();
