@@ -29,7 +29,7 @@ import type {
   ReloadOutcome,
   StoreClientPort,
 } from "./history-ports";
-import { placeOf, storeName } from "./index-sets";
+import { generationOfName, placeOf } from "./index-sets";
 import { RpcCallError } from "./native-link";
 
 // HR-V4 (2026-11-26; S16 items 1 and 7, S15.7): HISTORY'S BULKS, READ. A bulk is one unit of History the person keeps
@@ -1328,17 +1328,12 @@ const ROSETTAS_OWN = new Set<string>(Object.values(ROSETTA_STORE_NAMES));
 const servedUnnamed = (row: StoreRow): boolean =>
   row.state === "retired" && !ROSETTAS_OWN.has(row.name);
 
-/** Whether `name` is the sparks' store's at some generation: `storeName("sparks", null, n)`. The generation is read
- * off the name's tail, then the name is composed and compared, as the record's own seed does (S15.5), so nothing is
- * believed that `storeName` does not give back: `sparks-old` and `sparks-g02` are other stores. */
+/** Whether `name` is the sparks' store's at some generation: `storeName("sparks", null, n)`. It is read as the
+ * record's own seed reads a name (`generationOfName`, S15.5): the generation off the name's tail, then the name
+ * composed and compared, so nothing is believed that `storeName` does not give back: `sparks-old` and `sparks-g02`
+ * are other stores. */
 function isSparksStore(name: string): boolean {
-  const first = storeName("sparks", null, 1);
-  if (name === first) return true;
-  if (!name.startsWith(`${first}-g`)) return false;
-  const digits = name.slice(first.length + 2);
-  if (!/^[1-9][0-9]*$/.test(digits)) return false;
-  const generation = Number(digits);
-  return Number.isSafeInteger(generation) && storeName("sparks", null, generation) === name;
+  return generationOfName(name, "sparks", null) > 0;
 }
 
 /** Whether rosetta serves, as retired, a store of the sparks' name: with no Sparks bulk in the record, that is the
