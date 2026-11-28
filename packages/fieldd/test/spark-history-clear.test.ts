@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -450,6 +451,14 @@ const ticks = async (n = 10) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
 
+/** A clear committed (its tombs durable) that did not finish (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth
+ * settle): I8 finishes it. */
+const CLEARING = {
+  kind: "UNAVAILABLE",
+  retryable: false,
+  details: { service: "index", state: "clearing" },
+} as const;
+
 const refusedWith = async (work: Promise<unknown>) => {
   const error = await work.then(
     () => undefined,
@@ -515,15 +524,13 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
-  it("a clear committed and not published (rosetta refused the record, the record not written, the record not cleared) keeps no spark's session; I8 then finishes it, the lines included, and leaves a conversation begun since", async () => {
+  it("a clear committed and not published (rosetta refused the record, the record not written, the record not cleared) answers clearing and keeps no spark's session; I8 then finishes it, the lines included, and leaves a conversation begun since", async () => {
     for (const fault of ["rolled-back", "throw", "clearFails"] as const) {
       const e = env();
       if (fault === "clearFails") e.faults.clearFails = true;
       else e.faults.apply = fault;
-      expect((await refusedWith(e.clearer.clear())).details, fault).toEqual({
-        service: "index",
-        state: "clear-failed",
-      });
+      // committed: clearing, never clear-failed (changed in the open, HR-V4 2026-11-28)
+      expect(await refusedWith(e.clearer.clear()), fault).toEqual(CLEARING);
       // committed: the tombs stand, every spark's session is dropped and its date set, the lines are out of reach
       expect(
         e.tombs.map((t) => t.session),
@@ -566,10 +573,8 @@ describe("clearing spark history (S16 item 8)", () => {
       const e = env();
       if (fault === "clearFails") e.faults.clearFails = true;
       else e.faults.apply = fault;
-      expect((await refusedWith(e.clearer.clear())).details, fault).toEqual({
-        service: "index",
-        state: "clear-failed",
-      });
+      // committed: clearing, never clear-failed (changed in the open, HR-V4 2026-11-28)
+      expect(await refusedWith(e.clearer.clear()), fault).toEqual(CLEARING);
       // the clear has answered: hatches and wakes go on. Nova is hatched and talks
       const nova = e.addSpark("sp-nova0004", "Nova", {
         createdAt: AFTER,
@@ -838,6 +843,28 @@ describe("clearing spark history (S16 item 8)", () => {
     });
   });
 
+  // HR-V4 (2026-11-28; S16 items 2 and 8 as amended in the fourth settle): a clear published with a spark's lines
+  // left in place answered `compose`/`records-unreadable`; from the tombs on a clear that does not finish answers
+  // `clearing`, and the next clear moves what was left.
+  it("lines it could not move aside, the record published all the same: answered clearing, every spark's session dropped; the next clear moves what was left", async () => {
+    const e = env();
+    const vela = join(e.filesDir, e.vela.id);
+    chmodSync(vela, 0o555);
+    try {
+      expect(await refusedWith(e.clearer.clear())).toEqual(CLEARING);
+    } finally {
+      chmodSync(vela, 0o755);
+    }
+    expect(e.log.filter((line) => /^(clear|apply)/.test(line))).toEqual(["clear sparks", "apply"]);
+    for (const spark of [e.vela, e.orion]) {
+      expect(e.sparkStore.get(spark.id)?.session).toBeUndefined();
+      expect(e.sparkStore.get(spark.id)?.historyClearedAt).toBe(TOMBS_AT);
+    }
+    expect(runFiles(e)[e.vela.id]).toEqual(["run-vela-2.jsonl", "run-vela.jsonl"]);
+    await e.clearer.clear();
+    expect(runFiles(e)[e.vela.id]).toEqual([]);
+  });
+
   it("an aside folder a clear left half-moved is removed at the next clear, its lines with it", async () => {
     const e = env();
     const aside = join(e.filesDir, e.vela.id, `${CLEARED_ASIDE_PREFIX}1764000000000`);
@@ -852,7 +879,7 @@ describe("clearing spark history (S16 item 8)", () => {
   // name. A wake then resumed that session, its mark revived the tomb, and I8 had nothing left to finish (the tombs
   // named a store no longer listed). Now the record does not change while a spark may hold such a session: the clear
   // stays committed and unpublished, and I8, or the next clear, writes that spark's record before it publishes.
-  it("a spark record it cannot write keeps the clear from publishing: said, never answered as done; I8, or the next clear, writes it first and then publishes", async () => {
+  it("a spark record it cannot write keeps the clear from publishing: answered clearing, never as done; I8, or the next clear, writes it first and then publishes", async () => {
     for (const finisher of ["I8", "the next clear"] as const) {
       const e = env();
       const real = e.sparkStore.clearHistory.bind(e.sparkStore);
@@ -862,11 +889,8 @@ describe("clearing spark history (S16 item 8)", () => {
         return real(id, at);
       };
       const published = () => e.log.filter((line) => /^(clear|apply)/.test(line));
-      expect(await refusedWith(e.clearer.clear()), finisher).toEqual({
-        kind: "UNAVAILABLE",
-        retryable: true,
-        details: { service: "compose", state: "records-unreadable" },
-      });
+      // committed: clearing (changed in the open, HR-V4 2026-11-28; it answered `compose`/`records-unreadable`)
+      expect(await refusedWith(e.clearer.clear()), finisher).toEqual(CLEARING);
       // committed and not published: the tombs stand, the record has not changed, the others are written
       expect(
         e.tombs.map((t) => t.session),
@@ -902,7 +926,7 @@ describe("clearing spark history (S16 item 8)", () => {
   // HR-V4 (2026-11-28): the other two causes that leave a spark holding a session the tombs name, each held as the
   // unwritten record is above. Published all the same, every spark would keep its old session, a wake would resume
   // it, its mark would revive the tomb, and I8 would have nothing left to finish.
-  it("the sparks unread at the commit point keep the clear from publishing: no record is written, every spark keeps its session, and I8 finishes it once they read", async () => {
+  it("the sparks unread at the commit point keep the clear from publishing: answered clearing, no record is written, every spark keeps its session, and I8 finishes it once they read", async () => {
     const e = env();
     const real = e.sparkStore.list.bind(e.sparkStore);
     let fail = true;
@@ -911,11 +935,8 @@ describe("clearing spark history (S16 item 8)", () => {
       return real();
     };
     const published = () => e.log.filter((line) => /^(clear|apply)/.test(line));
-    expect(await refusedWith(e.clearer.clear())).toEqual({
-      kind: "UNAVAILABLE",
-      retryable: true,
-      details: { service: "compose", state: "records-unreadable" },
-    });
+    // committed: clearing (changed in the open, HR-V4 2026-11-28; it answered `compose`/`records-unreadable`)
+    expect(await refusedWith(e.clearer.clear())).toEqual(CLEARING);
     fail = false;
     expect(e.tombs.map((t) => t.session)).toEqual(["v1", "v0", "c1"]);
     expect(published()).toEqual([]);
@@ -1314,10 +1335,9 @@ describe("a spark's wake and the Sparks clear (HR-V4, 2026-11-27)", () => {
       return real(id, at);
     };
     expect(e.bulks.sparksUnfinishedAt()).toBeUndefined();
-    expect((await refusedWith(e.clearer.clear())).details).toEqual({
-      service: "compose",
-      state: "records-unreadable",
-    });
+    // the clear is committed and unfinished: clearing (changed in the open, HR-V4 2026-11-28); the wake's own
+    // refusal below stays `compose`/`records-unreadable`
+    expect(await refusedWith(e.clearer.clear())).toEqual(CLEARING);
     expect(e.tombs.map((t) => t.session)).toContain("v1");
     expect(e.bulks.sparksUnfinishedAt()).toBe(TOMBS_AT);
     const calls: string[] = [];

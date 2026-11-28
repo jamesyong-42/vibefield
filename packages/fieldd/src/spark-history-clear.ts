@@ -3,12 +3,11 @@ import { join } from "node:path";
 import {
   type ComposeSparksHistoryClearResult,
   HISTORY_CLEAR_REFUSALS,
-  RECORD_STORES,
   type SparkId,
   type SparkRecord,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
-import type { HistoryBulks } from "./history-bulks";
+import { clearingRefusal, type HistoryBulks } from "./history-bulks";
 import type { LiveRunsPort } from "./history-ports";
 import { RpcCallError } from "./native-link";
 import { isKeptSparkId, runOfFile } from "./spark-transcript-lines";
@@ -389,15 +388,13 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The clear's own half that did not finish: the store's own refusal as it stands, else item 172's honest state for
- * what VibeField keeps. Retryable: the next clear finishes it. */
+/** The clear's own half that did not finish, from the tombs on (a spark's record not written, the sparks unread, a
+ * spark's lines left in place): the clear is committed, and answers `clearing` (S16 item 8 as amended 2026-11-28,
+ * the fourth settle; it answered `compose`/`records-unreadable`, and the window said nothing was removed). I8, or
+ * the next clear, finishes it. What failed is in the log. */
 function unfinishedRefusal(error: unknown): RpcCallError {
-  if (error instanceof RpcCallError) return error;
-  return new RpcCallError(
-    "UNAVAILABLE",
-    "spark history's clear did not finish in VibeField's own record of it; clearing again finishes it",
-    true,
-    { service: HISTORY_CLEAR_REFUSALS.SERVICE_COMPOSE, state: RECORD_STORES.STATE_UNREADABLE },
+  return clearingRefusal(
+    `spark history's clear did not finish: ${reasonOf(error)}; it is finished at the next ready`,
   );
 }
 

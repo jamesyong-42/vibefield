@@ -160,7 +160,8 @@ export type IndexBulksResult = z.infer<typeof IndexBulksResult>;
 /** `index.bulks.clear {bulk}` (S16 item 2): `index.manage`, local, NOT idempotent; a desktop window's alone, audited.
  * The bulk's sessions are tombstoned before the record changes, its store is deleted, and a bulk that lives on (This
  * Mac's "ran here", a kept profile) starts again empty; clearing an outside bulk also ends its bring-in. `sparks` is
- * refused here: it has its own door (`compose.sparks.history.clear`). */
+ * refused here: it has its own door (`compose.sparks.history.clear`). An unknown bulk, and one the record holds no
+ * store of, answer NOT_FOUND; the other refusals are HISTORY_CLEAR_REFUSALS'. */
 export const IndexBulksClearParams = z.object({ bulk: BulkId }).passthrough();
 export type IndexBulksClearParams = z.infer<typeof IndexBulksClearParams>;
 
@@ -176,7 +177,10 @@ export type IndexBulksClearResult = z.infer<typeof IndexBulksClearResult>;
  * seeded yet), `sessions-running` with `remaining` (runs of the bulk are live: a live session would be tombstoned
  * under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's run would not stop).
  * `clear-failed`: it failed before the record changed (the record it would publish refused as a fault among them),
- * and nothing changed. PRECONDITION_FAILED
+ * and nothing changed. `clearing`, NOT retryable (HR-V4 2026-11-28, S16 items 2, 3 and 8 as amended in the fourth
+ * settle): the clear is committed (its tombs are durable) and did not finish (a publish or a reload that failed, a
+ * spark's record not written); fieldd finishes it at its next ready or boot, and the bulk reads `clearing` until
+ * then. A clear that changed something never answers `clear-failed`. PRECONDITION_FAILED
  * `{reason}`: `sparks-bulk` (the Sparks bulk asked of History's door) and `clear-its-bulk` (`index.retire` of a kind's
  * own root: the way out is clearing its bulk). */
 export const HISTORY_CLEAR_REFUSALS = {
@@ -187,6 +191,7 @@ export const HISTORY_CLEAR_REFUSALS = {
   STATE_SESSIONS_RUNNING: "sessions-running",
   STATE_SPARKS_RUNNING: "sparks-running",
   STATE_CLEAR_FAILED: "clear-failed",
+  STATE_CLEARING: "clearing",
   REASON_SPARKS_BULK: "sparks-bulk",
   REASON_CLEAR_ITS_BULK: "clear-its-bulk",
 } as const;
@@ -265,17 +270,18 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * 2026-11-28: a refusal there answers as every clear's try does and stops no run); waits, for a bounded time, for the
  * sparks' wakes under way; stops every live run of the sparks; reads what the sparks store holds and looks at the
  * sparks' runs once more; tries the record again with what it would tombstone; tombstones what the store holds with
- * the sparks' live marks. Then, before the record changes, it moves each spark's run files
- * aside (keeping `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the
- * tombs, in one signed write. Then it clears and applies, and removes the files it moved aside. Nothing else of a
- * spark's record, and neither its home nor its kept record, is touched.
+ * the sparks' live marks. Then, before the record changes, it moves each spark's run files aside (keeping
+ * `kept.json`) and for each spark drops its `session` and sets `historyClearedAt` to the time of the tombs, in one
+ * signed write. Then it clears and applies, and removes the files it moved aside. Nothing else of a spark's record,
+ * and neither its home nor its kept record, is touched.
  *
  * Refused, changing nothing (HISTORY_CLEAR_REFUSALS): `splitting`; `reading`; and `sparks-running` with `remaining`
  * (the runs, or the wakes) and `sparks` (the sparks that hold them), when a wake does not answer in its time, a run
  * will not stop, or a run began while the clear was at work. A failure before the tombs answers `clear-failed` and
- * changed nothing. From the tombs on the clear is committed: one whose record did not reach History answers
- * `clear-failed` too, or `records-unreadable` of `compose` while a spark's record could not be written, with the
- * sparks' sessions already dropped where their records were written; it is finished at the next ready. */
+ * changed nothing. From the tombs on the clear is committed: one that does not finish (its record did not reach
+ * History, a spark's record could not be written, a spark's lines were left in place) answers `clearing` of `index`,
+ * NOT retryable (2026-11-28; it answered `clear-failed` or `records-unreadable` of `compose`), with the sparks'
+ * sessions already dropped where their records were written; it is finished at the next ready. */
 export const ComposeSparksHistoryClearParams = z.object({}).passthrough();
 export type ComposeSparksHistoryClearParams = z.infer<typeof ComposeSparksHistoryClearParams>;
 

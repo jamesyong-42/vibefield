@@ -1151,8 +1151,10 @@ export class HistoryBulks {
     return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
   }
 
-  /** A clear whose tombs are durable and whose record did not reach rosetta: nothing was removed from History yet,
-   * and I8 finishes it at the next ready or boot. Said `clear-failed`, as nothing left the person's History. */
+  /** A clear whose tombs are durable and whose record did not reach rosetta: it is committed, and I8 finishes it at
+   * the next ready or boot. Said `clearing`, not retryable (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth
+   * settle): the bulk's row reads `clearing` until I8 has finished it. It said `clear-failed`, and the window then
+   * said nothing was removed while the sessions were already out of reach. */
   #committed(why: string, error: unknown): RpcCallError {
     this.#logger.warn(
       "fieldd.history.clear_unfinished",
@@ -1162,7 +1164,7 @@ export class HistoryBulks {
         reason: reasonOf(error),
       },
     );
-    return refusal(HISTORY_CLEAR_REFUSALS.STATE_CLEAR_FAILED);
+    return clearingRefusal();
   }
 
   /** A profile's end the record's model holds and rosetta did not take: no tomb tracks it, and the next publish of the
@@ -1547,6 +1549,19 @@ export function sparkHistoryOf(
 const keyOf = (agent: string, session: string): string => JSON.stringify([agent, session]);
 
 /** A clear refused, changing nothing: UNAVAILABLE `{service: "index", state}`, retryable (S16 item 2, S15.7 step 2). */
+/** A clear committed (its tombs durable) that did not finish: UNAVAILABLE `{service: "index", state: "clearing"}`,
+ * NOT retryable (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth settle). I8 finishes it at the next ready or
+ * boot; the window keeps its "Clearing…" and reads again until the bulk's row no longer reads `clearing`. Before the
+ * tombs a clear answers its refusals or `clear-failed`, having changed nothing. */
+export function clearingRefusal(
+  words = "History is still clearing: the clear began and is finished at the next ready",
+): RpcCallError {
+  return new RpcCallError("UNAVAILABLE", words, false, {
+    service: HISTORY_CLEAR_REFUSALS.SERVICE_INDEX,
+    state: HISTORY_CLEAR_REFUSALS.STATE_CLEARING,
+  });
+}
+
 function refusal(state: string, more: { readonly remaining?: number } = {}): RpcCallError {
   return new RpcCallError("UNAVAILABLE", `History was not cleared: ${state}`, true, {
     service: HISTORY_CLEAR_REFUSALS.SERVICE_INDEX,

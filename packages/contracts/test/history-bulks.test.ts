@@ -301,6 +301,7 @@ describe("index.bulks.clear and index.clear (S16 items 2, 3)", () => {
       STATE_SESSIONS_RUNNING: "sessions-running",
       STATE_SPARKS_RUNNING: "sparks-running",
       STATE_CLEAR_FAILED: "clear-failed",
+      STATE_CLEARING: "clearing",
       REASON_SPARKS_BULK: "sparks-bulk",
       REASON_CLEAR_ITS_BULK: "clear-its-bulk",
     });
@@ -310,6 +311,15 @@ describe("index.bulks.clear and index.clear (S16 items 2, 3)", () => {
       details: { service: "index", state: "sessions-running", remaining: 2 },
     });
     expect(HistoryClearUnavailableDetails.parse(running.details).remaining).toBe(2);
+    // a clear committed and not finished (S16 items 2, 3 and 8 as amended 2026-11-28): not retryable, I8's to finish
+    const clearing = ErrorData.parse({
+      kind: "UNAVAILABLE",
+      retryable: false,
+      details: { service: "index", state: "clearing" },
+    });
+    expect(HistoryClearUnavailableDetails.parse(clearing.details).state).toBe(
+      HISTORY_CLEAR_REFUSALS.STATE_CLEARING,
+    );
     const splitting = HistoryClearUnavailableDetails.parse({
       service: "index",
       state: "splitting",

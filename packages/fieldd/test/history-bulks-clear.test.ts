@@ -869,14 +869,21 @@ describe("the try's answers (S15.7, as amended 2026-11-28)", () => {
   });
 });
 
+// Changed in the open (HR-V4, 2026-11-28; S16 items 2, 3 and 8 as amended in the fourth settle): a clear that is
+// committed (its tombs durable) and does not finish answered `clear-failed`, and the window then said "Couldn't
+// clear. Nothing was removed." while the sessions were already out of History's reach. It answers `clearing`, not
+// retryable: I8 finishes it, and the bulk's row reads `clearing` until then.
+const CLEARING = {
+  kind: "UNAVAILABLE",
+  retryable: false,
+  details: { service: "index", state: "clearing" },
+} as const;
+
 describe("a clear that began is finished (S15.3 I8)", () => {
-  it("dies after step 4: the tombs stand, finishInterrupted() finishes it once, and is not run twice", async () => {
+  it("dies after step 4: the tombs stand, the clear answers clearing, finishInterrupted() finishes it once, and is not run twice", async () => {
     const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
     w.model.failClear = true;
-    expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details).toEqual({
-      service: "index",
-      state: "clear-failed",
-    });
+    expect(await refusedWith(w.bulks.clear(`ran:${CC}`))).toEqual(CLEARING);
     // committed: the tombs name a store the record still lists
     expect(w.model.unfinished()).toEqual([{ bulk: `ran:${CC}`, store: HERE }]);
     expect((await w.bulks.list()).bulks.find((bulk) => bulk.id === `ran:${CC}`)?.state).toBe(
@@ -893,14 +900,15 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     expect(w.log).toEqual([]);
   });
 
-  it("a record rosetta refused, or one that could not be written, leaves the clear to I8, said clear-failed", async () => {
+  it("a record rosetta refused, or one that could not be written, after the tombs: the clear answers clearing, never clear-failed, and is I8's", async () => {
     for (const answer of ["rolled-back", "throw"] as const) {
       const w = world({ listed: { [HERE]: [row(CC, "r1")] } });
       w.model.answer = answer;
-      expect((await refusedWith(w.bulks.clear(`ran:${CC}`))).details, answer).toEqual({
-        service: "index",
-        state: "clear-failed",
-      });
+      expect(await refusedWith(w.bulks.clear(`ran:${CC}`)), answer).toEqual(CLEARING);
+      expect(
+        (await w.bulks.list()).bulks.find((bulk) => bulk.id === `ran:${CC}`)?.state,
+        answer,
+      ).toBe("clearing");
       expect(
         w.marks.tombs().map((t) => t.store),
         answer,
@@ -1119,18 +1127,14 @@ describe("index.clear: every bulk but the sparks' (S16 item 3)", () => {
 
   // HR-V4 (2026-11-27): the first bulk's tombs are durable when the second's fail, so the clear is committed and I8
   // finishes that bulk; it was logged as a clear that changed nothing
-  it("a later bulk's tombs that fail after an earlier bulk's are durable: clear-failed, logged as committed, and I8 finishes the earlier bulk", async () => {
+  it("a later bulk's tombs that fail after an earlier bulk's are durable: clearing, logged as committed, and I8 finishes the earlier bulk", async () => {
     const events: string[] = [];
     const w = world({
       listed: { [HERE]: [row(CC, "r1")], "profile-work": [row(CC, "w1", { root: WORK.root })] },
       logger: logged(events),
     });
     w.marks.failTombsOn = 2;
-    expect(await refusedWith(w.bulks.clearAll())).toEqual({
-      kind: "UNAVAILABLE",
-      retryable: true,
-      details: { service: "index", state: "clear-failed" },
-    });
+    expect(await refusedWith(w.bulks.clearAll())).toEqual(CLEARING);
     expect(w.marks.tombs().map((t) => [t.session, t.bulk])).toEqual([["w1", "profile:work"]]);
     expect(events).toContain("fieldd.history.clear_unfinished");
     expect(events).not.toContain("fieldd.history.clear_failed");
@@ -1339,10 +1343,8 @@ describe("index.clear also removes the retired stores no bulk names (S16 item 3,
     });
     const unpublished = world({ extra, listed: { [HERE]: [row(CC, "r1")] } });
     unpublished.model.answer = "rolled-back";
-    expect((await refusedWith(unpublished.bulks.clearAll())).details).toEqual({
-      service: "index",
-      state: "clear-failed",
-    });
+    // committed and not published: clearing (changed in the open, HR-V4 2026-11-28)
+    expect(await refusedWith(unpublished.bulks.clearAll())).toEqual(CLEARING);
     for (const w of [running, splitting, unpublished]) {
       expect(w.log.filter((call) => call.startsWith("deleteStore"))).toEqual([]);
       expect((await w.bulks.list()).retired).toEqual({ stores: 1, bytes: 4000 });
