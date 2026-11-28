@@ -462,8 +462,8 @@ function reasonOf(error: unknown): string {
 }
 
 /** The clear's own half that did not finish, from the tombs on (a spark's record not written, the sparks unread, a
- * spark's lines left in place): the clear is committed, and answers `clearing` (S16 item 8 as amended 2026-11-28,
- * the fourth settle; it answered `compose`/`records-unreadable`, and the window said nothing was removed). I8, or
+ * spark's lines left in place): the clear is committed, and answers `clearing` (S16 item 8 as amended,
+ * 2026-11-28; it answered `compose`/`records-unreadable`, and the window said nothing was removed). I8, or
  * the next clear, finishes it. What failed is in the log. */
 function unfinishedRefusal(error: unknown): RpcCallError {
   return clearingRefusal(

@@ -100,7 +100,7 @@ interface Setup {
 interface Faults {
   /** the try with the rows the clear would tombstone passes S1's bound (a try with none never meets it) */
   tryRefused: boolean;
-  /** every try's answer, by S15.7's words as amended (2026-11-28, the fourth settle): `not-read`, `unseeded`,
+  /** every try's answer, by S15.7's words as amended (2026-11-28): `not-read`, `unseeded`,
    * `bulk-unknown`, or a rule of the render's */
   tryAnswer?: { rule: string; message: string };
   tombsFail: boolean;
@@ -477,8 +477,8 @@ const ticks = async (n = 10) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
 
-/** A clear committed (its tombs durable) that did not finish (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth
- * settle): I8 finishes it. */
+/** A clear committed (its tombs durable) that did not finish (S16 items 2, 3 and 8 as amended,
+ * 2026-11-28): I8 finishes it. */
 const CLEARING = {
   kind: "UNAVAILABLE",
   retryable: false,
@@ -513,7 +513,7 @@ describe("clearing spark history (S16 item 8)", () => {
     const answer = await e.clearer.clear();
     expect(ComposeSparksHistoryClearResult.parse(answer)).toEqual(answer);
     expect(answer).toEqual({ cleared: { conversations: 2, bytes: 4096 }, sparks: 2, stopped: 2 });
-    // Changed in the open (HR-V4, 2026-11-28; S15.7 as amended in the fourth settle): the record is tried with no
+    // Changed in the open (HR-V4, 2026-11-28; S15.7 as amended): the record is tried with no
     // rows among the refusals, before the stop, then again with the rows before the tombs.
     expect(e.log.slice(0, 6)).toEqual([
       "stores",
@@ -794,7 +794,7 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
-  // HR-V4 (2026-11-28; S15.7 as amended in the fourth settle): the Sparks clear tries its record among its refusals,
+  // HR-V4 (2026-11-28; S15.7 as amended): the Sparks clear tries its record among its refusals,
   // before it stops anything. A refusal that needs no rows (a source the sparks' store takes in by folder not read
   // now, a lost record not seeded yet) was met only by the try with the rows, after every spark's run was stopped.
   it("tries its record before any stop: refused there it stops no run and changes nothing; `not-read`, `unseeded` and `bulk-unknown` are reading, a rule of the render's clear-failed", async () => {
@@ -963,7 +963,7 @@ describe("clearing spark history (S16 item 8)", () => {
     });
   });
 
-  // HR-V4 (2026-11-28; S16 items 2 and 8 as amended in the fourth settle): a clear published with a spark's lines
+  // HR-V4 (2026-11-28; S16 items 2 and 8 as amended): a clear published with a spark's lines
   // left in place answered `compose`/`records-unreadable`; from the tombs on a clear that does not finish answers
   // `clearing`, and the next clear moves what was left.
   it("lines it could not move aside, the record published all the same: answered clearing, every spark's session dropped; the next clear moves what was left", async () => {
@@ -985,7 +985,7 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(runFiles(e)[e.vela.id]).toEqual([]);
   });
 
-  // HR-V4 (2026-11-28; S16 item 8 step 10, the fourth settle): a lost record leaves an older generation of the
+  // HR-V4 (2026-11-28; S16 item 8 step 10): a lost record leaves an older generation of the
   // sparks' store served as retired while the record names a later one, and nothing removed it: "clear all" never
   // deletes a store by the sparks' name (I7), and the Sparks clear deleted only the bulk's own store.
   it("deletes, after its own store, each older generation of the sparks' store rosetta lists retired: no tomb, its figures in what it cleared; a store that only looks like one stays", async () => {
@@ -1138,7 +1138,7 @@ describe("clearing spark history (S16 item 8)", () => {
     expect(restarted.clearing("sparks")).toBe(false);
   });
 
-  // HR-V4 (2026-11-28, a minor of the fourth reviews): the two waits of I8's half that had no row.
+  // HR-V4 (2026-11-28): the two waits of I8's half that had no row.
   it("I8 leaves a Sparks clear a fieldd left unfinished, its lines where they are, while the runs cannot say they are settled or which are live", async () => {
     for (const fault of ["settled", "liveIn"] as const) {
       const e = env();
@@ -1185,7 +1185,7 @@ describe("clearing spark history (S16 item 8)", () => {
     }
   });
 
-  // HR-V4 (2026-11-28, a minor of the fourth harm review): a committed Sparks clear whose own publish failed was
+  // HR-V4 (2026-11-28): a committed Sparks clear whose own publish failed was
   // carried to rosetta by another publish; its tombs then named a store no longer listed, I8 never saw it, and the
   // lines it had moved aside stayed on disk until the next Sparks clear.
   it("the lines a committed clear moved aside go at the next ready once no Sparks clear is unfinished, the clear published by another path", async () => {

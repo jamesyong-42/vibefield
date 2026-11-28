@@ -316,7 +316,7 @@ class Model implements BulkRecordPort {
    * tombs and the rows tried together pass it, as `T(kind)` stands on every source of the kind whichever bulk names
    * a tomb */
   tombBound: number | undefined;
-  /** the try's answer for a bulk, by S15.7's words as amended (2026-11-28, the fourth settle): the try's own rules
+  /** the try's answer for a bulk, by S15.7's words as amended (2026-11-28): the try's own rules
    * `unseeded`, `bulk-unknown` and `not-read`, or a rule of the render's. Undefined: the render decides. */
   tryAnswer: ((bulk: BulkId) => { rule: string; message: string } | undefined) | undefined;
   wouldPublish(
@@ -763,7 +763,7 @@ describe("a clear refused changes nothing (S15.7 step 2)", () => {
   });
 });
 
-// HR-V4 (2026-11-28; S15.7 as amended in the fourth settle): the try's own refusals are states a person waits out
+// HR-V4 (2026-11-28; S15.7 as amended): the try's own refusals are states a person waits out
 // (`not-read`: a source the bulk's store takes in by folder is not read now; `unseeded`: a lost record not seeded
 // yet), `bulk-unknown` is the bulk's door's "unknown", and every other rule is the render's, a fault. Every refusal
 // of the try answered `clear-failed` before.
@@ -869,7 +869,7 @@ describe("the try's answers (S15.7, as amended 2026-11-28)", () => {
   });
 });
 
-// Changed in the open (HR-V4, 2026-11-28; S16 items 2, 3 and 8 as amended in the fourth settle): a clear that is
+// Changed in the open (HR-V4, 2026-11-28; S16 items 2, 3 and 8 as amended): a clear that is
 // committed (its tombs durable) and does not finish answered `clear-failed`, and the window then said "Couldn't
 // clear. Nothing was removed." while the sessions were already out of History's reach. It answers `clearing`, not
 // retryable: I8 finishes it, and the bulk's row reads `clearing` until then.
@@ -989,7 +989,7 @@ describe("a clear that began is finished (S15.3 I8)", () => {
     expect(log).toEqual(["apply"]);
   });
 
-  // HR-V4 (2026-11-28, a minor of the third and fourth reviews): the finish's two publishes that did not reach
+  // HR-V4 (2026-11-28): the finish's two publishes that did not reach
   // rosetta. A rolled-back one already answered nothing finished, with no row; one that threw was answered finished.
   it("I8 whose own publish rosetta refuses, or that could not be written, answers nothing finished and says so; the next ready finishes it", async () => {
     for (const answer of ["rolled-back", "throw"] as const) {
@@ -1231,7 +1231,7 @@ describe("index.clear also removes the retired stores no bulk names (S16 item 3,
     ).toBe(false);
   });
 
-  // HR-V4 (2026-11-28; decided in the fourth settle, as built): a retired store deleted through the door keeps no
+  // HR-V4 (2026-11-28): a retired store deleted through the door keeps no
   // generation. The record is not touched, so a later bring-in composes the same name again; no tomb names it (none
   // is written for a retired store, nor for an outside bulk), so that bulk is no clear left unfinished.
   it("a retired outside store it deleted keeps no generation: bringing that kind in again publishes the same name, no tomb names it, and nothing reads it as unfinished", async () => {
@@ -1542,7 +1542,7 @@ describe("a clear in flight reads `clearing`", () => {
   });
 });
 
-// HR-V4 (2026-11-28, a minor of the third and fourth reviews): a clear queued behind another read `kept`, and
+// HR-V4 (2026-11-28): a clear queued behind another read `kept`, and
 // `clearing(bulk)` answered false, until its turn on the one lock came; only the Sparks clear was said from its ask.
 describe("a clear asked behind another reads `clearing` from its ask", () => {
   it("one bulk's clear, and every bulk of “clear all”, while an earlier clear holds the lock; none once each has answered", async () => {

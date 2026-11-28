@@ -177,8 +177,8 @@ export type IndexBulksClearResult = z.infer<typeof IndexBulksClearResult>;
  * seeded yet), `sessions-running` with `remaining` (runs of the bulk are live: a live session would be tombstoned
  * under them), and the Sparks clear's `sparks-running` with `remaining` (a spark's run would not stop).
  * `clear-failed`: it failed before the record changed (the record it would publish refused as a fault among them),
- * and nothing changed. `clearing`, NOT retryable (HR-V4 2026-11-28, S16 items 2, 3 and 8 as amended in the fourth
- * settle): the clear is committed (its tombs are durable) and did not finish (a publish or a reload that failed, a
+ * and nothing changed. `clearing`, NOT retryable (HR-V4 2026-11-28, S16 items 2, 3 and 8 as amended): the clear
+ * is committed (its tombs are durable) and did not finish (a publish or a reload that failed, a
  * spark's record not written); fieldd finishes it at its next ready or boot, and the bulk reads `clearing` until
  * then. A clear that changed something never answers `clear-failed`. PRECONDITION_FAILED
  * `{reason}`: `sparks-bulk` (the Sparks bulk asked of History's door) and `clear-its-bulk` (`index.retire` of a kind's
@@ -266,7 +266,7 @@ export type ComposeSparksHistoryResult = z.infer<typeof ComposeSparksHistoryResu
  * scope, and the handler's refusals stay as the second wall.)
  *
  * In order, as fieldd runs it (HR-V4, 2026-11-28; the comment gave an earlier order): it refuses `splitting` and
- * `reading`, and tries the record it would publish before it stops anything (S15.7 as amended in the fourth settle,
+ * `reading`, and tries the record it would publish before it stops anything (S15.7 as amended,
  * 2026-11-28: a refusal there answers as every clear's try does and stops no run); waits, for a bounded time, for the
  * sparks' wakes under way; stops every live run of the sparks; reads what the sparks store holds and looks at the
  * sparks' runs once more; tries the record again with what it would tombstone; tombstones what the store holds with

@@ -287,7 +287,7 @@ describe("index.bulks (S16 item 1)", () => {
     expect(answer.keptBytes).toBe(0);
   });
 
-  // HR-V4 (2026-11-28, a minor of the third and fourth reviews): the waiting row's "visible" rule had no row.
+  // HR-V4 (2026-11-28): the waiting row's "visible" rule had no row.
   it("a kind whose catalog row is not shown is never waiting, though it is installed and offers history", async () => {
     const codex = CATALOG.table.find((row) => row.seams.rosetta?.kind === CODEX);
     expect(codex?.offers.history).toBe(true);

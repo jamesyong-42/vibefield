@@ -137,7 +137,7 @@ export interface SparksOwnHalf {
 /** The bulk a clear works on right now, said `clearing` by the reads. */
 type Clearing = ReadonlySet<BulkId>;
 
-/** The try's own rules (S15.7 as amended 2026-11-28, the fourth settle): every other rule `wouldPublish` answers is
+/** The try's own rules (S15.7 as amended, 2026-11-28): every other rule `wouldPublish` answers is
  * the render's, and is a fault. The record's model says them; these are the words a clear answers by. */
 const TRY_RULES = {
   UNSEEDED: "unseeded",
@@ -480,7 +480,7 @@ export class HistoryBulks {
               throw this.#committed("the sparks' own half did not finish", error);
             }
             const [own] = await this.#commit([plan], at);
-            // S16 item 8 step 10 (2026-11-28, the fourth settle): every older generation of the sparks' store that
+            // S16 item 8 step 10 (2026-11-28): every older generation of the sparks' store that
             // rosetta lists retired, through the delete door and with no tomb; a lost record leaves one served while
             // the record names a later one, and "clear all" never deletes a store by the sparks' name (I7)
             const parts: IndexClearedFigures[] = [own ?? { sessions: 0, bytes: 0 }];
@@ -1010,11 +1010,11 @@ export class HistoryBulks {
     if (refused !== undefined) throw this.#tryRefused(bulk, refused, door);
   }
 
-  /** What a clear answers for its try's refusal, having changed nothing (S15.7 as amended 2026-11-28, the fourth
-   * settle). The try's own rules are states a person waits out: `not-read` (the bulk's store holds a source it takes
-   * in by folder that is not read now, so rosetta cannot list what the clear would remove) and `unseeded` (a lost
-   * record not seeded yet) answer UNAVAILABLE `reading`, retryable; `bulk-unknown` (the record holds no store of the
-   * bulk) answers NOT_FOUND at the bulk's own door, as an unknown bulk does there, and `reading` at the Sparks clear
+  /** What a clear answers for its try's refusal, having changed nothing (S15.7 as amended, 2026-11-28). The try's
+   * own rules are states a person waits out: `not-read` (the bulk's store holds a source it takes in by folder that
+   * is not read now, so rosetta cannot list what the clear would remove) and `unseeded` (a lost record not seeded
+   * yet) answer UNAVAILABLE `reading`, retryable; `bulk-unknown` (the record holds no store of the bulk) answers
+   * NOT_FOUND at the bulk's own door, as an unknown bulk does there, and `reading` at the Sparks clear
    * and in "clear all". Every other rule is the render's, a fault: `clear-failed`, its rule in the log. */
   #tryRefused(
     bulk: BulkId,
@@ -1176,8 +1176,8 @@ export class HistoryBulks {
   }
 
   /** A clear whose tombs are durable and whose record did not reach rosetta: it is committed, and I8 finishes it at
-   * the next ready or boot. Said `clearing`, not retryable (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth
-   * settle): the bulk's row reads `clearing` until I8 has finished it. It said `clear-failed`, and the window then
+   * the next ready or boot. Said `clearing`, not retryable (S16 items 2, 3 and 8 as amended,
+   * 2026-11-28): the bulk's row reads `clearing` until I8 has finished it. It said `clear-failed`, and the window then
    * said nothing was removed while the sessions were already out of reach. */
   #committed(why: string, error: unknown): RpcCallError {
     this.#logger.warn(
@@ -1597,7 +1597,7 @@ const keyOf = (agent: string, session: string): string => JSON.stringify([agent,
 
 /** A clear refused, changing nothing: UNAVAILABLE `{service: "index", state}`, retryable (S16 item 2, S15.7 step 2). */
 /** A clear committed (its tombs durable) that did not finish: UNAVAILABLE `{service: "index", state: "clearing"}`,
- * NOT retryable (S16 items 2, 3 and 8 as amended 2026-11-28, the fourth settle). I8 finishes it at the next ready or
+ * NOT retryable (S16 items 2, 3 and 8 as amended, 2026-11-28). I8 finishes it at the next ready or
  * boot; the window keeps its "Clearing…" and reads again until the bulk's row no longer reads `clearing`. Before the
  * tombs a clear answers its refusals or `clear-failed`, having changed nothing. */
 export function clearingRefusal(
