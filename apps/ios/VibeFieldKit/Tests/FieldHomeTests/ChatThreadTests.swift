@@ -1,7 +1,19 @@
+import CoreGraphics
 import FieldDesign
+import FieldHistory
 import FieldProduct
 import Foundation
 import Testing
+
+// HR-V7 (vfp-6b) — rosetta's own shapes a scripted session answers with, by name alone: the module's `JSONValue` would
+// meet FieldProduct's
+import struct RosettaClient.AssetRef
+import struct RosettaClient.ConversationTurn
+import enum RosettaClient.ImageVariant
+import class RosettaClient.PlayableMember
+import struct RosettaClient.TimelinePage
+import struct RosettaClient.TurnPage
+import struct RosettaClient.TurnsSubscriptionHandlers
 
 @testable import FieldHome
 
@@ -22,6 +34,8 @@ struct ChatThreadTests {
   /// A scripted reader: its reading is the test's, and every ask is counted.
   final class Reader: ChatThreadReader {
     var reading: SparkTranscriptReading
+    /// HR-V7 — what the keeping desktop's ticket said of the spine (nil: none heard yet)
+    var writesSpine: Bool?
     var started = 0
     var whole = 0
     var reconnects = 0
@@ -208,18 +222,22 @@ struct ChatThreadTests {
     #expect(thread.earlier)
   }
 
-  @Test("the flow says its reading: Reading… first, then fieldd's refusal in its words with the desktop it names")
+  // HR-V7 (vfp-6b, 2026-11-28): changed in the open. The thread's place is the model now (`ChatThread.model`), not the
+  // fold's flow: the first read holds with the mark over the same line, and a record that can't be read says fieldd's
+  // words in the same line as before.
+  @Test("the thread says its reading: Reading… first, then fieldd's refusal in its words")
   func readingStates() async throws {
     let door = Door()
     let feed = await heard(door)
     let vela = try entry(Self.vela, in: entries(feed))
     let thread = ChatThread(spark: Self.vela, feed: feed)
     thread.open(device: Self.studio)
-    #expect(thread.flow(vela, now: 0) == .reading)
-    #expect(ChatFlowWords.reading("Vela") == "Reading Vela's conversation…")
+    let first = thread.model(vela, away: nil, now: 0).hold
+    #expect(first == .reading(line: "Reading Vela's conversation…"))
     let reader = try #require(door.readers.first?.reader)
     reader.reading = .unreadable(reason: "loft has not published its doors", device: Self.loft)
-    #expect(thread.flow(vela, now: 0) == .unreadable(reason: "loft has not published its doors", device: Self.loft))
+    let refused = thread.model(vela, away: nil, now: 0).hold
+    #expect(refused == .unreadable(line: "Couldn't read Vela's conversation: loft has not published its doors"))
   }
 
   // MARK: - Send
@@ -425,7 +443,7 @@ struct ChatThreadTests {
 
   @Test("scrolled up, rows that land raise the arrival pill by their count; at the foot, or redrawn, nothing is new")
   func arrival() {
-    func act(_ key: String) -> ChatFlowItem { .act(key: key, what: "wake", words: key, lead: false, crew: nil) }
+    func act(_ key: String) -> ChatThreadFlowItem { .act(key: key, what: "wake", words: key, crew: nil, lead: false) }
     var arrival = ChatArrival()
     arrival.read([act("a")], atFoot: true)
     arrival.read([act("a"), act("b"), act("c")], atFoot: false)
@@ -443,8 +461,8 @@ struct ChatThreadTests {
   func drawnRows() {
     // two runs of one conversation each number their lines from 1, so the fold can key two rows alike (the at-rest
     // golden repeats three): rows sharing one identity are drawn one in the other's place, the other left blank
-    func act(_ key: String, _ words: String) -> ChatFlowItem {
-      .act(key: key, what: "wake", words: words, lead: false, crew: nil)
+    func act(_ key: String, _ words: String) -> ChatThreadFlowItem {
+      .act(key: key, what: "wake", words: words, crew: nil, lead: false)
     }
     let items = [act("day:a", "one"), act("you:a:2", "two"), act("day:a", "three"), act("you:a:2", "four")]
     let rows = ChatThreads.drawn(items)
@@ -602,5 +620,227 @@ struct ChatThreadTests {
       return
     }
     #expect(runs.count == (row.device == vela.spark.device ? 1 : 0))
+  }
+
+  // MARK: - HR-V7 (vfp-6b): the thread drawn from History
+
+  /// One session's read, scripted: its socket's handlers, the stretches' rows asked, what closed.
+  final class Session: ConversationSource {
+    final class Socket: ConversationSubscription {
+      var closed = false
+      func close() { closed = true }
+    }
+
+    var handlers: TurnsSubscriptionHandlers?
+    let socket = Socket()
+    var rowAsks: [String] = []
+    var closed = false
+
+    func subscribe(_ sessionId: String, limit: Int, handlers: TurnsSubscriptionHandlers) -> any ConversationSubscription {
+      self.handlers = handlers
+      return socket
+    }
+    func turns(_ sessionId: String, limit: Int, before: Int64, watermark: String) async throws -> TurnPage {
+      throw CancellationError()
+    }
+    func turnRows(_ sessionId: String, key: String, first: Int64?, last: Int64?) async throws -> TimelinePage {
+      rowAsks.append(key)
+      return TimelinePage(entries: [], watermark: "w", cursor: nil)
+    }
+    func picture(_ asset: AssetRef, variant: ImageVariant, maxBytes: Int) async throws -> Data { Data() }
+    func firstFrame(_ asset: AssetRef, maximumSize: CGSize) async throws -> CGImage { throw CancellationError() }
+    func playable(_ asset: AssetRef) throws -> PlayableMember { throw CancellationError() }
+    func renew() async -> Bool { true }
+    func close() { closed = true }
+  }
+
+  /// History's road on each desktop, scripted: every session it opened, and on which desktop.
+  @MainActor
+  final class Road {
+    var opened: [String] = []
+    var sessions: [String: Session] = [:]
+
+    var road: ChatFeed.ConversationRoad {
+      { device in
+        { session in
+          self.opened.append("\(device)/\(session)")
+          let made = Session()
+          self.sessions[session] = made
+          return .success(made)
+        }
+      }
+    }
+  }
+
+  /// A feed on the scripted door with History's road scripted, heard once.
+  func heard(_ door: Door, road: Road) async -> ChatFeed {
+    let feed = ChatFeed()
+    feed.attach(door, home: Self.studio, conversation: road.road, names: [Self.studio: "studio", Self.loft: "loft"])
+    for _ in 0..<200 where !(feed.reading.heard && feed.reading.needsHeard) {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+    return feed
+  }
+
+  /// One run whose record names its session (S17): the thread's spine.
+  static func spined(_ session: String) -> SparkTranscriptReading {
+    let run = SparkTranscriptRun(runtimeRunId: "run-sp-7k2m9q4x", startedAt: "2026-11-06T09:00:00.000Z", fresh: true)
+    let line: JSONValue = .object([
+      "v": .int(1), "seq": .int(1), "mac": .string(String(repeating: "5b2e", count: 16)), "kind": .string("session"),
+      "at": .string("2026-11-06T09:00:01.000Z"), "session": .string(session),
+    ])
+    return SparkTranscriptReading.of(runs: [run], raw: [run.runtimeRunId: [line]])
+  }
+
+  /// A turn of `session` as History's service sends it, with one stretch of three tools.
+  static func turn(_ key: String, session: String) throws -> ConversationTurn {
+    let json = """
+      {"key":"\(key)","session_id":"\(session)","first_ordinal":10,"last_ordinal":14,"prompt":null,
+       "parts":[{"kind":"run","run":{"first_ordinal":11,"last_ordinal":13,"tools":3,"mcp":[],"media":[]}}],
+       "parts_omitted":0,"first_at":1762419661000,"last_at":1762419665000,"outcome":{"state":"finished"}}
+      """
+    return try JSONDecoder().decode(ConversationTurn.self, from: Data(json.utf8))
+  }
+
+  func settle(_ what: String, _ condition: @MainActor () -> Bool) async {
+    for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+    if !condition() { Issue.record("timed out waiting for \(what)") }
+  }
+
+  @Test("the thread reads its conversation by History's road on the spark's desktop: the spine's newest session first")
+  func chainOnTheSparksDesktop() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.loft)
+    #expect(thread.chain != nil)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.spined("s1")
+    thread.follow()
+    await settle("the session's read") { road.sessions["s1"]?.handlers != nil }
+    #expect(road.opened == ["\(Self.loft)/s1"])
+    thread.follow()
+    #expect(road.opened.count == 1, "one read a session")
+  }
+
+  @Test("no spine from the keeping desktop: the place says it can't show this conversation, and Send still works")
+  func noSpine() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.reading(you: nil)
+    reader.writesSpine = false
+    let hold = thread.model(vela, away: nil, now: 0).hold
+    #expect(
+      hold == .cannotShow(line: "studio can't show this conversation yet", under: "Update VibeField on studio."))
+    #expect(road.opened.isEmpty)
+    let sent = await thread.send(vela, away: nil, words: "Look at it")
+    #expect(sent != nil)
+    #expect(door.count(SparkSay.method) == 1)
+  }
+
+  @Test("nothing held and the desktop away: its hold says why, asleep or not answering, with the mark at rest")
+  func awayHolds() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let asleep = ChatAway(device: Self.studio, name: "studio", standing: .asleep, carried: true)
+    let held = thread.model(vela, away: asleep, now: 0)
+    #expect(held.hold == .away(line: "studio is asleep", under: "Vela's conversation opens when it wakes."))
+    let silent = ChatAway(device: Self.studio, name: "studio", standing: .silent, carried: true)
+    let quiet = thread.model(vela, away: silent, now: 0).hold
+    #expect(quiet == .away(line: "studio isn't answering", under: "Vela's conversation opens when it answers."))
+    let words = ChatThreadView.holdWords(try #require(quiet))
+    #expect(words.resting && words.sub == "Vela's conversation opens when it answers.")
+  }
+
+  @Test("held and then away: the thread stands as it last read, under the away line, and a redial holds its turns")
+  func heldUnderAway() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.spined("s1")
+    thread.follow()
+    await settle("the session's read") { road.sessions["s1"]?.handlers != nil }
+    let session = try #require(road.sessions["s1"])
+    session.handlers?.onSnapshot?(([try Self.turn("t1", session: "s1")], "w", false, false))
+    let live = thread.model(vela, away: nil, now: 0)
+    #expect(live.hold == nil && !live.away)
+    #expect(live.rows.contains { if case .run = $0 { true } else { false } })
+    // the home's door goes: every read closes, and what the thread held stands under the away line
+    feed.attach(nil, home: nil)
+    thread.redial(device: Self.studio)
+    #expect(session.closed && session.socket.closed)
+    let away = ChatAway(device: Self.studio, name: "studio", standing: .silent, carried: true)
+    let held = thread.model(vela, away: away, now: 0)
+    #expect(held.hold == nil && held.away)
+    #expect(held.rows == live.rows)
+  }
+
+  @Test("a send stands its bubble in the thread at the press, before the record or History has it")
+  func sendStandsInTheThread() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.reading(you: nil)
+    var standing = false
+    door.atSay = {
+      let rows = thread.model(vela, away: nil, now: 0).rows
+      standing = rows.contains { if case .say(_, "Run the suite", _, _) = $0 { true } else { false } }
+    }
+    _ = await thread.send(vela, away: nil, words: "Run the suite")
+    #expect(standing)
+  }
+
+  @Test("a stretch opened reads its rows once; leaving closes every read and keeps what was held")
+  func stretchRowsOnce() async throws {
+    let door = Door()
+    let road = Road()
+    let feed = await heard(door, road: road)
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.studio)
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.spined("s1")
+    thread.follow()
+    await settle("the session's read") { road.sessions["s1"]?.handlers != nil }
+    let session = try #require(road.sessions["s1"])
+    session.handlers?.onSnapshot?(([try Self.turn("t1", session: "s1")], "w", false, false))
+    await thread.openRun(key: "run:s1:t1:11", session: "s1", turn: "t1", first: 11, last: 13)
+    await thread.openRun(key: "run:s1:t1:11", session: "s1", turn: "t1", first: 11, last: 13)
+    #expect(session.rowAsks == ["t1"])
+    #expect(thread.runRows["run:s1:t1:11"] == .read([]))
+    thread.close()
+    #expect(session.closed && session.socket.closed)
+    #expect(thread.chain == nil)
+    #expect(thread.conversation.holds(["s1"]))
+  }
+
+  @Test("S16 item 9: the thread reads when its spark's history was cleared, and its own run while it is alive")
+  func threadSpark() async throws {
+    let door = Door()
+    let feed = await heard(door)
+    let vela = try entry(Self.vela, in: entries(feed))
+    let spark = ChatThread.threadSpark(of: vela)
+    #expect(spark.historyClearedAt == vela.spark.historyClearedAt)
+    #expect(spark.live == (vela.run?.monitorRow.alive == true ? vela.run?.runtimeRunId : nil))
+    #expect(ChatThread.standing(nil) == .answering)
+    let incompatible = ChatAway(device: Self.studio, name: "studio", standing: .incompatible, carried: true)
+    #expect(ChatThread.standing(incompatible) == .silent)
   }
 }

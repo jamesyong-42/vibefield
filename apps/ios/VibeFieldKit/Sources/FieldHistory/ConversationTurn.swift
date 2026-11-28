@@ -1,3 +1,4 @@
+import AVFoundation
 import FieldProduct
 import Foundation
 import RosettaClient
@@ -24,6 +25,24 @@ public struct ConversationMedia: Sendable, Equatable {
     let essence = asset.mediaType.split(separator: ";").first.map(String.init) ?? asset.mediaType
     return ["video/mp4", "video/quicktime"].contains(essence.trimmingCharacters(in: .whitespaces).lowercased())
   }
+
+  /// Its stored size in bytes, as a video's tile says it (vfp-6b, 2026-11-28).
+  public var byteLen: Int64 { asset.byteLen }
+}
+
+/// A video of the thread, playable in place (vfp-6b, 2026-11-28): rosetta's member, read by range as it plays. The
+/// view keeps it while its row stands and cancels it when the row leaves.
+@MainActor
+public final class ConversationVideo {
+  private let member: PlayableMember
+
+  init(_ member: PlayableMember) { self.member = member }
+
+  /// The video as AVFoundation plays it.
+  public var asset: AVURLAsset { member.asset }
+
+  /// Every read ends, and none starts again.
+  public func cancel() { member.cancel() }
 }
 
 public enum ConversationTurns {
@@ -56,6 +75,12 @@ public enum ConversationTurns {
       if !media.isEmpty { out[first] = media }
     }
     return out
+  }
+
+  /// A stretch's opened row as the thread's rules read it (`ChatThreadRules.rowWords`): the row's every field, as
+  /// rosetta sent it (vfp-6b, 2026-11-28).
+  public static func row(_ entry: TimelineEntry) -> FieldProduct.JSONValue {
+    .object(entry.fields.mapValues(product))
   }
 
   /// A stored asset from an attachment's JSON: the attachment's own `asset`, else the attachment itself when it names

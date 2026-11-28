@@ -22,8 +22,9 @@ import SwiftUI
 // wait goes on in other words the mark stays and only the line changes, and a count or the desktop stands under the
 // line. DESIGN.md §8 "The phone's History waits in the hold".
 
-/// The hold a session's first reading stands in, and since item 516 every wait of History's that fills a place.
-enum HistoryOpening {
+/// The hold a session's first reading stands in, and since item 516 every wait of History's that fills a place. Public
+/// since HR-V7 (vfp-6b, 2026-11-28): Chat's thread on the phone holds in the same hold.
+public enum HistoryOpening {
   /// What a session's page waits on.
   enum Wait: Equatable, Sendable {
     /// Its document is being read.
@@ -44,15 +45,21 @@ enum HistoryOpening {
 
   /// Item 516 — what a hold says: its line, what stands under it (a count, or where the words come from), and
   /// whether its work moves.
-  struct Words: Equatable, Sendable {
-    let line: String
-    var sub: String? = nil
+  public struct Words: Equatable, Sendable {
+    public let line: String
+    public var sub: String? = nil
     /// Nothing is working: the mark stands still, in the pose it rests in (HG-L1).
-    var resting = false
+    public var resting = false
+
+    public init(line: String, sub: String? = nil, resting: Bool = false) {
+      self.line = line
+      self.sub = sub
+      self.resting = resting
+    }
   }
 
   /// Item 516 — where a hold stands over what it holds.
-  enum Place: Equatable, Sendable {
+  public enum Place: Equatable, Sendable {
     /// Over a pushed screen: its place ends over what stands at the page's foot, and it takes the touch, since
     /// nothing under it is seen (a session's first reading).
     case pushed
@@ -69,14 +76,14 @@ enum HistoryOpening {
   static let floor: Duration = .milliseconds(800)
 
   /// The mark's box, the desktop's: the living mark's own size, 99 by 44, its ∞ about 94 pt wide in it.
-  static let markBox = LivingMark.size
+  public static let markBox = LivingMark.size
   /// The line's distance under the mark's box.
-  static let wordsUnder: CGFloat = 26
+  public static let wordsUnder: CGFloat = 26
   /// The line's size: 14 regular, in the secondary ink.
-  static let lineSize: CGFloat = 14
+  public static let lineSize: CGFloat = 14
   /// Item 516 — what stands under the line, this far under it: 12.5 regular and tabular, in the tertiary ink.
-  static let subUnder: CGFloat = 4
-  static let subSize: CGFloat = 12.5
+  public static let subUnder: CGFloat = 4
+  public static let subSize: CGFloat = 12.5
   /// What the hold keeps clear at each side of its place.
   static let side: CGFloat = 24
   /// Item 516 — a line that changes under a hold that stands goes over this long, and the next comes in over this
@@ -185,7 +192,7 @@ extension View {
   /// Item 516 — the hold, at `place` over this view, while `words` says it waits; nil says it does not. It is late,
   /// and stands out its floor, as a session's does. While the wait goes on in other words the hold is carried: the
   /// mark stays and the line changes.
-  func historyHold(_ words: HistoryOpening.Words?, place: HistoryOpening.Place) -> some View {
+  public func historyHold(_ words: HistoryOpening.Words?, place: HistoryOpening.Place) -> some View {
     modifier(HistoryOpeningModifier(words: words, place: place))
   }
 }

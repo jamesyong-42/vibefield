@@ -97,6 +97,10 @@ public struct ConversationSink {
 public final class ConversationRead {
   /// The newest turns a read holds at its open, and the most an older page asks (S7.5's default).
   public static let pageTurns = 20
+  /// The most a picture's rendition may weigh, History's own bounds (vfp-6b, 2026-11-28): a tile of several, and
+  /// one picture drawn whole.
+  public static let tileBytes = HistoryDirectRead.tileBytes
+  public static let previewBytes = HistoryDirectRead.previewBytes
 
   public let sessionId: String
   private let open: @MainActor (String) async -> Result<any ConversationSource, ConversationRefusal>

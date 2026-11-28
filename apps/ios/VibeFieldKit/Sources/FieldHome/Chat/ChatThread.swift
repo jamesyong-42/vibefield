@@ -1,6 +1,8 @@
+import FieldHistory
 import FieldProduct
 import Foundation
 import Observation
+import os
 
 // IOS-12c (PC-D2, PC-L1, PC-L2, PC-L4, PC-L5; DESIGN.md §8 "The phone's Chat" → the thread; §9 "Chat on the phone") —
 // THE THREAD on the phone: a spark's own conversation, read through the home by SP-7a's reader (one per open thread),
@@ -10,15 +12,28 @@ import Observation
 // which reads the first one's receipt and never queues the words twice. Your sends before the record has them are the
 // feed's (`ChatSends`, the Mac's `pending-says.ts`), so a thread left and opened again finds them standing. While the
 // spark's desktop is away the draft is held, never sent behind you (Q7): a send nobody pressed is not yours.
+// HR-V7 (vfp-6b, 2026-11-28; S20, S17 item 2, S16 item 9, S21; DESIGN.md §8 "The phone's Chat", the thread, "No second
+// road"; HR-D10, HR-D16, HR-R10) — THE THREAD DRAWN FROM HISTORY. The record still arrives by its reader: it is the
+// thread's spine and VibeField's own facts. The conversation itself is read from the keeping desktop's History
+// service by History's own road (`ConversationChain`, one read a session, a grant each), and the thread's place is
+// the model the rules fold from both (`ChatThreadModels.model`): the rows, under the away line while the desktop is
+// away and the phone holds them, or a hold. The view holds no rule: it draws the model's rows and holds.
 
 /// What a thread reads its record through: SP-7a's reader, or a test's script.
 @MainActor
 protocol ChatThreadReader: AnyObject {
   var reading: SparkTranscriptReading { get }
+  /// HR-V7 (S17 item 2) — whether the keeping desktop writes the spine, as its latest ticket said; nil before one
+  var writesSpine: Bool? { get }
   func start()
   func readWhole()
   func reconnected()
   func cancel()
+}
+
+extension ChatThreadReader {
+  /// A reader that hears no ticket does not say.
+  var writesSpine: Bool? { nil }
 }
 
 extension SparkTranscriptReader: ChatThreadReader {}
@@ -221,7 +236,7 @@ enum ChatThreads {
   /// key and `#n`. The fold keys a row by its conversation's opening run and the line's seq, and each run numbers its
   /// lines from 1, so a conversation of two runs repeats keys (item 199, the Mac's fold too). Two rows of one identity
   /// would have the lazy stack draw one in the other's place and leave its own blank.
-  static func drawn(_ items: [ChatFlowItem]) -> [ChatDrawnRow] {
+  static func drawn(_ items: [ChatThreadFlowItem]) -> [ChatDrawnRow] {
     var seen: [String: Int] = [:]
     return items.map { item in
       let repeats = seen[item.key, default: 0]
@@ -234,7 +249,7 @@ enum ChatThreads {
 /// One row as the page draws it: the fold's row, and the identity the page gives it.
 struct ChatDrawnRow: Identifiable, Equatable {
   let id: String
-  let item: ChatFlowItem
+  let item: ChatThreadFlowItem
 }
 
 /// The arrival pill's count (History's): rows that land while you read up the page. At the foot nothing is new; a row
@@ -244,7 +259,7 @@ struct ChatArrival: Equatable {
   private var seen: Set<String> = []
   private var started = false
 
-  mutating func read(_ items: [ChatFlowItem], atFoot: Bool) {
+  mutating func read(_ items: [ChatThreadFlowItem], atFoot: Bool) {
     let keys = Set(items.map(\.key))
     defer {
       seen = keys
@@ -256,6 +271,23 @@ struct ChatArrival: Equatable {
     }
     count += keys.subtracting(seen).count
   }
+}
+
+// MARK: - A stretch opened in place
+
+/// One row of a stretch opened in place, in VibeField's words (`ChatThreadRules.rowWords`): its kind, then what it
+/// touched.
+struct ChatRunRow: Equatable {
+  let words: String
+  let detail: String?
+}
+
+/// A stretch's rows, as the thread read them: asked once, then held (vfp-6b).
+enum ChatRunRows: Equatable {
+  case reading
+  case read([ChatRunRow])
+  /// not read: a press asks again
+  case failed
 }
 
 // MARK: - One open thread
@@ -271,6 +303,15 @@ final class ChatThread {
   private(set) var held: SparkTranscriptReading = .reading
   /// The earlier conversations are asked for.
   private(set) var earlier = false
+  /// HR-V7 — the reads of the conversation's sessions, while the thread is open and a road to its desktop's History
+  /// answers; nil before `open()`, after `close()`, and with no road.
+  private(set) var chain: ConversationChain?
+  /// HR-V7 — the chain the thread last closed: the next holds its turns while it reads again (PC-L4).
+  private(set) var heldChain: ConversationChain?
+  /// HR-V7 — whether the keeping desktop writes the spine, as the last reader closed said it.
+  private(set) var heldSpine: Bool?
+  /// HR-V7 — each stretch opened in place, by its row's key: its rows as read, once.
+  private(set) var runRows: [String: ChatRunRows] = [:]
   /// A send, or the head's Wake, holds the thread: one act at a time.
   private(set) var busy = false
   /// The head's Wake runs ("Waking…").
@@ -310,9 +351,24 @@ final class ChatThread {
   /// What the flow draws now.
   var reading: SparkTranscriptReading { reader?.reading ?? held }
 
-  /// Open the thread: ONE reader, asked of the home's door (SP-7a §9: the worker's sockets are shared). Again is a
-  /// no-op; with no door nothing is read, and the away line says why.
+  /// HR-V7 — whether the keeping desktop writes the spine: the reader's, else what the last one said.
+  var writesSpine: Bool? { reader?.writesSpine ?? heldSpine }
+
+  /// HR-V7 — what the chain's reads have given, or what the thread held of the last chain.
+  var conversation: ChatThreadFeed { chain?.feed ?? heldChain?.feed ?? ChatThreadFeed() }
+
+  private static let logger = Logger(subsystem: "com.jamesyong.vibefield.kit", category: "chat.thread")
+
+  /// Open the thread: ONE reader, asked of the home's door (SP-7a §9: the worker's sockets are shared), and the chain
+  /// of its conversation's reads, on the road to the keeping desktop's History. Again is a no-op; with no door nothing
+  /// is read, and the away line says why.
   func open(device: String?) {
+    if chain == nil, let road = feed.conversation(on: device) {
+      chain = ConversationChain(
+        open: road, log: { line in Self.logger.info("\(line, privacy: .public)") }, holding: heldChain)
+      heldChain = nil
+    }
+    defer { follow() }
     guard reader == nil, let made = feed.reader(spark: spark, device: device, whole: earlier, held: held) else {
       return
     }
@@ -320,12 +376,84 @@ final class ChatThread {
     made.start()
   }
 
-  /// The thread leaves: its reader closes, and its last reading is kept for the next open.
+  /// The thread leaves: its reader and its chain close, and what they last held is kept for the next open.
   func close() {
+    if let chain {
+      chain.close()
+      heldChain = chain
+      self.chain = nil
+    }
     guard let reader else { return }
     held = reader.reading
+    heldSpine = reader.writesSpine ?? heldSpine
     reader.cancel()
     self.reader = nil
+  }
+
+  /// HR-V7 — the record moved: the chain follows the sessions its spine names now (the newest read first).
+  func follow() {
+    chain?.follow(ChatThreadRules.spine(reading, whole: earlier, live: nil).chain)
+  }
+
+  /// HR-V7 — the reader reached the top of what is held: an older page, or the next older session of the chain.
+  func reachedTop() async {
+    await chain?.reachedTop()
+  }
+
+  /// HR-V7 — Try again: each session whose read was refused, or found too old, is read again.
+  func retry() {
+    chain?.retry()
+  }
+
+  /// HR-V7 — the thread's place for `entry`, now: its rows, or a hold (`ChatThreadModels.model`).
+  func model(_ entry: SparkEntry, away: ChatAway?, now: Int64) -> ChatThreadModel {
+    ChatThreadModels.model(
+      ChatThreadModelInput(
+        spark: Self.threadSpark(of: entry), desktop: away?.name ?? feed.desktopName(entry.spark.device),
+        standing: Self.standing(away), reading: reading, writesSpine: writesSpine, feed: conversation,
+        pending: feed.sends.of(spark), whole: earlier, now: now, locale: .current, timeZone: .current))
+  }
+
+  /// How the keeping desktop answers, as the thread's holds say it: a build the home cannot merge is not answering.
+  static func standing(_ away: ChatAway?) -> ChatThreadStanding {
+    switch away?.standing {
+    case nil: .answering
+    case .asleep?: .asleep
+    case .silent?, .incompatible?: .silent
+    }
+  }
+
+  /// What the thread's rules read of `entry`: its facts, when its spark history was last cleared (S16 item 9), and
+  /// its own run while it is alive (the Mac's `live`).
+  static func threadSpark(of entry: SparkEntry) -> ChatThreadSpark {
+    ChatThreadSpark(
+      facts: facts(of: entry), historyClearedAt: entry.spark.historyClearedAt,
+      live: entry.run?.monitorRow.alive == true ? entry.run?.runtimeRunId : nil)
+  }
+
+  /// A reply's words, as History's projection reads them; nil while its turn is not held.
+  func reply(session: String, turn: String, row: String) -> String? {
+    (chain ?? heldChain)?.reply(session: session, turn: turn, row: row)
+  }
+
+  /// A stretch's pictures and videos.
+  func media(session: String, turn: String, first: Double) -> [ConversationMedia] {
+    (chain ?? heldChain)?.media(session: session, turn: turn, first: first) ?? []
+  }
+
+  /// A stretch opened in place: its rows read once, in VibeField's words. A read that failed is asked again.
+  func openRun(key: String, session: String, turn: String, first: Double, last: Double) async {
+    guard let chain, runRows[key] == nil || runRows[key] == .failed else { return }
+    runRows[key] = .reading
+    do {
+      let rows = try await chain.rows(session: session, turn: turn, first: first, last: last)
+      runRows[key] = .read(
+        rows.compactMap { row in
+          ChatThreadRules.rowWords(row).map { ChatRunRow(words: $0.words, detail: $0.detail) }
+        })
+    } catch {
+      runRows[key] = .failed
+    }
   }
 
   /// The home's door changed: the reader is asked again on the new one, the reading held drawn meanwhile.
@@ -334,11 +462,13 @@ final class ChatThread {
     open(device: device)
   }
 
-  /// "Earlier conversations (n)": every run is asked for, and they stand above in order.
+  /// "Earlier conversations (n)": every run is asked for, and they stand above in order; their sessions join the
+  /// chain, read from the newest down as the reader reaches them (HR-V7).
   func showEarlier() {
     guard !earlier else { return }
     earlier = true
     reader?.readWhole()
+    follow()
   }
 
   /// The record moved: the sends it shows are the record's now.
@@ -346,12 +476,6 @@ final class ChatThread {
     let said = ChatFlows.saidRequests(reading)
     guard !said.isEmpty else { return }
     feed.letGo(spark, said: said)
-  }
-
-  /// The flow's rows for `entry`, with your sends the record does not show yet.
-  func flow(_ entry: SparkEntry, now: Int64) -> ChatFlow {
-    ChatFlows.flow(
-      spark: Self.facts(of: entry), reading: reading, pending: feed.sends.of(spark), earlier: earlier, now: now)
   }
 
   /// What the fold reads of `entry` (DEBUG: under the stills' `-vf-chat-case=`, its golden case's own facts).

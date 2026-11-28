@@ -105,6 +105,15 @@ public struct ChatThreadFeed: Sendable, Equatable {
     reads[session] = .kept
   }
 
+  /// The feed as a thread holds it while its reads are asked again (vfp-6b, 2026-11-28: the home's door changed, or
+  /// the thread opened again): every turn kept, so the thread stands as it last read (PC-L4), and no read standing,
+  /// so the rule asks each session again.
+  public func heldAgain() -> ChatThreadFeed {
+    var held = self
+    held.reads = [:]
+    return held
+  }
+
   /// The turns of the sessions of `chain`, as the flow reads them.
   public func turns(of chain: [String]) -> [String: [ChatThreadTurn]] {
     var out: [String: [ChatThreadTurn]] = [:]

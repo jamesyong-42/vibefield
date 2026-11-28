@@ -1,3 +1,4 @@
+import FieldHistory
 import FieldProduct
 import Foundation
 import Observation
@@ -121,8 +122,42 @@ final class ChatFeed {
     @ObservationIgnored var stagedAtBoard: [ChatAtRun]?
   #endif
 
-  /// The home's door, handed over when it changes (nil: none, the last word stands).
-  func attach(_ door: (any ChatDoor)?, home: String?) {
+  /// HR-V7 (vfp-6b, 2026-11-28; DESIGN.md §8 "The phone's Chat", the thread; HR-D16) — how a thread opens one session
+  /// of its spark's conversation on the desktop that keeps it: History's own direct road on that desktop (the plane
+  /// the phone's History reads by), or a test's script. Nil: no road, and the thread reads its record alone.
+  typealias ConversationRoad = @MainActor (_ device: String) -> ConversationOpen
+  typealias ConversationOpen = @MainActor (_ session: String) async -> Result<any ConversationSource, ConversationRefusal>
+
+  @ObservationIgnored private var road: ConversationRoad?
+  /// HR-V7 — the desktops' names by device, as the link says them, for the thread's holds.
+  @ObservationIgnored private var names: [String: String] = [:]
+
+  /// History's direct road over the plane History reads a desktop by (`HomeScreen.historyDirectPlane`).
+  static func direct(_ plane: @escaping @MainActor (String) -> HistoryDirectPlane) -> ConversationRoad {
+    { device in
+      let made = plane(device)
+      return { session in await ConversationRead.opened(session, plane: made) }
+    }
+  }
+
+  /// The road to a session of `device`'s History (nil: the home's own), or none.
+  func conversation(on device: String?) -> ConversationOpen? {
+    guard let road, let desktop = device ?? home else { return nil }
+    return road(desktop)
+  }
+
+  /// A desktop's name as the link says it (nil: the home's), else "your home", as Chat's list says it.
+  func desktopName(_ device: String?) -> String {
+    (device ?? home).flatMap { names[$0] } ?? "your home"
+  }
+
+  /// The home's door, handed over when it changes (nil: none, the last word stands). `conversation`: the road a
+  /// thread reads its conversation by (HR-V7); `names`: the desktops' names by device.
+  func attach(
+    _ door: (any ChatDoor)?, home: String?, conversation: ConversationRoad? = nil, names: [String: String] = [:]
+  ) {
+    road = conversation
+    self.names = names
     if door === self.door, home == self.home { return }
     if door !== self.door { doorTurn += 1 }
     for watch in watches.values { watch.cancel() }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import FieldProduct
 import Foundation
 import Observation
@@ -29,12 +30,18 @@ public final class ConversationChain {
   @ObservationIgnored private var closed = false
 
   /// `open` gives each session's read its source (in the app `{ await ConversationRead.opened($0, plane: plane) }`).
+  /// `holding`: a chain the thread closed (its door changed, or it was left and opened again), whose turns this one
+  /// holds and draws while it asks each session again (vfp-6b, 2026-11-28; PC-L4).
   public init(
     open: @escaping @MainActor (String) async -> Result<any ConversationSource, ConversationRefusal>,
-    log: @escaping @MainActor (String) -> Void = { _ in }
+    log: @escaping @MainActor (String) -> Void = { _ in }, holding previous: ConversationChain? = nil
   ) {
     self.open = open
     self.log = log
+    if let previous {
+      feed = previous.feed.heldAgain()
+      held = previous.held
+    }
   }
 
   /// The spine's chain now. A session that left it closes its read; the newest is read first.
@@ -80,6 +87,55 @@ public final class ConversationChain {
 
   /// The read of `session`, while it is open: its stretches' rows, its pictures, its videos.
   public func read(_ session: String) -> ConversationRead? { reads[session] }
+
+  // MARK: What the thread's view asks (vfp-6b, 2026-11-28; DESIGN.md §8 "The phone's Chat", pictures and videos)
+  // In the chain's own words, so the view names no type of rosetta's: a reply's words and a stretch's media from the
+  // turns held, and a stretch's rows, a picture, a first frame and a video by the session's open read.
+
+  /// A reply's words as History's projection reads them; nil while its turn is not held.
+  public func reply(session: String, turn: String, row: String) -> String? {
+    held[session]?[turn].flatMap { ConversationTurns.replies($0)[row] }
+  }
+
+  /// A stretch's pictures and videos, in order, by its first ordinal (the flow's run row's `first`).
+  public func media(session: String, turn: String, first: Double) -> [ConversationMedia] {
+    guard let raw = held[session]?[turn], first.rounded() == first, abs(first) < 1e15 else { return [] }
+    return ConversationTurns.media(raw)[Int64(first)] ?? []
+  }
+
+  /// A stretch's rows, opened in place, as the thread's rules read a row (`ChatThreadRules.rowWords`).
+  public func rows(session: String, turn: String, first: Double, last: Double) async throws -> [FieldProduct.JSONValue] {
+    let read = try liveRead(session)
+    return try await read.rows(turn: turn, first: Self.ordinal(first), last: Self.ordinal(last))
+      .map(ConversationTurns.row)
+  }
+
+  /// A picture's bytes: a tile of several (`tile`), else the one picture drawn whole, each within History's bound.
+  public func picture(session: String, _ media: ConversationMedia, tile: Bool) async throws -> Data {
+    let read = try liveRead(session)
+    return try await read.picture(
+      media.asset, variant: tile ? .tile2x : .preview,
+      maxBytes: tile ? ConversationRead.tileBytes : ConversationRead.previewBytes)
+  }
+
+  /// A video's first frame, drawn on the phone from a few small ranged reads.
+  public func firstFrame(session: String, _ media: ConversationMedia, maximumSize: CGSize) async throws -> CGImage {
+    try await liveRead(session).firstFrame(media.asset, maximumSize: maximumSize)
+  }
+
+  /// A video to play in place: the view keeps it while it plays and cancels it when its row leaves.
+  public func video(session: String, _ media: ConversationMedia) throws -> ConversationVideo {
+    ConversationVideo(try liveRead(session).playable(media.asset))
+  }
+
+  private func liveRead(_ session: String) throws -> ConversationRead {
+    guard let read = reads[session], !closed else { throw ConversationRefusal.away }
+    return read
+  }
+
+  private static func ordinal(_ value: Double) -> Int64? {
+    value.rounded() == value && abs(value) < 1e15 ? Int64(value) : nil
+  }
 
   /// The thread leaves: every read closes; what is held stays for its next open.
   public func close() {

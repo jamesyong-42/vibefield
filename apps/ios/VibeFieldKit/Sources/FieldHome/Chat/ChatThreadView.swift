@@ -1,4 +1,5 @@
 import FieldDesign
+import FieldHistory
 import FieldMarkdown
 import FieldProduct
 import SwiftUI
@@ -9,6 +10,9 @@ import SwiftUI
 // composer in the bar's place. Every row of the flow is the Mac's at touch pitch; every face in it is a still.
 // IOS-12d (PC-D4 A; §8 the thread's card): what waits on you stands at the foot, between the flow and the composer, one
 // card at a time in the Mac's order (its own run's ask first, then the oldest), answered in place.
+// HR-V7 (vfp-6b, 2026-11-28; DESIGN.md §8 "The phone's Chat", the thread, pictures and videos, "No second road") — the
+// page draws the thread's model (`ChatThread.model`): the Mac's rows placed by the Mac's rule from History's turns and
+// VibeField's facts, or the thread's place held in History's own hold. It holds no rule of its own.
 
 struct ChatThreadView: View {
   let entry: SparkEntry
@@ -24,8 +28,10 @@ struct ChatThreadView: View {
   @State private var atFoot = true
   /// The flow keeps its foot in view until you read up the page.
   @State private var following = true
-  /// The tools lines opened, by their rows' identities on the page (`ChatThreads.drawn`).
+  /// The stretches opened, by their rows' identities on the page (`ChatThreads.drawn`).
   @State private var opened: Set<String> = []
+  /// HR-V7 — the flow's head is in view: resting there asks for what is older.
+  @State private var atTop = false
   @State private var scroll = ScrollPosition(edge: .bottom)
   @State private var column: CGFloat = 0
   /// IOS-12f's M-f2 — the page above the composer: how tall @'s box may stand.
@@ -97,7 +103,7 @@ struct ChatThreadView: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       let now = Int64((context.date.timeIntervalSince1970 * 1000).rounded())
-      page(model.flow(entry, now: now))
+      page(model.model(entry, away: away, now: now))
     }
     // a tap outside @'s box folds it and keeps what was typed; the flow takes its touches again once it has
     .overlay {
@@ -161,7 +167,10 @@ struct ChatThreadView: View {
       model.redial(device: entry.spark.device)
       Task { await model.readSets(on: entry.spark) }
     }
-    .onChange(of: model.reading) { model.settleRecord() }
+    .onChange(of: model.reading) {
+      model.settleRecord()
+      model.follow()
+    }
   }
 
   // MARK: - The head
@@ -242,10 +251,10 @@ struct ChatThreadView: View {
   // MARK: - The page
 
   @ViewBuilder
-  private func page(_ flow: ChatFlow) -> some View {
+  private func page(_ drawn: ChatThreadModel) -> some View {
     VStack(spacing: 0) {
-      if let away {
-        // PC-L4: the desktop's line, as the list says it
+      if let away, drawn.hold == nil {
+        // PC-L4: the desktop's line, as the list says it, over what the phone holds
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Image(systemName: "moon").font(.system(size: 12, weight: .medium))
           Text(ChatWords.away(away.name, away.standing, carried: true, device: DeviceWord.current))
@@ -258,17 +267,52 @@ struct ChatThreadView: View {
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
       }
-      switch flow {
-      case .reading:
-        // with no door and nothing held, nothing is being read: the away line above says why
-        if model.reader != nil || away == nil { said(ChatFlowWords.reading(name)) } else { Spacer() }
-      case .unreadable(let reason, _):
-        said(ChatFlowWords.unreadable(name, reason))
-      case .ready(let items):
-        rows(items)
+      if let hold = drawn.hold {
+        holdPlace(hold)
+      } else {
+        rows(drawn.rows)
       }
     }
   }
+
+  /// The thread's place held (§8 "No second road", the first read): History's own hold, the mark moving while work
+  /// is under way and at rest otherwise, over its line and what stands under it. A record that can't be read keeps
+  /// its line, 15 secondary, centred.
+  @ViewBuilder
+  private func holdPlace(_ hold: ChatThreadHold) -> some View {
+    switch hold {
+    case .unreadable(let line):
+      said(line)
+    case .reading, .away, .cannotShow, .unavailable:
+      Color.clear
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .historyHold(Self.holdWords(hold), place: .root)
+        .overlay {
+          if case .unavailable(_, _, let act) = hold {
+            Button(act) { model.retry() }
+              .font(ChromeType.sans(15, .medium))
+              .foregroundStyle(ChromePalette.ink)
+              .offset(y: Self.actDrop)
+          }
+        }
+    }
+  }
+
+  /// What History's hold says for a thread's hold.
+  static func holdWords(_ hold: ChatThreadHold) -> HistoryOpening.Words {
+    switch hold {
+    case .reading(let line), .unreadable(let line):
+      HistoryOpening.Words(line: line, resting: !hold.moving)
+    case .away(let line, let under), .cannotShow(let line, let under), .unavailable(let line, let under, _):
+      HistoryOpening.Words(line: line, sub: under, resting: !hold.moving)
+    }
+  }
+
+  /// Try again stands under the hold's two lines: the mark's centre is the place's, then half its box, the line
+  /// under it and what stands under that, then a gap of 20.
+  static let actDrop: CGFloat =
+    HistoryOpening.markBox.height / 2 + HistoryOpening.wordsUnder + HistoryOpening.lineSize * 1.3
+    + HistoryOpening.subUnder + HistoryOpening.subSize * 1.3 + 20 + 11
 
   /// A reading said in the flow: 15 secondary, centred (§8).
   private func said(_ words: String) -> some View {
@@ -280,7 +324,7 @@ struct ChatThreadView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
-  private func rows(_ items: [ChatFlowItem]) -> some View {
+  private func rows(_ items: [ChatThreadFlowItem]) -> some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: Self.rowGap) {
         ForEach(ChatThreads.drawn(items)) { drawn in row(drawn) }
@@ -300,7 +344,10 @@ struct ChatThreadView: View {
     }
     .onScrollPhaseChange { _, phase in
       // a scroll of yours that comes to rest off the foot stops the following; one at the foot resumes it
-      if phase == .idle { following = atFoot }
+      guard phase == .idle else { return }
+      following = atFoot
+      // HR-V7 — come to rest at the head: what is older is asked for (an older page, then an older session)
+      if atTop, !atFoot { Task { await model.reachedTop() } }
     }
     .onScrollGeometryChange(for: Bool.self) { geometry in
       geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 24
@@ -308,12 +355,13 @@ struct ChatThreadView: View {
       atFoot = foot
       if foot { arrival.read(items, atFoot: true) }
     }
+    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= 24 } action: { _, top in atTop = top }
     .onChange(of: items, initial: true) { _, now in
       arrival.read(now, atFoot: atFoot)
       #if DEBUG
-        // the stills under `-vf-mock`: every turn's tools open, as a press would open them
+        // the stills under `-vf-mock`: every stretch opens, as a press would open it
         if ChatFixtureDoor.openTools {
-          opened.formUnion(ChatThreads.drawn(now).filter { $0.item.toolsKey != nil }.map(\.id))
+          opened.formUnion(ChatThreads.drawn(now).filter { $0.item.runKey != nil }.map(\.id))
         }
       #endif
     }
@@ -341,110 +389,40 @@ struct ChatThreadView: View {
   @ViewBuilder
   private func row(_ drawn: ChatDrawnRow) -> some View {
     switch drawn.item {
-    case .earlier(_, let count):
+    case .earlier(_, _, let words):
       Button {
         model.showEarlier()
+        Task { await model.reachedTop() }
       } label: {
-        quiet(FieldGlyph(.chevron, size: 13, turn: 270), ChatFlowWords.earlier(count))
+        quiet(FieldGlyph(.chevron, size: 13, turn: 270), words)
       }
       .buttonStyle(.plain)
-    case .day(_, let words):
+    case .day(_, let words), .conversation(_, let words):
       Text(words)
         .font(ChromeType.sans(12, .medium))
         .foregroundStyle(ChromePalette.inkTertiary)
         .frame(maxWidth: .infinity)
         .padding(.top, 14)
-    case .honest(_, _, let words):
-      // the quiet lines' look with no glyph, at the column's start
-      Text(words)
-        .font(ChromeType.sans(13))
-        .foregroundStyle(ChromePalette.inkTertiary)
-        .frame(minHeight: 22, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
+    case .honest(_, _, let words), .cleared(_, let words), .failed(_, _, let words), .compaction(_, _, _, let words, _):
+      honest(words)
     case .hello(_, let seed, let status, let words, let starters):
-      HStack(alignment: .top, spacing: Self.leadGap) {
-        SparkFaceView(seed: seed, status: status.rawValue, size: Self.lead)
-        VStack(alignment: .leading, spacing: 8) {
-          Text(words)
-            .font(ChromeType.sans(17))
-            .foregroundStyle(ChromePalette.ink)
-            .fixedSize(horizontal: false, vertical: true)
-          ForEach(starters, id: \.words) { starter in
-            Button {
-              Task { await model.send(entry, away: away, words: starter.words) }
-            } label: {
-              HStack(spacing: 8) {
-                FieldGlyph(Self.glyph(starter.glyph), size: 16)
-                  .foregroundStyle(ChromePalette.inkSecondary)
-                Text(starter.words)
-                  .font(ChromeType.sans(15, .medium))
-                  .foregroundStyle(ChromePalette.ink)
-                  .multilineTextAlignment(.leading)
-              }
-              .padding(.horizontal, 16)
-              .frame(minHeight: 48)
-              .background(Capsule().fill(ChromePalette.menuSurface))
-              .overlay(Capsule().strokeBorder(ChromePalette.cardHairline, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .disabled(model.busy || away != nil)
-          }
-        }
-      }
-    case .you(_, let text, let chips, let receipt):
-      VStack(alignment: .trailing, spacing: 6) {
-        ChatInk.text(text, chips: chips)
-          .font(ChromeType.sans(15))
-          .lineSpacing(3)
-          .textRenderer(ChatInkRenderer())
-          .foregroundStyle(ChromePalette.ink)
-          .padding(.vertical, 10)
-          .padding(.horizontal, 14)
-          .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(ChromePalette.fill))
-          .frame(maxWidth: column > 0 ? column * Self.bubbleShare : nil, alignment: .trailing)
-        if let receipt {
-          Text(receipt.words)
-            .font(ChromeType.sans(11.5))
-            .foregroundStyle(receipt.attention ? ChromePalette.attention : ChromePalette.inkTertiary)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .trailing)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(ChatThreadWords.bubble(text, receipt: receipt))
-    case .reply(_, let text, let lead):
+      hello(seed: seed, status: status, words: words, starters: starters)
+    case .prompt(_, _, _, let text, _, let chips, let receipt), .say(_, let text, let chips, let receipt):
+      bubble(text, chips: chips, receipt: receipt)
+    case .omitted(_, _, _, _, let words, let lead):
       HStack(alignment: .top, spacing: Self.leadGap) {
         face(lead)
-        ChatMarkdownView(blocks: ChatMarkdown.blocks(text))
+        quiet(EmptyView(), words)
       }
-    case .tools(_, let words, let rows, let lead):
+    case .answer(_, let session, let turn, let reply, let lead):
       HStack(alignment: .top, spacing: Self.leadGap) {
         face(lead)
-        VStack(alignment: .leading, spacing: 6) {
-          Button {
-            if opened.contains(drawn.id) { opened.remove(drawn.id) } else { opened.insert(drawn.id) }
-          } label: {
-            quiet(FieldGlyph(.code, size: 14), words)
-          }
-          .buttonStyle(.plain)
-          .accessibilityValue(opened.contains(drawn.id) ? "open" : "")
-          if opened.contains(drawn.id) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, tool in
-              VStack(alignment: .leading, spacing: 2) {
-                Text(tool.words)
-                  .font(ChromeType.sans(13))
-                  .foregroundStyle(ChromePalette.inkSecondary)
-                if let detail = tool.detail {
-                  Text(detail)
-                    .font(ChromeType.mono(12.5))
-                    .foregroundStyle(ChromePalette.inkTertiary)
-                    .lineLimit(3)
-                }
-              }
-            }
-          }
-        }
+        ChatMarkdownView(blocks: ChatMarkdown.blocks(model.reply(session: session, turn: turn, row: reply) ?? ""))
       }
-    case .act(_, let what, let words, let lead, _):
+    case .run(let key, let session, let turn, let words, let first, let last, _, let lead):
+      stretch(
+        drawn.id, key: key, session: session, turn: turn, words: words, first: first, last: last, lead: lead)
+    case .act(_, let what, let words, _, let lead):
       HStack(alignment: .top, spacing: Self.leadGap) {
         face(lead)
         if let glyph = Self.actGlyphs[what] {
@@ -453,17 +431,131 @@ struct ChatThreadView: View {
           quiet(EmptyView(), words)
         }
       }
-    case .thinking(_, let lead):
+    case .thinking(_, let words, let lead):
       HStack(alignment: .top, spacing: Self.leadGap) {
         face(lead)
         HStack(spacing: 7) {
           ChatDots()
-          Text(ChatFlowWords.thinking)
+          Text(words)
             .font(ChromeType.sans(13))
             .foregroundStyle(ChromePalette.inkTertiary)
         }
         .frame(minHeight: 22)
         .accessibilityElement(children: .combine)
+      }
+    case .catchingUp(_, let words):
+      ChatCatchingUp(words: words)
+    }
+  }
+
+  /// The honest lines' look: the quiet lines' with no glyph, at the column's start.
+  private func honest(_ words: String) -> some View {
+    Text(words)
+      .font(ChromeType.sans(13))
+      .foregroundStyle(ChromePalette.inkTertiary)
+      .frame(minHeight: 22, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Your words, right, on the fill, with their chips and their receipt; a prompt typed in the terminal has none.
+  private func bubble(_ text: String, chips: [SparkTranscriptChip], receipt: ChatReceipt?) -> some View {
+    VStack(alignment: .trailing, spacing: 6) {
+      ChatInk.text(text, chips: chips)
+        .font(ChromeType.sans(15))
+        .lineSpacing(3)
+        .textRenderer(ChatInkRenderer())
+        .foregroundStyle(ChromePalette.ink)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(ChromePalette.fill))
+        .frame(maxWidth: column > 0 ? column * Self.bubbleShare : nil, alignment: .trailing)
+      if let receipt {
+        Text(receipt.words)
+          .font(ChromeType.sans(11.5))
+          .foregroundStyle(receipt.attention ? ChromePalette.attention : ChromePalette.inkTertiary)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(ChatThreadWords.bubble(text, receipt: receipt))
+  }
+
+  private func hello(seed: UInt32, status: SparkStatus, words: String, starters: [ChatStarter]) -> some View {
+    HStack(alignment: .top, spacing: Self.leadGap) {
+      SparkFaceView(seed: seed, status: status.rawValue, size: Self.lead)
+      VStack(alignment: .leading, spacing: 8) {
+        Text(words)
+          .font(ChromeType.sans(17))
+          .foregroundStyle(ChromePalette.ink)
+          .fixedSize(horizontal: false, vertical: true)
+        ForEach(starters, id: \.words) { starter in
+          Button {
+            Task { await model.send(entry, away: away, words: starter.words) }
+          } label: {
+            HStack(spacing: 8) {
+              FieldGlyph(Self.glyph(starter.glyph), size: 16)
+                .foregroundStyle(ChromePalette.inkSecondary)
+              Text(starter.words)
+                .font(ChromeType.sans(15, .medium))
+                .foregroundStyle(ChromePalette.ink)
+                .multilineTextAlignment(.leading)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .background(Capsule().fill(ChromePalette.menuSurface))
+            .overlay(Capsule().strokeBorder(ChromePalette.cardHairline, lineWidth: 1))
+          }
+          .buttonStyle(.plain)
+          .disabled(model.busy || away != nil)
+        }
+      }
+    }
+  }
+
+  /// A stretch between replies: its line ("Used 3 tools", `code`), whose rows open in place when it is pressed, then
+  /// its pictures and videos. A stretch with no tool left to count draws no line, and its media still stand.
+  @ViewBuilder
+  private func stretch(
+    _ id: String, key: String, session: String, turn: String, words: String?, first: Double, last: Double, lead: Bool
+  ) -> some View {
+    let media = model.media(session: session, turn: turn, first: first)
+    if words != nil || !media.isEmpty {
+      HStack(alignment: .top, spacing: Self.leadGap) {
+        face(lead)
+        VStack(alignment: .leading, spacing: 6) {
+          if let words {
+            Button {
+              if opened.contains(id) {
+                opened.remove(id)
+              } else {
+                opened.insert(id)
+                Task { await model.openRun(key: key, session: session, turn: turn, first: first, last: last) }
+              }
+            } label: {
+              quiet(FieldGlyph(.code, size: 14), words)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(opened.contains(id) ? "open" : "")
+            if opened.contains(id), case .read(let rows)? = model.runRows[key] {
+              ForEach(Array(rows.enumerated()), id: \.offset) { _, tool in
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(tool.words)
+                    .font(ChromeType.sans(13))
+                    .foregroundStyle(ChromePalette.inkSecondary)
+                  if let detail = tool.detail {
+                    Text(detail)
+                      .font(ChromeType.mono(12.5))
+                      .foregroundStyle(ChromePalette.inkTertiary)
+                      .lineLimit(3)
+                  }
+                }
+              }
+            }
+          }
+          if let chain = model.chain ?? model.heldChain, !media.isEmpty {
+            ChatThreadMedia(media: media, session: session, chain: chain, column: max(column - Self.lead - Self.leadGap, 0))
+          }
+        }
       }
     }
   }
@@ -528,11 +620,34 @@ struct ChatDots: View {
   }
 }
 
+// MARK: - Catching up…
+
+/// HR-D5 — while History's service reads again, the thread keeps what it holds and says so at its foot, in the hold's
+/// sizes (§8, the first read): the living mark in its box of 99 × 44, its line 26 under it, 14 regular secondary.
+struct ChatCatchingUp: View {
+  let words: String
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    VStack(spacing: HistoryOpening.wordsUnder) {
+      LivingMark(ground: LivingMark.Ground(scheme), width: HistoryOpening.markBox.width)
+        .frame(width: HistoryOpening.markBox.width, height: HistoryOpening.markBox.height)
+      Text(words)
+        .font(ChromeType.sans(HistoryOpening.lineSize))
+        .foregroundStyle(ChromePalette.inkSecondary)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 8)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(words)
+  }
+}
+
 #if DEBUG
-  extension ChatFlowItem {
-    /// A turn's tools line's key, or none for every other row (the stills' `-vf-chat-open-tools`).
-    fileprivate var toolsKey: String? {
-      if case .tools(let key, _, _, _) = self { key } else { nil }
+  extension ChatThreadFlowItem {
+    /// A stretch's line's key, or none for every other row (the stills' `-vf-chat-open-tools`).
+    fileprivate var runKey: String? {
+      if case .run(let key, _, _, let words, _, _, _, _) = self, words != nil { key } else { nil }
     }
   }
 #endif

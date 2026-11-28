@@ -1392,7 +1392,13 @@ public struct HomeScreen: View {
       chat.attach(nil, home: nil)
       return
     }
-    chat.attach(client, home: home)
+    // HR-V7 (vfp-6b, 2026-11-28) — a thread reads its conversation by History's own road on the keeping desktop
+    chat.attach(
+      client, home: home, conversation: ChatFeed.direct { [weak link] device in
+        guard let link else { return HistoryDirectPlane(ticket: { _ in throw CancellationError() }, session: { nil }) }
+        return historyDirectPlane(device, link: link)
+      },
+      names: Dictionary(linkDesktops.map { ($0.deviceId, $0.name) }, uniquingKeysWith: { first, _ in first }))
   }
 
   // MARK: - UM-4: the meters

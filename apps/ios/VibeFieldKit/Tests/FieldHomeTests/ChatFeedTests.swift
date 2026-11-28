@@ -1,4 +1,5 @@
 import FieldDesign
+import FieldHistory
 import Foundation
 import Testing
 
@@ -491,5 +492,30 @@ struct ChatFeedTests {
     let none = feed.reader(spark: "sp-7k2m9q4x", device: "dev-01HQ9S7UD1", whole: false, held: .reading)
     #expect(none == nil)
     await #expect(throws: FieldProductError.self) { _ = try await feed.say(params) }
+  }
+
+  @Test("HR-V7 (vfp-6b): a thread's road is the one the door was handed with, on the spark's desktop or the home's")
+  func conversationRoad() async throws {
+    let feed = ChatFeed()
+    let door = Door()
+    feed.attach(door, home: "dev-01HQ9S7UD1")
+    #expect(feed.conversation(on: "dev-01HQ9S7XZ2") == nil, "no road, the record alone")
+    var asked: [String] = []
+    let road: ChatFeed.ConversationRoad = { device in
+      asked.append(device)
+      return { _ in .failure(.off) }
+    }
+    feed.attach(door, home: "dev-01HQ9S7UD1", conversation: road, names: ["dev-01HQ9S7XZ2": "loft"])
+    let turn = feed.doorTurn
+    let onLoft = try #require(feed.conversation(on: "dev-01HQ9S7XZ2"))
+    let answer = await onLoft("s1")
+    #expect(throws: ConversationRefusal.self) { _ = try answer.get() }
+    _ = feed.conversation(on: nil)
+    #expect(asked == ["dev-01HQ9S7XZ2", "dev-01HQ9S7UD1"], "a spark of the home asks the home's History")
+    #expect(feed.doorTurn == turn, "the same door: no new turn")
+    #expect(feed.desktopName("dev-01HQ9S7XZ2") == "loft")
+    #expect(feed.desktopName("dev-01HQ9S7ZZZ") == "your home")
+    feed.attach(nil, home: nil)
+    #expect(feed.conversation(on: "dev-01HQ9S7XZ2") == nil, "no door, no road")
   }
 }
