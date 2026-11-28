@@ -1,0 +1,148 @@
+import Foundation
+import Testing
+
+@testable import FieldProduct
+
+/// HR-V7 (2026-11-27; S20, S17 item 2, S21; DESIGN.md §8 "The phone's Chat", "No second road") — the thread's model:
+/// its rows when there is anything to draw, under the away line while the desktop is away, and its holds, word for
+/// word, when there is nothing to draw.
+@Suite("HR-V7 — the thread's model: its rows and its holds")
+struct ChatThreadModelTests {
+  static let mac = String(repeating: "3a7f", count: 16)
+  static let run = "run-01JC4MA2K3"
+  static let at: Int64 = 1_795_600_000_000
+
+  static func line(_ seq: Int64, _ kind: String, _ fields: [String: JSONValue]) -> JSONValue {
+    var object: [String: JSONValue] = [
+      "v": .int(1), "seq": .int(seq), "mac": .string(mac), "kind": .string(kind),
+      "at": .string("2026-11-27T10:00:0\(seq).000Z"),
+    ]
+    for (key, value) in fields { object[key] = value }
+    return .object(object)
+  }
+
+  /// A record of one fresh run; `session` names the session its run holds, if any.
+  static func reading(session: String?) -> SparkTranscriptReading {
+    var raw: [JSONValue] = [line(1, "run", ["runtimeRunId": .string(run), "fresh": .bool(true)])]
+    if let session { raw.append(line(2, "session", ["session": .string(session)])) }
+    return .of(
+      runs: [SparkTranscriptRun(runtimeRunId: run, startedAt: "2026-11-27T10:00:00.000Z", fresh: true)],
+      raw: [run: raw])
+  }
+
+  static func spark(new: Bool = false, live: String? = nil) -> ChatThreadSpark {
+    ChatThreadSpark(
+      facts: ChatFlowSpark(
+        name: "Vela", seed: 7, status: .ready, turnedAt: new ? nil : "2026-11-02T09:05:00.000Z", isNew: new,
+        awake: true, blocked: false, waiting: false, working: false),
+      historyClearedAt: nil, live: live)
+  }
+
+  static func turn(_ key: String) -> ChatThreadTurn {
+    ChatThreadTurn(
+      key: key, firstAt: at, lastAt: at + 1_000, prompt: ChatThreadTurn.Prompt(at: at, text: "Run the tests"),
+      parts: [.reply(row: "\(key)-r", at: at + 1_000)], state: "finished")
+  }
+
+  static func model(
+    reading: SparkTranscriptReading = reading(session: "s1"), standing: ChatThreadStanding = .answering,
+    writesSpine: Bool? = true, feed: ChatThreadFeed = ChatThreadFeed(), spark: ChatThreadSpark = spark()
+  ) -> ChatThreadModel {
+    ChatThreadModels.model(
+      ChatThreadModelInput(
+        spark: spark, desktop: "studio", standing: standing, reading: reading, writesSpine: writesSpine, feed: feed,
+        now: at + 60_000, locale: Locale(identifier: "en_US_POSIX"), timeZone: TimeZone(identifier: "UTC") ?? .gmt))
+  }
+
+  static func held(_ session: String = "s1") -> ChatThreadFeed {
+    var feed = ChatThreadFeed()
+    feed.snapshot(session, turns: [turn("t1")], moreBefore: false, withheld: false)
+    return feed
+  }
+
+  @Test("the record's first read holds with the moving mark; one that can't be had says so in fieldd's words")
+  func recordHolds() {
+    let first = Self.model(reading: .reading)
+    #expect(first.hold == .reading(line: "Reading Vela's conversation…") && first.rows.isEmpty)
+    #expect(first.hold?.moving == true)
+    let refused = Self.model(reading: .unreadable(reason: "its desktop is asleep", device: nil))
+    #expect(refused.hold == .unreadable(line: "Couldn't read Vela's conversation: its desktop is asleep"))
+    #expect(refused.hold?.moving == false)
+  }
+
+  @Test("no second road: a desktop away with nothing held holds its place, the mark at rest, in its two words")
+  func awayHolds() {
+    let silent = Self.model(standing: .silent)
+    #expect(
+      silent.hold == .away(line: "studio isn't answering", under: "Vela's conversation opens when it answers."))
+    let asleep = Self.model(standing: .asleep)
+    #expect(asleep.hold == .away(line: "studio is asleep", under: "Vela's conversation opens when it wakes."))
+    #expect(asleep.hold?.moving == false)
+    // the record not read yet, the desktop away: the same hold, never the reading line
+    #expect(Self.model(reading: .reading, standing: .asleep).hold == asleep.hold)
+  }
+
+  @Test("opened while the phone holds it: the thread stays as it last read, under the away line")
+  func awayOverWhatIsHeld() {
+    let model = Self.model(standing: .silent, feed: Self.held())
+    #expect(model.hold == nil && model.away)
+    #expect(model.rows.contains { $0.key == "answer:s1:t1-r" })
+  }
+
+  @Test("a desktop with no spine to give: can't show this conversation yet, Update VibeField; nothing is read")
+  func noSpine() {
+    let model = Self.model(writesSpine: false, feed: Self.held())
+    #expect(
+      model.hold == .cannotShow(line: "studio can't show this conversation yet", under: "Update VibeField on studio."))
+    #expect(model.rows.isEmpty && model.spine == .empty)
+  }
+
+  @Test("History's service can't give the conversation and nothing is held: not available, both lines and Try again")
+  func unavailable() {
+    var old = ChatThreadFeed()
+    old.unsupported("s1")
+    let expected = ChatThreadHold.unavailable(
+      line: "Vela's conversation isn't available right now.", under: "VibeField is restarting it.", act: "Try again")
+    #expect(Self.model(feed: old).hold == expected)
+    var refused = ChatThreadFeed()
+    refused.refused("s1", "the service restarts")
+    #expect(Self.model(feed: refused).hold == expected)
+    // with what is held, the rows stand instead
+    var kept = Self.held()
+    kept.unsupported("s1")
+    #expect(Self.model(feed: kept).hold == nil)
+  }
+
+  @Test("a session still read, or withheld behind its first read, with nothing held: the reading hold, never empty")
+  func stillReading() {
+    var asked = ChatThreadFeed()
+    asked.asked("s1")
+    #expect(Self.model(feed: asked).hold == .reading(line: "Reading Vela's conversation…"))
+    var withheld = ChatThreadFeed()
+    withheld.snapshot("s1", turns: [], moreBefore: false, withheld: true)
+    #expect(Self.model(feed: withheld).hold == .reading(line: "Reading Vela's conversation…"))
+    #expect(Self.model().hold == .reading(line: "Reading Vela's conversation…"), "not asked yet")
+  }
+
+  @Test("the rows: the chain's turns as the flow folds them; Catching up… at the foot while the service reads again")
+  func rows() {
+    let model = Self.model(feed: Self.held())
+    #expect(model.hold == nil && !model.away && model.spine.chain == ["s1"])
+    #expect(model.rows.map(\.key) == ["d:s1:t1", "t:s1:t1", "answer:s1:t1-r"])
+    var again = Self.held()
+    again.catchingUp("s1")
+    let catching = Self.model(feed: again)
+    #expect(catching.rows.last == .catchingUp(key: "tail", words: "Catching up…"))
+  }
+
+  @Test("a new spark whose record names no session yet: its hello, from the record alone, with no read asked")
+  func hello() {
+    let model = Self.model(reading: Self.reading(session: nil), spark: Self.spark(new: true, live: Self.run))
+    #expect(model.hold == nil && model.spine.chain.isEmpty && model.spine.pending)
+    guard case .hello(_, _, _, let words, _)? = model.rows.first else {
+      Issue.record("no hello: \(model.rows)")
+      return
+    }
+    #expect(words.hasPrefix("Hi, I'm Vela."))
+  }
+}
