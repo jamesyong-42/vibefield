@@ -374,6 +374,34 @@ export function keptAtDefaults(
   return true;
 }
 
+/** WO mend A3, 2026-11-28 (T1): whether a put-back that stands still leaves out a value of `values` (what this desktop's
+ * move took): a name the standing mark's build did not keep, at its default on the board, where `values` holds another.
+ * A build keeping fewer props on its Mac put that put-back back; this build keeps that name, and puts it back itself. */
+export function putBackMisses(
+  world: World,
+  e: Entity,
+  widget: WidgetType,
+  travels: readonly string[],
+  read: MarkReading,
+  values: Readonly<Record<string, unknown>>,
+): boolean {
+  if (read.is !== "mark" || read.uncovered.length === 0) return false;
+  const uncovered = new Set(read.uncovered);
+  for (const { group, names } of staysOf(widget, travels)) {
+    const cell = world.get(e, group.component) as Record<string, unknown> | undefined;
+    const defaults = rawDefaults(widget, group);
+    for (const name of names)
+      if (
+        uncovered.has(name) &&
+        Object.hasOwn(values, name) &&
+        cell?.[name] === defaults[name] &&
+        rawOf(group.fields[name], values[name]) !== defaults[name]
+      )
+        return true;
+  }
+  return false;
+}
+
 /**
  * WO mend A, 2026-11-28 (A1) — put back on the board what a move took, inside the caller's transaction: each staying prop
  * `values` names whose board value is at its default now (what the clear left) is set to it, raw as its cell keeps it;

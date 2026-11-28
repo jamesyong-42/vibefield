@@ -17,6 +17,7 @@ import {
   homeOf,
   keptAtDefaults,
   markOn,
+  putBackMisses,
   putBackStands,
   readHome,
   restoreStays,
@@ -560,7 +561,9 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     // R1: a put-back that stands (this desktop's, or another loser's): the desktop it lives on moves it. Anything else
     // (no mark, another's clear, a mark this build cannot read, a merge that split a put-back) is put back again.
     // WO mend A3 (T1, T2): read name by name, so an edit since (an older build's mute) leaves the put-back standing
-    if (putBackStands(read)) return;
+    // and a put-back of a build that keeps fewer props on its Mac leaves this build's others to this desktop to put back
+    if (putBackStands(read) && !putBackMisses(world, e, kind.widget, kind.travels, read, took))
+      return;
     restore(s, key, e, took);
   };
 

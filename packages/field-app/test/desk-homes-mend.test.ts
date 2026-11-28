@@ -165,9 +165,9 @@ const markOn = (d: Desktop, key: string) => {
 
 describe("no interleaving of two claims loses a staying value (A1)", () => {
   /** A pane made before homes on two desktops apart; b did more on its board first, so b's claim wins the merge. */
-  async function race() {
+  async function race(props?: Record<string, unknown>) {
     const a = open("a");
-    const key = legacyPane(a);
+    const key = legacyPane(a, props);
     await microtasks();
     const b = open("b", a.session.exportEnvelope(1));
     b.clock += 60_000;
@@ -312,6 +312,33 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     expect(markOn(a, key)).toEqual({ device: "local-c", how: "restored" });
     expect(a.sent.length).toBe(sent);
     void b;
+  });
+
+  it("a loser puts back what another build's standing put-back leaves out: a prop that build does not keep (WO mend A3, T1)", async () => {
+    const { a, net, key } = await race({ url: SECRET, muted: true });
+    net.connect();
+    await net.settleDown();
+    expect(cellOf(a, key, "props")["muted"]).toBe(true);
+    // a loser of a build that reads `muted` as travelling put back over a's: its page, a clear's mute, its own true mark
+    const e = a.entity(key) as Entity;
+    const widget = a.ce.catalog.widget(PANE);
+    if (widget === undefined) throw new Error("no pane");
+    peerWrites(a, key, "comp:vibefield.browser-pane:props", {
+      ...cellOf(a, key, "props"),
+      muted: false,
+    });
+    a.ce.world.sync();
+    const fewer = [...(WHERE_MADE(PANE)?.travels ?? []), "muted"];
+    peerWrites(a, key, "comp:behavior:vibefield_host:moved", {
+      device: "local-c",
+      how: "restored",
+      fp: staysPrint(a.ce.world, e, widget, fewer),
+    });
+    for (let i = 0; i < 4; i += 1) await microtasks();
+    // a keeps `muted` on its Mac: it puts its mute back, under its own mark, and the address stands as it was
+    expect(cellOf(a, key, "props")["muted"]).toBe(true);
+    expect(cellOf(a, key, "page")["url"]).toBe(SECRET);
+    expect(markOn(a, key)).toEqual({ device: "local-a", how: "restored" });
   });
 
   it("a loser puts back again whenever its put-back is overwritten, up to its bound a session (WO mend A2, R1, R11)", async () => {
