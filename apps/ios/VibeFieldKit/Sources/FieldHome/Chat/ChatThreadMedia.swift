@@ -12,6 +12,8 @@ import UIKit
 // video is new on the phone:
 // - one picture stands as wide as the reply's column, fitted whole, at most 480 tall;
 // - two or more stand as the phone's History draws a message's pictures: tiles of 104, 8 apart, corners 10;
+// - a press on a picture opens History's viewer over the stretch's pictures (`ConversationGalleryView`), on the one
+//   pressed (HR-V7, 2026-11-28);
 // - a video stands as wide as the column, its corners 14, showing its first frame, its length and its size, with a
 //   play disc of 44 at its centre; a press plays it in place (AVKit's player, its own scrubber), and leaving its row
 //   pauses it and ends its reads.
@@ -26,6 +28,11 @@ struct ChatThreadMedia: View {
   let chain: ConversationChain
   /// The reply's column, in points.
   let column: CGFloat
+  /// The keeping desktop's name, as History's viewer says it.
+  let desktop: String
+
+  /// History's viewer, while a press holds it open.
+  @State private var gallery: ConversationGalleryOpen?
 
   /// DESIGN.md's figures (§8 "The phone's Chat", pictures and videos; §8 "The phone's session document").
   static let tallest: CGFloat = 480
@@ -40,7 +47,9 @@ struct ChatThreadMedia: View {
     let videos = media.filter(\.isVideo)
     VStack(alignment: .leading, spacing: Self.tileGap) {
       if pictures.count == 1, let one = pictures.first {
-        ChatThreadPicture(media: one, session: session, chain: chain, tile: false)
+        ChatThreadPicture(media: one, session: session, chain: chain, tile: false, desktop: desktop) {
+          open(one, among: pictures, $0)
+        }
           .frame(maxWidth: column > 0 ? column : nil, maxHeight: Self.tallest, alignment: .leading)
       } else if pictures.count > 1 {
         LazyVGrid(
@@ -48,8 +57,10 @@ struct ChatThreadMedia: View {
           alignment: .leading, spacing: Self.tileGap
         ) {
           ForEach(Array(pictures.enumerated()), id: \.offset) { _, picture in
-            ChatThreadPicture(media: picture, session: session, chain: chain, tile: true)
-              .frame(width: Self.tile, height: Self.tile)
+            ChatThreadPicture(media: picture, session: session, chain: chain, tile: true, desktop: desktop) {
+              open(picture, among: pictures, $0)
+            }
+            .frame(width: Self.tile, height: Self.tile)
               .clipShape(RoundedRectangle(cornerRadius: Self.tileCorner, style: .continuous))
           }
         }
@@ -59,16 +70,27 @@ struct ChatThreadMedia: View {
         ChatThreadVideo(media: video, session: session, chain: chain, column: column, place: index)
       }
     }
+    .fullScreenCover(item: $gallery) { open in ConversationGalleryView(open: open, chain: chain) }
+  }
+
+  /// A press on a picture: History's viewer over the stretch's pictures, on the one pressed.
+  private func open(_ pressed: ConversationMedia, among pictures: [ConversationMedia], _ tile: UIImage) {
+    gallery = ConversationGalleryOpen(
+      pressed: pressed, among: pictures, session: session, desktop: desktop, tile: tile)
   }
 }
 
-/// One picture: a tile of several, or the one picture drawn whole. One that can't be read says so on its place,
-/// with Try again.
+/// One picture: a tile of several, or the one picture drawn whole. A press opens History's viewer on it; one that
+/// can't be read says so on its place, with Try again.
 struct ChatThreadPicture: View {
   let media: ConversationMedia
   let session: String
   let chain: ConversationChain
   let tile: Bool
+  /// The keeping desktop's name: the picture's spoken name says it, as History's tiles do.
+  let desktop: String
+  /// A press on the picture drawn: History's viewer, opened on it.
+  let onOpen: (UIImage) -> Void
 
   @State private var image: UIImage?
   @State private var failed = false
@@ -78,14 +100,17 @@ struct ChatThreadPicture: View {
   var body: some View {
     Group {
       if let image {
-        Group {
+        Button {
+          onOpen(image)
+        } label: {
           if tile {
             Image(uiImage: image).resizable().scaledToFill()
           } else {
             Image(uiImage: image).resizable().scaledToFit()
           }
         }
-        .accessibilityHidden(true)
+        .buttonStyle(.plain)
+        .accessibilityLabel(ConversationGalleryOpen.pictureWords(desktop))
       } else {
         Rectangle().fill(ChromePalette.fill).aspectRatio(tile ? 1 : 4 / 3, contentMode: .fit)
           .overlay {

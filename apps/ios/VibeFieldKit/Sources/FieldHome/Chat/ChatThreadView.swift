@@ -541,7 +541,9 @@ struct ChatThreadView: View {
             }
           }
           if let chain = model.chain ?? model.heldChain, !media.isEmpty {
-            ChatThreadMedia(media: media, session: session, chain: chain, column: max(column - Self.lead - Self.leadGap, 0))
+            ChatThreadMedia(
+              media: media, session: session, chain: chain, column: max(column - Self.lead - Self.leadGap, 0),
+              desktop: away?.name ?? feed.desktopName(entry.spark.device))
           }
         }
       }
