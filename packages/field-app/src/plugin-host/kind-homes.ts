@@ -1,57 +1,277 @@
-import type { KindHost } from "@vibecook/ice/desk";
+import type { Entity } from "@vibecook/ice";
+import type { KindHost, ObjectHost } from "@vibecook/ice/desk";
 import {
+  BLOB_STORE,
+  type BlobStore,
+  LIVE,
+  type LiveFace,
+  type LiveSources,
+  type Services,
+} from "@vibecook/ice/desk/kit";
+import {
+  BROWSER_NAVIGATION,
+  type BrowserNavigation,
+  DESK_HOLD,
   DESK_HOMES,
+  type DeskHold,
   type DeskHomes,
+  liveBrowserFailureReason,
   type ServiceKey,
+  SIMULATOR_DEVICES,
+  type SimulatorDevices,
   serviceKey,
 } from "@vibefield/plugin-sdk/desk";
+import { getRendererLogger } from "../logging";
 
 // WO mend B (2026-11-28; B5) — WHERE OBJECTS LIVE, LENT TO ONE KIND AT A TIME. ICE lends a desk's services to
 // every kind alike (`KindHost.use`), so the one `DESK_HOMES` the desk lent let any plugin's kind read another's staying
-// props (a pane's address, its run) and rewrite them. The desk now lends no `DESK_HOMES` at all. It lends, under a key of
-// the host's own, a HANDLE that means nothing without this module, and each kind the host builds (build-widget.ts) is
-// handed a host whose `use(DESK_HOMES)` answers that kind's own view (`HostHomes.forKind`, homes/home-service.ts): its own
-// objects' staying props, the names it declares, never a run's custody. A plugin that asks for the host's key by name
-// gets the handle, an empty object; one that asks for `DESK_HOMES` from its DOM half gets nothing.
+// props (a pane's address, its run) and rewrite them. The desk now hands no kind a `DESK_HOMES` that every kind shares.
+// It lends, under a key of the host's own, a HANDLE that means nothing without this module, and each kind the host builds
+// (build-widget.ts) is handed a host whose `use(DESK_HOMES)` answers that kind's own view (`HostHomes.forKind`,
+// homes/home-service.ts): its own objects' staying props, the names it declares, never a run's custody.
 //  - A desk that lends no handle (a still, the kind harness, a playground) lends what it lends under `DESK_HOMES` itself:
 //    the kind asks that, as before.
+// WO mend B2 (2026-11-28) — EVERY SERVICE THAT NAMES AN OBJECT, BY EITHER HALF OF A KIND. The scoping holds
+// for each service VibeField lends that names an object, and for both halves a kind has: its world half (`local`) and
+// its DOM half (`ObjectHost`'s `lend`, `text` and `mount`). So no kind reaches another kind's objects through a service:
+//  - `LIVE`: `open` for a key whose object is not of the kind is a face the desk may not open, and nothing is asked of
+//    the pages. The service is handed as the SDK says it, `open` alone, never the host's own verbs beside it (its hand
+//    over, a run's pane's leaving, the park, the cap).
+//  - `BROWSER_NAVIGATION`: `navigate`, `respec` and `evict` for such a key answer false, and nothing is sent.
+//  - `DESK_HOLD`: `pickUp` and `putDown` of such an entity answer false.
+//  - `SIMULATOR_DEVICES` names no object (this Mac's devices): handed as the SDK says it, nothing of the host's beside it.
+//  - `BLOB_STORE`: `put` and `get` alone, by hash, as the board's own props name a picture. Never the byte store's keyed
+//    shelf, where the pages' last stills are kept.
+//  - `DESK_HOMES`: the kind's own view. A desk with the handle and no homes hands none, as before WO-4. The desk lends a
+//    REFUSING `DESK_HOMES` under the name itself (`RESERVED_HOMES`), so a DOM half that lends one throws (ICE: a name lent
+//    twice throws), and one that asks the desk's services by name is refused everything.
+//  - ICE's own services (its text raster, its picture decoder, the hand's faces) carry no object's state: handed as lent.
+// A desk that lends no handle hands every service as it lends it.
 
 /** What the desk lends under the host's own key: opaque, frozen, meaningful only to this module. */
-export interface HomesHandle {
-  readonly __homes?: never;
+export interface ScopeHandle {
+  readonly __scope?: never;
+}
+
+/** What the host's scoping reads of the desk: each object's type, and each kind's own view of where objects live. */
+export interface KindScope {
+  /** The type of the object `key` names on the board open now; undefined: none. */
+  typeOfKey(key: string): string | undefined;
+  /** The type of `entity`; undefined: none. */
+  typeOfEntity(entity: Entity): string | undefined;
+  /** Each kind's own view of where objects live; absent: the desk runs no homes, and a kind is lent none. */
+  readonly homes?: ((type: string) => DeskHomes) | undefined;
 }
 
 /** The host's own key for the handle: its namespace holds an underscore, which no plugin id may. */
-export const HOST_HOMES: ServiceKey<HomesHandle> = serviceKey<HomesHandle>("vibefield_host.homes");
+export const HOST_SCOPE: ServiceKey<ScopeHandle> = serviceKey<ScopeHandle>("vibefield_host.scope");
 
-const views = new WeakMap<HomesHandle, (type: string) => DeskHomes>();
+const scopes = new WeakMap<ScopeHandle, KindScope>();
 
-/** A handle that hands each kind `forKind(type)`, its own view of where objects live. */
-export function homesHandle(forKind: (type: string) => DeskHomes): HomesHandle {
-  const handle: HomesHandle = Object.freeze({});
-  views.set(handle, forKind);
+/** A handle through which each kind is handed its own scope of the desk's services. */
+export function scopeHandle(scope: KindScope): ScopeHandle {
+  const handle: ScopeHandle = Object.freeze({});
+  scopes.set(handle, scope);
   return handle;
 }
 
+/** WO mend B2: why a kind is refused a service's verb on an object that is not its own. */
+export const NOT_THIS_KINDS = "that object is not of this kind";
+
+/** WO mend B2: what the desk lends under `DESK_HOMES` by name. It refuses everything, so the name is the desk's. */
+export const RESERVED_HOMES: DeskHomes = Object.freeze({
+  livesHere: () => false,
+  homeOf: () => null,
+  homeProps: () => undefined,
+  setHomeProps: () =>
+    Promise.reject(new Error("WO mend B2: where objects live is lent to each kind alone")),
+  waiting: () => ({ why: "unavailable", service: "objects.home", state: "not-lent" }) as const,
+  subscribe: () => () => {},
+});
+
+/** The refusals already said, by kind, service and verb, so a kind that asks every frame is logged once. */
+const told = new Set<string>();
+function tellRefused(type: string, service: string, verb: string): void {
+  const said = `${type}\u0000${service}\u0000${verb}`;
+  if (told.has(said)) return;
+  if (told.size > 256) told.clear();
+  told.add(said);
+  getRendererLogger()
+    .child({ component: "desk.kinds" })
+    .warn(
+      "renderer.desk.kind_scope_refused",
+      "A kind asked a service of an object of another kind",
+      { type, service, verb },
+    );
+}
+
+/** A face the desk may not open: what `LIVE.open` hands a kind for an object that is not its own. */
+function refusedFace(key: string): LiveFace {
+  let closed = false;
+  return {
+    key,
+    texture: () => undefined,
+    take: () => false,
+    state: () =>
+      closed
+        ? { is: "closed" }
+        : { is: "failed", reason: liveBrowserFailureReason("may-not", NOT_THIS_KINDS) },
+    info: () => ({}),
+    demand: () => {},
+    close() {
+      closed = true;
+    },
+  };
+}
+
+type Scoper = (lent: unknown, scope: KindScope, type: string) => unknown;
+
+/** Each service VibeField lends that names an object (or carries the host's own verbs), as one kind is handed it. */
+const SCOPERS: Readonly<Record<string, Scoper>> = {
+  [LIVE.name]: (lent, scope, type) => {
+    const live = lent as LiveSources;
+    return Object.freeze({
+      open: (key: string, spec: Readonly<Record<string, unknown>>, arrived: () => void) => {
+        if (scope.typeOfKey(key) === type) return live.open(key, spec, arrived);
+        tellRefused(type, LIVE.name, "open");
+        return refusedFace(key);
+      },
+    } satisfies LiveSources);
+  },
+  [BROWSER_NAVIGATION.name]: (lent, scope, type) => {
+    const nav = lent as BrowserNavigation;
+    const own = (key: string, verb: string): boolean => {
+      if (scope.typeOfKey(key) === type) return true;
+      tellRefused(type, BROWSER_NAVIGATION.name, verb);
+      return false;
+    };
+    const evict = nav.evict;
+    return Object.freeze({
+      navigate: (key, command) => own(key, "navigate") && nav.navigate(key, command),
+      respec: (key, spec) => own(key, "respec") && nav.respec(key, spec),
+      ...(evict === undefined
+        ? {}
+        : { evict: (key: string) => own(key, "evict") && evict.call(nav, key) }),
+    } satisfies BrowserNavigation);
+  },
+  [DESK_HOLD.name]: (lent, scope, type) => {
+    const hold = lent as DeskHold;
+    const own = (entity: Entity, verb: string): boolean => {
+      if (scope.typeOfEntity(entity) === type) return true;
+      tellRefused(type, DESK_HOLD.name, verb);
+      return false;
+    };
+    const putDown = hold.putDown;
+    return Object.freeze({
+      pickUp: (entity) => own(entity, "pickUp") && hold.pickUp(entity),
+      ...(putDown === undefined
+        ? {}
+        : { putDown: (entity: Entity) => own(entity, "putDown") && putDown.call(hold, entity) }),
+    } satisfies DeskHold);
+  },
+  [SIMULATOR_DEVICES.name]: (lent) => {
+    const devices = lent as SimulatorDevices;
+    const { setup, configurations } = devices;
+    return Object.freeze({
+      attachable: (prefer: string) => devices.attachable(prefer),
+      ...(configurations === undefined
+        ? {}
+        : { configurations: () => configurations.call(devices) }),
+      ...(setup === undefined
+        ? {}
+        : {
+            setup: Object.freeze({
+              check: () => setup.check(),
+              open: (target: "app-store" | "xcode") => setup.open(target),
+            }),
+          }),
+    } satisfies SimulatorDevices);
+  },
+  [BLOB_STORE.name]: (lent) => {
+    const blobs = lent as BlobStore;
+    return Object.freeze({
+      put: (bytes, type) => blobs.put(bytes, type),
+      get: (hash) => blobs.get(hash),
+    } satisfies BlobStore);
+  },
+};
+
+/** `use` as the kind `type` is handed it: each service scoped to its own objects (above), the host's key answered none. */
+function scopedUse(
+  use: Services["use"] | undefined,
+  type: string,
+): <T>(key: ServiceKey<T>) => T | undefined {
+  let read = false;
+  let scope: KindScope | undefined;
+  const scopeNow = (): KindScope | undefined => {
+    if (!read) {
+      read = true;
+      const handle = use?.(HOST_SCOPE);
+      scope = handle === undefined ? undefined : scopes.get(handle);
+    }
+    return scope;
+  };
+  /** each scoped service, made once, so a kind holds one object for each */
+  const made = new Map<string, unknown>();
+  return <T>(key: ServiceKey<T>): T | undefined => {
+    if (key.name === HOST_SCOPE.name) return undefined;
+    const s = scopeNow();
+    // a desk that lends no handle (a still, the kind harness): every service as it lends it
+    if (s === undefined) return use?.(key);
+    const had = made.get(key.name);
+    if (had !== undefined) return had as T;
+    let scoped: unknown;
+    if (key.name === DESK_HOMES.name) scoped = s.homes?.(type);
+    else {
+      const scoper = SCOPERS[key.name];
+      if (scoper === undefined) return use?.(key);
+      const lent = use?.(key);
+      scoped = lent === undefined ? undefined : scoper(lent, s, type);
+    }
+    if (scoped !== undefined) made.set(key.name, scoped);
+    return scoped as T | undefined;
+  };
+}
+
 /**
- * `host` as the kind `type` is handed it: every service as the desk lends it, but `DESK_HOMES`, which is that kind's own
- * view (looked up once, through the desk's handle), and the host's own key, which no kind is answered.
+ * `host` as the kind `type` is handed it: every service as the desk lends it, but each one that names an object, scoped
+ * to that kind's own (above), and the host's own key, which no kind is answered.
  */
 export function kindHostFor(host: KindHost, type: string): KindHost {
-  let resolved = false;
-  let view: DeskHomes | undefined;
-  const use = <T>(key: ServiceKey<T>): T | undefined => {
-    if (key.name === HOST_HOMES.name) return undefined;
-    if (key.name !== DESK_HOMES.name) return host.use?.(key);
-    if (!resolved) {
-      resolved = true;
-      const handle = host.use?.(HOST_HOMES);
-      const forKind = handle === undefined ? undefined : views.get(handle);
-      view = forKind === undefined ? host.use?.(DESK_HOMES) : forKind(type);
-    }
-    return view as T | undefined;
-  };
+  const use = scopedUse(host.use?.bind(host), type);
   return new Proxy(host, {
     get: (target, name) => (name === "use" ? use : Reflect.get(target, name, target)),
   });
+}
+
+/** A DOM half's host (ICE's `LendHost`, `ObjectDomHost`) as the kind `type` is handed it: its `use` scoped as above. */
+function scopedDomHost<H extends { readonly use: Services["use"] }>(host: H, type: string): H {
+  const use = scopedUse(host.use.bind(host), type);
+  return new Proxy(host, {
+    get: (target, name) => (name === "use" ? use : Reflect.get(target, name, target)),
+  });
+}
+
+/** WO mend B2 (2026-11-28): a kind's DOM half as the host hands it to ICE. Each host ICE hands its `lend`, `text`
+ * and `mount` is scoped to the kind's own objects, as its world half's is. Its prototype is kept. */
+export function objectHostFor(objectHost: ObjectHost, type: string): ObjectHost {
+  const { lend, text, mount } = objectHost;
+  const own: PropertyDescriptorMap = {};
+  if (lend !== undefined)
+    own["lend"] = {
+      value: (host: Parameters<typeof lend>[0]) => lend.call(objectHost, scopedDomHost(host, type)),
+      enumerable: true,
+    };
+  if (text !== undefined)
+    own["text"] = {
+      value: (host: Parameters<typeof text>[0]) => text.call(objectHost, scopedDomHost(host, type)),
+      enumerable: true,
+    };
+  if (mount !== undefined)
+    own["mount"] = {
+      value: (host: Parameters<typeof mount>[0]) =>
+        mount.call(objectHost, scopedDomHost(host, type)),
+      enumerable: true,
+    };
+  return Object.create(objectHost, own) as ObjectHost;
 }

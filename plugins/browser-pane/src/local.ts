@@ -499,7 +499,9 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       if (at.is !== "here") return "refused";
       const key = host?.keyOf?.(e);
       if (at.kept === undefined || homes === undefined || key === undefined) return "board";
-      // (a refusal writes nothing: the homes moved under it, and their next word remakes the pane)
+      // (a refusal writes nothing: the homes moved under it, and their next word remakes the pane). WO mend B2
+      // (2026-11-28): the host says each refusal in its log by the pane's type, why and the props it named (a kind has
+      // no log of its own), so nothing is lost by this catch
       void homes.setHomeProps(key, patch).catch(() => undefined);
       return "kept";
     },

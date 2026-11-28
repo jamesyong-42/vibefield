@@ -7,6 +7,7 @@ import {
 } from "@vibecook/ice";
 import { PAGES_PANE_ADDRESS_PROP, PAGES_PANE_RUN_PROP } from "@vibefield/contracts";
 import { getRendererLogger } from "../../../logging";
+import { typeDefinition } from "../../../plugin-host/build-widget";
 import { staysOf, typeOfEntity, type WhereMadeOf, whereMadeOfTypes } from "./home-cell";
 import { homesFor } from "./homes";
 
@@ -52,6 +53,13 @@ function staysAtDefaults(widget: WidgetType, travels: readonly string[]): Record
 // `setWidgetProps`. What stays never reaches either, so it is checked here, the same way, before any of it is kept
 // (a place, an act, an undo, a kind's `setHomeProps`), and again as it is read back: a kept value that fails reads as its
 // kind's default, and the problem is logged by the prop's name, never its value.
+// WO mend B2 (2026-11-28):
+//  - A string prop is held to the `maxLength` its manifest declares too (`TypeDefinition.maxLength`, recorded as the type
+//    is built), which ICE is never handed.
+//  - A run's CUSTODY prop (`CUSTODY_PROPS`: its run, its run's address) that fails never reads as its default: its
+//    default ("") says a person's pane (PI-2 turned round). It reads as null, which no reader takes for a run or for
+//    none (live-eyes `runOf`: "cannot tell"), and the kinds are handed the object covered, as unreadable
+//    (home-service.ts), so its hand writes nothing.
 
 type Field = WidgetType["groups"][number]["fields"][string];
 
@@ -66,8 +74,13 @@ function stayingFields(widget: WidgetType, travels: readonly string[]): Map<stri
   return out;
 }
 
-/** `value` as `field` takes it: a json prop's value (its board string parsed), or undefined where it fails. */
-function checked(field: Field, value: unknown): { readonly value: unknown } | undefined {
+/** `value` as `field` takes it: a json prop's value (its board string parsed), or undefined where it fails (its schema,
+ * or a string past `maxLength`, the manifest's bound). */
+function checked(
+  field: Field,
+  value: unknown,
+  maxLength: number | undefined,
+): { readonly value: unknown } | undefined {
   let read = value;
   if (field.kind === "json" && typeof value === "string") {
     try {
@@ -76,9 +89,15 @@ function checked(field: Field, value: unknown): { readonly value: unknown } | un
       return undefined;
     }
   }
+  if (maxLength !== undefined && typeof read === "string" && read.length > maxLength)
+    return undefined;
   const said = field["~standard"].validate(read);
   return "issues" in said && said.issues !== undefined ? undefined : { value: read };
 }
+
+/** The manifest's `maxLength` for `type`'s prop `name` (WO mend B2), or none. */
+const maxLengthOf = (type: string, name: string): number | undefined =>
+  typeDefinition(type)?.maxLength?.[name];
 
 /** The names already said to fail, so a value read every frame is logged once. */
 const told = new Set<string>();
@@ -118,7 +137,11 @@ export function checkStays(
   for (const [name, value] of Object.entries(values)) {
     const field = fields.get(name);
     const read =
-      field === undefined ? undefined : value === null ? { value } : checked(field, value);
+      field === undefined
+        ? undefined
+        : value === null
+          ? { value }
+          : checked(field, value, maxLengthOf(type, name));
     if (read === undefined) {
       bad.push(name);
       if (field !== undefined) tellUnreadable(type, name, "written");
@@ -128,7 +151,7 @@ export function checkStays(
 }
 
 /** What this desktop keeps for a `type` object, as its kind reads it: each value its schema takes, the rest left out
- * (read as its default) and logged by name. */
+ * (read as its default) and logged by name. WO mend B2: a custody prop that fails reads as null ("cannot tell"). */
 export function keptAsDeclared(
   engine: CanvasEngine,
   type: string,
@@ -142,12 +165,19 @@ export function keptAsDeclared(
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(kept)) {
     const field = fields.get(name);
-    const read = field === undefined ? undefined : checked(field, value);
-    if (read === undefined) tellUnreadable(type, name, "kept");
-    else out[name] = read.value;
+    const read = field === undefined ? undefined : checked(field, value, maxLengthOf(type, name));
+    if (read !== undefined) out[name] = read.value;
+    else {
+      tellUnreadable(type, name, "kept");
+      if (field !== undefined && CUSTODY_PROPS.includes(name)) out[name] = null;
+    }
   }
   return out;
 }
+
+/** WO mend B2: whether `read` (what `keptAsDeclared` answered) holds a custody prop no reader can tell. */
+export const custodyUnknown = (read: Readonly<Record<string, unknown>>): boolean =>
+  CUSTODY_PROPS.some((name) => Object.hasOwn(read, name) && read[name] === null);
 
 /** `e`'s props as this desktop reads them, from `board` (its declared props as the board holds them). */
 export function propsHere(
@@ -167,7 +197,8 @@ export function propsHere(
   if (widget === undefined || state === undefined) return { ...board };
   const stays = staysAtDefaults(widget, kind.travels);
   const out: Record<string, unknown> = { ...board, ...stays };
-  // WO mend B: what it keeps, as its kind's schema takes it (a value that fails reads as its default)
+  // WO mend B: what it keeps, as its kind's schema takes it (a value that fails reads as its default; WO mend B2: a
+  // custody prop that fails, as null)
   if (state === "here" && key !== undefined && homes !== null && type !== undefined)
     for (const [name, value] of Object.entries(
       keptAsDeclared(engine, type, homes.kept(key)?.props ?? {}, whereMade),
@@ -232,8 +263,9 @@ export function keptForCopy(engine: CanvasEngine, key: string): Record<string, u
  * The bar's Duplicate (and More's): ICE's own `ops.duplicateSelection`, with each copy made where its source lives here
  * keeping what the source keeps on this desktop (DESIGN.md §8, "A copy made here", corrected 2026-11-28). ICE answers its
  * copies in its sources' order, a source of a type with no widget left out, so they are paired here with the selection
- * read the way it reads it; a pairing that does not hold keeps nothing. ⌘D and the ⌥-drag copy are ICE's alone and name
- * no source to the host: those copies start as a new one does (petition BP-2).
+ * read the way it reads it; a pairing that does not hold keeps nothing. *Corrected WO mend B2, 2026-11-28:* this said
+ * ⌘D was ICE's alone. ⌘D runs this too (desk-keys.ts, over ICE's keymap). The ⌥-drag copy is ICE's alone and names no
+ * source to the host: its copies start as a new one does (petition BP-2).
  */
 export function duplicateKeeping(engine: CanvasEngine): void {
   const world = engine.world;

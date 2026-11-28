@@ -46,6 +46,7 @@ import { DeskUnavailableView } from "./desk/DeskUnavailableView";
 import { deskCensus, installDeskDoor, type MountedDesk, publishDesk } from "./desk/desk-door";
 import { type DeskFeed, feedDesk } from "./desk/desk-feed";
 import { deskGpu, HEAL_DELAYS_MS, type HealKind, healDelay, healKind } from "./desk/desk-gpu";
+import { DESK_KEYMAP } from "./desk/desk-keys";
 import { deskHold, deskLook, fieldDeskLayer } from "./desk/desk-layer";
 import { useDeskLight } from "./desk/desk-light-live";
 import { announceMissing } from "./desk/desk-notices";
@@ -517,7 +518,7 @@ export function CanvasStage({
   const drawing = !retrying && (status.state === "ready" || status.state === "degraded");
   return (
     <div className="field-canvas" data-desk={retrying ? "retrying" : status.state}>
-      <Desk engine={ce} layer={layer} onReady={onReady}>
+      <Desk engine={ce} layer={layer} onReady={onReady} keymapOverrides={DESK_KEYMAP}>
         <AtWorkOnTheMat drawing={drawing} docId={docId} />
         <PeersOnTheMat drawing={drawing} />
       </Desk>

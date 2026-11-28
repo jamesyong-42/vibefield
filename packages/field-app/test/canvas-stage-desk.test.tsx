@@ -22,6 +22,7 @@ import type { DeskLayerOptions, DeskLayerStatus } from "@vibecook/ice/desk";
 import { act, createElement, type ReactElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DESK_KEYMAP } from "../src/field/desk/desk-keys";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -102,7 +103,8 @@ vi.mock("@vibecook/ice/desk", async (importOriginal) => {
   };
 });
 
-/** Every keymap override the stage handed `<Desk>`, per render (DK-17: none — the desk's keymap is the one). */
+/** Every keymap override the stage handed `<Desk>`, per render (DK-17: none — the desk's keymap is the one; WO mend B2,
+ * 2026-11-28: the desk's own ⌘D alone, desk-keys.ts). */
 const deskOverrides: unknown[] = [];
 
 vi.mock("@vibecook/ice/react", async (importOriginal) => {
@@ -292,13 +294,18 @@ describe("the Canvas stage mounts the desk", () => {
     expect(opts.hold).toEqual({ top: 116, band: 100, travelMs: 560 });
   });
 
-  it("hands <Desk> no keymap override — the desk's keymap is the one, and `c` connects nothing (DK-D24)", async () => {
+  it("hands <Desk> its own ⌘D alone — the desk's keymap is the one, and `c` connects nothing (DK-D24)", async () => {
     // DK-17 (the retire table's keymap row): the field's `c` override and its tool switcher left; ICE's keymap
     // drops a tool letter the desk's canvas does not allow (`desk.select` and `pan` only) by itself.
+    // *Corrected WO mend B2, 2026-11-28:* this said no override at all. The stage hands one, the desk's ⌘D (a copy
+    // that keeps what its source keeps here, as Duplicate does); every other key is ICE's own.
     deskOverrides.length = 0;
     const ce = await mountStage();
     expect(deskOverrides.length).toBeGreaterThan(0);
-    expect(deskOverrides.every((overrides) => overrides === undefined)).toBe(true);
+    expect(deskOverrides.every((overrides) => overrides === DESK_KEYMAP)).toBe(true);
+    expect(DESK_KEYMAP.map((k) => [k.key, k.mod === true, k.shift === true])).toEqual([
+      ["d", true, false],
+    ]);
     expect(ce.canvas.tools().map((tool) => tool.id)).toEqual(["desk.select", "pan"]);
   });
 

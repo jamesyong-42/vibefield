@@ -3,8 +3,10 @@
  * `LIVE`, their navigation beside them under `BROWSER_NAVIGATION`, and — PT-S2 (R11) — this Mac's Simulator devices under
  * `SIMULATOR_DEVICES`, the phone's attach's read; and — track OM, OM-2 (2026-11-25) — the desk's hold under `DESK_HOLD`, a
  * kind's act picking one of the selected up (desk-hold.test.ts runs the hold itself). Each is lent only where the stage hands
- * it; a desk handed none lends no service at all. ICE's `deskLayer` is watched: what the field asks of it is the row
- * (pegboard-layer.test.ts's pattern).
+ * it. ICE's `deskLayer` is watched: what the field asks of it is the row (pegboard-layer.test.ts's pattern).
+ * WO mend B2 (2026-11-28): and on every desk, after them, the host's own two: its scope handle, through which each kind
+ * is handed its own objects' share of every service (plugin-host/kind-homes.ts), and the name `DESK_HOMES`, a stub
+ * that refuses everything. A desk handed nothing lends those alone.
  * IK (2026-11-25; ICE I59) — and its HAND: the desk's three faces baked, lent as `deskLayer({ hand })` (ICE lends them on as
  * `HAND_FACES`), every mount the page's one lender.
  */
@@ -15,11 +17,16 @@ import {
   BROWSER_NAVIGATION,
   type BrowserNavigation,
   DESK_HOLD,
+  DESK_HOMES,
   type DeskHold,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
 import { describe, expect, it, vi } from "vitest";
+import { HOST_SCOPE, RESERVED_HOMES } from "../src/plugin-host/kind-homes";
+
+/** WO mend B2: the host's own two, lent last on every desk */
+const HOST_LENT = [HOST_SCOPE.name, DESK_HOMES.name];
 
 const asked: unknown[] = [];
 vi.mock("@vibecook/ice/desk", async (original) => ({
@@ -47,30 +54,43 @@ describe("the field's desk layer lends its kinds what the stage hands it", () =>
   it("PT-S2, OM-2: the live pages, their navigation, this Mac's Simulator devices and the desk's hold — each under its own key", async () => {
     const { fieldDeskLayer } = await import("../src/field/desk/desk-layer");
     fieldDeskLayer({ engine, theme: "light", live, devices, deskHold });
-    expect(lent()).toEqual([
+    expect(lent()?.slice(0, 4)).toEqual([
       { name: LIVE.name, value: live },
       { name: BROWSER_NAVIGATION.name, value: navigation },
       { name: SIMULATOR_DEVICES.name, value: devices },
       { name: DESK_HOLD.name, value: deskHold },
     ]);
+    expect(
+      lent()
+        ?.slice(4)
+        .map((l) => l.name),
+    ).toEqual(HOST_LENT);
+    expect(lent()?.at(-1)?.value).toBe(RESERVED_HOMES);
   });
 
   it("PT-S2: the devices alone are lent alone; with neither, the layer lends no service", async () => {
     const { fieldDeskLayer } = await import("../src/field/desk/desk-layer");
     fieldDeskLayer({ engine, theme: "light", devices });
-    expect(lent()).toEqual([{ name: SIMULATOR_DEVICES.name, value: devices }]);
+    expect(lent()?.[0]).toEqual({ name: SIMULATOR_DEVICES.name, value: devices });
+    expect(lent()?.map((l) => l.name)).toEqual([SIMULATOR_DEVICES.name, ...HOST_LENT]);
     fieldDeskLayer({ engine, theme: "light", live });
-    expect(lent()?.map((l) => l.name)).toEqual([LIVE.name, BROWSER_NAVIGATION.name]);
+    expect(lent()?.map((l) => l.name)).toEqual([LIVE.name, BROWSER_NAVIGATION.name, ...HOST_LENT]);
+    // WO mend B2: a desk handed nothing lends the host's own two alone
     fieldDeskLayer({ engine, theme: "light" });
-    expect(asked.at(-1)).not.toHaveProperty("services");
+    expect(lent()?.map((l) => l.name)).toEqual(HOST_LENT);
   });
 
   it("OM-2: the desk's hold alone is lent alone, and after the devices beside them", async () => {
     const { fieldDeskLayer } = await import("../src/field/desk/desk-layer");
     fieldDeskLayer({ engine, theme: "light", deskHold });
-    expect(lent()).toEqual([{ name: DESK_HOLD.name, value: deskHold }]);
+    expect(lent()?.[0]).toEqual({ name: DESK_HOLD.name, value: deskHold });
+    expect(lent()?.map((l) => l.name)).toEqual([DESK_HOLD.name, ...HOST_LENT]);
     fieldDeskLayer({ engine, theme: "light", devices, deskHold });
-    expect(lent()?.map((l) => l.name)).toEqual([SIMULATOR_DEVICES.name, DESK_HOLD.name]);
+    expect(lent()?.map((l) => l.name)).toEqual([
+      SIMULATOR_DEVICES.name,
+      DESK_HOLD.name,
+      ...HOST_LENT,
+    ]);
   });
 
   it("IK: lends the desk's hand — the three baked faces by ICE's pen names, every mount the page's one lender", async () => {

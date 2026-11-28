@@ -174,7 +174,9 @@ export const DeskInverse = z.discriminatedUnion("op", [
     props: z.record(z.unknown()),
     /** WO mend B (2026-11-28) — the home the object carried (a where-made kind's, `ObjectHome`): its undo puts the same
      * cell back, as the person's ⌘Z does, so an object that lived on another desktop lives there again, never on the
-     * desktop that undid its removal. Absent for a kind that lives everywhere, and in an undo recorded before it. */
+     * desktop that undid its removal. Absent for a kind that lives everywhere, and in an undo recorded before it.
+     * *Corrected WO mend B2, 2026-11-28:* the window refuses that undo on a desktop the home does not name (`elsewhere`):
+     * what the object kept is kept on its own desktop, under its old key, so put back here it came back without it. */
     home: ObjectHome.optional().catch(undefined),
   }),
 ]);

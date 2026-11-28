@@ -20,11 +20,12 @@ import type { AtWorkObject } from "../src/field/desk/at-work/at-work-rows";
 import { type AtWorkStore, createAtWorkStore } from "../src/field/desk/at-work/at-work-store";
 import {
   AtWorkHere,
+  markOf,
   readAtWorkElsewhere,
   shareAtWork,
 } from "../src/field/desk/homes/at-work-share";
 import { createHomeRoster } from "../src/field/desk/homes/home-roster";
-import { applyPresence } from "../src/field/presence-senders";
+import { applyPresence, sentFacets } from "../src/field/presence-senders";
 import {
   type Desktop,
   DOC,
@@ -221,9 +222,9 @@ describe("an agent at work on an object that lives elsewhere, on your other desk
       await converge([t.presenceA], t.b, () => t.storeB.current(DOC).objects.has(t.pane)),
     ).toBe(true);
     const got = t.storeB.current(DOC).objects.get(t.pane);
-    // WO mend B (2026-11-28): named by the home's mark for the run, never the run
+    // WO mend B (2026-11-28): named by the home's mark for the run, never the run (WO mend B2: its hash with the board)
     expect(got?.agents.map((row) => [row.run, row.handle, row.state])).toEqual([
-      ["elsewhere:local-a:m1", "agent·run-1", "acting"],
+      [`elsewhere:local-a:${markOf(DOC, "run-1")}`, "agent·run-1", "acting"],
     ]);
     // and it goes when the home's agent goes
     t.storeA.publish(DOC, { objects: [] });
@@ -338,15 +339,69 @@ describe("an agent at work on an object that lives elsewhere, on your other desk
     expect(facet?.rows).toBeDefined();
     // EL9: what the home sends is the contract's facet, and reads back whole as the contract reads it
     expect(AtWorkHereFacet.safeParse(facet).success).toBe(true);
+    const mark = markOf(DOC, "run_7a9c");
+    expect(mark).toMatch(/^m[a-z0-9]{1,11}$/);
     expect(readAtWorkShared(facet?.rows)[0]?.agents[0]).toMatchObject({
-      mark: "m1",
+      mark,
       handle: "claude·2",
     });
     expect(facet?.rows).not.toContain("run_7a9c");
-    expect(JSON.parse(facet?.rows ?? "[]")[0].agents[0]).toMatchObject({ mark: "m1" });
+    expect(JSON.parse(facet?.rows ?? "[]")[0].agents[0]).toMatchObject({ mark });
     const [row] = t.storeB.current(DOC).objects.get(t.pane)?.agents ?? [];
     expect(row?.run).not.toContain("run_7a9c");
-    expect(row?.run).toBe("elsewhere:local-a:m1");
+    expect(row?.run).toBe(`elsewhere:local-a:${mark}`);
+  });
+
+  it("WO mend B2: two windows of one board on the home desktop say one mark for a run, so another desktop shows it once", async () => {
+    const t = await pair();
+    // a second window of the same board on the same Mac (its own engine, its own presence peer, the same desktop)
+    const a2 = desktop("a", t.a.session.exportEnvelope(1));
+    opened.push(a2);
+    a2.start();
+    await microtasks();
+    await t.net.settleDown();
+    a2.ce.docs.attachPresence({ name: "🐙 A2", color: "#68686b" });
+    const presenceA2 = a2.ce.docs.presence();
+    if (presenceA2 === undefined) throw new Error("no presence");
+    const storeA2 = createAtWorkStore();
+    // the first window saw run-1 come and go before run-2; the second opened after run-1 had gone
+    t.storeA.publish(DOC, {
+      objects: [
+        {
+          ref: "vf:obj/aaaaaaaa",
+          docId: DOC,
+          key: t.pane,
+          agents: [agentRow("run-1"), agentRow("run-2")],
+        },
+      ],
+    });
+    start(t);
+    await microtasks();
+    t.storeA.publish(DOC, feed(t.pane, "run-2"));
+    storeA2.publish(DOC, feed(t.pane, "run-2"));
+    offs.push(shareAtWork({ engine: a2.ce, docId: DOC, homes: a2.homes, store: storeA2 }));
+    const runs = (): string[] =>
+      (t.storeB.current(DOC).objects.get(t.pane)?.agents ?? []).map((row) => row.handle);
+    const windows = [
+      { session: t.presenceA, from: peerOf("local-a") },
+      { session: presenceA2, from: peerOf("local-a") },
+    ];
+    expect(
+      await converge(
+        windows,
+        t.b,
+        () =>
+          sentFacets(t.presenceB).length === 2 &&
+          runs().includes("agent·run-2") &&
+          !runs().includes("agent·run-1"),
+      ),
+    ).toBe(true);
+    // a few rounds more, so whatever either window says has landed: run-2 is shown once, by one mark
+    await converge(windows, t.b, () => false, 150);
+    expect(runs()).toEqual(["agent·run-2"]);
+    expect(t.storeB.current(DOC).objects.get(t.pane)?.agents[0]?.run).toBe(
+      `elsewhere:local-a:${markOf(DOC, "run-2")}`,
+    );
   });
 });
 

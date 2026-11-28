@@ -10,6 +10,9 @@ import { askAgain, onReconnectedOver } from "../../../reconnect";
 // tailnet's registry lists for the account), so a desktop it names is one of the person's.
 // A desktop the roster does not name (its slice has not arrived, or an older build that says no stable id) is
 // "Another desktop" (DESIGN.md §9), and is not said to be offline: nothing says it is (§8, "Offline").
+// WO mend B2 (2026-11-28): a stable id two rows say (a desktop that declares another's, or a copied state folder) is
+// named by NEITHER: it is "Another desktop", and no peer is its (`peerOf` undefined), so nothing a peer says is taken as
+// that desktop's. It fails closed until one row says it.
 
 /** DESIGN.md §9: the words for a desktop this one has no name for. */
 export const ANOTHER_DESKTOP = "Another desktop";
@@ -64,16 +67,21 @@ export function createHomeRoster(): FedHomeRoster {
     },
     take(devices) {
       const next = new Map<string, Named>();
+      const twice = new Set<string>();
       for (const raw of devices) {
         const row = DeviceInfo.safeParse(raw);
         if (!row.success || row.data.localDeviceId === undefined) continue;
+        const id = row.data.localDeviceId;
+        if (next.has(id)) twice.add(id);
         const peer = row.data.tailscaleId;
-        next.set(row.data.localDeviceId, {
+        next.set(id, {
           name: row.data.name,
           online: row.data.online,
           ...(peer === undefined || peer === "" ? {} : { peer }),
         });
       }
+      // WO mend B2: an id two rows say names neither
+      for (const id of twice) next.delete(id);
       const spelling = JSON.stringify([...next]);
       const changed = !answered || spelling !== spelled;
       byId = next;

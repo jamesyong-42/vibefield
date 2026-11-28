@@ -22,7 +22,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { createDeskApplier, declaredProps } from "../src/field/desk/agent/applier";
 import type { MountedDesk } from "../src/field/desk/desk-door";
-import { deskHomesLent } from "../src/field/desk/desk-layer";
+import { deskScopeLent } from "../src/field/desk/desk-layer";
 import { propsHere } from "../src/field/desk/homes/home-props";
 import { deskHomesService } from "../src/field/desk/homes/home-service";
 import { publishHomes } from "../src/field/desk/homes/homes";
@@ -190,7 +190,7 @@ function spyKind(): { readonly type: string; local(host: KindHost): KindHost } {
 
 /** The desk host a kind is handed on `d`'s desk: what the desk lends of where objects live, and nothing else. */
 function deskHost(d: Desktop): KindHost {
-  const services = createServices([...deskHomesLent(deskHomesService(d.ce))], "desk");
+  const services = createServices([...deskScopeLent(d.ce, deskHomesService(d.ce))], "desk");
   return {
     pass: () => undefined,
     use: (key) => services.use(key),
@@ -221,9 +221,15 @@ describe("each kind is handed its own view of where objects live (WO mend B, B5)
     expect(homes?.livesHere(paneKey)).toBe(true);
   });
 
-  it("no DESK_HOMES is lent desk-wide: a DOM half asking the desk's services gets none", async () => {
-    const { a } = await board();
-    expect(deskHost(a).use?.(DESK_HOMES)).toBeUndefined();
+  it("no DESK_HOMES is lent desk-wide: a DOM half asking the desk's services by name is refused everything", async () => {
+    const { a, paneKey } = await board();
+    await a.homes.keep(paneKey, { url: PAGE });
+    // WO mend B2 (2026-11-28): the name is the desk's, a stub that refuses: nothing read, nothing written
+    const asked = deskHost(a).use?.(DESK_HOMES);
+    expect(asked?.livesHere(paneKey)).toBe(false);
+    expect(asked?.homeProps(paneKey)).toBeUndefined();
+    await expect(asked?.setHomeProps(paneKey, { url: "https://evil.example/" })).rejects.toThrow();
+    expect(a.homes.kept(paneKey)?.props).toEqual({ url: PAGE });
   });
 
   it("the pane's own kind keeps only names it declares as staying, never the run's custody", async () => {

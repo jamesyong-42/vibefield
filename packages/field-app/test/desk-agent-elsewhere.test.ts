@@ -228,9 +228,11 @@ describe("an agent and an object whose home is settling (WO mend A, 2026-11-28, 
 });
 
 describe("an agent's undo of a remove puts the object back where it lived (WO mend B, B1)", () => {
-  it("on a desktop where it does not live, restores its home as the person's ⌘Z does: it lives on its own desktop again, and nothing is kept here", async () => {
+  // *Corrected WO mend B2, 2026-11-28:* this row put the object back on a desktop it does not live on, its home whole.
+  // It came back there without what it kept (its desktop's store holds that under the old key): a run's pane as a
+  // person's. That undo is refused now, naming the desktop, and nothing is put back.
+  it("on a desktop where it does not live, is refused with the desktop it lives on, and nothing comes back", async () => {
     const t = await board();
-    const net = link([t.a, t.b]);
     const applier = t.applierOn(t.b);
     const homeBefore = t.a.homeOf(t.pane);
     t.b.ce.step(16);
@@ -238,24 +240,20 @@ describe("an agent's undo of a remove puts the object back where it lived (WO me
     const removed = applier.apply(intent({ op: "remove", key: t.pane }));
     expect(removed.ok).toBe(true);
     const inverse = (removed as Ok).inverse;
+    expect(inverse).toMatchObject({ op: "remove", home: homeBefore });
     // a frame since the last import, as a live desk has (ICE writes nothing while an import's diagnostics wait for one)
     t.b.ce.step(16);
     const undone = applier.apply(intent({ op: "undo", key: t.pane, inverse }));
-    expect(undone.ok).toBe(true);
-    const key = ((undone as Ok).value as { key: string }).key;
-    expect(key).not.toBe(t.pane);
+    expect(undone).toMatchObject({
+      ok: false,
+      fact: "elsewhere",
+      livesOn: { device: "local-a", name: "Studio Mac", online: true },
+    });
+    expect((undone as { text: string }).text).toContain("Studio Mac");
+    expect((undone as { text: string }).text).toContain("left as it is");
     await microtasks();
-    // b put its home back whole: a's, made there, at the moment a made it (never b's stamp)
-    expect(t.b.homeOf(key)?.device).toBe("local-a");
-    expect(t.b.homeOf(key)).toEqual(homeBefore);
-    expect(inverse).toMatchObject({ op: "remove", home: homeBefore });
-    expect(t.b.homes.stateOf(key)).toBe("elsewhere");
-    // and b's store was asked to keep nothing for it
-    expect(t.b.store.sets.filter((set) => set.key === key)).toEqual([]);
-    // a reads it as its own again
-    await net.settleDown();
-    expect(t.a.homeOf(key)).toEqual(homeBefore);
-    expect(t.a.homes.stateOf(key)).toBe("here");
+    expect(keysOf(t.b, PANE)).toEqual([]);
+    expect(t.b.store.sets).toEqual([]);
   });
 
   it("where it lives, restores its home too, and what it kept follows it to the new key", async () => {

@@ -8,7 +8,7 @@ import {
   whereMade,
 } from "@vibefield/contracts";
 import type { ObjectBinding } from "@vibefield/plugin-sdk";
-import { kindHostFor } from "./kind-homes";
+import { kindHostFor, objectHostFor } from "./kind-homes";
 
 // §12.2 — the HOST builds every prefab from manifest data; plugins never call
 // defineWidget or defineObject (thinking-p1-canonical-manifests.md; spec §12.8).
@@ -81,6 +81,18 @@ export interface TypeDefinition {
   readonly elsewhere?: ObjectElsewhere;
   /** the props that go with the board; its place and size always go (WO-1) */
   readonly travels?: readonly string[];
+  /** WO mend B2 (2026-11-28): each string prop's `maxLength` as the manifest
+   * declares it. ICE is handed no bound (`buildProp`: the doc-compat invariant), so what stays on a desktop, which no
+   * spawn checks, is held to it by the host (homes/home-props.ts). */
+  readonly maxLength?: Readonly<Record<string, number>>;
+}
+
+/** The manifest's `maxLength` of each string prop (WO mend B2), or nothing where none declares one. */
+function maxLengthsOf(row: Pick<DurableRow, "props">): Pick<TypeDefinition, "maxLength"> {
+  const out: Record<string, number> = {};
+  for (const [name, spec] of Object.entries(row.props))
+    if (spec.kind === "string" && spec.maxLength !== undefined) out[name] = spec.maxLength;
+  return Object.keys(out).length === 0 ? {} : { maxLength: out };
 }
 const definitions = new Map<string, TypeDefinition>();
 
@@ -183,12 +195,19 @@ export function buildObjectType(
     throw new Error(`object ${o.type}: tray.hang is required — say how the specimen hangs`);
   }
   // WO mend B (2026-11-28; B5): the kind's desk state is handed a host whose `DESK_HOMES` is its own view of
-  // where objects live (kind-homes.ts), never every kind's
+  // where objects live (kind-homes.ts), never every kind's. WO mend B2 (2026-11-28): and every service that
+  // names an object is scoped so, for its DOM half too; the scoped kind keeps the kind's prototype (a kind written as a
+  // class keeps its methods, as `defineObject` reads them)
   const local = kind.local;
   const scoped =
     local === undefined
       ? kind
-      : { ...kind, local: (host: KindHost) => local.call(kind, kindHostFor(host, o.type)) };
+      : (Object.create(kind, {
+          local: {
+            value: (host: KindHost) => local.call(kind, kindHostFor(host, o.type)),
+            enumerable: true,
+          },
+        }) as typeof kind);
   const def = {
     ...durableHalf(o, owner, behaviorBindings),
     kind: scoped,
@@ -196,7 +215,7 @@ export function buildObjectType(
     ...(o.tray !== undefined ? { tray: o.tray } : {}),
     ...(binding.migrate !== undefined ? { migrate: binding.migrate } : {}),
     ...(binding.drivers !== undefined ? { drivers: binding.drivers } : {}),
-    ...(binding.host !== undefined ? { host: binding.host } : {}),
+    ...(binding.host !== undefined ? { host: objectHostFor(binding.host, o.type) } : {}),
     ...(binding.menu !== undefined ? { menu: binding.menu } : {}),
   };
   // The same attested zod boundary as `buildFacelessType`'s. The binding's members are typed since the
@@ -212,6 +231,7 @@ export function buildObjectType(
     ...(o.agent === undefined ? {} : { agent: o.agent }),
     // WO-1: where it lives is the window's reading alone; `def` above, ICE's, never names it
     ...(whereMade(o) ?? {}),
+    ...maxLengthsOf(o),
   });
   return object;
 }
@@ -261,6 +281,7 @@ export function buildFacelessType(
     // WO mend B (2026-11-28): a faceless row keeps where its objects live, as its data, so the desk still lists them as
     // living on their desktop and never claims nor writes one that lives elsewhere (it draws ICE's missing face either way)
     ...(where ?? {}),
+    ...maxLengthsOf(row),
   });
   return widget;
 }

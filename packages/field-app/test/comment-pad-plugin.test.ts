@@ -221,11 +221,9 @@ function propsOf(p: ReturnType<typeof padDesk>, e: never): Record<string, unknow
 describe("the host compiles VibeField's comment pad as ICE compiles a built-in (K-L2)", () => {
   it("reads the export the row names, and the desk finds the kind by its OBJECT", () => {
     const widget = withPad().allWidgets().get(COMMENT_PAD_TYPE);
-    // WO mend B (2026-11-28): the pad's own program, its desk state handed its own view of the homes (kind-homes.ts), as
-    // every kind the host builds is; WO mend A2, 2026-11-28: brought to that form
-    const { local: _local, ...program } = pad.commentPad.kind;
-    expect(objectKindOf(widget)).toMatchObject(program);
-    expect(objectKindOf(widget)?.local).toBeTypeOf("function");
+    // WO mend B2 (2026-11-28): the host hands ICE the kind scoped to its own objects (plugin-host/kind-homes.ts),
+    // made over the plugin's kind as its prototype: the desk finds the plugin's kind under it
+    expect(Object.getPrototypeOf(objectKindOf(widget))).toBe(pad.commentPad.kind);
     expect(widget?.stratum).toBe("things");
     expect(widget?.defaultSize).toEqual({ w: 220, h: 280 });
   });
@@ -241,7 +239,9 @@ describe("the host compiles VibeField's comment pad as ICE compiles a built-in (
 
   it("is a PRODUCT plugin: a dev run with no staged artifact registers it from the dev-bundled set, its kind bound", async () => {
     const widget = (await buildDevRegistry()).allWidgets().get(COMMENT_PAD_TYPE);
-    expect(objectKindOf(widget)?.resolve).toBe(pad.commentPad.kind.resolve);
+    // WO mend B2 (2026-11-28): the host hands ICE the kind scoped to its own objects (plugin-host/kind-homes.ts),
+    // made over the plugin's kind as its prototype: the desk finds the plugin's kind under it
+    expect(Object.getPrototypeOf(objectKindOf(widget))).toBe(pad.commentPad.kind);
   });
 
   it("compiles its writing as ONE cell (`ink`: the text, its seeds and its marks) and carries its DECLARED halves: its driver, its sheet and the words' acts", () => {

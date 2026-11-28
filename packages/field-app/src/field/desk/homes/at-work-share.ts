@@ -41,6 +41,9 @@ import type { DeskHomes } from "./homes";
 //    named no sender for.
 //  - B11: a mark says what it says there. A spark's own session and a crew run keep their spark ids, so their words read
 //    as on the home ("‹spark›'s crew"), and the row is drawn in the neutral pearl (`elsewhere`), a spark's own included.
+// *Corrected WO mend B2, 2026-11-28:* B7's marks were dealt by each window, so two windows of one board on the home
+// desktop could deal one mark to two runs, and a reader merging both shares lost one. A run's mark is now a hash of the
+// board and the run (`markOf`): the same in every window of the home desktop, never the run itself.
 
 /** The facet the rows ride on a window's own presence peer (contracts' `AtWorkHereFacet`): the desktop that says it sends
  * them, by its stable id, and the rows as JSON. A build older than WO-4 skips a facet it does not know (strata: an
@@ -78,14 +81,33 @@ function shared(row: AtWorkRow, mark: string): AtWorkSharedRow {
   };
 }
 
+/** cyrb53: a 53-bit string hash (public domain), as a non-negative integer. PURE. */
+function hash53(text: string): number {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/** WO mend B2 (2026-11-28): run `run`'s mark on board `docId`, the same in every window of this desktop that shares the
+ * board: `m` and a 53-bit hash of the two, in base 36 (at most 12 characters, within the share's bound). PURE. */
+export function markOf(docId: string, run: string): string {
+  return `m${hash53(`${docId}\u0000${run}`).toString(36)}`;
+}
+
 /** The rows a home window shares: its where-made objects that live here, each with its agents, in the feed's order, as
- * JSON within the bound ("" for none). `markOf` deals each run its mark for the share. */
+ * JSON within the bound ("" for none). Each run goes by its mark (`markOf`). */
 function sharedOf(
   engine: CanvasEngine,
   docId: string,
   homes: DeskHomes,
   store: AtWorkStore,
-  markOf: (run: string) => string,
 ): string {
   if (homes.engine !== engine) return "";
   const out: SharedObject[] = [];
@@ -95,7 +117,7 @@ function sharedOf(
     if (object.key.length > AT_WORK_SHARE_LIMITS.KEY_CHARS) continue;
     const agents = object.agents
       .slice(0, AT_WORK_SHARE_LIMITS.AGENTS)
-      .map((row) => shared(row, markOf(row.run)));
+      .map((row) => shared(row, markOf(docId, row.run)));
     const one: SharedObject = { key: object.key, agents };
     const size = new TextEncoder().encode(JSON.stringify(one)).byteLength + 1;
     if (bytes + size > AT_WORK_SHARE_MAX_BYTES) break;
@@ -123,20 +145,6 @@ export function shareAtWork(deps: {
   let on: unknown;
   let queued = false;
   let stopped = false;
-  /** each run's mark for the share's life, dealt in order; a run that left gives its mark up (WO mend B) */
-  let marks = new Map<string, string>();
-  let dealt = 0;
-  const markOf =
-    (live: Map<string, string>) =>
-    (run: string): string => {
-      let mark = live.get(run) ?? marks.get(run);
-      if (mark === undefined) {
-        dealt += 1;
-        mark = `m${dealt.toString(36)}`;
-      }
-      live.set(run, mark);
-      return mark;
-    };
   const write = (rows: string): void => {
     const presence = engine.docs.presence();
     if (presence === undefined) {
@@ -175,10 +183,7 @@ export function shareAtWork(deps: {
   const run = (): void => {
     queued = false;
     if (stopped) return;
-    const live = new Map<string, string>();
-    const rows = sharedOf(engine, docId, homes, store, markOf(live));
-    marks = live;
-    write(rows);
+    write(sharedOf(engine, docId, homes, store));
   };
   const queue = (): void => {
     if (queued || stopped) return;

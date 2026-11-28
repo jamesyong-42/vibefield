@@ -43,11 +43,9 @@ describe("the host compiles the example plugin's clock as ICE compiles a built-i
   it("reads the export the row names, and the desk finds the kind by its OBJECT", () => {
     expect(SEED_CLOCK.type).toBe(CLOCK_TYPE); // the seed names the plugin's type, never imports it
     const clock = withClock().allWidgets().get(CLOCK_TYPE);
-    // WO mend B (2026-11-28): the clock's own program, its desk state handed its own view of the homes (kind-homes.ts), as
-    // every kind the host builds is; WO mend A2, 2026-11-28: brought to that form
-    const { local: _local, ...program } = deskClock.clock.kind;
-    expect(objectKindOf(clock)).toMatchObject(program);
-    expect(objectKindOf(clock)?.local).toBeTypeOf("function");
+    // WO mend B2 (2026-11-28): the host hands ICE the kind scoped to its own objects (plugin-host/kind-homes.ts),
+    // made over the plugin's kind as its prototype: the desk finds the plugin's kind under it
+    expect(Object.getPrototypeOf(objectKindOf(clock))).toBe(deskClock.clock.kind);
     expect(clock?.stratum).toBe("things");
     expect(clock?.defaultSize).toEqual({ w: 150, h: 150 });
   });

@@ -14,14 +14,16 @@ import {
   BROWSER_NAVIGATION,
   type BrowserNavigation,
   DESK_HOLD as DESK_HOLD_KEY,
+  DESK_HOMES,
   type DeskHold,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
 } from "@vibefield/plugin-sdk/desk";
-import { HOST_HOMES, homesHandle } from "../../plugin-host/kind-homes";
+import { HOST_SCOPE, RESERVED_HOMES, scopeHandle } from "../../plugin-host/kind-homes";
 import { deskHand, deskText } from "./desk-assets";
 import { deskBlobs } from "./desk-blobs";
 import { deskLightLook, deskNightTheme } from "./desk-light";
+import { typeOfEntity } from "./homes/home-cell";
 import type { HostHomes } from "./homes/home-service";
 import { PEERS } from "./peers/peers-model";
 
@@ -117,7 +119,7 @@ export interface FieldDeskLayerOptions {
   /** WO-4 (2026-11-27) — where the desk's objects live (`homes/home-service.ts`), lent beside them under the SDK's
    * `DESK_HOMES`: a kind that lives where it is made asks whether this desktop runs an object, where it lives when not,
    * and reads and writes the props it keeps on its own desktop. WO mend B (2026-11-28): lent to each kind as its own view
-   * (`deskHomesLent`), never desk-wide. */
+   * (`deskScopeLent`, as WO mend B2 named it), never desk-wide. */
   readonly deskHomes?: HostHomes;
 }
 
@@ -170,13 +172,25 @@ export function deskHold(
  */
 /** WO mend B (2026-11-28; B5) — what the desk lends of where its objects live: no `DESK_HOMES` that every
  * kind would share, but the host's handle (plugin-host/kind-homes.ts), through which each kind the host built is handed
- * its own view (`HostHomes.forKind`): its own objects' staying props, the names it declares, never a run's custody. */
-export function deskHomesLent(homes: HostHomes): readonly Lent[] {
+ * its own view (`HostHomes.forKind`): its own objects' staying props, the names it declares, never a run's custody.
+ * WO mend B2 (2026-11-28): the handle scopes every service that names an object to the kind that asks (its type, read
+ * off the board open now), and is lent on every desk, homes or none. Beside it, the name `DESK_HOMES` is the desk's: a
+ * stub that refuses everything, so no DOM half can lend one and a DOM half that asks it by name is refused. */
+export function deskScopeLent(engine: CanvasEngine, homes?: HostHomes): readonly Lent[] {
+  const typeOfKey = (key: string): string | undefined => {
+    const e = engine.docs.current()?.store.resolve(key as never) as Entity | undefined;
+    return e === undefined || !engine.world.isAlive(e) ? undefined : typeOfEntity(engine.world, e);
+  };
   return [
     service(
-      HOST_HOMES,
-      homesHandle((type) => homes.forKind(type)),
+      HOST_SCOPE,
+      scopeHandle({
+        typeOfKey,
+        typeOfEntity: (e) => (engine.world.isAlive(e) ? typeOfEntity(engine.world, e) : undefined),
+        ...(homes === undefined ? {} : { homes: (type: string) => homes.forKind(type) }),
+      }),
     ),
+    service(DESK_HOMES, RESERVED_HOMES),
   ];
 }
 
@@ -189,7 +203,7 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
       : [service(BROWSER_NAVIGATION, opts.live.navigation)]),
     ...(opts.devices === undefined ? [] : [service(SIMULATOR_DEVICES, opts.devices)]),
     ...(opts.deskHold === undefined ? [] : [service(DESK_HOLD_KEY, opts.deskHold)]),
-    ...(opts.deskHomes === undefined ? [] : deskHomesLent(opts.deskHomes)),
+    ...deskScopeLent(opts.engine, opts.deskHomes),
   ];
   return deskLayer({
     ...deskLook(opts.theme),
@@ -210,6 +224,6 @@ export function fieldDeskLayer(opts: FieldDeskLayerOptions): DeskLayerFactory {
     ...(opts.gpuLedger === true ? { gpuLedger: true } : {}),
     ...(opts.gpu === undefined ? {} : { gpu: opts.gpu }),
     ...(opts.onDevice === undefined ? {} : { onDevice: opts.onDevice }),
-    ...(services.length === 0 ? {} : { services }),
+    services,
   });
 }

@@ -331,6 +331,8 @@ export function ChromeLayer({
   // does not allow, so `c` connects nothing (DK-17 retired the field's `c`
   // override). The Escape → `exitContainer` handler this layer carried is GONE:
   // it fired a second exit beside the ladder's (r1 §3).
+  // *Corrected WO mend B2, 2026-11-28:* one override stands, the stage's ⌘D
+  // (desk-keys.ts): ICE's duplicate, with what each copy keeps here.
 
   // ⌘K / Ctrl+K toggles the command palette (§8.3; One Frame §7). ⌘K is free —
   // the ICE keymap, the line's B and the tray's Esc never claim it. The palette

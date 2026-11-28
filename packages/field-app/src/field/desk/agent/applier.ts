@@ -209,6 +209,10 @@ const WORDS = {
   // WO-4 (2026-11-27): an object that lives on another of the user's desktops is worked there alone (DESIGN.md §8)
   elsewhere: (livesOn: ObjectLivesOn): string =>
     `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and only that desktop works it. Place one of your own instead: it lives on this desktop.`,
+  // WO mend B2 (2026-11-28): an agent's undo of a change to an object that lives on another desktop: what it keeps is
+  // kept there alone, so it would come back here without it (a run's pane as a person's)
+  undoElsewhere: (livesOn: ObjectLivesOn): string =>
+    `That object lives on ${livesOn.name}${livesOn.online ? "" : ", which is offline now"}, and what it keeps is kept on that desktop alone. Undone from this desktop, it would come back without it, so it was left as it is.`,
 } as const;
 
 const refused = (intent: ObjectIntent, fact: Fact, text: string): ObjectIntentAnswer => ({
@@ -772,6 +776,19 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       return refused(intent, "needs-you", WORDS.readOnly);
 
     if (inverse.op === "remove") {
+      // WO mend B2 (2026-11-28): an object of a kind that lives where it is made comes back only where this desktop
+      // knows where it lives: never while the desk's homes have not started or this desktop is not known (what it keeps
+      // would land on the board), and never on a desktop that is not its home (what it keeps is kept there alone)
+      const homesNow = homesFor(engine);
+      if (whereMadeOfTypes(inverse.type) !== undefined) {
+        const device = homesNow?.device();
+        if (homesNow === null || device === undefined)
+          return refused(intent, "unavailable", WORDS.settling);
+        if (inverse.home !== undefined && inverse.home.device !== device) {
+          const livesOn = desktopOf(roster, inverse.home.device);
+          return { ...refused(intent, "elsewhere", WORDS.undoElsewhere(livesOn)), livesOn };
+        }
+      }
       // it goes back where it lay, never where the person happens to be looking
       const parent = inverse.parent === undefined ? undefined : resolve(inverse.parent);
       if (inverse.parent !== undefined && parent === undefined)
@@ -780,6 +797,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       let e: Entity;
       // WO-5 (2026-11-27): what it kept here goes back to this desktop's store, never to the board
       const back = splitForMaking(engine, inverse.type, inverse.props);
+      // WO mend B2: what stays that its kind's schema refuses is refused, as an act's undo refuses it (`writeProps`)
+      if (back.bad.length > 0) return refused(intent, "failed", WORDS.badStays(back.bad));
       try {
         e = engine.ops.spawnWidget(inverse.type, {
           x: inverse.rect.x,
@@ -795,16 +814,17 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       }
       project(e);
       const key = session.store.keyOf(e) as string | undefined;
-      const homes = homesFor(engine);
+      const homes = homesNow;
       if (inverse.home === undefined)
         // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once (a kind that
         // lives everywhere stamps nothing; an object removed with no home is one made here now)
         homes?.madeHere(e, back.stays);
       else {
         // WO mend B (2026-11-28): the home it carried, put back whole in the same task as the spawn, before the homes'
-        // scan can take it for a making here: an object that lived on another desktop lives there again, and nothing of it
-        // is kept on this one. Where it lived here, what it kept follows its ref to the new key (fieldd's remap, OB-D11),
-        // and what this window recorded is kept again once the homes read it as here
+        // scan can take it for a making here. Where it lived here, what it kept follows its ref to the new key (fieldd's
+        // remap, OB-D11), and what this window recorded is kept again once the homes read it as here. *Corrected WO mend
+        // B2, 2026-11-28:* this put back an object that lived on another desktop too, which came back there without what
+        // it kept (that desktop's store has it under the old key): that undo is refused above.
         const recorded = inverse.home;
         // WO mend A4, 2026-11-28 (U2): the host's own write of its cells (homes/home-guard.ts)
         asHost(() =>
@@ -824,6 +844,12 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
 
     const e = resolve(intent.key);
     if (e === undefined) return refused(intent, "gone", WORDS.gone);
+    // WO mend B2 (2026-11-28): never read against its kind's defaults while where it lives settles (its undo would be
+    // dropped as a conflict, or write what stays to the board), and never undone on a desktop it does not live on
+    if (notSettled(intent.key, e)) return refused(intent, "unavailable", WORDS.settling);
+    const livesOn = livesOnOf(intent.key);
+    if (livesOn !== undefined)
+      return { ...refused(intent, "elsewhere", WORDS.undoElsewhere(livesOn)), livesOn };
     if (handOn(e)) return refused(intent, "held", WORDS.held);
     const props = propsOf(e);
     if (!agentActStillHolds(props, inverse)) return refused(intent, "conflict", WORDS.conflict);

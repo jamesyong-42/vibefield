@@ -9,7 +9,7 @@ import {
   type WidgetType,
   type World,
 } from "@vibecook/ice";
-import { ObjectHome } from "@vibefield/contracts";
+import { OBJECT_HOME_CELL, ObjectHome } from "@vibefield/contracts";
 import { typeDefinition } from "../../../plugin-host/build-widget";
 
 // WO-2 (2026-11-27) — WHERE A WHERE-MADE OBJECT LIVES: its HOME, a cell the host keeps on the object beside its kind's
@@ -37,8 +37,9 @@ import { typeDefinition } from "../../../plugin-host/build-widget";
 // handle, whose component is this cell. So the SDK's `defineBehavior` (plugin-sdk `behavior.ts`) refuses a name whose
 // namespace no plugin id can hold, and a plugin is never handed this cell's handle by name.
 
-/** The home's behavior name: `<namespace>:<name>`, its namespace no plugin id can hold. */
-export const HOME_BEHAVIOR = "vibefield_host:home";
+/** The home's behavior name: `<namespace>:<name>`, its namespace no plugin id can hold. WO mend B2 (2026-11-28):
+ * contracts' (`OBJECT_HOME_CELL`), the one name every reader of the cell holds. */
+export const HOME_BEHAVIOR = OBJECT_HOME_CELL;
 
 /** The home's cell: the data component of a durable behavior no engine runs. */
 export const HomeCell = defineBehavior(HOME_BEHAVIOR, {

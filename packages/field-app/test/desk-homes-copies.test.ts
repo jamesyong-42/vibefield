@@ -4,7 +4,8 @@
 //  - B2: the bar's Duplicate, made on the desktop the source lives on, keeps what the source keeps there (a pane's
 //    address, its mute and the Custom device; a phone's binding), but never a run's custody (its run, its run's address).
 //    A copy of one that lives elsewhere lives here and starts blank, as before. ⌘D and the ⌥-drag copy are ICE's own and
-//    name no source to the host: they start as a new one does (petition BP-2).
+//    name no source to the host: they start as a new one does (petition BP-2). *Corrected WO mend B2, 2026-11-28:* ⌘D
+//    is the desk's own now and copies as Duplicate does (desk-homes-mend-b2.test.ts); the ⌥-drag copy still waits.
 //  - B3: copy-to-hand reads an object as this desktop does (`propsHere`): what it keeps here where it lives, and never a
 //    value the board still carries where it does not.
 import { type Entity, guardedTransaction } from "@vibecook/ice";
