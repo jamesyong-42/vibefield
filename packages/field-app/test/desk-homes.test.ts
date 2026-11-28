@@ -282,7 +282,7 @@ describe("the legacy claim: an object made before homes (WO-2)", () => {
     expect(loser.store.entries.size).toBe(0);
   });
 
-  it("a claim that stood offline and lost at a later merge hands its face over to be closed and drops its store entry", async () => {
+  it("a claim that stood offline and lost at a later merge hands its face over to be closed and keeps its store entry privately", async () => {
     // WO mend A (2026-11-28): each desktop's homes run the move themselves once its claim stood (no stand-in for it, so
     // what each move took is kept as the real move keeps it)
     const a = open("a");
@@ -312,8 +312,9 @@ describe("the legacy claim: an object made before homes (WO-2)", () => {
     const loser = winner === a ? b : a;
     expect(loser.homes.stateOf(key)).toBe("elsewhere");
     expect(loser.lost).toEqual([key]);
-    expect(loser.store.sets.at(-1)).toEqual({ docId: "doc-homes", key, drop: true });
-    expect(loser.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(loser.store.sets.at(-1)).toEqual({ docId: "doc-homes", key, gone: true });
+    expect(loser.store.entries.get(key)?.gone).toBe(true);
     expect(winner.lost).toEqual([]);
     expect(winner.store.entries.has(key)).toBe(true);
     expect(winner.homes.stateOf(key)).toBe("here");

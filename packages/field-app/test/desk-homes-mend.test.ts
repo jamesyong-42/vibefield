@@ -188,7 +188,7 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     return { a, b, net, key };
   }
 
-  it("a late loser that moved puts back what it took, keeps it until the winner moved it, then drops it", async () => {
+  it("a late loser that moved puts back what it took, keeps it until the winner moved it, then keeps it privately", async () => {
     const { a, b, net, key } = await race();
     net.connect();
     await net.settleDown();
@@ -205,7 +205,8 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     expect(b.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
     expect(cellOf(b, key, "page")["url"]).toBe(SAMPLE_URL);
     expect(markOn(a, key)).toEqual({ device: "local-b", how: "moved" });
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
     expect(b.homes.stateOf(key)).toBe("here");
   });
 
@@ -228,7 +229,8 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     await net.settleDown();
     expect(b.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
     expect(cellOf(b, key, "page")["url"]).toBe(SAMPLE_URL);
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
   });
 
   // the put-back, bounded (ruled 2026-11-28): a legacy claim's late-loss race alone, the board's own values from before the
@@ -247,7 +249,8 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
     b.settles.standAll();
     await net.settleDown();
     expect(b.store.entries.get(key)?.props["url"]).toBe(SECRET);
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
   });
 
   it("lifts the put-back once the winner's mark lands: the board holds none of it again, on every desktop", async () => {
@@ -261,7 +264,8 @@ describe("no interleaving of two claims loses a staying value (A1)", () => {
       expect(markOn(d, key)).toEqual({ device: "local-b", how: "moved" });
       expect(cellOf(d, key, "page")).toEqual({ url: SAMPLE_URL, runAddress: "" });
     }
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
   });
 
   it("never puts back for an object made after homes: a winning home that is a desktop's stamp gets nothing back", async () => {

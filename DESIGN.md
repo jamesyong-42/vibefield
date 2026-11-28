@@ -6266,6 +6266,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   *Added 2026-11-28 (WO mend A4)* ‹draft›: a desktop acts on a late loss (closes the face, puts back, lets its copy go)
   only once the loss has stood **5 seconds** unchanged, so a loss a plugin forged on another desktop, which that
   desktop puts back at once, costs nothing here. A real one lands those seconds later.
+  *Added 2026-11-28 (WO mend A5)* ‹draft›: **a Mac an object left may keep its last staying values, privately, up to 30
+  days.** A desktop never lets go of what it kept for an object because of a loss, whoever wrote it. Once it owes no
+  put-back, it keeps its copy privately: never shown there, never sent to another desktop, and never written to the board
+  (the put-back above aside). The copy goes when the object leaves the board, when that Mac claims the object again (the
+  claim takes the board's values), or after 30 days, whichever comes first; sooner, oldest first, where that Mac needs the
+  room for another of the board's 256. It is shown again only if the object comes
+  back to live there by the home it had, as after a loss someone forged and then put back.
   On the desktop it lives on, a staying value an older VibeField writes on the board afterwards (a navigation there) is
   taken into that desktop's store and then cleared, unless that desktop changed the same value itself since it last
   cleared it, and never a value a put-back carries (it is older than the move). **Each Mac keeps what stays for

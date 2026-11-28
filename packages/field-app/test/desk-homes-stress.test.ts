@@ -181,6 +181,15 @@ async function trial(seed: number) {
     ds.map((d) => [d.name, d.store.entries.get(key)?.props["url"] ?? null]),
   );
   const homes = ds.map((d) => d.homeOf(key)?.device);
+  // WO mend A5 (2026-11-28, never-drop): a desktop the object does not live on keeps its copy privately (gone), or none:
+  // never one it would show, nor one still owed to the board once the schedule has settled
+  const lingers = ds
+    .filter((d) => d.device !== homeDev)
+    .filter((d) => {
+      const entry = d.store.entries.get(key);
+      return (entry !== undefined && entry.gone !== true) || d.homes.stateOf(key) === "here";
+    })
+    .map((d) => d.name);
   const lateLosses = ds.reduce((acc, d) => acc + d.lost.length, 0);
   const putBacks = ds.reduce(
     (acc, d) => acc + d.store.sets.filter((x) => x.moved === true).length,
@@ -196,6 +205,7 @@ async function trial(seed: number) {
     homeKeeps: homeKeeps ?? null,
     lost: typeof homeKeeps !== "string" || !held.has(homeKeeps) || homeKeeps === SAMPLE,
     boardHolds: boards.some((u) => u !== SAMPLE),
+    lingers,
     boards,
     marks,
     stores,
@@ -211,7 +221,7 @@ const SEED = 1;
 const TRIALS = 100;
 
 describe("R1 under random schedules", () => {
-  it("never loses the address, never leaves one on the board", async () => {
+  it("never loses the address, never leaves one on the board, and leaves no copy where it does not live but a private one", async () => {
     const lost: number[] = [];
     const left: number[] = [];
     let first: unknown;
@@ -223,7 +233,7 @@ describe("R1 under random schedules", () => {
       if (r.lateLosses > 0) stats.late += 1;
       stats.moves += r.putBacks;
       if (r.lost || !r.agree) lost.push(r.seed);
-      else if (r.boardHolds) left.push(r.seed);
+      else if (r.boardHolds || r.lingers.length > 0) left.push(r.seed);
       else continue;
       first ??= r;
     }

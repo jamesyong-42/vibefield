@@ -144,7 +144,11 @@ export interface Desktop {
 export function desktop(
   name: string,
   bytes?: Uint8Array,
-  over: { readonly onStood?: (d: Desktop, key: string, e: Entity) => void } = {},
+  over: {
+    readonly onStood?: (d: Desktop, key: string, e: Entity) => void;
+    /** WO mend A5 (2026-11-28): a later window of the same desktop: its fieldd's store, as an earlier window left it */
+    readonly store?: ReturnType<typeof fakeDoor>;
+  } = {},
 ): Desktop {
   const ce = createFieldEngine(bothKinds());
   let session: DocSession;
@@ -156,7 +160,7 @@ export function desktop(
   }
   ce.step(1);
   const device = `local-${name}`;
-  const store = fakeDoor(device);
+  const store = over.store ?? fakeDoor(device);
   const settles = heldSettle();
   const sent: Uint8Array[] = [];
   session.store.subscribeOutbound((payload) => sent.push(payload));
@@ -244,6 +248,11 @@ export function link(desktops: readonly Desktop[]) {
       connected = true;
     },
   };
+}
+
+/** WO mend A5 (2026-11-28): `bytes` imported into `d`'s board as a peer's update reaches it (the lane's push). */
+export function peerImport(d: Desktop, bytes: Uint8Array): void {
+  d.session.applyRemote(bytes);
 }
 
 /** Let the microtasks queued now (and those they queue) run. */

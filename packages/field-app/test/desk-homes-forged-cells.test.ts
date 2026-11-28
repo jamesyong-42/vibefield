@@ -269,7 +269,7 @@ describe("a plugin that writes the host's own cells", () => {
     b.dispose();
   });
 
-  it("a real late loss hands its face over at once, and puts back and drops once it has stood its window (WO mend A4, cost 1)", async () => {
+  it("a real late loss hands its face over at once, and puts back and keeps its copy privately once it has stood its window (WO mend A4, cost 1)", async () => {
     const a = desktop("a");
     const key = legacyPane(a);
     await microtasks();
@@ -304,7 +304,8 @@ describe("a plugin that writes the host's own cells", () => {
     for (const fn of windows.splice(0)) fn();
     await net.settleDown();
     expect(b.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
     a.dispose();
     b.dispose();
   });
@@ -335,7 +336,8 @@ describe("a plugin that writes the host's own cells", () => {
     b.settles.standAll();
     await net.settleDown();
     expect(b.store.entries.get(key)).toMatchObject({ moved: true, props: { url: SECRET } });
-    expect(a.store.entries.has(key)).toBe(false);
+    // WO mend A5 (2026-11-28, never-drop): the loser keeps its copy privately (gone), never dropped
+    expect(a.store.entries.get(key)?.gone).toBe(true);
     // an older build navigates on the board: b, where it lives, takes it and clears the board (its tidy)
     setWidgetProps(a.session.store, a.ce.world, a.entity(key) as Entity, { url: NEWER });
     await net.settleDown();

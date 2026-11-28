@@ -102,6 +102,14 @@ import type { Settle } from "./home-settle";
 //    object (A11) or are read again if it comes back to live here;
 //  - its kind's defaults alone (and nothing taken off the board that was not): dropped from the store. WO mend A2 (R9):
 //    while its kind is not in this window's catalog, nothing can say what is a default, and what it keeps is left alone.
+// *Corrected WO mend A5, 2026-11-28 (never-drop):* a loser never drops a copy that holds a value. Where the list above
+// drops one (the home's own mark, the board's defaults before the claim) or leaves one alone, the copy is now kept
+// PRIVATELY once no put-back is owed for it (`retire`): marked gone while its object is still on the board, so its daemon
+// keeps it `GONE_KEEP_MS` from then and lets it go first where the board's entries are needed; never shown, never sent,
+// never written to the board; dropped when its object leaves the board, or before a claim of this desktop's takes the
+// object again; read again only where the object comes back to live here by the home it had (a forged loss, put back).
+// A copy of its kind's defaults alone, with nothing taken, is still dropped: it holds no value. So no route that forges a
+// loss (a peer's word, a plugin's import through the world) loses a value here; (3) below reads "kept privately".
 // (An object made here loses its home only to a write it did not make: a misbehaving peer, an agent's undo that re-homes
 // it. *Corrected WO mend A2, 2026-11-28 (R3):* this also named a later build's home read as none; `how` is a string the
 // contract classifies now, so a later build's home reads as one this build cannot read, left alone.)
@@ -370,6 +378,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const moving = new Set<string>();
   const dropping = new Set<string>();
   const marking = new Set<string>();
+  /** WO mend A5 (2026-11-28): the copies this window saw kept privately (retired: their gone mark set while their object
+   * was on the board and lived elsewhere), let go when their object leaves the board; and the keys this window claims
+   * again over one, whose old copy goes before the claim's move */
+  const retired = new Set<string>();
+  const retaken = new Set<string>();
   /** WO mend A2 (R1): the put-backs this window wrote this session, by key */
   const putBacks = new Map<string, number>();
   /** WO mend A2 (cost 2): the staying props this window kept for a claimed object since it last cleared its board.
@@ -522,6 +535,23 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     );
   };
 
+  /** WO mend A5, 2026-11-28 (never-drop): what a late loser keeps is never dropped. Once no put-back is owed for it, it
+   * is kept PRIVATELY: marked gone while its object is still on the board, so its daemon keeps it `GONE_KEEP_MS` from now
+   * and lets it go first where the board's entries are needed; never shown (each reader asks that the object live here),
+   * never sent to a peer (the `objects.home.*` doors answer this desktop's windows alone), never written to the board.
+   * It goes when its object leaves the board (`markGone`), at that prune, or before a claim of this desktop's takes the
+   * object again (`scan`); it is read again only if the object comes back to live here by the home it had (a loss a
+   * forge made, put back). */
+  const retire = (key: string): void => {
+    retired.add(key);
+    if (marking.has(key) || kept.get(key)?.gone === true) return;
+    marking.add(key);
+    door.set({ docId, key, gone: true }).then(
+      () => marking.delete(key),
+      () => marking.delete(key), // asked again at the next scan
+    );
+  };
+
   /** WO mend A (A1): put back on the board what this desktop's own move took, with its `restored` mark. WO mend A2 (R1,
    * R2): again whenever the board holds no true put-back (one a merge split is put back whole), up to `MAX_PUT_BACKS` a
    * session for one object; only a put-back that writes something counts. */
@@ -639,6 +669,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     if (unreadKept.has(key)) return; // what fieldd keeps for it cannot be read here: left alone
     const entry = kept.get(key);
     if (entry === undefined) return;
+    // WO mend A5 (never-drop): a copy kept privately already: nothing more is done for it here
+    if (entry.gone === true) {
+      retired.add(key);
+      return;
+    }
     const kind = kindOf(e);
     // WO mend A2 (R9): a kind this window's catalog does not hold cannot say what is a default: left alone
     if (kind === undefined) return;
@@ -648,7 +683,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       drop(key); // its kind's defaults alone: nothing worth keeping
       return;
     }
-    if (entry.moved !== true) return; // never moved off the board: what it keeps may be its only copy, left alone
+    // never moved off the board: what it keeps may be its only copy, kept privately (WO mend A5: no put-back is owed)
+    if (entry.moved !== true) {
+      retire(key);
+      return;
+    }
     const read = markOn(world, e, kind.widget, kind.travels);
     // the desktop it lives on moved them itself (its mark, whatever the board's values: its store's half came first)
     if (read.is !== "none" && read.mark?.how === "moved" && read.mark.device === home.device) {
@@ -665,15 +704,20 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
         fill(s, key, e, took, missing);
         return;
       }
-      drop(key);
+      // WO mend A5 (never-drop): kept privately, never dropped (the home's mark could be a forge's)
+      retire(key);
       return;
     }
     // the put-back, bounded (ruled 2026-11-28): only in a LEGACY claim's late-loss race (the winning home is a claim,
     // never a desktop's stamp of an object made after homes), and only what its move took, the board's own values from
     // before the claim. Without either, what it keeps is left alone, never dropped and never put on the board.
-    if (home.how !== "claimed" || took === undefined) return;
+    // WO mend A5 (never-drop): without either, kept privately
+    if (home.how !== "claimed" || took === undefined) {
+      retire(key);
+      return;
+    }
     if (tookNothing) {
-      drop(key); // the board held its kind's defaults before the claim: nothing of the board's to give back
+      retire(key); // the board held its kind's defaults before the claim: nothing of the board's to give back
       return;
     }
     // R1: a put-back that stands (this desktop's, or another loser's): the desktop it lives on moves it. Anything else
@@ -688,6 +732,14 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   /** WO mend A (A10): on the desktop the object lives on, its staying props off the board (the move first, for a claim
    * whose move has not landed). */
   const tidy = (s: DocSession, key: string, e: Entity, how: ObjectHome["how"]): void => {
+    // WO mend A5: a claim taken again over a copy kept privately moves nothing until that copy is gone
+    if (retaken.has(key)) {
+      if (kept.has(key)) {
+        drop(key);
+        return;
+      }
+      retaken.delete(key);
+    }
     if (
       s.readOnly ||
       moving.has(key) ||
@@ -816,10 +868,19 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
   const markGone = (s: DocSession): void => {
     if (s.readOnly) return;
     for (const [key, entry] of kept) {
-      if (marking.has(key) || unreadKept.has(key)) continue;
+      if (marking.has(key) || unreadKept.has(key) || dropping.has(key)) continue;
       const e = s.store.resolve(key as never) as Entity | undefined;
-      const gone = e === undefined || !world.isAlive(e);
+      const left = e === undefined || !world.isAlive(e);
+      // WO mend A5 (never-drop): a copy kept privately goes when its object leaves the board
+      if (left && entry.gone === true && retired.has(key)) {
+        drop(key);
+        continue;
+      }
+      // and stays gone while its object lives anywhere but here; the mark is taken back only where it lives here again
+      const gone = left || (entry.gone === true && states.get(key) !== "here");
       if (gone === (entry.gone === true)) continue;
+      // lives here again: a live copy from now, kept a gone keep's while when its object leaves (an undo can bring it)
+      if (!gone) retired.delete(key);
       marking.add(key);
       door.set({ docId, key, gone }).then(
         () => marking.delete(key),
@@ -953,6 +1014,15 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
       }
       if (writable && known !== undefined && keptKnown && !claimedOnce.has(key)) claims.push(e);
     });
+    // WO mend A5 (never-drop): a claim over a copy kept privately takes the object again: the old copy goes first, so
+    // the claim's move takes the board's values, never a loser's stale ones
+    for (const e of claims) {
+      const key = s.store.keyOf(e) as string | undefined;
+      if (key !== undefined && kept.get(key)?.gone === true) {
+        retaken.add(key);
+        drop(key);
+      }
+    }
     if (stamps.length > 0 || claims.length > 0) {
       write(s, stamps, claims);
       const since = now();
