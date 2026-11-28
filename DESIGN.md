@@ -6181,6 +6181,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   screen's points, onto two lines where one overflows, shrunk to fit no smaller than 24, the caption at the phone's own
   small size (17 on a 17 Pro), the block's middle at 44% of the screen. No halo and no veil: those are a terminal's,
   and here the words are light over a dark film. (The page's drawing, the desk kit's port of the two kinds' shaders.)
+  *Corrected 2026-11-28 (WO mend B), as built* ‹draft›: "shrunk to fit" on a pane has a floor and a cut. The words
+  shrink to the page's width less the notice's own margin (a 24th of the page each side, within 14 and 26 CSS px), and
+  never under **12 CSS px**; past that the name is cut with **…**, its verb kept whole. The caption is one line, cut with
+  **…** where it overflows. A pane's words never wrap onto a second line, as a phone's do.
   A pane's head keeps its size readout, since its device travels, and carries no address. Its capsule says nothing in
   the address's place ‹draft›: the page drew the blank pane's prompt there ("Search or enter website name"), which asks
   for typing a covered pane does not take. **Offline** ‹draft›: while the roster says that desktop is offline (Settings

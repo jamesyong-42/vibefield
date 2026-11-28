@@ -76,6 +76,7 @@ import {
 import { type FieldHost, setHost } from "../src/host";
 import type { RendererLogger } from "../src/logging";
 import type { RoutedInputRefusal } from "../src/terminal/pool";
+import { bothKinds } from "./desk-kinds-bundled";
 
 // The bloom is ow-design's (`bloom/open-bloom.ts`): the drop is held to what it asks of it.
 const bloomDoor = vi.hoisted(() => ({
@@ -1776,18 +1777,21 @@ describe("the desk plays the chosen face (OB-1b, §4.4)", () => {
     expect(spawned).toEqual([]);
   });
 
-  it("stamps the pane a link's drop makes as made on this desktop, keeping its address (WO-2)", async () => {
+  // WO mend B (2026-11-28; the panel's K8): the stub reads the pane as the product does, a kind that lives where it is
+  // made (the shipping pane's type, as the host builds it), so the drop's split is what is held
+  it("stamps the pane a link's drop makes as made on this desktop, its address kept here and never on the board (WO-2, WO-5)", async () => {
     const { desk, spawned } = deskOf();
-    // this desk holds a browser pane
+    // this desk holds the shipping browser pane, read where-made as the window reads it
+    const real = bothKinds().allWidgets().get("vibefield.browser-pane");
+    if (real === undefined) throw new Error("no pane type");
     const catalog = (desk.engine as unknown as { catalog: { widget: (type: string) => unknown } })
       .catalog;
     const widget = catalog.widget;
-    catalog.widget = (type) =>
-      type === "vibefield.browser-pane" ? { defaultSize: { w: 640, h: 400 } } : widget(type);
-    const made: unknown[] = [];
+    catalog.widget = (type) => (type === "vibefield.browser-pane" ? real : widget(type));
+    const made: { e: unknown; stays: unknown }[] = [];
     const unpublish = publishHomes({
       engine: desk.engine,
-      madeHere: (e: unknown) => made.push(e),
+      madeHere: (e: unknown, stays: unknown) => made.push({ e, stays }),
       // WO-4: the held homes are followed while they are held
       subscribe: () => () => {},
     } as unknown as DeskHomes);
@@ -1795,14 +1799,12 @@ describe("the desk plays the chosen face (OB-1b, §4.4)", () => {
       await expect(
         deskCardTarget(desk, { host: {} }).play(LINK, "address", { x: 400, y: 300 }),
       ).resolves.toEqual({ ok: true, note: OUTCOME_WORDS.placedPage });
+      // what travels went to the board: no address
       expect(spawned).toEqual([
-        {
-          type: "vibefield.browser-pane",
-          at: expect.objectContaining({ props: { url: "https://a.example/" } }),
-        },
+        { type: "vibefield.browser-pane", at: expect.objectContaining({ props: {} }) },
       ]);
-      // the one it spawned, told to the homes at once
-      expect(made).toEqual([1]);
+      // the one it spawned, told to the homes at once, with the address it keeps here
+      expect(made).toEqual([{ e: 1, stays: { url: "https://a.example/" } }]);
     } finally {
       unpublish();
     }

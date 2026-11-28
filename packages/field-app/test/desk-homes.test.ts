@@ -174,7 +174,8 @@ describe("the home stamp: an object made on this desktop (WO-2)", () => {
     expect(a.homeOf(key)).toMatchObject({ device: "local-a", how: "made" });
   });
 
-  it("stamps what the host made (an agent's page, a card's link) at once, keeping the props it was made with", async () => {
+  // WO mend B (2026-11-28; the panel's K8): in the post-WO-5 maker's shape, the props that stay handed to `madeHere`
+  it("stamps what the host made (an agent's page, a card's link) at once, keeping the props it was made with on this desktop, never the board", async () => {
     const a = open("a");
     a.start();
     await microtasks();

@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type CanvasEngine, type Entity, setWidgetProps } from "@vibecook/ice";
 import type { SelectionAnchor } from "@vibecook/ice/desk";
-import type { ObjectsPresenceSnapshot } from "@vibefield/contracts";
+import { ObjectContribution, type ObjectsPresenceSnapshot } from "@vibefield/contracts";
 import { act, createElement, type ReactElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,10 +34,12 @@ import {
   publishDesk,
 } from "../src/field/desk/desk-door";
 import type { ObjectWords } from "../src/field/desk/desk-object-words";
+import { windowRoster } from "../src/field/desk/homes/home-roster";
 import { type DeskHomes, publishHomes } from "../src/field/desk/homes/homes";
 import { buildRegistry, createFieldEngine, seedField } from "../src/field-engine";
 import { cardsStore } from "../src/frame/cards/cards-store";
 import type { FrameSurface } from "../src/frame/frame-surface";
+import { buildObjectType } from "../src/plugin-host/build-widget";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -672,6 +674,68 @@ describe("a kind's act now, and a choice (track OM; ICE I61, I62)", () => {
       expect(cellActs()).toContain("act:sound");
     } finally {
       off();
+    }
+  });
+
+  // WO mend B (2026-11-28; the panel's K11): the kit's placeholder names the desktop as the roster does, read live
+  it("over a kind that wears the kit's placeholder, the bar's words follow a rename of the desktop it lives on", () => {
+    const type = "com.example.placeholder-clock";
+    const row = ObjectContribution.parse({
+      type,
+      title: "Clock",
+      schemaVersion: 1,
+      size: { w: 120, h: 90 },
+      provides: ["desk.object"],
+      props: { hour: { kind: "number", default: 0 } },
+      binding: { kind: "kind" },
+      lives: "where-made",
+      elsewhere: "placeholder",
+    });
+    buildObjectType(row, {
+      kind: {
+        name: type,
+        stratum: "things",
+        reach: 0,
+        create: () => Promise.reject(new Error("no GPU in a unit test")),
+        resolve: () => ({}),
+        record: () => ({}),
+        hit: () => "content",
+      } as never,
+    });
+    // the selected note stands in for one of the clock's objects: the bar reads its kind through the desk's words
+    words = (t) =>
+      t === "desk.note"
+        ? { type, title: "Clock", state: null, label: "Clock" }
+        : { type: t, title: t, state: null, label: t };
+    const key = ce.docs.current()?.store.keyOf(note) as string;
+    const off = publishHomes({
+      engine: ce,
+      stateOf: (k: string) => (k === key ? "elsewhere" : undefined),
+      homeOf: (k: string) =>
+        k === key
+          ? { device: "local-mini", at: "2026-11-28T00:00:00.000Z", how: "made" }
+          : undefined,
+      subscribe: () => () => {},
+    } as unknown as DeskHomes);
+    const named = (name: string) => [
+      {
+        deviceId: "node-mini",
+        localDeviceId: "local-mini",
+        name,
+        self: false,
+        online: true,
+        lastSeenAt: 1,
+      },
+    ];
+    windowRoster.take(named("Mac mini"));
+    try {
+      mount();
+      expect(cellActs()).toContain("words:Clock · On Mac mini");
+      act(() => windowRoster.take(named("Studio Mac")));
+      expect(cellActs()).toContain("words:Clock · On Studio Mac");
+    } finally {
+      off();
+      windowRoster.clear();
     }
   });
 

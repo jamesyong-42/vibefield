@@ -354,6 +354,14 @@ function placeholderOf(
   return { placeholder: placeholderWords(words.title, desktopOf(windowRoster, home.device)).label };
 }
 
+/** WO mend B (2026-11-28): the placeholder's words for the selection now, read as `readSelection` reads them. */
+function placeholderNow(desk: MountedDesk, entities: readonly Entity[]): string | undefined {
+  const [e] = entities;
+  const type = e === undefined ? undefined : desk.engine.world.get(e, PrefabId)?.id;
+  const words = typeof type === "string" ? (desk.words ?? plainWords)(type) : undefined;
+  return placeholderOf(desk, entities, words).placeholder;
+}
+
 /** WO-4 (2026-11-27): whether a selected object lives on another desktop, as the mounted desk's homes say. A home can
  * change under a selection that stands (a late claim's merge), so it is read again each publish, as a print's picture is.
  * WO mend A (2026-11-28, A7, A8): or is not run here at all — where it lives is settling, its home is one this build
@@ -402,7 +410,9 @@ function readFacts(anchor: SelectionAnchor, desk: MountedDesk, prev: BarFacts | 
     prev === null ||
     anchor.count === 0 ||
     (prev.selection.downloadable === downloadable(desk, entities) &&
-      prev.selection.elsewhere === livesElsewhere(desk, entities));
+      prev.selection.elsewhere === livesElsewhere(desk, entities) &&
+      // WO mend B (2026-11-28): and the kit's placeholder's words, which name a desktop the person may rename
+      prev.selection.placeholder === placeholderNow(desk, entities));
   if (
     prev !== null &&
     prev.key === key &&
@@ -598,10 +608,13 @@ function SelectionBarOn({
     // WO-4: where a selected object lives can change while the selection stands (its acts go or come), and the desk
     // may sleep through it
     const offHomes = subscribeHomes(() => read(false));
+    // WO mend B (2026-11-28): and the roster, whose names the kit's placeholder says (a rename, a desktop gone offline)
+    const offRoster = windowRoster.subscribe(() => read(false));
     return () => {
       offAnchor();
       offAtWork();
       offHomes();
+      offRoster();
     };
   }, [source, desk, fold]);
 

@@ -271,6 +271,84 @@ describe("WO-5 — where it lives, as the desk lends it", () => {
   });
 });
 
+// WO mend B (2026-11-28; the panel's K8): the pane's two acts' writes, held over the real type the host builds (the rows
+// plugins/browser-pane/test/home.test.ts names). Mute keeps the mute on this desktop and writes no board cell; a Device
+// choice writes the device and its cut to the board and the Custom device's settings to this desktop's store; a pane that
+// lives elsewhere is left as it is by both.
+describe("WO mend B — the pane's acts write where each prop lives", () => {
+  /** the act api a bar's act is run with on `d`: its world, and one transaction on its board */
+  const apiOn = (d: Desktop) => ({
+    world: d.ce.world,
+    transact: (fn: (tx: never) => void) => {
+      d.ce.step(16);
+      d.session.store.transaction(fn as never);
+      return true;
+    },
+  });
+
+  it("Mute keeps the mute on the pane's desktop, an undo step of nothing, and no board cell moves", async () => {
+    const { a, net, roster: r } = await board();
+    iceMakes(a, PANE);
+    await net.settleDown();
+    const [key] = keysOf(a, PANE);
+    if (key === undefined) throw new Error("no pane");
+    offs.push(publishHomes(a.homes));
+    const { local } = paneLocalOn(a, r);
+    pane.setKeeper(a.ce.world, local);
+    offs.push(() => pane.setKeeper(a.ce.world, undefined));
+    const before = cellOf(a, key, "props");
+    const sent = a.sent.length;
+    expect(pane.togglePaneSound(apiOn(a) as never, [a.entity(key) as Entity])).toBe(true);
+    await microtasks();
+    expect(a.store.entries.get(key)?.props).toMatchObject({ muted: true });
+    expect(cellOf(a, key, "props")).toEqual(before);
+    expect(a.sent.length).toBe(sent);
+  });
+
+  it("a Device choice cuts the pane on the board and keeps the Custom device's agent on its desktop", async () => {
+    const { a, net, roster: r } = await board();
+    iceMakes(a, PANE);
+    await net.settleDown();
+    const [key] = keysOf(a, PANE);
+    if (key === undefined) throw new Error("no pane");
+    offs.push(publishHomes(a.homes));
+    const { local } = paneLocalOn(a, r);
+    pane.setKeeper(a.ce.world, local);
+    offs.push(() => pane.setKeeper(a.ce.world, undefined));
+    const taken = { id: "custom", values: { width: 800, height: 600, agent: "Agent/2.0" } };
+    expect(pane.chooseDevice(apiOn(a) as never, [a.entity(key) as Entity], taken as never)).toBe(
+      true,
+    );
+    await microtasks();
+    expect(cellOf(a, key, "props")).toMatchObject({ device: "custom" });
+    expect(cellOf(a, key, "props")["userAgent"]).not.toBe("Agent/2.0");
+    expect(a.store.entries.get(key)?.props).toMatchObject({
+      userAgentMode: "custom",
+      userAgent: "Agent/2.0",
+    });
+  });
+
+  it("neither act writes anything of a pane that lives on another desktop", async () => {
+    const { a, b, net, roster: r } = await board();
+    iceMakes(a, PANE);
+    await net.settleDown();
+    const [key] = keysOf(b, PANE);
+    if (key === undefined) throw new Error("no pane");
+    offs.push(publishHomes(b.homes));
+    const { local } = paneLocalOn(b, r);
+    pane.setKeeper(b.ce.world, local);
+    offs.push(() => pane.setKeeper(b.ce.world, undefined));
+    const e = b.entity(key) as Entity;
+    const sent = b.sent.length;
+    expect(pane.togglePaneSound(apiOn(b) as never, [e])).toBe(false);
+    // (a choice's one transaction stands, empty: ICE answers it written; nothing of the pane is in it)
+    pane.chooseDevice(apiOn(b) as never, [e], { id: "phone" } as never);
+    await microtasks();
+    expect(b.store.sets).toEqual([]);
+    expect(b.sent.length).toBe(sent);
+  });
+});
+
 describe("WO-5 — the kit's placeholder", () => {
   it("a where-made kind that draws no face of its own elsewhere says its title over 'On ‹Mac›', where its acts would stand", () => {
     const said = placeholderWords("Clock", { name: "Mac mini" });

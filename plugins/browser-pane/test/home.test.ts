@@ -348,7 +348,8 @@ describe("WO-5 — the COVERED pane, on a desktop it does not live on", () => {
 });
 
 // (Its acts' writes — the mute and the Custom device's settings kept here, the device and its cut on the board — are held
-// in field-app's desk-homes-kinds.test.ts, over the real type the host builds from this manifest.)
+// in field-app's desk-homes-kinds.test.ts, "WO mend B — the pane's acts write where each prop lives", over the real type the
+// host builds from this manifest. *Corrected 2026-11-28 (WO mend B):* no row there held them until then.)
 describe("WO-5 — its acts read what it keeps", () => {
   it("Mute says Unmute for a pane muted on this desktop, whatever the board says; the Custom agent offered is the one kept here", () => {
     const h = fakeHomes({
