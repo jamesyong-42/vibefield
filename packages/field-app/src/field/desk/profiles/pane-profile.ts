@@ -136,12 +136,27 @@ export function profileAtMaking(
 }
 
 /**
+ * BP mend 3 (2026-11-28; DESIGN.md §8 "A pane's browser profile", "When its profile is gone"; §9's words, ‹draft›) — what
+ * the badge of a pane whose profile is GONE says: unlit (no light), in words for its state, which agree with its notice's
+ * ("This page's browser profile was deleted", "… isn't on this Mac"). Its list offers the others.
+ */
+export const PROFILE_GONE_WORDS: Readonly<Record<"removed" | "unknown", string>> = {
+  removed: "Profile deleted",
+  unknown: "Not on this Mac",
+};
+
+/** An unlit badge's light: none (the SDK's `PaneBadge.color` "", which no light is). */
+export const UNLIT = "";
+
+/**
  * BP-S4 (2026-11-28; DESIGN.md §8 "A pane's browser profile", "When") — THE BADGE EACH PANE WEARS, lent under the SDK's
  * `PANE_BADGES`: its profile's name and light where its pages open in one of this Mac's named profiles. None for Default
  * (and so for every pane while no second profile exists), none for a run's pane (its pages never use a person's profiles:
- * its run's reading, and one that can't be read, wears none), none for a pane that does not live here, and none while its
- * profile is gone or can't be read (its face says so). It tells the kind when any may have moved: this Mac's list moved (a
- * profile made, renamed, given another light, deleted) or a pane's kept profile did (a switch).
+ * its run's reading, and one that can't be read, wears none), none for a pane that does not live here, and none while this
+ * Mac's list can't be read (its face says so, and nothing could be offered). It tells the kind when any may have moved:
+ * this Mac's list moved (a profile made, renamed, given another light, deleted) or a pane's kept profile did (a switch).
+ * BP mend 3 (2026-11-28): a pane whose profile was deleted, or is one this Mac does not list, wears an UNLIT badge in words
+ * for that state (`PROFILE_GONE_WORDS`) — its notice says to open it in another from its badge, so it has one to open.
  */
 export function paneBadgesOf(deps: {
   readonly engine: CanvasEngine;
@@ -155,9 +170,11 @@ export function paneBadgesOf(deps: {
     badge(key) {
       if (!deps.livesHere(key) || deps.runOf(key).is !== "none") return undefined;
       const reading = paneProfileOf(deps.engine, key, deps.list());
-      return reading.is === "listed"
-        ? { text: reading.record.label, color: reading.record.color }
-        : undefined;
+      if (reading.is === "listed")
+        return { text: reading.record.label, color: reading.record.color };
+      if (reading.is === "failed" && reading.why !== "unreadable")
+        return { text: PROFILE_GONE_WORDS[reading.why], color: UNLIT };
+      return undefined;
     },
     changed(listener) {
       const offList = deps.onList(listener);

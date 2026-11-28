@@ -33,6 +33,11 @@
 // BP-S5a (2026-11-27) — and each pane's BADGE: the browser profile the host says it wears (`PANE_BADGES`, by its durable key —
 // the profile is kept on its Mac, off the board), read tolerantly; when the host says a badge moved, the panes it answered
 // for are remade. None lent: none worn.
+//
+// BP mend 3 (2026-11-28; DESIGN.md §8 "A pane's browser profile", "The bar's cell") — the bar's cell SAYS ITS REFUSALS: ICE's
+// act shows no words of its own, so a switch or a New browser profile… the host refuses is said on the refused pane's
+// capsule for a moment (its momentary "saying", as a refused download is), in the host's words — a name taken, this Mac's
+// most, a store that would not keep it. A pane already in the profile taken is not switched again.
 
 import {
   BROWSER_NAVIGATION,
@@ -40,6 +45,7 @@ import {
   type BrowserNavigationCommand,
   type BrowserProfileBadgeAt,
   type BrowserProfiles,
+  type BrowserProfileTaken,
   DESK_HOLD,
   DESK_HOMES,
   type DeskHold,
@@ -65,6 +71,7 @@ import {
   type PaneBadges,
   pageDocument,
   pageFavicon,
+  REFUSAL_SAY_MS,
   refusalWords,
 } from "./head";
 import { stillBadge, stillNotice } from "./head-still";
@@ -398,6 +405,44 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     }
     badges = { source, unwatch };
   };
+  /** BP-S5a — the badge `e` wears as the host says it, read tolerantly (its source told to say when badges move). */
+  const badgeFor = (e: Entity): HeadBadge | undefined => {
+    const source = host?.use?.(PANE_BADGES);
+    if (source === undefined) return undefined;
+    watch(source);
+    badged.add(e);
+    // (an entity the document keys no longer wears the badge it last wore, until it is forgotten: last-answer.ts)
+    return badgeWas.of(
+      e,
+      (key) => {
+        try {
+          return badgeOf(source.badge(key));
+        } catch {
+          // a host that throws is a host that says nothing: no badge, never a struck kind
+          return undefined;
+        }
+      },
+      undefined,
+    );
+  };
+  /** BP mend 3 — what each pane's capsule says of a refused switch, until when (set at the first tick after it). */
+  const said = new Map<Entity, { readonly words: string; until: number | undefined }>();
+  let sayClock = 0;
+  /** The host's answer to a switch, read tolerantly: a refusal in words is said on pane `e`'s capsule for a moment. */
+  const told = (e: Entity, taken: BrowserProfileTaken | undefined): void => {
+    const words = taken?.is === "refused" ? taken.said : undefined;
+    if (typeof words !== "string" || words.trim() === "") return;
+    said.set(e, { words: words.trim(), until: undefined });
+    host?.remake?.(e);
+    host?.wake?.();
+  };
+  const choose = (e: Entity, key: string, id: string): void => {
+    if (profiles === undefined) return;
+    void profiles.choose(key, id).then(
+      (taken) => told(e, taken),
+      () => undefined,
+    );
+  };
   return {
     head(e, S, state, tpu) {
       doors();
@@ -481,7 +526,9 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     },
     saying(e) {
       const refusal = live.saying(e);
-      return refusal === undefined ? undefined : refusalWords(refusal);
+      if (refusal !== undefined) return refusalWords(refusal);
+      const s = said.get(e);
+      return s !== undefined && (s.until === undefined || sayClock < s.until) ? s.words : undefined;
     },
     get notices() {
       return notices;
@@ -495,52 +542,44 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     openList,
     profileOf: ownOf,
     profileChoices(entities) {
-      if (profiles === undefined || entities.length === 0) return undefined;
+      const [first] = entities;
+      if (profiles === undefined || first === undefined) return undefined;
+      // BP mend 3: a gone profile's panes are named in their badge's words
       return profileChoices(
         profiles,
         entities.map((e) => ownOf(e)),
+        badgeFor(first)?.text,
       );
     },
     chooseProfile(entities, taken) {
       if (profiles === undefined || taken === undefined || entities.length === 0) return false;
-      const keys: string[] = [];
+      const panes: { readonly e: Entity; readonly key: string; readonly own: string }[] = [];
       for (const e of entities) {
-        const key = ownOf(e) === undefined ? undefined : host?.keyOf?.(e);
-        if (key === undefined) return false;
-        keys.push(key);
+        const own = ownOf(e);
+        const key = own === undefined ? undefined : host?.keyOf?.(e);
+        if (own === undefined || key === undefined) return false;
+        panes.push({ e, key, own });
       }
       if (taken.id === NEW_PROFILE) {
         const name = taken.values?.name;
-        const [first, ...rest] = keys;
+        const [first, ...rest] = panes;
         if (typeof name !== "string" || name.trim() === "" || first === undefined) return false;
-        // made once, then each other pane taken to it (DESIGN.md §8: a profile taken opens each of them in it)
-        void profiles.create(first, name).then((made) => {
-          if (made.is === "chosen") for (const key of rest) void profiles.choose(key, made.id);
-        });
+        // made once, then each other pane taken to it (DESIGN.md §8: a profile taken opens each of them in it); a refusal
+        // is said on the pane it was asked for
+        void profiles.create(first.key, name).then(
+          (made) => {
+            if (made?.is !== "chosen") told(first.e, made);
+            else for (const pane of rest) choose(pane.e, pane.key, made.id);
+          },
+          () => undefined,
+        );
         return true;
       }
-      for (const key of keys) void profiles.choose(key, taken.id);
+      // (a pane already in it — a gone profile's own row among them — is not switched again)
+      for (const pane of panes) if (pane.own !== taken.id) choose(pane.e, pane.key, taken.id);
       return true;
     },
-    badge(e) {
-      const source = host?.use?.(PANE_BADGES);
-      if (source === undefined) return undefined;
-      watch(source);
-      badged.add(e);
-      // (an entity the document keys no longer wears the badge it last wore, until it is forgotten: last-answer.ts)
-      return badgeWas.of(
-        e,
-        (key) => {
-          try {
-            return badgeOf(source.badge(key));
-          } catch {
-            // a host that throws is a host that says nothing: no badge, never a struck kind
-            return undefined;
-          }
-        },
-        undefined,
-      );
-    },
+    badge: badgeFor,
     drop(e) {
       // A sample is recorded with no face every time. Only losing an actual page cancels an in-flight press.
       if (live.opened(e) !== undefined) pressing.delete(e);
@@ -562,10 +601,25 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     // the faces' takes and asks answer nothing of their own: a landed frame asks a redraw, new words a remake of its pane
     tick: (now) => {
       live.tick(now);
+      // BP mend 3: a refusal's moment starts at the first tick after it, and its pane is made again when it ends
+      sayClock = now;
+      for (const [e, s] of said) {
+        if (s.until === undefined) s.until = now + REFUSAL_SAY_MS;
+        else if (now >= s.until) {
+          said.delete(e);
+          host?.remake?.(e);
+        }
+      }
       return waiting();
     },
-    due: (now) =>
-      Math.min(waiting() ? now + PAGE_REMAKE_MS / 3 : Number.POSITIVE_INFINITY, live.due(now)),
+    due: (now) => {
+      let next = Math.min(
+        waiting() ? now + PAGE_REMAKE_MS / 3 : Number.POSITIVE_INFINITY,
+        live.due(now),
+      );
+      for (const s of said.values()) next = Math.min(next, Math.max(now, s.until ?? now));
+      return next;
+    },
     // a page made after its record (a deferred one) changes how the pane looks with no fact of its own moving
     landed: (e) => doors()?.made(e as number) ?? 0,
     laid(e, G, ext, zoom) {
@@ -720,6 +774,7 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       ownWas.forget(e);
       badged.delete(e);
       placed.delete(e);
+      said.delete(e);
     },
     dispose() {
       for (const e of [...noticeRows.keys()]) releaseNotice(e);
@@ -731,6 +786,7 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       badges?.unwatch?.();
       badges = undefined;
       badged.clear();
+      said.clear();
       live.dispose();
       heads.clear();
       saying.clear();

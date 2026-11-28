@@ -289,17 +289,40 @@ describe("BP-S4 — the badge each pane wears, lent under PANE_BADGES", () => {
     expect((await badges({ stored: HOME }).of()).badge).toEqual({ text: "Home", color: "aqua" });
   });
 
-  it("none for Default, a run's pane, one living elsewhere, nor a profile gone or unread", async () => {
+  it("none for Default, a run's pane, one living elsewhere, nor while this Mac's list is unread", async () => {
     for (const [what, over] of [
       ["Default", { stored: "desk" }],
       ["names none", { stored: "" }],
       ["a run's pane", { stored: WORK, run: "01JA7RUNAAAAAAAAAAAAAAAAAA" }],
       ["elsewhere", { stored: WORK, here: false }],
-      ["deleted", { stored: GONE }],
+      ["deleted elsewhere", { stored: GONE, here: false }],
       ["unreadable", { stored: WORK, list: { is: "unreadable" } as const }],
       ["waiting", { stored: WORK, list: { is: "waiting" } as const }],
     ] as const)
       expect((await badges(over).of()).badge, what).toBeUndefined();
+  });
+
+  // BP mend 3 (2026-11-28; §8 "When its profile is gone"): its notice says "Open it in another from its badge", so a pane
+  // whose profile was deleted, or is one this Mac does not list, wears a badge to open: unlit, in words for its state
+  it("a pane whose profile is gone wears an UNLIT badge in words for its state — deleted, or not on this Mac", async () => {
+    expect((await badges({ stored: GONE }).of()).badge).toEqual({
+      text: "Profile deleted",
+      color: "",
+    });
+    expect((await badges({ stored: "p-other000000000000000" }).of()).badge).toEqual({
+      text: "Not on this Mac",
+      color: "",
+    });
+    // a stored value that is no profile's id names none this Mac could list
+    expect((await badges({ stored: "not a profile" }).of()).badge).toEqual({
+      text: "Not on this Mac",
+      color: "",
+    });
+    // and one that names no profile id this Mac lists, with no list on this host (a harness): not on this Mac
+    expect((await badges({ stored: WORK, list: { is: "absent" } as const }).of()).badge).toEqual({
+      text: "Not on this Mac",
+      color: "",
+    });
   });
 
   it("tells the pane when a badge may have moved: the list moved (a rename, a light, a delete) or a kept profile did (a switch)", async () => {

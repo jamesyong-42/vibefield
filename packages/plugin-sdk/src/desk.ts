@@ -345,9 +345,13 @@ export const BROWSER_NAVIGATION = serviceKey<BrowserNavigation>("vibefield.brows
  * (`KindHost.keyOf`). It answers none for Default (and so for every pane while no second profile exists), for a run's pane
  * (its pages never use a person's profiles) and for a pane that lives on another desktop. A kind reads the answer
  * tolerantly: it is another package's.
+ * BP mend 3 (2026-11-28): a pane whose profile is GONE (deleted on this Mac, or one this Mac does not list) wears an UNLIT
+ * badge: `text` says that state ("Profile deleted", "Not on this Mac"), and `color` is "" — no light. Its list offers the
+ * other profiles. A kind draws a light it does not know as none.
  */
 export interface PaneBadge {
   readonly text: string;
+  /** The light's id (violet, aqua, rose or lime), or "" for an unlit badge. */
   readonly color: string;
 }
 

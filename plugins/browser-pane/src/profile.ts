@@ -28,6 +28,8 @@ export const PROFILE_WORDS = {
   label: "Browser profile",
   create: "New browser profile…",
   name: "Name",
+  /** BP mend 3: a pane's profile this Mac's list does not hold, where its host says no words for it (‹draft›). */
+  gone: "Not on this Mac",
 } as const;
 
 /** `person` (DESIGN.md §8 "The bar's cell": its glyph as the page drew it, ‹draft›): a head over shoulders, 24 square. */
@@ -46,10 +48,14 @@ const swatchOf = (light: string | null): string | undefined =>
  * pane is in marked (none marked while they stand in different ones: the pill says Mixed), then New browser profile…
  * asking for a Name. Undefined — nothing offered — where the list can't be read, or a pane is none of the person's
  * (`owns` holds an undefined: a run's pane, one living elsewhere).
+ * BP mend 3 (2026-11-28; DESIGN.md §8 "When its profile is gone"): panes all in ONE profile the list does not hold (deleted,
+ * or not on this Mac) are not Mixed: the cell names that state in `gone`'s words (their badge's), marked, at the list's
+ * head in a group of its own, and the list offers the others. Taking it switches nothing.
  */
 export function profileChoices(
   profiles: Pick<BrowserProfiles, "list">,
   owns: readonly (string | undefined)[],
+  gone?: string,
 ): ActChoice[] | undefined {
   const first = owns[0];
   if (first === undefined || owns.some((own) => own === undefined)) return undefined;
@@ -71,6 +77,8 @@ export function profileChoices(
       ...(profile.id === on ? { current: true } : {}),
     };
   });
+  if (on !== undefined && !list.some((profile) => profile.id === on))
+    rows.unshift({ id: on, label: gone ?? PROFILE_WORDS.gone, group: "gone", current: true });
   rows.push({
     id: NEW_PROFILE,
     label: PROFILE_WORDS.create,

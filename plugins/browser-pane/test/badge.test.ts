@@ -5,6 +5,8 @@
 // head with no badge is the head it was: the same key, the same layout. No GPU and no DOM: the head is drawn on a context
 // that measures every letter at half its size (a Node canvas is the head maker's alone — imports.test.ts).
 import {
+  BROWSER_PROFILES,
+  type BrowserProfiles,
   DEFAULT_GRID,
   type Entity,
   kindPalette,
@@ -779,6 +781,31 @@ describe("the kind wears it: its head says the badge, its record the light — a
     const r = k.record(k.resolve(ctx) as PaneGeometry, ctx) as PaneInstance;
     expect(r.badge).toBeUndefined();
     expect(r.head.key.includes("badge")).toBe(false);
+  });
+
+  // BP mend 3 (2026-11-28): a refused switch is said on the capsule of a pane that shows no page as well (the sample's)
+  it("a refused switch's words are on the head of a pane that shows no page (the bar's cell says its refusal)", async () => {
+    const profiles: BrowserProfiles = {
+      list: () => [{ id: "desk", name: "Default", light: null }],
+      own: () => "desk",
+      choose: async () => ({ is: "refused", said: "Couldn’t save that. Try again." }),
+      create: async () => ({ is: "refused", said: "Couldn’t save that. Try again." }),
+    };
+    const local = createPaneLocal({
+      pass: () => undefined,
+      use: <T>(key: { name: string }) =>
+        (key.name === HEAD_RASTER.name
+          ? raster
+          : key.name === BROWSER_PROFILES.name
+            ? profiles
+            : undefined) as T | undefined,
+      keyOf: (e: Entity) => `peer-${e}`,
+    });
+    local.chooseProfile?.([1 as Entity], { id: "p-work00000000000000" });
+    await new Promise((done) => setTimeout(done, 0));
+    const ctx = ctxOf({}, local);
+    const r = k.record(k.resolve(ctx) as PaneGeometry, ctx) as PaneInstance;
+    expect(r.head.key.includes("say:Couldn’t save that. Try again.")).toBe(true);
   });
 
   it("by night its light lays a pool on the mat, so a blank pane's quad grows by the glow's reach, as a lit page's does", () => {

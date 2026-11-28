@@ -240,3 +240,99 @@ describe("BP mend 2 — the badge's list on its catalog plate", () => {
     expect(host.contains(document.activeElement)).toBe(false);
   });
 });
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "A choice's list", its keys; the bar's own choice list is the model) — THE BADGE'S LIST
+// HOLDS THE KEYBOARD: ↑ and ↓ walk its rows, Return takes the focused row and Space presses it, and no key reaches the
+// desk's keymap while it is open (no nudge, no pick-up, no delete). The desk's keymap is ICE's `attachKeymap`, which acts
+// on a key no one prevented; `deskKeys` stands in for it here, on the window's bubble. The first row takes the focus once
+// the list is placed, never while it is hidden.
+describe("BP mend 3 — the badge's list holds the keyboard", () => {
+  const items = () => [...host.querySelectorAll<HTMLButtonElement>(".vf-menu-row")];
+  let reached: string[];
+  const deskKeys = (event: KeyboardEvent) => {
+    if (!event.defaultPrevented) reached.push(event.key);
+  };
+  beforeEach(() => {
+    reached = [];
+    window.addEventListener("keydown", deskKeys);
+  });
+  afterEach(() => window.removeEventListener("keydown", deskKeys));
+  const press = (key: string, on: EventTarget = document.activeElement ?? document.body) =>
+    act(() => {
+      on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+
+  it("the first row takes the focus once the list is placed, never while it is hidden", () => {
+    const seen: (string | null)[] = [];
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (this: HTMLElement, opts?: FocusOptions) {
+      const at = this.closest(".vf-profile-menu");
+      seen.push(at === null ? "outside" : at.hasAttribute("data-placed") ? "placed" : "hidden");
+      focus.call(this, opts);
+    };
+    try {
+      render();
+      open(doorOf().door);
+    } finally {
+      HTMLElement.prototype.focus = focus;
+    }
+    expect(seen).toEqual(["placed"]);
+    expect(document.activeElement).toBe(rows()[0]);
+  });
+
+  it("↓ and ↑ walk its rows, round its ends, and never reach the desk", () => {
+    render();
+    open({ ...doorOf().door, openSettings: () => true });
+    expect(document.activeElement).toBe(items()[0]);
+    press("ArrowDown");
+    expect(document.activeElement).toBe(items()[1]);
+    press("ArrowDown");
+    press("ArrowDown");
+    press("ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Browser settings…");
+    press("ArrowDown");
+    expect(document.activeElement).toBe(items()[0]);
+    press("ArrowUp");
+    expect(document.activeElement?.textContent).toBe("Browser settings…");
+    expect(reached).toEqual([]);
+  });
+
+  it("Return takes the focused row: the host's switch, and the list closes — the desk picks nothing up", async () => {
+    const d = doorOf();
+    render();
+    open(d.door);
+    press("ArrowDown");
+    press("ArrowDown");
+    press("Enter");
+    await settle();
+    expect(d.choose.mock.calls).toEqual([["pane-1", HOME]]);
+    expect(store.state()).toBeNull();
+    expect(reached).toEqual([]);
+  });
+
+  it("Space presses the focused row (New browser profile… opens its Name field), and the desk does not pan", () => {
+    render();
+    open(doorOf().door);
+    press("ArrowUp");
+    expect(document.activeElement?.textContent).toBe("New browser profile…");
+    press(" ");
+    expect(host.querySelector(".vf-profile-menu-input")).not.toBeNull();
+    expect(reached).toEqual([]);
+  });
+
+  it("no key reaches the desk's keymap while it is open — not from a row, not from the page behind it", () => {
+    render();
+    open(doorOf().door);
+    for (const key of ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "x"]) press(key);
+    // the focus gone back to the page (a press on the desk's canvas): its keys are still held, and nothing is taken
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (const key of ["Backspace", "Delete", "Enter", " "]) press(key, document.body);
+    expect(reached).toEqual([]);
+    expect(store.state()).not.toBeNull();
+    // closed, the desk's keys are the desk's again
+    press("Escape");
+    expect(store.state()).toBeNull();
+    press("Backspace", document.body);
+    expect(reached).toEqual(["Backspace"]);
+  });
+});

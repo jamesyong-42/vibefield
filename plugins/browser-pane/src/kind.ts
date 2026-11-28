@@ -370,7 +370,8 @@ export function browserPaneKind(
         S,
         words?.info,
         local?.icon(ctx.entity, words?.info),
-        face === undefined ? undefined : local?.saying(ctx.entity),
+        // (BP mend 3: and a refused switch's words, which need no page)
+        local?.saying(ctx.entity),
         still !== undefined && failed === undefined,
         {
           interactive: ctx.held !== undefined,

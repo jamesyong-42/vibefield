@@ -392,3 +392,129 @@ describe("a switch opens a face of the new profile (finding 1)", () => {
     expect(sources.opened).toEqual(["pane-1", "pane-1"]);
   });
 });
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "When its profile is gone", "The bar's cell") — A PANE WHOSE PROFILE IS GONE can still
+// be switched from the bar: its cell names that state in its badge's words (the host's), never Mixed; the list offers the
+// others and New browser profile…; taking the state's own row switches nothing.
+describe("BP mend 3 — the bar's cell over a pane whose profile is gone", () => {
+  const GONE = "p-gone00000000000000";
+  const ctxOf = (world: World, entities: number[]) => ({
+    world,
+    entities: entities as Entity[],
+    props: () => ({}),
+    local: undefined,
+  });
+  const badgesOf = (text: string) => ({ badge: () => ({ text, color: "" }) });
+
+  it("names the state in its badge's words, marked at the list's head — never Mixed — and offers the others", () => {
+    const p = profilesHost({ "pane-1": GONE });
+    const world = {} as World;
+    setKeeper(
+      world,
+      createPaneLocal(
+        hostOf({
+          [BROWSER_PROFILES.name]: p.profiles,
+          "vibefield.browser-pane.badges": badgesOf("Profile deleted"),
+        }),
+      ),
+    );
+    const [cell] = PANE_ACTS;
+    const rows = cell?.choices?.(ctxOf(world, [1])) ?? [];
+    expect(rows.map((c) => [c.id, c.label, c.current === true, c.group])).toEqual([
+      [GONE, "Profile deleted", true, "gone"],
+      ["desk", "Default", false, "profiles"],
+      ["p-work00000000000000", "Work", false, "profiles"],
+      ["p-home00000000000000", "Home", false, "profiles"],
+      [NEW_PROFILE, "New browser profile…", false, "new"],
+    ]);
+    // taking it switches nothing; taking another switches the pane
+    cell?.run({ world, entities: [1] as Entity[] } as never, { id: GONE });
+    expect(p.chose).toEqual([]);
+    cell?.run({ world, entities: [1] as Entity[] } as never, { id: "p-work00000000000000" });
+    expect(p.chose).toEqual([["pane-1", "p-work00000000000000"]]);
+    setKeeper(world, undefined);
+  });
+
+  it("two panes, one gone and one in Work, are Mixed; two in the same gone profile are named", () => {
+    const p = profilesHost();
+    expect(
+      profileChoices(p.profiles, [GONE, "p-work00000000000000"], "Profile deleted")?.some(
+        (c) => c.current,
+      ),
+    ).toBe(false);
+    expect(
+      profileChoices(p.profiles, [GONE, GONE], "Profile deleted")?.find((c) => c.current)?.label,
+    ).toBe("Profile deleted");
+  });
+});
+
+// BP mend 3 (2026-11-28; DESIGN.md §8 "A pane's browser profile": a refusal "in §9's words wherever it was asked") — THE
+// BAR'S CELL SAYS EVERY REFUSAL. ICE's act shows no words of its own, so the refused pane's capsule says the host's words
+// for a moment (its momentary "saying"): a name taken, this Mac's most, a store that would not keep it. And with several
+// panes selected, New browser profile… switches the others to the profile just made.
+describe("BP mend 3 — the bar's cell says its refusals", () => {
+  const refusing = (said: string, on: "create" | "choose") => {
+    const p = profilesHost({ "pane-1": "desk", "pane-2": "desk" });
+    const refused = async (): Promise<BrowserProfileTaken> => ({ is: "refused", said });
+    return {
+      ...p,
+      profiles: { ...p.profiles, ...(on === "create" ? { create: refused } : { choose: refused }) },
+    };
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+
+  for (const [what, said] of [
+    ["a name taken", "There’s already a profile named Work."],
+    [
+      "this Mac's most",
+      "This Mac keeps at most 63 browser profiles besides Default. Delete one to make another.",
+    ],
+    ["a save refused", "Couldn’t save that. Try again."],
+  ] as const)
+    it(`New browser profile… refused (${what}): the pane's capsule says the host's words for a moment`, async () => {
+      const p = refusing(said, "create");
+      const world = {} as World;
+      const remade: number[] = [];
+      const local = createPaneLocal({
+        ...(hostOf({ [BROWSER_PROFILES.name]: p.profiles }) as object),
+        remake: (e: Entity) => remade.push(e as number),
+        wake: () => {},
+      } as unknown as KindHost);
+      setKeeper(world, local);
+      const [cell] = PANE_ACTS;
+      cell?.run({ world, entities: [1, 2] as Entity[] } as never, {
+        id: NEW_PROFILE,
+        values: { name: "Work" },
+      });
+      await settle();
+      expect(local.saying(1 as Entity)).toBe(said);
+      expect(local.saying(2 as Entity)).toBeUndefined();
+      expect(remade).toContain(1);
+      // its moment: from the first tick after it, then the pane is made again saying its address
+      local.tick?.(1000);
+      expect(local.saying(1 as Entity)).toBe(said);
+      expect(local.due?.(1000)).toBeLessThanOrEqual(1000 + 2600);
+      local.tick?.(1000 + 2600);
+      expect(local.saying(1 as Entity)).toBeUndefined();
+      setKeeper(world, undefined);
+    });
+
+  it("a switch refused is said on each pane it was refused for", async () => {
+    const p = refusing("Couldn’t save that. Try again.", "choose");
+    const world = {} as World;
+    const local = createPaneLocal({
+      ...(hostOf({ [BROWSER_PROFILES.name]: p.profiles }) as object),
+      remake: () => {},
+      wake: () => {},
+    } as unknown as KindHost);
+    setKeeper(world, local);
+    const [cell] = PANE_ACTS;
+    cell?.run({ world, entities: [1, 2] as Entity[] } as never, { id: "p-work00000000000000" });
+    await settle();
+    expect([local.saying(1 as Entity), local.saying(2 as Entity)]).toEqual([
+      "Couldn’t save that. Try again.",
+      "Couldn’t save that. Try again.",
+    ]);
+    setKeeper(world, undefined);
+  });
+});

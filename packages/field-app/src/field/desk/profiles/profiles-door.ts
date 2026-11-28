@@ -20,6 +20,8 @@ import type { WindowProfilesState } from "./window-profiles";
 // the list as the Browser's rows check it) and switches the pane to it. Refusals are said in the form's words, never an
 // error's text. A run's pane and one that lives on another desktop are none of the person's here: nothing is offered for
 // them and nothing is written.
+// BP mend 3 (2026-11-28): a profile this door made may be chosen for another pane before main's change reaches the window
+// (New browser profile… over several panes: each of them opens in it), until the list says it was deleted.
 // BP mend 2 (2026-11-28; §8 "Its list"): Browser settings… opens the Browser's page in Plugins…, never Settings. The page
 // is the one of the plugin whose kind the pane is, as the window's registry names it (`ownerOf`), so the host spells no
 // plugin's id; it opens through the frame's one way into Plugins… (`openPage`, ChromeLayer's `openPlugins`).
@@ -63,6 +65,17 @@ const refused = (said: string): BrowserProfileTaken => ({ is: "refused", said })
 
 export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
   const { ownerOf, openPage } = deps;
+  /** The profiles this door made: choosable before the window's list hears of them. */
+  const made = new Set<string>();
+  const choosable = (id: string): boolean => {
+    const now = deps.list();
+    if (now.is !== "listed") return false;
+    if (id === BROWSER_DESK_PROFILE_REF || now.list.profiles.some((p) => p.id === id)) {
+      made.delete(id);
+      return true;
+    }
+    return made.has(id) && !now.list.removed.includes(id);
+  };
   const choices = (): BrowserProfileChoice[] | undefined => {
     const now = deps.list();
     if (now.is !== "listed") return undefined;
@@ -97,8 +110,7 @@ export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
     own,
     async choose(key, id) {
       if (own(key) === undefined) return refused(BROWSER_ROW_WORDS.saveRefused);
-      if (!(choices() ?? []).some((choice) => choice.id === id))
-        return refused(BROWSER_ROW_WORDS.saveRefused);
+      if (!choosable(id)) return refused(BROWSER_ROW_WORDS.saveRefused);
       return switchTo(key, id);
     },
     async create(key, name) {
@@ -115,18 +127,19 @@ export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
       const taken = takenBy(listed.list, name, null);
       if (taken !== null) return refused(BROWSER_ROW_WORDS.taken(taken));
       const color = nextLight(listed.list.profiles.map((profile) => profile.color));
-      let made: Awaited<ReturnType<FieldBrowserProfilesHost["create"]>>;
+      let done: Awaited<ReturnType<FieldBrowserProfilesHost["create"]>>;
       try {
-        made = await main.create({ label: name.trim(), color });
+        done = await main.create({ label: name.trim(), color });
       } catch {
         return refused(BROWSER_ROW_WORDS.saveRefused);
       }
-      if (made.status !== "done")
+      if (done.status !== "done")
         return refused(
-          made.reason === "full" ? BROWSER_ROW_WORDS.profilesFull : BROWSER_ROW_WORDS.saveRefused,
+          done.reason === "full" ? BROWSER_ROW_WORDS.profilesFull : BROWSER_ROW_WORDS.saveRefused,
         );
       // (main made it: the window's own list hears of it by main's change, maybe after this answer)
-      return switchTo(key, made.profile.id);
+      made.add(done.profile.id);
+      return switchTo(key, done.profile.id);
     },
     ...(deps.openList === undefined ? {} : { openList: deps.openList }),
     ...(ownerOf === undefined || openPage === undefined

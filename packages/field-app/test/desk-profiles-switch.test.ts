@@ -225,6 +225,29 @@ describe("BP-S5b — the window's switch, lent under BROWSER_PROFILES", () => {
     expect(full.is === "refused" ? full.said : "").toMatch(/at most 63 browser profiles/);
   });
 
+  // BP mend 3 (2026-11-28; §8 "Panes in different profiles … a profile taken opens each of them in it"): the others are
+  // switched to the profile just made by this door, whether or not main's change has reached the window yet
+  it("New browser profile… over several panes: the others switch to it before the window's list has heard of it", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const a = hostMakes(d);
+    const b = hostMakes(d);
+    await microtasks();
+    const state = { now: listed() };
+    const { door, kept } = doorOf(d, { state });
+    const made = await door.create(a, "Clients");
+    expect(made).toEqual({ is: "chosen", id: "p-made0000000000000000" });
+    // (the window's list still says Work and Home: main's change has not arrived)
+    await expect(door.choose(b, "p-made0000000000000000")).resolves.toEqual({
+      is: "chosen",
+      id: "p-made0000000000000000",
+    });
+    expect(kept.map(([key]) => key)).toEqual([a, b]);
+    // once the list says it was deleted, it is refused like any other
+    state.now = listed({ ...LIST, removed: ["p-made0000000000000000"] });
+    expect((await door.choose(a, "p-made0000000000000000")).is).toBe("refused");
+  });
+
   it("BOTH DOORS land the same profile: the badge's list and the bar's cell reach the one switch", async () => {
     const d = homesWith({ now: listed() });
     await microtasks();

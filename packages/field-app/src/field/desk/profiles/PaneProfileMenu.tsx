@@ -37,6 +37,21 @@ import {
 // open the Browser's page in Plugins… and the list closes (one the host could not open stays, saying nothing). A catalog
 // plate mounts this view over a fixture door and a list that stands, binding none of the window's closers and taking no
 // focus (`bindWindow`, `takeFocus`), as the Plugins plates bind no Esc.
+// BP mend 3 (2026-11-28; §8 "A choice's list", its keys): it HOLDS THE KEYBOARD as the bar's own choice list does — ↑ and ↓
+// walk its rows round their ends, Return takes the focused row and Space presses it — and while it stands open no key
+// reaches the desk's keymap (ICE's, which acts on a key no one prevented): no nudge, no pick-up, no delete, no pan. Its
+// Name field takes its own keys (the desk's keymap leaves an editable target alone), and the chords that are not the
+// desk's own (the palette's, a window's) pass. The first row takes the focus once the list is placed, never while it is
+// hidden (a hidden element takes no focus), and once.
+
+/** The desk keymap's chords (ICE's `attachKeymap`: undo, redo, duplicate, select all, tape), held while the list is open. */
+const DESK_CHORDS = new Set(["z", "d", "a", "l"]);
+/** Keys that only say a modifier is down: the desk's pointer reads them, and nothing acts on them. */
+const MODIFIERS = new Set(["Shift", "Meta", "Alt", "Control", "CapsLock", "Fn"]);
+
+const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName));
 
 export interface PaneProfileMenuProps {
   /** The desk is not shown now (a covered view, the board out, a sheet): the list closes. */
@@ -116,33 +131,72 @@ function ProfileMenuOpenView({
     const onDown = (ev: PointerEvent) => {
       if (ref.current?.contains(ev.target as Node) !== true) close();
     };
+    const hold = (ev: KeyboardEvent) => {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    };
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
+        hold(ev);
         close();
+        return;
       }
+      if (isTyping(ev.target) || MODIFIERS.has(ev.key)) return;
+      const root = ref.current;
+      const items = root === null ? [] : [...root.querySelectorAll<HTMLElement>(".vf-menu-row")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        hold(ev);
+        const down = ev.key === "ArrowDown";
+        const n = items.length;
+        const next = at < 0 ? (down ? 0 : n - 1) : (at + (down ? 1 : n - 1)) % n;
+        items[next]?.focus({ preventScroll: true });
+        return;
+      }
+      if (ev.key === "Enter" || ev.key === " ") {
+        hold(ev);
+        if (!ev.repeat) items[at]?.click();
+        return;
+      }
+      // Tab moves the focus as the page moves it; the desk is not told
+      if (ev.key === "Tab") {
+        ev.stopImmediatePropagation();
+        return;
+      }
+      if (ev.metaKey || ev.ctrlKey) {
+        if (DESK_CHORDS.has(ev.key.toLowerCase())) hold(ev);
+        return;
+      }
+      hold(ev);
+    };
+    // a Space let go over a row presses nothing more (its press was the keydown's)
+    const onKeyUp = (ev: KeyboardEvent) => {
+      if (ev.key === " " && !isTyping(ev.target)) hold(ev);
     };
     const onWheel = (ev: WheelEvent) => {
       if (ref.current?.contains(ev.target as Node) !== true) close();
     };
     window.addEventListener("pointerdown", onDown, { capture: true });
     window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("keyup", onKeyUp, { capture: true });
     window.addEventListener("wheel", onWheel, { capture: true, passive: true });
     window.addEventListener("blur", close);
     return () => {
       window.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("keyup", onKeyUp, { capture: true });
       window.removeEventListener("wheel", onWheel, { capture: true });
       window.removeEventListener("blur", close);
     };
   }, [close, bindWindow]);
 
-  // the first row takes the focus, as a grown list's does
+  // the first row takes the focus, as a grown list's does — once it is placed (visible), and once
+  const focused = useRef(false);
   useEffect(() => {
-    if (takeFocus)
-      ref.current?.querySelector<HTMLElement>("[data-profile]")?.focus({ preventScroll: true });
-  }, [takeFocus]);
+    if (!takeFocus || place === null || focused.current) return;
+    focused.current = true;
+    ref.current?.querySelector<HTMLElement>(".vf-menu-row")?.focus({ preventScroll: true });
+  }, [takeFocus, place]);
 
   // a list that can't be read now, or a pane that is no longer the person's: nothing to offer, the list goes
   useEffect(() => {

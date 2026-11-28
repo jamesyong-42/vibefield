@@ -6357,7 +6357,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   hairline; **New browser profile…**; and **Browser settings…**, which opens the Browser's page in Plugins… (§8 "Plugins
   — the frame's second popup", "Its settings", the Browser's rows). It grows down from the badge's foot, 6 under it with
   its start 6 before the badge's (the page's drawing), or up where it would cross 8 above the line, clamped as the bar
-  grown is, over the stage and never over the frame, and it closes as a choice's list does. *Said:* the page drew the
+  grown is, over the stage and never over the frame, and it closes as a choice's list does. *Added 2026-11-28 (BP mend
+  3):* **it holds the keyboard as a choice's list does**: ↑ and ↓ walk its rows round their ends, Return takes the focused
+  row and Space presses it, and while it stands open no key reaches the desk (no nudge, no pick-up, no delete, no pan); its
+  Name field takes its own keys, and the chords that are not the desk's pass. Its first row takes the focus once it is
+  placed. *Said:* the page drew the
   check at the row's end in the selection's blue; a choice's list checks at the row's start in primary ink, and
   `--vf-select` is the selection's alone (§2.5). **The first click on the badge opens the list**, and the same press
   selects the pane, as any tap does ‹draft›. At rest ICE 0.23.0 names no part of a pane (its parts are named only in
@@ -6389,6 +6393,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   but on the bar's cell the field ends in the bar's own **Use** ‹draft›. ICE 0.23.0's `ActChoice` takes no confirm label
   of its own: a choice that asks for values is confirmed by the host's one word, and ICE drops any other key a kind
   gives a choice. The two say different words until ICE's choices take a confirm label (petition BP-1).
+  *Added 2026-11-28 (BP mend 3):* **a refusal from the bar's cell** (a name already taken, this Mac's most, a save
+  refused) is said in §9's words on the refused pane's capsule for a moment, where a refused download is said ‹draft›:
+  ICE 0.23.0's act shows no words of its own once it is taken. A name refused on New browser profile… for several panes
+  is said on the first, the one it was asked for; the others are switched to the profile made.
   *Added 2026-11-27 (BP-S7; BP-S3's cap, ruled by VF-PM):* **a Mac keeps at most 63 browser profiles besides Default**,
   64 in all (`BROWSER_PROFILES_NAMED_MAX` and `BROWSER_PROFILES_MAX` in contracts: the most Clear all counts). A 64th
   is refused, said in §9's words wherever it was asked ("This Mac keeps at most 63 browser profiles besides Default.
@@ -6405,6 +6413,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   **When its profile is gone** ‹draft›, the pane's notice says so (PT-5b's failed-page notice; its words in §9): a
   profile deleted (BP-D19 A's Delete…), one this Mac does not list, or a list this Mac can't read. Nothing opens in it
   meanwhile, and the badge's list offers the others.
+  *Added 2026-11-28 (BP mend 3):* so a pane whose profile was deleted, or is one this Mac does not list, **wears an unlit
+  badge**: the badge as above, its point of light dark, its name the state's words, **Profile deleted** or **Not on this
+  Mac** ‹draft›, which agree with its notice. It wears one even when no named profile is left, so its notice's "from its
+  badge" has a badge to open. A list this Mac can't read gives none: nothing could be offered, and the page opens again
+  by itself when the list reads. **The bar's cell names the state too**, never Mixed: a row in the state's words leads its
+  list in a group of its own, checked, and taking it switches nothing ‹draft›. Panes in different profiles, one of them
+  gone, are Mixed as before.
 - **When the desk can't draw** (DK-D32 ruled 2026-10-02; Chrome on the Mat §3.7; R18; DK-3, DK-16):
   the layer's status (`onStatus`) is said in VibeField's words — never ICE's black monospace screen,
   never a blank. **`failed`** — WebGPU absent (a remote desktop has none, Windows is unverified) or
@@ -13902,7 +13917,9 @@ says **Create** ‹draft›; the bar's cell says its own **Use** until ICE's cho
 2026-11-28*, §8 "A pane's browser profile"). **When a pane's profile is gone** ‹draft›, its notice says what happened,
 then what to do: "This page's browser profile was deleted" over "Open it in another from its badge."; "This page's
 browser profile isn't on this Mac" over the same; and "VibeField can't read this Mac's browser profiles" over "This page
-opens again when it can. The desktop's log says why (Settings › Diagnostics)."
+opens again when it can. The desktop's log says why (Settings › Diagnostics)." *Added 2026-11-28 (BP mend 3):* the badge
+of a pane whose profile is gone says **Profile deleted** or **Not on this Mac** ‹draft›, and the bar's cell says the same
+in its pill.
 
 **The simulator's acts** (track OM, OM-2, 2026-11-25; James's picks on the page *Pane and Phone Menus*: the settings
 picked up, A, and the finish a choice, A) are **Simulator settings…** and **Finish**, on the selection bar and in the
