@@ -18,7 +18,7 @@
 // 9. A clear while the bulk's store is still reading is refused `reading`, retryable, and removes nothing.
 //
 // No agent id literal: the scripted agent stands in for the catalog row that reads the kind this world writes.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type AgentsProfileSetsSetResult,
@@ -28,8 +28,12 @@ import {
   type IndexBulksClearResult,
   type IndexBulksResult,
   LAYOUT,
+  SPARK_KEPT_FILE,
+  SparkId,
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
+import { SparkKeptStore } from "../src/tool-plane/spark-kept";
+import { SparkStore } from "../src/tool-plane/sparks";
 import {
   AGENT,
   daemonPid,
@@ -188,11 +192,42 @@ describe.skipIf(!ROAD_RUNS)("History's road, clearing — the real rosettad (prf
     )) as ComposeSparksHistoryResult;
     expect(before.total.conversations).toBe(1);
     expect(before.sparks.find((row) => row.id === SPARK)?.conversations).toBe(1);
+    // what the clear never touches (S16 item 8): the spark's home, a person's working folder, with a file of theirs in
+    // it; the spark's kept record (`kept.json`, in fieldd's own folder for the spark, never in its home); and the
+    // spark's record, whose name and folder stay
+    const homeFolder = join(world.sparksHome, SPARK);
+    const marker = join(homeFolder, "notes.txt");
+    writeFileSync(marker, "keep me\n");
+    const keptPath = join(world.dataDir, ...LAYOUT.SPARK_FILES_DIR, SPARK, SPARK_KEPT_FILE);
+    if (!existsSync(keptPath))
+      new SparkKeptStore({
+        dir: join(world.dataDir, ...LAYOUT.SPARK_FILES_DIR),
+        keyPath: join(world.dataDir, ...LAYOUT.SPARK_FILES_KEY_FILE),
+      }).update(SparkId.parse(SPARK), (kept) => kept);
+    const keptBytes = readFileSync(keptPath);
+    const records = new SparkStore({
+      dir: join(world.dataDir, ...LAYOUT.SPARKS_DIR),
+      keyPath: join(world.dataDir, ...LAYOUT.SPARKS_KEY_FILE),
+    });
+    const recordBefore = records.get(SparkId.parse(SPARK));
+    expect(recordBefore?.folder).toBe(homeFolder);
     const cleared = (await world.win.call("compose.sparks.history.clear", {})) as {
       cleared: { conversations: number };
     };
     expect(cleared.cleared.conversations).toBe(1);
     await untilGone(world.win, spark.native);
+    expect(existsSync(homeFolder)).toBe(true);
+    expect(readFileSync(marker, "utf8")).toBe("keep me\n");
+    expect(readFileSync(keptPath).equals(keptBytes)).toBe(true);
+    const recordFile = JSON.parse(
+      readFileSync(join(world.dataDir, ...LAYOUT.SPARKS_DIR, `${SPARK}.json`), "utf8"),
+    ) as { name?: string; folder?: string };
+    expect(recordFile.name).toBe(recordBefore?.name);
+    expect(recordFile.folder).toBe(homeFolder);
+    const recordAfter = records.get(SparkId.parse(SPARK));
+    expect(recordAfter?.name).toBe(recordBefore?.name);
+    expect(recordAfter?.folder).toBe(homeFolder);
+    expect(typeof recordAfter?.historyClearedAt).toBe("string");
     const list = (await world.win.call("compose.sparks.list", {})) as ComposeSparksListResult;
     const record = list.sparks.find((row) => row.id === SPARK) as
       | { historyClearedAt?: string | null }
