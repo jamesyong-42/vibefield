@@ -345,3 +345,84 @@ describe("BP mend 3 — a switch at the cap never re-holds the page it left", ()
     expect(left.every((h) => h.released > 0)).toBe(true);
   });
 });
+
+// BP mend 4 (2026-11-29; H4) — A SWITCH FIELDD REFUSES KEEPS THE PAGE IT LEFT. The switch's write reads as kept at once
+// (the homes' write in flight), so the kind closes the face it stood in and opens one of the new profile at once; that
+// open let the page it left go, and when fieldd refused, the face of the profile it never left minted a fresh page: its
+// history and whatever was typed into it gone. The page is held until fieldd's word (`holdLeft`).
+describe("BP mend 4 — a switch fieldd refuses keeps the page it left", () => {
+  it("held while the switch is in flight; refused, the face of the profile it never left re-holds the page", () => {
+    const t = profiled(DEFAULT);
+    const inDesk = t.live.open(KEY, PAGE, () => {});
+    t.handles[0]?.set({ status: "live", presentation: fakePresentation() as never });
+    const release = t.live.holdLeft(KEY);
+    inDesk.close();
+    t.reading.now = listed(WORK);
+    const inWork = t.live.open(KEY, PAGE, () => {});
+    // the page it left is not let go while the switch is in flight
+    expect(t.dropped).toEqual([]);
+    // fieldd refused: the pane reads Default again, and its kind opens a face of it
+    release(false);
+    expect(t.dropped).toEqual([]);
+    inWork.close();
+    t.reading.now = DEFAULT;
+    t.live.open(KEY, PAGE, () => {});
+    const back = t.handles.at(-1);
+    expect(back?.key).toBe(`desk:${KEY}`);
+    // the page it left, re-held as it stood (a fresh mint would attach anew)
+    expect(back?.status).toBe("live");
+    expect(t.dropped).toEqual([`desk:${KEY}~${WORK}`]);
+  });
+
+  it("kept: the page it left is let go then, as a switch lets one go", () => {
+    const t = profiled(DEFAULT);
+    const inDesk = t.live.open(KEY, PAGE, () => {});
+    t.handles[0]?.set({ status: "live", presentation: fakePresentation() as never });
+    const release = t.live.holdLeft(KEY);
+    inDesk.close();
+    t.reading.now = listed(WORK);
+    t.live.open(KEY, PAGE, () => {});
+    expect(t.dropped).toEqual([]);
+    release(true);
+    expect(t.dropped).toEqual([`desk:${KEY}`]);
+    // a second word changes nothing
+    release(false);
+    expect(t.dropped).toEqual([`desk:${KEY}`]);
+  });
+});
+
+// BP mend 4 (2026-11-29; Q12) — A SWITCH BACK DURING THE REST NEVER RE-HOLDS THE OLD PAGE. At the cap the page a switch
+// left is put to rest by a lane of the service's own and let go once the rest ends; a switch back before that attached
+// to the entry the rest lane held, so when the rest ended a lane held it and nothing was dropped. The rest ends at the
+// switch back's open now, and the page is let go before the face asks its entry.
+describe("BP mend 4 — a switch back during the rest never re-holds the old page", () => {
+  it("the left page being rested is let go at the switch back's open; the face mints anew", async () => {
+    const reading = { now: DEFAULT as PaneProfileReading };
+    const s = stage({ profileOf: () => reading.now });
+    s.live.cap(2);
+    const a = s.open(KEY, true, "created");
+    const b = s.open("b", true, "created");
+    a.face.demand(SEEN);
+    b.face.demand(SEEN);
+    await s.pump();
+    const c = s.open("c", true, "created");
+    c.face.demand(SEEN);
+    await s.pump();
+    // the switch: the Default face closes (the cap rests its page for c's slot) and one of Work opens
+    a.face.close();
+    reading.now = listed(WORK);
+    const w = s.open(KEY, true, "created");
+    w.face.demand(SEEN);
+    // and straight back, before the rest has ended
+    w.face.close();
+    reading.now = DEFAULT;
+    const back = s.open(KEY, true, "created");
+    back.face.demand(SEEN);
+    await s.pump();
+    await s.pump();
+    // the Default page was let go, its rest over, before the face asked its entry: the face holds a new page
+    expect(s.dropped).toEqual([`desk:${KEY}~${WORK}`, `desk:${KEY}`]);
+    const ofKey = s.handles.filter((h) => h.key === `desk:${KEY}`);
+    expect(ofKey.slice(0, -1).every((h) => h.released > 0)).toBe(true);
+  });
+});

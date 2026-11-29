@@ -301,6 +301,8 @@ export function CanvasStage({
       runOf: eyes.runOf,
       keep: (key, patch) => homes.setHomeProps(key, patch),
       main: peekHost()?.browserProfiles,
+      // BP mend 4 (2026-11-29; H4): the page a switch leaves stays until fieldd keeps it
+      ...(live === undefined ? {} : { holdLeft: (key: string) => live.holdLeft(key) }),
       openList: (key, at) => {
         const camera = ce.world.getResource(Camera);
         const view = handleRef.current?.selection?.anchor().view ?? {

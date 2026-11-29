@@ -22,6 +22,9 @@ import type { WindowProfilesState } from "./window-profiles";
 // them and nothing is written.
 // BP mend 3 (2026-11-28): a profile this door made may be chosen for another pane before main's change reaches the window
 // (New browser profile… over several panes: each of them opens in it), until the list says it was deleted.
+// BP mend 4 (2026-11-29; H4): a switch fieldd refuses keeps the page it left. The kept profile moves at once (the homes'
+// write in flight reads as kept), so the kind opens a face of the new profile at once; the page it left is held in the
+// pool's grace until fieldd's word, let go once it is kept, and re-held by the face of the old profile when it is not.
 // BP mend 2 (2026-11-28; §8 "Its list"): Browser settings… opens the Browser's page in Plugins…, never Settings. The page
 // is the one of the plugin whose kind the pane is, as the window's registry names it (`ownerOf`), so the host spells no
 // plugin's id; it opens through the frame's one way into Plugins… (`openPage`, ChromeLayer's `openPlugins`).
@@ -39,6 +42,9 @@ export interface ProfilesDoorDeps {
   readonly keep: (key: string, patch: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Main's door (none in a harness). */
   readonly main: FieldBrowserProfilesHost | undefined;
+  /** BP mend 4 (H4): the desk's live pages hold the page pane `key` stands in until the switch is kept, and are told
+   * whether it was (desk-live's `holdLeft`); absent: nothing is held. */
+  readonly holdLeft?: (key: string) => (kept: boolean) => void;
   /** The badge's list, opened by the host (the window's own menu). */
   readonly openList?: BrowserProfiles["openList"];
   /** BP mend 2: the plugin that contributes an object type (the window's registry), for Browser settings…'s page. */
@@ -93,11 +99,16 @@ export function browserProfilesDoor(deps: ProfilesDoorDeps): BrowserProfiles {
   };
   /** Keep `id` as `key`'s profile, then tell main it was used last (a lapse there leaves the switch standing). */
   const switchTo = async (key: string, id: string): Promise<BrowserProfileTaken> => {
+    // BP mend 4 (2026-11-29; H4): the page it leaves stays until fieldd keeps the switch: one fieldd refuses goes back to
+    // that page, never to a fresh one
+    const release = deps.holdLeft?.(key);
     try {
       await deps.keep(key, { [BROWSER_PROFILE_PROP]: id });
     } catch {
+      release?.(false);
       return refused(BROWSER_ROW_WORDS.saveRefused);
     }
+    release?.(true);
     try {
       await deps.main?.setLastUsed({ ref: id });
     } catch {

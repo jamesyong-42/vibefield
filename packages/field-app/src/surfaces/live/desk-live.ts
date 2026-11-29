@@ -395,6 +395,14 @@ export interface DeskLiveSources extends LiveSources {
    * the key, or it was handed over already.
    */
   handOver(key: string, why: string): boolean;
+  /**
+   * BP mend 4 (2026-11-29; H4) — A SWITCH IN FLIGHT KEEPS THE PAGE IT LEFT: the page pane `key` stands in now is not let go
+   * by a switch of its browser profile until the switch is kept (fieldd's word on the pane's kept `profile`). The answer
+   * ends the hold: `kept` true, the page is let go as a switch lets one go (`letGoOthers`); false (fieldd refused), it stays
+   * in the pool's grace, and the face the kind opens again of the profile it never left re-holds it, its history and what
+   * was typed into it. No page open for the key: nothing is held.
+   */
+  holdLeft(key: string): (kept: boolean) => void;
   /** Every face closed (the mount is going). */
   dispose(): void;
 }
@@ -1238,6 +1246,10 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
   };
   /** BP mend 3 — pages a switch left that were being rested when the switch let go of them: let go when the rest ends. */
   const leaveAfterRest = new Set<string>();
+  /** BP mend 4 (Q12) — each rest's own end, by its page's entry: a page a switch left is let go at once, never re-held. */
+  const restEnds = new Map<string, () => void>();
+  /** BP mend 4 (H4) — the page each pane stood in when a switch of its profile began, held until the switch is kept. */
+  const heldForSwitch = new Map<string, string>();
   /** A let-go page PUT TO REST (its slot is wanted): asked hibernated through a lane of the service's own, let go again
    * once it says so. Its still is the last one taken while its pane stood (nothing is read of a page nobody shows). */
   const restGhost = (key: string): Promise<void> => {
@@ -1257,6 +1269,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       const done = (): void => {
         if (over) return;
         over = true;
+        restEnds.delete(key);
         if (timer !== null) timers.clear(timer);
         off?.();
         handle.release();
@@ -1269,6 +1282,7 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
         counts.rests += 1;
         resolve();
       };
+      restEnds.set(key, done);
       timer = timers.set(done, GHOST_REST_WAIT_MS);
       off = handle.onState((state) => {
         if (state.status !== "attaching" && !aliveBySummary(state)) done();
@@ -1286,10 +1300,13 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     if (pool === null || pool.drop === undefined) return;
     const own = poolKey(entry);
     const base = poolKey(key);
+    const held = heldForSwitch.get(key);
     for (const row of pool.snapshot().entries) {
       if (row.key === own) continue;
       if (row.key !== base && !row.key.startsWith(`${base}~p-`)) continue;
       const ghost = row.key.slice(POOL_PREFIX.length);
+      // BP mend 4 (H4): the page a switch in flight left stays until the switch is kept (`holdLeft`)
+      if (ghost === held) continue;
       // BP mend 3 (2026-11-28): at the cap the face's close plans again at once, and the page it left may be held by the
       // service's own resting lane: it is let go once that rest ends, never left in the grace to be held again
       if (row.holders !== 0) {
@@ -2405,6 +2422,9 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
       return now.is === "default" || now.is === "listed" ? undefined : now;
     };
     letGoOthers(key, entry);
+    // BP mend 4 (2026-11-29; Q12): a page a switch left that is being put to rest is this face's own entry again (a switch
+    // back inside the rest): its rest ends now and it is let go, so this face mints anew and never re-holds it
+    if (leaveAfterRest.has(entry)) restEnds.get(entry)?.();
     /**
      * EY-1 (1f, 2026-11-19) — A RUN'S PANE: the run its object names (read at EVERY mint), the run a mint into whose
      * session main ACCEPTED (item 581: only then is the face an agent's at the cap, never by the prop alone), and why
@@ -3323,6 +3343,20 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
   return {
     open,
     handOver: (key, why) => (disposed ? false : (handing.get(key)?.(why) ?? false)),
+    holdLeft(key) {
+      const entry = disposed ? undefined : lanes.get(key)?.entry;
+      if (entry === undefined) return () => {};
+      heldForSwitch.set(key, entry);
+      let ended = false;
+      return (kept) => {
+        if (ended) return;
+        ended = true;
+        if (heldForSwitch.get(key) === entry) heldForSwitch.delete(key);
+        // kept: the page it left goes now, as a switch lets one go (none while no other face of the key stands)
+        const now = lanes.get(key)?.entry;
+        if (kept && !disposed && now !== undefined && now !== entry) letGoOthers(key, now);
+      };
+    },
     agentRoom: roomNow,
     adoptMade(key, made) {
       if (disposed) return;

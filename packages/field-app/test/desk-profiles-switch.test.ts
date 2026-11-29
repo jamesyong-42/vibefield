@@ -118,6 +118,8 @@ function doorOf(
     runs?: readonly string[];
     main?: FieldBrowserProfilesHost;
     pages?: Pick<ProfilesDoorDeps, "ownerOf" | "openPage">;
+    /** BP mend 4: the live pages' hold of the page a switch leaves */
+    holdLeft?: ProfilesDoorDeps["holdLeft"];
   } = {},
 ) {
   const kept: [string, Readonly<Record<string, unknown>>][] = [];
@@ -134,6 +136,7 @@ function doorOf(
       await d.homes.keep(key, patch);
     },
     main: over.main ?? mainOf().main,
+    ...(over.holdLeft === undefined ? {} : { holdLeft: over.holdLeft }),
   });
   return { door, kept };
 }
@@ -187,6 +190,33 @@ describe("BP-S5b — the window's switch, lent under BROWSER_PROFILES", () => {
     // the pane now reads it: another face's entry — a new surface (desk-live mints by it)
     expect(paneProfileOf(d.ce, key, listed())).toMatchObject({ is: "listed", ref: WORK });
     expect(pageEntryOf(key, WORK)).not.toBe(pageEntryOf(key, "desk"));
+  });
+
+  it("BP mend 4 (H4): the page a switch leaves is held until the keep is answered — let go once kept, kept when refused", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    for (const refuse of [false, true]) {
+      const told: [string, string | boolean][] = [];
+      // fieldd refuses the set mend A's `keepHere` sends
+      d.store.fail.beforeNext = refuse;
+      const { door } = doorOf(d, {
+        holdLeft: (held) => {
+          told.push([held, "held"]);
+          return (kept) => told.push([held, kept]);
+        },
+      });
+      const taken = await door.choose(key, refuse ? HOME : WORK);
+      expect(taken.is).toBe(refuse ? "refused" : "chosen");
+      // held before the keep was asked, and told how it ended, once
+      expect(told).toEqual([
+        [key, "held"],
+        [key, !refuse],
+      ]);
+      // and the pane reads the profile fieldd kept: Work, never Home
+      expect(door.own(key)).toBe(WORK);
+    }
   });
 
   it("refuses, writing nothing: a profile not on the list, a run's pane, a pane living elsewhere", async () => {
