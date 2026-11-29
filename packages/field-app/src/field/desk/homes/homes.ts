@@ -640,11 +640,11 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     if (unreadKept.has(key)) return; // what fieldd keeps for it cannot be read here: left alone
     const entry = kept.get(key);
     if (entry === undefined) return;
-    // WO mend A5 (never-drop): a copy kept privately already: nothing more is done for it here
-    if (entry.gone === true) {
-      retired.add(key);
-      return;
-    }
+    // WO mend A5 (never-drop): a copy kept privately already. *Corrected WO mend A7, 2026-11-29:* this did nothing more
+    // for it. A put-back or a fill still owed for it is still made (each session, within its bound), so nothing the
+    // put-back would have written is skipped because its bound was spent in an earlier session; it is never shown or
+    // dropped, and retiring it again changes nothing
+    if (entry.gone === true) retired.add(key);
     const kind = kindOf(e);
     // WO mend A2 (R9): a kind this window's catalog does not hold cannot say what is a default: left alone
     if (kind === undefined) return;
@@ -673,7 +673,8 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
           : putBackMissing(world, e, kind.widget, kind.travels, read, took);
       if (missing.size > 0 && took !== undefined) {
         // WO mend A7, 2026-11-29 (N2): once the put-backs' bound is spent, no fill can write this session: the copy is
-        // kept privately from here, as every other loser's is (it used to stay live, never to go at its 30 days)
+        // kept privately from here, as every other loser's is (it used to stay live, never to go at its 30 days); a
+        // later session fills again while one is owed (above)
         if ((putBacks.get(key) ?? 0) >= MAX_PUT_BACKS) {
           retire(key);
           return;
@@ -703,6 +704,13 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
     // and a put-back of a build that keeps fewer props on its Mac leaves this build's others to this desktop to put back
     if (putBackStands(read) && !putBackMisses(world, e, kind.widget, kind.travels, read, took))
       return;
+    // WO mend A7, 2026-11-29 (as N2): once the put-backs' bound is spent, no put-back can write this session: the copy is
+    // kept privately from here (it used to stay live, never to go at its 30 days). A later session puts back again while
+    // one is owed (above)
+    if ((putBacks.get(key) ?? 0) >= MAX_PUT_BACKS) {
+      retire(key);
+      return;
+    }
     restore(s, key, e, took);
   };
 
