@@ -129,8 +129,11 @@ function startOver(
     memory?: HomeReadings;
     later?: (fn: () => void) => () => void;
     pending?: PendingHomes;
+    /** BP mend 4: what this desktop adds to an object made here (a new pane's browser profile) */
+    madeStays?: Parameters<typeof startDeskHomes>[0]["madeStays"];
   } = {},
 ) {
+  const { madeStays, ...rest } = extra;
   d.homes = startDeskHomes({
     engine: d.ce,
     docId: DOC,
@@ -140,7 +143,9 @@ function startOver(
     now: () => d.clock,
     onStood: (key) => d.stood.push(key),
     onLost: (key) => d.lost.push(key),
-    ...extra,
+    ...rest,
+    // BP mend 4: handed only when the row gives one (the dep is optional, never undefined)
+    ...(madeStays === undefined ? {} : { madeStays }),
   });
   return d.homes;
 }
@@ -500,6 +505,53 @@ describe("a desktop not known yet (A6)", () => {
     expect(a.homes.stateOf(key)).toBe("here");
     expect(a.store.entries.get(key)?.props).toEqual({ url: SECRET });
     expect(cellOf(a, key, "page")["url"]).toBe(SAMPLE_URL);
+  });
+
+  // BP mend 4 (2026-11-29): the profile used last, handed over in mend A3's stamped loop (the hook as the re-base threaded
+  // it): a pane made while this desktop is not known keeps it once stamped again; what its maker handed outranks it
+  it("BP-S4 through A6: a pane made while not known keeps the profile used last once stamped again; a maker's own outranks it", async () => {
+    const WORK = "p-work0000000000000000";
+    const HOME = "p-home0000000000000000";
+    const a = open("a");
+    const hand = handDoor(a);
+    hand.set({ is: "hold" });
+    startOver(a, hand.door, {
+      madeStays: (type, handed) =>
+        type === PANE && handed?.["profile"] === undefined ? { profile: WORK } : {},
+    });
+    await microtasks();
+    const widget = a.ce.catalog.widget(PANE);
+    if (widget === undefined) throw new Error("no pane");
+    const make = (stays?: Record<string, unknown>): string => {
+      const e = a.ce.ops.spawnWidget(PANE, {
+        x: 40,
+        y: 40,
+        w: widget.defaultSize.w,
+        h: widget.defaultSize.h,
+        props: {},
+        undoable: false,
+      }) as Entity;
+      a.homes.madeHere(e, stays);
+      return a.keyOf(e);
+    };
+    const plain = make();
+    const named = make({ url: SECRET, profile: HOME });
+    // and one ICE made (a tray's lay, a copy), handing nothing
+    iceMakes(a, PANE, {}, { x: 900, y: 40 });
+    await microtasks();
+    const iced = keysOf(a, PANE).find((key) => key !== plain && key !== named);
+    if (iced === undefined) throw new Error("no ICE pane");
+    for (const key of [plain, named, iced]) expect(a.homeOf(key)?.device).toMatch(/^pending-/);
+    expect(a.store.sets).toEqual([]);
+    hand.release();
+    await microtasks();
+    await microtasks();
+    for (const key of [plain, named, iced]) expect(a.homeOf(key)?.device).toBe("local-a");
+    expect(a.store.entries.get(plain)?.props).toEqual({ profile: WORK });
+    expect(a.store.entries.get(named)?.props).toEqual({ url: SECRET, profile: HOME });
+    expect(a.store.entries.get(iced)?.props).toEqual({ profile: WORK });
+    // and nothing of the profile is on the board: each pane's own cell keeps its kind's default
+    for (const key of [plain, named, iced]) expect(cellOf(a, key, "props")["profile"]).toBe("");
   });
 
   it("says fieldd's UNAVAILABLE while it refuses to say the desktop, and runs nothing", async () => {
