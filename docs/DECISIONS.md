@@ -590,11 +590,11 @@ laws — users-and-accounts §6** (W6's pane-2 signal amended 2026-09-22, v0.3: 
   main's grant on the window's own media requests, one preload door) · **Q2** after the split, the old index's
   remnant is deleted at once when nothing was left unassigned, otherwise kept, counted in Settings → History's total
   and removed with Clear all of History · **Q3** a session that moves out of a format-2 store is purged there once it
-  is listed elsewhere · **Q4** held: HR-V6 (the record stops writing replies and tools) is built and held until
-  James says the phone runs HR-V7's build, and is not in this landing · **Q5** "a stop within 1 s in every phase"
-  does not count the cold build's 5 s sync barrier, recorded apart · **Q6** clearing spark history stops every spark
-  run first, refuses if one will not stop, and its question says "Sparks at work stop first." · **Q7** the words for
-  states the page did not draw, as quoted in `DESIGN.md` · **Q8** the unseen line has one act and no "Not now" ·
+  is listed elsewhere · **Q4** held: HR-V6 (the record stops writing replies and tools) is built on its own branch and
+  held until James says the phone runs HR-V7's build, and is not in this landing · **Q5** "a stop within 1 s in every
+  phase" does not count the cold build's 5 s sync barrier, recorded apart · **Q6** clearing spark history stops every
+  spark run first, refuses if one will not stop, and its question says "Sparks at work stop first." · **Q7** the words
+  for states the page did not draw, as quoted in `DESIGN.md` · **Q8** the unseen line has one act and no "Not now" ·
   **Q9** Chat's thread takes the room's fuller markdown; links stay inert · **Q10** a press on a large picture opens
   the room's gallery · **Q11** a missing profile folder is a warning in format 2, its source shown missing, never a
   refusal that stops the daemon · **Q12** a spark's size in Settings → Sparks shows only when History can say it
@@ -644,10 +644,11 @@ laws — users-and-accounts §6** (W6's pane-2 signal amended 2026-09-22, v0.3: 
   reads by rosetta's per-session grants. **BUILDING** (track HR), not on main; the landing flips this to LANDED with
   its M number, and its EL8 lines (rosetta, puppeteer, the Swift plane) go into the RD row with their commits.
   *Read 2026-11-28 on track HR's whole line:* HR-V0…HR-V5, HR-V5b, HR-V7 and HR-V8 are built there, and HR-V6 is
-  built and held (HR-Q4); Q30 is built whole (the agent host says whether a person typed in the run's pane, and
-  puppeteer 0.4.16 binds a Kimi run only then, or in a root the run owns); HR-P2 is half built as Q17 accepts; a
-  turn's end is projected for Claude Code and Codex alone, and VibeField's own tools are left out of a turn's count
-  for Claude Code alone, at rosetta 0.1.12. Still BUILDING until the landing.
+  designed and held (HR-Q4): it is built after the three EL8s on its own branch, never on the train, and ships at
+  James's word that the phone runs HR-V7's build; Q30 is built whole (the agent host says whether a person typed in
+  the run's pane, and puppeteer 0.4.16 binds a Kimi run only then, or in a root the run owns); HR-P2 is half built as
+  Q17 accepts; a turn's end is projected for Claude Code and Codex alone, and VibeField's own tools are left out of a
+  turn's count for Claude Code alone, at rosetta 0.1.12. Still BUILDING until the landing.
 
 ## Petitions
 

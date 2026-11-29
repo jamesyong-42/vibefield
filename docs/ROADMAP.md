@@ -1388,10 +1388,10 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
     desk-gates' rows.
   - The proofs: History's road taking in and clearing end to end over the real daemon (prf-5, prf-6), the witness
     (vh-14), the smoke's History rung and Chat step (vh-13, prf-7).
-- Held, built on its own branch and NOT on the train: **HR-V6**, the record shrinks to VibeField's own facts (it
-  stops writing replies, tools, a turn's start and end, gaps and words typed in the terminal) and the Mac's fold
-  retires. It ships once the phone's HR-V7 build is the one in use (HR-Q4): an older phone draws a spark's replies
-  from those lines.
+- Held, NOT on the train (designed; built after the three EL8s on its own branch): **HR-V6**, the record shrinks to
+  VibeField's own facts (it stops writing replies, tools, a turn's start and end, gaps and words typed in the
+  terminal) and the Mac's fold retires. It ships once the phone's HR-V7 build is the one in use (HR-Q4): an older
+  phone draws a spark's replies from those lines.
 - Next, in order: puppeteer 0.4.16 and rosetta 0.1.12 released (one squash PR per item for puppeteer, one release PR
   for rosetta); the three EL8s (puppeteer; rosetta npm and rosettad; the Swift plane), written by hand once the
   releases exist, never by `siblings:pin`; the landing smokes on the whole line; the train in the slice order above,
@@ -2613,7 +2613,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | EL8 — pins | ACTIVE (watch) | DECISIONS TB; the manifests | ghosttea 0.16.0 (published 2026-11-18) LANDED 11-19 as M434, TL-4b (item 529) next on it; then puppeteer 0.4.3 and the release after it (the plan's tier), rosetta's next release (#42, #58), truffle 0.7.29 and ICE 0.18.0, each when it is published; none is published at this read but ghosttea's. · Swift rejoin |
 | AR — agent runtime | PARKED; AR-3…AR-5b, AR-7, AR-7j, AR-S1…S4e2, AR-S5 landed | `thinking-ar-agent-plane.md`, `thinking-ar-data-topology.md`, `thinking-ar7-typed-agents.md`, `thinking-ar-agents-settings.md` | AR-6 on AR6-D; AR-7j LANDED (M128 `45c3680a3`) |
 | MV — monitor views | PARKED; landed 10-08 | `draft/monitor-view-sdk/design-mv.md`; DESIGN.md §8 | puppeteer 0.3.0 pinned 10-28 (`1469639a6`); item 39 and the tuck wait on a later release; QL ratifications |
-| HR — one road for agent history | ACTIVE since 11-26 (HR-D1…D31 and HR-Q1…Q34 ruled, all at the lean but HR-D28 (b)); HR-V0…V5, V5b, V7 and V8 built on its line, HR-V6 built and held, none on main (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed at the land); DESIGN.md §8/§9; DECISIONS HR | puppeteer 0.4.16 and rosetta 0.1.12 released, their three EL8s, the landing smokes, the train; then HR-V6 at the phone's build, and the ceiling's follow-ups |
+| HR — one road for agent history | ACTIVE since 11-26 (HR-D1…D31 and HR-Q1…Q34 ruled, all at the lean but HR-D28 (b)); HR-V0…V5, V5b, V7 and V8 built on its line, HR-V6 designed and held, none on main (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed at the land); DESIGN.md §8/§9; DECISIONS HR | puppeteer 0.4.16 and rosetta 0.1.12 released, their three EL8s, the landing smokes, the train; then HR-V6 at the phone's build, and the ceiling's follow-ups |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |
