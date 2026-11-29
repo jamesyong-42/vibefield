@@ -1433,7 +1433,7 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
   sign-in in a home of its own); the restart figures and the thread's frame rate on his own history; a recorded
   video playing in the packaged app (History's room and Chat's thread) and on the phone over ranged reads; the app
   with one profile and nothing brought in; the phone on a device.
-- At the land (draft-side, the pushing session's): `fan/SEAMS.md` filed as `draft/history-refactor/seams.md`, so the
+- At the land (draft-side, the pushing session's): the build's seams file (`SEAMS.md`) filed as `draft/history-refactor/seams.md`, so the
   `S<n>` citations in VibeField's comments resolve, and the design doc as `draft/thinking-history-refactor.md` with
   its Status flipped; the build questions' list (HR-Q1…HR-Q34, DECISIONS) folded into it; the petitions' rows; the
   errata at source in `thinking-ar-data-topology.md` (AR-D18, AR-D19) and `thinking-ar-history-room.md`; the deltas of
