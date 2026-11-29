@@ -2146,7 +2146,9 @@
               <code>delete</code> for good, bumps its generation and publishes. From the tomb on the clear is
               committed: if anything stops it, fieldd finishes it at once if it can, else at the next ready or boot
               (I8), and its doors answer <code>clearing</code> until it has. Clearing what was brought in ends that
-              decision and writes no tomb. The sparks' bulk is cleared only by its own door, in Settings → Sparks
+              decision and writes no tomb. A clear that wrote no tomb (that one, or a Sparks clear whose store listed
+              nothing) is committed from the same step and answers <code>clearing</code> too if it does not finish;
+              no tomb stands for the next ready, so the next publish of the record carries it. The sparks' bulk is cleared only by its own door, in Settings → Sparks
               (<code>packages/fieldd/src/spark-history-clear.ts</code>): every spark run is stopped first or nothing
               goes, then the same steps, then each spark's run files go and its record says when its history was
               cleared; a spark's record, home and <code>kept.json</code> are never touched (HR-D17, HR-D18). Clear
