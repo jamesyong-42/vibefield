@@ -2135,10 +2135,14 @@
               <em>New 2026-11-28 (track HR, HR-V4, HR-D8, HR-D17, HR-D25, read on its line).</em> One bulk is one
               store, and a clear deletes that store and starts its next generation; nothing else is a clear
               (<code>packages/fieldd/src/history-bulks.ts</code>). In order: it is refused, changing nothing, while
-              History splits, while the bulk's store is still reading, or while a session of that bulk runs here; it
-              reads every session the store holds; it tries the record it would publish, and answers "Couldn't
-              clear. Nothing was removed." if that is refused; it writes a tomb for each of those sessions and each
-              live mark of that bulk, durably, before the record changes; it moves the store's name to
+              History splits, before this boot has re-attached the runs it held, while the bulk's store is still
+              reading, or while a session of that bulk runs here; it reads every session the store holds; it tries
+              the record it would publish, changing nothing: a try that cannot yet list what the clear would remove
+              (a folder not read now, a lost record not yet seeded) is refused as still reading ("History is still
+              reading this."), a record that holds no store of the bulk answers as an unknown bulk does at the
+              bulk's own door and as still reading at the Sparks clear and in Clear all, and a record refused as a
+              fault answers "Couldn't clear. Nothing was removed."; it writes a tomb for each of those sessions and
+              each live mark of that bulk, durably, before the record changes; it moves the store's name to
               <code>delete</code> for good, bumps its generation and publishes. From the tomb on the clear is
               committed: if anything stops it, fieldd finishes it at once if it can, else at the next ready or boot
               (I8), and its doors answer <code>clearing</code> until it has. Clearing what was brought in ends that
