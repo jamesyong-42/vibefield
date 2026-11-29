@@ -779,8 +779,15 @@ export async function roadWorld(o: RoadOptions = {}): Promise<RoadWorld> {
   });
   closeSync(out);
   floors.push(floor);
+  // Measured 2026-11-28: a floor binds in about a second, the first of a run in 15 to 30 s; while other heavy steps
+  // ran, every floor of a run sat 30 s and more with no socket and no log line. The wait is long, and a slow bind is
+  // said with its time
+  const spawnedAt = Date.now();
   try {
-    await waitForMgmtEndpoint(dataDir, 30_000);
+    await waitForMgmtEndpoint(dataDir, 90_000);
+    const took = Date.now() - spawnedAt;
+    if (took > 5_000)
+      console.warn(`[history-road] the floor bound its socket ${took} ms after its spawn`);
   } catch (error) {
     const said = [floorOut, ...filesUnder(join(dataDir, "logs"))]
       .filter((file) => existsSync(file))
@@ -822,11 +829,18 @@ export async function roadWorld(o: RoadOptions = {}): Promise<RoadWorld> {
       await daemon.stop();
     };
     closers.push(stop);
+    // as long as the floor's own bind may take (above): a slow first start of the floor is slow at this too
+    const booted = Date.now();
     await waitFor(
       "the floor's terminal endpoints reaching the daemon",
       async () => (daemon.native.terminalEndpoints !== undefined ? true : undefined),
-      30_000,
+      90_000,
     );
+    const reached = Date.now() - booted;
+    if (reached > 5_000)
+      console.warn(
+        `[history-road] the floor's terminal endpoints reached fieldd ${reached} ms after its boot`,
+      );
     const win = await windowOf(daemon, `w${bootCount}`);
     agent.win = win;
     return {
