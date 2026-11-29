@@ -101,11 +101,11 @@ spine; the phone reads the same road (HR-D10). The seams: the enrollment record 
 [the spark's transcript seam](agent-plane/architecture.html#spark-transcript), the marks and the store folders in
 [data domains](agent-plane/architecture.html#domains), the sets and the clears in
 [system](agent-plane/system.html#history), the doors and the wire in [api](agent-plane/api.html#cat-index).
-rosetta's own pages for stores, turns and the view are in its `docs/ARCHITECTURE.md`. *Read on track HR's
-line, 2026-11-28; it lands as one train after puppeteer 0.4.16 and rosetta 0.1.12. Until HR-V6, which is held
-until the phone runs HR-V7's build, fieldd's record still writes a spark's replies and tools from the run: the
-one reader of an agent's turns outside rosetta that stays; nothing of this build draws those lines, and a phone
-not yet updated still does.*
+rosetta's own pages for stores, turns and the view are in its `docs/ARCHITECTURE.md`. *Read on track HR's line,
+2026-11-28; it lands as one train after puppeteer 0.4.17 and rosetta 0.1.12. Until HR-V6, which is held until the
+phone runs HR-V7's build, fieldd's record still writes a spark's replies and tools from the run: the one reader of
+an agent's turns outside rosetta that stays; nothing of this build draws those lines, and a phone not yet updated
+still does.*
 
 ## The five family pages
 
