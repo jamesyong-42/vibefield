@@ -382,6 +382,10 @@ export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges
  * are answered only inside an act that the person's press on the selection bar, or on the bar in hand, ran on that pane,
  * one ask a pane a press: a call of the kind's own is refused, and nothing is switched or made. (The badge's list is the
  * host's own: the person's press there switches through the host.)
+ * Carried (‹draft›): the press belongs to the pane, not to the act — any choice taken on the bar gives each selected
+ * pane one press for 10 s, which this kind may spend on any `choose` or `create`; and its gate is the browser's
+ * transient activation (about 5 s after any real input), so it holds against an idle window, not against a module in
+ * the window's own realm. Both are carried with the plugin-trust item; binding the press to the act is built with it.
  */
 export interface BrowserProfileChoice {
   /** The profile's id: "desk" for Default, else one of this Mac's. */

@@ -6401,7 +6401,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   the profile is kept on the pane's own Mac, off the board (WO-D2 A), and to go back you switch back. **Only the person
   switches:** an agent never does, and the store that keeps it refuses an agent. *Added 2026-11-29 (BP mend 4):* nor
   does a plugin: the host lends a pane's profiles and badges to the Browser's own kind alone, and its switch or a new
-  profile is taken only inside an act your press on the bar ran on that pane, once a press. **A switch this desktop's
+  profile is taken only inside an act your press on the bar ran on that pane, once a press. *Carried ‹draft›:* **the
+  press belongs to the pane, not to the act**: any choice taken on the bar gives each selected pane one press for 10 s,
+  which the Browser's own kind may spend on any switch or new profile; and its gate is the browser's own sign of a
+  person's input (about 5 s after any real press or key), so it holds against an idle window, not against a module in
+  the window's own realm. Both are carried with the plugin-trust item; binding the press to the act is built with that
+  work. **A switch this desktop's
   store refuses keeps the page it left** ‹draft›: the page stays until the switch is kept, and when it is refused the
   pane goes back to it as it stood, its history and what was typed into it, under §9's "Couldn't save that. Try
   again.".
