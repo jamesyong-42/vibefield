@@ -1972,7 +1972,10 @@
               make the origin ephemeral and the readiness structured; <code>--announce-dir</code> points
               the daemon at a fieldd-private directory rather than rosetta's shared one;
               <code>--home</code> is the discovery scan root; and <code>--enroll</code> is the consent
-              record, written before the spawn.
+              record, written before the spawn. <em>(Amended 2026-11-28, track HR: under format 2 it is the record of
+              stores, which a running daemon reads again on <code>POST /api/enrollment/reload</code>; the decision it
+              carries is which agents were brought in, and a session that ran here needs none. See "The record by
+              construction" below.)</em>
             </p>
             <p class="section-note">
               <strong>Update 2026-10-03 (AR-8b — RO-1 and RO-10 at the pin, rosetta
@@ -2052,7 +2055,7 @@
               <em>Corrected 2026-11-27 (track HR; HR-D1, HR-D8, HR-D9, HR-D14, HR-D21,
               <code>draft/thinking-history-refactor.md</code> §3.2 to §3.4):</em> this section was headed
               "Consent by construction", and the record is no longer a consent. History has no gate (HR-V3,
-              <code>e1c23a2d9</code>, 2026-11-26): the room opens without a question, its glass stands only while no
+              2026-11-26): the room opens without a question, its glass stands only while no
               session is listed, and the one question is an offer inside the room, to bring in an agent's sessions
               from outside VibeField. Its act is one <code>index.enroll</code> for every agent it names
               (<code>bringInAgents</code>, <code>packages/field-app/src/setup/consent-act.ts</code>). AR-D17 stands:
@@ -2072,11 +2075,17 @@
               sources with project and session filters, and VibeField's own keys beside them (<code>bulk</code>,
               <code>brought_in</code>, <code>retired</code>, <code>generations</code>, <code>cleared_at</code>), which
               rosetta ignores. fieldd renders the stores from the marks, the profiles' roots and what was brought in
-              (<code>packages/fieldd/src/index-sets.ts</code>). Neither that renderer nor the marks store is wired yet:
-              fieldd still writes format 1 (<code>packages/fieldd/src/agent-index.ts</code>), because rosettad 0.1.11,
-              the pin, refuses format 2 at start (rosetta <code>crates/rosettad/src/enroll.rs</code>, "unsupported
-              enrollment format"). Format 2 is written from the EL8 to the rosetta that reads it.
-              <span class="badge tone-designed">Designed</span>
+              (<code>packages/fieldd/src/index-sets.ts</code>). Both are wired: the record's model, its migration from
+              format 1 and its publish are <code>packages/fieldd/src/index-record.ts</code> (HR-V2), the index service
+              writes format 2 and asks the running daemon to read it again (<code>packages/fieldd/src/agent-index.ts</code>),
+              and the marks store is built beside it at every boot (<code>packages/fieldd/src/daemon.ts</code>, HR-V1).
+              rosettad 0.1.11 refuses format 2 at start (rosetta <code>crates/rosettad/src/enroll.rs</code>,
+              "unsupported enrollment format"), so on main the first format-2 write comes after the EL8 to rosetta
+              0.1.12, which the train puts before it.
+              <em>(Corrected 2026-11-28, track HR: this said neither the renderer nor the marks store was wired, that
+              fieldd still wrote format 1, and that bringing in's clear was not yet served. All three landed on track
+              HR's line, read at the files named. The clear is served: see "The clears" below.)</em>
+              <span class="badge tone-built">Built</span>
             </p>
             <p class="section-note">
               <strong>Update 2026-09-22 (AC-3 and its review, LANDED §AC).</strong> The kind a managed root is
@@ -2099,6 +2108,51 @@
               reconcile waits for the census the daemon publishes behind its ready line). The reconcile is
               serialized, and a change publishes and bounces the daemon once, so the ready that follows
               finds nothing to do.
+            </p>
+            <p class="section-note">
+              <em>Amended 2026-11-28 (track HR, HR-V2, read on its line):</em> under a format-2 record the reconcile
+              is the sets, and nothing bounces the daemon. Every change of the marks, of the profiles or of the agents
+              brought in renders the record again (<code>renderStores</code>, then <code>validateStores</code>, both
+              <code>packages/fieldd/src/index-sets.ts</code>); a changed record is published and, with the daemon
+              ready, read again by <code>POST /api/enrollment/reload</code>, one at a time, a burst taken as one
+              (<code>packages/fieldd/src/index-sets-live.ts</code>, <code>INDEX_SETS</code>). The answer's
+              <code>selected</code> rows feed the spark's spine. A reload refused 400 puts the last accepted bytes back
+              on disk; a 409 restarts the daemon on the new record; a daemon not ready reads the file at its next
+              start. Its invariants, held by the renderer and the validator alike, refuse rather than write: a store
+              that may read a root whole is only a profile's or one brought in (I1); a session leaves a list only by a
+              line of the marks record that says so (I5); a cleared session is in no store until it runs here again
+              (I6); the sparks' store shrinks only by its own clear (I7); a clear that began is finished (I8); a store
+              leaves the record only through <code>delete</code> (I9). An agent the daemon or the catalog does not
+              know has its sources left out and nothing purged; they come back when it is known again. The first
+              start of rosettad 0.1.12 on a format-2 record splits today's one index into the stores, one way; the
+              remnant of sessions the split could not place is deleted only when the split reports itself done with
+              exactly none unassigned (<code>packages/fieldd/src/index-remnant.ts</code>), and otherwise goes only with
+              Clear all of History.
+              <span class="badge tone-built">Built</span>
+            </p>
+            <h3>The clears</h3>
+            <p class="section-note">
+              <em>New 2026-11-28 (track HR, HR-V4, HR-D8, HR-D17, HR-D25, read on its line).</em> One bulk is one
+              store, and a clear deletes that store and starts its next generation; nothing else is a clear
+              (<code>packages/fieldd/src/history-bulks.ts</code>). In order: it is refused, changing nothing, while
+              History splits, while the bulk's store is still reading, or while a session of that bulk runs here; it
+              reads every session the store holds; it tries the record it would publish, and answers "Couldn't
+              clear. Nothing was removed." if that is refused; it writes a tomb for each of those sessions and each
+              live mark of that bulk, durably, before the record changes; it moves the store's name to
+              <code>delete</code> for good, bumps its generation and publishes. From the tomb on the clear is
+              committed: if anything stops it, fieldd finishes it at once if it can, else at the next ready or boot
+              (I8), and its doors answer <code>clearing</code> until it has. Clearing what was brought in ends that
+              decision and writes no tomb. The sparks' bulk is cleared only by its own door, in Settings → Sparks
+              (<code>packages/fieldd/src/spark-history-clear.ts</code>): every spark run is stopped first or nothing
+              goes, then the same steps, then each spark's run files go and its record says when its history was
+              cleared; a spark's record, home and <code>kept.json</code> are never touched (HR-D17, HR-D18). Clear
+              all of History clears every bulk but the sparks', the split's remnant, and every store rosetta lists as
+              retired that no bulk names. Deleting an Agent Profile asks whether its history goes too, yes by
+              default (HR-D4, HR-D26); its sparks' own sessions stay in the sparks' bulk (I7). The four doors are
+              wired in <code>packages/fieldd/src/history-doors.ts</code> for a desktop window only; a plugin, an
+              agent, a phone and a peer are refused (EL7). <a href="api.html#cat-index">The API page owns the
+              doors.</a>
+              <span class="badge tone-built">Built</span>
             </p>
             <h3>What crosses the doors, and what never does</h3>
             <div class="contract-list">
@@ -2222,6 +2276,18 @@
               carry no provider-native session id), a spend column on the catalog row, the
               <code>{unchanged}</code> revalidation, the over-the-air run (James).
               <span class="badge tone-owed">Owed</span>
+            </p>
+            <p class="section-note">
+              <em>Amended 2026-11-28 (track HR, HR-V7, HR-D10, HR-D16, read on its line):</em> the phone moves with
+              the rest. A spark's thread on the phone reads the record's spine from the keeping desktop and each
+              session's turns from that desktop's History, by a grant per session, newest first, pictures and video
+              through History's own media route (<code>apps/ios/VibeFieldKit/Sources/FieldHistory</code>,
+              <code>Sources/FieldProduct/ChatThreadRules.swift</code>), drawn by the Mac's rules and held to the Mac's
+              goldens (<code>packages/field-app/test/fixtures/chat-thread/</code>, mirrored in the kit). The record's
+              Swift fold retired with its goldens. When the direct read fails there is no second road, only an honest
+              line (HR-D16). A bulk cleared on a desktop leaves the phone: <code>IndexStatus.clearedAt</code> tells it,
+              and its kept copies go at the next contact; a session open on screen says it was cleared. The phone calls
+              none of the clears. <span class="badge tone-built">Built</span>
             </p>
             <h3>The mount (AR-8c)</h3>
             <p class="section-note">
@@ -2479,9 +2545,15 @@
                   </tr>
                   <tr>
                     <td><span class="route">index/enrollment.json</span></td>
-                    <td><p>This user's consent record and persona ↔ runtime map; rosettad's <code>--enroll</code> input.</p></td>
-                    <td><p><code>IndexService</code>, before every spawn</p></td>
+                    <td><p>This user's consent record and persona ↔ runtime map; rosettad's <code>--enroll</code> input. <em>Amended 2026-11-28 (track HR, HR-V2):</em> format 2, the record of stores: each store's sources, the <code>delete</code> list, and VibeField's own keys (the agents brought in, the generations, when History was last cleared). A change is published, then read again by the running daemon.</p></td>
+                    <td><p><code>IndexService</code>, before every spawn; under format 2 at every change of the sets too (<code>index-sets-live.ts</code>)</p></td>
                     <td><p>0600</p></td>
+                  </tr>
+                  <tr>
+                    <td><span class="route">index/marks.jsonl · index/marks.key</span></td>
+                    <td><p><em>New 2026-11-28 (track HR, HR-V1):</em> the marks record: each session that ran in VibeField, and the tomb each clear left. Appended, never rewritten, each line chained by an HMAC under the key. rosetta never reads either file, no clear moves them, and the key never enters an agent's environment (EL7).</p></td>
+                    <td><p><code>SessionMarks</code> (<code>packages/fieldd/src/session-marks.ts</code>), at each mark and each clear</p></td>
+                    <td><p>0600 in 0700</p></td>
                   </tr>
                   <tr>
                     <td><span class="route">index/rosetta.db</span>, <span class="route">index/daemons/</span></td>

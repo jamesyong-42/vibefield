@@ -85,6 +85,28 @@ are host chrome with injected ports, outside the sandboxed views. A view may req
 allocation in its SDK manifest: the host measures the terminal edge as `stage.insets.bottom`;
 the swarm owns its eased collision wall and keeps its canvas and world at full size (DESIGN.md §8).
 
+**HR, one road for agent history** (ruled 2026-11-26, `draft/thinking-history-refactor.md`; HR-D1…HR-D31 and
+the build questions HR-Q1…HR-Q34 in [DECISIONS](DECISIONS.md)). All transcript ingestion goes through rosetta.
+A session that ran in VibeField is always taken in: fieldd marks it in its own signed record
+(`index/marks.jsonl`, HR-V1) and names it to rosetta by session. Bringing in is asked only for what an agent did
+outside VibeField, once per agent, and it stays until that agent's bulk is cleared (HR-D1, HR-D8). A bulk is a
+set of folders and sessions, kept by rosetta as a named store of its own: one for the sparks, one per Agent
+Profile, and on This Mac two per agent, what ran in VibeField and what was brought in (HR-D2, HR-D14, HR-D17).
+fieldd writes the record of stores (`enrollment.json`, format 2) and rosetta is told only what each store reads:
+**rosetta knows no VibeField concept (HR-D20), as VibeField knows no vendor (AR-L1).** Each store is cleared
+alone; the sparks' only in Settings → Sparks. Chat's thread reads the agent's conversation by turns through
+rosetta's own conversation view (HR-D6, HR-D7), and VibeField's record keeps only its own facts and the thread's
+spine; the phone reads the same road (HR-D10). The seams: the enrollment record and a spark's thread in
+[architecture](agent-plane/architecture.html#seams), the thread in
+[the spark's transcript seam](agent-plane/architecture.html#spark-transcript), the marks and the store folders in
+[data domains](agent-plane/architecture.html#domains), the sets and the clears in
+[system](agent-plane/system.html#history), the doors and the wire in [api](agent-plane/api.html#cat-index).
+rosetta's own pages for stores, turns and the view are in its `docs/ARCHITECTURE.md`. *Read on track HR's
+line, 2026-11-28; it lands as one train after puppeteer 0.4.16 and rosetta 0.1.12. Until HR-V6, which is held
+until the phone runs HR-V7's build, fieldd's record still writes a spark's replies and tools from the run: the
+one reader of an agent's turns outside rosetta that stays; nothing of this build draws those lines, and a phone
+not yet updated still does.*
+
 ## The five family pages
 
 Written as one set, in one visual family, cross-linked. Across repositories the links are GitHub

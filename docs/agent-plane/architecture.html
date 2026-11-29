@@ -995,6 +995,9 @@
               <strong>VibeField</strong> composes the two at the native session id and owns policy, custody, federation
               and presentation. The two upstream repositories were designed against each other before VibeField
               consumed either; this plane keeps both of their choices and adds only the joints.
+              <em>Amended 2026-11-28 (track HR, ruled 2026-11-26):</em> every transcript is taken in through
+              rosetta, a spark's thread included; VibeField tells rosetta which sessions and folders each named store
+              reads, and rosetta knows no VibeField concept (HR-D20).
             </p>
             <div class="callout foundation">
               <strong>Revisions this page describes.</strong> vibe-field <code>b7ebb444</code> · puppeteer
@@ -1633,8 +1636,58 @@
                         are the daemon's <code>--enroll</code> input, and rosetta ignores the keys only VibeField reads.
                         With the file present it is authoritative, so consent can be revoked and not only added.
                       </p>
+                      <p>
+                        <em>Amended 2026-11-28 (HR-V2, read on track HR's line):</em> the record is format 2, a list of
+                        named stores, each a set of sources: an agent's root, narrowed by project and by session, each
+                        taking in or leaving out, and a <code>delete</code> list of store names that stays for good
+                        (<code>packages/contracts/src/index-stores.ts</code>). fieldd works the stores out from its own
+                        records, the marks record and the agents brought in (<code>packages/fieldd/src/index-sets.ts</code>,
+                        <code>index-record.ts</code>), publishes the file, then asks a running daemon to read it again
+                        (<code>POST /api/enrollment/reload</code>) instead of restarting it
+                        (<code>packages/fieldd/src/agent-index.ts</code>; the live loop that re-renders on every change
+                        of the marks, the profiles or the agents brought in is <code>index-sets-live.ts</code>). One store per bulk: the sparks', one per
+                        Agent Profile set, and on This Mac one per agent for what ran in VibeField and one per agent
+                        brought in from outside (HR-D2, HR-D14). The decision to bring an agent in is still
+                        VibeField's, kept in the same file's <code>brought_in</code> list, which rosetta ignores
+                        (AR-D17 stands); rosetta is told only what each store reads (HR-D20). The owning page on
+                        rosetta's side is its <code>docs/ARCHITECTURE.md</code>, "Stores: a record of stores, source
+                        filters, one engine per store". The first start of rosettad 0.1.12 on a format-2 record splits
+                        today's one index into the stores, one way: no older daemon reads that data root again.
+                      </p>
                     </td>
-                    <td><span class="badge tone-built">Built</span><p>AR-1 <code>c7fe5fda</code>; RO-2c upstream</p></td>
+                    <td><span class="badge tone-built">Built</span><p>AR-1 <code>c7fe5fda</code>; RO-2c upstream. Format 2: HR-V2 on track HR's line, landing with rosetta 0.1.12 (the EL8).</p></td>
+                  </tr>
+                  <tr>
+                    <td><span class="route">a spark's thread (rosetta's conversation view, VibeField's slots)</span></td>
+                    <td><span class="badge tone-rosetta">rosetta</span></td>
+                    <td><span class="badge tone-vibefield">field-app</span></td>
+                    <td>
+                      <p>
+                        <code>@vibefield/rosetta-room/conversation</code> (rosetta <code>clients/room/src/conversation/</code>; its
+                        page: <code>docs/ARCHITECTURE.md</code>, "Reading a conversation by turns" and "The conversation
+                        view")<br />
+                        <code>packages/field-app/src/chat/ThreadConversation.tsx</code> (the one importer) ·
+                        <code>thread-chunk.tsx</code> · <code>thread-slots.tsx</code> · <code>thread-ports.ts</code> ·
+                        <code>thread-media.ts</code>
+                      </p>
+                    </td>
+                    <td>
+                      <p>
+                        A conversation read by turns from History's service, through a session port the host gives it
+                        (one lease per session per port: History and Chat reading one session hold two grants), drawn
+                        by rosetta's own view; VibeField's facts (your words sent from Chat with their chips and
+                        receipt, a wake, an answer, a notify, a failed turn) ride the view's slots as host items, and
+                        the growing reply rides its tail slot (HR-D6, HR-D7, HR-D11). The view knows no VibeField
+                        concept (HR-D20). The module that imports it is reached by one dynamic import, so the view
+                        loads in a chunk of its own (<code>ThreadConversation</code>), never at boot;
+                        <code>scripts/bundle-report.mjs</code> and <code>packages/field-app/test/ui-system-boundaries.test.ts</code>
+                        hold that. A video's address in the packaged app is the window's grant on its media requests,
+                        put there by main (<code>packages/electron-shell/src/main/media-grant.ts</code>; EL2: no byte
+                        through Node). The seam's own section is <a href="#spark-transcript">the spark's transcript
+                        seam</a>.
+                      </p>
+                    </td>
+                    <td><span class="badge tone-built">Built</span><p>HR-V5 and HR-V5b on track HR's line, landing with rosetta 0.1.12 (the EL8)</p></td>
                   </tr>
                   <tr>
                     <td><span class="route">the contracts door table</span></td>
@@ -2114,13 +2167,33 @@
               (<code>chat/thread-chunk.tsx</code>, whose one dynamic import reaches
               <code>chat/ThreadConversation.tsx</code>, the one module that imports the view), with VibeField's facts
               in the view's slots (<code>chat/thread-slots.tsx</code>). The record's replies and tools are no longer
-              drawn. <span class="badge tone-designed">Designed</span> fieldd writing the <code>session</code> lines;
-              then fieldd stops recording replies, tools, a turn's start and end, gaps and words typed in the terminal
-              (HR-V6). Until fieldd writes them, a record names no session, so the thread has no chain to read from
-              History: it draws VibeField's own facts alone, and a spark that worked before says its earlier
-              conversation is not in History. <em>(Corrected 2026-11-27, HR: this said the lazy chunk and Chat's
+              drawn. fieldd writes the spine (HR-V2): <code>packages/fieldd/src/spark-spine.ts</code> resolves each
+              move of a spark run's session to rosetta's session id, from the reload's <code>selected</code> rows or
+              the catalog, and <code>packages/fieldd/src/spark-transcripts.ts</code> appends the
+              <code>session</code> line, in the order of the moves; a session the sparks' store lists under a spark's
+              folder that no mark and no line names joins the kept run whose span holds its first activity (else the
+              spark's earliest), so a conversation from before the upgrade comes into the thread once History holds
+              it; what the sparks' store does not hold stays out (HR-D13). A reply as it arrives (HR-V5b): fieldd passes
+              the run's growing reply down the record's own socket as <code>partial</code> and
+              <code>partial-clear</code> frames, never a line of the file
+              (<code>packages/fieldd/src/spark-transcripts.ts</code>,
+              <code>packages/fieldd/src/transcripts/host/listener.ts</code>), and the thread draws it at its foot
+              until rosetta's row lands (<code>chat/thread-stream.ts</code>). A video plays in the packaged app
+              (HR-V5): the renderer pushes the thread port's grant to one door of main's
+              (<code>chat/thread-media.ts</code>), and main puts it on the product window's media requests to
+              History's service alone (<code>packages/electron-shell/src/main/media-grant.ts</code>); main never
+              mints a grant and never imports rosetta. The phone reads the same spine and the same turns by History's
+              road on the keeping desktop (HR-V7, <code>apps/ios/VibeFieldKit</code>), and draws the same frames.
+              <span class="badge tone-designed">Designed</span> and held on its own branch until the phone runs
+              HR-V7's build (HR-V6): fieldd stops recording replies, tools, a turn's start and end, gaps and words
+              typed in the terminal, and keeps writing the run, your words sent from Chat, an outcome, an act, a
+              failed turn and the spine. Until then the record still writes those lines, and nothing draws them.
+              <em>(Corrected 2026-11-27, HR: this said the lazy chunk and Chat's
               switch were designed, and that until the switch nothing mounts the port and Chat draws the record. The
-              switch landed the same day.)</em></p>
+              switch landed the same day.)</em>
+              <em>(Corrected 2026-11-28, HR: this said fieldd writing the session lines was designed, and that until
+              it did a record named no session and a spark that worked before said its earlier conversation was not
+              in History. The spine's writer landed on track HR's line, read 2026-11-28 at the files named.)</em></p>
             <p>The read is ticketed (EL2): <code>compose.sparks.transcript.openTicket</code> mints a single-use
               credential for a renderer window of this desktop; the window dials a mille-free transcript worker of
               fieldd's own (TH0-Q5 (b), in the files worker's pattern, so a thread never waits on mille's engine),
@@ -2264,6 +2337,11 @@
               is enrolled in that user's index automatically and never appears on a roll call. A root outside it is the
               operating-system user's, so every VibeField user's daemon discovers it and each consents separately —
               isolation over de-duplication.
+              <em>Amended 2026-11-28 (track HR, HR-D1, HR-D8, HR-D14):</em> the principle stands for roots, and a
+              session that ran in VibeField is now kept wherever its file is, with no question asked. What the
+              person decides, once per agent, is whether History brings in what that agent did outside VibeField; it
+              stays brought in until that agent's bulk is cleared. Each user's daemon still decides for that user
+              alone.
             </p>
             <pre><code>&lt;VibeField root&gt;/                          <span class="comment">ONE per OS user on a device</span>
   users.json · users.json.lock · layout.json
@@ -2283,10 +2361,19 @@
       history/                              <span class="comment">retired at MV-6 — prior files remain; no current writer (corrected 2026-10-06)</span>
     index/                                  <span class="comment">INDEX_DIR — rosetta, one daemon per user</span>
       rosetta.db (+ ledger · assets · search)
+      rosetta.db.stores/&lt;store&gt;/             <span class="comment">HR-V2 — one folder per store (store.db · store.ledger), each deleted alone; rosetta's</span>
       daemons/                              <span class="comment">INDEX_DAEMONS_DIR — fieldd's PRIVATE announce dir, not rosetta's shared one</span>
-      enrollment.json                       <span class="comment">INDEX_ENROLLMENT_FILE — the consent record AND rosettad's --enroll input</span>
+      enrollment.json                       <span class="comment">INDEX_ENROLLMENT_FILE — the record of stores (format 2) AND rosettad's --enroll input</span>
       marks.jsonl · marks.key               <span class="comment">INDEX_MARKS_FILE · INDEX_MARKS_KEY_FILE — the marks record (HR-V1), fieldd's own</span>
-~/.claude · ~/.codex · ~/.pi · …            <span class="comment">the OS user's own vendor roots — discovered, then consented to</span></code></pre>
+~/.claude · ~/.codex · ~/.pi · …            <span class="comment">the OS user's own vendor roots — what ran in VibeField is read, the rest once brought in</span></code></pre>
+            <p><em>Amended 2026-11-28 (track HR, read on its line):</em> under a format-2 record the daemon keeps one
+              folder per store beside its database, <code>rosetta.db.stores/&lt;store&gt;/</code>, and writes nothing at
+              <code>rosetta.db</code> itself after the split (rosetta's <code>docs/ARCHITECTURE.md</code>, "Where a store
+              lives"); a format-1 record is one store at today's paths. The enrollment record is no longer the consent
+              record alone: it holds the stores, and its <code>brought_in</code> list is the decision, per agent, to
+              bring in what ran outside VibeField (HR-D1, HR-D8). A session that ran in VibeField is read wherever its
+              file is, with no decision asked (the design's law, §3.1 and §3.3 of
+              <code>draft/thinking-history-refactor.md</code>; AR-D18 amended).</p>
             <div class="table-wrap">
               <table class="reference-table">
                 <thead>
@@ -2329,8 +2416,10 @@
                         reads either file and no clear moves them. <span class="badge tone-built">Built</span> the
                         contract (<code>packages/contracts/src/session-marks.ts</code>) and fieldd's store
                         (<code>packages/fieldd/src/session-marks.ts</code>);
-                        <span class="badge tone-designed">Designed</span> the store's wiring into fieldd, which
-                        nothing constructs yet.</em>
+                        and its wiring (<code>packages/fieldd/src/daemon.ts</code>: every statement that a run holds a
+                        session is marked, and every boot seeds what the session records hold).
+                        (Corrected 2026-11-28, HR-V1: this said the wiring was designed and that nothing
+                        constructed the store; it landed on track HR's line.)</em>
                       </p>
                     </td>
                     <td>
@@ -2790,7 +2879,10 @@
                         Measured 2026-09-12: roughly 13–16 s to full readiness on a 317 MB two-runtime corpus at about
                         1.6 GB resident. The earlier nine-runtime organic corpus measured 52–78 s at 2.4–3.6 GB peak.
                         This is why the daemon is its own process and runs only after consent, with progress on the
-                        status surface.
+                        status surface. <em>Amended 2026-11-28 (track HR):</em> with no gate the daemon runs from the
+                        first start, reading only what ran in VibeField, the sparks' and the profiles' roots until an
+                        agent is brought in. A bring-in then pays a cold read of that agent's store alone, and at most one
+                        store builds at a time (rosetta's <code>docs/ARCHITECTURE.md</code>, "Where a store lives").
                       </p>
                     </td>
                     <td><p>rosetta ARCHITECTURE (cold progress); thinking-ar-agent-plane §17.1 E14</p></td>
@@ -2919,6 +3011,11 @@
                     <td><strong>W-D8 — the publication exit</strong></td>
                     <td><p>Sibling mode ends as a version edit: each <code>link:</code> row becomes an exact version and the lock entry is deleted. The walls and the family rule stay. It executes when both siblings publish.</p></td>
                     <td><span class="badge tone-designed">Designed</span><p>thinking-ar-sibling-workbench §3</p></td>
+                  </tr>
+                  <tr>
+                    <td><strong>HR · HR-V1…HR-V8, HR-V5b</strong></td>
+                    <td><p>One road for agent history (2026-11-26, <code>draft/thinking-history-refactor.md</code>; rulings HR-D1…HR-D31, build questions HR-Q1…HR-Q34 in DECISIONS). Every transcript is taken in through rosetta. A session that ran in VibeField is always kept; bringing in is asked only for what ran outside it, once per agent. History keeps its sessions in stores, one per bulk, each cleared alone; the sparks' store is cleared only in Settings → Sparks. Chat's thread reads the agent's conversation from History through rosetta's own view, and the phone moves with it. Read on track HR's line, 2026-11-28: the marks record and its wiring (HR-V1, HR-V1b), the record of stores, live (HR-V2), History without its gate (HR-V3), clearing (HR-V4), Chat's thread (HR-V5), a reply as it arrives (HR-V5b), the phone (HR-V7), the paper (HR-V8). Held on its own branch: the record shrinks (HR-V6), until the phone runs HR-V7's build.</p></td>
+                    <td><span class="badge tone-built">Built</span><p>on track HR's line, not yet on main: it lands as one train after puppeteer 0.4.16 and rosetta 0.1.12 (the three EL8s). HR-V6 <span class="badge tone-designed">Designed</span>, built and held.</p></td>
                   </tr>
                 </tbody>
               </table>
