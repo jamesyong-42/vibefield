@@ -8,6 +8,8 @@
 // 3. Clear all of History leaves the Sparks bulk; the Sparks clear removes it and says when, on the spark's record
 //    (`historyClearedAt`) and in the index status every caller reads (`clearedAt`, the phone's too).
 // 4. An Agent Profile deleted with its history removes its bulk, and its sparks' sessions stay listed.
+// 4b. An Agent Profile deleted with its history kept, by default (no `history`, as an older window asks) or asked
+//    `keep`, keeps every session of it listed and its bulk counted, marked deleted (S16 items 1 and 5).
 // 5. A restart of the daemon: the index says it is not ready, then ready on a new pid, and an open thread's session
 //    is read again whole (HR-D5's road at the daemon).
 // The four the settlement added:
@@ -273,6 +275,76 @@ describe.skipIf(!ROAD_RUNS)("History's road, clearing — the real rosettad (prf
     await untilGone(world.win, before);
     await bulkOnce(world.win, `profile:${set}`, (bulk) => bulk === undefined);
     // the profile's spark's session is the sparks' bulk's, and stays
+    expect(await rowsOf(world.win, sparked.native)).toHaveLength(1);
+    await bulkOnce(world.win, "sparks", kept(1));
+  }, 300_000);
+
+  it("an Agent Profile deleted with its history kept, asked so or by default, keeps every session of it listed", async () => {
+    const world = await roadWorld({ profile: true, sparks: [SPARK], seedKinds: [KIND] });
+    await readyPid(world.daemon);
+    // This Mac's outside sessions brought in (its root holds the recorded fixture from the boot on), so a session
+    // written there later is the witness that History has read past the deletes
+    await world.win.call("index.enroll", { kinds: [KIND] });
+    await untilListed(world.win, FIXTURE_NATIVE, 90_000);
+    const app = join(world.work, "app");
+    /** a set with a sign-in, a run under it and a session in its root that no run reported */
+    const staged = async (label: string) => {
+      const made = (await world.win.call("agents.profileSets.create", {
+        label,
+      })) as AgentsProfileSetsSetResult;
+      const set = made.set.id;
+      await world.win.call("agents.profiles.create", { set, provider: AGENT });
+      const folder = join(world.dataDir, ...LAYOUT.AGENT_PROFILE_SETS_DIR, set);
+      const signIn = join(folder, readdirSync(folder)[0] as string);
+      const worked = await world.agent.run({ cwd: app, profileSet: set });
+      const before = world.agent.outside(
+        app,
+        `Asked in the ${label} sign-in before VibeField knew it.`,
+        signIn,
+      );
+      return { set, worked, before };
+    };
+    const byDefault = await staged("Work");
+    const asked = await staged("Home");
+    const sparked = await world.agent.run({ spark: SPARK, profileSet: byDefault.set });
+    const sessionsOf = (one: { worked: { native: string }; before: string }) => [
+      one.worked.native,
+      one.before,
+    ];
+    for (const native of [...sessionsOf(byDefault), ...sessionsOf(asked), sparked.native])
+      await untilListed(world.win, native, 90_000);
+    for (const one of [byDefault, asked]) {
+      await world.agent.end(one.worked.runId);
+      await bulkOnce(world.win, `profile:${one.set}`, kept(2));
+    }
+    await world.agent.end(sparked.runId);
+    await bulkOnce(world.win, "sparks", kept(1));
+    // an older window asks no history at all: absent is "keep" (S16 item 5)
+    const deletedByDefault = (await world.win.call("agents.profileSets.delete", {
+      set: byDefault.set,
+    })) as { history?: { state: string } };
+    expect(deletedByDefault.history?.state).toBe("kept");
+    const deletedAsked = (await world.win.call("agents.profileSets.delete", {
+      set: asked.set,
+      history: "keep",
+    })) as { history?: { state: string } };
+    expect(deletedAsked.history?.state).toBe("kept");
+    const witness = world.agent.outside(app, "Asked on This Mac, after the deletes.");
+    await untilListed(world.win, witness, 90_000);
+    for (const native of [...sessionsOf(byDefault), ...sessionsOf(asked)])
+      expect(await rowsOf(world.win, native)).toHaveLength(1);
+    for (const one of [byDefault, asked]) {
+      // the deleted profile's row stays, counted (S16 item 1): read once its figures are measured again
+      const bulk = await bulkOnce(
+        world.win,
+        `profile:${one.set}`,
+        (row) => row?.deleted === true && row.sessions !== null,
+      );
+      expect(bulk?.kind).toBe("profile");
+      expect(bulk?.deleted).toBe(true);
+      expect(bulk?.state).toBe("kept");
+      expect(bulk?.sessions).toBe(2);
+    }
     expect(await rowsOf(world.win, sparked.native)).toHaveLength(1);
     await bulkOnce(world.win, "sparks", kept(1));
   }, 300_000);
