@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from "node:crypto";
 import {
   closeSync,
+  constants,
   fstatSync,
   lstatSync,
   openSync,
@@ -37,8 +38,22 @@ import {
 } from "@vibefield/contracts";
 import { durableRename, type Logger } from "@vibefield/logging";
 
-/** The list's file under a user's root, as LAYOUT names it (`browser/profiles.json`): its folder is the leftovers'. */
-const LAYOUT_FILE_REL = join(...LAYOUT.BROWSER_PROFILES_FILE);
+/** BP mend 4 (2026-11-29; Q3): the list's temporaries are written in the PROFILES ROOT (`browser/profiles`,
+ * LAYOUT.BROWSER_PROFILES_DIR), beside the profiles' folders, so every file main deletes is under that one root. */
+const PROFILES_ROOT_NAME = LAYOUT.BROWSER_PROFILES_DIR[
+  LAYOUT.BROWSER_PROFILES_DIR.length - 1
+] as string;
+
+/** The profiles root beside a list's file: `<user root>/browser/profiles` for `<user root>/browser/profiles.json`. */
+export const profilesRootOf = (file: string): string => join(dirname(file), PROFILES_ROOT_NAME);
+
+/** BP mend 4 (Q10): a leftover temporary younger than this is never taken (another main may be writing it). */
+export const LEFTOVER_MIN_AGE_MS = 10_000;
+
+/** BP mend 4 (Q5): the removed ids the list keeps even once their folders are swept, the newest, so a profile deleted
+ * here still reads deleted after a restart (its badge, its notice, its photograph wiped). Only past these are swept ids
+ * forgotten, the oldest first: deletions still never run out. */
+export const BROWSER_PROFILES_REMOVED_KEPT = BROWSER_PROFILES_REMOVED_MAX / 2;
 
 // BP-S3 (2026-11-27) — THE PERSON'S BROWSER PROFILES ON THIS MAC, kept by main (BP-D11: each Mac keeps its own list).
 // One file per user, `<user root>/browser/profiles.json` (LAYOUT.BROWSER_PROFILES_FILE), beside the profiles' folders
@@ -71,6 +86,15 @@ const LAYOUT_FILE_REL = join(...LAYOUT.BROWSER_PROFILES_FILE);
 //    opens nothing. Deletions never run out;
 //  - THE LIST'S OWN TEMPORARIES a crash left beside it are swept at the start (`sweepLeftovers`): files of the
 //    temporary's own name alone, never a link, never this process's, in the list's own folder under the user's root.
+// BP mend 4 (2026-11-29):
+//  - THE TEMPORARY IS WRITTEN IN THE PROFILES ROOT (`browser/profiles`), made when absent, and renamed onto
+//    `browser/profiles.json` (one volume: the rename stays atomic). The start's cleanup looks there alone, and takes a
+//    plain file of the temporary's exact name alone: never a link (lstat, never followed), never a folder (the sweep's
+//    shape), never one a live process may be writing (its pid alive, or the file younger than LEFTOVER_MIN_AGE_MS);
+//  - THE READ IS BOUNDED IN TIME: opened without blocking and held to a plain file, so a FIFO (or any other kind of
+//    file) planted as `profiles.json` never blocks main: it is `unreadable` by its kind;
+//  - A REMOVED ID STAYS REMOVED while it is among the newest BROWSER_PROFILES_REMOVED_KEPT; and an id a set-aside record
+//    carries is never forgotten (a record listed and removed, or a second copy of a removed id, never comes back).
 
 /** What main's mint reads of a persistent ref (authority.ts): a profile listed now, one removed, one never listed, or a
  * list that can't be read. Only `listed` mints. */
@@ -134,9 +158,15 @@ const NONE_ASIDE: SetAside = { profiles: [], removed: [], said: [], ids: [] };
 
 /** BP mend 3 — the file's text, read to the bound: none past it (`oversize`). */
 function readBounded(file: string): { readonly text: string } | { readonly oversize: true } {
-  const fd = openSync(file, "r");
+  // BP mend 4 (Q11): never blocks (a FIFO opens at once), and only a plain file is read
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    if (fstatSync(fd).size > BROWSER_PROFILES_FILE_MAX_BYTES) return { oversize: true };
+    const stat = fstatSync(fd);
+    if (!stat.isFile())
+      throw Object.assign(new Error("the list is no plain file"), {
+        code: stat.isDirectory() ? "EISDIR" : "ENOTFILE",
+      });
+    if (stat.size > BROWSER_PROFILES_FILE_MAX_BYTES) return { oversize: true };
     const buffer = Buffer.alloc(BROWSER_PROFILES_FILE_MAX_BYTES + 1);
     let length = 0;
     for (;;) {
@@ -271,13 +301,17 @@ const sameName = (a: string, b: string): boolean =>
 /** Default's name: never another profile's (DESIGN.md §8, BP-D10 A). */
 const DEFAULT_NAME = "Default";
 
-/** Writes the list's text whole: a 0600 temporary beside the file (in a 0700 folder made if absent), synced, then
- * renamed over the file, and the folder synced where the file system allows. A failure leaves the file as it was, and
- * the temporary is taken away. */
+/** Writes the list's text whole: a 0600 temporary in the profiles root beside the file (a 0700 folder made if absent:
+ * BP mend 4), synced, then renamed over the file, and both folders synced where the file system allows. A failure
+ * leaves the file as it was, and the temporary is taken away. */
 export async function writeBrowserProfilesFile(file: string, text: string): Promise<void> {
   const folder = dirname(file);
-  await mkdir(folder, { recursive: true, mode: 0o700 });
-  const temporary = `${file}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`;
+  const root = profilesRootOf(file);
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  const temporary = join(
+    root,
+    `${basename(file)}.tmp-${process.pid}-${randomBytes(6).toString("hex")}`,
+  );
   let handle: FileHandle | undefined;
   try {
     handle = await open(temporary, "wx", 0o600);
@@ -291,15 +325,17 @@ export async function writeBrowserProfilesFile(file: string, text: string): Prom
     await unlink(temporary).catch(() => undefined);
     throw error;
   }
-  try {
-    const record = await open(folder, "r");
+  for (const synced of [folder, root]) {
     try {
-      await record.sync();
-    } finally {
-      await record.close();
+      const record = await open(synced, "r");
+      try {
+        await record.sync();
+      } finally {
+        await record.close();
+      }
+    } catch {
+      // some file systems refuse a folder's sync: the rename has landed
     }
-  } catch {
-    // some file systems refuse a folder's sync: the rename has landed
   }
 }
 
@@ -322,6 +358,17 @@ const refused = (reason: BrowserProfilesRefusal): BrowserProfilesRefused => ({
   status: "refused",
   reason,
 });
+
+/** BP mend 4 (Q10): whether a process of `pid` stands (signal 0 asks; EPERM: it stands, another user's). */
+function processAlive(pid: number): boolean {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | undefined)?.code === "EPERM";
+  }
+}
 
 export class BrowserProfilesStore {
   readonly #file: string;
@@ -461,7 +508,14 @@ export class BrowserProfilesStore {
    * written. */
   forget(ids: readonly string[]): Promise<BrowserProfilesDoneResult> {
     return this.#change<Done>("forget", (list) => {
-      const gone = new Set(ids.filter((one) => list.removed.includes(one)));
+      // BP mend 4 (Q5, Q6): the newest removals stay (a deleted profile reads deleted after a restart), and an id a
+      // set-aside record carries is never forgotten; past the kept, the oldest swept ids go first
+      const over = list.removed.length - BROWSER_PROFILES_REMOVED_KEPT;
+      const asked = new Set(ids);
+      const aside = new Set(this.#aside.ids);
+      const gone = new Set(
+        list.removed.filter((one) => asked.has(one) && !aside.has(one)).slice(0, Math.max(0, over)),
+      );
       if (gone.size === 0) return { next: null, answer: { status: "done" } };
       return {
         next: { ...list, removed: list.removed.filter((one) => !gone.has(one)) },
@@ -474,18 +528,20 @@ export class BrowserProfilesStore {
     });
   }
 
-  /** BP mend 3 — the list's own temporaries a crash left beside it (`profiles.json.tmp-<pid>-<hex>`), removed at the
-   * start: a file of that name alone, never a link, never this process's own, in the list's own folder, which must be
-   * the user's own (`<userRoot>/browser`, real). Answers how many were removed; the log counts, never a path. */
-  sweepLeftovers(userRoot: string): number {
-    const folder = dirname(this.#file);
+  /** BP mend 3 — the list's own temporaries a crash left (`profiles.json.tmp-<pid>-<hex>`), removed at the start: a file
+   * of that name alone, never a link, never this process's own. BP mend 4 (2026-11-29; Q3, Q10): in the profiles root
+   * alone, which must be the user's own (`<userRoot>/browser/profiles`, real); never a folder; never one a live process
+   * may be writing (its pid alive, or the file younger than LEFTOVER_MIN_AGE_MS). Answers how many were removed; the log
+   * counts, never a path. */
+  sweepLeftovers(userRoot: string, now: number = Date.now()): number {
+    const folder = profilesRootOf(this.#file);
     const prefix = `${basename(this.#file)}.tmp-`;
     const own = new RegExp(`^${prefix.replace(/[.]/gu, "\\.")}([0-9]+)-[0-9a-f]{12}$`, "u");
     let names: string[];
     let real: string;
     try {
       real = realpathSync.native(folder);
-      if (real !== join(realpathSync.native(userRoot), dirname(LAYOUT_FILE_REL))) return 0;
+      if (real !== join(realpathSync.native(userRoot), ...LAYOUT.BROWSER_PROFILES_DIR)) return 0;
       names = readdirSync(real);
     } catch {
       return 0;
@@ -494,11 +550,13 @@ export class BrowserProfilesStore {
     let failed = 0;
     for (const name of names) {
       const match = own.exec(name);
-      if (match === null || Number(match[1]) === process.pid) continue;
+      const pid = match === null ? Number.NaN : Number(match[1]);
+      if (match === null || pid === process.pid || processAlive(pid)) continue;
       const at = join(real, name);
       try {
         const stands = lstatSync(at);
         if (!stands.isFile() || stands.isSymbolicLink()) continue;
+        if (now - stands.mtimeMs < LEFTOVER_MIN_AGE_MS) continue;
         unlinkSync(at);
         swept += 1;
       } catch {
@@ -677,8 +735,9 @@ export interface BrowserProfileDeleteSteps {
  *     re-bind among them;
  *  2. every page open in it ended (`steps.end`), so no page of it acts, and no Clear all counts it, while the clear runs.
  *     So no page stays open in a profile the list no longer holds, and Clear all stays within its bound (BP-S3's carried
- *     case). BP mend 3 (2026-11-28): before the clear begins, so no page's last write (a cookie set as it unloads) lands
- *     in the data the clear empties;
+ *     case). BP mend 3 (2026-11-28): before the clear begins. *Corrected 2026-11-29 (BP mend 4)*: it said "so no page's
+ *     last write (a cookie set as it unloads) lands in the data the clear empties". The end is begun here and the clear
+ *     begins in the same turn, so such a write can land; the next start's folder delete takes it (the sweep);
  *  3. its data's clear begun (`steps.clear`), in the same turn.
  * Then the clear is awaited, and the answer is the list's: done, or the list's refusal by name before anything was
  * touched (`not-listed` for an id the list does not hold, the desk's among them; `unreadable`, `unwritable`, `full`).

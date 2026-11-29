@@ -1,3 +1,4 @@
+import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -22,12 +23,16 @@ import {
   LAYOUT,
 } from "@vibefield/contracts";
 import type { Logger } from "@vibefield/logging";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
+  BROWSER_PROFILES_REMOVED_KEPT,
   BrowserProfilesStore,
+  LEFTOVER_MIN_AGE_MS,
   mintBrowserProfileId,
+  profilesRootOf,
   readBrowserProfiles,
 } from "../src/main/live-surfaces/browser-profiles";
+import { sweepRemovedBrowserProfiles } from "../src/main/live-surfaces/browser-profiles-sweep";
 import { tempDir } from "./temp-dir";
 
 // BP-S3 (2026-11-27) — main keeps the person's browser profiles on this Mac in ONE file beside the profiles' folders
@@ -43,6 +48,12 @@ const [VIOLET, AQUA, ROSE, LIME] = BROWSER_PROFILE_COLORS;
 const id = (seed: string) => `p-${seed.repeat(24).slice(0, 24)}`;
 const WORK = id("w0");
 const HOME = id("h1");
+/** BP mend 4: a pid no process of this Mac stands under (past the kernel's most), and a clock past every leftover's age */
+const DEAD = 99_999_000;
+const LATER = Date.now() + 10 * LEFTOVER_MIN_AGE_MS;
+/** `n` removed ids, none of the rows' own */
+const filler = (n: number): string[] =>
+  Array.from({ length: n }, (_, index) => `p-${String(index).padStart(24, "0")}`);
 /** labels no log line may carry */
 const CANARY = "Canary Profile Label Zeta";
 const CANARY_TOO = "Second Canary Label Eta";
@@ -132,7 +143,7 @@ describe("BP-S3 — the list's file", () => {
     }
   });
 
-  it("writes go to a sibling temporary, then a rename: the old file is never rewritten in place, and nothing is left beside it", async () => {
+  it("writes go to a temporary, then a rename: the old file is never rewritten in place, and nothing is left beside it", async () => {
     const { file } = where();
     const before = seed(file, { profiles: [record(WORK)], removed: [], lastUsed: "desk" });
     // a second name for the old file's bytes: a write in place would change what it reads, a rename leaves it as it was
@@ -141,7 +152,13 @@ describe("BP-S3 — the list's file", () => {
     expect((await store.create({ label: "Home", color: AQUA })).status).toBe("done");
     expect(readFileSync(`${file}.held`, "utf8")).toBe(before);
     expect(readFileSync(file, "utf8")).not.toBe(before);
-    expect(readdirSync(dirname(file)).sort()).toEqual(["profiles.json", "profiles.json.held"]);
+    // BP mend 4 (2026-11-29): the temporary was the profiles root's (made for it), and is gone from there too
+    expect(readdirSync(dirname(file)).sort()).toEqual([
+      "profiles",
+      "profiles.json",
+      "profiles.json.held",
+    ]);
+    expect(readdirSync(profilesRootOf(file))).toEqual([]);
   });
 
   it("a folder that takes no new name refuses the write as `unwritable` and leaves the file as it was: no write in place", async () => {
@@ -728,11 +745,16 @@ describe("BP mend 3 — an oversize file is a named state; the list's leftover t
     });
   });
 
-  it("removes a crash's temporaries beside the list at the start; this process's own, a link of that name and every other file stay", () => {
+  it("removes a crash's temporaries at the start; this process's own, a link of that name and every other file stay", () => {
     const { userRoot, file } = where();
     seed(file, emptyBrowserProfiles());
-    const folder = dirname(file);
-    const left = ["profiles.json.tmp-123-0123456789ab", "profiles.json.tmp-9-abcdefabcdef"];
+    // BP mend 4 (2026-11-29): the temporaries live in the profiles root, and a dead process's alone are taken
+    const folder = profilesRootOf(file);
+    mkdirSync(folder, { recursive: true });
+    const left = [
+      `profiles.json.tmp-${DEAD}-0123456789ab`,
+      `profiles.json.tmp-${DEAD + 1}-abcdefabcdef`,
+    ];
     for (const name of left) writeFileSync(join(folder, name), "{");
     const mine = `profiles.json.tmp-${process.pid}-aaaaaaaaaaaa`;
     writeFileSync(join(folder, mine), "{");
@@ -742,11 +764,10 @@ describe("BP mend 3 — an oversize file is a named state; the list's leftover t
     writeFileSync(join(folder, "profiles.json.tmp-12-notours"), "{");
     writeFileSync(join(folder, "notes.txt"), "kept\n");
     const { store, lines } = open(file);
-    expect(store.sweepLeftovers(userRoot)).toBe(2);
+    expect(store.sweepLeftovers(userRoot, LATER)).toBe(2);
     expect(readdirSync(folder).sort()).toEqual(
       [
         "notes.txt",
-        "profiles.json",
         mine,
         "profiles.json.tmp-12-notours",
         "profiles.json.tmp-77-bbbbbbbbbbbb",
@@ -755,22 +776,24 @@ describe("BP mend 3 — an oversize file is a named state; the list's leftover t
     expect(readFileSync(outside, "utf8")).toBe("the person's own\n");
     expect(JSON.stringify(lines)).not.toContain(folder);
     // a list folder that is not the user's own is not swept
-    expect(store.sweepLeftovers(tempDir("vf-bp-mend3-other-"))).toBe(0);
+    expect(store.sweepLeftovers(tempDir("vf-bp-mend3-other-"), LATER)).toBe(0);
   });
 });
 
 // BP mend 3 (2026-11-28) — DELETIONS NEVER RUN OUT: a removed id the start's sweep found no folder of leaves `removed`
 // (`forget`). Ids are never minted again and the mint mints only listed ids, so a forgotten id opens nothing.
 describe("BP mend 3 — a swept id is forgotten", () => {
-  it("forget takes swept ids off `removed`; one it does not hold is left alone, and none left writes nothing", async () => {
+  it("forget takes swept ids off `removed` past the newest kept, the oldest first; one it does not hold is left alone, and none left writes nothing", async () => {
+    // BP mend 4 (2026-11-29; Q5): the newest BROWSER_PROFILES_REMOVED_KEPT removals stay removed
     const { file } = where();
-    seed(file, { profiles: [record(HOME)], removed: [WORK], lastUsed: "desk" });
+    const kept = filler(BROWSER_PROFILES_REMOVED_KEPT);
+    seed(file, { profiles: [record(HOME)], removed: [WORK, ...kept], lastUsed: "desk" });
     const { store, changes } = open(file);
-    expect(await store.forget([WORK, id("z8")])).toEqual({ status: "done" });
+    expect(await store.forget([WORK, id("z8"), ...kept])).toEqual({ status: "done" });
     const list = await store.list();
-    expect(list.status === "listed" ? list.list.removed : list).toEqual([]);
+    expect(list.status === "listed" ? list.list.removed : list).toEqual(kept);
     expect(changes).toHaveLength(1);
-    expect(await store.forget([WORK])).toEqual({ status: "done" });
+    expect(await store.forget([WORK, ...kept])).toEqual({ status: "done" });
     expect(changes).toHaveLength(1);
     // a forgotten id is unlisted: the mint refuses it as one never listed
     expect(store.mintable(WORK)).toBe("unlisted");
@@ -787,5 +810,184 @@ describe("BP mend 3 — a swept id is forgotten", () => {
     expect(await store.remove({ id: WORK })).toEqual({ status: "refused", reason: "full" });
     await store.forget(removed);
     expect(await store.remove({ id: WORK })).toEqual({ status: "done" });
+  });
+});
+
+// BP mend 4 (2026-11-29; Q3, Q10, Q11) — THE LIST'S TEMPORARY LIVES IN THE PROFILES ROOT, so every file main deletes is
+// under one root (`<user root>/browser/profiles`, LAYOUT.BROWSER_PROFILES_DIR), and it is renamed onto the list (one
+// volume: atomic). The start's cleanup looks there alone and takes a dead process's old plain file of the temporary's
+// exact name alone; the folder sweep and the cleanup each refuse the other's shape. The list's read never blocks.
+describe("BP mend 4 — the list's temporary, in the profiles root", () => {
+  it("the first write makes the profiles root and writes its temporary there, renamed onto the list: nothing is left", async () => {
+    const { userRoot, file } = where();
+    const root = join(userRoot, ...LAYOUT.BROWSER_PROFILES_DIR);
+    expect(profilesRootOf(file)).toBe(root);
+    const written: string[] = [];
+    const { store } = open(file);
+    expect(existsSync(root)).toBe(false);
+    expect((await store.create({ label: "Work", color: VIOLET })).status).toBe("done");
+    expect(statSync(root).isDirectory()).toBe(true);
+    if (process.platform !== "win32") expect(statSync(root).mode & 0o777).toBe(0o700);
+    // the list is whole, and no temporary stands beside it or in the root
+    expect(readBrowserProfiles(file).status).toBe("listed");
+    written.push(...readdirSync(dirname(file)), ...readdirSync(root));
+    expect(written.filter((name) => name.includes(".tmp-"))).toEqual([]);
+    expect(readdirSync(dirname(file)).sort()).toEqual(["profiles", "profiles.json"]);
+  });
+
+  it("the cleanup refuses a link (never followed), a name off the exact pattern, and anything outside the profiles root", () => {
+    const { userRoot, file } = where();
+    seed(file, emptyBrowserProfiles());
+    const root = profilesRootOf(file);
+    mkdirSync(root, { recursive: true });
+    const outside = join(tempDir("vf-bp-mend4-outside-"), "keep.txt");
+    writeFileSync(outside, "the person's own\n");
+    const link = `profiles.json.tmp-${DEAD}-bbbbbbbbbbbb`;
+    symlinkSync(outside, join(root, link));
+    const off = [
+      `profiles.json.tmp-${DEAD}-0123456789a`,
+      `profiles.json.tmp-${DEAD}-0123456789abc`,
+      `profiles.json.tmp-${DEAD}-0123456789AB`,
+      `profiles.json.tmp-x${DEAD}-0123456789ab`,
+      `xprofiles.json.tmp-${DEAD}-0123456789ab`,
+      `profiles.json.tmp-${DEAD}-0123456789ab.old`,
+    ];
+    for (const name of off) writeFileSync(join(root, name), "{");
+    // the old place, beside the list: outside the profiles root, never looked at
+    const besideList = `profiles.json.tmp-${DEAD}-cccccccccccc`;
+    writeFileSync(join(dirname(file), besideList), "{");
+    const { store } = open(file);
+    expect(store.sweepLeftovers(userRoot, LATER)).toBe(0);
+    expect(readdirSync(root).sort()).toEqual([link, ...off].sort());
+    expect(readFileSync(outside, "utf8")).toBe("the person's own\n");
+    expect(existsSync(join(dirname(file), besideList))).toBe(true);
+  });
+
+  it("the cleanup refuses a profiles root that is a link out of the user's root", () => {
+    const { userRoot, file } = where();
+    seed(file, emptyBrowserProfiles());
+    const elsewhere = tempDir("vf-bp-mend4-elsewhere-");
+    const left = `profiles.json.tmp-${DEAD}-0123456789ab`;
+    writeFileSync(join(elsewhere, left), "{");
+    symlinkSync(elsewhere, profilesRootOf(file));
+    expect(open(file).store.sweepLeftovers(userRoot, LATER)).toBe(0);
+    expect(existsSync(join(elsewhere, left))).toBe(true);
+  });
+
+  it("the folder sweep never takes a temporary's name, and the cleanup never takes a profile's folder", () => {
+    const { userRoot, file } = where();
+    seed(file, { profiles: [], removed: [WORK], lastUsed: "desk" });
+    const root = profilesRootOf(file);
+    mkdirSync(root, { recursive: true });
+    const temporary = `profiles.json.tmp-${DEAD}-0123456789ab`;
+    // a profile's folder (a digest's name), and a folder by the temporary's own name
+    const digest = "0123456789abcdef0123456789abcdef01234567";
+    mkdirSync(join(root, digest));
+    writeFileSync(join(root, digest, "Cookies"), "kept");
+    const tmpFolder = `profiles.json.tmp-${DEAD + 1}-0123456789ab`;
+    mkdirSync(join(root, tmpFolder));
+    writeFileSync(join(root, temporary), "{");
+    // the sweep, asked to delete the temporary by name (its digest seam), refuses it: no digest's name
+    const swept = sweepRemovedBrowserProfiles({
+      list: readBrowserProfiles(file),
+      userRoot,
+      packaged: false,
+      folderName: () => temporary,
+    });
+    expect(swept.outcomes).toEqual([{ id: WORK, outcome: "refused", why: "not-a-digest" }]);
+    expect(existsSync(join(root, temporary))).toBe(true);
+    // the cleanup takes the plain file alone: never the profile's folder, never a folder of the temporary's name
+    expect(open(file).store.sweepLeftovers(userRoot, LATER)).toBe(1);
+    expect(readdirSync(root).sort()).toEqual([digest, tmpFolder].sort());
+    expect(readFileSync(join(root, digest, "Cookies"), "utf8")).toBe("kept");
+  });
+
+  it("Q10: the cleanup never takes a live process's temporary, nor one younger than its bound", () => {
+    const { userRoot, file } = where();
+    seed(file, emptyBrowserProfiles());
+    const root = profilesRootOf(file);
+    mkdirSync(root, { recursive: true });
+    // another main (this row's parent stands for it) writing its change
+    const live = `profiles.json.tmp-${process.ppid}-0123456789ab`;
+    writeFileSync(join(root, live), "{");
+    const young = `profiles.json.tmp-${DEAD}-abcdefabcdef`;
+    writeFileSync(join(root, young), "{");
+    const { store } = open(file);
+    expect(store.sweepLeftovers(userRoot, Date.now())).toBe(0);
+    expect(readdirSync(root).sort()).toEqual([live, young].sort());
+    // once old, the dead process's goes; the live one's stays
+    expect(store.sweepLeftovers(userRoot, LATER)).toBe(1);
+    expect(readdirSync(root)).toEqual([live]);
+  });
+
+  it("Q11: a FIFO planted as the list never blocks the read: unreadable by its kind, at once", async () => {
+    if (process.platform === "win32") return;
+    const { file } = where();
+    mkdirSync(dirname(file), { recursive: true });
+    execFileSync("/usr/bin/mkfifo", [file]);
+    // a writer that opens the FIFO after 3 s and closes it: a read that blocks waits for it, one that does not never
+    const writer = spawn("/bin/sh", ["-c", `sleep 3; : > "$1"`, "sh", file], { stdio: "ignore" });
+    onTestFinished(() => {
+      writer.kill("SIGKILL");
+    });
+    const { store, lines } = open(file);
+    const began = Date.now();
+    const read = store.read();
+    const took = Date.now() - began;
+    expect(read).toEqual({ status: "unreadable", problem: "unreadable" });
+    expect(took).toBeLessThan(1000);
+    expect(
+      lines
+        .find((line) => line.event === "desktop.live_surfaces.browser_profiles_unreadable")
+        ?.rest.at(-1),
+    ).toEqual({ problem: "unreadable", code: "ENOTFILE" });
+  });
+});
+
+// BP mend 4 (2026-11-29; Q5, Q6) — A DELETED PROFILE STAYS DELETED: its id stays removed after the next start's sweep
+// while it is among the newest removals kept, and no set-aside record brings a forgotten id back (one listed and
+// removed, or a second copy of a removed id).
+describe("BP mend 4 — a removal stays removed", () => {
+  it("Q5: a profile deleted here is still removed after the next start's sweep and forget", async () => {
+    const { file } = where();
+    seed(file, { profiles: [record(HOME)], removed: [WORK], lastUsed: "desk" });
+    const { store } = open(file);
+    expect(await store.forget([WORK])).toEqual({ status: "done" });
+    expect(store.mintable(WORK)).toBe("removed");
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.removed : list).toEqual([WORK]);
+  });
+
+  it("Q6: a record listed AND removed is set aside, and its id is never forgotten: never listed again", async () => {
+    const { file } = where();
+    const older = filler(BROWSER_PROFILES_REMOVED_KEPT);
+    seed(file, {
+      profiles: [record(HOME, "Home", AQUA), record(WORK)],
+      removed: [WORK, ...older],
+      lastUsed: "desk",
+    });
+    const { store } = open(file);
+    expect(store.mintable(WORK)).toBe("removed");
+    expect(await store.forget([WORK])).toEqual({ status: "done" });
+    expect(store.mintable(WORK)).toBe("removed");
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.profiles.map((p) => p.id) : list).toEqual([HOME]);
+  });
+
+  it("Q6: an id listed twice: deleted, then forgotten, its second copy never comes back under it", async () => {
+    const { file } = where();
+    const older = filler(BROWSER_PROFILES_REMOVED_KEPT);
+    seed(file, {
+      profiles: [record(WORK, "Work"), record(WORK, "Old", ROSE)],
+      removed: older,
+      lastUsed: "desk",
+    });
+    const { store } = open(file);
+    expect(await store.remove({ id: WORK })).toEqual({ status: "done" });
+    expect(store.mintable(WORK)).toBe("removed");
+    await store.forget([WORK]);
+    expect(store.mintable(WORK)).toBe("removed");
+    const list = await store.list();
+    expect(list.status === "listed" ? list.list.profiles : list).toEqual([]);
   });
 });

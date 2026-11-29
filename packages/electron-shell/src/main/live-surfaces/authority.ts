@@ -843,9 +843,12 @@ export class LiveSurfaceAuthority {
   }
 
   /**
-   * BP-S7 (2026-11-27) — MAIN ENDS EVERY PAGE OPEN IN A DELETED BROWSER PROFILE (the profiles' delete door's third step,
-   * after the list holds the id removed and the profile's clear has begun): each page custody holds in that persistent
-   * profile goes, whichever windows hold it, and they are told why on its closing summary (PROFILE_REMOVED_ERROR), so its
+   * BP-S7 (2026-11-27) — MAIN ENDS EVERY PAGE OPEN IN A DELETED BROWSER PROFILE (the profiles' delete door's SECOND step,
+   * after the list holds the id removed, and before the profile's clear begins: BP mend 3's order; *Corrected
+   * 2026-11-29, BP mend 4*: this said "third step, after … the clear has begun"). Each page's end is BEGUN here (its
+   * custody let go, its teardown started), and the clear begins in the same turn, so a page's last write as it unloads
+   * (a cookie) can still land in the data the clear empties: the next start's folder delete takes it (the sweep). Each
+   * page custody holds in that persistent profile goes, whichever windows hold it, and they are told why on its closing summary (PROFILE_REMOVED_ERROR), so its
    * pane says its profile was deleted. Nothing opens in it again: the mint refuses a removed id, a reload's re-bind of
    * the same key among them. So no page stays open in a profile the list no longer holds, and Clear all, which clears
    * every open page's profile beside the listed ones, stays within its bound. The desk's profile is never ended so; a
