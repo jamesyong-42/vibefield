@@ -321,3 +321,58 @@ describe("on a read-only board, no write door a kind is handed writes (WO mend A
     r.done();
   });
 });
+
+// WO mend A7, 2026-11-29 — EACH DOCS ANSWERS FOR ITSELF. The store's projection was kept per store, with the first docs'
+// question in it: a second docs over the same session (a desk remounted over a session that stays open) would have asked
+// the first, gone, and refused every kind's write on a writable board. It is kept per docs now.
+describe("a desk made again over the same session (WO mend A7)", () => {
+  /** a docs over `real`'s session that the row can close, as a desk's that has gone */
+  const over = (real: TypingDocs) => {
+    let open = true;
+    const docs = Object.freeze({
+      current: () => (open ? real.current() : undefined),
+    }) as unknown as TypingDocs;
+    return { docs, close: () => (open = false) };
+  };
+
+  it("on a writable board the second desk's kinds still write when the first desk is gone", async () => {
+    const { a, docs } = await rawDocs();
+    const first = over(docs);
+    const second = over(docs);
+    const before = a.sent.length;
+    kindDocsFor(first.docs)
+      .current()
+      ?.store.transaction((tx) => void tx.spawn(), { undoable: false });
+    first.close();
+    kindDocsFor(second.docs)
+      .current()
+      ?.store.transaction((tx) => void tx.spawn(), { undoable: false });
+    expect(a.sent.length).toBe(before + 2);
+    // and each docs hands one object for the store across asks
+    const store = kindDocsFor(second.docs).current()?.store;
+    expect(kindDocsFor(second.docs).current()?.store).toBe(store);
+  });
+
+  it("on a read-only board the second desk's kinds still refuse", async () => {
+    const { a } = await rawDocs();
+    const ce = createFieldEngine(bothKinds());
+    const res = ce.docs.open(a.session.exportEnvelope(1), { onGate: () => "readOnly" } as never);
+    if (!res.ok) throw new Error("the board would not open");
+    ce.step(1);
+    const real = ce.docs as unknown as TypingDocs;
+    const first = over(real);
+    const second = over(real);
+    expect(() =>
+      kindDocsFor(first.docs)
+        .current()
+        ?.store.transaction(() => {}),
+    ).toThrow(NOT_WRITABLE);
+    first.close();
+    expect(() =>
+      kindDocsFor(second.docs)
+        .current()
+        ?.store.transaction(() => {}),
+    ).toThrow(NOT_WRITABLE);
+    ce.dispose();
+  });
+});

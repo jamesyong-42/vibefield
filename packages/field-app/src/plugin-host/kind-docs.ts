@@ -10,7 +10,8 @@ import { type TypingDocs, writable } from "@vibecook/ice/desk";
 // A kind is handed a PROJECTION instead: a fresh frozen object whose `current()` answers frozen plain objects of what a
 // kind writes the board with, each member a closure over the raw one, never the raw one:
 //  - `store`: `transaction` (its `tx` a frozen plain mutator of the same verbs), `keyOf`, `resolve`, `getComponent`; one
-//    projection per store, so a kind that compares stores across calls sees the same one;
+//    projection per store, so a kind that compares stores across calls sees the same one (*corrected WO mend A7,
+//    2026-11-29:* one per store FOR EACH DOCS, so each answers for the docs that hands it out);
 //  - `liveWriter`: `set`;
 //  - `readOnly` (read at each ask) and `versionReport`;
 //  - the docs' own doors: `extendCommits`, `undo`, `redo`, as the desk lends them.
@@ -62,12 +63,10 @@ function mutatorOf(tx: Mutator): Mutator {
  * version gate's verdict, or no longer the one open), as ICE's own `ops` and `ctx.commit` refuse there. */
 export const NOT_WRITABLE = "the document is read-only: writes are disabled";
 
-const stores = new WeakMap<object, Store>();
-
 /** The one projection of `store` a kind is handed. WO mend A7, 2026-11-29 (N1): its `transaction` refuses, before
  * anything is written, unless `canWrite` (strata takes a commit on a read-only board: read-only is only ICE's word, and
  * nothing saves such a board, so a kind's commit there stood until a remount exported it as the board's). */
-function storeOf(store: Store, canWrite: () => boolean): Store {
+function storeOf(stores: WeakMap<object, Store>, store: Store, canWrite: () => boolean): Store {
   const had = stores.get(store);
   if (had !== undefined) return had;
   const made = Object.freeze({
@@ -86,10 +85,14 @@ function storeOf(store: Store, canWrite: () => boolean): Store {
 
 /** The session as a kind is handed it, made at each ask (its store the one projection). WO mend A7 (N1): its live writer
  * refuses as the store does. */
-function sessionOf(session: Session, canWrite: () => boolean): Session {
+function sessionOf(
+  stores: WeakMap<object, Store>,
+  session: Session,
+  canWrite: () => boolean,
+): Session {
   const live = session.liveWriter;
   return Object.freeze({
-    store: storeOf(session.store, canWrite),
+    store: storeOf(stores, session.store, canWrite),
     liveWriter: Object.freeze({
       set: (e: Entity, c: never, v: never) => {
         if (!canWrite()) throw new Error(NOT_WRITABLE);
@@ -116,10 +119,15 @@ export function kindDocsFor(docs: TypingDocs): TypingDocs {
     return open !== undefined && open.store === session.store;
   };
   const anyWritable = (): boolean => writable(docs) !== undefined;
+  // WO mend A7 (2026-11-29): the store's projection is kept per docs, so each answers for the docs that hands it out
+  // (one docs over a store hands one object for it, as a kind that compares stores across asks needs)
+  const stores = new WeakMap<object, Store>();
   const made: TypingDocs = Object.freeze({
     current: () => {
       const session = docs.current();
-      return session === undefined ? undefined : sessionOf(session, () => writableNow(session));
+      return session === undefined
+        ? undefined
+        : sessionOf(stores, session, () => writableNow(session));
     },
     // WO mend A7 (N1): a kind's word in a gesture's commit is asked only while the document is writable
     ...(extendCommits === undefined
