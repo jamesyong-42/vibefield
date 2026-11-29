@@ -1354,7 +1354,7 @@ History, Settings → Sparks, Chat's thread, the phone's thread) and §9; DECISI
 enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
 - Ruled 11-26 (James, in the history-refactor session and on the page *One Road for History*): HR-D1…HR-D31, every
   one at the lean but **HR-D28 (b)**, a turn's line stays a count ("Used 9 tools"); the build questions HR-Q1…HR-Q34
-  at the leans (11-26 and 11-27), and Q6-1 at the lean (11-28). DECISIONS' HR row, with dated lines on AR-D7,
+  at the leans (11-26 and 11-27), and HR-Q6-1 at the lean (11-28). DECISIONS' HR row, with dated lines on AR-D7,
   AR-D17…D19, AR-D40, TH0-Q1 (reversed), TH-1, PC-D2, SP-7b, AO-D3/D9, HG-D1/D3/D4/D6/W1, HD-1/HD-2, IM-D4 and RD. The
   law: all transcript ingestion goes through rosetta; a session that ever ran in VibeField is always taken in;
   bringing in is asked only for sessions from outside VibeField, once per agent; a bulk is a set of folders and
@@ -1418,8 +1418,10 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
     Clear all of History. A profile deleted with its history kept is the same: its store stays, counted, until Clear
     all of History.
   - A record History's service refuses at a start (a fault: this build never writes one it refuses) takes the same
-    road: it is set aside with its bytes, a start record is written, and History is seeded from the stores it holds
-    (ruled 11-28 at the lean, Q6-1).
+    road: it is set aside with its bytes, a start record is written, and History is seeded from the stores it holds.
+    A refusal that names an unknown agent kind leaves that kind out of every store instead; and later in a process
+    (a crash restart, a restart a reload asked for) the file goes back to the last bytes the daemon took and nothing
+    is set aside, unless the file already holds those bytes (ruled 11-28 at the lean, HR-Q6-1).
   - An agent that leaves VibeField's catalog in a later release keeps its profile's and the sparks' clears waiting
     ("History is still reading this.") for as long as History holds a folder of that agent; nothing in this landing
     removes an agent from the catalog, and the release that first does decides what happens to its folders.

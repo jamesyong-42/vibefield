@@ -623,11 +623,15 @@ laws — users-and-accounts §6** (W6's pane-2 signal amended 2026-09-22, v0.3: 
   listed: the eleven sentences for the states the page did not draw stand as written · **Q34** accept: "readable
   within a second after a restart" holds for an agent that keeps a session as one plain file (the 128 most recent);
   a Codex session, or one kept across several files, is readable once History has looked its folder over.
-  **HR-Q6-1, RULED 2026-11-28 17:02Z (James: "Ok, agree with lean"):** when History's service refuses History's own
-  record at a start (a fault: this build never writes one it refuses), the refused record is set aside with its
-  bytes, a start record is written, and the daemon is started again and seeded from the stores History holds; what
-  was brought in stays readable and counted, the agents read as not brought in, each with its Bring in, and the offer
-  does not come back; once per boot. Not chosen: History unavailable until the file is mended by hand.
+  **HR-Q6-1, RULED 2026-11-28 17:02Z (James: "Ok, agree with lean"):** (the fourth settle's question 1, 2026-11-28;
+  not part of Q6) when History's service refuses History's own record at a start (a fault: this build never writes
+  one it refuses), the refused record is set aside with its bytes, a start record is written, and the daemon is
+  started again and seeded from the stores History holds; what was brought in stays readable and counted, the agents
+  read as not brought in, each with its Bring in, and the offer does not come back; once per boot. Two refusals take
+  another road: one that names an unknown agent kind leaves that kind out of every store instead; and later in a
+  process (a crash restart, a restart a reload asked for) the file goes back to the last bytes the daemon took and
+  nothing is set aside, unless the file already holds those bytes. Not chosen: History unavailable until the file is
+  mended by hand.
   `DESIGN.md` cites a build ruling that has no decision id of its own as "build question N" (ruled on its date,
   in any of its forms): that is **HR-QN** here, and these lines are the list of the build questions that lands.
   **Settled, two conditions on any future `spark: true` agent** (`AGENT_CATALOG`'s `offers.spark`): a turn's line
