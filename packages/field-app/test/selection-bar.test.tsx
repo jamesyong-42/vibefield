@@ -34,6 +34,7 @@ import {
   publishDesk,
 } from "../src/field/desk/desk-door";
 import type { ObjectWords } from "../src/field/desk/desk-object-words";
+import { takePress } from "../src/field/desk/desk-press";
 import { windowRoster } from "../src/field/desk/homes/home-roster";
 import { type DeskHomes, publishHomes } from "../src/field/desk/homes/homes";
 import { buildRegistry, createFieldEngine, seedField } from "../src/field-engine";
@@ -746,6 +747,23 @@ describe("a kind's act now, and a choice (track OM; ICE I61, I62)", () => {
     act(() => listRow("choice:phone").click());
     expect(run).toHaveBeenLastCalledWith("device", { id: "phone" });
     expect(surfaceNow).toBeNull();
+  });
+
+  it("BP mend 4: a choice taken records the person's press for the objects it ran on, before the act runs — one ask (desk-press.ts)", () => {
+    withActs([DEVICE]);
+    const key = ce.docs.current()?.store.keyOf(note) as string;
+    let heldAtRun: boolean | undefined;
+    vi.spyOn(ce.ops, "runMenuAction").mockImplementation(() => {
+      heldAtRun = takePress(ce, key);
+      return true;
+    });
+    // nothing pressed yet: no press is held
+    expect(takePress(ce, key)).toBe(false);
+    act(() => cell("act:device").click());
+    act(() => listRow("choice:phone").click());
+    expect(heldAtRun).toBe(true);
+    // taken by that ask: none is left
+    expect(takePress(ce, key)).toBe(false);
   });
 
   it("Custom… opens its fields under its row; a value that does not fit says why and Use waits; Return takes the values", () => {

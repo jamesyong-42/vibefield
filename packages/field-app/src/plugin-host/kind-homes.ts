@@ -8,14 +8,20 @@ import {
   type LiveSources,
   type Services,
 } from "@vibecook/ice/desk/kit";
+import { BROWSER_PANE_TYPE } from "@vibefield/contracts";
 import {
   BROWSER_NAVIGATION,
+  BROWSER_PROFILES,
   type BrowserNavigation,
+  type BrowserProfiles,
+  type BrowserProfileTaken,
   DESK_HOLD,
   DESK_HOMES,
   type DeskHold,
   type DeskHomes,
   liveBrowserFailureReason,
+  PANE_BADGES,
+  type PaneBadges,
   type ServiceKey,
   SIMULATOR_DEVICES,
   type SimulatorDevices,
@@ -47,6 +53,14 @@ import { kindDocsFor } from "./kind-docs";
 //    REFUSING `DESK_HOMES` under the name itself (`RESERVED_HOMES`), so a DOM half that lends one throws (ICE: a name lent
 //    twice throws), and one that asks the desk's services by name is refused everything.
 //  - ICE's own services (its text raster, its picture decoder, the hand's faces) carry no object's state: handed as lent.
+// BP mend 4 (2026-11-29) — THE BROWSER'S TWO, to the Browser's own kind alone (`BROWSER_PANE_TYPE`). A service the
+// scoping has no entry for is handed on as lent, to every kind: `PANE_BADGES` and `BROWSER_PROFILES` were, so any
+// plugin's kind read every pane's profile and every profile's name, switched any pane and made profiles. Now:
+//  - every other kind is handed neither (none, as on a desk that lends none);
+//  - `PANE_BADGES`: a badge is answered for a pane of the kind's own alone;
+//  - `BROWSER_PROFILES`: `own`, `openList` and `openSettings` for a pane of the kind's own alone, and `choose` and
+//    `create` only while that pane holds the person's press on the bar (field/desk/desk-press.ts), one ask a press.
+//    Refused, nothing reaches the host's door. The list (this Mac's profiles' names and lights) is the Browser's to show.
 // A desk that lends no handle hands every service as it lends it.
 
 /** What the desk lends under the host's own key: opaque, frozen, meaningful only to this module. */
@@ -62,6 +76,9 @@ export interface KindScope {
   typeOfEntity(entity: Entity): string | undefined;
   /** Each kind's own view of where objects live; absent: the desk runs no homes, and a kind is lent none. */
   readonly homes?: ((type: string) => DeskHomes) | undefined;
+  /** BP mend 4: whether the object `key` names holds the person's press on the bar now, taken by the answer (one ask a
+   * press); absent: none ever does. */
+  readonly pressed?: ((key: string) => boolean) | undefined;
 }
 
 /** The host's own key for the handle: its namespace holds an underscore, which no plugin id may. */
@@ -78,6 +95,9 @@ export function scopeHandle(scope: KindScope): ScopeHandle {
 
 /** WO mend B2: why a kind is refused a service's verb on an object that is not its own. */
 export const NOT_THIS_KINDS = "that object is not of this kind";
+
+/** BP mend 4 (2026-11-29): why a kind's switch of a pane's browser profile is refused without the person's press. */
+export const NOT_PRESSED = "a pane's browser profile is switched by the person's press alone";
 
 /** WO mend B2: what the desk lends under `DESK_HOMES` by name. It refuses everything, so the name is the desk's. */
 export const RESERVED_HOMES: DeskHomes = Object.freeze({
@@ -186,6 +206,77 @@ const SCOPERS: Readonly<Record<string, Scoper>> = {
             }),
           }),
     } satisfies SimulatorDevices);
+  },
+  // BP mend 4 (2026-11-29): the Browser's own kind alone, each badge of its own panes alone
+  [PANE_BADGES.name]: (lent, scope, type) => {
+    if (type !== BROWSER_PANE_TYPE) {
+      tellRefused(type, PANE_BADGES.name, "use");
+      return undefined;
+    }
+    const badges = lent as PaneBadges;
+    const changed = badges.changed;
+    return Object.freeze({
+      badge: (key: string) => {
+        if (scope.typeOfKey(key) === type) return badges.badge(key);
+        tellRefused(type, PANE_BADGES.name, "badge");
+        return undefined;
+      },
+      ...(changed === undefined
+        ? {}
+        : { changed: (listener: () => void) => changed.call(badges, listener) }),
+    } satisfies PaneBadges);
+  },
+  // BP mend 4 (2026-11-29): the Browser's own kind alone; its switch and its make with the person's press alone
+  [BROWSER_PROFILES.name]: (lent, scope, type) => {
+    if (type !== BROWSER_PANE_TYPE) {
+      tellRefused(type, BROWSER_PROFILES.name, "use");
+      return undefined;
+    }
+    const profiles = lent as BrowserProfiles;
+    const own = (key: string, verb: string): boolean => {
+      if (scope.typeOfKey(key) === type) return true;
+      tellRefused(type, BROWSER_PROFILES.name, verb);
+      return false;
+    };
+    const pressed = (key: string, verb: string): boolean => {
+      if (scope.pressed?.(key) === true) return true;
+      tellRefused(type, BROWSER_PROFILES.name, verb);
+      return false;
+    };
+    const refused = (said: string): Promise<BrowserProfileTaken> =>
+      Promise.resolve({ is: "refused", said });
+    const { openList, openSettings, changed } = profiles;
+    return Object.freeze({
+      list: () => profiles.list(),
+      own: (key: string) => (own(key, "own") ? profiles.own(key) : undefined),
+      choose: (key: string, id: string) =>
+        !own(key, "choose")
+          ? refused(NOT_THIS_KINDS)
+          : !pressed(key, "choose")
+            ? refused(NOT_PRESSED)
+            : profiles.choose(key, id),
+      create: (key: string, name: string) =>
+        !own(key, "create")
+          ? refused(NOT_THIS_KINDS)
+          : !pressed(key, "create")
+            ? refused(NOT_PRESSED)
+            : profiles.create(key, name),
+      ...(openList === undefined
+        ? {}
+        : {
+            openList: (key: string, at: Parameters<typeof openList>[1]) =>
+              own(key, "openList") && openList.call(profiles, key, at),
+          }),
+      ...(openSettings === undefined
+        ? {}
+        : {
+            openSettings: (key: string) =>
+              own(key, "openSettings") && openSettings.call(profiles, key),
+          }),
+      ...(changed === undefined
+        ? {}
+        : { changed: (listener: () => void) => changed.call(profiles, listener) }),
+    } satisfies BrowserProfiles);
   },
   [BLOB_STORE.name]: (lent) => {
     const blobs = lent as BlobStore;

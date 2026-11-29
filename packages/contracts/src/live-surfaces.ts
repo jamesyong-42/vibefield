@@ -235,6 +235,12 @@ export function isBrowserProfileRef(ref: string): boolean {
  * agent's place). The host reads it by this name, as it reads PAGES_PANE_RUN_PROP; a run's pane's pages never use it. */
 export const BROWSER_PROFILE_PROP = "profile";
 
+/** BP mend 4 (2026-11-29) — THE BROWSER'S OWN KIND: the object type of VibeField's browser pane (the namespace law holds
+ * it to the plugin of that id alone). Only this kind keeps a browser profile: the host matches `BROWSER_PROFILE_PROP` on
+ * it alone, lends `PANE_BADGES` and `BROWSER_PROFILES` to it alone, and places the rows it serves for `surface.browser`
+ * on the page of the plugin that contributes it alone. */
+export const BROWSER_PANE_TYPE = "vibefield.browser-pane";
+
 /** BP-D10 (2026-11-25) — the most browser profiles a person's list holds (`BrowserDataClearResult.profiles`' bound). */
 export const BROWSER_PROFILES_MAX = 64;
 

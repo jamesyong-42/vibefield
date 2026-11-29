@@ -348,6 +348,8 @@ export const BROWSER_NAVIGATION = serviceKey<BrowserNavigation>("vibefield.brows
  * BP mend 3 (2026-11-28): a pane whose profile is GONE (deleted on this Mac, or one this Mac does not list) wears an UNLIT
  * badge: `text` says that state ("Profile deleted", "Not on this Mac"), and `color` is "" — no light. Its list offers the
  * other profiles. A kind draws a light it does not know as none.
+ * BP mend 4 (2026-11-29): lent to the Browser's own kind alone, and a badge is answered for a pane of that kind alone.
+ * Any other kind is lent none.
  */
 export interface PaneBadge {
   readonly text: string;
@@ -378,6 +380,11 @@ export const PANE_BADGES = serviceKey<PaneBadges>("vibefield.browser-pane.badges
  * bar's cell, which the person pressed. It is never an undo step (⌘Z does not undo it: switch back), and an agent never
  * switches a profile (its tools reach no host service, and the store that keeps the profile refuses an agent). A switch
  * opens the same address fresh in the other profile: the kind opens a face of the new one when `own` moves.
+ * BP mend 4 (2026-11-29): the host holds the person's act. This service is lent to the Browser's own kind alone (any other
+ * kind is lent none), and `own`, `openList` and `openSettings` answer for a pane of that kind alone. `choose` and `create`
+ * are answered only inside an act that the person's press on the selection bar, or on the bar in hand, ran on that pane,
+ * one ask a pane a press: a call of the kind's own is refused, and nothing is switched or made. (The badge's list is the
+ * host's own: the person's press there switches through the host.)
  */
 export interface BrowserProfileChoice {
   /** The profile's id: "desk" for Default, else one of this Mac's. */

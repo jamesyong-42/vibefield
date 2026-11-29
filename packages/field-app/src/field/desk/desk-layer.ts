@@ -27,6 +27,7 @@ import { HOST_SCOPE, RESERVED_HOMES, scopeHandle } from "../../plugin-host/kind-
 import { deskHand, deskText } from "./desk-assets";
 import { deskBlobs } from "./desk-blobs";
 import { deskLightLook, deskNightTheme } from "./desk-light";
+import { takePress } from "./desk-press";
 import { typeOfEntity } from "./homes/home-cell";
 import type { HostHomes } from "./homes/home-service";
 import { PEERS } from "./peers/peers-model";
@@ -199,6 +200,8 @@ export function deskScopeLent(engine: CanvasEngine, homes?: HostHomes): readonly
         typeOfKey,
         typeOfEntity: (e) => (engine.world.isAlive(e) ? typeOfEntity(engine.world, e) : undefined),
         ...(homes === undefined ? {} : { homes: (type: string) => homes.forKind(type) }),
+        // BP mend 4 (2026-11-29): the person's press on the bar, for what only the person may move (desk-press.ts)
+        pressed: (key: string) => takePress(engine, key),
       }),
     ),
     service(DESK_HOMES, RESERVED_HOMES),

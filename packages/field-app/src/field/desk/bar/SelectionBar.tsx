@@ -25,6 +25,7 @@ import { inHand } from "../desk-anchor";
 import { currentDesk, type MountedDesk, plainWords, subscribeDesk } from "../desk-door";
 import { deskLook } from "../desk-layer";
 import type { ObjectWords } from "../desk-object-words";
+import { pressedEntities, pressOn } from "../desk-press";
 import { whereMadeOfTypes } from "../homes/home-cell";
 import { placeholderWords } from "../homes/home-props";
 import { desktopOf, windowRoster } from "../homes/home-roster";
@@ -812,6 +813,8 @@ function SelectionBarOn({
       const now = choosingRef.current;
       if (now === null) return;
       const taken = values === undefined ? { id } : { id, values };
+      // BP mend 4 (2026-11-29): the person's press, for what the act may move only by it (desk-press.ts)
+      pressOn(engine, pressedEntities(engine, now.of));
       if (now.of === "act") {
         engine.ops.runMenuAction(now.id, taken);
         return;

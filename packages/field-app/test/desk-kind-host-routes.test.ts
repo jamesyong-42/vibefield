@@ -6,14 +6,19 @@
 // object, frozen. A host behind a proxy with a `get` trap alone fails here: its own descriptor of `use` is ICE's raw one.
 // The hosts are built as ICE 0.23.0 builds them (its desk's three object literals); their world, docs, editor and the
 // rest are stand-ins, since ICE hands its `services.use` into none of them.
+// BP mend 4 (2026-11-29): the Browser's two (`PANE_BADGES`, `BROWSER_PROFILES`) are walked too, each lent with a host
+// verb beside the SDK's, and the raw door's answer to a switch is among what must not be reached: no route reaches
+// either service, and no switch or make reaches the door without the person's press.
 import type { Entity } from "@vibecook/ice";
 import type { ObjectHost } from "@vibecook/ice/desk";
 import { BLOB_STORE, createServices, LIVE, type LiveFace, service } from "@vibecook/ice/desk/kit";
 import {
   BROWSER_NAVIGATION,
+  BROWSER_PROFILES,
   DESK_HOLD,
   DESK_HOMES,
   type KindHost,
+  PANE_BADGES,
   SIMULATOR_DEVICES,
 } from "@vibefield/plugin-sdk/desk";
 import { afterEach, describe, expect, it } from "vitest";
@@ -64,6 +69,23 @@ async function rawDesk() {
     get: async () => undefined,
     shelf: { keep: async () => {}, read: async () => undefined },
   };
+  // BP mend 4 (2026-11-29): the Browser's two, each with a host verb beside the SDK's
+  const answer = { is: "chosen", id: "desk" } as const;
+  const hostBadges = {
+    badge: () => ({ text: "Work", color: "violet" }),
+    changed: () => () => {},
+    paneProfiles: () => new Map(),
+  };
+  const hostProfiles = {
+    list: () => [{ id: "desk", name: "Default", light: null }],
+    own: () => "desk",
+    choose: async () => answer,
+    create: async () => answer,
+    openList: () => true,
+    openSettings: () => true,
+    changed: () => () => {},
+    setLastUsed: async () => {},
+  };
   const homes = deskHomesService(a.ce);
   const services = createServices(
     [
@@ -72,6 +94,8 @@ async function rawDesk() {
       service(DESK_HOLD, hostHold),
       service(SIMULATOR_DEVICES, hostDevices as never),
       service(BLOB_STORE, hostBlobs as never),
+      service(PANE_BADGES, hostBadges),
+      service(BROWSER_PROFILES, hostProfiles),
       ...deskScopeLent(a.ce, homes),
     ],
     "desk",
@@ -80,7 +104,16 @@ async function rawDesk() {
   raw.add(homes.setHomeProps);
   raw.add(homes.homeProps);
   for (const member of Object.values(services)) raw.add(member);
-  for (const lent of [hostLive, hostNav, hostHold, hostDevices, hostBlobs]) {
+  raw.add(answer);
+  for (const lent of [
+    hostLive,
+    hostNav,
+    hostHold,
+    hostDevices,
+    hostBlobs,
+    hostBadges,
+    hostProfiles,
+  ]) {
     raw.add(lent);
     for (const member of Object.values(lent)) {
       raw.add(member);
@@ -97,6 +130,8 @@ const KEYS = [
   DESK_HOMES,
   SIMULATOR_DEVICES,
   BLOB_STORE,
+  PANE_BADGES,
+  BROWSER_PROFILES,
   HOST_SCOPE,
 ];
 const probesFor = (pane: string, entity: Entity): readonly (readonly unknown[])[] => [

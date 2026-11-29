@@ -21,6 +21,7 @@ import {
 import { inkTypingOn } from "@vibecook/ice/desk/kit";
 import {
   AGENT_PLACEABLE_LIVE,
+  BROWSER_PANE_TYPE,
   BROWSER_PROFILE_PROP,
   DeskInverse,
   deskKind,
@@ -603,8 +604,9 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       return refused(intent, "no-tool", WORDS.roomPlaces(said.title, room));
     const props: Record<string, unknown> = { ...intent.props };
     // BP-S4 (2026-11-28; EL7): an agent never names a pane's browser profile — the person's alone (its kept value is
-    // written by this desktop's making: the profile used last)
-    if (Object.hasOwn(props, BROWSER_PROFILE_PROP)) {
+    // written by this desktop's making: the profile used last). BP mend 4 (2026-11-29): the Browser's own kind's alone;
+    // another kind's own `profile` is its own prop
+    if (intent.kind === BROWSER_PANE_TYPE && Object.hasOwn(props, BROWSER_PROFILE_PROP)) {
       // (a page main made for it is let go at once, as for any place refused)
       if (intent.made !== undefined) desk.live?.declineMade(intent.made);
       return refused(intent, "bad-input", WORDS.profile);
@@ -799,8 +801,8 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       return refused(intent, "failed", WORDS.tooBig);
     const change = recording.inverse();
     if (change === undefined) return answered(intent, result?.value ?? null);
-    // BP-S4 (2026-11-28; EL7): nor through a kind's own act — nothing of the act is written
-    if (Object.hasOwn(change.after, BROWSER_PROFILE_PROP))
+    // BP-S4 (2026-11-28; EL7): nor through a kind's own act — nothing of the act is written (BP mend 4: the Browser's)
+    if (type === BROWSER_PANE_TYPE && Object.hasOwn(change.after, BROWSER_PROFILE_PROP))
       return refused(intent, "bad-input", WORDS.profile);
     writeProps(e, type, change.after, metaOf(intent));
     return answered(intent, result?.value ?? null, {

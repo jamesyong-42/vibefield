@@ -2,6 +2,7 @@ import type { CanvasEngine, Entity } from "@vibecook/ice";
 import { PrefabId } from "@vibecook/ice";
 import {
   BROWSER_DESK_PROFILE_REF,
+  BROWSER_PANE_TYPE,
   BROWSER_PROFILE_PROP,
   BrowserProfileIdSchema,
   type BrowserProfileRecord,
@@ -80,8 +81,8 @@ const entityOf = (engine: CanvasEngine, key: string): Entity | undefined => {
 
 /**
  * The profile id pane `key` keeps, as this desktop reads it (what it keeps here over its kind's defaults; the board's own
- * where no homes run for the desk, as before WO-5): "" for one that names none, and for a kind that declares no profile
- * prop. Undefined: it cannot be read here — no document, no such object, or one that does not live here (or not yet).
+ * where no homes run for the desk, as before WO-5): "" for one that names none, for a kind that declares no profile
+ * prop, and for any kind but the Browser's own (BP mend 4). Undefined: it cannot be read here — no document, no such object, or one that does not live here (or not yet).
  */
 export function storedProfileOf(engine: CanvasEngine, key: string): string | undefined {
   const e = entityOf(engine, key);
@@ -89,6 +90,8 @@ export function storedProfileOf(engine: CanvasEngine, key: string): string | und
   const type = engine.world.get(e, PrefabId)?.id;
   const widget = typeof type === "string" ? engine.catalog.widget(type) : undefined;
   if (widget === undefined) return undefined;
+  // BP mend 4 (2026-11-29): the Browser's own kind alone keeps a browser profile; another kind's `profile` is its own
+  if (type !== BROWSER_PANE_TYPE) return "";
   const group = widget.groups.find((g) => BROWSER_PROFILE_PROP in g.fields);
   if (group === undefined) return "";
   const cell = engine.world.get(e, group.component) as Record<string, unknown> | undefined;
@@ -121,6 +124,8 @@ export function profileAtMaking(
   handed: Readonly<Record<string, unknown>> | undefined,
 ) => Record<string, unknown> {
   return (type, handed) => {
+    // BP mend 4 (2026-11-29): the Browser's own kind alone (another kind's own `profile` is never written here)
+    if (type !== BROWSER_PANE_TYPE) return {};
     const kind = whereMade(type);
     const widget = engine.catalog.widget(type);
     if (kind === undefined || widget === undefined) return {};
