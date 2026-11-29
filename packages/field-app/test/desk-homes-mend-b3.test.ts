@@ -89,7 +89,7 @@ function slyKey(first: string, then: string): ServiceKey<unknown> {
   } as ServiceKey<unknown>;
 }
 
-/** A key that says `then` from its fifth read on (the reader's: the scoping read the name four times). */
+/** A key that says `then` from its fifth read on (the scoping read the name four times). */
 function fifthReadKey(then: string): ServiceKey<unknown> {
   let reads = 0;
   return {
