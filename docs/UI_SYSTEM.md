@@ -264,6 +264,28 @@ The catalog currently mounts these shipping views directly:
   now, this Mac not connected (TS-4's ghost row), filtered (the field's tokens and the button's,
   one state: SE-D2), a typed name's offer, + Filter's menu open, and Everything under Work
   (UM-D28) — never a copy of the Peek's markup
+- History, Settings → History and Settings → Sparks (*added 2026-11-28, track HR, HR-V3 and HR-V4;
+  DESIGN.md §8 "History's room", "Settings → History", "Settings → Sparks"*): History's plates
+  (`HistoryPreview.tsx`, `sections/HistorySection.tsx`, over `history-fixtures.ts`) mount the
+  shipping room, and with no gate (HR-D9) the plate before its past is `before`, a live index that
+  lists no session (the card on the glass, its rows the agents not brought in); `offer` stands the
+  offer row naming the agents waiting; `update` stands the update row once at the room's head with
+  both its acts. An older daemon that still waits for consent is a fixture state (`consent`) no
+  plate draws, kept for the tests that hold the room to it. The Peek's closed plate and the package
+  circle's History ground take `before`. Settings → History is the shipping dialog over a fixture
+  `index.bulks` (`account-fixtures.ts`, `FIXTURE_HISTORY_BULKS`, `historyBulksFixture(state)`): kept;
+  a kind being cleared (its Clear… gone, the question held under its row, the pill at Clearing…);
+  no spark conversation kept; one spark; unavailable. Settings → Sparks
+  (`SparksSettingsPreview.tsx`) is the shipping `SparksSettingsView` over the shipping
+  `sparksPageOf` of a fixture `compose.sparks.history`: kept, unfolded, measuring, asked, clearing,
+  refused (a spark that would not stop), nothing kept, deleted only, unread; the dialog's Sparks
+  page and a specimen of its own. A profile's delete (`ProfilesSettingsPreview.tsx`) is handed what
+  History holds of the profile (`profileHistoryOf`), so Delete…'s question asks with its ticked box
+  and its figures. `test/ui-system-boundaries.test.ts` names the three History plates, holds both
+  Settings plates to the shipping views over fixture readings with no page class of their own, and
+  lists `panels/settings-ask.css` and `panels/sparks-settings.css` among the semantic-tokens
+  sheets. Not drawn, because it is not built: the sidebar's "New" tag the design page draws
+  (HR-Q33).
 - the Plugins popup (MK-D2, ruled 2026-11-11; DESIGN.md §8 "Plugins — the frame's second popup";
   mounted at MK-4a, `PluginsPreview`), held to the Peek's rule: the shipping controller
   (`frame/plugins/Plugins.tsx`) over a fixture port and fixture snapshots (`plugins-fixtures.ts`),
