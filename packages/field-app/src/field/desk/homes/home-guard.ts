@@ -49,6 +49,9 @@ import { HomeCell, MoveMarkCell, sameValue } from "./home-cell";
 //  - the guard is made at the board's LOAD (use-workspace-session.ts), before any kind is made or can commit, and lives
 //    as long as the board's session; the homes use it when they start. It knows every object of the board as it stands
 //    then, and those a host import brings, and it puts back each forge it finds itself, whether or not the homes run.
+//    *Corrected WO mend A7, 2026-11-29 (N1):* not on a board open read-only, until now: the put-back refused there, and
+//    a remount that made the board writable exported the forge as the board's. It puts back there too now (`putBack`),
+//    and the store a kind is handed refuses to commit on such a board (kind-docs.ts).
 // *Corrected WO mend A6, 2026-11-28 (the world's reach, carried):* this said any other import, "by any door", is a
 // forge, and that the guard puts a forge back "in the forge's own task" (riding the forge's save). Neither holds for a
 // plugin that imports through the world's reach (`world.inbound[0].store`, its raw document): an import nested inside one
@@ -254,8 +257,11 @@ export function guardCells(engine: CanvasEngine, session: DocSession): CellGuard
     });
   });
 
+  /** WO mend A7, 2026-11-29 (N1): on a read-only board too. The version gate keeps ICE's and the homes' writes off a
+   * board this build may not write; the put-back writes nothing of its own, only the host's two cells back to what it
+   * last knew, so a forge some route left there never reaches the remount's export as the board's. */
   const putBack = (): boolean => {
-    if (forged.size === 0 || session.readOnly || !open()) return false;
+    if (forged.size === 0 || !open()) return false;
     world.sync();
     const back = [...forged].flatMap(([key, { was }]) => {
       const e = present(key);

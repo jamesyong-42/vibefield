@@ -672,6 +672,12 @@ export function startDeskHomes(deps: DeskHomesDeps): DeskHomes {
           ? new Set<string>()
           : putBackMissing(world, e, kind.widget, kind.travels, read, took);
       if (missing.size > 0 && took !== undefined) {
+        // WO mend A7, 2026-11-29 (N2): once the put-backs' bound is spent, no fill can write this session: the copy is
+        // kept privately from here, as every other loser's is (it used to stay live, never to go at its 30 days)
+        if ((putBacks.get(key) ?? 0) >= MAX_PUT_BACKS) {
+          retire(key);
+          return;
+        }
         fill(s, key, e, took, missing);
         return;
       }

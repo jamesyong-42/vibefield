@@ -1,5 +1,5 @@
 import type { Entity } from "@vibecook/ice";
-import type { TypingDocs } from "@vibecook/ice/desk";
+import { type TypingDocs, writable } from "@vibecook/ice/desk";
 
 // WO mend A5, 2026-11-28 (X1) — THE DOCUMENT AS A KIND IS HANDED IT. ICE hands every kind's driver and DOM half the
 // desk's `TypingDocs`, and its `current()` answers the session itself: typed as a `Pick` of four members, but at run time
@@ -14,6 +14,9 @@ import type { TypingDocs } from "@vibecook/ice/desk";
 //  - `liveWriter`: `set`;
 //  - `readOnly` (read at each ask) and `versionReport`;
 //  - the docs' own doors: `extendCommits`, `undo`, `redo`, as the desk lends them.
+// WO mend A7, 2026-11-29 (N1): on a document that is not writable (read-only, its version gate's verdict), every write
+// door here refuses before anything is written, as ICE's own `ops` and `ctx.commit` do: `store.transaction` and
+// `liveWriter.set` throw `NOT_WRITABLE`, `undo` and `redo` answer false, and a kind's commit extender is not asked.
 // No session object, no `applyRemote`, no route to the raw store or its Loro document. ICE's `guardedTransaction` and
 // `setWidgetProps` ask a store for `transaction` alone, so they take the projection as they take the store.
 // Not closed here: the world each kind is handed holds strata's durable binding in a field the types alone call private
@@ -55,15 +58,23 @@ function mutatorOf(tx: Mutator): Mutator {
   }) as Mutator;
 }
 
+/** WO mend A7, 2026-11-29 (N1): what every write door below says on a document that is not writable (read-only, its
+ * version gate's verdict, or no longer the one open), as ICE's own `ops` and `ctx.commit` refuse there. */
+export const NOT_WRITABLE = "the document is read-only: writes are disabled";
+
 const stores = new WeakMap<object, Store>();
 
-/** The one projection of `store` a kind is handed. */
-function storeOf(store: Store): Store {
+/** The one projection of `store` a kind is handed. WO mend A7, 2026-11-29 (N1): its `transaction` refuses, before
+ * anything is written, unless `canWrite` (strata takes a commit on a read-only board: read-only is only ICE's word, and
+ * nothing saves such a board, so a kind's commit there stood until a remount exported it as the board's). */
+function storeOf(store: Store, canWrite: () => boolean): Store {
   const had = stores.get(store);
   if (had !== undefined) return had;
   const made = Object.freeze({
-    transaction: <R>(fn: (tx: Mutator) => R, opts?: Parameters<Store["transaction"]>[1]): R =>
-      store.transaction((tx) => fn(mutatorOf(tx)), opts),
+    transaction: <R>(fn: (tx: Mutator) => R, opts?: Parameters<Store["transaction"]>[1]): R => {
+      if (!canWrite()) throw new Error(NOT_WRITABLE);
+      return store.transaction((tx) => fn(mutatorOf(tx)), opts);
+    },
     keyOf: (e: Entity) => store.keyOf(e),
     resolve: (key: Parameters<Store["resolve"]>[0]) => store.resolve(key),
     getComponent: <S>(e: Entity, c: Parameters<Store["getComponent"]>[1]) =>
@@ -73,13 +84,17 @@ function storeOf(store: Store): Store {
   return made;
 }
 
-/** The session as a kind is handed it, made at each ask (its store the one projection). */
-function sessionOf(session: Session): Session {
+/** The session as a kind is handed it, made at each ask (its store the one projection). WO mend A7 (N1): its live writer
+ * refuses as the store does. */
+function sessionOf(session: Session, canWrite: () => boolean): Session {
   const live = session.liveWriter;
   return Object.freeze({
-    store: storeOf(session.store),
+    store: storeOf(session.store, canWrite),
     liveWriter: Object.freeze({
-      set: (e: Entity, c: never, v: never) => live.set(e, c, v),
+      set: (e: Entity, c: never, v: never) => {
+        if (!canWrite()) throw new Error(NOT_WRITABLE);
+        live.set(e, c, v);
+      },
     }),
     get readOnly() {
       return session.readOnly;
@@ -95,19 +110,28 @@ export function kindDocsFor(docs: TypingDocs): TypingDocs {
   const had = projected.get(docs);
   if (had !== undefined) return had;
   const { extendCommits, undo, redo } = docs;
+  // WO mend A7 (N1): each write door below asks this first: the session open now, and ICE's writer's gate on it
+  const writableNow = (session: Session): boolean => {
+    const open = writable(docs);
+    return open !== undefined && open.store === session.store;
+  };
+  const anyWritable = (): boolean => writable(docs) !== undefined;
   const made: TypingDocs = Object.freeze({
     current: () => {
       const session = docs.current();
-      return session === undefined ? undefined : sessionOf(session);
+      return session === undefined ? undefined : sessionOf(session, () => writableNow(session));
     },
+    // WO mend A7 (N1): a kind's word in a gesture's commit is asked only while the document is writable
     ...(extendCommits === undefined
       ? {}
       : {
           extendCommits: (extend: Parameters<typeof extendCommits>[0]) =>
-            extendCommits.call(docs, extend),
+            extendCommits.call(docs, (intent, tx) => {
+              if (anyWritable()) extend(intent, tx);
+            }),
         }),
-    ...(undo === undefined ? {} : { undo: () => undo.call(docs) }),
-    ...(redo === undefined ? {} : { redo: () => redo.call(docs) }),
+    ...(undo === undefined ? {} : { undo: () => anyWritable() && undo.call(docs) }),
+    ...(redo === undefined ? {} : { redo: () => anyWritable() && redo.call(docs) }),
   });
   projected.set(docs, made);
   return made;

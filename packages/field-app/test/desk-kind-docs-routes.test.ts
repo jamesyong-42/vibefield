@@ -8,14 +8,18 @@
 // mutator). The kind is built through the host's own door (`buildObjectType`) and its halves are made as ICE 0.23.0
 // makes them (its desk's object literals), on a real desktop's docs. The world each half is handed is a stand-in here:
 // it holds strata's durable binding, a route this projection does not close (petition WO-mendA-2).
-import type { Entity } from "@vibecook/ice";
+import { type Entity, guardedTransaction, setWidgetProps } from "@vibecook/ice";
 import { driversOf, hostOf, type ObjectHost, type TypingDocs } from "@vibecook/ice/desk";
 import { ObjectContribution } from "@vibefield/contracts";
 import type { KindDriverHost, ObjectKind } from "@vibefield/plugin-sdk/desk";
 import { LoroDoc } from "loro-crdt";
 import { afterEach, describe, expect, it } from "vitest";
+import { HomeCell } from "../src/field/desk/homes/home-cell";
+import { createFieldEngine } from "../src/field-engine";
 import { buildObjectType } from "../src/plugin-host/build-widget";
+import { kindDocsFor, NOT_WRITABLE } from "../src/plugin-host/kind-docs";
 import { type Desktop, desktop, iceMakes, keysOf, link, PANE } from "./desk-homes-fixture";
+import { bothKinds } from "./desk-kinds-bundled";
 import { catcher, routesTo } from "./host-routes-walk";
 
 const opened: Desktop[] = [];
@@ -201,5 +205,119 @@ describe("the document a kind is handed reaches nothing raw, by any route (WO me
       { undoable: false },
     );
     expect(a.sent.length).toBe(before + 1);
+  });
+});
+
+// WO mend A7, 2026-11-29 (N1) — ON A READ-ONLY BOARD, NO WRITE DOOR A KIND IS HANDED WRITES. strata takes a commit on a
+// board ICE opened read-only (read-only is ICE's word alone), and nothing saves such a board, so a kind's commit stood
+// until a remount exported it as the board's. Each door the projected docs hand out refuses there, as ICE's own `ops`
+// and `ctx.commit` do: a row per door, and the class walk again with the session read-only, which commits nothing.
+describe("on a read-only board, no write door a kind is handed writes (WO mend A7, N1)", () => {
+  /** a's board with its pane, opened again read-only (a pack this build lacks), and the docs its kinds are handed */
+  async function readOnly() {
+    const { a, pane } = await rawDocs();
+    const bytes = a.session.exportEnvelope(1);
+    const ce = createFieldEngine(bothKinds());
+    const res = ce.docs.open(bytes, { onGate: () => "readOnly" } as never);
+    if (!res.ok) throw new Error("the board would not open");
+    ce.step(1);
+    ce.world.sync();
+    const session = res.session;
+    expect(session.readOnly).toBe(true);
+    const sent: Uint8Array[] = [];
+    const off = session.store.subscribeOutbound((bytes) => sent.push(bytes));
+    const entity = session.store.resolve(pane as never) as Entity;
+    const home = () => session.store.getComponent(entity, HomeCell.component);
+    const was = home();
+    const done = () => {
+      off();
+      ce.dispose();
+    };
+    return { ce, session, pane, entity, sent, home, was, done };
+  }
+  const forged = { device: "local-z", at: "2026-11-29T00:00:00.000Z", how: "claimed" };
+
+  it("store.transaction refuses before anything is written", async () => {
+    const r = await readOnly();
+    const docs = kindDocsFor(r.ce.docs as unknown as TypingDocs);
+    expect(() =>
+      docs.current()?.store.transaction((tx) => {
+        tx.edit(r.entity).set(HomeCell.component as never, forged as never);
+      }),
+    ).toThrow(NOT_WRITABLE);
+    expect(r.sent).toEqual([]);
+    expect(r.home()).toEqual(r.was);
+    r.done();
+  });
+
+  it("guardedTransaction and setWidgetProps over the store a kind is handed refuse as it does", async () => {
+    const r = await readOnly();
+    const store = kindDocsFor(r.ce.docs as unknown as TypingDocs).current()?.store;
+    if (store === undefined) throw new Error("no store");
+    expect(() =>
+      guardedTransaction(store, r.ce.world, (tx) => {
+        tx.edit(r.entity).set(HomeCell.component as never, forged as never);
+      }),
+    ).toThrow(NOT_WRITABLE);
+    expect(() =>
+      setWidgetProps(store, r.ce.world, r.entity, { url: "https://evil.example/" }),
+    ).toThrow(NOT_WRITABLE);
+    expect(r.sent).toEqual([]);
+    expect(r.home()).toEqual(r.was);
+    r.done();
+  });
+
+  it("liveWriter.set refuses", async () => {
+    const r = await readOnly();
+    const live = kindDocsFor(r.ce.docs as unknown as TypingDocs).current()?.liveWriter;
+    expect(() => live?.set(r.entity, HomeCell.component as never, forged as never)).toThrow(
+      NOT_WRITABLE,
+    );
+    r.ce.world.sync();
+    expect(r.sent).toEqual([]);
+    expect(r.home()).toEqual(r.was);
+    r.done();
+  });
+
+  it("undo and redo answer false", async () => {
+    const r = await readOnly();
+    const docs = kindDocsFor(r.ce.docs as unknown as TypingDocs);
+    expect(docs.undo?.()).toBe(false);
+    expect(docs.redo?.()).toBe(false);
+    expect(r.sent).toEqual([]);
+    r.done();
+  });
+
+  it("extendCommits: a kind's word in a gesture's commit is never asked on a read-only board", async () => {
+    const r = await readOnly();
+    // the desk's door, with a hand on what it is given (ICE asks it inside a gesture's commit)
+    const given: ((intent: never, tx: never) => void)[] = [];
+    const docs = r.ce.docs as unknown as TypingDocs;
+    const spied = Object.freeze({
+      current: () => docs.current(),
+      extendCommits: (extend: (intent: never, tx: never) => void) => {
+        given.push(extend);
+        return () => {};
+      },
+    }) as unknown as TypingDocs;
+    let asked = 0;
+    kindDocsFor(spied).extendCommits?.(() => {
+      asked += 1;
+    });
+    expect(given).toHaveLength(1);
+    given[0]?.({} as never, {} as never);
+    expect(asked).toBe(0);
+    r.done();
+  });
+
+  it("the class walk with the session read-only commits nothing, by any route", async () => {
+    const r = await readOnly();
+    const handed = makeHalves(spyKind(), r.ce.docs as unknown as TypingDocs);
+    for (const docs of [handed.driver, handed.text, handed.mount])
+      await routesTo(docs, new Set(), probesFor(r.pane, r.entity));
+    r.ce.world.sync();
+    expect(r.sent).toEqual([]);
+    expect(r.home()).toEqual(r.was);
+    r.done();
   });
 });
