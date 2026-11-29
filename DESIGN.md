@@ -6271,10 +6271,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   nothing waits. A forge a desktop's guard sees in a local commit, or in an import it hears of, is put back in the same
   save that carries it, so no other desktop reads it alone; where nothing puts a forge back, no wait would help.
   *Corrected 2026-11-29 (WO mend A7)* ‹draft›: "the same save" says nothing of a board open read-only, which is never
-  saved. There a kind cannot write the board at all: every door the desk hands it refuses with "the document is
-  read-only: writes are disabled". A forge some other route leaves there is put back in the window all the same, so the
-  export that a remount making the board writable takes carries the put-back with it. Before, a kind's write there stood,
-  and the remount made it the board's.
+  saved. There a kind cannot write the board through the document it is handed: each of the document's doors refuses
+  with "the document is read-only: writes are disabled". A forge the guard sees there (a local commit, by any route) is
+  put back in the window all the same, so the export that a remount making the board writable takes carries the
+  put-back with it. Before, a kind's write there stood, and the remount made it the board's. The desk also hands each
+  kind the world, and the world's reach is carried as above: a plugin that reaches world.inbound can still put an
+  address on the board, or have it lost after 30 days, until strata makes its binding private.
   *Corrected 2026-11-28 (WO mend A6)* ‹draft›: this said that a desktop where a loss was forged always puts the forge
   back in the same save, and that a forged loss costs at most its claim settling again and a same-account peer's
   put-back. Neither holds for a plugin that imports into the board's store past the window, through what the desk hands
