@@ -57,12 +57,7 @@ import { deskHomesService, livesHereOf } from "./desk/homes/home-service";
 import { homesFor, subscribeHomes } from "./desk/homes/homes";
 import { PeersOnTheMat } from "./desk/peers/PeersOnTheMat";
 import { paneBadgesOf, paneProfileOf } from "./desk/profiles/pane-profile";
-import {
-  badgeOnScreen,
-  badgeStandOf,
-  followBadge,
-  profileMenu,
-} from "./desk/profiles/profile-menu";
+import { badgeListFollow, badgeOnScreen, profileMenu } from "./desk/profiles/profile-menu";
 import { browserProfilesDoor } from "./desk/profiles/profiles-door";
 import { windowProfiles } from "./desk/profiles/window-profiles";
 import { bindDeskZoomFeedback } from "./desk/zoom-feedback";
@@ -316,10 +311,7 @@ export function CanvasStage({
           view: { width: view.width, height: view.height },
           door: profiles,
           // BP mend 3 (2026-11-28): it closes once the camera or the pane moves, as a choice's list does
-          follow: followBadge({
-            watch: (fn) => handleRef.current?.selection?.subscribe(fn) ?? (() => undefined),
-            stand: () => badgeStandOf(ce, key),
-          }),
+          follow: badgeListFollow(ce, () => handleRef.current?.selection, key),
         });
       },
       // BP mend 2 (2026-11-28) — Browser settings…: the page of the plugin whose kind the pane is, by the window's

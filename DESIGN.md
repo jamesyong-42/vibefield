@@ -6365,7 +6365,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   3):* **it holds the keyboard as a choice's list does**: ↑ and ↓ walk its rows round their ends, Return takes the focused
   row and Space presses it, and while it stands open no key reaches the desk (no nudge, no pick-up, no delete, no pan); its
   Name field takes its own keys, and the chords that are not the desk's pass. Its first row takes the focus once it is
-  placed. **It closes as a choice's list does**: once what it grew from moves (a zoom, a camera move, the pane moved
+  placed. *Added 2026-11-29 (BP mend 4) ‹draft›:* **Tab stays inside it**, round its ends, its Name field and **Create**
+  among its stops, and Return and Space press Create as they press a row; and **⌘C is never the desk's Copy while it
+  stands open**, wherever the focus is. **It closes as a choice's list does**: once what it grew from moves (a zoom, a camera move, the pane moved
   by a peer or an agent), under the palette's scrim, and Esc in its Name field puts the value back first, Esc again
   folding the list. **It names the profiles in words alone** (§2.11: the light is drawn in one place, the badge), and
   a refusal under its rows is in the attention ink, never danger's (§2.5). *Said:* the page drew the
@@ -6397,7 +6399,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   **A switch** opens the same address fresh in the other profile. A page cannot change profile in place, so what was
   half-typed on it and its back and forward history are lost (the page's BP-D16). **⌘Z never undoes it** (BP-D17 B):
   the profile is kept on the pane's own Mac, off the board (WO-D2 A), and to go back you switch back. **Only the person
-  switches:** an agent never does, and the store that keeps it refuses an agent.
+  switches:** an agent never does, and the store that keeps it refuses an agent. *Added 2026-11-29 (BP mend 4):* nor
+  does a plugin: the host lends a pane's profiles and badges to the Browser's own kind alone, and its switch or a new
+  profile is taken only inside an act your press on the bar ran on that pane, once a press. **A switch this desktop's
+  store refuses keeps the page it left** ‹draft›: the page stays until the switch is kept, and when it is refused the
+  pane goes back to it as it stood, its history and what was typed into it, under §9's "Couldn't save that. Try
+  again.".
   **New browser profile…** asks for its name in place, its field opening under its row as a choice that asks for values
   does (§8 "The bar grown"), with **Create** at its end ‹draft›. The profile takes the next free light (§2.11), and from
   a pane's list the page then opens in it ‹draft›. *Corrected 2026-11-28 (BP mend 2):* the badge's list says **Create**,
@@ -10182,7 +10189,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           host's Clear needs no plugin, so the rows stand where they are, on the plugin's page in Plugins…, and take
           presses in every state of the plugin's. A page whose every row is the host's says nothing of turning the
           plugin on. Only Away (fieldd not answering) takes their presses, as it takes every row's. A row the plugin's
-          own service serves is still a setting's: inert while the plugin is off. *Said:* until this, the Browser's
+          own service serves is still a setting's: inert while the plugin is off. *Added 2026-11-29 (BP mend 4,
+          ‹draft›):* **the host's rows stand on the page of the plugin whose kind they serve alone** (the Browser's, for
+          `surface.browser`): another plugin that asks the power draws none of main's rows on its page. *Said:* until this, the Browser's
           Clear rows took no press while it was off and were not drawn while it was denied `surface.browser`, so with
           Settings › General's card gone (BP-D21 A) nothing could clear a Mac's browsing data then.
       - **The Browser's rows** (BP-D19 A, ruled by James 2026-11-27 05:14:13Z: Clear data… per profile, Delete… per
@@ -10212,6 +10221,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           (§8 "A pane's browser profile"). *Added 2026-11-28 (BP mend 3):* and the photographs a pane kept of its pages
           in that profile go with it: none is shown under its notice. **Clear all data…** does every profile on the list, open or not (the page's
           BP-D19).
+          *Added 2026-11-29 (BP mend 4):* **a deleted profile stays deleted across a restart**: the newest 2048 deletions
+          stay on this Mac's list after their folders are gone (a pane in one says **Profile deleted**, never Not on this
+          Mac), and only older ones leave it ‹draft›. A pane whose profile this Mac does not list at all keeps no
+          photograph either: none is shown under its notice.
           *Added 2026-11-28 (BP mend 3):* **Clear all is never taken away.** While this Mac's list can't be read, or a
           profile in it is one this VibeField can't read, Clear all data… still clears Default and every open page's
           profile, and its outcome says the others were not reached (§9) ‹draft›. **One profile this VibeField can't read
@@ -10221,7 +10234,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
           read, by name. **Main keeps the name rule**, as the rows say it: no two of a Mac's profiles share a name, none
           is named Default, case aside, and a name holds at most 40 characters ‹draft›, so two windows asking at once
           never make two of one name. A deleted profile's id leaves the list once its folder is gone at a later start,
-          so deletions never run out.
+          so deletions never run out. *Corrected 2026-11-29 (BP mend 4):* only once it is older than the newest 2048
+          deletions (above), so a profile deleted here still reads deleted after a restart; and never an id a profile
+          set aside carries.
         - **The foot** says "These settings stay on this desktop." (§9).
         - **Where this Mac's browser can't keep sign-ins** (BP-1c, BP-D9 (a)), the page says so over the rows, in the
           words Settings › General's card says it in today (§9): the state moves here with the card's clear.

@@ -145,6 +145,33 @@ describe("the page's rows that keep no value (BP-S6)", () => {
     expect(settingsOf(unasked)).toBeNull();
   });
 
+  it("BP mend 4 (Q9): the host's rows are placed for the plugin that contributes the Browser's kind alone — live while it is off or failed — and a plugin that only asks surface.browser draws nothing of main's", () => {
+    const browser = recordOf(BROWSER);
+    for (const state of [
+      { enabled: false, state: "disabled" as const },
+      { enabled: true, state: "failed" as const },
+    ]) {
+      const record = { ...browser, ...state, grantedCapabilities: [] } as PluginRecord;
+      const settings = settingsOf(record);
+      expect(
+        settings?.served.map((row) => row.key),
+        state.state,
+      ).toEqual(["profiles", "clear-all"]);
+      expect(
+        settings?.served.every((row) => servedRowLive(row, settings)),
+        state.state,
+      ).toBe(true);
+    }
+    // another plugin, holding surface.browser and placing the same rows, contributes no Browser's kind: none of them
+    const theme: PluginRecord = {
+      ...browser,
+      id: "com.example.theme",
+      contributions: { ...browser.contributions, objects: [] },
+    };
+    expect(holdsPower(theme, "surface.browser")).toBe(true);
+    expect(settingsOf(theme)?.served ?? []).toEqual([]);
+  });
+
   it("while the plugin is off, keeps its rows: the host's take input and say nothing of turning it on; its own service's take none", () => {
     const off: PluginRecord = {
       ...recordOf(BROWSER),

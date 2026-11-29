@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SemverString } from "./envelope";
+import { BROWSER_PANE_TYPE } from "./live-surfaces";
 import { ChipType, OBJECT_LIMITS, ObjectConcurrency, ObjectReadInput } from "./objects";
 import { SCOPES, type Scope } from "./registries";
 import { ObjectSticker, stickerDeclarationProblems } from "./stickers";
@@ -1327,6 +1328,18 @@ export function hostServedRow(
 ): (typeof HOST_SERVED_ROWS)[string][string] | undefined {
   const sources = Object.hasOwn(HOST_SERVED_ROWS, power) ? HOST_SERVED_ROWS[power] : undefined;
   return sources !== undefined && Object.hasOwn(sources, source) ? sources[source] : undefined;
+}
+
+/** BP mend 4 (2026-11-29) — the object type whose plugin's page the host places the rows it serves for `power` on: the
+ * Browser's own kind for `surface.browser`. A plugin that asks the power and contributes no such kind places none (it
+ * would draw main's Clear all and Delete… on its own page). Undefined: the host serves no row for it. */
+export const HOST_SERVED_KINDS: Readonly<Record<string, string>> = {
+  "surface.browser": BROWSER_PANE_TYPE,
+};
+
+/** BP mend 4 — the kind the rows served for `power` belong to, or undefined. */
+export function hostServedKind(power: string): string | undefined {
+  return Object.hasOwn(HOST_SERVED_KINDS, power) ? HOST_SERVED_KINDS[power] : undefined;
 }
 
 /** BP mend 3 — a declared row's words, as the host pins them: what a manifest may not change (its id and server aside). */

@@ -7,6 +7,9 @@
 // pane and one that lives on another desktop are none of the person's here. An agent never switches one: no agent tool
 // names a profile, and the store refuses an agent's token (fieldd's objects-home-doors rows).
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Camera, guardedTransaction, Position } from "@vibecook/ice";
 import {
   BROWSER_PROFILE_PROP,
@@ -22,6 +25,7 @@ import { barCells, menuGroups, type SelectionFacts } from "../src/field/desk/bar
 import { publishHomes } from "../src/field/desk/homes/homes";
 import { paneProfileOf, profileAtMaking } from "../src/field/desk/profiles/pane-profile";
 import {
+  badgeListFollow,
   badgeOnScreen,
   badgeStandOf,
   createProfileMenu,
@@ -549,5 +553,74 @@ describe("BP mend 3 — where the badge's list grew from", () => {
     });
     expect(badgeStandOf(d.ce, key)).not.toBe(at);
     expect(badgeStandOf(d.ce, "no-such-pane")).toBeUndefined();
+  });
+});
+
+// BP mend 4 (2026-11-29; Q14) — THE WINDOW'S LIST FOLLOWS ITS BADGE AS THE STAGE WIRES IT: CanvasStage hands the list
+// `badgeListFollow` over the desk layer's selection source, read at each ask (the layer is remade with the desk). It
+// is driven here on a real desk (its camera and its pane) through a source of ICE's `SelectionSource` shape, which
+// tells its subscribers of each frame it publishes; ICE builds its own only inside its GPU desk layer.
+describe("BP mend 4 — the list's follow, as the stage wires it", () => {
+  it("closes once a published frame finds the camera or the pane moved; a source remade is read at the next ask", async () => {
+    const d = homesWith({ now: listed() });
+    await microtasks();
+    const key = hostMakes(d);
+    await microtasks();
+    const made = () => {
+      const heard = new Set<() => void>();
+      return {
+        heard,
+        anchor: () => ({}) as never,
+        subscribe: (fn: () => void) => {
+          heard.add(fn);
+          return () => heard.delete(fn);
+        },
+        publish: () => {
+          for (const fn of [...heard]) fn();
+        },
+      };
+    };
+    let source: ReturnType<typeof made> | null = null;
+    const follow = badgeListFollow(d.ce, () => source, key);
+    // no layer yet: nothing to watch, nothing closes
+    const close0 = vi.fn();
+    follow(close0)();
+    expect(close0).not.toHaveBeenCalled();
+    source = made();
+    const close = vi.fn();
+    const stop = follow(close);
+    expect(source.heard.size).toBe(1);
+    // a frame where nothing moved
+    source.publish();
+    expect(close).not.toHaveBeenCalled();
+    // the camera moved: the next published frame closes it
+    const camera = d.ce.world.getResource(Camera) ?? { x: 0, y: 0, zoom: 1 };
+    d.ce.world.setResource(Camera, { ...camera, x: camera.x + 40 });
+    source.publish();
+    expect(close).toHaveBeenCalledTimes(1);
+    stop();
+    expect(source.heard.size).toBe(0);
+    // the layer remade (a new source): the next list follows the new one
+    d.ce.world.setResource(Camera, camera);
+    source = made();
+    const again = vi.fn();
+    follow(again);
+    const e = d.entity(key);
+    const session = d.ce.docs.current();
+    if (e === undefined || session === undefined) throw new Error("no pane");
+    const pos = d.ce.world.get(e, Position) ?? { x: 0, y: 0 };
+    guardedTransaction(session.store, d.ce.world, (tx) => {
+      tx.edit(e).set(Position, { x: pos.x + 12, y: pos.y });
+    });
+    source.publish();
+    expect(again).toHaveBeenCalledTimes(1);
+    // and it is the stage's own wiring
+    const stage = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../src/field/CanvasStage.tsx"),
+      "utf8",
+    );
+    expect(stage).toContain(
+      "follow: badgeListFollow(ce, () => handleRef.current?.selection, key),",
+    );
   });
 });

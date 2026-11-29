@@ -1,4 +1,5 @@
 import {
+  hostServedKind,
   hostServedRow,
   PLUGIN_POWER_WORDS,
   type PluginPowerId,
@@ -975,6 +976,11 @@ function serverOf(record: PluginRecord, row: DeclaredRow): RowServer | null {
     return declared.power === undefined ? { by: "service", method: declared.service } : null;
   }
   if (typeof declared.power !== "string" || typeof declared.source !== "string") return null;
+  // BP mend 4 (2026-11-29; Q9): placed on the page of the plugin that contributes the kind the host serves the rows for
+  // alone (the Browser's, for `surface.browser`): another plugin that asks the power draws nothing of main's
+  const kind = hostServedKind(declared.power);
+  if (kind === undefined || !record.contributions.objects.some((object) => object.type === kind))
+    return null;
   return record.requestedCapabilities.includes(declared.power)
     ? { by: "power", power: declared.power, source: declared.source }
     : null;

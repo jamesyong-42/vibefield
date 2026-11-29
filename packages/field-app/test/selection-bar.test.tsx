@@ -37,6 +37,7 @@ import type { ObjectWords } from "../src/field/desk/desk-object-words";
 import { takePress } from "../src/field/desk/desk-press";
 import { windowRoster } from "../src/field/desk/homes/home-roster";
 import { type DeskHomes, publishHomes } from "../src/field/desk/homes/homes";
+import { profileMenu } from "../src/field/desk/profiles/profile-menu";
 import { buildRegistry, createFieldEngine, seedField } from "../src/field-engine";
 import { cardsStore } from "../src/frame/cards/cards-store";
 import type { FrameSurface } from "../src/frame/frame-surface";
@@ -1638,6 +1639,20 @@ describe("Make a card — four doors deal ONE card (HN-D3)", () => {
     claim.remove();
     // Ctrl+C on the Mac is a shell's interrupt, never Copy
     expect(chord(document.body, { ctrlKey: true }).defaultPrevented).toBe(false);
+    // BP mend 4 (2026-11-29; Q7): nor while the badge's list is open, wherever the focus is
+    act(() => {
+      profileMenu().open({
+        key: "pane-1",
+        badge: { x0: 0, y0: 0, x1: 10, y1: 10 },
+        view: { width: 1280, height: 800 },
+        door: { list: () => [], own: () => undefined } as never,
+      });
+    });
+    try {
+      expect(chord(document.body).defaultPrevented).toBe(false);
+    } finally {
+      act(() => profileMenu().close());
+    }
     // nothing selected: nothing to copy
     act(() => {
       ce.ops.clearSelection();

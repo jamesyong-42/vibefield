@@ -50,6 +50,9 @@ import {
 const DESK_CHORDS = new Set(["z", "d", "a", "l"]);
 /** Keys that only say a modifier is down: the desk's pointer reads them, and nothing acts on them. */
 const MODIFIERS = new Set(["Shift", "Meta", "Alt", "Control", "CapsLock", "Fn"]);
+/** BP mend 4 (Q8): what Return and Space press, and where Tab stops: the rows, Create, and the Name field (a stop). */
+const PRESSABLE = ".vf-menu-row, .vf-profile-menu-make";
+const FOCUS_STOPS = ".vf-menu-row, .vf-profile-menu-input, .vf-profile-menu-make";
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -166,8 +169,19 @@ function ProfileMenuOpenView({
         close();
         return;
       }
-      if (isTyping(ev.target) || MODIFIERS.has(ev.key)) return;
       const root = ref.current;
+      // BP mend 4 (2026-11-29; Q8): Tab stays inside the list, round its ends (its rows, the Name field, Create), so the
+      // keys it holds are never held for a focus gone elsewhere
+      if (ev.key === "Tab") {
+        hold(ev);
+        const stops = root === null ? [] : [...root.querySelectorAll<HTMLElement>(FOCUS_STOPS)];
+        const n = stops.length;
+        const now = stops.indexOf(document.activeElement as HTMLElement);
+        const next = now < 0 ? (ev.shiftKey ? n - 1 : 0) : (now + (ev.shiftKey ? n - 1 : 1)) % n;
+        stops[next]?.focus({ preventScroll: true });
+        return;
+      }
+      if (isTyping(ev.target) || MODIFIERS.has(ev.key)) return;
       const items = root === null ? [] : [...root.querySelectorAll<HTMLElement>(".vf-menu-row")];
       const at = items.indexOf(document.activeElement as HTMLElement);
       if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -180,12 +194,10 @@ function ProfileMenuOpenView({
       }
       if (ev.key === "Enter" || ev.key === " ") {
         hold(ev);
-        if (!ev.repeat) items[at]?.click();
-        return;
-      }
-      // Tab moves the focus as the page moves it; the desk is not told
-      if (ev.key === "Tab") {
-        ev.stopImmediatePropagation();
+        // BP mend 4 (Q8): Create is pressed as a row is
+        const pressable = root === null ? [] : [...root.querySelectorAll<HTMLElement>(PRESSABLE)];
+        if (!ev.repeat)
+          pressable[pressable.indexOf(document.activeElement as HTMLElement)]?.click();
         return;
       }
       if (ev.metaKey || ev.ctrlKey) {
@@ -257,6 +269,9 @@ function ProfileMenuOpenView({
       ref={ref}
       className="vf-menu vf-profile-menu"
       role="menu"
+      // BP mend 4 (2026-11-29; Q7): it holds the keyboard, as a kind that holds it does: the desk's own chords (⌘C's Copy
+      // among them) stand down for a key from inside it
+      data-canvas-keyboard=""
       aria-label={PROFILE_MENU_WORDS.eyebrow}
       data-placed={place === null ? undefined : ""}
       data-dir={place?.up === true ? "up" : "down"}

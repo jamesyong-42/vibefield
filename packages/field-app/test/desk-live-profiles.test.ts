@@ -290,6 +290,16 @@ describe("BP mend 3 — a delete forgets the profile's stills", () => {
     expect(s.shelf.shelf.has(`${DOC}/${KEY}`)).toBe(false);
   });
 
+  it("BP mend 4 (Q5): a pane whose profile this Mac no longer lists (its id let go after the sweep) forgets its still too", async () => {
+    const s = stage({ profileOf: () => ({ is: "failed", ref: WORK, why: "unknown" }) });
+    s.shelf.shelf.set(`${DOC}/${KEY}`, stillOf({ profile: WORK }));
+    s.open(KEY, false);
+    await s.live.settled();
+    expect(s.shelf.decodeStill).not.toHaveBeenCalled();
+    expect(s.shelf.stills.forget).toHaveBeenCalledWith(DOC, KEY);
+    expect(s.shelf.shelf.has(`${DOC}/${KEY}`)).toBe(false);
+  });
+
   it("a page main ended because its profile was deleted forgets its still, and none is shown under its notice", async () => {
     const s = stage({ profileOf: () => listed(WORK) });
     const { face, frame, handle, presentation } = s.open();

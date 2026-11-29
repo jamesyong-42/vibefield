@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { keyboardClaimOf } from "@vibecook/ice/dom";
 import type { BrowserProfiles, BrowserProfileTaken } from "@vibefield/plugin-sdk/desk";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -333,6 +334,71 @@ describe("BP mend 3 — the badge's list holds the keyboard", () => {
     press(" ");
     expect(host.querySelector(".vf-profile-menu-input")).not.toBeNull();
     expect(reached).toEqual([]);
+  });
+
+  it("BP mend 4 (Q7): it holds the keyboard as a kind that holds it does — the desk's chords stand down for its keys", () => {
+    render();
+    open(doorOf().door);
+    expect(menu()?.hasAttribute("data-canvas-keyboard")).toBe(true);
+    expect(keyboardClaimOf(document.activeElement).claimed).toBe(true);
+  });
+
+  it("BP mend 4 (Q8): Tab and ⇧Tab stay inside it, round its ends, the Name field and Create among its stops", () => {
+    render();
+    open({ ...doorOf().door, openSettings: () => true });
+    const tab = (shiftKey = false) =>
+      act(() => {
+        (document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }),
+        );
+      });
+    expect(document.activeElement).toBe(items()[0]);
+    tab(true);
+    expect(document.activeElement?.textContent).toBe("Browser settings…");
+    tab();
+    expect(document.activeElement).toBe(items()[0]);
+    // the Name field open: its field and Create are stops, in the list's order
+    act(() => host.querySelector<HTMLButtonElement>('[data-act="new-profile"]')?.click());
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      tab();
+      const at = document.activeElement as HTMLElement | null;
+      expect(host.contains(at)).toBe(true);
+      seen.push(at?.className ?? "");
+    }
+    // from the Name field (it takes the focus as it opens): Create, Browser settings…, the three profiles, New browser
+    // profile…, and round again
+    expect(seen).toEqual([
+      "vf-profile-menu-make",
+      "vf-menu-row",
+      "vf-menu-row",
+      "vf-menu-row",
+      "vf-menu-row",
+      "vf-menu-row",
+      "vf-profile-menu-input",
+      "vf-profile-menu-make",
+    ]);
+    expect(reached).toEqual([]);
+  });
+
+  it("BP mend 4 (Q8): Return and Space press Create as they press a row", async () => {
+    for (const key of ["Enter", " "]) {
+      const d = doorOf({ is: "chosen", id: "p-made0000000000000000" });
+      render();
+      open(d.door);
+      act(() => host.querySelector<HTMLButtonElement>('[data-act="new-profile"]')?.click());
+      const input = host.querySelector<HTMLInputElement>(".vf-profile-menu-input");
+      act(() => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(input, "Clients");
+        input?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      act(() => host.querySelector<HTMLButtonElement>(".vf-profile-menu-make")?.focus());
+      press(key);
+      await settle();
+      expect(d.create.mock.calls, key).toEqual([["pane-1", "Clients"]]);
+      expect(reached, key).toEqual([]);
+    }
   });
 
   it("no key reaches the desk's keymap while it is open — not from a row, not from the page behind it", () => {

@@ -1,4 +1,5 @@
 import { Camera, type CanvasEngine, type Entity, Position, Size } from "@vibecook/ice";
+import type { SelectionSource } from "@vibecook/ice/desk";
 import { type CameraState, worldToScreen } from "@vibecook/ice/kernel";
 import type {
   BrowserProfileBadgeAt,
@@ -64,6 +65,20 @@ export function followBadge(deps: {
       if (deps.stand() !== at) close();
     });
   };
+}
+
+/** BP mend 4 (2026-11-29; Q14): the window's list's follow as the stage wires it: the desk's selection source (ICE's
+ * `DeskLayerHandle.selection`, read at each ask: the layer is remade with the desk) tells of each change it publishes,
+ * and the camera and pane `key` are read where they stand on `engine`. */
+export function badgeListFollow(
+  engine: CanvasEngine,
+  selection: () => Pick<SelectionSource, "subscribe"> | null | undefined,
+  key: string,
+): (close: () => void) => () => void {
+  return followBadge({
+    watch: (fn) => selection()?.subscribe(fn) ?? (() => undefined),
+    stand: () => badgeStandOf(engine, key),
+  });
 }
 
 /** Where the desk's camera and pane `key` stand, as one word (`followBadge`'s): undefined where it is none. */

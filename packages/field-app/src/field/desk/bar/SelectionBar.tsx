@@ -30,6 +30,7 @@ import { whereMadeOfTypes } from "../homes/home-cell";
 import { placeholderWords } from "../homes/home-props";
 import { desktopOf, windowRoster } from "../homes/home-roster";
 import { homesFor, subscribeHomes } from "../homes/homes";
+import { profileMenu } from "../profiles/profile-menu";
 import {
   type BarActId,
   COMMENT_PAD_TYPE,
@@ -899,7 +900,9 @@ function SelectionBarOn({
             !hiddenRef.current &&
             (now.inHand || (now.count > 0 && !now.stepAside && !now.wordsLive)) &&
             !isEditableTarget(event.target) &&
-            !keyboardClaimOf(event.target).claimed
+            !keyboardClaimOf(event.target).claimed &&
+            // BP mend 4 (2026-11-29; Q7): never while the badge's list is open, wherever the focus is
+            profileMenu().state() === null
           );
         },
         (event) => {

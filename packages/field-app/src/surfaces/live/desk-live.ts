@@ -2725,10 +2725,16 @@ export function createDeskLiveSources(deps: DeskLiveDeps): DeskLiveSources {
     /** BP mend 3 (2026-11-28; DESIGN.md §9, Delete…'s ask: "This deletes Work and what its sites stored on this Mac"): its
      * browser profile was DELETED — main ended its page, or the pane names a profile this Mac removed. Its photograph is
      * of that profile's pages: forgotten off the shelf (`wipeStills`), and never shown under its notice. */
+    // BP mend 4 (2026-11-29; Q5): or one this Mac does not list — a deleted profile whose id the list let go after its
+    // folder was swept reads so: its photograph is that profile's pages all the same, and never returns
     const profileDeleted = (): boolean => {
       if (profileGone) return true;
       const now = deps.profileOf?.(key);
-      return now?.is === "failed" && now.why === "removed" && profileRefOf(now) === profile;
+      return (
+        now?.is === "failed" &&
+        (now.why === "removed" || now.why === "unknown") &&
+        profileRefOf(now) === profile
+      );
     };
     let stillsWiped = false;
     const wipeStills = (): void => {
