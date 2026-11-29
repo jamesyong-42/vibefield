@@ -47,16 +47,25 @@
  *    id and resolves to its root: the room's grouping keeps it.
  */
 import { randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  IndexBulksResult,
   IndexEndpointSet,
   IndexOpenTicket,
   IndexSessionsResult,
-  IndexStatus,
+  LAYOUT,
 } from "@vibefield/contracts";
 import { bootstrap, type FielddDaemon } from "@vibefield/fieldd";
 import { MockMgmtServer, standInEndpoint } from "@vibefield/fieldd/testing";
@@ -284,15 +293,34 @@ async function realDesktop(
     "rosettad ready",
     30_000,
   );
+  // HR-V3 (vh-14, 2026-11-28): nothing is asked first any more, so a fresh root never waits for consent. The record
+  // of a fresh root is seeded from what the daemon lists (S15.5), the ground truth's agent is brought in, and the
+  // witness waits for what History then keeps of it: its outside bulk, read whole
   await until(
-    async () =>
-      IndexStatus.parse(await window.request("index.status", {})).phase === "awaiting_consent"
-        ? true
-        : null,
-    "the index awaiting consent",
+    () => {
+      try {
+        const record = JSON.parse(
+          readFileSync(join(dataDir, ...LAYOUT.INDEX_ENROLLMENT_FILE), "utf8"),
+        ) as { format?: unknown; seed_owed?: unknown };
+        return record.format === 2 && record.seed_owed !== true ? true : null;
+      } catch {
+        return null;
+      }
+    },
+    "the fresh root's record seeded",
     30_000,
   );
+  await daemon.index.seeded();
   await window.request("index.enroll", { kinds: ["claude-code"] });
+  await until(
+    async () => {
+      const { bulks } = IndexBulksResult.parse(await window.request("index.bulks", {}));
+      const brought = bulks.find((bulk) => bulk.id === "out:claude-code");
+      return brought?.state === "kept" ? true : null;
+    },
+    "the brought-in sessions kept",
+    60_000,
+  );
   return { daemon, window };
 }
 
