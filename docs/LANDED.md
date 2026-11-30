@@ -69392,3 +69392,640 @@ A route-only update preserves the listener status and URL in the management subs
 The iOS kit uses Ghosttea's Swift pin of 0.7.29. The Go license record was regenerated
 from all five published sidecars and the kit's device binary. Together they include
 42 modules, with 11 Linux and Windows modules newly recorded.
+
+## WO-0, BP-S0 — the records first: where an object lives, a pane's browser profile, and a profile's light (M570)
+
+**2026-11-30 · on local main: `8550c28324` (BP-S0: DESIGN.md §2.11) and `f7b50e62da` (WO-0, BP-S0:
+DESIGN.md §8 and §9, DECISIONS), two of a line of 54 commits on `2f9474802` (this entry to M578; the last commit is these records). NOT pushed.**
+James, 2026-11-27, ~01:38Z, typed about the page *Profiles on a Pane*: "i think for canvas objects like browser pane and
+ios simulator, they should be treated differently, they are more local bounded resources which i dont think should be
+fully remote replicated like other objects in the first place, i think in our object sdk and canvas, we should have
+contract and things in place so each plugin object can decide and implement how they want to be replicated remotely"
+(in part). His picks on the page *Where Objects Live*, every mark at the lean, read from its store at ~05:3xZ (his word:
+"i've ruled on both"): WO-D1 A at 04:21:15Z, WO-D2 A at 04:21:20Z, WO-D3 A at 04:22:34Z. BP-S0 rests on his picks on
+*Profiles on a Pane* (BP-D16 to BP-D21, their stamps in the DECISIONS row).
+
+- **DESIGN.md §8 "An object that lives on another desktop" (new).**
+  - WO-D1 A: another desktop shows the object's own body with its screen covered, light over black in item 42's figure:
+    "‹Mac›" large, "runs this" at 40%, one caption ("Browser · open it on ‹Mac›", "iOS Simulator").
+  - Nothing runs or takes input there. The bar has the board's acts alone (Make a card, Duplicate, Tape it down, More,
+    Delete). No pick-up by double-click or ⏎. A copy made there lives there.
+  - WO-D3 A: the at-work marks show on your own desktops in the neutral pearl. People a board is shared with see none;
+    no sharing exists in code yet (doc-sync's account gate).
+  - WO-D2 A: what travels and what stays, the legacy claim, an older build's sample page and unbound phone, agents.
+- **DESIGN.md §2.11 "A browser profile's light" (new, `8550c28324`).** BP-D20 A draws a profile's colour as one point of
+  light in its badge. Four lights: violet, aqua, rose, lime (`--vf-profile-*`), one value in both themes, measured by an
+  OKLCH script over the hex and not by a render. The four tokens are not in `tokens.css` yet: they come with the slice
+  that draws the badge.
+- **DESIGN.md §8 "A pane's browser profile" (new),** "Its settings" (two more kinds of row for every plugin, and the
+  Browser's rows), and §9's words for all three. Dated corrections at their source: §8 "The pegboard" (Settings ›
+  General's "Browsing data" card leaves, ruled and to be built) and §2.9 "No project" (the pearl for marks drawn from
+  another desktop's rows).
+- **DECISIONS.** The BP row becomes BP-D10…BP-D21 with every stamp (D11 settled, D12 moved to WO-D2, D14 and D15 set
+  aside). The WO-D1…WO-D3 row is new and RULED.
+- **‹draft› in DESIGN.md, for James's eye.**
+  - WO: the covered pane's empty capsule (the page drew the blank prompt there), "‹Mac› is offline", "Another desktop",
+    the kit's placeholder "On ‹Mac›", and a pane's mute and its Custom device's settings staying on its Mac (a lean, not
+    his ruling).
+  - BP: §2.11's four lights (the set, its numbers, its order, the deal when all four are worn); the first-click rule,
+    the bar's list, the cell's glyph `person`, New browser profile…'s Name/Create, the gone-profile notices, a name's
+    bound (40) and uniqueness, the rows' questions and outcomes, the rename-and-light act, the item line's counting,
+    and Default's line.
+- **What is real of BP on this line:** these documents, and the playground's generic services door (M575). No badge, no
+  list of profiles and no profile record is built here.
+- **Proof (the line's; M571 to M577 each cite their own checks).** The per-commit proof, the tip's verify stages, the
+  timing rows and the control's result are owed here as a dated note (the landing fill). The entries M570 to M577
+  were written on 2026-11-29 for a landing that day that did not happen (the line's first desktop runs, on
+  2026-11-30, found mend C's faults: M578); they were written before any of those ended and claim none. M578 was
+  written on 2026-11-30, after the per-commit proof of the line's 53 commits.
+  - Each check in these entries ran on its commit as it was first cut, on the day given. The line was re-cut after, by
+    cherry-pick: five folds and reworded messages. A hash here names its commit as re-cut; one commit of mend B2
+    went whole into another (M577). 28 of the 46 trees are the trees the checks ran on. Positions 14 to 18 (`d8050166b8`
+    to `6cc5d51cb5`) differ by two test files, and 14 to 17 (to `0102736531`) also by one line's formatting in the
+    homes' service (M577); positions 28 to 30 (`19285bb013` to `6c0918aecb`) by fieldd's registry and its remap test
+    (M577); and position 37 on (`5180ff9d44` to `d727ca97cf`) by the comment pad's row and the authoring kit's wall
+    (M576). The tip's tree is the tree of the line before the re-cut but for one comment line.
+  - These two commits are documents. A colour script (OKLCH over the hex) ran at `8550c28324`, 2026-11-27. Nothing ran
+    at `f7b50e62da`.
+  - No message of the line's first 47 names a run of `pnpm verify`, of a smoke or of `gate:landing`, and none names
+    fieldd's whole suite. The line's smokes were first run on 2026-11-30: positions 10 to 47 do not pass the pane
+    smokes, and M578 says why and what mends it.
+  - The timing rows come whole with the landing fill. A row there was red in its package's whole run and green when
+    its file ran alone. "Green alone" proves a row is not red by itself, not that it is timing: a row that leaks from
+    another file's order would read the same. A row at two or more commits is a flaky row in the suite and becomes
+    its own item for main.
+  - Seen before the last re-cut: `agent-gateway.test.ts`'s probe-marker row ("reaps the running launcher version probe
+    before shutdown completes", ENOENT on its probe's marker after 4 s under load), red once in fieldd's whole suite at
+    4 workers (2026-11-28, 09:3xZ), in files no WO commit touches, green alone three times.
+  - **NOT PROVEN:** the tree at `c53066ff0f` (M571) was red at fieldd's whole suite twice, different rows each time
+    (agent-process-table, agent-gateway's probe marker, agent-session's 2000 ms hold, secret-store-child), in four
+    files no commit of this line touches. It is not proven timing until the control: the four files alone at that
+    commit and at main `2f9474802`. The control's result comes with the landing fill.
+- **OWED:** `gate:landing` (it waits on the test Mac's link), with the stills, the two-desktop check (by hand, on a
+  test Mac and James's Mac, on his word: the pane and the phone covered elsewhere, the marks elsewhere, the bar's
+  acts) and the push.
+- **The records.** In this line's last commit: these entries; DECISIONS' WO-D1…WO-D3 status note and the rows
+  WO-D4…WO-D7; ROADMAP's WO lines. Owed in the design corpus, which main does not carry: the petitions' README rows
+  (WO-mendA-2, WO-4, WO-2, WO-3) and their texts, and the draft corrections named in `f7b50e62da`
+  (thinking-browser-profile.md's BP-D3 and §0, ESP §7.5, BP-D11's and BP-D12's notes). No thinking doc exists for this
+  track: its law is DESIGN.md §8 and DECISIONS' WO rows. Upstream: petition WO-mendA-2 goes first in the ICE line
+  after this lands (M576).
+
+## WO-1 — a kind says where it lives: `lives`, `elsewhere` and `travels` in the object contribution (M571)
+
+**2026-11-30 · on local main: `c53066ff0f`. NOT pushed.**
+James's ruling of 2026-11-27, ~01:38Z (M570): "we should have contract and things in place so each plugin object can
+decide and implement how they want to be replicated remotely".
+
+- **The contract (contracts, `plugins.ts`).** `ObjectContribution` gains three optional fields: `lives` ("everywhere" |
+  "where-made"; absent means everywhere), `elsewhere` ("placeholder" | "own"; a where-made kind's alone) and `travels`
+  (the declared props that go with the board; the object's place and size always go). `whereMade(row)` is the one
+  reading both readers take.
+- **The manifest law,** beside the undeclared-group check: `travels` names only declared props, each once; only a kind
+  that lives where-made has an `elsewhere` or names what travels. A where-made kind with no `travels` passes.
+- **The readers.** The window's `TypeDefinition` and fieldd's `DeskKind` carry the three for a where-made kind. ICE's
+  `defineObject` is never handed them. The built-ins carry none.
+- **Docs, generated.** objects.md gains "Where it lives — every desktop, or the one that made it"; the field tables and
+  manifest.md's cross-field invariants gain the rows and the law's messages.
+- **At this commit nothing drew, refused or split by these facts,** and no plugin declared them (`gen:manifests`
+  re-emitted all six manifests unchanged). M572 to M575 build on it.
+- **Found:** ICE 0.23.0's `defineObject` takes unknown keys without a word, so the host's discipline and one row are
+  the guard.
+- **Proof (ran at `c53066ff0f`, 2026-11-27; focused):** contracts' plugins.test.ts, 35 passed; field-app's
+  build-widget-lives and build-widget-behavior, 6; fieldd's desk-kinds, 15; plugin-cli's docs and docs-anchors, 29;
+  `tsc --noEmit` in six packages; biome check on the 8 changed files; `check:walls`; the literal lint;
+  `gen:manifests` (no manifest changed); `gen:check`. The new rows were red before the change, and one breakage
+  (`whereMade` handed into ICE's def) turned its row red.
+- **NOT PROVEN:** this commit's tree at fieldd's whole suite (M570's note).
+- **Not run at this commit, by its message:** `pnpm verify`, the whole suite, any smoke.
+
+## WO-2 — an object records the desktop that made it: the stamp, the one legacy claim, and the gate (M572)
+
+**2026-11-30 · on local main: `86af3cec82`. NOT pushed.**
+James's WO-D2 A on *Where Objects Live* (2026-11-27), and the page's legacy claim: an object made before homes is
+claimed once by the first desktop that shows it. It can be the wrong Mac, as the page said (DESIGN.md §8).
+
+- **The record.** `home: { device, at, how: "made" | "claimed" }`, outside the kind's props, in the data cell of a
+  host behavior no engine registers (`behavior:vibefield_host:home`).
+  - Not the planned `<type>:home`: ICE 0.23.0 refuses any cell outside a widget prefab's eligible set. ICE's own door
+    (a behavior's cell is eligible on every entity) serves without a petition.
+  - An older build skips the cell, stays writable and keeps the cell through its own edits. A row holds each.
+- **Who may write it.** No kind reads it as a prop, and no agent tool or plugin writes it: `setWidgetProps` and
+  `spawnWidget` refuse a `home` prop, and `vibefield_host` can be no plugin id.
+- **The stamp.** An object made here gets this desktop's stable id (fieldd's `localDeviceId`, which no link, unlink or
+  relink moves), `how: "made"`.
+  - Local is told from remote on 0.23.0's public signals: the store's outbound fires on each sealed local commit and
+    never on an import.
+  - It is a second transaction, not an undo step, in the making's own task, before any timer and so before the autosave.
+    Undo takes the making and its home together; redo brings both back.
+  - The host's own makers (an agent's place, the pages room's pane, an agent's undo of a remove, a link card's drop)
+    stamp at once and keep their props.
+- **The legacy claim.** The first desktop showing a homeless where-made object writes `how: "claimed"` once, then does
+  nothing more with it until the claim has stood through the settle. Two desktops at once: exactly one wins, and the
+  loser writes nothing more and is refused a face.
+- **The settle.** A claim is a last-writer-wins cell, so it stands only when every desktop that could race it has seen
+  it: a save begun after the claim and acknowledged, then fieldd's next sync word `in-step` (or no peers). Bounded at
+  15 s (`SETTLE_MAX_MS`), so an offline peer never holds the object; its later claim is the late merge.
+- **The gate** (`live-gate.ts`). A face is refused for an object that lives elsewhere, one still settling, and one with
+  no home.
+- **Differs from the plan.** The cell's name (above). The stamp rides a second transaction: petition WO-2 asks ICE for
+  a made-entity hook inside the making's own transaction; nothing waits on it. ICE 0.23.0 and VibeField have no object
+  paste, so there is nothing to restamp.
+- **Changed by the mends (M576).** A claim of an earlier session settles again before it stands. A late loser no longer
+  drops what it kept.
+- **Proof (ran at `86af3cec82`, 2026-11-27; focused):** `tsc` in field-app; vitest over nine files (the homes, the
+  settle, the door, the follower, the older build, the applier, card-drag, the live gate and the UI boundaries), 220
+  passed; biome check on its 17 files (one warning, in lines the commit does not touch); the import walls; the literal
+  lint. Every row was red first, by its wiring or by a breakage put in and taken out. Two breakages were not caught at
+  first (the stamp waiting for a timer; a save in flight at the claim counting); their rows were sharpened, then
+  caught them.
+
+## WO-3 — what does not travel is kept per Mac: fieldd's store behind three doors, and the one move off the board (M573)
+
+**2026-11-30 · on local main: `e1222d4e0f` (the store and its doors) and `47fc0d6660` (the move).
+DESIGN.md's passage on a full snapshot's history is `404b396797` (M574). NOT pushed.**
+James's WO-D2 A (2026-11-27): an object's shape travels with the board, and its page stays on its Mac (its address, its
+run's address, its browser profile, a phone's simulator binding).
+
+- **The contract (contracts, `objects.ts`, `methods.ts`).** `ObjectHome`, `ObjectHomeKept` ({ version, props, moved? }),
+  bounded as a kind's props are. Three doors, `objects.home.get`, `.set` and `.subscribe`, each scope `objects.window`,
+  local, never a tailnet scope. `ObjectRecord` gains `home?`; the record's format stays 1.
+- **fieldd.** The registry merges a patch (null takes a prop out), adds 1 to the version, and keeps `moved` once set.
+  - EL7: each door is on the doors' own `windowToken` hold. An agent's token (an MCP session, or a loopback token that
+    is no window's), a plugin, the shell and another desktop's window (a peer daemon forwarding it, the tailnet, a
+    guest) are refused `FORBIDDEN_SCOPE`, each with a row.
+  - Its log lines name the props and carry no value. Nothing is audited.
+- **The window's client** (`home-door.ts`) reads each answer as the contract says (EL9, fixtures on both sides).
+- **The move** (`home-move.ts`). For a claimed object, once its claim stands:
+  1. the props its kind's `travels` does not name are read off the board and written to the store with the move's mark;
+  2. they are put back to the kind's defaults on the board, field by field, in one transaction with no undo step. A
+     shared cell's travelling fields are copied byte for byte.
+  The store comes first, so no value is lost between the halves; a move interrupted on either side finishes at the next
+  show.
+- **NOT PROVEN, and what it cannot do.** The move takes the values out of the board's state, out of a shallow export
+  and out of what another desktop reads from the saved envelope. A full snapshot's history keeps values written before
+  the move until ICE's trimmed save ships and each desktop runs it (petition WO-3). The saved board is that full
+  snapshot. No account sharing exists, so that history stays on the person's own Macs. DESIGN.md §8 says so.
+- **Proof (focused unless said).**
+  - Ran at `e1222d4e0f`, 2026-11-27: contracts' whole package, 87 files, 2,476 passed; fieldd's objects-home-doors and
+    objects-doors, 30, and record-stores, 47; field-app's desk-home-door, 3; `tsc` in contracts, fieldd and field-app;
+    biome check on 35 files (one warning, in lines this line does not touch); `gen:check`; `check:walls`; the literal
+    lint.
+  - Ran at `47fc0d6660`, 2026-11-27: `tsc` in field-app; vitest over ten files, 228 passed; biome check on its 4
+    files; the import walls; the literal lint.
+  - The doors' and the move's rows were red first; each move row went red again under its own breakage.
+
+## WO-4 — a kind asks where its object lives: `DESK_HOMES`, the Mac named, and an agent at work shown on your other desktops (M574)
+
+**2026-11-30 · on local main: `7fefa5e5eb` and `404b396797` (DESIGN.md §8, a full snapshot's history
+after the move, M573). NOT pushed.**
+James's WO-D1 A and WO-D3 A (2026-11-27).
+
+- **The SDK door (R10).** `DESK_HOMES` beside `DESK_HOLD`: `livesHere(key)`, `homeOf(key)` → `{ device, name, online }`,
+  `homeProps` / `setHomeProps` over M573's store (refused where the object does not live), `subscribe`. Its docs are
+  generated into objects.md's "Where it lives".
+- **Naming the Mac.** `DeviceSlice` and `DeviceInfo` carry `localDeviceId` (optional, tolerant). The window's roster
+  maps a home's device to the roster's name, read live, so a rename shows. A desktop it cannot name is "Another
+  desktop".
+- **The face-close lever.** `handOver(key, why)` lets an open face go by its durable key. A late loser's face closes
+  through it and then says the gate's refusal and takes no input.
+- **At work elsewhere (WO-D3 A).** The home window publishes its where-made objects' at-work rows on its own presence
+  peer. Another window admits a row only for an object whose board home names the sending desktop, and draws it in the
+  neutral pearl. Nothing is written to the board.
+- **Agents.** `canvas_list` rows gain `livesOn`. `object_open`, `object_read` and `object_act` refuse with the new fact
+  `elsewhere`, naming the desktop.
+- **The bar (the object menus' seam).** `SelectionFacts.elsewhere`: the kind's acts and Open go, and Make a card,
+  Duplicate, Tape, More and Delete stay. The desk's hold picks up no object that lives elsewhere. The catalog plate
+  gets two `elsewhere` states through the fixture adapter.
+- **Not built, petitioned.** ICE 0.23.0 has no per-object open refusal: a double-click or ⏎ picks an object up with
+  nothing asked of the host. Petition WO-4 asks for one (its row red on 0.23.0). Until then the kinds refuse their own
+  open (M575).
+- **Differs from the plan.** The presence payload carried the sender's stable id, since the room's bytes are opaque to
+  a window. M577 replaced that with the room's own word for the sender.
+- **Proof (ran at `7fefa5e5eb`, 2026-11-27; focused):** vitest green in contracts (867), plugin-sdk (14), plugin-cli
+  (8), field-app (five sets: 41, 149, 497, 270 and 441) and fieldd's desk-room and device-service (90); `tsc` in five
+  packages; biome check (one warning that was already there); `check:walls`; the literal lint. Every new row was red
+  first; rows beside standing code were shown red by breakage. Nothing ran at `404b396797` (a document).
+- **Not run at these commits, by their messages:** a whole suite, verify, any smoke.
+
+## WO-5 — the browser pane and the iOS Simulator live where they are made (M575)
+
+**2026-11-30 · on local main: `4e1631f9da` (the playground lends a still the host's services) and
+`9e65f791c3` (the two kinds). NOT pushed.**
+James's WO-D1 A and WO-D2 A (2026-11-27).
+
+- **The manifests.** Both kinds say `lives: "where-made"`, `elsewhere: "own"`. The pane's `travels` is device,
+  deviceScaleFactor, finish and scheme; the phone's is model and finish.
+- **The pane** keeps url, runAddress, agentRun, muted and the Custom device's settings on its Mac. Its navigation, Mute
+  and the Device act write through `setHomeProps`, never the board. Where no homes run (a still, the harness, an older
+  host) the board's props are its own, as before.
+- **The covered pane.** Its body in its finish and cut, its head with its size readout and an empty capsule, its film
+  black with the readout over it ("‹Mac› runs this" or "‹Mac› is offline", over "Browser · open it on ‹Mac›"). It asks
+  for no face and takes no input.
+- **The phone.** Its binding is read from the store; setup writes the model to the board and keeps the binding on its
+  Mac. Covered: screen off, "‹Mac› runs this" over "iOS Simulator".
+- **Open refused elsewhere.** ICE's pick-up is per type, so `DeskHold` gains an optional `putDown` and each kind's
+  driver puts down an object that does not live here at once. The pick-up's lift still begins before the put-down: the
+  true refusal waits on petition WO-4.
+- **The host.** Its readers read a where-made object's staying props from the store, never the board (`propsHere`).
+  The applier's place and undo split through it, and a link's drop keeps its address in the store. The live eyes read a
+  pane's run where the pane keeps it and `unknown` where it does not live.
+- **The kit's placeholder (small).** One selected object of a where-made kind with `elsewhere: "placeholder"` that lives
+  elsewhere shows "‹Title› · On ‹Mac›" in the bar where its acts would stand. Its face is still its kind's own: ICE
+  0.23.0 has no per-object missing face.
+- **An older build** shows the pane's sample page and an unbound phone, as WO-D2 A said.
+- **The playground** (`4e1631f9da`). A plugin's `playground/services.ts` lends a state the host's services while its
+  stills are drawn. It is the generic part of BP-S5a, brought alone; the pane's badge is not brought.
+- **Stills, re-blessed and said.** New stills for the covered pane and the covered phone, by day and by night. The
+  pane's golden merged its two rows. The phone's golden was re-blessed whole on this host (macOS 26.7.2; it had been
+  blessed on 26.5.2, where a merge by state is refused): its 24 existing stills' sha-256 are unchanged and only its host
+  line moved. The six face-words faces and the existing heads are byte for byte.
+- **Proof (focused).**
+  - Ran at `4e1631f9da`, 2026-11-27: services-stills, 4 passed (red with the test alone checked out); the playground's
+    unit suite, 7 files, 72 passed; `tsc`; biome check on the five source files.
+  - Ran at `9e65f791c3`, 2026-11-28: `pnpm still`, 19 passed; browser-pane 211, simulator 169, plugin-sdk 137,
+    plugin-cli's docs 30, the playground 72, field-app 1,284 in 102 files, fieldd's desk-kinds, desk-room and
+    objects-home-doors 69; `tsc` in six packages; biome check; `check:walls`; the literal lint;
+    `check:bundled-plugins`. The new rows were red first against the sources before the slice.
+- **Not run at these commits, by their messages:** a whole suite, verify, any smoke; no still at `4e1631f9da`.
+- **Never seen:** no look is recorded for this slice: the covered faces, the marks elsewhere and the bar's acts
+  on two real desktops wait on the two-desktop check (M570).
+
+## WO (mend A) — no claim loses what stays: the move's mark, the late-loss put-back, forged cells and the read-only board (M576)
+
+**2026-11-30 · on local main, 21 commits in seven passes (2026-11-28 and 11-29). NOT pushed.**
+- **A:** `57cc851045`, `5e11d5ca54`.
+- **A2:** `6cc5d51cb5`, `6c646a0455`, `6e27c583c1`.
+- **A3:** `5956cca5d2`, `25808b52bd`, `e027cd5ee1`.
+- **A4:** `b31dc0aa2d`, `13686774ea`, `6be0a1e404`.
+- **A5:** `5180ff9d44`, `57c63c92f8`, `4de30691de`, `1833ce803b`.
+- **A6:** `157c62fdbf`, `3226b41424`.
+- **A7:** `4b5f2936a2`, `79e3a8c4b2`, `1b0870b0b6`, `d727ca97cf`.
+
+James's WO-D2 A (2026-11-27): what stays never goes with the board. The legacy claim is the page's, under WO-D2 A.
+One exception to "nothing is written to a board for an object made elsewhere" was decided in the build on 2026-11-28
+(WO-D4; not James's ruling, ‹draft› for his eye): the late-loss put-back, below.
+
+What stands at the tip. Later passes withdrew two things earlier passes built; both are said where they fall.
+
+- **The move's mark.** A move's clear writes a second host cell, the move's mark, in the clear's own transaction.
+  - It carries one digest per staying name (A2, A3). A desktop checks only the names its own build keeps. A mark is
+    true of a name only while the board's value matches it.
+  - A value leaves the board only into a store, store first. No store keeps another desktop's clear's defaults as the
+    object's values.
+  - The move reads the home again before its clear, so an object that went to another desktop meanwhile keeps its board.
+- **The late-loss put-back, bounded and said.** Only in a legacy claim's late-loss race, never for an object made after
+  homes: a desktop that moved and then lost puts back the values the board held before the claim (what its move `took`),
+  never a write it made after. It is lifted when the winner's mark lands. So the board is never worse than before WO.
+  - At most 8 value-writing put-backs a session (`MAX_PUT_BACKS`).
+  - Across builds that keep different props (A3, A4): the winner never waits on a value back at its default; the
+    desktop that holds it puts it back first, and lets its copy go only after.
+- **Never-drop (A5).** A late loser never drops a copy that holds a value. It retires it: kept privately, never shown,
+  never sent to a peer, never written to the board except by the put-back rule. It goes when the object leaves the
+  board, before a re-take, or at the 30-day prune. Only a copy at its kind's defaults with nothing taken is dropped: it
+  holds no value. A loser whose fills or put-backs are spent retires its copy too (A7), and still makes an owed put-back
+  in a later session.
+- **A home this build cannot read** is neither claimed, run nor lost (A, A2). `how` is a string in both cells, so a
+  later build's word reads as unreadable, never as no cell. fieldd keeps kept props it cannot read as read, serves
+  none, refuses writes over them and names the keys (`unread`, bounded at 4,096).
+- **A desktop not yet known, settling or without homes runs nothing.**
+  - fieldd says whether the data folder keeps its id; where it does not, the three doors answer UNAVAILABLE.
+  - A making while the desktop is unknown is stamped with a provisional id at once and stamped again once known.
+  - Where no homes have started, `DESK_HOMES`, the live gate and `propsHere` fail closed.
+  - The covered faces say "Checking where this runs" and "Can't check where this runs" (‹draft›). The bar offers no
+    kind act and no Open, and an agent is answered `unavailable`.
+  - A window that has read its homes keeps that reading across a dropped subscription to the same fieldd. A fieldd
+    restart replaces the document; what lives here runs as soon as its daemon answers. Only a claim a restart caught
+    before its move reached this Mac's store settles again, up to 15 s.
+- **At each scan** the board's staying props of every object living here are cleared. For a claimed object, a board
+  value equal to what its move took is a re-assert and is cleared; a different one is an older build's fresh write,
+  taken into the store and then cleared, unless this window kept that prop since it last cleared the board (A2). A
+  value a put-back carries is never taken (A3).
+- **The bounds.** A board keeps at most 256 live entries per Mac. A removed object's entry is marked gone, kept 30 days
+  and dropped at fieldd's first start after them; the oldest gone go first where room is needed.
+- **The host's own cells (A4 to A7).** Every kind is handed the world and the document, so a plugin could write the
+  home and the mark.
+  - The guard (`home-guard.ts`) keeps what the host last knew of each object's two cells. One guard per board, from the
+    board's load to its close, with or without homes running.
+  - A host write is marked by the host's own wrapper (`asHost`, a flag held around one synchronous call), not by ICE:
+    ICE 0.23.0 opens no door that reads a local commit's meta or origin. A peer's word is an import the host makes
+    itself (`importPeer`, the window's three importers). The host's word is taken in cell by cell.
+  - A local commit by anyone else that changes a known object's cells is a forge: read as a home none can read, then
+    put back in the host's own transaction, so the save that carries a forge the guard sees carries its put-back.
+  - A kind is handed a frozen projection of the document, never the session (`kind-docs.ts`): no `applyRemote`, no
+    export, no Loro document.
+  - On a read-only board (A7) every write door of that projection refuses ("the document is read-only: writes are
+    disabled"), and the guard puts back a forge it sees there too.
+  - R10 and the authoring kit's wall refuse `loro-crdt` in a plugin's source.
+- **Withdrawn inside the line.** A4 made a late loss stand 5 s before a put-back or a drop (`6be0a1e404`). A5 withdrew
+  it (`1833ce803b`): with never-drop a forged loss loses no value either way, and the wait prevented no harm. A late
+  loss is acted on at once. A3's cap on the unread keys fieldd names was withdrawn in the same pass (`e027cd5ee1`).
+- **Carried (EL7), said plainly.**
+  - The board class, against a plugin that holds the world (strata's `World.inbound` reaches the raw store), is closed
+    by VibeField's own flags (the host's imports marked as `asHost` marks its writes; any other import a forge, put
+    back) until ICE's petition WO-mendA-2 lands (widened: strata's binding off the world's own fields, a component
+    guard). The loss class is closed for every route by never-drop. R10's `loro-crdt` line is not a close on its own.
+  - **A plugin that reaches world.inbound can still put an address on the board, or have it lost after 30 days, until
+    strata makes its binding private** (petition WO-mendA-2, with the plugin-trust item). `world.inbound` is strata's binding on the world
+    ICE hands every kind, private in its types only. Two routes are not caught: an import nested inside the host's own,
+    and an import that fires no subscription, carried by an export into the next session. A forge imported that way on
+    a read-only board fires nothing, and the remount's export still carries it. DESIGN.md §8 says so.
+  - With WO-mendA-2, after never-drop holds the loss: a same-account peer's forge, which can still put an address on
+    the board (a put-back toward a forged winner) until ICE or strata change; a re-forge after each put-back, which
+    stalls nothing now the wait is gone and costs a re-settle.
+  - Under the shared-realm sentence (M577; U9, the plugin-trust item): `asHost` is a module flag in field-app,
+    which a plugin's module in the shared renderer realm could reach. Such a module can also write the provisional-id
+    list in localStorage; a planted `pending-…` id makes this desktop stamp another desktop's provisional makings as
+    its own. Low impact.
+  - A4's own five costs, read at the tip (`home-guard.ts`):
+    - "a plugin's direct `store.applyRemote` caught only at the next scan": changed by A5. The cells are read against
+      what the host last knew before each host write, each host import and each scan, so such an import is a forge
+      then. What stands is the world.inbound class above: until then it stands unread, and a whole save can carry it.
+    - "an unseen key taken as it comes": stands. The guard knows every object of the board at its load and those a
+      host import brings; an object it first meets otherwise is taken as it comes.
+    - "nothing watched while no homes run": closed by A5 (one guard per board, from its load).
+    - "a forge on a read-only board stays unreadable": closed by A7 for a forge the guard sees; the world.inbound
+      forge there is carried.
+    - "a re-forging plugin gets one put-back each time": stands.
+  - docs/plugin-authoring/context.md lists `loro-crdt` among the bundle externals the host supplies, beside the source
+    wall that now refuses it: the bundle list is not the wall.
+- **Costs.**
+  - The kept copy: "a Mac an object left may keep its last staying values, privately, up to 30 days". fieldd prunes
+    only at its start, so past its 30 days, while fieldd still runs, a retired copy can still put back in a later
+    session, within the rule.
+  - The revert of a deliberate set-back to a default (A4's residue): a fill can still revert the person's set-back, up
+    to the put-backs' bound (8). Each later session gets a fresh bound, so it can recur while a put-back is owed.
+  - A retired copy that still owes a put-back or a fill makes it in a later session, within that session's bound, and
+    only as the put-back rule writes (a name the board holds at its default, a value that is not the default).
+  - The one new drop reached: a copy at its defaults with nothing taken, which holds no value.
+  - A legacy object's values stay on the board until the next session when its move is refused and held.
+  - Per-prop memory: the first older-build write of a prop after the person navigates is ignored and cleared; a second
+    is taken.
+  - A claim of an earlier session whose move landed runs while it settles again (the widened window).
+  - Untested: the move's "every name written over" path (`boardTake`, since A4).
+  - A concurrent travelling change in the same group cell as a cleared staying prop can be reverted (one value per
+    cell).
+  - Keeping stood-but-unmoved claims in renderer storage, which would close the restart's 15 s, is a later item.
+- **Petitions.** WO-mendA-2 (ICE: a component guard or a commit observer; strata's binding private). WO-mendA-1
+  (strata decodes an out-of-enum value as no cell) is not needed for the homes since A2.
+- **At the last re-cut.** The comment pad's row (its driver read behind the host's door) and the authoring kit's
+  wall-parity row are folded into `5180ff9d44`, the commit that reddened them. The wall-parity row was found by track
+  BP's whole run, not by this line's checks. With the wall's fix still its own commit at the tip, 2026-11-29:
+  plugin-cli's whole package, 136 passed; plugin-build's, 81 passed; `check:walls` clean.
+- **Proof.** By their messages, each pass's rows were red on the sources before it, and each rule's own mutation
+  turns its row red again.
+  - field-app's whole package ran green at eight commits, all 2026-11-28: `6c646a0455` (448 files passed, 1 skipped;
+    6,582 tests passed, 3 skipped), `5956cca5d2`, `25808b52bd`, `e027cd5ee1`, `b31dc0aa2d`, `13686774ea`,
+    `6be0a1e404`, and last `157c62fdbf` (17:46:14Z to 17:48:28Z: 472 files passed, 1 skipped; 6,690 tests passed, 3
+    skipped). It ran again at `1b0870b0b6`, 2026-11-29 (08:59:26Z to 09:02:27Z: 475 files passed, 1 skipped; 6,703
+    tests passed, 3 skipped). contracts' whole package ran at `e027cd5ee1`, 2026-11-28: 89 files, 2,502 passed.
+  - Focused only: A's two commits (`57cc851045`, `5e11d5ca54`), A2's first (`6cc5d51cb5`), A5's four and A7's three
+    code commits. At the last of them, `1b0870b0b6`, 2026-11-29: vitest over 44 files, 269 passed; `tsc`; biome check.
+    fieldd ran as focused files only, 7 files and 122 tests at `e027cd5ee1`.
+  - Nothing ran at `6e27c583c1`, `3226b41424` (biome check on its three files) and `d727ca97cf`: words alone.
+  - The random schedules of three and four desktops stand in the suite by seed (seeds 1 to 100 at every run, since
+    `e027cd5ee1`). Beyond it: 1,000 mixed and 1,000 plain trials ran at `13686774ea`, at `57c63c92f8` and at
+    `157c62fdbf`, 2026-11-28; seed 71137, 8 of 8, ran at `4b5f2936a2`, 2026-11-29. All green.
+  - Ran at `1b0870b0b6`, 2026-11-29, 08:35:22Z to 08:38:33Z, the Mac awake throughout: seed 71137 mixed 8 of 8;
+    71000×400 mixed 2 of 2; 73000×600 mixed; 74000×600 plain; mixed-and-old 75000×300; all green.
+  - `pnpm still` was not run at `57cc851045` or at `6cc5d51cb5`, by their messages (no still stages a waiting face;
+    nothing there draws). No later mend A message names it.
+- **Never seen:** a late loss, a put-back or a forge on real desktops; every row runs windows in one process.
+
+## WO (mend B) — each kind sees only its own: lent services scoped, undo and duplicate, and the words (M577)
+
+**2026-11-30 · on local main, 16 commits in three passes (2026-11-28). NOT pushed.**
+- **B:** `12e78f17a0`, `d8050166b8`, `74f34a0cb5`, `3bbe13fd49`; with mend A, `0102736531`.
+- **B2:** `bd0adb5d80`, `19285bb013`, `22fa21ed42`, `6c0918aecb`, `c02a4a1406`.
+- **B3:** `d879d5d6cd`, `e738424311`, `422c77b18a`, `ccd74e81a2`, `c60f5368eb`; a comment, `4f8e018493`.
+
+James's WO-D1 A to WO-D3 A (2026-11-27); DK-D24 (⌘D stays Duplicate) keeps its meaning.
+
+**These scopes hold against a plugin that uses the SDK's doors. They do not hold against a plugin's module in the
+shared renderer realm (U9, the plugin-trust item, its own), which can reach host objects directly.**
+
+- **Scoping (EL7).** Each kind the host builds is handed every service that names an object scoped to its own type, for
+  its world half and its DOM half.
+  - `DESK_HOMES` is the kind's own view: another type's objects read nothing and refuse every write; only names the kind
+    declares as staying; never `agentRun`; `runAddress` only on a pane that names a run.
+  - LIVE is `open` alone; `BROWSER_NAVIGATION` and `DESK_HOLD` answer false for another kind's object.
+  - A service key is read once and looked up by a key the host makes of its name (B3). Each half's host is a fresh
+    frozen plain copy, never a proxy over ICE's (B3 again).
+  - The wrap is on every kind the host builds, though only the two where-made kinds ask for `DESK_HOMES` today.
+- **What stays is held as the board's props are.** A staying value is held to its kind's declared prop schema. An
+  agent's place that fails is refused `bad-input` before anything is placed; an act's or an undo's write is refused
+  whole. A kept value that fails its schema reads as its default; a run's custody that fails reads as "cannot tell".
+- **The bound.** A string prop's manifest `maxLength` is held on new values alone (a kind's write, an agent's place or
+  act), never on what is put back from this desktop's own store. Read back, a value past its bound reads as itself. The
+  bound stays 2048 for `url` and `runAddress`: contracts' `PAGES_PANE_URL_MAX` binds it.
+- **An agent's undo.** A remove records the home its object carried, and its undo writes that cell back whole. On a
+  desktop the object does not live on, the undo is refused `elsewhere`, naming the desktop, so a run's pane never comes
+  back as a person's (B2; B had put it back whole). It is refused `unavailable` while where it lives is not settled.
+  The refusal ends: "The user's ⌘Z does not undo an agent's change, on this desktop or that one."
+- **Duplicate.** The bar's Duplicate, More's and ⌘D copy through `duplicateKeeping`: a copy made where its source lives
+  here keeps what the source keeps (a pane's address, mute and Custom device; a phone's binding), never a run's custody.
+  ⌘D is the desk's own over ICE's keymap, the one override, and only while the keyboard is the desk's. The ⌥-drag copy
+  is ICE's alone and starts as new (petition BP-2).
+- **The at-work share.** Contracts first (`AT_WORK_SHARE_LIMITS`, `AtWorkHereFacet`; a fixture parsed on both sides).
+  The sender is the room's word: fieldd's presence room hands the peer, and a window admits a row only where the
+  roster's row for the named device names that peer. A shared row carries no run: the home deals each run a mark.
+- **fieldd.** An undo's remap merges a second record minted for the new key into the one that follows the object, and
+  keeps what the move took. A stray name the disk will not unlink is said and never shadows the merged record at the
+  next start. A read or act on an object fieldd has not heard of holds its mark quiet until the window answers.
+- **The words.** Each refusal says the fact that holds in its case, by cause. No product string names a track's step
+  label ("WO-2:", "WO mend A:"): a row scans field-app, fieldd and the plugins. The bar's placeholder follows a rename.
+  docs/agent-plane/api.html carries `livesOn`, `elsewhere` and `canvas_place`'s `bad-input`, each dated.
+- **Costs and carried.**
+  - A page's own move past the bound (`url`; `runAddress` on a run's pane, the same path) is refused at write
+    ("url is past its bound of 2048 characters") and logged by name (`renderer.desk.home_prop_past_bound`, then
+    `renderer.desk.kind_keep_refused`), never by value. An agent hears "The desk refused it: url is past its bound of
+    2048 characters." The person sees nothing: "a page past the bound reopens at its last kept address".
+  - Relinked desktops may read "Another desktop" (U5): a stable id two roster rows say names neither, and a relink
+    mints a new roster row with the same stable id. Not proven that the old row persists.
+  - The quiet path's one-at-a-time lease (U6): where a read or an act is answered `unavailable`, the quiet path
+    forgets the row but not a one-at-a-time lease, so the object reads busy until release. No shipped where-made kind
+    is one-at-a-time.
+  - An agent's remove of an object elsewhere has no undo, decided in the build (U7). The re-key that would give one is carried,
+    not built.
+  - A duplicate lend name takes the desk down (U8): carried. It costs the desk, not data.
+  - Frame costs, under the realm sentence: a plugin can call `remake(e)`, budget and rasters for any entity; it can
+    only cost frames or evict rasters.
+- **Ruled 2026-11-29 (James, the page *For Your Eye*, EYE-2 = A; DESIGN.md §2.10 and §8).** A spark's own mark on
+  another Mac is the neutral pearl, as built, not its starlight. It had been kept ‹draft› for his eye.
+- **At the last re-cut.** The three identity rows the per-kind wrap moves (the comment pad's two, the desk clock's
+  one) are folded into `d8050166b8`, the commit that wrapped every kind. They had been mended five commits later.
+  The three kind files (the pane's, the comment pad's, the clock's) ran focused at each of `12e78f17a0` to
+  `6c646a0455` on the re-cut line, 2026-11-29: 26 of 26 at each of the seven.
+  One commit of mend B2 (fieldd's merge made mend A2's own, with the remap's gone drop) is folded whole into
+  `19285bb013`, the commit whose row it mends. On the line as first re-cut, objects-registry-remap's row "drops the gone
+  mark, merged or moved alone" was red at three commits and green at the fourth: mend B2's fieldd commit was red by
+  itself at its position once the two mends were one line. The per-commit run found it on 2026-11-29. That
+  file ran focused at `bd0adb5d80`, `19285bb013`, `22fa21ed42` and `6c0918aecb` on the re-cut line, 2026-11-29: green at each.
+  One line of the homes' service (`home-service.ts`) is formatted in `d8050166b8`, the commit that wrote it over the
+  width. It had been formatted four commits later. biome's check of a commit's own files was red at that commit and
+  again two commits on. The per-commit run found it on 2026-11-29; an earlier run had shown it the same day, and it
+  was not read. biome's check of each commit's own files then ran at all 47 commits of the re-cut line, 2026-11-29:
+  clean at each.
+- **Proof.** By their messages, each row was red on the sources before it, and each guard taken out alone turns its
+  rows red.
+  - field-app's whole package ran green at six commits, all 2026-11-28: `bd0adb5d80` (442 files, 6,581 passed),
+    `6c0918aecb` (443 files, 6,592 passed), `d879d5d6cd` (445 files, 6,596 passed), `422c77b18a`, `ccd74e81a2` and
+    last `c60f5368eb` (448 files passed, 1 skipped). contracts ran 89 files, 2,496 passed, at `d8050166b8`.
+  - `pnpm still`, 19, ran at `bd0adb5d80`, 2026-11-28, with the pane's 211, the simulator's 169, the SDK's 138,
+    contracts' 2,500 and the playground's 63.
+  - fieldd ran as focused files only, all 2026-11-28: 11 files, 208 passed, at `12e78f17a0`; 16 files, 327 passed,
+    twice, neither run on `19285bb013`'s tree as it stands here: the first on the builder's own branch, before the two
+    mends were one line, and the second at the commit now folded into `19285bb013`. On the joined line the first state
+    was red (the fold's paragraph above). 16 files, 329 passed, at `e738424311` ("focused, not fieldd's whole
+    suite").
+  - Focused only: `12e78f17a0`, `d8050166b8` (field-app 48 files, 784), `74f34a0cb5`, `0102736531`. Biome check
+    alone ran at `3bbe13fd49`. Nothing ran at `22fa21ed42`, `c02a4a1406` and `4f8e018493`: documents and a comment.
+  - The identity rows' fold changed the tree at `d8050166b8` after these runs; its proof comes with the landing fill (M570).
+- **Never seen:** a real agent's undo or place against an object that lives elsewhere, on any desk.
+
+## WO (mend C) — the host's one maker, the smokes' doors, a press that waits, and a removed object's fade and writes (M578)
+
+**2026-11-30 · on local main, 6 commits (2026-11-30) after the line's 47: `90d9af8760`, `97eca645f8`, `558dfe7b13`,
+`4f08297bb3`, `a2bd4e9c63`, `2c2362752b`. NOT pushed.**
+
+**The line was first run on a desktop on 2026-11-30, after its per-commit proof. Positions 10 to 47 of the line
+(`9e65f791c3` to `4f8e018493`) do not pass the pane smokes.** From WO-5 (position 10) a pane's address stays on its
+desktop. The smokes' two doors still made and wrote on the board, where the homes put a staying prop back to its
+default, and the smokes moved a live page by a write the pane no longer follows. At each of those commits every pane a
+smoke lays or points stands at its sample page. This is not a per-commit red: no per-commit check runs a smoke, and
+those commits' per-commit proof stands. Nobody should bisect a pane smoke across positions 10 to 47. `90d9af8760` and
+`97eca645f8` mend it. **And from position 10 to position 50 (`9e65f791c3` to `558dfe7b13`) a pane or a phone removed
+from the board lets go of its page or its device's face at the first frame of its delete's fade** (a regression of
+WO-5, below); `4f08297bb3` mends it. These six commits are appended and the 47 keep their hashes and their proof.
+
+- **What was wrong, and what was not.** The product was right where a person or an agent makes or moves a pane: an
+  agent's place, the undo of its remove and a link card's pane each split their props and handed what stays to the
+  homes. The fault was in the smokes' doors, with one product fault found beside it (the place's own answer, below).
+- **C1 `90d9af8760`, the host's one maker (`homes/host-make.ts`).** `makeHere` splits a making's props, spawns with what
+  travels and hands what stays to this desktop's homes; `spawnSplit` leaves the hand-over to a caller that stamps the
+  home itself. Eight sites make through it: the smokes' door (`__vfFieldSmoke.spawnWidget`), the applier's place and
+  its undo of a remove, a link card's pane, a note and a print laid from a card, the bar's comment, Settings' stress
+  row. The first-run seed stands outside it: the engine's own modules define no home cell (an older build's reading,
+  `desk-home-older-build.test.ts`), and the seed hands over nothing that stays. A row pins each call of ICE's spawn
+  in field-app's source by file; a new one is red.
+- **The place's own answer (C1).** An agent's place answered from the board's props in the task of the making, before
+  this desktop's store held what stays. While the desktop was not yet named by its fieldd, a phone placed with a
+  binding answered `bound: false` and recorded an `after` without it. It answers from the board's props with what
+  stays laid over them. A row holds it, red before at the answer itself.
+- **C2 `97eca645f8`, the desk door (`__vfDesk`).** `objects()` rows read as this desktop reads: `props` through the homes,
+  `board` the document's own cells, `kept` the version of this desktop's fieldd's last word. `writeProps` sends what
+  travels to the board and what stays to this desktop's store, and refuses (false, nothing written) a staying prop
+  its kind's schema refuses or one of an object that does not live here. Where a smoke moves a live page it uses the
+  kind's own address act (`GO_TO`: navigate, else keep).
+- **Rows whose claim the line retired (C2).**
+  - TWO-WINDOWS held one page for a pane shown in two windows. It holds now that the pane lives in the window that
+    made it: one page, A's face live and B with none, the next address served once and to A, neither board holding it.
+  - SIM-ATTACH held "one undo step binds, one undoes". It holds now that Attach binds on this desktop, the board holds
+    no binding, and one ⌘Z leaves the phone bound. What that ⌘Z takes back in its place, if anything, is not judged.
+  - The profile seed (row 31, phase A) waited for the board's save of the pointed pane. It waits now for the board's
+    save of the laid pane and for this desktop's fieldd to acknowledge the address it keeps.
+- **C3 `558dfe7b13`, a press waits for its target to hold still: a latent fault of main's smoke,** found when the line's
+  smokes were first run. `smoke:market` measured a control and pressed it 40 to 90 ms later, inside the Plugins
+  popup's 260 ms entrance. On a test Mac, 2026-11-30, the plain trees alternating: main `2f9474802a` RED, RED, GREEN;
+  this line's first commit `c53066ff0f` GREEN, RED, GREEN. With a wait for the entrance to end, on scratch trees of
+  each: 8 of 8 and 4 of 4 green. `atRest` (smoke-more.ts) reads a target each 50 ms until two reads agree, 2 s at
+  most; a target that never rests is pressed at its last read, as before. No product change.
+- **C4 `4f08297bb3`, a removed object's fade: a regression of WO-5,** found when the line's smokes were first run. The desk
+  draws a removed object through the fade of its delete (ICE, 220 ms), its kind's record running each frame of it, and
+  the document keys a removed object no longer. A where-made kind asks its home by that key: with none, a pane read as
+  its board's own (the sample address) and a phone as unbound. A deleted pane let go of its page at the fade's first
+  frame and faded as the sample; a deleted phone let go of its device's face; a covered one lost its readout. Nothing
+  was lost by it (the page stood through the pool's grace for an undo, as before). Each kind's `where` now gives the
+  answer it last gave, whatever it was, for an entity the document keys no longer, until the kind forgets it. Six
+  rows in the kinds' own tests (four red before), one in field-app on a real document (a destroyed pane has no key).
+  How a deleted pane looked while it faded was read from the source, not looked at on a desktop.
+- **C5 `a2bd4e9c63`, a smoke's reading: DOWN-GONE says what happened to its page across the window's reload.** No product
+  change and no judge change. One run of two at `558dfe7b13`'s tree, the test Mac's, read another document after the
+  reload; none of six at main did. That run's logs show main gave the pane the same surface back, at the same moment
+  as at main, and nothing wrote its address again: the page was loaded again in place, by what is NOT FOUND. The row
+  now says how many times its page was asked for across the reload, main's windows before and after, and the face's
+  states. OPEN, with its counts. The test Mac: 1 of 1 at `558dfe7b13`'s tree; 0 of 5 at main there. James's Mac:
+  kept in both runs on the line (`558dfe7b13`'s tree and `2c2362752b`) and in its one at main. At `2c2362752b` the row read:
+  asked 0 times, one window before and after, the face live, unread, none, live. The test Mac has not run the
+  row since it reads this (B). Known: the reading's own reads, while the reloaded page has no desk door
+  yet, are caught by the smoke (the "unread") and each is logged by the page as uncaught (two
+  `renderer.page.uncaught` lines in the smoke's own home, the run at `2c2362752b`); no row judges them, and a `?.` in the
+  read silences it: one item with DROP's, below.
+- **C6 `2c2362752b`, a removed object's writes: main's own corner, back with C4, closed here.** A pane's hand writes its
+  page's own navigation each frame it is told of one. A removed pane, drawn through its fade with its face, can
+  still be named there (its page moved by itself while it faded); the hand then edits an entity the document no
+  longer holds, and the store refuses that by a throw ("strata: op references an entity not in this store"). ICE's
+  desk frame counts a throw of a kind's driver as a STRIKE against the kind, three for the desk's life: one is a
+  console warning nobody sees; at the third every browser pane on that desk is drawn as a missing object until the
+  desk is made anew (a reload). Rare and ugly. Main `2f9474802a` has the same write with no guard (the same write
+  of a destroyed pane, run there on 2026-11-30, threw the same words). It could not happen on this line from WO-5
+  to C3, where a removed pane held no face; C4 gave the face back and the corner with it. The mend: the hand asks
+  the document it writes through whether it still keys the entity before it edits the board (on a desk with homes
+  or with none), and each kind's `keeping` and `keep` answer "away" and "refused" for an entity the document keys
+  no longer that it keyed before. Rows: three in field-app on a real engine with the pane's real hand (one on a desk
+  that lends the pane no homes), one at the hand, two in each kind's own tests; five red before, two of them at
+  the throw. No row runs ICE's frame: the strike is read from ICE's source (0.23.0), not run.
+- **Run on a desktop, 2026-11-30, at `558dfe7b13`'s tree** (C1 to C3; the runs at the new tip are below).
+  - `smoke:market`: on a test Mac, six runs, six green. On James's Mac, attended, one run: green, 53 s.
+  - `smoke:canvas` on a test Mac: the pane rows back (three pages opened, nothing unmet in a pane file). Red at twelve
+    problems: the ten of main's control run there, word for word, and DOWN-GONE twice (C5).
+  - `smoke:canvas` on James's Mac, attended, once: every pane file's rows cleared, and TWO-WINDOWS read as rewritten
+    (joined; one page; A live, B none; the next address served 0, then 1, then 1). The gate was RED (924 s) at twelve
+    problems in no file of this mend.
+  - The control, `smoke:canvas` at main `2f9474802a` on James's Mac, attended, the same hour: RED (881 s) at ten
+    problems. Of the twelve, nine are main's there too: MORE (Plugins did not open from the pill's ↵ in 5 s) and
+    AT WORK's eight (DRAW three, REST one, RING two, STAGE two), one of them with another figure. Main's tenth was
+    NOTE ("a still was taken for a note's words"), which the line's run did not have; HN-3 (the press on desk.board
+    took no selection) was in the line's run and not in main's. NOTE and HN-3 come and go at main on the test Mac
+    too. All ten are items for main, not this line's.
+  - DK-11 (the press on desk.note took no selection) was in the line's first run on James's Mac and in no other run,
+    at main or on the line, on either Mac (not in its second, at `2c2362752b`): one sighting, in HN-3's own words. Not shown
+    to be main's, not shown to be this line's.
+  - MEMORY ("six pages (1808 MB) weigh no more than one (1846 MB)") and the two waits of last-still's that went
+    unmet in that run ("no page left in main", at EVICTED's start and MEMORY's; one such wait on the test Mac) are
+    this line's: C4's fault. At main the wait is met in every run (six: five on the test Mac, one on James's Mac)
+    and MEMORY passes.
+- **Run on a desktop, 2026-11-30, at `2c2362752b`'s tree** (the line's tip).
+  - `smoke:canvas` on James's Mac, attended, once: RED (902 s) at eleven problems. Ten are main's control run's
+    there, word for word: MORE, NOTE and AT WORK's eight. No DK-11 and no HN-3. C4 reads as mended: no wait went
+    unmet ("no page left in main" was met both times) and MEMORY passes (six pages 1889 MB against one 1401 MB).
+    DOWN-GONE kept its page (C5, above).
+  - The eleventh is DROP: "the note is not where the card was let go (null)". The note was made, synchronously,
+    with the card's words, `played.ok` true, no refusal logged; the row then reads the desk's pick once, with no
+    wait for the tick that fills the spatial index: a one-read race in main's own row (smoke-desk-copy.ts has no
+    changed line on this line), late frames on this Mac making it likelier. Its counts: at the tip here, red 1 of
+    1 run that reached the row; at main here, 0 of 1; on the test Mac once, at the line's position 9
+    (`4e1631f9da`), before C1. By source it is main's; it is not shown at main by a run. An item for main: the row
+    waits for the pick to answer the note (C3's kind of mend).
+  - `smoke:market` on James's Mac, attended, once: green, 52 s.
+  - The test Mac at the tip: NOT RUN (B). Its screen was locked, and a smoke needs its display; its `pnpm verify`
+    at `2c2362752b` is green (exit 0, 688 s, 2026-11-30). OWED before the land: `smoke:market` three runs and `smoke:canvas` three runs there,
+    each whole failure line, and what DOWN-GONE's `across` reads.
+- **CHANGED AND NOT RUN.**
+  - `smoke-phone.ts` (row 33). `smoke:phone` boots simulators on a person's display and is his own launch; it has not
+    run on any host with this line. Its first run is where SIM-ATTACH as rewritten, SIM-STAGED and SIM-REBIND are
+    first seen, with every row that lays a pane or a phone through the two doors.
+  - `smoke-profile-seed.ts` (row 31). It needs a signed package.
+- **Not covered.** Settings' stress row has no row of its own. The wall reads field-app's source alone.
+- **Known, older than this line, not mended here: the smokes' doors are ungated.** `__vfDesk`, `__vfFieldSmoke` and
+  `__vfCards` are installed on every desk mount of every build with no condition, and a plugin's renderer module in
+  the page can name them. `writeProps` wrote the document before this line; since C2 its staying half reaches this
+  desktop's store, which `local(name).keep` already did. docs/desk-gates.md carries the dated erratum at "Smoke-only
+  doors". Gating them is an item of its own.
+- **Open: a plugin's making or write of a staying prop.** The SDK's canvas door hands a plugin the raw engine, and
+  nothing hands a plugin's making or write of a where-made kind's staying prop to the homes: they put it back to its
+  default in silence. No shipped plugin does it. ROADMAP §9, item 8, with its lean.
+- **Carried costs, found in the sweep (both as the line built them).**
+  - ⌘Z of a Device choice does not take back the Custom device's settings: they are kept in this desktop's store and
+    are no undo step (`plugins/browser-pane/src/device.ts:13-14`).
+  - An agent's pane whose hand-over this desktop's fieldd refuses keeps no `agentRun`: what was handed is lost, never
+    put on the board, and logged (`packages/field-app/src/field/desk/homes/homes.ts:1101-1105`).
+- **Proof.** The per-commit proof ran at each of the six, 2026-11-30: 62 suites at `90d9af8760`, 14 at
+  `97eca645f8`, 62 at `558dfe7b13`, 62 at `4f08297bb3`, 62 at `a2bd4e9c63`, 62 at `2c2362752b`, each green, none re-run (the suites are each
+  package's typecheck and whole test run where the commit's files reach it, the import walls, the agent-id literal
+  lint, `gen:check`, `check:bundled-plugins`, the bundle's asserts and `pnpm still`). biome check over each commit's
+  own files: clean. The six were re-made with their
+  messages on the trees the proof ran on (`d5dee335aca1`, `e9e2c57a8ff7`, `27e79bf9a395`, `7926e5eab434`,
+  `c7e45483132e`, `e1074376fba0`). The pre-commit hook's whole input (pnpm-workspace.yaml, Cargo.toml, siblings.lock.json, its two
+  scripts) is main's, byte for byte, at each of the six trees.
+- **OWED:** as M570 says, with `gate:landing`'s other smokes on this line, never yet run.

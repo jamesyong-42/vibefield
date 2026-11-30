@@ -5,11 +5,14 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-11-18, at main `bf205b7c7`, after M431: the heads, each track's Next and Owed cells that M341
+> Last rewritten: 2026-11-30, on `2c2362752b`, after M578: track WO's lines alone (its block in §2, its lines in §5,
+> §6, §7 and §9, its row in §8), made from WO's own ledger entries. Nothing else was read again, so a line that a
+> milestone after M431 made stale may stand. The rewrite before it: 2026-11-18, at main `bf205b7c7`, after M431: the
+> heads, each track's Next and Owed cells that M341
 > to M431 made stale, EY's block (EY-0's own lines), §7's truffle, puppeteer and mille rows, upstream's state, and
 > the dated corrections they owed. It was made from the ledger's entries and a search by milestone, item number and
 > track code; the lines no entry touches were not read again, so a stale line that names no item may stand. The
-> rewrite before it: 2026-11-17, at main `63c128fd7`, after M340. The whole rewrite before that: 2026-10-28, the
+> rewrite before that: 2026-11-17, at main `63c128fd7`, after M340. The whole rewrite before those: 2026-10-28, the
 > housekeeping rewrite (James adopted it: James,
 > 2026-10-28, the housekeeping page (R1)), at main `a7498883f`. It replaced 2,074 lines of recaps, landed narratives
 > and stale Next cells with the live
@@ -1685,6 +1688,23 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   signature. Open: P1 on the old mini (after James's word for the display and his pick on j-mini-keychain-el8) and
   j-340-keychain (§6).
 
+**WO — where objects live** · law DESIGN.md §2.9/§8/§9 ("An object that lives on another desktop"), DECISIONS WO-D1…WO-D3 (the page *Where Objects Live*)
+- Ruled 11-27 (James on the page: WO-D1 A, WO-D2 A and WO-D3 A, every mark at the lean): a browser pane and an iOS
+  Simulator live on the desktop that made them.
+- Landed 11-30: **WO-0…WO-5 and the mends A, B and C** (`c53066ff0f` … `2c2362752b`, 53 commits, M570…M578; LANDED
+  "WO-0, BP-S0" through "WO (mend C)"): a kind says where it lives (`lives`, `elsewhere`, `travels`); an object records
+  its desktop; what does not travel is kept per Mac in fieldd; other desktops draw the covered face; an agent at work
+  shows on your other desktops in the neutral pearl. Mend A (A to A7): no claim loses what stays. Mend B (B to B3):
+  each kind sees only its own. Mend C (11-30, C1 to C6): the host's one maker and the smokes' doors, after the
+  line's smokes were first run on a desktop; positions 10 to 47 do not pass the pane smokes, and to position 50 a
+  removed pane lets go of its page at its fade's first frame; nothing of a removed pane is written (LANDED M578).
+- Next: BP, the named browser profiles, on top of it (a pane's browser profile is a prop that stays on its Mac);
+  BP-S0's documents rode on this line (M570).
+- Owed: `gate:landing` (it waits on the test Mac's link), the stills, the two-desktop check (a test Mac and James's
+  Mac, on his word: the pane and the phone covered elsewhere, the marks elsewhere, the bar's acts) and the push.
+  Never seen on two real desktops. NOT PROVEN: the tree at `c53066ff0f` at fieldd's whole suite (LANDED M570).
+- Upstream (§7): petition WO-mendA-2 first in the ICE line, then WO-4, WO-2 and WO-3. Carried: §6. For James's eye: §5.
+
 **EL8 — the pins** · vibe-field-5c (template lane `hl-el8-0724`) · law DECISIONS TB, the manifests
 - Landed: ghosttea 0.13.7 + truffle 0.7.23 (`5ba36785b`); truffle 0.7.24, the split (`af3f3078f`, DECISIONS TB (a)).
 - Landed 11-12: **ghosttea 0.15.0, libghostty-vt 1.0** (`77ef95f50`, M290; cut as `e8ad39b03`, minted by run runel8
@@ -2071,8 +2091,16 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   refusal lines (his click on fieldd's three install refusals; his three stay fieldd's, never printed); and a plugin
   that is invalid or incompatible says its own line, with no Try again, in words that go to him (MK-5b). After the land,
   one page lists these and MK's words that land as drafts, for his eye (VF-PM 2026-11-14 04:33Z).
+- WO and BP-S0, the page *For Your Eye* (https://claude.ai/artifact/8Mu5ezxjsvwztxZUcS5Nwj): RULED 2026-11-29, both
+  as built (DECISIONS EYE-2; EYE-1 comes with track BP's records). A spark's own mark on another Mac is the neutral
+  pearl (DESIGN.md §2.10, §8). §2.11's four profile lights stay violet, aqua, rose, lime; their passages still read
+  ‹draft› in DESIGN.md until track BP's records.
+- WO-D4…WO-D7 (DECISIONS) were decided in the build on 2026-11-28 and wait his eye: the bounded put-back, the settle
+  exception at a fieldd restart, the per-Mac store's bounds, and never-drop. Each is ‹draft› in DESIGN.md §8.
 
 **Witnesses (his hands, his devices)**
+- WO's two-desktop check (WO-6): a test Mac and his Mac, on his word. The pane and the phone covered elsewhere, the
+  marks elsewhere, the bar's acts. Nothing of WO has been seen on two desktops.
 - ST-D1's live half: how long each catalogued agent takes to be heard after a Stop, on his signed-in agents, before
   `AGENT_STOP.HEARD_WITHIN_MS` (3 s, provisional) goes final — LANDED "ST".
 - AL-9's ten chord rows (row 1 first: a physical ⌘Q over a focused pane brings up the census box and sends no
@@ -2144,6 +2172,9 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   back, flipped and turned back; round 5's face, and whether its head cuts "Text from another app" (owed: James's eye on
   the cards in a window; both desktops are down, and nothing is shown before his word). None of it has been seen in a
   window.
+- WO's ‹draft› words and faces (DESIGN.md §8/§9): the covered pane's empty capsule, "‹Mac› is offline", "Another
+  desktop", the kit's "On ‹Mac›", "Checking where this runs" and "Can't check where this runs"; and that a pane's mute
+  and its Custom device's settings stay on its Mac (a lean, not his ruling).
 
 **Releases, edits and chores**
 - Releases: puppeteer 0.3.0 PUBLISHED 10-28 08:19Z and pinned (`1469639a6`, with QW1 stack B) · a later puppeteer
@@ -2272,6 +2303,10 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - With no desk, B and the line's ⊕ still flip the Objects surface — DK-18 follow-up (b).
 - InlineNotice's attention/error tones to DESIGN.md §2.5's inks (a design-kit slice) — WP12 L3c-ii.
 - `prefers-reduced-transparency`: a DESIGN.md stance first (`440b04e`'s proposal: glass falls back to the §5 tint), for the cover glass (FC-D13/D16) and the deck's glass v2 (GT-D19), then tokens.css.
+- WO: a full snapshot's history keeps a moved object's staying values from before the move, until ICE's trimmed save ships and each desktop runs it (petition WO-3); no account sharing exists, so it stays on the person's own Macs — LANDED "WO-3".
+- WO: a double-click or ⏎ still lifts an object that lives elsewhere before its kind puts it down (petition WO-4); the stamp rides a second transaction (petition WO-2) — LANDED "WO-2", "WO-5".
+- WO mend A's costs: a Mac an object left may keep its last staying values, privately, up to 30 days (to its daemon's first start after them); a fill can revert a person's set-back to a default, up to 8 a session and again while a put-back is owed; a claim a restart caught before its move settles again, up to 15 s — LANDED "WO (mend A)".
+- WO mend B's costs: relinked desktops may read "Another desktop"; an agent's remove of an object elsewhere has no undo; a duplicate lend name takes the desk down; the ⌥-drag copy starts as new (petition BP-2) — LANDED "WO (mend B)".
 
 **Files, phone, accounts**
 - EACCES is not yet honest words (the files service) — `build-hf.md` M3–M5.
@@ -2283,10 +2318,19 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - PRC-6c2b: evidence triage and diagnostics are in draft [PR #7](https://github.com/vibefield/vibefield/pull/7) (implementation `8bcdab786`, CI fixes `60b49ce25`); **verification and landing remain open** as of 2026-10-30. Run 1 (08-18/19, 1,535 samples) remains `fail`, `claimSatisfied: false`: one persistent aggregate drop increment from cycle 1109 and seven observation gaps above five minutes (maximum 61 minutes). Per-stream counters, phase/power events, 15-second resource-probe deadlines, durable diagnostic records and all-gap reporting are implemented with targeted regressions. Linux affected CI passes build, tests and typecheck; full macOS verify is running. Next: finish verification, then the guarded 32-cycle DK-9 desk calibration and listener negative control. Historical root causes remain open. A literal 24-hour witness is required only for a release claiming plugin-architecture §24.6's endurance guarantee; ordinary plugin work is not gated by it. Scope and evidence: `draft/thinking-prc6c2-physical-soak.md` §9–10.
 - PRC-5's literal power-loss witness (the Windows filesystem half parks with WIN) — `thinking-prc5-update-coordinator.md` :789.
 - ICE declarations are not strict-NodeNext portable (still 0.16.0); matters only if the KIT slice's out-of-tree typecheck admits NodeNext — petitions README I18.
+- world.inbound's reach: a plugin that reaches world.inbound can still put an address on the board, or have it lost after 30 days, until strata makes its binding private (petition WO-mendA-2, first in the ICE line; with it, a same-account peer's forge and a re-forge after each put-back) — LANDED "WO (mend A)".
+- Plugin trust, its own item: the scopes a kind is lent hold against a plugin that uses the SDK's doors, not against a plugin's module in the shared renderer realm, which can reach host objects directly (the host's write flag, the provisional-id list, `remake(e)` for any entity) — LANDED "WO (mend B)".
+- docs/plugin-authoring/context.md lists `loro-crdt` among the bundle externals the host supplies, beside the source wall that now refuses it — LANDED "WO (mend A)".
+- The smokes' doors are ungated: `__vfDesk`, `__vfFieldSmoke` and `__vfCards` are on every mount of every build and a plugin's module can name them; `writeProps` writes — docs/desk-gates.md "Smoke-only doors" (erratum 2026-11-30); LANDED "WO (mend C)".
+- Before WO's line a removed pane whose page navigates during its delete's fade threw in its hand and struck its kind (ICE counts three strikes for a desk's life, then draws every pane missing until a reload): main's own to `2f9474802a`, closed by WO mend C6 — LANDED "WO (mend C)".
 
 **Gates (to the fixer's docket, each re-checked)**
 - `pnpm siblings:pin` writes a lock layout biome refuses · a fresh-lane smoke exits 1 in 22 s with no reason line · the smoke shot directory is shared by every lane · `capture:godview` timed out once in four.
 - The sibling 5 s waits need a read now that item 77 placed its own: AttachmentOverTheDoorTests :618 and :352, AttachLogTests :203, LanesOverTheDoorTests :262 (`apps/ios/VibeFieldKit/Tests/FieldTerminalTests/`) — item 77's review.
+- smoke:canvas is red at main on a desktop: MORE and AT WORK's eight in every run on two Macs (2026-11-30), NOTE and HN-3 coming and going; DK-11 once, on WO's line, claimed by nobody — LANDED "WO (mend C)".
+- DOWN-GONE read another document across a window's reload once (a test Mac, WO's tip before C4): not found; the row reads `across` since C5 — LANDED "WO (mend C)".
+- DROP (smoke:canvas) reads the desk's pick once, before the tick that fills its spatial index: red once at WO's tip on a Mac with late frames, once on a test Mac before WO mend C; the mend is a wait for the pick to answer the note, and with it a `?.` in DOWN-GONE's reading (two uncaught lines in the smoke's own log) — LANDED "WO (mend C)".
+- smoke:phone (row 33) and smoke:profile's seed (row 31) are changed by WO mend C and not run — LANDED "WO (mend C)".
 
 **Records — at-source corrections still owed after the 2026-10-28 housekeeping pass (commit-draft turns through VF-PM)**
 - Done by this pass and not repeated here: the archive moves and their reference rewrites (`draft/archive/INDEX.md`); the rulings' folds, the DECISIONS flips, the design docs' Status blocks, the specs' and thinking docs' dated notes and Status headers, the root docs, DESIGN.md's Q18 signatures and desk sweep, and the petitions restructure (DECISIONS' HK row). Of these, petitions M4/M5 are corrected, Open until mille releases; D16 is retired (DECISIONS D11–D16); T7's route-name pinning is T13 (Q22).
@@ -2366,6 +2410,10 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 - **mille:** M11 (with WIN). **ICE:** I47, I48 (named, parked) · the remount edge (a pointer `leave` with no point; a
   candidate if presence UX needs it) · NodeNext portability. **strata:** S3/S4's residue (parked: a measured join or
   reload wall on a real desk document).
+- **ICE and strata, from track WO** (drafted 2026-11-27 and 11-28, none filed; their README rows are owed): WO-mendA-2
+  first (a component guard or a commit observer, and strata's binding out of the world's reach), then WO-4 (the host
+  may refuse to pick up one object), WO-2 (a host's word inside a local making's own transaction) and WO-3 (a saved
+  board keeps no value a migration moved off its state). BP-2 (a copy names its source) is track BP's.
 - **ICE, upstream**: 0.23.0 (petitions I59, the desk's pen, and I60, editing the ink) has been npm's `latest` since
   2026-11-26, pinned here by the EL8 of 11-26; the desk's faces, the words bar, the comment pad's ink and the agents'
   ink tools (track IK) are their first use. Before it: 0.22.0 (I61, a menu act says its state now, and I62, an act may
@@ -2433,6 +2481,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | OB — Objects at Work | ACTIVE since 11-09, the plugin folders first since 11-11; item 322 landed 11-12 (M286 `864d7aca3`, run 314); item 279's S2 landed 11-12 (M293 `82e166608`, run279); OB-0…OB-4 (M365–M372), OB-UI (M373), item 293 and the stack's riders (M374–M378), OB custody (M379) and items 526 (M417) and 521 (M418) landed 11-18 | `draft/thinking-objects-at-work.md`; `lanes/ob-build/ITEMS-279-321-322-PLAN.md`; `lanes/ob-build/s3/S3-333-READING.md`; DECISIONS "items 279 · 321 · 322" | 550a, 559, 558, S3 with item 333, R-2's room field with R-2b, and 2g's row to their assemblies; then S3b; EY-1's rows (580, 1f's applier); item 276's plan; item 321 on James's card; custody's sealed witness on the first signed build (OB-D20) |
 | CS — Card Stock and the Card Button | ACTIVE since 11-14 (CS-D5…D8 and CS-D10…D12 ruled 11-06 and 11-09; CS-D9 withdrawn); items 400–405 and 304 landed 2026-11-14 21:58:27Z as one M (M306 `54ed3d58c`) | `draft/card-stock/v5/RECORD.md`, `draft/card-stock/button/RECORD.md`; DESIGN.md §5/§8/§13; DECISIONS CS | James's eye on the cards in a window and his answers; Live ref cards and FACE-b (the bloom landed 11-18 with OB's custody fix, M373, M379) |
 | SH — in-app tutorials, *The Blue Pencil* | ACTIVE; every mark ruled by 11-19 (SH-D11…D16 on the page, read 11-09; SH-D21 Marker 11-17; SH-D22…D24 (a) 11-19, "all with lean"); SH-0, the records, landed 11-19 (M453 `97d9dfb15`) | `draft/thinking-tutorials.md` (§3 the marks, §4 the laws SH-L11…L20, §5 the ladder SH-0…SH-9; page sources `draft/shown-in-place/`); DESIGN.md §2.5/§3/§5/§5.1/§6/§8 "Tutorials"/§9/§10; DECISIONS' SH row | SH-1, the ledger (`tutorial:<id>` in `setup.moment`, with AO-L6's and TS-L6's asking-again rules); then SH-2, the layer |
+| WO — where objects live | BUILT; WO-D1…D3 ruled 11-27; WO-0…WO-5 and the mends A, B and C landed 11-30 (M570…M578, `c53066ff0f` … `2c2362752b`) | DESIGN.md §2.9/§8/§9; DECISIONS WO-D1…WO-D3 (the page *Where Objects Live*); `packages/contracts/src/plugins.ts`, `objects.ts` | `gate:landing`, the stills, the two-desktop check and the push · BP on top of it · ICE petition WO-mendA-2 first, then WO-4, WO-2, WO-3 |
 | A — shell and spine | COMPLETE | design-03, `specs/electron-shell-refactor.md` | — |
 
 **Retired and superseded tracks**
@@ -2484,3 +2533,12 @@ D-1 and D-10, he ruled A the same morning (DECISIONS' compact row). What stays o
    RULED by James 2026-11-09 07:53Z, "go bare form": a project or a run this Mac cannot name drops out ("Keep track of
    my agents"; "Have Codex review my agents' work until it's clean"). Landed as M270 (`e6de35f09`; LANDED "ES-Q1 + ES-5a
    to 5d").
+7. **A spark's own mark on another Mac, and the four profile lights** (the page *For Your Eye*; DESIGN.md §2.10, §8
+   "At work on the mat", §2.11; tracks WO and BP): ANSWERED 2026-11-29, both as built (EYE-1 = A, EYE-2 = A). On a
+   desktop an object does not live on, a spark's line is drawn in the neutral pearl, as every agent's is there. The
+   four lights are violet, aqua, rose and lime.
+8. **A plugin's making or write of a staying prop** (track WO, mend C, 2026-11-30; LANDED M578): the SDK's canvas door
+   hands a plugin the raw engine, and nothing hands a plugin's making or write of a where-made kind's staying prop to
+   the homes, which put it back to its default in silence. No shipped plugin does it. Lean: the SDK's canvas door
+   refuses a make or a write of a staying prop of a kind the plugin does not own, saying why, rather than letting the
+   homes wipe it in silence.

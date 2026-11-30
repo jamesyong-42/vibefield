@@ -946,7 +946,8 @@ ink, closing 7 past its start on the star with no tail, its glow 0.8 of an agent
 where the nib ran dry; by night it is light, and lights the mat beside it. No project is dealt white, so a white line
 says "a spark" before the face is read; the neutral pearl (§2.9) is a grey at the ink's lightness, never this white. As
 dealt it reads 6.3:1 by day and 9.2:1 and 13.3:1 by night.
-*Corrected 2026-11-28 (WO mend B2; VF-PM's ruling, kept for James's eye)* ‹draft›: **on another of the person's
+*Corrected 2026-11-28 (WO mend B2). Ruled 2026-11-29 (James, the page For Your Eye, EYE-2 = A: the neutral pearl, as
+built):* **on another of the person's
 desktops a spark's line is not starlight.** An object of a kind that lives where it is made shows its agents there from
 the rows the desktop it lives on shares (§8 "An object that lives on another desktop"), and every one of those rows is
 drawn in the neutral pearl, a spark's own included. Starlight says a spark is at work on this desk; what is drawn there
@@ -6079,7 +6080,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   exception; §2.9's rules on the mat), and beside it, down the object's right side, a die-cut sticker per agent, its
   catalog mark on foil (§2.8). A spark at work there is its own live star, free, drawing its line in starlight (§2.10);
   an agent a spark started wears that spark's star printed on its sticker. Colour says whose; motion and words say what
-  (§2.5, §2.6). *Corrected 2026-11-28 (WO mend B2; VF-PM's ruling, kept for James's eye)* ‹draft›: on a desktop the
+  (§2.5, §2.6). *Corrected 2026-11-28 (WO mend B2). Ruled 2026-11-29 (James, the page For Your Eye, EYE-2 = A: the
+  neutral pearl, as built):* on a desktop the
   object does not live on, a spark's line is drawn in the neutral pearl, as every agent's there is ("An object that
   lives on another desktop", below; §2.10's correction says why).
   **Where.** VibeField's own WebGL2 overlay, one `.vf-atwork` layer in the desk's box, below `.vf-peers`, the bar and
