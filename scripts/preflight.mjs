@@ -255,16 +255,18 @@ const PIN_EXPECTATIONS = [
   // RD-5a (2026-10-14): rosetta's TypeScript packages are exact registry pins,
   // published from the revision the lock still pins for rosettad's build. Anchored
   // to the line's end like ice's row, so a prerelease never passes for the release.
+  // 0.1.12 since 2026-11-30 (v0.1.12 = 594be3cb, rosetta PR #68: stores of sources with filters, the split, turns,
+  // the conversation view, ranged media), its rosettad built from the same revision.
   {
     file: "pnpm-workspace.yaml",
-    re: /"@vibefield\/rosetta-protocol":\s*0\.1\.11\s*$/m,
-    label: '"@vibefield/rosetta-protocol": 0.1.11',
+    re: /"@vibefield\/rosetta-protocol":\s*0\.1\.12\s*$/m,
+    label: '"@vibefield/rosetta-protocol": 0.1.12',
     package: "@vibefield/rosetta-protocol",
   },
   {
     file: "pnpm-workspace.yaml",
-    re: /"@vibefield\/rosetta-room":\s*0\.1\.11\s*$/m,
-    label: '"@vibefield/rosetta-room": 0.1.11',
+    re: /"@vibefield\/rosetta-room":\s*0\.1\.12\s*$/m,
+    label: '"@vibefield/rosetta-room": 0.1.12',
     package: "@vibefield/rosetta-room",
   },
   // The kit pins release.swift independently (DECISIONS RD). 0.1.6 is the
