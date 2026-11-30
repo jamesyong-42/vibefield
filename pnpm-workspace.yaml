@@ -377,8 +377,9 @@ overrides:
   # their own rows, and an agent consented after the first import read and reported as an
   # import (rosettad's first reading on a warm start; the room polls it as one).
   # 0.1.10 at 83865a707 (rosetta PR #64): resumable ingestion and bounded shutdown.
-  # The kit uses 0.1.6 until its own EL8, the Swift plane's. (Corrected 2026-11-30: this
-  # said 0.1.6 is "the last release to change the Swift client"; 0.1.12 changes it.)
+  # The kit uses 0.1.12 too since its own EL8, the Swift plane's (2026-11-30), and used
+  # 0.1.6 until then. (Corrected 2026-11-30: this said 0.1.6 is "the last release to change
+  # the Swift client"; 0.1.12 changes it.)
   # 0.1.9 at c5eaded1d, PRs #60 (History's import sign) and #61 (the release), 11-23.
   # 0.1.8 at bf5b526de, PRs #58 (temp paths in the
   # ground-truth stores redacted), #42 (Antigravity 1.4.12's writer read; its normalizer 8 → 10,

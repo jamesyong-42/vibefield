@@ -269,12 +269,14 @@ const PIN_EXPECTATIONS = [
     label: '"@vibefield/rosetta-room": 0.1.12',
     package: "@vibefield/rosetta-room",
   },
-  // The kit pins release.swift independently (DECISIONS RD). 0.1.6 is the
-  // last release that changed the Swift client. The dev overlay renders it nil.
+  // The kit pins release.swift independently (DECISIONS RD). The dev overlay renders it nil.
+  // (Corrected 2026-11-30: this said "0.1.6 is the last release that changed the Swift client". 0.1.12 changes it:
+  // turns, a member read by byte ranges and a video fed to AVFoundation from those reads. The kit's row is 0.1.12
+  // since its own EL8 the same day, and the split of 2026-11-14 ends.)
   {
     file: "apps/ios/VibeFieldKit/Package.swift",
-    re: /^let rosettaRelease: Version\? = "0\.1\.6"$/m,
-    label: 'let rosettaRelease: Version? = "0.1.6"',
+    re: /^let rosettaRelease: Version\? = "0\.1\.12"$/m,
+    label: 'let rosettaRelease: Version? = "0.1.12"',
     overlay: "rosetta",
   },
   // RD-5's exit for mille's npm plane (the EL8 to 0.3.6, 2026-11-17): the two rows are exact, published
