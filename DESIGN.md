@@ -14377,6 +14377,10 @@ field gives them, and “q” what was typed.
     A History service too old to read a conversation by its turns says the pair above for a conversation not
     available right now, word for word, with **Try again**. A request inside a turn, and every end of a turn but a
     failed one, says nothing.
+  - *Amended 2026-11-30 (track HR; the smoke mends' review, its finding 10):* the pair above is not always a pair. For
+    a History service that is not coming back by itself (not set up, failed, stopped), "Vela's conversation isn't
+    available right now." stands alone, as §8 "The thread's states", Not available, has said since 2026-11-30. No word
+    was added or retired.
 - A reply as it arrives (track HR, HR-D11 (a), slice HR-V5b; §8 "Chat's thread") has no words of its own: "Thinking…"
   gives way to the reply's words as Vela writes them.
 - Its quiet lines (TH-1): the tools' line, "Used 3 tools" ("Used 1 tool"), and its rows, one word for each of the
