@@ -363,6 +363,21 @@ const OTHERS = (beside: readonly string[]): string => `(() => {
 })()`;
 
 /**
+ * THE ADDRESS ACT (2026-11-30), a JS expression answering whether the pane `e` was sent to `url`: as the pane's own
+ * address field sends it (the kind's hand, `go`). A pane whose page is LIVE is navigated there by the kind's own desk
+ * state, and the page's arrival is what writes its address. A pane with no page yet (on the sample) has the address
+ * kept for it by the door's write, and its page opens there. A prop write alone moves no live page: since the pane's
+ * address stays on its desktop the kind follows no url that changes under a page (it did, while a peer's navigation
+ * could arrive through the document), so a row that sends a live page somewhere sends it by this.
+ */
+export const GO_TO = (e: number, url: string): string => `(() => {
+  const desk = globalThis.__vfDesk;
+  const pane = desk.local(${JSON.stringify(PANE.type)});
+  if (pane?.navigate?.(${e}, { action: "go", url: ${JSON.stringify(url)} }) === true) return true;
+  return desk.writeProps(${e}, { url: ${JSON.stringify(url)} });
+})()`;
+
+/**
  * A point where nothing picks, from which a Space-drag by (dx, dy) stays inside the desk (desk CSS px).
  */
 export const BARE_FOR = (dx: number, dy: number): string => `(() => {

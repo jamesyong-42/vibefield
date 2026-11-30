@@ -30,6 +30,7 @@ import { ObjectsPresenceSnapshot } from "@vibefield/contracts";
 import { SPARK_STATUSES } from "@vibefield/design-kit/spark-face";
 import { type BoardPersistenceState, getBoardStatus } from "../../board-status";
 import { type SaidNotice, statusLineSaid } from "../../frame/status-line";
+import { getRendererLogger } from "../../logging";
 import type {
   DeskLiveFaceRow,
   DeskLiveSources,
@@ -60,7 +61,10 @@ import { type CoverRecord, coverCaptures, coverRecords } from "./cover-still";
 import { DESK_FACE_URLS, deskText } from "./desk-assets";
 import { deskBlobs } from "./desk-blobs";
 import type { ObjectWords } from "./desk-object-words";
+import { whereMadeOfTypes } from "./homes/home-cell";
 import { importPeer } from "./homes/home-guard";
+import { propsHere, splitForMaking } from "./homes/home-props";
+import { homesFor } from "./homes/homes";
 import { peersRenders } from "./peers/PeersOnTheMat";
 import { type PeersRecord, peersRecord } from "./peers/peers-reflector";
 import { type BoardStats, readBoardStats } from "./pegboard/board-stats";
@@ -71,8 +75,15 @@ import { type BoardStats, readBoardStats } from "./pegboard/board-stats";
 // frames, `submits()`, the memory ledger; no panel of ICE's) and the smokes and rigs, through
 // `window.__vfDesk` (the shape of ICE's own `window.__desk`, narrowed to what a harness reads). The
 // CANVAS_READY bargain (development-console.ts), extended one door: reads, plus the ambient switch a
-// freeze witness needs to make the desk busy before it covers it. No document authority. DK-8 adds two
-// reads: an object type's props (what a kind's own write landed) and the board's persistence row.
+// freeze witness needs to make the desk busy before it covers it. DK-8 adds two reads: an object type's props (what a
+// kind's own write landed) and the board's persistence row.
+// IT WRITES, said plainly (WO mend C, 2026-11-30; this header said "No document authority" while PT-2's `writeProps`
+// stood under it): `writeProps` merges a patch into an object's props, the document relay applies a peer's commits,
+// and a kind's own desk state (`local(name)`) is handed out whole, its writes with it. Since mend C `writeProps` sends
+// a where-made object's staying props to this desktop's store (`homes.keep`) and never to the board: that adds no
+// reach the door did not already hand out through `local(name).keep`. The door is installed on every mount of every
+// build, with no condition, and nothing holds product or plugin code off it: known, older than this line, and not
+// mended here.
 
 export interface MountedDesk {
   readonly engine: CanvasEngine;
@@ -207,16 +218,38 @@ export interface DeskObjectRow {
   /** PT-2 — its DURABLE key in the open document (strata's `store.keyOf` — what `KindHost.keyOf` gives a kind, a live face's
    * key): the same object across a reload, where its entity may be another; null for an object the document does not hold. */
   readonly key: string | null;
+  /** Its props AS THIS DESKTOP READS THEM (WO mend C, 2026-11-30; homes/home-props.ts `propsHere`): for a kind that
+   * lives where it is made, what stays (a pane's address, a phone's binding) is what this desktop keeps for it, or its
+   * kind's default where it does not live here; every other prop, and every prop of a kind that lives everywhere, is
+   * the board's. */
   readonly props: Readonly<Record<string, unknown>>;
+  /** The BOARD's own cells of its groups, merged: what the document holds and sends. For a where-made kind a prop that
+   * stays reads its kind's default here, whatever this desktop keeps: a row that holds the address off the board reads
+   * this. */
+  readonly board: Readonly<Record<string, unknown>>;
+  /** The VERSION of what this desktop's fieldd last said it keeps for the object: 0 until it has said anything, one more
+   * with each write it acknowledged. A write still on its way already shows in `props` and not here, so a row that needs
+   * the store to HOLD a value (a run that reopens on it) waits for this to pass what it read before its write. It is
+   * THIS desktop's store's own count: nothing a row compares across desktops, or across boards. null: a kind that lives
+   * everywhere, an object with no key, or a desk with no homes. */
+  readonly kept: number | null;
   /** PT-1 — its `Position` (the top-left) and `Size`, world units: what a resize or a re-cut wrote. */
   readonly rect: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 }
 
 /**
- * Each object of `type` on the open board with its props — the cells of its groups, merged — and its rect, what a smoke
+ * Each object of `type` on the open board with its props — the cells of its groups, merged, and (WO mend C) what stays
+ * read where this desktop keeps it — and its rect, what a smoke
  * reads to know what a kind's own write landed (DK-8: the comment pad's typed line; PT-1: the browser pane's size, written by
  * a resize and re-cut by its device switch). Never the pegboard's specimens.
  */
+/** `DeskObjectRow.kept` for the `type` object `key`. */
+function keptVersion(engine: CanvasEngine, type: string, key: string | undefined): number | null {
+  const homes = homesFor(engine);
+  if (homes === null || key === undefined || whereMadeOfTypes(type) === undefined) return null;
+  return homes.kept(key)?.version ?? 0;
+}
+
 export function deskObjects(engine: CanvasEngine, type: string): DeskObjectRow[] {
   const widget = engine.catalog.widget(type);
   if (widget === undefined) return [];
@@ -226,15 +259,17 @@ export function deskObjects(engine: CanvasEngine, type: string): DeskObjectRow[]
     for (const row of batch) {
       const e = batch.entity(row);
       if (engine.world.get(e, PrefabId)?.id !== type) continue;
-      const props: Record<string, unknown> = {};
+      const board: Record<string, unknown> = {};
       for (const g of widget.groups)
-        Object.assign(props, (engine.world.get(e, g.component) as object | undefined) ?? {});
+        Object.assign(board, (engine.world.get(e, g.component) as object | undefined) ?? {});
       const at = engine.world.get(e, Position);
       const size = engine.world.get(e, Size);
       out.push({
         entity: e as number,
         key: (store?.keyOf(e) as string | undefined) ?? null,
-        props,
+        props: propsHere(engine, e, board),
+        board,
+        kept: keptVersion(engine, type, store?.keyOf(e) as string | undefined),
         rect: { x: at?.x ?? 0, y: at?.y ?? 0, w: size?.w ?? 0, h: size?.h ?? 0 },
       });
     }
@@ -291,7 +326,8 @@ export interface VfDeskDoor {
   sample(opts?: CaptureOptions): Promise<DeskSample | null>;
   theme(): ThemeName;
   census(): Record<string, number>;
-  /** Each object of a type with its props and its rect (`deskObjects`) — what a kind's own write landed. */
+  /** Each object of a type with its props as this desktop reads them, the board's own, and its rect (`deskObjects`) —
+   * what a kind's own write landed. */
   objects(type: string): readonly DeskObjectRow[];
   /**
    * PT-1 — the CAMERA as the engine holds it (core's `Camera`): the view's top-left in world units and its zoom — a desk point
@@ -303,6 +339,12 @@ export interface VfDeskDoor {
    * PT-2 — a SMOKE's write, the door's one: `patch` merged into the object's props in ONE transaction (one undo step; ICE's
    * `setWidgetProps` — validated against the type's schema first), as the object's own UI writes them — the pane's address field
    * is PT-3's — so a smoke can point a pane at its fixture page. False on a board this window may not write or an object gone.
+   * WO mend C (2026-11-30): written WHERE EACH PROP LIVES, as the host's own writers write (the applier's act). What
+   * travels goes to the board as before. What stays of a where-made kind goes to this desktop's store (`homes.keep`),
+   * never the board, where the homes would put it back to its default. False, and nothing written, where a staying prop
+   * is asked of an object that does not live on this desktop, or one its kind's schema refuses. It is a PROP write: a
+   * pane whose page is already live does not follow a new address (the kind follows none since WO-5); the address act
+   * is the kind's own (`local(type).navigate`).
    */
   writeProps(entity: number, patch: Readonly<Record<string, unknown>>): boolean;
   /**
@@ -661,7 +703,29 @@ export function installDeskDoor(desk: MountedDesk, platesSet: () => boolean): ()
       const session = engine.docs.current();
       const e = entity as Entity;
       if (session === undefined || session.readOnly || !engine.world.isAlive(e)) return false;
-      setWidgetProps(session.store, engine.world, e, patch);
+      const type = engine.world.get(e, PrefabId)?.id;
+      if (typeof type !== "string") return false;
+      const { board, stays, bad } = splitForMaking(engine, type, patch);
+      const key = session.store.keyOf(e) as string | undefined;
+      const homes = homesFor(engine);
+      const staying = Object.keys(stays).length > 0;
+      if (bad.length > 0) return false;
+      if (staying && (homes === null || key === undefined || homes.stateOf(key) !== "here"))
+        return false;
+      if (Object.keys(board).length > 0 || !staying)
+        setWidgetProps(session.store, engine.world, e, board);
+      if (staying && homes !== null && key !== undefined)
+        void homes.keep(key, stays).catch((cause: unknown) =>
+          getRendererLogger()
+            .child({ component: "desk.door" })
+            .warn(
+              "renderer.desk.door_kept_refused",
+              "What the door's write keeps here was not kept",
+              {
+                reason: cause instanceof Error ? cause.message : "unknown",
+              },
+            ),
+        );
       return true;
     },
     camera: () => {

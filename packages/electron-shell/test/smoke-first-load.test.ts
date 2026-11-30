@@ -407,7 +407,7 @@ describe("a page's first load, in the product — its rows", () => {
         url: at("/gate?p=t&tidy=1"),
       }),
     ).toEqual([
-      `TIDY: the document says the pane is at ${at("/gate?p=t&tidy=1")}, not where its page tidied itself to (/gate?p=t)`,
+      `TIDY: the pane's url is ${at("/gate?p=t&tidy=1")}, not where its page tidied itself to (/gate?p=t)`,
       `TIDY: put down, its still is filed under ${at("/gate?p=t&tidy=1")}, not the address now (/gate?p=t)`,
     ]);
     // rows that proved nothing: a page that did not tidy; a frame after the tidy; no rest, no reload, no load waiting

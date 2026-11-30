@@ -592,7 +592,7 @@ export function judgeTidy(seen: FirstLoadSeen["tidy"]): string[] {
   }
   if (seen.url?.endsWith("/gate?p=t") !== true)
     out.push(
-      `TIDY: the document says the pane is at ${seen.url ?? "no address"}, not where its page tidied itself to (/gate?p=t)`,
+      `TIDY: the pane's url is ${seen.url ?? "no address"}, not where its page tidied itself to (/gate?p=t)`,
     );
   if (seen.kept === null)
     out.push(
@@ -1520,7 +1520,7 @@ export async function firstLoadRows(d: FirstLoadDriver): Promise<string[]> {
       (f) => f !== null && f.address?.endsWith("/gate?p=t") === true,
     );
     const tidyUrl = await waitFor(
-      "the document following the page's own move",
+      "the pane's url following the page's own move",
       10_000,
       async () =>
         (

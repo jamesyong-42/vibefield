@@ -256,6 +256,14 @@ lane's field-native, rebuilt after gen:check), the dev runner's 131. The orchest
 
 Smoke-only doors. The product never loads these queries, never reads these variables, and its own code calls none of the hooks.
 
+> **Errata (2026-11-30, WO mend C):** "smoke-only" is this page's intent, and no build enforces it. `__vfDesk`,
+> `__vfFieldSmoke` and `__vfCards` are installed on every desk mount of every build with no condition
+> (`packages/field-app/src/field/CanvasStage.tsx`, `field.tsx`, `frame/cards/cards-lab.ts`); only the presence relay,
+> the document relay, `gpuFault` and `atWorkFixture` wait for a query. `__vfDesk.writeProps` writes the document, and
+> since mend C a where-made object's staying props go through it to this desktop's store. A plugin's renderer module
+> runs in the same page and can name them. Gating the doors behind a smoke run's own condition, with a wall and a row,
+> is an open item of its own and not this line's.
+
 | Door | Opens |
 |---|---|
 | `?presenceRelay=1` | `__vfDesk.presenceTap()` / `presenceApply(payloads)` / `presenceFirst()`: the PEERS rows play the mesh between two windows of one shell, since two windows of one desktop share no presence room. |

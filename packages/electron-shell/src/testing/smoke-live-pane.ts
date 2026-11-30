@@ -1,6 +1,7 @@
 // PT-2 — THE PAGE LIVE IN THE PRODUCT (smoke:canvas; the PORTALS brief PT-2 §6 "the product smoke"): a browser pane laid as
 // PT-1's rows lay it (taken off the pegboard by the pointer, alone on clear ground at actual size, brought to the middle), then
-// pointed at the smoke's OWN fixture page on 127.0.0.1 (testing/live-fixture.ts — the door's one write, `writeProps`): the
+// pointed at the smoke's OWN fixture page on 127.0.0.1 (testing/live-fixture.ts — the door's one write, `writeProps`, which
+// since 2026-11-30 keeps a pane's address on this desktop, where it lives, never on the board): the
 // desk's LIVE service opens the page behind the pane's face and the kind draws it. Judged by the fixture's own hue, colour
 // count and contrast, the door's counters (the desk's frames; the face's row — its ask, the pool's wire demand, its arrivals,
 // presents and texture) and main's live-surface custody — never a hash:

@@ -42,7 +42,15 @@ import {
   type FixtureActs,
   type FixtureReport,
 } from "./live-fixture";
-import { BARE_FOR, layPane, PANE, pageRegion, paneHands, paneToMiddle } from "./smoke-browser-pane";
+import {
+  BARE_FOR,
+  GO_TO,
+  layPane,
+  PANE,
+  pageRegion,
+  paneHands,
+  paneToMiddle,
+} from "./smoke-browser-pane";
 import type { LiveRowsDriver } from "./smoke-live-pane";
 import { CURRENT_AT, type HeldFrameSeen, pageOnWindow } from "./smoke-use-pane";
 
@@ -991,11 +999,8 @@ export async function honestPaneRows(d: HonestRowsDriver): Promise<string[]> {
       throw new Error("the door gives the pane no durable key");
     paneKey = key0;
     const goTo = async (url: string): Promise<void> => {
-      if (
-        !(await js<boolean>(
-          `globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(url)} })`,
-        ))
-      )
+      // (the address act: its first use points a pane on the sample, its later ones send a page already live)
+      if (!(await js<boolean>(GO_TO(e, url))))
         throw new Error(`the door could not point the pane at ${url}`);
     };
     await goTo(d.fixture.url);

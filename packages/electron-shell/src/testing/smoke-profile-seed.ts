@@ -1,7 +1,9 @@
 // BP-D7 (thinking-browser-profile.md §3·6; VF-PM 01:32Z, the two-phase row) — PHASE A of `smoke:profile` (desk-gates row
 // 31): the harness, UNPACKAGED, lays ONE browser pane on the desk and points it at the row's own fixture page (the URL the
-// runner gives, `--profile-seed=<url>`: its response sets the witness cookie), waits until the page is live on its face and
-// the board's save of it is acknowledged, then LEAVES it there. The runner keeps this run's data root
+// runner gives, `--profile-seed=<url>`: its response sets the witness cookie), waits until the page is live on its face,
+// the board's save of the pane is acknowledged and (2026-11-30) this desktop's fieldd has acknowledged the address it
+// keeps for the pane, then LEAVES it there. The address is no board write since a pane's address stays on its desktop:
+// the board's save holds the pane, fieldd's store under the kept root holds where it points. The runner keeps this run's data root
 // (`VF_SMOKE_KEEP_ROOT`), and PHASE B launches the PACKAGED app on that root, where the board it reopens is the only
 // driver: no smoke trigger is in the asar (EDP §13.5), and no input reaches the packaged app.
 //
@@ -16,7 +18,7 @@ export const PROFILE_SEED_FLAG = "--profile-seed";
 export const PROFILE_SEED = {
   /** how long the page is waited for, live on its face (a first load of a loopback page) */
   liveWithinMs: 30_000,
-  /** how long the board's save of the pointed pane is waited for */
+  /** how long the board's save of the laid pane is waited for, and fieldd's word that it keeps the pane's address */
   savedWithinMs: 15_000,
 } as const;
 
@@ -54,6 +56,8 @@ export async function profileSeedRows(d: ProfileSeedDriver, url: string): Promis
   const { js, until, rows, census } = h;
   try {
     const before = await census();
+    // (read before the lay: the save waited for below is the one that holds the pane)
+    const savedBefore = await js<number | null>("globalThis.__vfDesk.board().lastSavedAt");
     const at = await layPane(h, before, () => undefined);
     if (at.pane === undefined) return ["PROFILE SEED: no new pane on the board after the take"];
     const e = at.pane;
@@ -61,7 +65,8 @@ export async function profileSeedRows(d: ProfileSeedDriver, url: string): Promis
     await sleep(500);
     const key = (await rows()).find((r) => r.entity === e)?.key ?? undefined;
     if (key === undefined) return ["PROFILE SEED: the door gives the pane no durable key"];
-    const savedBefore = await js<number | null>("globalThis.__vfDesk.board().lastSavedAt");
+    const row = `globalThis.__vfDesk.objects(${JSON.stringify(PANE.type)}).find((r) => r.entity === ${e})`;
+    const keptBefore = (await js<number | null>(`${row}?.kept ?? null`)) ?? 0;
     if (
       !(await js<boolean>(`globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(url)} })`))
     )
@@ -79,11 +84,18 @@ export async function profileSeedRows(d: ProfileSeedDriver, url: string): Promis
       );
       throw error;
     }
-    // the pointed pane is the board's: its save acknowledged after the write (the persistence row's own word)
+    // the laid pane is the board's: its save acknowledged after the lay (the persistence row's own word)
     await until(
-      "the board's save of the pointed pane",
+      "the board's save of the laid pane",
       PROFILE_SEED.savedWithinMs,
       `(() => { const b = globalThis.__vfDesk.board(); return b.state === "live" && b.lastSavedAt !== null && b.lastSavedAt > ${savedBefore ?? 0}; })()`,
+    );
+    // and where it points is this desktop's: its fieldd has acknowledged the address it keeps (the row's `kept` rises
+    // only on fieldd's word; a write still on its way shows in `props` alone)
+    await until(
+      "this desktop's fieldd keeping the pane's address",
+      PROFILE_SEED.savedWithinMs,
+      `(() => { const r = ${row}; return r !== undefined && r.kept !== null && r.kept > ${keptBefore} && r.props.url === ${JSON.stringify(url)}; })()`,
     );
     const cookies = await d.flushPage(url);
     if (cookies === null)

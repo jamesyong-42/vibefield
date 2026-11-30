@@ -1419,11 +1419,19 @@ describe("the simulator setup smoke", () => {
     const want = { deviceType: "t", runtime: "r" };
     const ok = {
       bound: want,
-      undone: null,
+      undone: want,
+      board: null,
       finish: { before: "a", after: "b", undone: "a", taken: "b" },
       want,
     };
     expect(judgeAttach(ok)).toEqual([]);
+    // 2026-11-30: the binding stays on this desktop: never on the board, and no undo step
+    expect(judgeAttach({ ...ok, board: want })).toEqual([
+      'SIM-ATTACH: the board holds the binding {"deviceType":"t","runtime":"r"} — it stays on this desktop, never in the document',
+    ]);
+    expect(judgeAttach({ ...ok, undone: null })).toEqual([
+      "SIM-ATTACH: one ⌘Z left the binding null, not the one attached — a binding is no undo step",
+    ]);
     expect(judgeAttach({ ...ok, finish: { ...ok.finish, after: "c" } })).toEqual([
       'SIM-ATTACH: Finish took "b", and the phone wears "c"',
     ]);

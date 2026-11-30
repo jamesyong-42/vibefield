@@ -557,58 +557,64 @@ describe("the last still and the many — its rows", () => {
     ]);
   });
 
-  it("TWO-WINDOWS: each window's pane alive on a page of its own; A's click reaches B through the document; B follows ONCE and writes nothing back", () => {
+  it("TWO-WINDOWS: B holds the pane and opens no page; A's click moves A's page alone; the address is on no board; B writes nothing back", () => {
+    const SAMPLE = "about:sample";
     const seen: NonNullable<LastStillSeen["twoWindows"]> = {
       joined: true,
-      pages: 2,
-      faces: { a: LIVE, b: LIVE },
-      served: { before: 0, after: 2, later: 2 },
-      url: { a: `${ORIGIN}/next`, b: `${ORIGIN}/next` },
+      address: `${ORIGIN}/gate?p=a`,
+      pages: 1,
+      faces: { a: LIVE, b: null },
+      served: { before: 0, after: 1, later: 1 },
+      url: { a: `${ORIGIN}/next`, b: SAMPLE },
+      board: { a: SAMPLE, b: SAMPLE },
       handedBack: 0,
-      navigations: { a: 0, b: 1 },
+      navigations: { a: 0, b: 0 },
     };
     expect(judgeTwoWindows(seen)).toEqual([]);
     expect(judgeTwoWindows(null)).toEqual(["TWO-WINDOWS: the row did not run"]);
-    // B echoes the address it was sent to; A follows the echo — a page each way, for ever
+    // the address rides the document again: B opens a page from it, follows A, and writes it back
     expect(
       judgeTwoWindows({
         ...seen,
+        pages: 2,
+        faces: { a: LIVE, b: LIVE },
         served: { before: 0, after: 2, later: 5 },
+        url: { a: `${ORIGIN}/next`, b: `${ORIGIN}/next` },
+        board: { a: `${ORIGIN}/next`, b: `${ORIGIN}/gate?p=a` },
         handedBack: 1,
         navigations: { a: 2, b: 2 },
       }),
     ).toEqual([
-      "TWO-WINDOWS: /next was served 3 more times a moment later — a page followed more than once",
-      "TWO-WINDOWS: B handed 1 commits of its own back while it followed — it wrote the address it was sent to",
-      "TWO-WINDOWS: B's desk sent its page 2 navigations, not the one that follows A",
+      "TWO-WINDOWS: main holds 2 pages at the pane's address, not A's alone — the address is not the document's to open a page from",
+      "TWO-WINDOWS: window B's pane is live on a page — an address reached it through the document",
+      "TWO-WINDOWS: /next was served 2 times after A's click, not once — A's page alone goes there",
+      "TWO-WINDOWS: /next was served 3 more times a moment later — a page followed",
+      `TWO-WINDOWS: B reads the pane at ${ORIGIN}/next, A's address — nothing sent it there`,
+      `TWO-WINDOWS: window A's board holds the pane at ${ORIGIN}/next — its address rides the document`,
+      `TWO-WINDOWS: window B's board holds the pane at ${ORIGIN}/gate?p=a — its address rides the document`,
+      "TWO-WINDOWS: B handed 1 commits of its own back — it wrote to a pane it only holds",
+      "TWO-WINDOWS: B's desk sent a page 2 navigations — it has no page to send",
       "TWO-WINDOWS: A's desk sent its own page 2 navigations — its page went by its click",
     ]);
-    // the url reaches B's document and its page never follows
-    expect(
-      judgeTwoWindows({
-        ...seen,
-        served: { before: 0, after: 1, later: 1 },
-        navigations: { a: 0, b: 0 },
-      }),
-    ).toEqual([
-      "TWO-WINDOWS: /next was served 1 times after A's click, not twice — A's page and B's following it",
-      "TWO-WINDOWS: B's desk sent its page 0 navigations, not the one that follows A",
-    ]);
-    // B never joined: one page, no face
+    // B never joined, A's page never went, and no board was read
     expect(
       judgeTwoWindows({
         ...seen,
         joined: false,
-        pages: 1,
-        faces: { a: LIVE, b: null },
+        pages: 0,
+        faces: { a: null, b: null },
+        served: { before: 0, after: 0, later: 0 },
         url: { a: `${ORIGIN}/gate?p=a`, b: null },
+        board: { a: null, b: null },
       }),
     ).toEqual([
       "TWO-WINDOWS: the second window never held the pane — it did not join the document",
-      "TWO-WINDOWS: main holds 1 pages at the pane's address, not one a window",
-      "TWO-WINDOWS: window B's pane is without a face — not alive",
-      `TWO-WINDOWS: A's document says the pane is at ${ORIGIN}/gate?p=a, not /next`,
-      `TWO-WINDOWS: B's document says null, A's ${ORIGIN}/gate?p=a — the url did not reach B`,
+      "TWO-WINDOWS: main holds 0 pages at the pane's address, not A's alone — the address is not the document's to open a page from",
+      "TWO-WINDOWS: window A's pane is without a face — not alive",
+      "TWO-WINDOWS: /next was served 0 times after A's click, not once — A's page alone goes there",
+      `TWO-WINDOWS: A reads the pane at ${ORIGIN}/gate?p=a, not /next`,
+      "TWO-WINDOWS: window A's board was not read for the pane",
+      "TWO-WINDOWS: window B's board was not read for the pane",
     ]);
   });
 

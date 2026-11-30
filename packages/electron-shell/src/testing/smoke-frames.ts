@@ -40,7 +40,9 @@
 //   FRAME-MENU   — M7 H3: the host's dropdown opened over the frame: its item's press is the host's, the frame hears
 //                  nothing;
 //   FRAME-PICKER — the file input in the NESTED frame pressed (M2): no panel, its `cancel` heard, main's windows as they were;
-//   BACK-WRITTEN — ruling 5: a pane the document sent from A to B, the page's own ‹ back to A: the document's url is A again;
+//   BACK-WRITTEN — ruling 5: a pane sent from A to B by its address, the page's own ‹ back to A: the pane's url is A again
+//                  (2026-11-30: the url is what its desktop keeps for it, never the document's; the row sent the page by
+//                  a document write while the kind followed one);
 //   STUCK        — ruling 6: a page whose button starts an endless loop, pressed, then a key it never answers: the face says
 //                  the page stopped responding within the host's bound; ↻ brings it back. M7 H11: and WHILE the chain is
 //                  stalled ↻ asks the page again at once, and an address of another site typed takes the page there — and
@@ -86,7 +88,7 @@ import {
   FRAMES_SPIN_MS,
   FRAMES_WORD,
 } from "./live-fixture";
-import { PANE, type PaneHands, paneHands } from "./smoke-browser-pane";
+import { GO_TO, PANE, type PaneHands, paneHands } from "./smoke-browser-pane";
 import type { WindowsSeen } from "./smoke-honest-pane";
 import type { LiveRowsDriver } from "./smoke-live-pane";
 import type { HeldFrameSeen } from "./smoke-use-pane";
@@ -964,16 +966,16 @@ export function judgeFramePicker(seen: FramesSeen["picker"]): string[] {
   return out;
 }
 
-/** BACK-WRITTEN: the page's own ‹ back to A is written — the document's url is A again. */
+/** BACK-WRITTEN: the page's own ‹ back to A is written — the pane's url, as its desktop keeps it, is A again. */
 export function judgeBackWritten(seen: FramesSeen["back"]): string[] {
   if (!seen.arrived)
     return [
-      "BACK-WRITTEN: the page never arrived where the document sent it — the row proved nothing",
+      "BACK-WRITTEN: the page never arrived where its address sent it — the row proved nothing",
     ];
   return seen.url === seen.a
     ? []
     : [
-        `BACK-WRITTEN: after the page's own ‹ the document's url is ${seen.url ?? "nothing"}, not ${seen.a} — a page that went back by itself was never written`,
+        `BACK-WRITTEN: after the page's own ‹ the pane's url is ${seen.url ?? "nothing"}, not ${seen.a} — a page that went back by itself was never written`,
       ];
 }
 
@@ -2767,17 +2769,14 @@ export async function framesRows(d: FramesDriver): Promise<string[]> {
     problems.push(...judgeFrameTouch(touch));
     await done();
 
-    // ── BACK-WRITTEN: the document sends a pane from A to B; the page's own ‹ ────────────────────────────────────────
+    // ── BACK-WRITTEN: a pane sent from A to B by its address; the page's own ‹ ───────────────────────────────────────
     const a = `${d.fixture.origin}/page?back=a`;
     const bAddress = `${d.fixture.origin}/next?back=b`;
     const backPane = await lay(a, x0 + 2 * step, y0);
     await frame([backPane]);
     await live(backPane);
     const backEntity = await entityOf(backPane);
-    if (backEntity !== null)
-      await js(
-        `globalThis.__vfDesk.writeProps(${backEntity}, { url: ${JSON.stringify(bAddress)} })`,
-      );
+    if (backEntity !== null) await js(GO_TO(backEntity, bAddress));
     const arrived =
       (
         await waitFor(
@@ -2796,7 +2795,7 @@ export async function framesRows(d: FramesDriver): Promise<string[]> {
       (f) => f?.address === a,
     );
     const backUrl = await waitFor(
-      "the document's url back at A",
+      "the pane's url back at A",
       10_000,
       async () => (await rowsNow()).find((row) => row.key === backPane.key)?.props.url ?? null,
       (u) => u === a,
@@ -3055,9 +3054,7 @@ export async function framesRows(d: FramesDriver): Promise<string[]> {
         if (i > 0) {
           const e = (await rowsNow()).find((r) => r.key === pane.key)?.entity;
           if (e === undefined) break;
-          await js(
-            `globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(address(name))} })`,
-          );
+          await js(GO_TO(e, address(name)));
         }
         await waitFor(
           `the nested frame's word (${name})`,

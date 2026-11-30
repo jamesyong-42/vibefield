@@ -701,14 +701,14 @@ describe("PT-5d — the frames rows, as the product says them", () => {
     ]);
   });
 
-  it("BACK-WRITTEN (ruling 5): after the page's own ‹ the document's url is A again", () => {
+  it("BACK-WRITTEN (ruling 5): after the page's own ‹ the pane's url is A again", () => {
     const a = "http://127.0.0.1:1/page?back=a";
     expect(judgeBackWritten({ a, arrived: true, url: a })).toEqual([]);
     expect(judgeBackWritten({ a, arrived: true, url: "http://127.0.0.1:1/next?back=b" })).toEqual([
-      `BACK-WRITTEN: after the page's own ‹ the document's url is http://127.0.0.1:1/next?back=b, not ${a} — a page that went back by itself was never written`,
+      `BACK-WRITTEN: after the page's own ‹ the pane's url is http://127.0.0.1:1/next?back=b, not ${a} — a page that went back by itself was never written`,
     ]);
     expect(judgeBackWritten({ a, arrived: false, url: null })).toEqual([
-      "BACK-WRITTEN: the page never arrived where the document sent it — the row proved nothing",
+      "BACK-WRITTEN: the page never arrived where its address sent it — the row proved nothing",
     ]);
   });
 

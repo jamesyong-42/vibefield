@@ -1395,11 +1395,17 @@ export async function stoppedWord(
   };
 }
 
-/** SIM-ATTACH: ONE undo step binds; ONE undoes; a Finish taken from its list sets it and ONE ⌘Z reverts it (track OM,
- * OM-2, 2026-11-25: Simulator settings… picks the phone up and its sheet rises on its glass; Finish is a choice). */
+/** SIM-ATTACH: Attach binds the phone ON THIS DESKTOP, never on the board, and ⌘Z does not unbind it; a Finish taken
+ * from its list sets it and ONE ⌘Z reverts it (track OM, OM-2, 2026-11-25: Simulator settings… picks the phone up and
+ * its sheet rises on its glass; Finish is a choice). 2026-11-30: the row held "ONE undo step binds; ONE undoes". A
+ * phone's binding stays on the desktop it lives on now, in that desktop's store, and so is no undo step (the simulator's
+ * setup says so): the row holds that instead. What that ⌘Z takes back in its place, if anything, is not judged. */
 export interface AttachSeen {
+  /** The binding as this desktop reads it after Attach, and (`undone`) after one ⌘Z: both the one attached. */
   readonly bound: { readonly deviceType: string; readonly runtime: string } | null;
   readonly undone: { readonly deviceType: string; readonly runtime: string } | null;
+  /** The binding the BOARD holds after Attach: none (its kind's empty default). */
+  readonly board: { readonly deviceType: string; readonly runtime: string } | null;
   readonly finish: {
     readonly before: unknown;
     readonly after: unknown;
@@ -1414,8 +1420,14 @@ export function judgeAttach(s: AttachSeen): string[] {
   const out: string[] = [];
   if (s.bound?.deviceType !== s.want.deviceType || s.bound.runtime !== s.want.runtime)
     out.push(`SIM-ATTACH: Attach bound ${JSON.stringify(s.bound)}, not ${JSON.stringify(s.want)}`);
-  if (s.undone !== null)
-    out.push(`SIM-ATTACH: one ⌘Z left the binding ${JSON.stringify(s.undone)}`);
+  if (s.board !== null)
+    out.push(
+      `SIM-ATTACH: the board holds the binding ${JSON.stringify(s.board)} — it stays on this desktop, never in the document`,
+    );
+  if (s.undone?.deviceType !== s.want.deviceType || s.undone.runtime !== s.want.runtime)
+    out.push(
+      `SIM-ATTACH: one ⌘Z left the binding ${JSON.stringify(s.undone)}, not the one attached — a binding is no undo step`,
+    );
   if (s.finish.after === s.finish.before)
     out.push("SIM-ATTACH: Finish did not move the phone's finish");
   else if (s.finish.taken !== undefined && s.finish.after !== s.finish.taken)
@@ -1806,6 +1818,7 @@ export async function phoneRows(d: PhoneRowsDriver): Promise<string[]> {
       entity: number;
       key: string | null;
       props: Record<string, unknown>;
+      board: Record<string, unknown>;
       rect: { x: number; y: number; w: number; h: number };
     }[]
   > => js(`globalThis.__vfDesk.objects(${JSON.stringify(type)})`);
@@ -3388,6 +3401,9 @@ export async function phoneRows(d: PhoneRowsDriver): Promise<string[]> {
         await pressSheet(`${sheet} button[type="submit"]`);
         await sleep(1_000);
         const bound = bindingRead((await props())["binding"]);
+        const onBoard = bindingRead(
+          (await objectsOf(PHONE.type)).find((o) => o.key === a)?.board["binding"],
+        );
         // the sheet closed and the phone stays in hand: Esc puts it down (a second Esc where the first only took the focus
         // back to the desk), and the selection bar stands over it again
         if (!(await putDown()) && !(await putDown()))
@@ -3432,6 +3448,7 @@ export async function phoneRows(d: PhoneRowsDriver): Promise<string[]> {
         const seen: AttachSeen = {
           bound,
           undone,
+          board: onBoard,
           finish: {
             before: finish0,
             after: finish1,

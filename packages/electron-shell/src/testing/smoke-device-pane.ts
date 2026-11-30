@@ -42,7 +42,7 @@ import {
   FIXTURE_TITLE,
   type FixtureReport,
 } from "./live-fixture";
-import { BARE_FOR, layPane, PANE, paneHands, paneToMiddle } from "./smoke-browser-pane";
+import { BARE_FOR, GO_TO, layPane, PANE, paneHands, paneToMiddle } from "./smoke-browser-pane";
 import type { LiveRowsDriver } from "./smoke-live-pane";
 import { type HeldFrameSeen, pageOnWindow } from "./smoke-use-pane";
 
@@ -861,16 +861,14 @@ export async function devicePaneRows(d: DeviceRowsDriver): Promise<string[]> {
     const toPhone = await switchTo(e, "phone", phoneSeen);
     const phoneProps = await propsOf(e);
     // the phone's LAYOUT: the page that names no viewport, then back to the fixture's own
-    await js(
-      `globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(d.fixture.origin + DEVICE_ROWS.legacyPath)} })`,
-    );
+    await js(GO_TO(e, d.fixture.origin + DEVICE_ROWS.legacyPath));
     const legacy = await hear(
       "the page that names no viewport",
       (r) => r.view !== undefined,
       () => d.fixture.reportAt(DEVICE_ROWS.legacyPath),
     );
     const tokenLegacy = legacy?.token;
-    await js(`globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(d.fixture.url)} })`);
+    await js(GO_TO(e, d.fixture.url));
     await hear(
       "the fixture's own page again",
       (r) => r.path === "/page" && r.token !== tokenLegacy,
@@ -935,9 +933,7 @@ export async function devicePaneRows(d: DeviceRowsDriver): Promise<string[]> {
     // ── LEGACY (PT-5b ruling 5): the page that names no viewport, on the phone, in hand — 980 wide AND shown whole ────
     const legacyAt = (): FixtureReport | null => d.fixture.reportAt(DEVICE_ROWS.legacyPath);
     const legacyWas = legacyAt()?.token;
-    await js(
-      `globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(d.fixture.origin + DEVICE_ROWS.legacyPath)} })`,
-    );
+    await js(GO_TO(e, d.fixture.origin + DEVICE_ROWS.legacyPath));
     const wide = await hear(
       "the page that names no viewport, in hand",
       (r) => r.token !== legacyWas && r.view !== undefined,
@@ -1024,7 +1020,7 @@ export async function devicePaneRows(d: DeviceRowsDriver): Promise<string[]> {
     };
     said.legacy = legacyRow;
     problems.push(...judgeLegacy(legacyRow));
-    await js(`globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(d.fixture.url)} })`);
+    await js(GO_TO(e, d.fixture.url));
     await hear("the fixture's own page after the tap", (r) => r.path === "/page");
     await done();
 
@@ -1085,11 +1081,7 @@ export async function devicePaneRows(d: DeviceRowsDriver): Promise<string[]> {
     // ── COOKIE: the page stores a value; a SECOND pane's page on the origin reads it; the app's shell does not ───────
     const value = `v${Date.now().toString(36)}`;
     const storeAt = DEVICE_ROWS.storePath(value);
-    if (
-      !(await js<boolean>(
-        `globalThis.__vfDesk.writeProps(${e}, { url: ${JSON.stringify(d.fixture.origin + storeAt)} })`,
-      ))
-    )
+    if (!(await js<boolean>(GO_TO(e, d.fixture.origin + storeAt))))
       throw new Error("the door could not send the pane to store its value");
     const stored = await hear(
       "the first page's cookie",

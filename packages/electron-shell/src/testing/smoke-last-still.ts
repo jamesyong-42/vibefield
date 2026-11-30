@@ -27,9 +27,14 @@
 //                 "This page stopped" OVER ITS STILL — the fixture's hue still there, dimmed FURTHER than the photograph
 //                 (its ground's light under half the still's), the words' ink on it, no rest mark — and the notice is one
 //                 more row of the budget, its bytes the words' block alone; ↻ in hand loads the page again;
-//   TWO-WINDOWS — a second window joined to the same document (the smoke plays the mesh — `?docRelay=1`): each window's
-//                 pane alive on a page of its own; A's page navigates by a click; the `url` reaches B and B's page follows
-//                 ONCE; B writes nothing back;
+//   TWO-WINDOWS — a second window joined to the same document (the smoke plays the mesh — `?docRelay=1`). 2026-11-30: the
+//                 row held that each window opened a page of its own from the document's url and that B followed A's
+//                 navigation once. A pane's address stays on the desktop that made it now, in that board's store, never
+//                 in the document, so neither is true and the row holds what replaced them: B holds the pane and opens
+//                 NO page; A's click serves /next ONCE; the board's url is not the address in either window; B writes
+//                 nothing back and neither desk sends a navigation. (B is this same desktop on another board, so it reads
+//                 the pane as its own with nothing kept: one fieldd cannot play a second desktop, and the cover a pane
+//                 wears on another desktop is the two-desktop check's, not this row's.);
 //   MEMORY      — the app's memory (every process's working set, summed) with no page, one laptop page alive, six, and six
 //                 alive beside fourteen at rest — said in the row.
 // PT-5b2 (what PT-5b's grade found, rulings 2 and 9):
@@ -332,14 +337,18 @@ export interface LastStillSeen {
     readonly after: { readonly rows: number; readonly textures: number };
   } | null;
   readonly twoWindows: {
-    /** B joined A's document: the pane there by the same key; each window's page alive (main's pages at its address) */
+    /** B joined A's document: the pane there by the same key; main's pages at the pane's address (A's alone); each
+     * window's face */
     readonly joined: boolean;
+    readonly address: string;
     readonly pages: number;
     readonly faces: { readonly a: FaceSeen | null; readonly b: FaceSeen | null };
-    /** A's click: `/next` served before and after (the two pages' loads); the `url` each window's document holds; what B
-     * handed back (its local commits) while it followed; A's and B's navigations sent by the desk's second service */
+    /** A's click: `/next` served before and after (A's page's load); the `url` each window READS for the pane (what its
+     * desktop keeps) and the one each window's BOARD holds (the document's); what B handed back (its local commits);
+     * A's and B's navigations sent by the desk's second service */
     readonly served: { readonly before: number; readonly after: number; readonly later: number };
     readonly url: { readonly a: string | null; readonly b: string | null };
+    readonly board: { readonly a: string | null; readonly b: string | null };
     readonly handedBack: number;
     readonly navigations: { readonly a: number; readonly b: number };
   } | null;
@@ -862,43 +871,53 @@ export function judgeUnderWords(seen: LastStillSeen["underWords"]): string[] {
   return out;
 }
 
-/** TWO-WINDOWS: each window's pane alive; A's click reaches B through the document; B follows once and writes nothing back. */
+/** TWO-WINDOWS: B holds the pane and no page; A's click moves A's page alone; the address is on no board; B writes
+ * nothing back. */
 export function judgeTwoWindows(seen: LastStillSeen["twoWindows"]): string[] {
   if (seen === null) return ["TWO-WINDOWS: the row did not run"];
   const out: string[] = [];
   if (!seen.joined)
     out.push("TWO-WINDOWS: the second window never held the pane — it did not join the document");
-  if (seen.pages !== 2)
-    out.push(`TWO-WINDOWS: main holds ${seen.pages} pages at the pane's address, not one a window`);
-  for (const [name, face] of [
-    ["A", seen.faces.a],
-    ["B", seen.faces.b],
-  ] as const)
-    if (face === null || !face.alive || face.state !== "live")
-      out.push(
-        `TWO-WINDOWS: window ${name}'s pane is ${face?.state ?? "without a face"} — not alive`,
-      );
-  if (seen.served.after - seen.served.before !== 2)
+  if (seen.pages !== 1)
     out.push(
-      `TWO-WINDOWS: /next was served ${seen.served.after - seen.served.before} times after A's click, not twice — A's page and B's following it`,
+      `TWO-WINDOWS: main holds ${seen.pages} pages at the pane's address, not A's alone — the address is not the document's to open a page from`,
+    );
+  if (seen.faces.a === null || !seen.faces.a.alive || seen.faces.a.state !== "live")
+    out.push(
+      `TWO-WINDOWS: window A's pane is ${seen.faces.a?.state ?? "without a face"} — not alive`,
+    );
+  if (seen.faces.b !== null && seen.faces.b.state === "live")
+    out.push(
+      "TWO-WINDOWS: window B's pane is live on a page — an address reached it through the document",
+    );
+  if (seen.served.after - seen.served.before !== 1)
+    out.push(
+      `TWO-WINDOWS: /next was served ${seen.served.after - seen.served.before} times after A's click, not once — A's page alone goes there`,
     );
   if (seen.served.later !== seen.served.after)
     out.push(
-      `TWO-WINDOWS: /next was served ${seen.served.later - seen.served.after} more times a moment later — a page followed more than once`,
+      `TWO-WINDOWS: /next was served ${seen.served.later - seen.served.after} more times a moment later — a page followed`,
     );
   if (seen.url.a === null || !seen.url.a.endsWith("/next"))
-    out.push(`TWO-WINDOWS: A's document says the pane is at ${seen.url.a}, not /next`);
-  if (seen.url.b !== seen.url.a)
-    out.push(
-      `TWO-WINDOWS: B's document says ${seen.url.b}, A's ${seen.url.a} — the url did not reach B`,
-    );
+    out.push(`TWO-WINDOWS: A reads the pane at ${seen.url.a}, not /next`);
+  if (seen.url.b !== null && seen.url.b === seen.url.a)
+    out.push(`TWO-WINDOWS: B reads the pane at ${seen.url.b}, A's address — nothing sent it there`);
+  for (const [name, url] of [
+    ["A", seen.board.a],
+    ["B", seen.board.b],
+  ] as const)
+    if (url === null) out.push(`TWO-WINDOWS: window ${name}'s board was not read for the pane`);
+    else if (url === seen.address || url.endsWith("/next"))
+      out.push(
+        `TWO-WINDOWS: window ${name}'s board holds the pane at ${url} — its address rides the document`,
+      );
   if (seen.handedBack !== 0)
     out.push(
-      `TWO-WINDOWS: B handed ${seen.handedBack} commits of its own back while it followed — it wrote the address it was sent to`,
+      `TWO-WINDOWS: B handed ${seen.handedBack} commits of its own back — it wrote to a pane it only holds`,
     );
-  if (seen.navigations.b !== 1)
+  if (seen.navigations.b !== 0)
     out.push(
-      `TWO-WINDOWS: B's desk sent its page ${seen.navigations.b} navigations, not the one that follows A`,
+      `TWO-WINDOWS: B's desk sent a page ${seen.navigations.b} navigations — it has no page to send`,
     );
   if (seen.navigations.a !== 0)
     out.push(
@@ -1788,7 +1807,7 @@ export async function lastStillRows(d: LastStillDriver): Promise<string[]> {
       problems.push(`UNDER-WORDS: ${error instanceof Error ? error.message : String(error)}`);
     }
 
-    // ── TWO-WINDOWS: a second window joined to the document; A's click; B follows once and writes nothing back ───────
+    // ── TWO-WINDOWS: a second window joined to the document; A's click; B holds the pane, opens no page, writes nothing
     try {
       const twoWindows = await twoWindowRows(third);
       said.twoWindows = twoWindows;
@@ -1898,13 +1917,8 @@ export async function lastStillRows(d: LastStillDriver): Promise<string[]> {
       if (eB !== null)
         await jsB(`globalThis.__vfFieldSmoke.frame([${JSON.stringify(String(eB))}])`);
       const faceB = (): Promise<FaceSeen | null> => jsB<FaceSeen | null>(FACE(p.key));
-      await waitFor(
-        "B's pane alive on a page of its own",
-        STILL_ROWS.withinMs,
-        async () => ({ f: await faceB(), pages: d.pages(p.address).length }),
-        (v) => v.f?.alive === true && v.f.state === "live" && v.pages === 2,
-      );
-      await sleep(800);
+      // (nothing to wait for: B is to open NO page. The time a page of its own took to open is given it, then read)
+      await sleep(4_000);
       const pages = d.pages(p.address).length;
       const faces = { a: await face(p), b: await faceB() };
       // what B handed back so far (its own boot, its join) is spent; the navigations counted from here
@@ -1931,25 +1945,33 @@ export async function lastStillRows(d: LastStillDriver): Promise<string[]> {
         ),
       );
       await waitFor(
-        "/next served to both pages",
+        "/next served to A's page",
         STILL_ROWS.withinMs,
         () => d.fixture.served("/next"),
-        (n) => n >= servedBefore + 2,
+        (n) => n >= servedBefore + 1,
       );
       const servedAfter = d.fixture.served("/next");
       await sleep(3_000);
-      const urlOf = async (run: <T>(e: string) => Promise<T>): Promise<string | null> =>
+      const rowOf = async (
+        run: <T>(e: string) => Promise<T>,
+      ): Promise<{ props: Props; board: Props } | undefined> =>
         (
-          await run<{ key: string | null; props: Props }[]>(
+          await run<{ key: string | null; props: Props; board: Props }[]>(
             `globalThis.__vfDesk.objects(${JSON.stringify(PANE.type)})`,
           )
-        ).find((r) => r.key === p.key)?.props.url ?? null;
+        ).find((r) => r.key === p.key);
+      const urlOf = async (run: <T>(e: string) => Promise<T>): Promise<string | null> =>
+        (await rowOf(run))?.props.url ?? null;
+      const boardOf = async (run: <T>(e: string) => Promise<T>): Promise<string | null> =>
+        (await rowOf(run))?.board.url ?? null;
       const out: LastStillSeen["twoWindows"] = {
         joined,
+        address: p.address,
         pages,
         faces,
         served: { before: servedBefore, after: servedAfter, later: d.fixture.served("/next") },
         url: { a: await urlOf(js), b: await urlOf(jsB) },
+        board: { a: await boardOf(js), b: await boardOf(jsB) },
         handedBack: (await jsB<string[]>("globalThis.__vfDesk.docTap()")).length,
         navigations: {
           a: ((await stats()).navigations ?? 0) - navA,
