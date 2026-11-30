@@ -26,6 +26,11 @@
   color: var(--vf-text-tertiary);
 }
 
+/* a service that is not coming back by itself says the first line alone, then 10, then Try again (2026-11-30) */
+.vf-chat-unavailable:not([data-coming]) > .vf-chat-unavailable-line {
+  margin: 0 0 10px;
+}
+
 /* the living mark, worn as History's holds wear it (`history/history-mark.tsx`, HG-W4): on the theme's ground,
    `light` (black ink) by day and `dark` (white ink) by night. Both are drawn and the theme's class shows one, here as
    History's own sheet does, which the thread's chunk does not load */

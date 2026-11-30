@@ -3099,6 +3099,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       the post-join review):* this said such a service had no words of its own yet. This state, the thread's states
       above and the first read's amendment cited HR-D16, which rules the phone's thread when its direct read fails;
       the Mac's rests on HR-D5 and the page's screen 8.
+      *Amended 2026-11-30 (track HR; the landing smokes' review, its finding 2):* "nothing held" is also a spark whose
+      run History's service holds no session of yet while that service is not serving: without it no session is ever
+      named, so the thread draws this state after its own items (your bubble and its receipt) and before Thinking…,
+      which still stands while the run works. A service that is starting, restarting or rebuilding reads as above,
+      both lines, its mark at work. A service that is not coming back by itself (not set up, failed, stopped) draws
+      its mark at rest and the first line alone, then **Try again**: VibeField is not restarting it, so the second
+      line is not said. While the service serves, a session not named yet is an ordinary first turn and the state is
+      not drawn; nor over a spark's hello.
     - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
       at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
       cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not

@@ -370,9 +370,10 @@ describe("Chat's thread with no session held while History's service is down (pr
     expect(said?.querySelector(".vf-chat-unavailable-line")?.textContent).toBe(
       THREAD_WORDS.unavailable("Vela"),
     );
-    expect(said?.querySelector(".vf-chat-unavailable-sub")?.textContent).toBe(
-      THREAD_WORDS.restarting,
-    );
+    // 2026-11-30 (DESIGN.md §8, Not available, amended): an index that is not set up is not being restarted, so the
+    // state says its first line alone (this case held "VibeField is restarting it." under it before)
+    expect(said?.querySelector(".vf-chat-unavailable-sub")).toBeNull();
+    expect(said?.textContent).not.toContain(THREAD_WORDS.restarting);
     expect(said?.querySelector('[data-act="retry"]')?.textContent).toBe(THREAD_WORDS.tryAgain);
     // after the thread's own rows: your bubble, Delivered, stands before it
     const bubble = $('[data-conv-row="item"] .vf-chat-you');
@@ -395,6 +396,10 @@ describe("Chat's thread with no session held while History's service is down (pr
     );
     const said = $('[data-row="unavailable"]');
     expect(said?.textContent).toContain(THREAD_WORDS.unavailable("Vela"));
+    // coming back: VibeField is restarting it, and the second line says so
+    expect(said?.querySelector(".vf-chat-unavailable-sub")?.textContent).toBe(
+      THREAD_WORDS.restarting,
+    );
     expect(
       $(".vf-chat-unavailable > .vf-chat-mark .vf-history-mark")?.hasAttribute("data-resting"),
     ).toBe(false);
@@ -405,6 +410,34 @@ describe("Chat's thread with no session held while History's service is down (pr
         thinking !== null &&
         (said.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     ).toBe(true);
+  });
+
+  it("says the first line alone, its mark at rest, for every service that does not come back by itself; both lines for one coming back (2026-11-30)", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    const read = async (phase: string) => {
+      await mount(<Thread demo={demo} thread={unbound()} history={historyIn(phase)} />);
+      const said = $('[data-row="unavailable"]');
+      const facts = {
+        line: said?.querySelector(".vf-chat-unavailable-line")?.textContent ?? null,
+        sub: said?.querySelector(".vf-chat-unavailable-sub")?.textContent ?? null,
+        resting: said?.querySelector(".vf-history-mark")?.hasAttribute("data-resting") ?? null,
+      };
+      act(() => root?.unmount());
+      host?.remove();
+      return facts;
+    };
+    for (const phase of ["unconfigured", "failed", "stopped"])
+      expect(await read(phase), phase).toEqual({
+        line: THREAD_WORDS.unavailable("Vela"),
+        sub: null,
+        resting: true,
+      });
+    for (const phase of ["starting", "restarting", "rebuilding"])
+      expect(await read(phase), phase).toEqual({
+        line: THREAD_WORDS.unavailable("Vela"),
+        sub: THREAD_WORDS.restarting,
+        resting: false,
+      });
   });
 
   it("says nothing of the service while it serves, or before its first frame is heard, or over a new spark's hello", async () => {

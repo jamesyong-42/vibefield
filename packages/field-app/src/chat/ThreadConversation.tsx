@@ -311,7 +311,9 @@ function ThreadConversationOnce({
   // prf-9's mend (2026-11-30; DESIGN.md §8 "The thread's states", "Never a blank"): History's service writes the
   // spine, so while it is not serving no session of a new run is ever held, and a reply has nowhere to be drawn from.
   // The thread then says Not available after its own items, so a turn that ended stands with its words, never a
-  // blank where the reply would be. Not while the hello stands: a spark that has not worked has no conversation yet
+  // blank where the reply would be. Not while the hello stands: a spark that has not worked has no conversation yet.
+  // 2026-11-30 (DESIGN.md §8, Not available, amended): a service that does not come back by itself (its mark at rest)
+  // is not being restarted, so the state says its first line alone
   if (spine.chain.length === 0) {
     const placed = [...items].sort((a, b) => a.at - b.at);
     const down = historyDownOf(history);
@@ -331,7 +333,12 @@ function ThreadConversationOnce({
           })}
           {down === null || hello ? null : (
             <div data-conv-row="item" data-key="unavailable">
-              <ThreadNotAvailable name={name} onRetry={onRetry} resting={down.resting} />
+              <ThreadNotAvailable
+                name={name}
+                onRetry={onRetry}
+                resting={down.resting}
+                coming={!down.resting}
+              />
             </div>
           )}
           {working ? (

@@ -244,18 +244,26 @@ export function ThreadNotAvailable({
   name,
   onRetry,
   resting = false,
+  coming = true,
 }: {
   name: string;
   onRetry: () => void;
   resting?: boolean | undefined;
+  /** VibeField is restarting the service, and the second line says so; false (2026-11-30, a service that is not
+   * coming back by itself: not set up, failed, stopped), the first line alone (DESIGN.md §8, Not available) */
+  coming?: boolean | undefined;
 }): ReactElement {
   return (
-    <div className="vf-chat-unavailable" data-row="unavailable">
+    <div
+      className="vf-chat-unavailable"
+      data-row="unavailable"
+      data-coming={coming ? "" : undefined}
+    >
       <span className="vf-chat-mark" aria-hidden="true">
         <HistoryMark width={THREAD_MARK_WIDTH.unavailable} resting={resting} />
       </span>
       <p className="vf-chat-unavailable-line">{THREAD_WORDS.unavailable(name)}</p>
-      <p className="vf-chat-unavailable-sub">{THREAD_WORDS.restarting}</p>
+      {coming ? <p className="vf-chat-unavailable-sub">{THREAD_WORDS.restarting}</p> : null}
       <UiButton className="vf-chat-thread-act" data-act="retry" onClick={onRetry}>
         {THREAD_WORDS.tryAgain}
       </UiButton>
