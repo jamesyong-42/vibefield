@@ -1,5 +1,4 @@
 import type { NeedsItem, SparkId, SparkSummary } from "@vibefield/contracts";
-import type { IndexStatus } from "@vibefield/contracts/agent-index";
 import {
   type ReactElement,
   type SetStateAction,
@@ -61,6 +60,7 @@ import {
 import { startersOf } from "./starters";
 import { ThreadConversationMount, ThreadRecordLine } from "./thread-chunk";
 import { sparkWorking, threadFactsOf } from "./thread-facts";
+import type { ThreadHistory, ThreadHistoryFeedLike } from "./thread-history";
 import { footItemsOf, type Starter, sparkIsNew } from "./thread-items";
 import { threadMediaDoor } from "./thread-media";
 import { type ThreadPortsLike, windowThreadPorts } from "./thread-ports";
@@ -137,7 +137,7 @@ export function ChatView({
   keys = "mac",
   onOpenAgents,
   onFirstJob,
-  history,
+  historyFeed,
 }: {
   /** Chat is the view showing: the rows' times are said again while it is, and the thread on screen is read */
   active: boolean;
@@ -165,9 +165,11 @@ export function ChatView({
   onOpenAgents?: (() => void) | undefined;
   /** ES-2 — the job the night hands the frame as it opens the New spark sheet (a first job), or none (New spark) */
   onFirstJob?: ((job: Starter | null) => void) | undefined;
-  /** the window's History status as pushed (`useIndexStatus`, the frame's): a thread with no session held says
-   * History's service is not serving (prf-9's mend, 2026-11-30); absent, it is not heard */
-  history?: IndexStatus | null | undefined;
+  /** the reader of the window's History status where the thread is mounted (`ThreadHistoryFeed`, the window's): a
+   * thread with no session held says History's service is not serving (prf-9's mend, 2026-11-30). Read here, never at
+   * the window's root, and folded, so a status frame redraws the thread's state alone (2026-11-30); absent, it is
+   * not heard */
+  historyFeed?: ThreadHistoryFeedLike | undefined;
 }): ReactElement {
   const reading = useSparksReading();
   // track ES — the night before the first spark (DESIGN.md §8 "Chat's list", Empty: the night): which agents here can
@@ -626,36 +628,38 @@ export function ChatView({
       // the record is first read, or can't be: said centred in the flow, as Chat's other honest lines are
       <ThreadRecordLine name={shown.spark.name} reading={drawn} />
     ) : (
-      <ThreadConversationMount
-        key={shown.spark.id}
-        sessionPort={ports.sessionPort}
-        assets={ports.assets}
-        entry={shown}
-        reading={drawn}
-        spine={spine}
-        facts={facts}
-        now={now}
-        face={shownFace}
-        starters={starters.starters}
-        startersHeld={starters.state === "reading"}
-        sending={heldThreads.has(shown.spark.id)}
-        {...(open === null || sayer === null
-          ? {}
-          : { onStarter: (words: string) => void start(shown, open, sayer, words) })}
-        onEarlier={() => setWhole((asked) => new Set(asked).add(shown.spark.id))}
-        working={sparkWorking(shown)}
-        crews={cards}
-        onCrewRow={(runtimeRunId) => void revealMember(runtimeRunId)}
-        onOpenGodview={openGodview}
-        {...(pauser === null
-          ? {}
-          : { onPauseAll: (card: CrewCard) => void pauseAll(pauser, card) })}
-        {...(stopper === null
-          ? {}
-          : { onStopAll: (card: CrewCard) => void stopAll(stopper, card) })}
-        revealing={revealing}
-        history={history}
-      />
+      threadOver(historyFeed, (history: ThreadHistory) => (
+        <ThreadConversationMount
+          key={shown.spark.id}
+          sessionPort={ports.sessionPort}
+          assets={ports.assets}
+          entry={shown}
+          reading={drawn}
+          spine={spine}
+          facts={facts}
+          now={now}
+          face={shownFace}
+          starters={starters.starters}
+          startersHeld={starters.state === "reading"}
+          sending={heldThreads.has(shown.spark.id)}
+          {...(open === null || sayer === null
+            ? {}
+            : { onStarter: (words: string) => void start(shown, open, sayer, words) })}
+          onEarlier={() => setWhole((asked) => new Set(asked).add(shown.spark.id))}
+          working={sparkWorking(shown)}
+          crews={cards}
+          onCrewRow={(runtimeRunId) => void revealMember(runtimeRunId)}
+          onOpenGodview={openGodview}
+          {...(pauser === null
+            ? {}
+            : { onPauseAll: (card: CrewCard) => void pauseAll(pauser, card) })}
+          {...(stopper === null
+            ? {}
+            : { onStopAll: (card: CrewCard) => void stopAll(stopper, card) })}
+          revealing={revealing}
+          history={history}
+        />
+      ))
     );
   // the composer stands under every thread, awake or not: Send wakes the spark (no feed, no wake and no say: none is
   // drawn)
@@ -719,6 +723,15 @@ export function ChatView({
       {...(empty === undefined ? {} : { empty })}
     />
   );
+}
+
+/** The thread under the window's History status reader where one is given (`ThreadHistoryFeed`), else as nothing heard
+ * of it. */
+function threadOver(
+  Feed: ThreadHistoryFeedLike | undefined,
+  thread: (history: ThreadHistory) => ReactElement,
+): ReactElement {
+  return Feed === undefined ? thread(null) : <Feed>{thread}</Feed>;
 }
 
 /** SP-1e4 — end one crew member for Stop all: null when fieldd took it (`terminated: false` is a session already gone,

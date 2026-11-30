@@ -1,4 +1,3 @@
-import type { IndexStatus } from "@vibefield/contracts/agent-index";
 import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import type { TurnOutcome, TurnRun } from "@vibefield/rosetta-protocol";
 import {
@@ -25,6 +24,7 @@ import {
 import type { CrewCard } from "./crew-card";
 import type { SparkEntry } from "./spark-status";
 import { ownPromptOf, saysOf, type ThreadFact, threadItemsOf } from "./thread-facts";
+import type { ThreadHistory } from "./thread-history";
 import { ThreadBook, type ThreadHostItem, threadTopOf } from "./thread-host";
 import type { Starter } from "./thread-items";
 import {
@@ -102,23 +102,10 @@ export interface ThreadConversationProps {
   readonly onPauseAll?: ((card: CrewCard) => void) | undefined;
   readonly onStopAll?: ((card: CrewCard) => void) | undefined;
   readonly revealing?: ReadonlySet<string> | undefined;
-  /** the window's History status as pushed (`useIndexStatus`): undefined while its first frame comes, null when the
-   * push cannot be had. With no session of the spark held, a service that is not serving is said in the thread
-   * (prf-9's mend, 2026-11-30; DESIGN.md §8 "The thread's states", Not available) */
-  readonly history?: IndexStatus | null | undefined;
-}
-
-/** The rosettad phases the supervisor does not leave by itself: the mark rests (HG-L1) while one of them stands. */
-const HISTORY_RESTING: ReadonlySet<string> = new Set(["unconfigured", "failed", "stopped"]);
-
-/** History's service as the thread says it while no session of the spark is held: null while it serves (or nothing is
- * heard of it yet: never a guess), else whether its mark rests. */
-function historyDownOf(
-  status: IndexStatus | null | undefined,
-): { readonly resting: boolean } | null {
-  if (status === null || status === undefined) return null;
-  const phase = status.rosettad.phase;
-  return phase === "ready" ? null : { resting: HISTORY_RESTING.has(phase) };
+  /** History's service as the thread says it (`threadHistoryOf`, folded where the thread is mounted: 2026-11-30): with
+   * no session of the spark held, a service that is not serving is said in the thread (prf-9's mend, 2026-11-30;
+   * DESIGN.md §8 "The thread's states", Not available). Absent or null: it serves, or nothing is heard of it */
+  readonly history?: ThreadHistory | undefined;
 }
 
 export function ThreadConversation(props: ThreadConversationProps): ReactElement {
@@ -363,7 +350,7 @@ function ThreadConversationOnce({
   // is not being restarted, so the state says its first line alone
   if (chainless) {
     const placed = [...items].sort((a, b) => a.at - b.at);
-    const down = historyDownOf(history);
+    const down = history ?? null;
     const hello = items.some((item) => item.kind === "top" && item.line === "hello");
     let side: string = "none";
     return (
@@ -383,8 +370,8 @@ function ThreadConversationOnce({
               <ThreadNotAvailable
                 name={name}
                 onRetry={onRetry}
-                resting={down.resting}
-                coming={!down.resting}
+                resting={down === "resting"}
+                coming={down === "coming"}
               />
             </div>
           )}

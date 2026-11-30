@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type SparkEntry, sparkEntriesOf } from "../src/chat/spark-status";
 import { ThreadConversation } from "../src/chat/ThreadConversation";
 import { type ThreadFact, threadFactsOf } from "../src/chat/thread-facts";
+import { threadHistoryOf } from "../src/chat/thread-history";
 import { ThreadBook, threadTopOf } from "../src/chat/thread-host";
 import { ThreadCatchingUp } from "../src/chat/thread-slots";
 import { threadSpineOf } from "../src/chat/thread-spine";
@@ -222,12 +223,13 @@ function Thread({
       locale="en-US"
       face={{ seed: 4242, status: "ready" }}
       working={working}
-      history={history}
+      history={threadHistoryOf(history)}
     />
   );
 }
 
-/** History's status as the window hears it pushed, its daemon in `phase` (the contracts' own fixture otherwise). */
+/** History's status as the window hears it pushed, its daemon in `phase` (the contracts' own fixture otherwise); the
+ * helper hands the thread its fold (`threadHistoryOf`), as the window's mount does. */
 function historyIn(phase: string): IndexStatus {
   const status = IndexStatus.parse(fixture("index-status.valid"));
   return {
