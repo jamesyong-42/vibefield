@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AgentFieldRow, SparkSummary, SparkTranscriptRun } from "@vibefield/contracts";
+import { IndexStatus } from "@vibefield/contracts/agent-index";
 import type { ConversationTurn } from "@vibefield/rosetta-protocol";
 import type {
   ConversationLatest,
@@ -164,11 +165,13 @@ function Thread({
   thread,
   who = entry(),
   working = false,
+  history,
 }: {
   demo: ReturnType<typeof createConversationDemo>;
   thread: ReturnType<typeof threadOf>;
   who?: SparkEntry;
   working?: boolean;
+  history?: IndexStatus | null;
 }): ReactElement {
   return (
     <ThreadConversation
@@ -182,8 +185,19 @@ function Thread({
       locale="en-US"
       face={{ seed: 4242, status: "ready" }}
       working={working}
+      history={history}
     />
   );
+}
+
+/** History's status as the window hears it pushed, its daemon in `phase` (the contracts' own fixture otherwise). */
+function historyIn(phase: string): IndexStatus {
+  const status = IndexStatus.parse(fixture("index-status.valid"));
+  return {
+    ...status,
+    phase: phase === "ready" ? status.phase : IndexStatus.shape.phase.parse(phase),
+    rosettad: { ...status.rosettad, phase, pid: null },
+  };
 }
 
 describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spark's transcript\")", () => {
@@ -327,6 +341,95 @@ describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spar
     const fresh = entry({ spark: { turnedAt: null }, row: null, unstarted: true });
     await mount(<Thread demo={demo} thread={threadOf([], fresh)} who={fresh} />);
     expect($('[data-row="hello"]')).not.toBeNull();
+  });
+});
+
+describe("Chat's thread with no session held while History's service is down (prf-9's mend; DESIGN.md §8 \"The thread's states\")", () => {
+  // the spark's live run, bound to no session (History's service writes the spine, and it is not serving): your words
+  // were delivered and the turn ended, and nothing of it can be drawn from History
+  const unbound = () =>
+    threadOf([
+      line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+      line("you", {
+        seq: 2,
+        at: AT,
+        text: "words History never read",
+        input: "in-2",
+        requestId: "say-20000000000",
+        state: "queued",
+        chips: undefined,
+      }),
+      line("outcome", { seq: 3, at: AT, of: "in-2", state: "delivered" }),
+    ]);
+
+  it("is never blank: a ready reading whose run names no session says Not available after your bubble", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    await mount(<Thread demo={demo} thread={unbound()} history={historyIn("unconfigured")} />);
+    const said = $('[data-row="unavailable"]');
+    expect(said).not.toBeNull();
+    expect(said?.querySelector(".vf-chat-unavailable-line")?.textContent).toBe(
+      THREAD_WORDS.unavailable("Vela"),
+    );
+    expect(said?.querySelector(".vf-chat-unavailable-sub")?.textContent).toBe(
+      THREAD_WORDS.restarting,
+    );
+    expect(said?.querySelector('[data-act="retry"]')?.textContent).toBe(THREAD_WORDS.tryAgain);
+    // after the thread's own rows: your bubble, Delivered, stands before it
+    const bubble = $('[data-conv-row="item"] .vf-chat-you');
+    expect(bubble?.querySelector(".vf-chat-receipt")?.textContent).toBe("Delivered");
+    expect(
+      bubble !== null &&
+        said !== null &&
+        (bubble.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+    // an index that is not configured does not come back by itself: its mark rests (HG-L1)
+    expect(
+      $(".vf-chat-unavailable > .vf-chat-mark .vf-history-mark")?.hasAttribute("data-resting"),
+    ).toBe(true);
+  });
+
+  it("moves its mark while the service restarts, and stands above Thinking… while the run works", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    await mount(
+      <Thread demo={demo} thread={unbound()} history={historyIn("restarting")} working />,
+    );
+    const said = $('[data-row="unavailable"]');
+    expect(said?.textContent).toContain(THREAD_WORDS.unavailable("Vela"));
+    expect(
+      $(".vf-chat-unavailable > .vf-chat-mark .vf-history-mark")?.hasAttribute("data-resting"),
+    ).toBe(false);
+    const thinking = $('[data-conv-row="tail"] [data-row="thinking"]');
+    expect(thinking).not.toBeNull();
+    expect(
+      said !== null &&
+        thinking !== null &&
+        (said.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    ).toBe(true);
+  });
+
+  it("says nothing of the service while it serves, or before its first frame is heard, or over a new spark's hello", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    await mount(<Thread demo={demo} thread={unbound()} history={historyIn("ready")} />);
+    expect($('[data-row="unavailable"]')).toBeNull();
+    act(() => root?.render(<Thread demo={demo} thread={unbound()} />));
+    await settle();
+    expect($('[data-row="unavailable"]')).toBeNull();
+    act(() => root?.render(<Thread demo={demo} thread={unbound()} history={null} />));
+    await settle();
+    expect($('[data-row="unavailable"]')).toBeNull();
+    act(() => root?.unmount());
+    host?.remove();
+    const fresh = entry({ spark: { turnedAt: null }, row: null, unstarted: true });
+    await mount(
+      <Thread
+        demo={demo}
+        thread={threadOf([], fresh)}
+        who={fresh}
+        history={historyIn("unconfigured")}
+      />,
+    );
+    expect($('[data-row="hello"]')).not.toBeNull();
+    expect($('[data-row="unavailable"]')).toBeNull();
   });
 });
 

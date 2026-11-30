@@ -50,6 +50,7 @@ import { viewKeysOf } from "../frame/views";
 import { runZoom } from "../frame/zoom";
 import { GodviewOverlay } from "../godview";
 import { openHistoryLiveFeed } from "../godview/monitor/live-feed";
+import { useIndexStatus } from "../history/first-reading";
 import { HistoryView } from "../history/HistoryView";
 import { prefetchHistoryRoomWhenIdle } from "../history/room-chunk";
 import { getHost } from "../host";
@@ -260,6 +261,9 @@ export function ChromeLayer({
   // ES-2 — the first job a starter on Chat's night hands the frame as it opens the sheet, for that opening alone
   const firstJob = useFirstJob(surface);
   const carryFirstJob = firstJob.carry;
+  // History's status as pushed, for a thread with no session held: History's service not serving is said there
+  // (prf-9's mend, 2026-11-30; the feed is the one the frame's History cell hears)
+  const historyStatus = useIndexStatus();
   // Chat's view in the cover, handed the window's one Settings owner for the night's Open Agents settings, and the
   // sheet's own door for the night's agents (track ES)
   const chatView = useCallback(
@@ -276,12 +280,14 @@ export function ChromeLayer({
         keys={keys}
         onOpenAgents={openAgents}
         onFirstJob={carryFirstJob}
+        history={historyStatus}
       />
     ),
     [
       carryFirstJob,
       crews,
       fieldd,
+      historyStatus,
       keys,
       newSparkPort,
       onSurfaceChange,

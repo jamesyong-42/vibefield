@@ -1,3 +1,4 @@
+import type { IndexStatus } from "@vibefield/contracts/agent-index";
 import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import type { TurnOutcome, TurnRun } from "@vibefield/rosetta-protocol";
 import {
@@ -87,6 +88,23 @@ export interface ThreadConversationProps {
   readonly onPauseAll?: ((card: CrewCard) => void) | undefined;
   readonly onStopAll?: ((card: CrewCard) => void) | undefined;
   readonly revealing?: ReadonlySet<string> | undefined;
+  /** the window's History status as pushed (`useIndexStatus`): undefined while its first frame comes, null when the
+   * push cannot be had. With no session of the spark held, a service that is not serving is said in the thread
+   * (prf-9's mend, 2026-11-30; DESIGN.md §8 "The thread's states", Not available) */
+  readonly history?: IndexStatus | null | undefined;
+}
+
+/** The rosettad phases the supervisor does not leave by itself: the mark rests (HG-L1) while one of them stands. */
+const HISTORY_RESTING: ReadonlySet<string> = new Set(["unconfigured", "failed", "stopped"]);
+
+/** History's service as the thread says it while no session of the spark is held: null while it serves (or nothing is
+ * heard of it yet: never a guess), else whether its mark rests. */
+function historyDownOf(
+  status: IndexStatus | null | undefined,
+): { readonly resting: boolean } | null {
+  if (status === null || status === undefined) return null;
+  const phase = status.rosettad.phase;
+  return phase === "ready" ? null : { resting: HISTORY_RESTING.has(phase) };
 }
 
 export function ThreadConversation(props: ThreadConversationProps): ReactElement {
@@ -118,6 +136,7 @@ function ThreadConversationOnce({
   onPauseAll,
   onStopAll,
   revealing,
+  history,
   onRetry,
 }: ThreadConversationProps & { readonly onRetry: () => void }): ReactElement {
   const name = entry.spark.name;
@@ -288,9 +307,15 @@ function ThreadConversationOnce({
 
   // no session of the spark is held yet (a new spark, a run History holds nothing of): there is nothing to read from
   // History's service, and the view never leaves its first read over an empty chain, so the thread draws its own items
-  // in the flow's column, by their time, the face leading once per run of the spark's rows
+  // in the flow's column, by their time, the face leading once per run of the spark's rows.
+  // prf-9's mend (2026-11-30; DESIGN.md §8 "The thread's states", "Never a blank"): History's service writes the
+  // spine, so while it is not serving no session of a new run is ever held, and a reply has nowhere to be drawn from.
+  // The thread then says Not available after its own items, so a turn that ended stands with its words, never a
+  // blank where the reply would be. Not while the hello stands: a spark that has not worked has no conversation yet
   if (spine.chain.length === 0) {
     const placed = [...items].sort((a, b) => a.at - b.at);
+    const down = historyDownOf(history);
+    const hello = items.some((item) => item.kind === "top" && item.line === "hello");
     let side: string = "none";
     return (
       <div className="vf-chat-flow" data-flow-state="ready">
@@ -304,6 +329,11 @@ function ThreadConversationOnce({
               </div>
             );
           })}
+          {down === null || hello ? null : (
+            <div data-conv-row="item" data-key="unavailable">
+              <ThreadNotAvailable name={name} onRetry={onRetry} resting={down.resting} />
+            </div>
+          )}
           {working ? (
             <div data-conv-row="tail" data-key="tail">
               <ThreadThinking lead={side !== "agent"} face={face} />

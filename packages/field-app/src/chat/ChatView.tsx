@@ -1,4 +1,5 @@
 import type { NeedsItem, SparkId, SparkSummary } from "@vibefield/contracts";
+import type { IndexStatus } from "@vibefield/contracts/agent-index";
 import {
   type ReactElement,
   type SetStateAction,
@@ -136,6 +137,7 @@ export function ChatView({
   keys = "mac",
   onOpenAgents,
   onFirstJob,
+  history,
 }: {
   /** Chat is the view showing: the rows' times are said again while it is, and the thread on screen is read */
   active: boolean;
@@ -163,6 +165,9 @@ export function ChatView({
   onOpenAgents?: (() => void) | undefined;
   /** ES-2 — the job the night hands the frame as it opens the New spark sheet (a first job), or none (New spark) */
   onFirstJob?: ((job: Starter | null) => void) | undefined;
+  /** the window's History status as pushed (`useIndexStatus`, the frame's): a thread with no session held says
+   * History's service is not serving (prf-9's mend, 2026-11-30); absent, it is not heard */
+  history?: IndexStatus | null | undefined;
 }): ReactElement {
   const reading = useSparksReading();
   // track ES — the night before the first spark (DESIGN.md §8 "Chat's list", Empty: the night): which agents here can
@@ -649,6 +654,7 @@ export function ChatView({
           ? {}
           : { onStopAll: (card: CrewCard) => void stopAll(stopper, card) })}
         revealing={revealing}
+        history={history}
       />
     );
   // the composer stands under every thread, awake or not: Send wakes the spark (no feed, no wake and no say: none is
