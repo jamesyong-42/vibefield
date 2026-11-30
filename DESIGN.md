@@ -3127,6 +3127,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       see it start, for an agent not brought in), the thread says once, at its top, in the honest lines' look:
       "Vela's earlier conversation isn't in History."
       It leaves when the next conversation has its first reply. The hello is not drawn for a spark that has worked.
+      *Amended 2026-11-30 (track HR; the smoke mends' review, its finding 4):* not while Not available stands with no
+      session held (above, its amendment of 2026-11-30). With History's service not serving nothing could list the
+      run, so whether History holds that conversation is not known, and the line would be a guess. Not available
+      says why nothing is drawn, alone. When the service serves again the line is judged as written.
   - **Pictures and videos** (track HR, 2026-11-26; HR-D29 (a), ruled by James). One picture stands as wide as the
     reply, at most 420, keeping its shape, corners 16. Two or more, or pictures with a video, stand as the shared
     view's rail of tiles. A video shows its first frame, its length and its size, and plays in place with a

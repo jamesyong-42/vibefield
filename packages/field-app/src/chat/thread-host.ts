@@ -73,6 +73,10 @@ export interface ThreadTopInput {
   readonly repliedSince?: ((since: number) => boolean) | undefined;
   readonly starters?: readonly Starter[] | undefined;
   readonly locale?: string | undefined;
+  /** with no session held, History's service is not serving and Not available stands in the flow: nothing could
+   * list the spark's runs, so the line that History does not hold its conversation would be a guess (2026-11-30;
+   * DESIGN.md §8 "The thread's states", a conversation History does not hold, amended) */
+  readonly historyDown?: boolean | undefined;
 }
 
 /** Whether a newest turn the view told holds a reply. */
@@ -125,7 +129,14 @@ export function threadTopOf(input: ThreadTopInput): readonly TopItem[] {
   const lost = notHeldOf(entry, reading, spine);
   // with a chain, judged once the view has told its newest turn, so the line never flashes while History is read
   const judged = spine.chain.length === 0 || latest !== null;
-  if (!isNew && clearedAt === null && lost && judged && !replyHeld(input, Number.NEGATIVE_INFINITY))
+  if (
+    !isNew &&
+    clearedAt === null &&
+    lost &&
+    judged &&
+    input.historyDown !== true &&
+    !replyHeld(input, Number.NEGATIVE_INFINITY)
+  )
     out.push(top("not-held", THREAD_WORDS.notHeld(name)));
   if (isNew && saysOf(facts).length === 0 && spine.chain.length === 0)
     out.push(top("hello", helloWords(name), { starters: input.starters ?? STARTERS }));

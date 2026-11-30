@@ -570,6 +570,30 @@ describe("Chat's thread with no session held while History's service is down (pr
     expect($('[data-row="unavailable"]')).toBeNull();
   });
 
+  it("says no earlier conversation isn't in History while the service is down: that would be a guess (2026-11-30)", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    // a run that ended (not the live one) and names no session: while History serves it is one History does not hold
+    const ended = () =>
+      threadOf([line("run", { seq: 1, at: AT, runtimeRunId: "run-00", fresh: true })]);
+    const who = entry({ row: { alive: false } });
+    await mount(<Thread demo={demo} thread={ended()} who={who} history={historyIn("ready")} />);
+    expect($('[data-row="honest"][data-honest="not-held"]')?.textContent).toBe(
+      THREAD_WORDS.notHeld("Vela"),
+    );
+    expect($('[data-row="unavailable"]')).toBeNull();
+    // the service down: nothing could list the run, so the thread says only that its conversation is not available
+    for (const phase of ["failed", "unconfigured", "restarting"]) {
+      act(() =>
+        root?.render(<Thread demo={demo} thread={ended()} who={who} history={historyIn(phase)} />),
+      );
+      await settle();
+      expect($('[data-row="honest"][data-honest="not-held"]'), phase).toBeNull();
+      expect($('[data-row="unavailable"] .vf-chat-unavailable-line')?.textContent, phase).toBe(
+        THREAD_WORDS.unavailable("Vela"),
+      );
+    }
+  });
+
   it("says nothing of the service while it serves, or before its first frame is heard, or over a new spark's hello", async () => {
     const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
     await mount(<Thread demo={demo} thread={unbound()} history={historyIn("ready")} />);

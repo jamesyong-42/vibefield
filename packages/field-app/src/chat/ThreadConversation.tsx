@@ -180,6 +180,9 @@ function ThreadConversationOnce({
   // the thread forgets it when the chain empties, and a view drawn again starts from none
   const chainless = spine.chain.length === 0;
   const latest = chainless ? null : told;
+  // with no session held, History's service as the thread says it: Not available stands while it is not serving
+  // (below), and the top says nothing it could only guess while it does (2026-11-30)
+  const down = chainless ? (history ?? null) : null;
   useLayoutEffect(() => {
     if (chainless) setLatest(null);
   }, [chainless]);
@@ -209,6 +212,7 @@ function ThreadConversationOnce({
         repliedSince: (since) => book.current.repliedSince(spine.chain, since),
         starters,
         locale,
+        historyDown: down !== null,
       }),
       ...(threadItemsOf(
         facts,
@@ -216,7 +220,7 @@ function ThreadConversationOnce({
         book.current.failedPlaces(spine.chain, facts).items,
       ) as readonly ThreadHostItem[]),
     ],
-    [entry, reading, spine, facts, latest, starters, locale, matched, version],
+    [entry, reading, spine, facts, latest, starters, locale, down, matched, version],
   );
 
   const renderPrompt = useCallback(
@@ -369,7 +373,6 @@ function ThreadConversationOnce({
   // not set up or stopped, which nothing in Chat can start (amended again the same day)
   if (chainless) {
     const placed = [...items].sort((a, b) => a.at - b.at);
-    const down = history ?? null;
     const hello = items.some((item) => item.kind === "top" && item.line === "hello");
     let side: string = "none";
     return (
