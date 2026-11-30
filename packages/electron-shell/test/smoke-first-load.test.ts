@@ -559,6 +559,17 @@ describe("a page's first load, in the product — what the rows read by", () => 
       kept: true,
     };
     expect(judgeDownGone(seen)).toEqual([]);
+    // WO mend C5 (2026-11-30): what the row reads of the page across the reload is judged by nothing
+    expect(
+      judgeDownGone({
+        ...seen,
+        across: {
+          asked: 1,
+          windows: { before: [7], after: [9] },
+          states: ["unread", "none", "live"],
+        },
+      }),
+    ).toEqual([]);
     // the lane before PT-5c: nothing ended the finger; the attachment back dragged the page with its first hover
     expect(judgeDownGone({ ...seen, after: ["start", "move", "move"] })).toEqual([
       "DOWN-GONE: after the window came back the page heard start, move, move — its finger was left down, and the first hover dragged the page",

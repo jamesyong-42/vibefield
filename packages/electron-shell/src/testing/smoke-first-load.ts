@@ -226,6 +226,19 @@ export interface FirstLoadSeen {
     readonly reloaded: boolean;
     /** the same document before and after (its token): the page was kept through the reload's grace */
     readonly kept: boolean;
+    /**
+     * WO mend C5 (2026-11-30) — READ, judged by nothing: what happened to the page across the reload. One run of this
+     * row lost the page's document though main gave the pane the same surface back, and no log said how. `asked`: how
+     * many times `/cold` was asked for from the reload to the row's end (0: no document was loaded again). `windows`:
+     * main's windows at the pane's address before the reload and at the row's end. `states`: each state the face said
+     * from the reload on, once a run ("+loading" while its page loads, "none" with no face, "unread" while the window
+     * gave no answer).
+     */
+    readonly across?: {
+      readonly asked: number;
+      readonly windows: { readonly before: readonly number[]; readonly after: readonly number[] };
+      readonly states: readonly string[];
+    };
   };
 }
 
@@ -1820,6 +1833,7 @@ export async function firstLoadRows(d: FirstLoadDriver): Promise<string[]> {
     const downFrame = await heldFrame();
     let downBefore: readonly string[] = [];
     let downReloaded = false;
+    let downAcross: FirstLoadSeen["downGone"]["across"];
     const downToken = downWord?.token ?? null;
     if (downFrame !== null && downWord !== null) {
       const view = downWord.view;
@@ -1840,6 +1854,24 @@ export async function firstLoadRows(d: FirstLoadDriver): Promise<string[]> {
         () => at(downPane)?.touchLog ?? [],
         (log) => log.includes("start"),
       );
+      // WO mend C5 (2026-11-30): the page across the reload, read from here to the row's end (`across`). A read that
+      // the reloading window does not answer within a second is said "unread", and nothing waits on one
+      const coldBefore = d.fixture.asked("/cold");
+      const windowsBefore = d.pages(downPane.address).map((page) => page.id);
+      const downStates: string[] = [];
+      let downWatching = true;
+      const downWatch = (async () => {
+        while (downWatching) {
+          const f = await Promise.race([
+            face(downPane).catch(() => "unread" as const),
+            sleep(1_000).then(() => "unread" as const),
+          ]);
+          downStates.push(
+            f === "unread" ? f : f === null ? "none" : f.loading ? `${f.state}+loading` : f.state,
+          );
+          await sleep(40);
+        }
+      })();
       downReloaded = await d.reload();
       h = paneHands(d);
       // the pane back: the same page (kept through the grace), picked up again, a hover over it
@@ -1860,6 +1892,16 @@ export async function firstLoadRows(d: FirstLoadDriver): Promise<string[]> {
       }
       await sleep(1_500);
       await done();
+      downWatching = false;
+      await Promise.race([downWatch, sleep(1_500)]);
+      downAcross = {
+        asked: d.fixture.asked("/cold") - coldBefore,
+        windows: {
+          before: windowsBefore,
+          after: d.pages(downPane.address).map((page) => page.id),
+        },
+        states: runOf(downStates),
+      };
     }
     const downSaid = at(downPane);
     const downGone: FirstLoadSeen["downGone"] = {
@@ -1867,6 +1909,7 @@ export async function firstLoadRows(d: FirstLoadDriver): Promise<string[]> {
       after: downSaid?.touchLog ?? [],
       reloaded: downReloaded,
       kept: downToken !== null && downSaid?.token === downToken,
+      ...(downAcross === undefined ? {} : { across: downAcross }),
     };
     said.downGone = downGone;
     problems.push(...judgeDownGone(downGone));
