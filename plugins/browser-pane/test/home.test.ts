@@ -98,6 +98,8 @@ function fakeHost(homes: DeskHomes | undefined) {
   const faces: (LiveFace & { closed: number; inputs: unknown[] })[] = [];
   const readouts: ReadoutSpec[] = [];
   const remade: Entity[] = [];
+  /** WO mend C4 (2026-11-30): whether the document keys the pane (a pane removed from the board is keyed no longer) */
+  const keyed = { on: true };
   const head: HeadRaster = {
     raster: () => undefined,
     readout: (spec) => {
@@ -143,13 +145,13 @@ function fakeHost(homes: DeskHomes | undefined) {
           : key.name === DESK_HOMES.name
             ? homes
             : undefined) as T,
-    keyOf: (e: Entity) => (e === 1 ? KEY : undefined),
+    keyOf: (e: Entity) => (keyed.on && e === 1 ? KEY : undefined),
     remake: (e: Entity) => {
       remade.push(e);
     },
     wake: () => {},
   };
-  return { host, opened, faces, readouts, remade };
+  return { host, opened, faces, readouts, remade, keyed };
 }
 
 const k = browserPaneKind();
@@ -344,6 +346,60 @@ describe("WO-5 — the COVERED pane, on a desktop it does not live on", () => {
     expect(t.readouts).toHaveLength(1);
     local.dispose?.();
     expect(h.listeners.size).toBe(0);
+  });
+});
+
+// WO mend C4 (2026-11-30). The desk draws a removed object through the fade of its delete: its kind's record runs each
+// frame of it with the props of its last record, and its `forget` comes when the fade ends. The document keys a removed
+// object no longer (field-app's desk-homes-removed-unkeyed.test.ts holds that on a real document), so its home cannot be
+// asked: from WO-5 a removed pane read as its board's own, the sample address, and let go of its page at the fade's
+// first frame.
+describe("WO mend C4 — a pane removed from the board, through the fade of its delete", () => {
+  it("keeps its page to the fade's end: keyed no longer, it reads what it was last told, and forget alone closes its face", () => {
+    const h = fakeHomes({ here: true, kept: { url: PAGE } });
+    const t = fakeHost(h.homes);
+    const local = createPaneLocal(t.host);
+    const before = recordOf({}, local).r;
+    expect(t.opened).toHaveLength(1);
+    expect(before.live).toBeDefined();
+    // removed: the board's props are those of its last record (the sample's place for an address), and no key answers
+    t.keyed.on = false;
+    const fading = recordOf({}, local).r;
+    expect(t.faces[0]?.closed).toBe(0);
+    expect(t.opened).toHaveLength(1);
+    expect(fading.live).toBeDefined();
+    local.forget?.(1 as Entity);
+    expect(t.faces[0]?.closed).toBe(1);
+  });
+
+  it("one that lived elsewhere stays covered through its fade: a board that carries an address opens nothing", () => {
+    const t = fakeHost(fakeHomes({ here: false, home: MINI }).homes);
+    const local = createPaneLocal(t.host);
+    recordOf({ url: PAGE }, local);
+    t.keyed.on = false;
+    const { r } = recordOf({ url: PAGE }, local);
+    expect(t.opened).toEqual([]);
+    expect(r.live).toBeUndefined();
+    expect(r.notice).toBeDefined();
+  });
+
+  it("forgotten, nothing is remembered: keyed again it is asked afresh, and unkeyed it is its board's own", () => {
+    const h = fakeHomes({ here: true, kept: { url: PAGE } });
+    const t = fakeHost(h.homes);
+    const local = createPaneLocal(t.host);
+    recordOf({}, local);
+    t.keyed.on = false;
+    local.forget?.(1 as Entity);
+    // unkeyed with nothing remembered (a tray's specimen, an object the document has not named yet): its board's props
+    recordOf({}, local);
+    expect(t.opened).toHaveLength(1);
+    // the entity keyed again (an undo's object), its home another desktop's by now: covered, never the old answer
+    h.move({ here: false, home: MINI });
+    t.keyed.on = true;
+    const { r } = recordOf({}, local);
+    expect(t.opened).toHaveLength(1);
+    expect(r.live).toBeUndefined();
+    expect(t.readouts).toHaveLength(1);
   });
 });
 

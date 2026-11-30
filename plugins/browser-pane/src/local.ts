@@ -207,10 +207,20 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     for (const e of homed) host?.remake?.(e);
     host?.wake?.();
   });
+  // WO mend C4 (2026-11-30) — and what each was last told. A pane removed from the board is still drawn, through the
+  // fade of its delete, from the props of its last record, and the document keys it no longer, so its home cannot be
+  // asked. It read as its board's own then (the sample address, no page): it let go of its page at the first frame of
+  // the fade and faded as the sample, or covered. It reads its last answer, whatever that was, until it is forgotten;
+  // a pane an undo brings back is asked afresh.
+  const whereWas = new Map<Entity, PaneWhere>();
   const where = (e: Entity): PaneWhere => {
     if (homes === undefined) return PANE_ON_ITS_BOARD;
     homed.add(e);
-    return paneWhere(homes, host?.keyOf?.(e));
+    const key = host?.keyOf?.(e);
+    if (key === undefined) return whereWas.get(e) ?? PANE_ON_ITS_BOARD;
+    const now = paneWhere(homes, key);
+    whereWas.set(e, now);
+    return now;
   };
   /** PT-3 — each pane's layout in hand, its press (on its page, or on a control until its release), and the url its record read. */
   const laidOut = new Map<
@@ -546,11 +556,13 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       noticed.delete(e);
       releaseNotice(e);
       homed.delete(e);
+      whereWas.delete(e);
     },
     dispose() {
       for (const e of [...noticeRows.keys()]) releaseNotice(e);
       offHomes?.();
       homed.clear();
+      whereWas.clear();
       live.dispose();
       heads.clear();
       saying.clear();

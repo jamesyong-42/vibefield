@@ -169,3 +169,61 @@ describe("WO-5 — the COVERED phone, on a desktop it does not live on", () => {
     expect(r.notice?.key).toMatch(/^readout\|/);
   });
 });
+
+// WO mend C4 (2026-11-30). The desk draws a removed object through the fade of its delete: its kind's record runs each
+// frame of it with the props of its last record, and its `forget` comes when the fade ends. The document keys a removed
+// object no longer, so its home cannot be asked: from WO-5 a removed phone read as its board's own (no binding) and let
+// go of its device's face at the fade's first frame.
+describe("WO mend C4 — a phone removed from the board, through the fade of its delete", () => {
+  const KEY = "13918995204487956201-1";
+
+  it("keeps its device's face to the fade's end: keyed no longer, it reads what it was last told, and forget alone closes it", () => {
+    const keys: Record<number, string> = { 1: KEY };
+    const t = fakeHost({ homes: fakeHomes({ here: true, kept: { binding: BOUND } }).homes, keys });
+    const local = createSimulatorLocal(t.host);
+    recordOf({ model: PRO }, local);
+    expect(t.opened).toHaveLength(1);
+    // removed: no key answers, and the board's props carry no binding
+    delete keys[1];
+    const { r } = recordOf({ model: PRO }, local);
+    expect([...t.faces.values()][0]?.closed()).toBe(0);
+    expect(t.opened).toHaveLength(1);
+    expect(r.live?.face).toBeDefined();
+    local.forget?.(1 as Entity);
+    expect([...t.faces.values()][0]?.closed()).toBe(1);
+  });
+
+  it("one that lived elsewhere stays covered through its fade: a board that carries a binding opens nothing", () => {
+    const keys: Record<number, string> = { 1: KEY };
+    const t = fakeHost({
+      words: fakeWords().raster,
+      homes: fakeHomes({ here: false, home: MINI }).homes,
+      keys,
+    });
+    const local = createSimulatorLocal(t.host);
+    expect(recordOf(boundTo(PRO), local).r.notice).toBeDefined();
+    delete keys[1];
+    const { r } = recordOf(boundTo(PRO), local);
+    expect(t.opened).toEqual([]);
+    expect(r.live).toBeUndefined();
+    expect(r.screen).toEqual(SCREEN_OFF);
+    // its readout stays over it: read as its board's own it had none (a face opens by a key, so none opened either way)
+    expect(r.notice).toBeDefined();
+  });
+
+  it("forgotten, nothing is remembered: keyed again it is asked afresh", () => {
+    const keys: Record<number, string> = { 1: KEY };
+    const h = fakeHomes({ here: true, kept: { binding: BOUND } });
+    const t = fakeHost({ homes: h.homes, keys });
+    const local = createSimulatorLocal(t.host);
+    recordOf({ model: PRO }, local);
+    delete keys[1];
+    local.forget?.(1 as Entity);
+    h.move({ here: false, home: MINI });
+    keys[1] = KEY;
+    const { r } = recordOf({ model: PRO }, local);
+    expect(t.opened).toHaveLength(1);
+    expect(r.live).toBeUndefined();
+    expect(r.screen).toEqual(SCREEN_OFF);
+  });
+});

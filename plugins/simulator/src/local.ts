@@ -139,10 +139,20 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
     for (const e of homed) host?.remake?.(e);
     host?.wake?.();
   });
+  // WO mend C4 (2026-11-30) — and what each was last told. A phone removed from the board is still drawn, through the
+  // fade of its delete, from the props of its last record, and the document keys it no longer, so its home cannot be
+  // asked. It read as its board's own then (no binding): it let go of its device's face at the first frame of the fade
+  // and faded with its screen off. It reads its last answer, whatever that was, until it is forgotten; a phone an undo
+  // brings back is asked afresh.
+  const whereWas = new Map<Entity, PhoneWhere>();
   const where = (e: Entity): PhoneWhere => {
     if (homes === undefined) return PHONE_ON_ITS_BOARD;
     homed.add(e);
-    return phoneWhere(homes, host?.keyOf?.(e));
+    const key = host?.keyOf?.(e);
+    if (key === undefined) return whereWas.get(e) ?? PHONE_ON_ITS_BOARD;
+    const now = phoneWhere(homes, key);
+    whereWas.set(e, now);
+    return now;
   };
   const noticed = new Map<Entity, NoticePlan & { readonly lines: number }>();
   const offers = new Map<Entity, () => void>();
@@ -360,11 +370,13 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
       pressing.delete(e);
       release(e);
       homed.delete(e);
+      whereWas.delete(e);
     },
     dispose() {
       for (const e of [...rows.keys()]) release(e);
       offHomes?.();
       homed.clear();
+      whereWas.clear();
       live.dispose();
       noticed.clear();
       layouts.clear();
