@@ -30,6 +30,7 @@ import type { NightAgents } from "../chat/night-agents";
 import { type SparkEntry, sparkEntriesOf } from "../chat/spark-status";
 import type { SparksReading } from "../chat/sparks-feed";
 import { type StartersReading, startersOf } from "../chat/starters";
+import type { ThreadHistory } from "../chat/thread-history";
 import { ThreadLedger, type ThreadMark, threadMarksOf } from "../chat/thread-marks";
 import { type TranscriptStream, transcriptStream } from "../chat/thread-stream";
 import type { PendingSay } from "../chat/transcript-items";
@@ -276,6 +277,8 @@ export const CHAT_STATES = [
   "thread-thinking",
   "thread-arriving",
   "thread-honest",
+  "thread-history-failed",
+  "thread-history-coming",
   "thread-reading",
   "thread-unreadable",
   "thread-hello",
@@ -323,6 +326,8 @@ export const CHAT_STATE_LABEL: Record<ChatState, string> = {
   "thread-thinking": "Thinking",
   "thread-arriving": "A reply as it arrives",
   "thread-honest": "Honest lines",
+  "thread-history-failed": "History failed",
+  "thread-history-coming": "History restarting",
   "thread-reading": "Reading",
   "thread-unreadable": "Can't read",
   "thread-hello": "Hello, drawn",
@@ -362,6 +367,8 @@ export function chatReadingOf(state: ChatState): SparksReading {
     case "thread-earlier":
     case "thread-receipts":
     case "thread-honest":
+    case "thread-history-failed":
+    case "thread-history-coming":
     case "thread-reading":
     case "thread-unreadable":
       return { state: "ready", entries: sparkEntriesOf(SPARKS, ROWS) };
@@ -505,6 +512,8 @@ export const CHAT_CHOSEN: Record<ChatState, string | null> = {
   "thread-thinking": "sp-juno0001",
   "thread-arriving": "sp-juno0001",
   "thread-honest": "sp-juno0001",
+  "thread-history-failed": "sp-juno0001",
+  "thread-history-coming": "sp-juno0001",
   "thread-reading": "sp-juno0001",
   "thread-unreadable": "sp-juno0001",
   "thread-hello": HATCHED.id,
@@ -1009,8 +1018,37 @@ const READ_VELA = transcriptReadingOf(
   ]),
 );
 
+/** Juno's run, your ask delivered, and no session named: History's service writes the spine, and it is not serving. */
+const READ_JUNO_UNBOUND = transcriptReadingOf(
+  [run("run-juno", HATCH, true)],
+  new Map([
+    [
+      "run-juno",
+      [
+        said(1, "run", minutesAgo(30), { runtimeRunId: "run-juno", fresh: true }),
+        said(2, "you", minutesAgo(2), {
+          via: "chat",
+          text: "Is the composer's fix in on both desks?",
+          input: "in-h",
+          state: "queued",
+        }),
+        said(3, "outcome", minutesAgo(2), { of: "in-h", state: "delivered" }),
+      ],
+    ],
+  ]),
+);
+
+/** History's service as the thread's mount hands it (`ThreadHistoryFeed`'s fold, 2026-11-30): the plates where it is
+ * not serving. Every other plate's is serving, or not heard. */
+export const CHAT_HISTORY: Partial<Record<ChatState, ThreadHistory>> = {
+  "thread-history-failed": "failed",
+  "thread-history-coming": "coming",
+};
+
 /** The plates whose thread is drawn (TH-1), each through the product's own reading of fixture lines. */
 export const CHAT_FLOW: Partial<Record<ChatState, FlowPlate>> = {
+  "thread-history-failed": { reading: READ_JUNO_UNBOUND },
+  "thread-history-coming": { reading: READ_JUNO_UNBOUND },
   thread: { reading: READ_JUNO },
   "thread-tools": { reading: READ_JUNO, earlier: false },
   "thread-long": {

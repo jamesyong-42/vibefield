@@ -186,6 +186,26 @@ describe("the thread's plates (TH-1; HR-V5: the shipping thread over History, st
     ]);
   });
 
+  it("says Not available after your bubble while History's service is not serving, no session held (2026-11-30)", async () => {
+    // the shipping thread handed the window's folded History answer by the plate (the catalog's fixture adapter)
+    await plate("thread-history-failed");
+    const said = $('[data-row="unavailable"]');
+    expect(words(said?.querySelector(".vf-chat-unavailable-line"))).toBe(
+      "Juno's conversation isn't available right now.",
+    );
+    expect(said?.querySelector(".vf-chat-unavailable-sub")).toBeNull();
+    expect(words(said?.querySelector('[data-act="retry"]'))).toBe("Try again");
+    expect(said?.querySelector(".vf-history-mark")?.hasAttribute("data-resting")).toBe(true);
+    expect(rows()).toEqual(["you", "unavailable"]);
+    await plate("thread-history-coming");
+    const coming = $('[data-row="unavailable"]');
+    expect(words(coming?.querySelector(".vf-chat-unavailable-sub"))).toBe(
+      "VibeField is restarting it.",
+    );
+    expect(coming?.querySelector('[data-act="retry"]')).toBeNull();
+    expect(coming?.querySelector(".vf-history-mark")?.hasAttribute("data-resting")).toBe(false);
+  });
+
   it("says reading, and fieldd's refusal, in the flow's place", async () => {
     await plate("thread-reading");
     expect(words($(".vf-chat-flow"))).toBe(FLOW_WORDS.reading("Juno"));

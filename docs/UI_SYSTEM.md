@@ -163,6 +163,11 @@ The catalog currently mounts these shipping views directly:
     spark asleep, your says with every receipt, Thinking…, the honest lines (a part that failed its
     check, and a conversation History does not hold), and the conversation reading and unreadable.
     `test/ui-system-boundaries.test.ts` holds every catalog file to the thread ChatView mounts.
+    *Dated 2026-11-30 (HR-V5, the smoke mends' review, finding 11):* two plates draw Not available
+    after your bubble with no session held, History's service failed (the first line alone, with
+    Try again, which answers nothing there) and restarting (both lines, no Try again). The thread is
+    handed the plate's History answer as the window's mount hands its fold (`CHAT_HISTORY`, the
+    fixture adapter's table; every other plate's is serving or not heard), never a copy of the state.
     *Dated 2026-11-27 (HR-V5, the thread reads History; DESIGN.md §8 "The spark's transcript",
     reversed 2026-11-26):* this said the flow was the shipping `ThreadFlowView` over the product's
     own projection (`transcriptItemsOf`) of fixture transcript lines, with a worked thread's tools

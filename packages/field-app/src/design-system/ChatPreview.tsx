@@ -12,6 +12,7 @@ import {
   CHAT_ACT,
   CHAT_CHOSEN,
   CHAT_COMPOSER,
+  CHAT_HISTORY,
   CHAT_JOBS,
   CHAT_JUMPING,
   CHAT_NIGHT,
@@ -57,6 +58,12 @@ import { chatHistoryOf, threadOfRecord } from "./thread-fixtures";
 // product (`threadOfRecord`: `threadSpineOf`, `threadFactsOf`); the record first read or unreadable is the product's
 // own line (`ThreadRecordLine`). The flow was the shipping `ThreadFlowView` over `transcriptItemsOf`, which the product
 // no longer mounts; the tools-opened state (`opened`) went with it, since the shared view opens its own.
+// *Amended 2026-11-30 (HR-V5; DESIGN.md §8 "The thread's states", Not available):* the thread is handed the plate's
+// History answer as the window's mount hands its fold (`CHAT_HISTORY`, else serving or not heard), so the two plates
+// whose service is not serving draw the shipping Not available after your bubble.
+
+/** Try again over a failed History service: a catalog window answers nothing. */
+const answersNothing = (): Promise<void> => Promise.resolve();
 
 /** One of Chat's states, in the cover's place, on the frame's ground. */
 export function ChatPreview({
@@ -107,6 +114,8 @@ export function ChatPreview({
           sending={sending}
           onEarlier={() => setAsked((was) => new Set(was).add(id))}
           working={sparkWorking(shown)}
+          history={CHAT_HISTORY[state]}
+          onRestartHistory={answersNothing}
         />
       );
     }
