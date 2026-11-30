@@ -155,6 +155,13 @@ export interface WindowHands {
   js<T>(expression: string): Promise<T>;
   until(label: string, timeoutMs: number, expression: string): Promise<void>;
   press(at: Point): Promise<void>;
+  /** The point `expression` measures once it HOLDS STILL (2026-11-30): read each 50 ms until two reads agree, at most
+   * 2 s; null as soon as it reads null. A control is measured, then pressed 40 to 90 ms later, and one inside a popup
+   * that is still coming in (260 ms) or a board still sliding has moved by then: the down misses it, or lands on it and
+   * the up does not, and nothing is pressed. `pressWords` and `pressAt` measure through this, their signatures and
+   * meaning otherwise as they were. A target that NEVER holds still in those 2 s (a row in a list that is streaming)
+   * answers its LAST read and is pressed there, as it was before this wait: it never throws. */
+  atRest(expression: string): Promise<Point | null>;
   /** Press the first control in `scope` whose words are one of `words`; false: none shows. */
   pressWords(scope: string, words: readonly string[]): Promise<boolean>;
   pressAt(selector: string): Promise<void>;
@@ -164,9 +171,23 @@ export interface WindowHands {
   shoot(name: string): Promise<void>;
 }
 
+/** `atRest`'s reads: one each 50 ms, 40 at most (2 s; a popup's entrance is 260 ms, the board's slide under a second). */
+const REST_EVERY_MS = 50;
+const REST_READS = 40;
+
 export function handsOver(win: BrowserWindow, shotDir: string | undefined): WindowHands {
   const js = <T>(expression: string): Promise<T> =>
     win.webContents.executeJavaScript(expression, true) as Promise<T>;
+  const atRest = async (expression: string): Promise<Point | null> => {
+    let last = await js<Point | null>(expression);
+    for (let i = 0; i < REST_READS && last !== null; i += 1) {
+      await sleep(REST_EVERY_MS);
+      const now = await js<Point | null>(expression);
+      if (now === null || (now.x === last.x && now.y === last.y)) return now;
+      last = now;
+    }
+    return last;
+  };
   const press = async (at: Point): Promise<void> => {
     win.webContents.sendInputEvent({ type: "mouseMove", x: at.x, y: at.y });
     await sleep(40);
@@ -207,14 +228,15 @@ export function handsOver(win: BrowserWindow, shotDir: string | undefined): Wind
       throw new Error(`${label} did not happen within ${timeoutMs}ms`);
     },
     press,
+    atRest,
     async pressWords(scope, words) {
-      const at = await js<Point | null>(wordsAt(scope, words));
+      const at = await atRest(wordsAt(scope, words));
       if (at === null) return false;
       await press(at);
       return true;
     },
     async pressAt(selector) {
-      const at = await js<Point | null>(`(() => {
+      const at = await atRest(`(() => {
         const el = document.querySelector(${JSON.stringify(selector)});
         if (el === null) return null;
         el.scrollIntoView({ block: "nearest" });
@@ -573,7 +595,7 @@ export async function openInstalledPage(hands: WindowHands, title: string): Prom
     .find((i) => i.querySelector(".vf-plugins-title")?.textContent === ${JSON.stringify(title)})
     ?.querySelector(".vf-plugins-row") ?? null`;
   await hands.until(`${title}'s row in Installed`, 10_000, `(${row}) !== null`);
-  const at = await hands.js<Point | null>(`(() => {
+  const at = await hands.atRest(`(() => {
     const row = ${row};
     if (row === null) return null;
     row.scrollIntoView({ block: "nearest" });

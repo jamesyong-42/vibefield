@@ -739,7 +739,8 @@ export async function marketRunRows(
     `(document.querySelector('${POPUP}')?.innerText ?? "").replace(/\\s+/gu, " ").includes(${JSON.stringify(words)})`;
   const installedSays = `[...document.querySelectorAll('${POPUP} .vf-plugins-page-act')].some((a) => a.textContent === "Installed")`;
   const pressPoint = async (expression: string, label: string): Promise<void> => {
-    const at = await js<Point | null>(expression);
+    // 2026-11-30: measured once it holds still, as `pressWords` measures (smoke-more.ts `atRest`)
+    const at = await hands.atRest(expression);
     if (at === null) throw new Error(label);
     await hands.press(at);
   };
