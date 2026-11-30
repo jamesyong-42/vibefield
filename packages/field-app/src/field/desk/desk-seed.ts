@@ -144,6 +144,11 @@ export async function seedDesk(
   const placeable = ce.catalog.placementFor(ce.catalog.rootCanvas.id);
   const lay = (type: string, at: { x: number; y: number; w: number; h: number }, props: object) => {
     if (!placeable.has(type)) return;
+    // WO mend C (2026-11-30): the ONE spawn the host makes outside its maker (homes/host-make.ts), and pinned as that
+    // (desk-homes-host-make.test.ts). The engine's own modules define no home cell (an older build's reading of a
+    // board with homes is held on exactly that, desk-home-older-build.test.ts), and the maker would bring the homes
+    // in. It hands over nothing that stays: the composition lays no kind that lives where it is made, and a try
+    // board lays one with no props at all, so the homes stamp it as they stamp any making and have nothing to clear.
     ce.ops.spawnWidget(type, { ...at, props: { ...props }, undoable: false });
   };
   if (opts.try !== undefined && opts.try.length > 0) {

@@ -570,6 +570,46 @@ describe("an iOS Simulator an agent places (item 581 overturned, 2026-11-24)", (
     }
   });
 
+  // WO mend C (2026-11-30): the place's answer read the phone while it was still settling and said it had no binding
+  it("says the binding it was placed with in the place's own answer, before this desktop's fieldd has named it", async () => {
+    const { ce, placeWith } = phoneBoard();
+    const store = fakeDoor("local-x");
+    // fieldd's first frame arrives a task later, as over a socket (the fake hands it inside the subscribe call)
+    const homes = startDeskHomes({
+      engine: ce,
+      docId: "doc-1",
+      door: {
+        ...store.door,
+        subscribe: async (...asked) => {
+          await Promise.resolve();
+          return store.door.subscribe(...asked);
+        },
+      },
+      settle: heldSettle().settle,
+      whereMade: WHERE_MADE,
+    });
+    const unpublish = publishHomes(homes);
+    try {
+      // no microtask has run: fieldd has not said which desktop this is
+      expect(homes.device()).toBeUndefined();
+      const answer = placeWith({ model: bound.deviceType, binding: { ...bound, dedicated: true } });
+      if (!answer.ok) throw new Error(`refused: ${answer.fact}`);
+      const key = (answer.value as { key: string }).key;
+      expect((answer.value as { now: { bound: boolean; device: string } }).now).toMatchObject({
+        bound: true,
+        device: "its own",
+      });
+      await microtasks();
+      await microtasks();
+      // and once fieldd answered, the binding is kept here, never on the board
+      expect(homes.stateOf(key)).toBe("here");
+      expect(store.entries.get(key)?.props).toEqual({ binding: { ...bound, dedicated: true } });
+    } finally {
+      unpublish();
+      homes.dispose();
+    }
+  });
+
   it("places one bound to nothing, or to a device of its own", () => {
     const { placeWith, phones } = phoneBoard();
     expect(placeWith({}).ok).toBe(true);

@@ -41,6 +41,10 @@ export const WHERE_MADE: WhereMadeOf = (type) =>
       ? { travels: ["model", "finish"] }
       : undefined;
 
+// IT ANSWERS INSIDE THE CALL (2026-11-30): `subscribe` hands its first frame, and `set` its frame, before the call's
+// first await, so a desktop on this door is named and a write is acknowledged with no task between. A row that needs
+// the time BEFORE fieldd's word (a desktop not yet named, a write still on its way) has to make it: wrap the door so
+// the call awaits first (desk-agent-applier.test.ts does, for a place before the desktop is named).
 /** fieldd's three doors over a map, as one desktop's fieldd keeps them. */
 export function fakeDoor(device: string) {
   const entries = new Map<string, ObjectHomeEntry>();

@@ -25,6 +25,7 @@ import { ChromeLayer, useChromeState } from "./field/ChromeLayer";
 import { CoverStill } from "./field/desk/CoverStill";
 import { useDeskLightBridge } from "./field/desk/desk-light-bridge";
 import { BEFORE_THE_DESK } from "./field/desk/desk-words";
+import { makeHere } from "./field/desk/homes/host-make";
 import { useWorkspaceSession } from "./field/use-workspace-session";
 import type { FrameSurface } from "./frame/frame-surface";
 import { useShownShelf } from "./frame/Head";
@@ -248,17 +249,23 @@ export function FieldView({
           h: number;
           props?: Record<string, unknown>;
         },
-      ): string =>
-        String(
-          ce.ops.spawnWidget(type, {
-            x: opts.x,
-            y: opts.y,
-            w: opts.w,
-            h: opts.h,
-            undoable: false,
-            ...(opts.props === undefined ? {} : { props: opts.props }),
-          }),
-        ),
+      ): string => {
+        // WO mend C (2026-11-30): made as every host maker makes one (homes/host-make.ts). A where-made kind's props
+        // that stay (a pane's address, a phone's binding) go to this desktop's store, never to the board, where the
+        // homes' stamp puts a making's staying props back to their defaults: a pane a smoke laid at an address stood
+        // with none.
+        const made = makeHere(ce, type, {
+          x: opts.x,
+          y: opts.y,
+          w: opts.w,
+          h: opts.h,
+          undoable: false,
+          ...(opts.props === undefined ? {} : { props: opts.props }),
+        });
+        if (!made.ok)
+          throw new Error(`the desk's maker refused what stays: ${made.bad.join(", ")}`);
+        return String(made.e);
+      },
       // PT-5b — and three more a smoke's rows need of a desk of many panes, each an op the product's own chrome
       // performs: an object deleted (selected, then ⌫'s own op — one undo step), the view framed on some objects (the
       // head's "Zoom to fit" over a selection), the view panned to a world point (PT-5b3: and zoomed)

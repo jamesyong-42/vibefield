@@ -9,6 +9,7 @@ import {
 import type { DeskEditor, EditorCommand } from "@vibecook/ice/desk";
 import { getRendererLogger } from "../../../logging";
 import { duplicateKeeping } from "../homes/home-props";
+import { makeHere } from "../homes/host-make";
 import type { DeskKeys } from "./bar-model";
 import { pasteUnread, wordsMissed } from "./bar-words-more";
 
@@ -67,14 +68,16 @@ export function layComment(engine: CanvasEngine): Entity | null {
   const box = selectionWorldBox(engine);
   const pad = engine.catalog.widget(COMMENT_PAD_TYPE);
   if (box === null || pad === undefined) return null;
-  const entity = engine.ops.spawnWidget(COMMENT_PAD_TYPE, {
+  // WO mend C (2026-11-30): through the host's one maker (homes/host-make.ts), as every host door that makes an object
+  const made = makeHere(engine, COMMENT_PAD_TYPE, {
     x: box.x1 + COMMENT_GAP,
     y: box.y0,
     w: pad.defaultSize.w,
     h: pad.defaultSize.h,
   });
-  engine.ops.setSelection([entity]);
-  return entity;
+  if (!made.ok) return null;
+  engine.ops.setSelection([made.e]);
+  return made.e;
 }
 
 /**

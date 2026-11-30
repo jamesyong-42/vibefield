@@ -19,6 +19,7 @@ import {
 import { hasLink, linkFace, type UserLinkStatus } from "../account/link";
 import { refusalSentence, useAccountSnapshot } from "../account/use-account";
 import { leaveFor, QuitHeldRefusal } from "../boot/switch";
+import { makeHere } from "../field/desk/homes/host-make";
 import { getHost } from "../host";
 import { usePluginRegistrySnapshot } from "../plugin-host/plugin-registry-store";
 import { finishSetupRows, useSetupLedger } from "../setup/ledger";
@@ -482,7 +483,8 @@ export function SettingsPanel({
     for (let index = 0; index < count; index++) {
       const column = index % columns;
       const row = Math.floor(index / columns);
-      engine.ops.spawnWidget(stressWidgetType, {
+      // WO mend C (2026-11-30): through the host's one maker (field/desk/homes/host-make.ts)
+      makeHere(engine, stressWidgetType, {
         x: column * 270 + Math.random() * 20 - 10,
         y: row * 200 + Math.random() * 20 - 10,
       });

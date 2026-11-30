@@ -32,8 +32,7 @@ import { type FieldHost, peekHost } from "../../host";
 import { getRendererLogger } from "../../logging";
 import { deskBlobs } from "./desk-blobs";
 import { currentDesk, type MountedDesk, subscribeDesk } from "./desk-door";
-import { splitForMaking } from "./homes/home-props";
-import { homesFor } from "./homes/homes";
+import { makeHere } from "./homes/host-make";
 import { lookAtObject } from "./look-at-object";
 import { trayOf } from "./pegboard/board-door";
 
@@ -113,14 +112,16 @@ function noteOnto(
   const size = desk.engine.catalog.widget(NOTE_TYPE)?.defaultSize;
   if (size === undefined) return { ok: false, note: OUTCOME_WORDS.notPlaced };
   try {
-    const note = desk.engine.ops.spawnWidget(NOTE_TYPE, {
+    // WO mend C (2026-11-30): through the host's one maker (homes/host-make.ts), as every host door that makes an object
+    const made = makeHere(desk.engine, NOTE_TYPE, {
       x: at.x - size.w / 2,
       y: at.y - size.h / 2,
       w: size.w,
       h: size.h,
       props: { text },
     });
-    desk.engine.ops.setSelection([note]);
+    if (!made.ok) return { ok: false, note: OUTCOME_WORDS.notPlaced };
+    desk.engine.ops.setSelection([made.e]);
     return { ok: true, note: OUTCOME_WORDS.placedNote };
   } catch (cause) {
     log().error("renderer.cards.desk_note_refused", "The desk refused a card's note", cause);
@@ -168,13 +169,16 @@ async function printOnto(
   if (getActiveView() !== "canvas") return { ok: false, note: OUTCOME_WORDS.notPlaced };
   try {
     const r = printRect(at.x, at.y, picture.width, picture.height);
-    const print = engine.ops.spawnWidget(PHOTO_TYPE, {
+    // WO mend C (2026-11-30): through the host's one maker (homes/host-make.ts)
+    const made = makeHere(engine, PHOTO_TYPE, {
       x: r.x,
       y: r.y,
       w: r.w,
       h: r.h,
       props: { blob: hash, width: picture.width, height: picture.height, angle: 0 },
     });
+    if (!made.ok) return { ok: false, note: OUTCOME_WORDS.notPlaced };
+    const print = made.e;
     const prints = (desk.handle as Partial<DeskLayerHandle>).local?.(PHOTO_KIND);
     (prints as Prints | undefined)?.arrive(print);
     engine.ops.setSelection([print]);
@@ -211,19 +215,24 @@ function pageOnto(
 ): CardPlayed {
   const size = desk.engine.catalog.widget(BROWSER_PANE_TYPE)?.defaultSize;
   if (size === undefined) return { ok: false, note: LANDING_WORDS.deskNoPage };
-  // WO-5 (2026-11-27): the address it opens stays on this desktop, in its store, never on the board
-  const { board, stays } = splitForMaking(desk.engine, BROWSER_PANE_TYPE, { url: link.url });
   try {
-    const pane = desk.engine.ops.spawnWidget(BROWSER_PANE_TYPE, {
-      x: at.x - size.w / 2,
-      y: at.y - size.h / 2,
-      w: size.w,
-      h: size.h,
-      props: board,
-    });
-    // WO-2 (2026-11-27): a pane lives on the desktop it is made on: stamped at once, the address it opens kept here
-    homesFor(desk.engine)?.madeHere(pane, stays);
-    desk.engine.ops.setSelection([pane]);
+    // WO-5 (2026-11-27): the address it opens stays on this desktop, in its store, never on the board. WO-2: a pane
+    // lives on the desktop it is made on: stamped at once, the address it opens kept here. WO mend C (2026-11-30):
+    // both by the host's one maker (homes/host-make.ts); an address its kind's schema refuses is not kept, as before
+    const made = makeHere(
+      desk.engine,
+      BROWSER_PANE_TYPE,
+      {
+        x: at.x - size.w / 2,
+        y: at.y - size.h / 2,
+        w: size.w,
+        h: size.h,
+        props: { url: link.url },
+      },
+      { bad: "drop" },
+    );
+    if (!made.ok) return { ok: false, note: OUTCOME_WORDS.notPlaced };
+    desk.engine.ops.setSelection([made.e]);
     return { ok: true, note: OUTCOME_WORDS.placedPage };
   } catch (cause) {
     log().error("renderer.cards.desk_page_refused", "The desk refused a card's page", cause);

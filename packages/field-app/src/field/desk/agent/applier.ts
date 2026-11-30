@@ -61,6 +61,7 @@ import {
 } from "../homes/home-props";
 import { desktopOf, type HomeRoster, windowRoster } from "../homes/home-roster";
 import { type DeskHomes, homesFor } from "../homes/homes";
+import { type Made, spawnSplit } from "../homes/host-make";
 import { publishPresence } from "./presence-store";
 
 // THE WINDOW'S APPLIER (OB-3c; thinking-objects-at-work.md §5.5, CP-D13, OB-L4, OB-L5). fieldd records an intent and this
@@ -506,10 +507,14 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         );
   };
 
-  const summaryOf = (type: string, e: Entity): unknown => {
+  const summaryOf = (
+    type: string,
+    e: Entity,
+    props: Record<string, unknown> = propsOf(e),
+  ): unknown => {
     const half = halves(type);
     if (half === undefined) return null;
-    const now = half.summary(agentReadApi(propsOf(e)));
+    const now = half.summary(agentReadApi(props));
     return bytesOf(now) > OBJECT_LIMITS.NOW_BYTES ? { note: WORDS.summaryTooBig } : now;
   };
 
@@ -517,10 +522,11 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     type: string,
     e: Entity,
     livesOn: ObjectLivesOn | undefined,
+    props?: Record<string, unknown>,
   ): IntentOpenValue => ({
     kind: type,
     title: words(type).title,
-    now: summaryOf(type, e),
+    now: summaryOf(type, e, props),
     heldByUser: handOn(e),
     onScreen: isOnScreen(engine, e, onCanvas),
     // WO-4: said so fieldd refuses the open here, with the desktop it lives on
@@ -625,25 +631,20 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     }
     // WO-5 (2026-11-27): a where-made kind's props that stay (a run's address, its run, a phone's binding) never reach the
     // board: the spawn takes what travels, and this desktop's store what stays, once its home is stamped
-    const making = splitForMaking(engine, intent.kind, props);
-    // WO mend B (2026-11-28): what stays is held to the kind's schema as the spawn holds what travels; nothing is placed
-    if (making.bad.length > 0) {
-      if (made !== undefined) live?.declineMade(made);
-      return refused(intent, "bad-input", WORDS.badStays(making.refused));
-    }
     const size = widget.defaultSize;
     const spot = spotFor(engine, size, placed);
     // always the board: "on the user's desk", never inside a mat the person happens to be in
     const board = world.getResource(BoardRoot)?.root;
-    let e: Entity;
+    // WO mend C (2026-11-30): through the host's one maker (homes/host-make.ts), which splits as this did
+    let making: Made;
     try {
-      e = engine.ops.spawnWidget(intent.kind, {
+      making = spawnSplit(engine, intent.kind, {
         x: spot.x,
         y: spot.y,
         w: size.w,
         h: size.h,
         ...(board === undefined ? {} : { parent: board }),
-        props: making.board,
+        props,
         undoable: false,
       });
     } catch (cause) {
@@ -654,6 +655,12 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         cause instanceof Error ? cause.message : "The desk refused those props.",
       );
     }
+    // WO mend B (2026-11-28): what stays is held to the kind's schema as the spawn holds what travels; nothing is placed
+    if (!making.ok) {
+      if (made !== undefined) live?.declineMade(made);
+      return refused(intent, "bad-input", WORDS.badStays(making.refused));
+    }
+    const e = making.e;
     placed += 1;
     project(e);
     // WO-2 (2026-11-27): an object of a kind that lives where it is made lives on THIS desktop, the one whose window
@@ -666,14 +673,18 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
     }
     // its face's first mint adopts the made page (its spawn opens the face later in this tick: the mint reads it then)
     if (made !== undefined) live?.adoptMade(key, made);
+    // WO mend C (2026-11-30): what it was placed with, said in the place's own answer. Until this desktop's fieldd has
+    // named it the object reads as settling, its staying props at their defaults (`propsHere`), and a phone placed with
+    // a binding answered that it had none; the inverse under it already added what stays by hand
+    const after = { ...propsOf(e), ...making.stays };
     const value: IntentPlaceValue = {
       key,
       // placed by this desktop's window, it lives here (WO-4)
-      ...opened(intent.kind, e, undefined),
+      ...opened(intent.kind, e, undefined, after),
       ...(intent.title === undefined ? {} : { title: intent.title }),
     };
     return answered(intent, value, {
-      inverse: { op: "place", after: { ...propsOf(e), ...making.stays } },
+      inverse: { op: "place", after },
       changed: `Placed a ${words(intent.kind).title}`,
     });
   };
@@ -822,33 +833,39 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
       if (inverse.parent !== undefined && parent === undefined)
         return refused(intent, "conflict", WORDS.noContainer);
       // the object is gone; it comes back under a new key, and fieldd moves its ref there
-      let e: Entity;
       // WO-5 (2026-11-27): what it kept here goes back to this desktop's store, never to the board
       // WO mend B3 (2026-11-28, U3 again): put back from what this desktop kept, so never held to the bound (a run's custody
-      // alone is), as an act's undo is not
-      const back = splitForMaking(engine, inverse.type, inverse.props, whereMadeOfTypes, "back");
-      // WO mend B2: what stays that its kind's schema refuses is refused, as an act's undo refuses it (`writeProps`)
-      if (back.bad.length > 0) return refused(intent, "failed", WORDS.badStays(back.refused));
+      // alone is), as an act's undo is not. WO mend C (2026-11-30): through the host's one maker (homes/host-make.ts)
+      let back: Made;
       try {
-        e = engine.ops.spawnWidget(inverse.type, {
-          x: inverse.rect.x,
-          y: inverse.rect.y,
-          w: inverse.rect.w,
-          h: inverse.rect.h,
-          ...(parent === undefined ? {} : { parent }),
-          props: back.board,
-          undoable: false,
-        });
+        back = spawnSplit(
+          engine,
+          inverse.type,
+          {
+            x: inverse.rect.x,
+            y: inverse.rect.y,
+            w: inverse.rect.w,
+            h: inverse.rect.h,
+            ...(parent === undefined ? {} : { parent }),
+            props: inverse.props,
+            undoable: false,
+          },
+          { put: "back" },
+        );
       } catch {
         return refused(intent, "gone", WORDS.gone);
       }
+      // WO mend B2: what stays that its kind's schema refuses is refused, as an act's undo refuses it (`writeProps`)
+      if (!back.ok) return refused(intent, "failed", WORDS.badStays(back.refused));
+      const e = back.e;
+      const stays = back.stays;
       project(e);
       const key = session.store.keyOf(e) as string | undefined;
       const homes = homesNow;
       if (inverse.home === undefined)
         // WO-2 (2026-11-27): put back by this desktop's window, with the props it had: stamped here at once (a kind that
         // lives everywhere stamps nothing; an object removed with no home is one made here now)
-        homes?.madeHere(e, back.stays);
+        homes?.madeHere(e, stays);
       else {
         // WO mend B (2026-11-28): the home it carried, put back whole in the same task as the spawn, before the homes'
         // scan can take it for a making here. Where it lived here, what it kept follows its ref to the new key (fieldd's
@@ -865,7 +882,7 @@ export function createDeskApplier(desk: MountedDesk, deps: ApplierDeps = {}): De
         );
         world.sync();
         if (homes !== null && key !== undefined && recorded.device === homes.device())
-          keepOnceHere(homes, key, back.stays);
+          keepOnceHere(homes, key, stays);
       }
       return key === undefined
         ? refused(intent, "failed", "The object did not reach the desk.")
