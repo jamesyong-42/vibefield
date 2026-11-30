@@ -12510,6 +12510,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       stand only for a grant fieldd refused (above, "The spark's transcript"). A reply as it arrives ends in the
       Mac's caret, in tertiary ink and 1 after the last word, at the phone's size: 2 wide and 17 tall, corners 1,
       its foot 2 under the baseline.
+      *Amended 2026-11-30 (track HR, slice HR-V7; the landing smokes' review, its finding 3):* the phone draws the
+      Mac's Not available for a spark whose run History's service holds no session of yet while that service is not
+      serving (§8 "The thread's states", as amended 2026-11-30), from the service's own status on the keeping
+      desktop. It stands in the flow as on the Mac, after the thread's own rows (your bubble and its receipt) and
+      before Thinking…, in Catching up…'s sizes above: both lines with the mark at work while the service starts,
+      restarts or rebuilds; the first line alone with the mark at rest while it is not set up, failed or stopped. It
+      has no **Try again**: the phone holds no door that starts History's service again, and a service coming back
+      by itself takes the state away when it serves. Not drawn while the service serves, before its status is heard,
+      over a spark's hello, or while the keeping desktop is away (the away line says why).
     - **No second road** (track HR, 2026-11-26; HR-D16, ruled by James; slice HR-V7). When the keeping desktop's
       History can't be read and the phone holds nothing of the conversation, the thread's place holds as the
       phone's History does (§8 "The phone's History waits in the hold"), with the mark at rest, since no work moves,

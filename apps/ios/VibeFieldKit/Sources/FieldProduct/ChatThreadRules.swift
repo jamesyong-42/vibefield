@@ -363,6 +363,10 @@ public enum ChatThreadFlowItem: Sendable, Equatable, Identifiable {
   case act(key: String, what: String, words: String, crew: String?, lead: Bool)
   case thinking(key: String, words: String, lead: Bool)
   case catchingUp(key: String, words: String)
+  /// HR-V7 (2026-11-30) — no session of the spark held and History's service on the keeping desktop not serving: the
+  /// thread's Not available state in the flow, after its own rows and before Thinking… (the model's, never the
+  /// flow's: `ChatThreadModels.model`). `under` is nil for a service that is not coming back by itself, whose mark rests
+  case unavailable(key: String, line: String, under: String?, resting: Bool)
 
   public var id: String { key }
 
@@ -372,7 +376,7 @@ public enum ChatThreadFlowItem: Sendable, Equatable, Identifiable {
       .conversation(let key, _), .day(let key, _), .prompt(let key, _, _, _, _, _, _),
       .omitted(let key, _, _, _, _, _), .answer(let key, _, _, _, _), .run(let key, _, _, _, _, _, _, _),
       .compaction(let key, _, _, _, _), .failed(let key, _, _), .say(let key, _, _, _), .act(let key, _, _, _, _),
-      .thinking(let key, _, _), .catchingUp(let key, _):
+      .thinking(let key, _, _), .catchingUp(let key, _), .unavailable(let key, _, _, _):
       key
     }
   }

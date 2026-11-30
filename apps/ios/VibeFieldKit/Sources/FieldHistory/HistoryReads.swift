@@ -555,6 +555,20 @@ public final class HistoryDesktopReader: Identifiable {
     }
   }
 
+  /// HR-V7 (2026-11-30; DESIGN.md §8 "The thread's states", Not available) — the push of this desktop's History status
+  /// (`index.status.subscribe`, the feed the desktop's own windows hear), for Chat's thread: `heard` takes the daemon's
+  /// phase of each frame (`rosettad.phase`; nil in a frame that carries none). Nil while this reader has no door or is
+  /// closed, and when the door refuses the push (a desktop from before it): nothing is heard then. The caller cancels it.
+  public func watchService(_ heard: @escaping @MainActor (String?) -> Void) async -> HistoryTailHandle? {
+    guard let door, !closed else { return nil }
+    let frame: @MainActor (JSONValue) -> Void = { value in
+      guard let status = try? IndexStatusResult(json: value) else { return }
+      heard(status.daemonPhase)
+    }
+    return try? await door.tail(
+      "index.status.subscribe", params: nil, shape: .stream, onSnapshot: frame, onDelta: frame)
+  }
+
   // MARK: A clear on the desktop (HR-V7)
 
   /// HR-V7 (2026-11-27, S4.2, S16 item 6; DESIGN.md §9 "History on the phone") — the desktop says History cleared

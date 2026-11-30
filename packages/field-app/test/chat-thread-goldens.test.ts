@@ -25,6 +25,7 @@ import {
   SparkTranscriptServerFrame,
   VIBEFIELD_MCP_SERVER,
 } from "@vibefield/contracts";
+import type { IndexStatus } from "@vibefield/contracts/agent-index";
 import type {
   ConversationTurn,
   McpCalls,
@@ -41,6 +42,7 @@ import {
   threadFactsOf,
   threadFlowOf,
 } from "../src/chat/thread-facts";
+import { threadHistoryOf } from "../src/chat/thread-history";
 import { sparkIsNew } from "../src/chat/thread-items";
 import { threadSpineOf } from "../src/chat/thread-spine";
 import {
@@ -1696,6 +1698,34 @@ function wordsGolden() {
   };
 }
 
+// ── History's service with no session held (HR-V7, 2026-11-30; DESIGN.md §8 "The thread's states", Not available) ──
+
+/** Every phase fieldd's supervisor publishes, and one this build has not heard of: the inputs, not a rule. */
+const HISTORY_PHASES = [
+  "ready",
+  "starting",
+  "restarting",
+  "rebuilding",
+  "unconfigured",
+  "failed",
+  "stopped",
+  "a-phase-not-heard-of",
+] as const;
+
+/** The thread's fold of History's status (`threadHistoryOf`), over the contracts' status with each daemon phase: what
+ * the phone's `ChatThreadHistory.of` must say of the same `rosettad`, decoded by its own reader. */
+function historyGolden() {
+  const status = fixture("index-status.valid") as unknown as IndexStatus;
+  return {
+    "//": GENERATED,
+    unheard: threadHistoryOf(undefined),
+    phases: HISTORY_PHASES.map((phase) => {
+      const rosettad = { ...status.rosettad, phase };
+      return { rosettad, history: threadHistoryOf({ ...status, rosettad }) };
+    }),
+  };
+}
+
 // ── a reply as it arrives: the handoff (S18; HR-V5b) ──
 
 /** One step of a streamed reply: the time, the frame of the record's socket heard then (or none), and the view's
@@ -1923,5 +1953,9 @@ describe("the thread's goldens (S20.4): what the Mac draws, for the phone's port
 
   it("a reply as it arrives (S18): the handoff, step by step", () => {
     holds("chat-thread-stream.golden.json", streamGolden());
+  });
+
+  it("History's service with no session held (HR-V7): the fold, phase by phase", () => {
+    holds("chat-thread-history.golden.json", historyGolden());
   });
 });

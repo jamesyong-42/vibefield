@@ -25,6 +25,40 @@ import Foundation
 // - a session the service is still reading (its first read, or withheld behind it) with nothing held: the reading hold;
 //   a newest session History holds with no turn yet is no hold: its rows are drawn (HR-V7, 2026-11-28).
 // Catching up… stands at the flow's foot while the service reads again and the thread keeps what it holds (HR-D5).
+// HR-V7 (2026-11-30; DESIGN.md §8 "The thread's states", Not available, as amended 2026-11-30) — no session of the
+// spark held, the keeping desktop answering, and History's service on it not serving: History's service writes the
+// spine, so no session of a new run is ever named, and the flow draws its own rows and then the Mac's Not available
+// state, before Thinking…, never a blank where a reply would be. A service starting, restarting or rebuilding (or in a
+// phase this build has not heard of) says both lines, its mark at work; one not set up, failed or stopped says the first
+// line alone, its mark at rest. No Try again: the phone holds no door that starts History's service again (the Mac's
+// press over a failed one is History's restart), and a service coming back by itself leaves the state at ready. Not
+// over a spark's hello, and never a guess: a status not heard yet draws nothing. "‹name›'s earlier conversation isn't in
+// History." is not said over it: with the service down that would be a guess.
+
+/// History's service on the keeping desktop as the thread says it while no session of the spark is held: the Mac's fold
+/// of `IndexStatus.rosettad.phase` (`threadHistoryOf`), phase for phase, held to the Mac's by
+/// `chat-thread-history.golden.json`.
+public enum ChatThreadHistory: Sendable, Equatable {
+  /// `ready`: a session not named yet is an ordinary first turn (the Mac's null)
+  case serving
+  /// starting, restarting, rebuilding, or a phase this build has not heard of: it comes back by itself
+  case coming
+  /// the supervisor gave up on it: only a restart leaves it (the Mac's Try again; the phone holds no such door)
+  case failed
+  /// not set up, or stopped: nothing in Chat can start it
+  case resting
+
+  /// The phases besides `failed` that the supervisor does not leave by itself (the Mac's `HISTORY_RESTING`).
+  public static let restingPhases: Set<String> = ["unconfigured", "stopped"]
+
+  /// The service's fold of its daemon's phase; nil while no phase is heard (never a guess).
+  public static func of(phase: String?) -> ChatThreadHistory? {
+    guard let phase else { return nil }
+    if phase == "ready" { return .serving }
+    if phase == "failed" { return .failed }
+    return restingPhases.contains(phase) ? .resting : .coming
+  }
+}
 
 /// How the keeping desktop answers the phone.
 public enum ChatThreadStanding: Sendable, Equatable {
@@ -91,11 +125,13 @@ public struct ChatThreadModelInput: Sendable {
   public let locale: Locale
   public let timeZone: TimeZone
   public let starters: [ChatStarter]?
+  /// HR-V7 (2026-11-30) — History's service on the keeping desktop, as its status last said; nil while none is heard
+  public let history: ChatThreadHistory?
 
   public init(
     spark: ChatThreadSpark, desktop: String, standing: ChatThreadStanding, reading: SparkTranscriptReading,
     writesSpine: Bool?, feed: ChatThreadFeed, pending: [ChatPendingSay] = [], whole: Bool = false, now: Int64,
-    locale: Locale, timeZone: TimeZone, starters: [ChatStarter]? = nil
+    locale: Locale, timeZone: TimeZone, starters: [ChatStarter]? = nil, history: ChatThreadHistory? = nil
   ) {
     self.spark = spark
     self.desktop = desktop
@@ -109,6 +145,7 @@ public struct ChatThreadModelInput: Sendable {
     self.locale = locale
     self.timeZone = timeZone
     self.starters = starters
+    self.history = history
   }
 }
 
@@ -177,11 +214,43 @@ public enum ChatThreadModels {
     // Catching up… at the foot while a session of the chain is read again, or still read behind its first read
     let catchingUp = reads.contains { $0 == .catchingUp || $0 == .withheld }
     let facts = ChatThreadRules.facts(spark: spark, reading: input.reading, spine: spine, pending: input.pending)
-    let rows = ChatThreadRules.flow(
+    var rows = ChatThreadRules.flow(
       ChatThreadFlowInput(
         spark: spark, reading: input.reading, spine: spine, facts: facts, turns: input.feed.turns(of: chain),
         catchingUp: catchingUp, now: input.now, locale: input.locale, timeZone: input.timeZone,
         starters: input.starters))
+    // no session held and History's service not serving: Not available after the thread's rows, before Thinking…;
+    // the line that History does not hold the conversation is not said over it, since nothing could list the runs
+    // (the Mac's `historyDown`, 2026-11-30)
+    if chain.isEmpty, !away, let down = input.history, down != .serving, !rows.contains(where: \.isHello) {
+      let state = ChatThreadFlowItem.unavailable(
+        key: "unavailable", line: ChatFlowWords.unavailable(name),
+        under: down == .coming ? ChatFlowWords.restarting : nil, resting: down != .coming)
+      rows.removeAll(where: \.isNotHeld)
+      rows.insert(state, at: rows.firstIndex(where: \.isFoot) ?? rows.count)
+    }
     return ChatThreadModel(hold: nil, rows: rows, away: away, spine: spine)
+  }
+}
+
+extension ChatThreadFlowItem {
+  /// a new spark's hello: it has no conversation yet
+  fileprivate var isHello: Bool {
+    if case .hello = self { return true }
+    return false
+  }
+
+  /// "‹name›'s earlier conversation isn't in History."
+  fileprivate var isNotHeld: Bool {
+    if case .honest(_, .notHeld, _) = self { return true }
+    return false
+  }
+
+  /// the flow's foot: Thinking…, or Catching up…
+  fileprivate var isFoot: Bool {
+    switch self {
+    case .thinking, .catchingUp: true
+    default: false
+    }
   }
 }

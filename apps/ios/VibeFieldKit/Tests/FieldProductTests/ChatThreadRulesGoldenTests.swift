@@ -135,6 +135,29 @@ struct ChatThreadRulesGoldenTests {
     #expect(view["mediaPlay"] == .string(ChatFlowWords.mediaPlay))
   }
 
+  @Test("HR-V7 (2026-11-30) — History's service with no session held: the phone reads and folds each phase as the Mac")
+  func history() throws {
+    let golden = try Self.golden("chat-thread-history.golden")
+    let unheard = ChatThreadHistory.of(phase: nil)
+    #expect(golden["unheard"] == .null && unheard == nil, "nothing heard is never a guess")
+    let phases = try #require(golden["phases"]?.arrayValue)
+    #expect(phases.count == 8)
+    for row in phases {
+      let rosettad = try #require(row["rosettad"])
+      // the phone's own reader of the status, over the Mac's `rosettad`
+      let status = try IndexStatusResult(json: .object(["phase": .string("unknown"), "rosettad": rosettad]))
+      let phase = status.daemonPhase ?? "(none)"
+      let said: JSONValue =
+        switch ChatThreadHistory.of(phase: status.daemonPhase) {
+        case nil, .serving?: .null
+        case .coming?: .string("coming")
+        case .failed?: .string("failed")
+        case .resting?: .string("resting")
+        }
+      #expect(said == row["history"], "\(phase): the phone says \(said)")
+    }
+  }
+
   // MARK: - The goldens' input
 
   static func golden(_ name: String) throws -> JSONValue {
@@ -271,6 +294,12 @@ struct ChatThreadRulesGoldenTests {
     case .catchingUp(_, let words):
       fields["kind"] = .string("catching-up")
       fields["words"] = .string(words)
+    case .unavailable(_, let line, let under, let resting):
+      // the model's, never the flow's: no flow golden holds it (the Mac draws it outside `threadFlowOf`)
+      fields["kind"] = .string("unavailable")
+      fields["line"] = .string(line)
+      fields["under"] = under.map(JSONValue.string) ?? .null
+      fields["resting"] = .bool(resting)
     }
     return .object(fields)
   }

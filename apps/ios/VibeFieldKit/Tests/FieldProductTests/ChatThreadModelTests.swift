@@ -41,11 +41,11 @@ struct ChatThreadModelTests {
       raw: [run: raw])
   }
 
-  static func spark(new: Bool = false, live: String? = nil) -> ChatThreadSpark {
+  static func spark(new: Bool = false, live: String? = nil, working: Bool = false) -> ChatThreadSpark {
     ChatThreadSpark(
       facts: ChatFlowSpark(
         name: "Vela", seed: 7, status: .ready, turnedAt: new ? nil : "2026-11-02T09:05:00.000Z", isNew: new,
-        awake: true, blocked: false, waiting: false, working: false),
+        awake: true, blocked: false, waiting: false, working: working),
       historyClearedAt: nil, live: live)
   }
 
@@ -57,12 +57,14 @@ struct ChatThreadModelTests {
 
   static func model(
     reading: SparkTranscriptReading = reading(session: "s1"), standing: ChatThreadStanding = .answering,
-    writesSpine: Bool? = true, feed: ChatThreadFeed = ChatThreadFeed(), spark: ChatThreadSpark = spark()
+    writesSpine: Bool? = true, feed: ChatThreadFeed = ChatThreadFeed(), spark: ChatThreadSpark = spark(),
+    pending: [ChatPendingSay] = [], history: ChatThreadHistory? = nil
   ) -> ChatThreadModel {
     ChatThreadModels.model(
       ChatThreadModelInput(
         spark: spark, desktop: "studio", standing: standing, reading: reading, writesSpine: writesSpine, feed: feed,
-        now: at + 60_000, locale: Locale(identifier: "en_US_POSIX"), timeZone: TimeZone(identifier: "UTC") ?? .gmt))
+        pending: pending, now: at + 60_000, locale: Locale(identifier: "en_US_POSIX"),
+        timeZone: TimeZone(identifier: "UTC") ?? .gmt, history: history))
   }
 
   static func held(_ session: String = "s1") -> ChatThreadFeed {
@@ -238,5 +240,88 @@ struct ChatThreadModelTests {
       return
     }
     #expect(words.hasPrefix("Hi, I'm Vela."))
+  }
+
+  // MARK: - HR-V7 (2026-11-30): no session held and History's service not serving
+
+  /// Your send, pressed a minute before the model's now: its bubble stands with nothing of the run's held.
+  static let sent = ChatPendingSay(
+    requestId: "rq-1", text: "Run the tests", chips: [], at: "2026-11-27T10:00:30.000Z", state: "delivered")
+
+  /// The Not available state as the flow draws it with no session held.
+  static func notAvailable(coming: Bool) -> ChatThreadFlowItem {
+    .unavailable(
+      key: "unavailable", line: "Vela's conversation isn't available right now.",
+      under: coming ? "VibeField is restarting it." : nil, resting: !coming)
+  }
+
+  @Test("the service's fold is the Mac's: ready serves, failed apart, two phases rest, every other comes, none is nil")
+  func historyFold() {
+    #expect(ChatThreadHistory.of(phase: nil) == nil)
+    #expect(ChatThreadHistory.of(phase: "ready") == .serving)
+    #expect(ChatThreadHistory.of(phase: "failed") == .failed)
+    for phase in ["unconfigured", "stopped"] { #expect(ChatThreadHistory.of(phase: phase) == .resting) }
+    for phase in ["starting", "restarting", "rebuilding", "a-phase-not-heard-of"] {
+      #expect(ChatThreadHistory.of(phase: phase) == .coming, "\(phase)")
+    }
+  }
+
+  @Test("no session held, the service not set up, failed or stopped: your bubble, then the first line alone, at rest")
+  func notAvailableResting() {
+    for phase in ["unconfigured", "failed", "stopped"] {
+      let model = Self.model(
+        reading: Self.reading(session: nil), pending: [Self.sent], history: .of(phase: phase))
+      #expect(model.hold == nil && model.spine.chain.isEmpty, "\(phase)")
+      guard let at = model.rows.firstIndex(where: { $0.key == "unavailable" }) else {
+        Issue.record("\(phase): no Not available after the bubble: \(model.rows)")
+        continue
+      }
+      #expect(model.rows[at] == Self.notAvailable(coming: false), "\(phase)")
+      #expect(at == model.rows.count - 1, "\(phase): the state is the flow's last row")
+      let guessed = model.rows.contains { if case .honest(_, .notHeld, _) = $0 { true } else { false } }
+      #expect(!guessed, "\(phase): never \"isn't in History\" over Not available")
+      guard at > 0, case .say(_, let text, _, _) = model.rows[at - 1] else {
+        Issue.record("\(phase): the bubble does not stand before the state: \(model.rows)")
+        continue
+      }
+      #expect(text == "Run the tests")
+    }
+  }
+
+  @Test("no session held, the service starting, restarting or rebuilding: both lines, at work, before Thinking…")
+  func notAvailableComing() {
+    for phase in ["starting", "restarting", "rebuilding", "a-phase-not-heard-of"] {
+      let model = Self.model(
+        reading: Self.reading(session: nil), spark: Self.spark(live: Self.run, working: true), pending: [Self.sent],
+        history: .of(phase: phase))
+      #expect(model.hold == nil, "\(phase)")
+      let kinds = model.rows.suffix(3).map(\.key)
+      #expect(kinds.count == 3 && kinds[1] == "unavailable" && kinds[2] == "tail", "\(phase): \(model.rows)")
+      #expect(model.rows.first { $0.key == "unavailable" } == Self.notAvailable(coming: true), "\(phase)")
+      guard case .thinking? = model.rows.last else {
+        Issue.record("\(phase): Thinking… is not the foot: \(model.rows)")
+        continue
+      }
+    }
+  }
+
+  @Test("never while the service serves, before a status is heard, over a hello, with the desktop away, or a chain held")
+  func notAvailableNotDrawn() {
+    let chainless = Self.reading(session: nil)
+    let serving = Self.model(reading: chainless, pending: [Self.sent], history: .serving)
+    let unheard = Self.model(reading: chainless, pending: [Self.sent], history: nil)
+    #expect(serving.rows == unheard.rows, "an ordinary first turn either way")
+    #expect(!serving.rows.contains { $0.key == "unavailable" })
+    let judged = serving.rows.contains { if case .honest(_, .notHeld, _) = $0 { true } else { false } }
+    #expect(judged, "while the service serves the run's unbound line is judged as written")
+    let hello = Self.model(
+      reading: chainless, spark: Self.spark(new: true, live: Self.run), history: .resting)
+    #expect(!hello.rows.contains { $0.key == "unavailable" }, "a spark that has not worked has no conversation yet")
+    let away = Self.model(reading: chainless, standing: .silent, pending: [Self.sent], history: .resting)
+    #expect(away.away && !away.rows.contains { $0.key == "unavailable" }, "the away line says why")
+    // a session named: the chain's own holds stand, as before
+    let named = Self.model(feed: Self.held(), history: .resting)
+    #expect(named.hold == nil && !named.rows.contains { $0.key == "unavailable" })
+    #expect(Self.model(history: .coming).hold == .reading(line: "Reading Vela's conversation…"))
   }
 }

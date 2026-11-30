@@ -451,7 +451,10 @@ struct ChatThreadView: View {
         .accessibilityElement(children: .combine)
       }
     case .catchingUp(_, let words):
-      ChatCatchingUp(words: words)
+      ChatFlowHold(line: words)
+    case .unavailable(_, let line, let under, let resting):
+      // HR-V7 (2026-11-30) — no session held and History's service not serving: the Mac's state, in the flow
+      ChatFlowHold(line: line, under: under, resting: resting)
     }
   }
 
@@ -669,26 +672,39 @@ struct ChatDots: View {
   }
 }
 
-// MARK: - Catching up…
+// MARK: - Catching up…, and Not available in the flow
 
 /// HR-D5 — while History's service reads again, the thread keeps what it holds and says so at its foot, in the hold's
 /// sizes (§8, the first read): the living mark in its box of 99 × 44, its line 26 under it, 14 regular secondary.
-struct ChatCatchingUp: View {
-  let words: String
+/// HR-V7 (2026-11-30) — and the Not available state where no session is held and History's service is not serving,
+/// in the same sizes: what stands under the line 4 under it, 12.5 regular tertiary, and the mark at rest for a service
+/// that is not coming back by itself.
+struct ChatFlowHold: View {
+  let line: String
+  var under: String?
+  var resting = false
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     VStack(spacing: HistoryOpening.wordsUnder) {
-      LivingMark(ground: LivingMark.Ground(scheme), width: HistoryOpening.markBox.width)
+      LivingMark(ground: LivingMark.Ground(scheme), width: HistoryOpening.markBox.width, resting: resting)
         .frame(width: HistoryOpening.markBox.width, height: HistoryOpening.markBox.height)
-      Text(words)
-        .font(ChromeType.sans(HistoryOpening.lineSize))
-        .foregroundStyle(ChromePalette.inkSecondary)
+      VStack(spacing: HistoryOpening.subUnder) {
+        Text(line)
+          .font(ChromeType.sans(HistoryOpening.lineSize))
+          .foregroundStyle(ChromePalette.inkSecondary)
+        if let under {
+          Text(under)
+            .font(ChromeType.sans(HistoryOpening.subSize))
+            .foregroundStyle(ChromePalette.inkTertiary)
+        }
+      }
+      .multilineTextAlignment(.center)
     }
     .frame(maxWidth: .infinity)
     .padding(.vertical, 8)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(words)
+    .accessibilityLabel(under.map { "\(line) \($0)" } ?? line)
   }
 }
 

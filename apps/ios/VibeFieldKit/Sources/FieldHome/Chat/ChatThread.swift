@@ -368,6 +368,14 @@ final class ChatThread {
   /// judged in each render against the conversation's newest turn and kept after it (the Mac's `useStreamPreviews`):
   /// not observed, so keeping it draws nothing again.
   @ObservationIgnored private var previews: ChatStreamPreviews = [:]
+  /// HR-V7 (2026-11-30; DESIGN.md §8 "The thread's states", Not available) — History's service on the keeping desktop
+  /// as its pushed status last said, while the thread is open; nil before a frame is heard, after `close()`, and where
+  /// no push can be had (never a guess)
+  private(set) var service: ChatThreadHistory?
+  /// the push of that status while the thread is open, and the ask that opens it (a later ask supersedes it)
+  @ObservationIgnored private var serviceWatch: HistoryTailHandle?
+  @ObservationIgnored private var serviceAsk = 0
+  @ObservationIgnored private var serviceOpening = false
   /// A send, or the head's Wake, holds the thread: one act at a time.
   private(set) var busy = false
   /// The head's Wake runs ("Waking…").
@@ -425,6 +433,7 @@ final class ChatThread {
       heldChain = nil
     }
     defer { follow() }
+    watchService(on: device)
     guard reader == nil, let made = feed.reader(spark: spark, device: device, whole: earlier, held: held) else {
       return
     }
@@ -434,6 +443,11 @@ final class ChatThread {
 
   /// The thread leaves: its reader and its chain close, and what they last held is kept for the next open.
   func close() {
+    serviceAsk += 1
+    serviceOpening = false
+    serviceWatch?.cancel()
+    serviceWatch = nil
+    service = nil
     if let chain {
       chain.close()
       heldChain = chain
@@ -444,6 +458,30 @@ final class ChatThread {
     heldSpine = reader.writesSpine ?? heldSpine
     reader.cancel()
     self.reader = nil
+  }
+
+  /// HR-V7 (2026-11-30) — hear History's service on the keeping desktop while the thread is open: the push of its
+  /// status over History's own door to that desktop (`ChatFeed.service`). Again is a no-op; with no road nothing is
+  /// heard, and the thread draws no state of the service.
+  private func watchService(on device: String?) {
+    guard serviceWatch == nil, !serviceOpening, let watch = feed.service(on: device) else { return }
+    serviceAsk += 1
+    serviceOpening = true
+    let ask = serviceAsk
+    Task { [weak self] in
+      let handle = await watch { [weak self] phase in
+        guard let self, self.serviceAsk == ask else { return }
+        let next = ChatThreadHistory.of(phase: phase)
+        if next != self.service { self.service = next }
+      }
+      // closed, or asked again, while the push opened: it is not this thread's any more
+      guard let self, self.serviceAsk == ask else {
+        handle?.cancel()
+        return
+      }
+      self.serviceOpening = false
+      self.serviceWatch = handle
+    }
   }
 
   /// HR-V7 — the record moved: the chain follows the sessions its spine names now (the newest read first).
@@ -480,7 +518,8 @@ final class ChatThread {
       ChatThreadModelInput(
         spark: Self.threadSpark(of: entry), desktop: away?.name ?? feed.desktopName(entry.spark.device),
         standing: Self.standing(away), reading: reading, writesSpine: writesSpine, feed: conversation,
-        pending: feed.sends.of(spark), whole: earlier, now: now, locale: .current, timeZone: .current))
+        pending: feed.sends.of(spark), whole: earlier, now: now, locale: .current, timeZone: .current,
+        history: service))
   }
 
   /// How the keeping desktop answers, as the thread's holds say it: a build the home cannot merge is not answering.

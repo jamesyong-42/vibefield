@@ -1039,4 +1039,64 @@ struct ChatThreadTests {
     let incompatible = ChatAway(device: Self.studio, name: "studio", standing: .incompatible, carried: true)
     #expect(ChatThread.standing(incompatible) == .silent)
   }
+
+  // MARK: - HR-V7 (2026-11-30): History's service on the keeping desktop
+
+  /// History's status on each desktop, pushed, scripted: the desktops asked, the last push's `heard`, the cancels.
+  @MainActor
+  final class Service {
+    var asked: [String] = []
+    var heard: (@MainActor (String?) -> Void)?
+    var cancelled = 0
+
+    var road: ChatFeed.ServiceRoad {
+      { device, heard in
+        self.asked.append(device)
+        self.heard = heard
+        return HistoryTailHandle { self.cancelled += 1 }
+      }
+    }
+  }
+
+  @Test("no session held: the thread hears History's service on the spark's desktop, says Not available while it does not serve, and lets the push go when it leaves")
+  func serviceNotServing() async throws {
+    let door = Door()
+    let service = Service()
+    let feed = ChatFeed()
+    feed.attach(door, home: Self.studio, service: service.road, names: [Self.studio: "studio", Self.loft: "loft"])
+    for _ in 0..<200 where !(feed.reading.heard && feed.reading.needsHeard) {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+    let vela = try entry(Self.vela, in: entries(feed))
+    let thread = ChatThread(spark: Self.vela, feed: feed)
+    thread.open(device: Self.loft)
+    await settle("the push asked") { service.heard != nil }
+    #expect(service.asked == [Self.loft])
+    let reader = try #require(door.readers.first?.reader)
+    reader.reading = Self.reading(you: nil)
+    func state() -> ChatThreadFlowItem? {
+      thread.model(vela, away: nil, now: 0).rows.first { $0.key == "unavailable" }
+    }
+    #expect(state() == nil, "nothing heard yet: never a guess")
+    service.heard?("unconfigured")
+    #expect(
+      state()
+        == .unavailable(
+          key: "unavailable", line: "Vela's conversation isn't available right now.", under: nil, resting: true))
+    service.heard?("restarting")
+    #expect(
+      state()
+        == .unavailable(
+          key: "unavailable", line: "Vela's conversation isn't available right now.",
+          under: "VibeField is restarting it.", resting: false))
+    service.heard?("ready")
+    #expect(state() == nil, "a session not named yet is an ordinary first turn")
+    thread.open(device: Self.loft)
+    #expect(service.asked.count == 1, "again is a no-op")
+    thread.close()
+    await settle("the push let go") { service.cancelled == 1 }
+    #expect(service.cancelled == 1 && thread.service == nil)
+    service.heard?("failed")
+    #expect(thread.service == nil, "a frame after it left is not the thread's")
+  }
 }

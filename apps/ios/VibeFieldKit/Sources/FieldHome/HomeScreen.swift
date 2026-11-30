@@ -1401,6 +1401,10 @@ public struct HomeScreen: View {
         guard let link else { return HistoryDirectPlane(ticket: { _ in throw CancellationError() }, session: { nil }) }
         return historyDirectPlane(device, link: link)
       },
+      // HR-V7 (2026-11-30) — a thread hears History's service on the keeping desktop over History's own door to it
+      service: { [weak desktops = historyDesktops] device, heard in
+        await desktops?.reader(for: device)?.watchService(heard)
+      },
       names: Dictionary(linkDesktops.map { ($0.deviceId, $0.name) }, uniquingKeysWith: { first, _ in first }))
   }
 

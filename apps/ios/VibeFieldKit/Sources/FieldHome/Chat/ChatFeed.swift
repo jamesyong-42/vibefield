@@ -132,6 +132,16 @@ final class ChatFeed {
   /// HR-V7 — the desktops' names by device, as the link says them, for the thread's holds.
   @ObservationIgnored private var names: [String: String] = [:]
 
+  /// HR-V7 (2026-11-30; DESIGN.md §8 "The thread's states", Not available) — how a thread hears History's service on
+  /// the desktop that keeps its spark: the push of that desktop's status over History's own door to it
+  /// (`HistoryDesktopReader.watchService`), each frame's daemon phase to `heard`; nil when no push can be had.
+  typealias ServiceRoad = @MainActor (
+    _ device: String, _ heard: @escaping @MainActor (String?) -> Void
+  ) async -> HistoryTailHandle?
+  typealias ServiceWatch = @MainActor (_ heard: @escaping @MainActor (String?) -> Void) async -> HistoryTailHandle?
+
+  @ObservationIgnored private var serviceRoad: ServiceRoad?
+
   /// History's direct road over the plane History reads a desktop by (`HomeScreen.historyDirectPlane`).
   static func direct(_ plane: @escaping @MainActor (String) -> HistoryDirectPlane) -> ConversationRoad {
     { device in
@@ -146,17 +156,26 @@ final class ChatFeed {
     return road(desktop)
   }
 
+  /// HR-V7 (2026-11-30) — the push of History's service status on `device` (nil: the home), or none.
+  func service(on device: String?) -> ServiceWatch? {
+    guard let serviceRoad, let desktop = device ?? home else { return nil }
+    return { heard in await serviceRoad(desktop, heard) }
+  }
+
   /// A desktop's name as the link says it (nil: the home's), else "your home", as Chat's list says it.
   func desktopName(_ device: String?) -> String {
     (device ?? home).flatMap { names[$0] } ?? "your home"
   }
 
   /// The home's door, handed over when it changes (nil: none, the last word stands). `conversation`: the road a
-  /// thread reads its conversation by (HR-V7); `names`: the desktops' names by device.
+  /// thread reads its conversation by (HR-V7); `service`: how it hears History's service there (HR-V7, 2026-11-30);
+  /// `names`: the desktops' names by device.
   func attach(
-    _ door: (any ChatDoor)?, home: String?, conversation: ConversationRoad? = nil, names: [String: String] = [:]
+    _ door: (any ChatDoor)?, home: String?, conversation: ConversationRoad? = nil, service: ServiceRoad? = nil,
+    names: [String: String] = [:]
   ) {
     road = conversation
+    serviceRoad = service
     self.names = names
     if door === self.door, home == self.home { return }
     if door !== self.door { doorTurn += 1 }
