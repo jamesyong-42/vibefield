@@ -1,3 +1,4 @@
+import { IndexSessionsResult } from "@vibefield/contracts";
 import type { FielddHandle } from "@vibefield/fieldd-supervisor";
 import type { BrowserWindow } from "electron";
 import type { StagedTypedAgent } from "./typed-agent";
@@ -87,6 +88,31 @@ const HISTORY_ROOM = `document.querySelector('[data-cover-view="history"] .vf-hi
 
 /** The chosen session's row in the room. */
 const CHOSEN_ROW = `${HISTORY_ROOM}?.querySelector(".ah-session-list-item.is-selected")`;
+
+/** Choose the session `id` (rosetta's, its row's `data-motion-key`) in the room: one step per evaluation, "chosen"
+ * once its row is. Its project is the one the History rung chose; a project not chosen (a later row moved the room)
+ * is chosen again, the first one, or a folded section (Temporary) opened (PJ-4, H5).
+ * prf-9's mend (2026-11-30; HR-D1): every session run in VibeField is taken in, so the seed's project holds this
+ * smoke's own runs too (the typed rows and the launch run in the seed's work folder), newest first, one of them still
+ * live: the project's first row is no longer the seed. */
+export const chooseSession = (id: string): string => `(() => {
+  const room = ${HISTORY_ROOM};
+  if (!room) return "no room";
+  const session = room.querySelector(${JSON.stringify(`.ah-session-list-item[data-motion-key=${JSON.stringify(id)}]`)});
+  if (session) {
+    if (session.classList.contains("is-selected")) return "chosen";
+    // PJ-4: a row with a host act is a box; its covering button chooses
+    (session.querySelector(".ah-session-list-item__hit") ?? session).click();
+    return "session";
+  }
+  if (room.querySelector(".ah-session-list-item")) return "rows, not the seed's";
+  const project = room.querySelector(".ah-project-list-item");
+  // a project row with a host act (H4) is a box: its covering button chooses
+  if (project && !project.classList.contains("is-selected")) (project.querySelector(".ah-project-list-item__hit") ?? project).click();
+  // PJ-4 (H5): a project in a folded section (Temporary) opens its fold first
+  if (!project) room.querySelector('.ah-fold[aria-expanded="false"]')?.click();
+  return "project";
+})()`;
 
 /** The chosen session's own act as its row draws it now (R4): Resume, or Jump to while it
  * runs here — the act's label its name, its glyph the act's; none there, the row's reason. */
@@ -232,28 +258,23 @@ async function jumpToSteps(
   const verdict: Record<string, unknown> = {};
 
   // 1. History, the seeded session chosen (the History rung left it chosen;
-  //    chosen again here if a later row moved the room).
+  //    chosen again here if a later row moved the room): its own row, by
+  //    rosetta's id as fieldd's index names the seed (prf-9's mend, HR-D1:
+  //    `chooseSession`), never the project's first row.
+  const seeded = await untilValue(
+    "the seeded session in fieldd's index",
+    async () =>
+      IndexSessionsResult.parse(
+        await opts.handle.client.request("index.sessions", { nativeSessionIds: [native] }),
+      ).rows[0]?.sessionId ?? null,
+    (id) => id !== null,
+    30_000,
+  );
+  if (seeded === null) throw new Error("unreachable: the seed has no row in index.sessions");
   await toView("history");
   await untilValue(
     "the seeded session chosen in History",
-    () =>
-      evaluate(`(() => {
-        const room = ${HISTORY_ROOM};
-        if (!room) return "no room";
-        const session = room.querySelector(".ah-session-list-item");
-        if (session) {
-          if (session.classList.contains("is-selected")) return "chosen";
-          // PJ-4: a row with a host act is a box; its covering button chooses
-          (session.querySelector(".ah-session-list-item__hit") ?? session).click();
-          return "session";
-        }
-        const project = room.querySelector(".ah-project-list-item");
-        // a project row with a host act (H4) is a box: its covering button chooses
-        if (project && !project.classList.contains("is-selected")) (project.querySelector(".ah-project-list-item__hit") ?? project).click();
-        // PJ-4 (H5): a project in a folded section (Temporary) opens its fold first
-        if (!project) room.querySelector('.ah-fold[aria-expanded="false"]')?.click();
-        return "project";
-      })()`),
+    () => evaluate(chooseSession(seeded)),
     (answer) => answer === "chosen",
     30_000,
   );
