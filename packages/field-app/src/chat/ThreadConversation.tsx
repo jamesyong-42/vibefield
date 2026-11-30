@@ -106,6 +106,9 @@ export interface ThreadConversationProps {
    * no session of the spark held, a service that is not serving is said in the thread (prf-9's mend, 2026-11-30;
    * DESIGN.md §8 "The thread's states", Not available). Absent or null: it serves, or nothing is heard of it */
   readonly history?: ThreadHistory | undefined;
+  /** History's own restart (`ThreadHistoryFeed`'s): Try again with no session held while the service has failed
+   * (2026-11-30; DESIGN.md §8, Not available); absent, no Try again is drawn there */
+  readonly onRestartHistory?: (() => Promise<void>) | undefined;
 }
 
 export function ThreadConversation(props: ThreadConversationProps): ReactElement {
@@ -138,9 +141,23 @@ function ThreadConversationOnce({
   onStopAll,
   revealing,
   history,
+  onRestartHistory,
   onRetry,
 }: ThreadConversationProps & { readonly onRetry: () => void }): ReactElement {
   const name = entry.spark.name;
+  // Try again over a failed History service, with no session held: one ask at a time, and the state follows the
+  // service's status, never this press. The pill keeps its look while the ask is out: its word does not say it runs
+  // (DESIGN.md §7 "Off", Q2 (a)), and a second press asks nothing (2026-11-30)
+  const asking = useRef(false);
+  const restartHistory = useCallback(() => {
+    if (onRestartHistory === undefined || asking.current) return;
+    asking.current = true;
+    void onRestartHistory()
+      .catch(() => undefined)
+      .finally(() => {
+        asking.current = false;
+      });
+  }, [onRestartHistory]);
   // the prompts and turns the view has drawn (S20.1, S20.2) and the replies of the newest turns it told (S20.4): a note
   // that teaches the book something draws again
   const book = useRef(new ThreadBook());
@@ -347,7 +364,9 @@ function ThreadConversationOnce({
   // The thread then says Not available after its own items, so a turn that ended stands with its words, never a
   // blank where the reply would be. Not while the hello stands: a spark that has not worked has no conversation yet.
   // 2026-11-30 (DESIGN.md §8, Not available, amended): a service that does not come back by itself (its mark at rest)
-  // is not being restarted, so the state says its first line alone
+  // is not being restarted, so the state says its first line alone. Try again only where a press does something: a
+  // failed service is started again by it (History's own restart); none for one coming back by itself, nor for one
+  // not set up or stopped, which nothing in Chat can start (amended again the same day)
   if (chainless) {
     const placed = [...items].sort((a, b) => a.at - b.at);
     const down = history ?? null;
@@ -369,8 +388,10 @@ function ThreadConversationOnce({
             <div data-conv-row="item" data-key="unavailable">
               <ThreadNotAvailable
                 name={name}
-                onRetry={onRetry}
-                resting={down === "resting"}
+                onRetry={
+                  down === "failed" && onRestartHistory !== undefined ? restartHistory : undefined
+                }
+                resting={down !== "coming"}
                 coming={down === "coming"}
               />
             </div>

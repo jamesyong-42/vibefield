@@ -204,12 +204,15 @@ function Thread({
   who = entry(),
   working = false,
   history,
+  onRestartHistory = () => Promise.resolve(),
 }: {
   demo: ReturnType<typeof createConversationDemo>;
   thread: ReturnType<typeof threadOf>;
   who?: SparkEntry;
   working?: boolean;
   history?: IndexStatus | null;
+  /** History's own restart, as the window's mount hands it (`ThreadHistoryFeed`) */
+  onRestartHistory?: () => Promise<void>;
 }): ReactElement {
   return (
     <ThreadConversation
@@ -224,6 +227,7 @@ function Thread({
       face={{ seed: 4242, status: "ready" }}
       working={working}
       history={threadHistoryOf(history)}
+      onRestartHistory={onRestartHistory}
     />
   );
 }
@@ -413,7 +417,9 @@ describe("Chat's thread with no session held while History's service is down (pr
     // state says its first line alone (this case held "VibeField is restarting it." under it before)
     expect(said?.querySelector(".vf-chat-unavailable-sub")).toBeNull();
     expect(said?.textContent).not.toContain(THREAD_WORDS.restarting);
-    expect(said?.querySelector('[data-act="retry"]')?.textContent).toBe(THREAD_WORDS.tryAgain);
+    // 2026-11-30 (DESIGN.md §8, Not available, amended again, the smoke mends' review finding 1): nothing in Chat can
+    // start an index that is not set up, so no Try again is drawn (this case held one before: a press that did nothing)
+    expect(said?.querySelector('[data-act="retry"]')).toBeNull();
     // after the thread's own rows: your bubble, Delivered, stands before it
     const bubble = $('[data-conv-row="item"] .vf-chat-you');
     expect(bubble?.querySelector(".vf-chat-receipt")?.textContent).toBe("Delivered");
@@ -460,23 +466,108 @@ describe("Chat's thread with no session held while History's service is down (pr
         line: said?.querySelector(".vf-chat-unavailable-line")?.textContent ?? null,
         sub: said?.querySelector(".vf-chat-unavailable-sub")?.textContent ?? null,
         resting: said?.querySelector(".vf-history-mark")?.hasAttribute("data-resting") ?? null,
+        retry: said?.querySelector('[data-act="retry"]')?.textContent ?? null,
       };
       act(() => root?.unmount());
       host?.remove();
       return facts;
     };
-    for (const phase of ["unconfigured", "failed", "stopped"])
+    // Try again only where a press does something (2026-11-30, finding 1): a failed service is started again by it;
+    // nothing in Chat starts one not set up or stopped, and one coming back needs no press
+    for (const phase of ["unconfigured", "stopped"])
       expect(await read(phase), phase).toEqual({
         line: THREAD_WORDS.unavailable("Vela"),
         sub: null,
         resting: true,
+        retry: null,
       });
+    expect(await read("failed")).toEqual({
+      line: THREAD_WORDS.unavailable("Vela"),
+      sub: null,
+      resting: true,
+      retry: THREAD_WORDS.tryAgain,
+    });
     for (const phase of ["starting", "restarting", "rebuilding"])
       expect(await read(phase), phase).toEqual({
         line: THREAD_WORDS.unavailable("Vela"),
         sub: THREAD_WORDS.restarting,
         resting: false,
+        retry: null,
       });
+  });
+
+  it("asks History's service to start again from Try again over a failed service, and then follows the service (2026-11-30)", async () => {
+    const demo = createConversationDemo({ turns: 0, seed: 3, now: NOW });
+    let asked = 0;
+    let answer: (() => void) | null = null;
+    const restart = () => {
+      asked += 1;
+      return new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+    };
+    await mount(
+      <Thread
+        demo={demo}
+        thread={unbound()}
+        history={historyIn("failed")}
+        onRestartHistory={restart}
+      />,
+    );
+    const retry = () => $('[data-row="unavailable"] [data-act="retry"]');
+    expect(retry()?.textContent).toBe(THREAD_WORDS.tryAgain);
+    act(() => retry()?.click());
+    expect(asked).toBe(1);
+    // a press while the ask is out asks nothing more
+    act(() => retry()?.click());
+    expect(asked).toBe(1);
+    // the service comes back by itself now: both lines, no Try again, the mark at work
+    act(() =>
+      root?.render(
+        <Thread
+          demo={demo}
+          thread={unbound()}
+          history={historyIn("starting")}
+          onRestartHistory={restart}
+        />,
+      ),
+    );
+    await act(async () => answer?.());
+    await settle();
+    const said = $('[data-row="unavailable"]');
+    expect(said?.querySelector(".vf-chat-unavailable-sub")?.textContent).toBe(
+      THREAD_WORDS.restarting,
+    );
+    expect(retry()).toBeNull();
+    expect(said?.querySelector(".vf-history-mark")?.hasAttribute("data-resting")).toBe(false);
+    // it fails again: the first line alone, and Try again asks again
+    act(() =>
+      root?.render(
+        <Thread
+          demo={demo}
+          thread={unbound()}
+          history={historyIn("failed")}
+          onRestartHistory={restart}
+        />,
+      ),
+    );
+    await settle();
+    act(() => retry()?.click());
+    expect(asked).toBe(2);
+    // it serves: the state leaves
+    act(() =>
+      root?.render(
+        <Thread
+          demo={demo}
+          thread={unbound()}
+          history={historyIn("ready")}
+          onRestartHistory={restart}
+        />,
+      ),
+    );
+    await act(async () => answer?.());
+    await settle();
+    expect($('[data-row="unavailable"]')).toBeNull();
   });
 
   it("says nothing of the service while it serves, or before its first frame is heard, or over a new spark's hello", async () => {

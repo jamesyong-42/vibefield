@@ -628,7 +628,7 @@ export function ChatView({
       // the record is first read, or can't be: said centred in the flow, as Chat's other honest lines are
       <ThreadRecordLine name={shown.spark.name} reading={drawn} />
     ) : (
-      threadOver(historyFeed, (history: ThreadHistory) => (
+      threadOver(historyFeed, (history, restartHistory) => (
         <ThreadConversationMount
           key={shown.spark.id}
           sessionPort={ports.sessionPort}
@@ -658,6 +658,7 @@ export function ChatView({
             : { onStopAll: (card: CrewCard) => void stopAll(stopper, card) })}
           revealing={revealing}
           history={history}
+          onRestartHistory={restartHistory}
         />
       ))
     );
@@ -729,9 +730,9 @@ export function ChatView({
  * of it. */
 function threadOver(
   Feed: ThreadHistoryFeedLike | undefined,
-  thread: (history: ThreadHistory) => ReactElement,
+  thread: (history: ThreadHistory, restart: (() => Promise<void>) | undefined) => ReactElement,
 ): ReactElement {
-  return Feed === undefined ? thread(null) : <Feed>{thread}</Feed>;
+  return Feed === undefined ? thread(null, undefined) : <Feed>{thread}</Feed>;
 }
 
 /** SP-1e4 — end one crew member for Stop all: null when fieldd took it (`terminated: false` is a session already gone,

@@ -3109,6 +3109,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       its mark at rest and the first line alone, then **Try again**: VibeField is not restarting it, so the second
       line is not said. While the service serves, a session not named yet is an ordinary first turn and the state is
       not drawn; nor over a spark's hello.
+      *Amended 2026-11-30 (track HR; the smoke mends' review, its finding 1; the lead's lean, told to James):* in that
+      case, with no session held, **Try again** is drawn only where a press does something. For a service that
+      failed, Try again asks History's service to start again, as History's own Restart the index does, and the state
+      then follows the service: both lines while it comes back, gone once it serves, and the first line alone, with
+      **Try again**, if it fails again. A service coming back by itself (starting, restarting, rebuilding) draws
+      no Try again: the state leaves when it serves. A service not set up, or stopped, draws no Try again: nothing in
+      Chat can start it. Where a session is held, Try again reads the conversation again, as written above.
     - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
       at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
       cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not
@@ -14380,7 +14387,8 @@ field gives them, and “q” what was typed.
   - *Amended 2026-11-30 (track HR; the smoke mends' review, its finding 10):* the pair above is not always a pair. For
     a History service that is not coming back by itself (not set up, failed, stopped), "Vela's conversation isn't
     available right now." stands alone, as §8 "The thread's states", Not available, has said since 2026-11-30. No word
-    was added or retired.
+    was added or retired. *Amended again 2026-11-30 (finding 1):* with no session held, **Try again** stands with
+    them only for a service that failed, where it starts the service again (§8, the same state).
 - A reply as it arrives (track HR, HR-D11 (a), slice HR-V5b; §8 "Chat's thread") has no words of its own: "Thinking…"
   gives way to the reply's words as Vela writes them.
 - Its quiet lines (TH-1): the tools' line, "Used 3 tools" ("Used 1 tool"), and its rows, one word for each of the

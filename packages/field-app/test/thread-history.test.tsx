@@ -37,12 +37,20 @@ function statusIn(phase: string, tick = 0): IndexStatus {
 }
 
 /** A daemon whose `index.status.subscribe` the test pushes frames on. */
-function pushing(first: IndexStatus): { client: FielddClient; push(next: IndexStatus): void } {
+function pushing(first: IndexStatus): {
+  client: FielddClient;
+  push(next: IndexStatus): void;
+  asked: string[];
+} {
   let hear: ((payload: unknown) => void) | null = null;
+  const asked: string[] = [];
   const client = {
     status: "ready",
     onStatusChange: () => () => undefined,
-    request: async () => ({}),
+    request: async (method: string) => {
+      asked.push(method);
+      return method === "system.index.restart" ? { rosettad: { phase: "starting" } } : {};
+    },
     subscribe: async (method: string, _params: unknown, onEvent: (payload: unknown) => void) => {
       if (method !== "index.status.subscribe") throw new Error(`${method} is not scripted`);
       hear = onEvent;
@@ -51,6 +59,7 @@ function pushing(first: IndexStatus): { client: FielddClient; push(next: IndexSt
   } as unknown as FielddClient;
   return {
     client,
+    asked,
     push(next) {
       act(() => hear?.(next));
     },
@@ -82,8 +91,9 @@ describe("History's service as Chat's thread says it (threadHistoryOf)", () => {
   it("folds every phase of the supervisor's to the thread's answer, and says nothing it has not heard", () => {
     const said = (phase: string) => threadHistoryOf(statusIn(phase));
     expect(said("ready")).toBeNull();
-    for (const phase of ["unconfigured", "failed", "stopped"])
-      expect(said(phase), phase).toBe("resting");
+    // a failed service is the one Try again can start again (2026-11-30, finding 1)
+    expect(said("failed")).toBe("failed");
+    for (const phase of ["unconfigured", "stopped"]) expect(said(phase), phase).toBe("resting");
     for (const phase of ["starting", "restarting", "rebuilding"])
       expect(said(phase), phase).toBe("coming");
     // a phase this build has not heard of reads as coming (a tolerant reader's choice, kept by the lead 2026-11-30)
@@ -120,9 +130,30 @@ describe("the window's History status, read where the thread is mounted (ThreadH
     feed.push(statusIn("starting", 2));
     expect(drawn).toEqual([null, "coming"]);
     feed.push(statusIn("failed"));
+    feed.push(statusIn("stopped"));
     feed.push(statusIn("ready", 9));
-    expect(drawn).toEqual([null, "coming", "resting", null]);
+    expect(drawn).toEqual([null, "coming", "failed", "resting", null]);
     expect(host?.querySelector("[data-history]")?.getAttribute("data-history")).toBe("none");
+  });
+
+  it("hands the thread History's own restart, the window's `system.index.restart`, and nothing else", async () => {
+    const feed = pushing(statusIn("failed"));
+    let restart: (() => Promise<void>) | null = null;
+    const thread = (history: ThreadHistory, again: () => Promise<void>) => {
+      restart = again;
+      return <p data-history={history ?? "none"} />;
+    };
+    await mount(
+      <FielddProvider client={feed.client}>
+        <ThreadHistoryFeed>{thread}</ThreadHistoryFeed>
+      </FielddProvider>,
+    );
+    expect(host?.querySelector("[data-history]")?.getAttribute("data-history")).toBe("failed");
+    expect(feed.asked).toEqual([]);
+    await act(async () => {
+      await (restart as (() => Promise<void>) | null)?.();
+    });
+    expect(feed.asked).toEqual(["system.index.restart"]);
   });
 
   it("is read by Chat's thread alone: the window's root holds no History status of its own", () => {

@@ -267,7 +267,8 @@ export function ThreadNotAvailable({
   coming = true,
 }: {
   name: string;
-  onRetry: () => void;
+  /** Try again's act; absent (2026-11-30, a press that would do nothing: DESIGN.md §8, Not available), no Try again */
+  onRetry?: (() => void) | undefined;
   resting?: boolean | undefined;
   /** VibeField is restarting the service, and the second line says so; false (2026-11-30, a service that is not
    * coming back by itself: not set up, failed, stopped), the first line alone (DESIGN.md §8, Not available) */
@@ -284,9 +285,11 @@ export function ThreadNotAvailable({
       </span>
       <p className="vf-chat-unavailable-line">{THREAD_WORDS.unavailable(name)}</p>
       {coming ? <p className="vf-chat-unavailable-sub">{THREAD_WORDS.restarting}</p> : null}
-      <UiButton className="vf-chat-thread-act" data-act="retry" onClick={onRetry}>
-        {THREAD_WORDS.tryAgain}
-      </UiButton>
+      {onRetry === undefined ? null : (
+        <UiButton className="vf-chat-thread-act" data-act="retry" onClick={onRetry}>
+          {THREAD_WORDS.tryAgain}
+        </UiButton>
+      )}
     </div>
   );
 }
