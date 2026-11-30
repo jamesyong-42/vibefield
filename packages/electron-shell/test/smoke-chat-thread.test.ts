@@ -240,6 +240,28 @@ describe("11m with no index configured: the thread says so, said, not failed (pr
     expect(rung).toContain(`'[data-row="unavailable"] .vf-chat-unavailable-line'`);
   });
 
+  it("holds the first line alone and no Try again with no index, and no Not available over a reply with one (2026-11-30)", () => {
+    // the second line and Try again are read where the thread draws them
+    expect(rung).toContain(`'[data-row="unavailable"] .vf-chat-unavailable-sub'`);
+    expect(rung).toContain(`'[data-row="unavailable"] [data-act="retry"]'`);
+    // the no-index arm: after the first line is said, a second line or a Try again is red
+    const branch = rung.indexOf("if (noIndex) {");
+    const said = rung.indexOf("(facts) => facts.unavailable === threadUnavailableWords(name),");
+    const sub = rung.indexOf("if (said.unavailableSub !== null)");
+    const retry = rung.indexOf("if (said.unavailableRetry)");
+    const other = rung.indexOf("} else {", said);
+    expect(sub).toBeGreaterThan(said);
+    expect(retry).toBeGreaterThan(said);
+    expect(sub).toBeLessThan(other);
+    expect(retry).toBeLessThan(other);
+    expect(branch).toBeLessThan(said);
+    // the other arm: Not available standing at the reply is red
+    const replied = rung.indexOf('"the agent\'s reply drawn in the flow"');
+    const none = rung.indexOf("if (replied.unavailable !== null)");
+    expect(none).toBeGreaterThan(replied);
+    expect(none).toBeLessThan(rung.indexOf("// 5. A card from the hand"));
+  });
+
   it("leaves the spine to a run with an index: 5b's lines stand in the branch's other arm", () => {
     const spine = rung.indexOf("// 5b. The spine");
     const skipped = rung.indexOf("if (noIndex) {", spine);

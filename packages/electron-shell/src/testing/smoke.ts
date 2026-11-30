@@ -11080,6 +11080,11 @@ export async function runSmokeGodview(opts: {
         /** the thread's Not available line, its first sentence (null: none drawn): History's service not serving with
          * no session of the spark held (prf-9's mend, 2026-11-30) */
         unavailable: string | null;
+        /** its second line ("VibeField is restarting it.", null: not drawn) and whether its Try again stands: with no
+         * index configured the first line stands alone and no Try again is drawn (2026-11-30, the smoke mends' review
+         * findings 1 and 7) */
+        unavailableSub: string | null;
+        unavailableRetry: boolean;
         /** your bubbles in the thread that carry this rung's nonce, one per row key, and the last one's receipt */
         bubbles: number;
         receipt: string | null;
@@ -11166,6 +11171,10 @@ export async function runSmokeGodview(opts: {
           hello: flow !== null && flow.querySelector('[data-row="hello"]') !== null,
           unavailable:
             flow?.querySelector('[data-row="unavailable"] .vf-chat-unavailable-line')?.textContent ?? null,
+          unavailableSub:
+            flow?.querySelector('[data-row="unavailable"] .vf-chat-unavailable-sub')?.textContent ?? null,
+          unavailableRetry:
+            flow !== null && flow.querySelector('[data-row="unavailable"] [data-act="retry"]') !== null,
           bubbles: yours.length,
           receipt: last?.querySelector(".vf-chat-receipt")?.textContent ?? null,
           replies: replies.length,
@@ -11476,6 +11485,14 @@ export async function runSmokeGodview(opts: {
             15_000,
           );
           if (said.replies !== 0) throw new Error(`the thread drew ${said.replies} reply rows`);
+          // an index not set up is not being restarted, and nothing in Chat can start it: the first line alone, and no
+          // Try again (2026-11-30; DESIGN.md §8 "The thread's states", Not available, amended)
+          if (said.unavailableSub !== null)
+            throw new Error(
+              `the thread said a second line under it: ${JSON.stringify(said.unavailableSub)}`,
+            );
+          if (said.unavailableRetry)
+            throw new Error("the thread drew Try again over an index not set up");
           chatThread["Send"] =
             `your bubble stood at once (${standing.receipt ?? "no receipt yet"}); ${name}'s agent was given ` +
             `"${given.line}" (pid ${given.pid}) after ${evidence.waitedMs.given}ms with no key pressed for it; ` +
@@ -11493,6 +11510,11 @@ export async function runSmokeGodview(opts: {
           if (replied.reply?.startsWith(typedAgentAnswer("")) !== true) {
             throw new Error(`the reply drawn was ${JSON.stringify(replied.reply)}`);
           }
+          // a serving index: no Not available stands over an ordinary first turn (2026-11-30, finding 7)
+          if (replied.unavailable !== null)
+            throw new Error(
+              `the thread said ${JSON.stringify(replied.unavailable)} over its reply`,
+            );
           chatThread["Send"] =
             `your bubble stood at once (${standing.receipt ?? "no receipt yet"}); ${name}'s agent was given ` +
             `"${given.line}" (pid ${given.pid}) after ${evidence.waitedMs.given}ms with no key pressed for it; ` +
