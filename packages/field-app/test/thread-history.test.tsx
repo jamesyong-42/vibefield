@@ -96,7 +96,7 @@ describe("History's service as Chat's thread says it (threadHistoryOf)", () => {
     for (const phase of ["unconfigured", "stopped"]) expect(said(phase), phase).toBe("resting");
     for (const phase of ["starting", "restarting", "rebuilding"])
       expect(said(phase), phase).toBe("coming");
-    // a phase this build has not heard of reads as coming (a tolerant reader's choice, kept by the lead 2026-11-30)
+    // a phase this build has not heard of reads as coming (a tolerant reader's choice, kept 2026-11-30)
     expect(said("warming")).toBe("coming");
     expect(threadHistoryOf(undefined)).toBeNull();
     expect(threadHistoryOf(null)).toBeNull();
