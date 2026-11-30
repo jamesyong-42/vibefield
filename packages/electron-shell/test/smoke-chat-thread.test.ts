@@ -11,13 +11,16 @@
  * fieldd's index to both, with no bring-in asked anywhere in the rung.
  * prf-9's mend (2026-11-30; S10.5, S10.6): the stub's picture and video are one reply's media, which the view draws as
  * ONE rail (HR-D29 (a)), the video a `figure.tr-att__video` inside it. The rung reads them through
- * `smoke-thread-media.ts`, whose own text is run here over trees the room draws.
+ * `smoke-thread-media.ts`, whose own text is run here over trees the room draws. A run that configures no index (row
+ * 35) holds no session of the spark, so the rung reads the thread's Not available line in the reply's place, said,
+ * not failed, and leaves the spine (5b) to a run with one.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { THREAD_MEDIA } from "../src/testing/smoke-thread-media";
+import { threadUnavailableWords } from "../src/testing/smoke-thread-words";
 
 const smoke = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "..", "src", "testing", "smoke.ts"),
@@ -208,5 +211,58 @@ describe("11m's media reader, run over what the room draws (S10.5, S10.6)", () =
 
   it("reads nothing where no flow is drawn", () => {
     expect(readMedia(null)).toEqual({ pictures: 0, videos: [] });
+  });
+});
+
+describe("11m with no index configured: the thread says so, said, not failed (prf-9's mend; row 35)", () => {
+  const rung = rung11m(smoke);
+
+  it("asks fieldd's health once Delivered stands, and branches on an unconfigured index", () => {
+    const delivered = rung.indexOf("const delivered = await untilThread(");
+    const health = rung.indexOf('opts.handle.client.request("system.health")');
+    const branch = rung.indexOf('const noIndex = health.rosettad.phase === "unconfigured";');
+    expect(delivered).toBeGreaterThanOrEqual(0);
+    expect(health).toBeGreaterThan(delivered);
+    expect(branch).toBeGreaterThan(health);
+  });
+
+  it("waits for the thread's Not available line in the reply's place, and draws no reply row", () => {
+    const branch = rung.indexOf("if (noIndex) {");
+    const said = rung.indexOf("(facts) => facts.unavailable === threadUnavailableWords(name),");
+    const replied = rung.indexOf('"the agent\'s reply drawn in the flow"');
+    expect(branch).toBeGreaterThanOrEqual(0);
+    expect(said).toBeGreaterThan(branch);
+    expect(replied).toBeGreaterThan(said);
+    expect(rung).toContain("if (said.replies !== 0)");
+    expect(rung).toContain("said, not failed: the agent index is unconfigured");
+    expect(rung).toContain("if (settled.replies !== (noIndex ? 0 : 1))");
+    // the line is read where the thread draws it
+    expect(rung).toContain(`'[data-row="unavailable"] .vf-chat-unavailable-line'`);
+  });
+
+  it("leaves the spine to a run with an index: 5b's lines stand in the branch's other arm", () => {
+    const spine = rung.indexOf("// 5b. The spine");
+    const skipped = rung.indexOf("if (noIndex) {", spine);
+    const cleared = rung.indexOf('await givenLine("/clear", "/clear")');
+    const jump = rung.indexOf("// 6. Jump to");
+    expect(spine).toBeGreaterThanOrEqual(0);
+    expect(skipped).toBeGreaterThan(spine);
+    expect(rung.indexOf("} else {", skipped)).toBeLessThan(cleared);
+    expect(cleared).toBeGreaterThan(skipped);
+    expect(jump).toBeGreaterThan(cleared);
+  });
+
+  it("reads field-app's own words: THREAD_WORDS.unavailable's sentence, as DESIGN.md gives it", () => {
+    const words = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../field-app/src/chat/thread-words.ts"),
+      "utf8",
+    );
+    const said = /unavailable: \(name: string\) => `\$\{name\}([^`]*)`/u.exec(words)?.[1];
+    expect(said).toBe(threadUnavailableWords(""));
+    const design = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../DESIGN.md"),
+      "utf8",
+    );
+    expect(design).toContain(`"${threadUnavailableWords("Vela")}"`);
   });
 });
