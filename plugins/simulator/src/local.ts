@@ -266,11 +266,12 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
     keeping(e) {
       const at = where(e as Entity);
       if (at.is !== "here") return "away";
-      return at.kept === undefined ||
-        homes === undefined ||
-        host?.keyOf?.(e as Entity) === undefined
-        ? "board"
-        : "store";
+      const key = host?.keyOf?.(e as Entity);
+      // WO mend C6 (2026-11-30): a phone the document keys no longer that it keyed before is a REMOVED phone, drawn
+      // through the fade of its delete from what it was last told (`where`). Nothing of it is written, to this
+      // desktop's store or to its board
+      if (key === undefined && whereWas.has(e as Entity)) return "away";
+      return at.kept === undefined || homes === undefined || key === undefined ? "board" : "store";
     },
     // WO-5: what a phone keeps on its Mac goes to this desktop's store, never the board; with no homes for it, the caller
     // writes its board as before; where it does not live, nothing is written
@@ -278,6 +279,8 @@ export function createSimulatorLocal(host: KindHost | undefined): SimulatorLocal
       const at = where(e as Entity);
       if (at.is !== "here") return "refused";
       const key = host?.keyOf?.(e as Entity);
+      // WO mend C6 (2026-11-30): a removed phone (`keeping`): refused, so its caller writes nothing
+      if (key === undefined && whereWas.has(e as Entity)) return "refused";
       if (at.kept === undefined || homes === undefined || key === undefined) return "board";
       // (a refusal writes nothing: the homes moved under it, and their next word remakes the phone)
       void homes.setHomeProps(key, patch).catch(() => undefined);

@@ -227,3 +227,32 @@ describe("WO mend C4 — a phone removed from the board, through the fade of its
     expect(r.screen).toEqual(SCREEN_OFF);
   });
 });
+
+// WO mend C6 (2026-11-30). A removed phone reads "here" with what it kept through its delete's fade (C4). Nothing of it is
+// written: it answered "board" (its caller writes the board's cell, of an entity the store no longer holds); it answers
+// as a phone that is away.
+describe("WO mend C6 — nothing of a removed phone is written", () => {
+  const KEY = "13918995204487956201-1";
+
+  it("keyed no longer, with something kept: `keeping` says away and `keep` refuses, and the store is asked nothing", () => {
+    const keys: Record<number, string> = { 1: KEY };
+    const h = fakeHomes({ here: true, kept: { binding: BOUND } });
+    const local = createSimulatorLocal(fakeHost({ homes: h.homes, keys }).host);
+    recordOf({ model: PRO }, local);
+    expect(local.keeping(1)).toBe("store");
+    delete keys[1];
+    expect(local.keeping(1)).toBe("away");
+    expect(local.keep(1, { binding: BOUND })).toBe("refused");
+    expect(h.written).toEqual([]);
+  });
+
+  it("a keyed phone keeps as before, and an entity that was never keyed is its board's, as before", () => {
+    const keys: Record<number, string> = { 1: KEY };
+    const h = fakeHomes({ here: true, kept: {} });
+    const local = createSimulatorLocal(fakeHost({ homes: h.homes, keys }).host);
+    expect(local.keep(1, { binding: BOUND })).toBe("kept");
+    expect(h.written).toEqual([{ key: KEY, patch: { binding: BOUND } }]);
+    expect(local.keeping(2)).toBe("board");
+    expect(local.keep(2, { binding: BOUND })).toBe("board");
+  });
+});

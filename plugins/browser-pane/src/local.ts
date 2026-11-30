@@ -498,9 +498,12 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
     keeping(e) {
       const at = where(e);
       if (at.is !== "here") return "away";
-      return at.kept === undefined || homes === undefined || host?.keyOf?.(e) === undefined
-        ? "board"
-        : "store";
+      const key = host?.keyOf?.(e);
+      // WO mend C6 (2026-11-30): a pane the document keys no longer that it keyed before is a REMOVED pane, drawn
+      // through the fade of its delete from what it was last told (`where`). Nothing of it is written, to this
+      // desktop's store or to its board: the store refuses an edit of an entity it no longer holds, by a throw
+      if (key === undefined && whereWas.has(e)) return "away";
+      return at.kept === undefined || homes === undefined || key === undefined ? "board" : "store";
     },
     // WO-5: what a pane keeps on its Mac goes to this desktop's store, never the board; with no homes for it, the caller
     // writes its board as before; where it does not live, nothing is written
@@ -508,6 +511,9 @@ export function createPaneLocal(host: KindHost | undefined): PaneLocal {
       const at = where(e);
       if (at.is !== "here") return "refused";
       const key = host?.keyOf?.(e);
+      // WO mend C6 (2026-11-30): a removed pane (`keeping`): refused, so its caller writes nothing. Before, it answered
+      // "board", and the hand's write of a page's own navigation (hand.ts) edited an entity the store no longer held
+      if (key === undefined && whereWas.has(e)) return "refused";
       if (at.kept === undefined || homes === undefined || key === undefined) return "board";
       // (a refusal writes nothing: the homes moved under it, and their next word remakes the pane). WO mend B2
       // (2026-11-28): the host says each refusal in its log by the pane's type, why and the props it named (a kind has

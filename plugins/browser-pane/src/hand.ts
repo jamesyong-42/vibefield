@@ -267,6 +267,10 @@ export function createPaneHand(h: KindDriverHost, opts: PaneHandOptions = {}): P
     const cell = cellOf();
     const session = writable(h.docs);
     if (cell === undefined || session === undefined) return;
+    // WO mend C6 (2026-11-30): nothing is written of an entity the document no longer holds: a removed pane, still drawn
+    // through the fade of its delete with its face, whose page moved under it. The store refuses an edit of one by a
+    // throw, and a throw here is a strike against the kind (ICE's frame counts three, then draws every pane missing)
+    if (session.store.keyOf(e) === undefined) return;
     const props = (h.world.get(e, cell) ?? {}) as Readonly<Record<string, unknown>>;
     if (props[prop] === url) return;
     session.store.transaction(

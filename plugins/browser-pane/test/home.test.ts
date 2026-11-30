@@ -403,6 +403,35 @@ describe("WO mend C4 — a pane removed from the board, through the fade of its 
   });
 });
 
+// WO mend C6 (2026-11-30). A removed pane is drawn through its delete's fade from what it was last told (C4), so it reads
+// "here" with what it kept. Its acts and its hand must write nothing of it: the store refuses an edit of an entity it no
+// longer holds by a throw, and a throw in the hand's `follow` is a strike against the kind (three, and every pane on the
+// desk is drawn missing). It answered "board" (the caller writes the board's cell); it answers as a pane that is away.
+describe("WO mend C6 — nothing of a removed pane is written", () => {
+  it("keyed no longer, with something kept: `keeping` says away and `keep` refuses, and the store is asked nothing", () => {
+    const h = fakeHomes({ here: true, kept: { url: PAGE } });
+    const t = fakeHost(h.homes);
+    const local = createPaneLocal(t.host);
+    recordOf({}, local);
+    expect(local.keeping(1 as Entity)).toBe("store");
+    t.keyed.on = false;
+    expect(local.keeping(1 as Entity)).toBe("away");
+    expect(local.keep(1 as Entity, { url: "https://example.com/moved" })).toBe("refused");
+    expect(h.written).toEqual([]);
+  });
+
+  it("a keyed pane keeps as before, and an entity that was never keyed is its board's, as before", () => {
+    const h = fakeHomes({ here: true, kept: { url: PAGE } });
+    const t = fakeHost(h.homes);
+    const local = createPaneLocal(t.host);
+    expect(local.keep(1 as Entity, { muted: true })).toBe("kept");
+    expect(h.written).toEqual([{ key: KEY, patch: { muted: true } }]);
+    // entity 2 has no key and never had one (a tray's specimen): nothing is remembered of it, so its board is its own
+    expect(local.keeping(2 as Entity)).toBe("board");
+    expect(local.keep(2 as Entity, { muted: true })).toBe("board");
+  });
+});
+
 // (Its acts' writes — the mute and the Custom device's settings kept here, the device and its cut on the board — are held
 // in field-app's desk-homes-kinds.test.ts, "WO mend B — the pane's acts write where each prop lives", over the real type the
 // host builds from this manifest. *Corrected 2026-11-28 (WO mend B):* no row there held them until then.)

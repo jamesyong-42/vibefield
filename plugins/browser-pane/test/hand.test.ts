@@ -208,12 +208,15 @@ function setup(
   };
   const cell = { name: "props" } as never;
   let inHand = opts.inHand ?? true;
+  /** WO mend C6 (2026-11-30): whether the document keys the pane (a removed pane is keyed no longer) */
+  let keyed = true;
   const world = {
     get: (_e: Entity, c: unknown) => (c === cell ? props : undefined),
   } as unknown as World;
   const docs = {
     current: () => ({
       store: {
+        keyOf: (e: Entity) => (keyed && e === 1 ? "pane-1" : undefined),
         transaction(fn: (tx: unknown) => void, o: unknown) {
           fn({
             edit: (e: Entity) => ({
@@ -290,6 +293,9 @@ function setup(
     },
     letGo: () => {
       inHand = false;
+    },
+    unkey: () => {
+      keyed = false;
     },
   };
 }
@@ -685,5 +691,25 @@ describe("WO-5 — the hand where a pane lives", () => {
     w.hand.follow(0);
     expect(w.putDown).toEqual([1]);
     expect(w.editor.lease()).toBeUndefined();
+  });
+});
+
+// WO mend C6 (2026-11-30). A removed pane is drawn through the fade of its delete and can hold its face, so its page can
+// move under it and the hand's `follow` be told. The store refuses an edit of an entity it no longer holds by a throw,
+// and a throw in `follow` is a strike against the kind. On a desk that keeps no homes for the pane (the plugin
+// playground, an older host) the hand writes the board itself: it asks the document first.
+describe("WO mend C6 — the hand writes nothing of an entity the document no longer holds", () => {
+  it("its page moved: keyed, its board is written as before; keyed no longer, nothing is written and nothing counted", () => {
+    const t = setup({ inHand: false });
+    t.setAddressed(new Map([[1 as Entity, NEXT]]));
+    t.hand.follow(0);
+    expect(t.writes).toHaveLength(1);
+    expect(t.hand.stats().urls).toBe(1);
+    const gone = setup({ inHand: false });
+    gone.unkey();
+    gone.setAddressed(new Map([[1 as Entity, NEXT]]));
+    gone.hand.follow(0);
+    expect(gone.writes).toEqual([]);
+    expect(gone.hand.stats().urls).toBe(0);
   });
 });
