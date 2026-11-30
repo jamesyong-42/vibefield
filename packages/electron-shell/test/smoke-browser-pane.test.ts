@@ -215,6 +215,17 @@ describe("HAND — ICE's pick-up, put down by Esc", () => {
       /held bar prints "Search or enter website name", not the address lumen\.example/,
     );
     expect(judgeHand({ ...SEEN.hand, tools: [] })[0]).toMatch(/held tools are none/);
+    // BP mend 5 (2026-11-30): the profile's cell leads the held bar (BP-S5b); the two tools alone are a red, in its words
+    expect(PANE.tools).toEqual(["profile", "device", "sound"]);
+    expect(
+      judgeHand({
+        ...SEEN.hand,
+        tools: [
+          { id: "device", dim: false },
+          { id: "sound", dim: false },
+        ],
+      }),
+    ).toEqual(["HAND: the held tools are device, sound, not profile, device, sound"]);
     expect(
       judgeHand({
         ...SEEN.hand,

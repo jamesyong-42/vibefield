@@ -50,7 +50,9 @@ export const PANE = {
   phoneViewport: [402, 874],
   /** the address the default pane's head prints, and the held tools it declares (ids, in order) */
   display: "lumen.example",
-  tools: ["device", "sound"],
+  // BP mend 5 (2026-11-30): a pane's held bar leads with its browser profile's cell since BP-S5b, ahead of Device and
+  // Sound. This row still named the two: it had never run on the line that added the cell.
+  tools: ["profile", "device", "sound"],
   /** the face's floors — a page, not a fill: its distinct colours (5 bits a channel) and its luma range */
   minColors: 40,
   minLumaRange: 120,
