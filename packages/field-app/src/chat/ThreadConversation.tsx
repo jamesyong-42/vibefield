@@ -321,14 +321,23 @@ function ThreadConversationOnce({
     [name],
   );
   const dayOf = useCallback((at: number) => dayWords(at, now, locale), [now, locale]);
+  // a read History's service closed (a grant refused for good) under a service not coming back by itself says the
+  // first line alone, its mark at rest: VibeField is not restarting it (2026-11-30, the smoke mends' review finding 6;
+  // DESIGN.md §8, Not available). A service too old to read by turns keeps both lines, as DESIGN.md rules for it
+  const stays = history === "failed" || history === "resting";
   const unavailable = useCallback(
     (reason: ConversationUnavailable): ReactNode =>
       reason.kind === "refused" ? (
         <ThreadWords>{FLOW_WORDS.unreadable(name, reason.message)}</ThreadWords>
       ) : (
-        <ThreadNotAvailable name={name} onRetry={onRetry} resting={reason.kind === "unsupported"} />
+        <ThreadNotAvailable
+          name={name}
+          onRetry={onRetry}
+          resting={reason.kind === "unsupported" || stays}
+          coming={reason.kind === "unsupported" || !stays}
+        />
       ),
-    [name, onRetry],
+    [name, onRetry, stays],
   );
   // the foot: the reply as it arrives where one is drawn (S18's handoff, over the view's newest turn of this same
   // render), else Thinking… while the spark's own run works; each leads with the face unless the newest turn already

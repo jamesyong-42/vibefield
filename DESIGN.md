@@ -3116,6 +3116,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       **Try again**, if it fails again. A service coming back by itself (starting, restarting, rebuilding) draws
       no Try again: the state leaves when it serves. A service not set up, or stopped, draws no Try again: nothing in
       Chat can start it. Where a session is held, Try again reads the conversation again, as written above.
+      *Amended 2026-11-30 (track HR; the smoke mends' review, its finding 6):* where a session is held and History's
+      service closed its read (a grant refused for good, as for a service not set up), the state reads the service
+      the same way: under a service not set up, failed or stopped, its mark rests and the first line stands alone,
+      with **Try again**, which reads it again. Otherwise both lines, as written.
     - **After spark history was cleared** (HR-D30 (a)): "Vela's earlier conversations were cleared on Nov 26." once,
       at the thread's top, in the honest lines' look, by the date VibeField keeps on the spark when its history is
       cleared (§8 "Settings → Sparks"). It leaves when the next conversation has its first reply. The hello does not

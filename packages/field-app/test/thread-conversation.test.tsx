@@ -387,6 +387,81 @@ describe("Chat's thread reads History's service (HR-V5; DESIGN.md §8 \"The spar
   });
 });
 
+/** The demo's sessions, each read whose turns subscription the port ends at once (`closed`): as VibeField's session
+ * port does when History's service refuses the lease's grant for good (a ticket refused, not retryable). */
+function closingPort(demo: ReturnType<typeof createConversationDemo>): ConversationSessionPort {
+  return {
+    async open(sessionId: string) {
+      const client = await demo.sessionPort.open(sessionId);
+      const closing: ConversationSessionClient = Object.assign(Object.create(client), {
+        subscribeTurns(_session: string, handlers: { onStatus?: (status: "closed") => void }) {
+          setTimeout(() => handlers.onStatus?.("closed"), 0);
+          return { close: () => undefined };
+        },
+      });
+      return closing;
+    },
+    close: (sessionId: string) => demo.sessionPort.close(sessionId),
+  };
+}
+
+describe("Chat's thread with a session held whose read History's service closed (the smoke mends' review, finding 6)", () => {
+  it("says the first line alone, its mark at rest, under a service that is not coming back by itself; Try again reads it again", async () => {
+    const demo = createConversationDemo({ turns: 2, seed: 3, now: NOW });
+    const thread = () =>
+      threadOf([
+        line("run", { seq: 1, at: AT, runtimeRunId: RUN.runtimeRunId, fresh: true }),
+        sessionLine(2, demo.chain[0] ?? "c1"),
+      ]);
+    const read = async (phase: string | null) => {
+      await mount(
+        <ThreadConversation
+          sessionPort={closingPort(demo)}
+          assets={demo.assets}
+          entry={entry()}
+          reading={thread().reading}
+          spine={thread().spine}
+          facts={thread().facts}
+          now={NOW}
+          locale="en-US"
+          face={{ seed: 4242, status: "ready" }}
+          working={false}
+          history={threadHistoryOf(phase === null ? undefined : historyIn(phase))}
+        />,
+      );
+      const said = $('[data-row="unavailable"]');
+      const facts = {
+        state: $(".tr-conv")?.getAttribute("data-conv-state") ?? null,
+        line: said?.querySelector(".vf-chat-unavailable-line")?.textContent ?? null,
+        sub: said?.querySelector(".vf-chat-unavailable-sub")?.textContent ?? null,
+        resting: said?.querySelector(".vf-history-mark")?.hasAttribute("data-resting") ?? null,
+        retry: said?.querySelector('[data-act="retry"]')?.textContent ?? null,
+      };
+      act(() => root?.unmount());
+      host?.remove();
+      return facts;
+    };
+    // not set up, failed or stopped: VibeField is not restarting it, so the second line is not said
+    for (const phase of ["unconfigured", "failed", "stopped"])
+      expect(await read(phase), phase).toEqual({
+        state: "unavailable",
+        line: THREAD_WORDS.unavailable("Vela"),
+        sub: null,
+        resting: true,
+        retry: THREAD_WORDS.tryAgain,
+      });
+    // coming back, serving, or not heard: both lines, as written, the mark at work
+    for (const phase of ["restarting", "ready", null])
+      expect(await read(phase), String(phase)).toEqual({
+        state: "unavailable",
+        line: THREAD_WORDS.unavailable("Vela"),
+        sub: THREAD_WORDS.restarting,
+        resting: false,
+        retry: THREAD_WORDS.tryAgain,
+      });
+  });
+});
+
 describe("Chat's thread with no session held while History's service is down (prf-9's mend; DESIGN.md §8 \"The thread's states\")", () => {
   // the spark's live run, bound to no session (History's service writes the spine, and it is not serving): your words
   // were delivered and the turn ended, and nothing of it can be drawn from History
