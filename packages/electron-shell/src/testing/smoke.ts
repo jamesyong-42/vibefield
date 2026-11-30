@@ -215,6 +215,7 @@ import {
   STILLNESS_SAMPLE,
   type StillnessSample,
 } from "./smoke-stillness";
+import { THREAD_MEDIA } from "./smoke-thread-media";
 import { thumbnailRows } from "./smoke-thumb";
 import { toolsInHandRows } from "./smoke-tools-in-hand";
 import { TRY_FLAG, TRY_SEARCH_KEY, TRY_TYPES_ENV, tryBoardRows, tryTypes } from "./smoke-try";
@@ -11037,8 +11038,9 @@ export async function runSmokeGodview(opts: {
     //      (`data-key`), never by how many elements stand (a re-attach may draw a turn
     //      again). After the card, the spine: `/clear` starts a new session of the run and
     //      a line carrying the stub's media mark sends a picture and a video in it; the
-    //      thread then shows both sessions in order, the picture's figure and the video's
-    //      tile, and fieldd's `index.sessions` lists both under the spark's folder with no
+    //      thread then shows both sessions in order, the picture and the video as one
+    //      reply's rail (the stub sends both in one SendUserFile; HR-D29 (a)), and
+    //      fieldd's `index.sessions` lists both under the spark's folder with no
     //      bring-in asked (a session run in VibeField is always kept, HR-D1). Those two
     //      lines go to the spark through fieldd's own door, `compose.sparks.say`, as Send
     //      does: the composer itself was proven above. Its real run is the landing's.
@@ -11068,7 +11070,8 @@ export async function runSmokeGodview(opts: {
         sessions: string[];
         /** HR-V5: the session of each reply row that carries this rung's nonce, in order, one per row key */
         replySessions: string[];
-        /** HR-V5: the pictures' figures (their `data-count` summed) and the videos' tiles (their `data-video`) */
+        /** HR-V5: the pictures (the rails' `data-count` summed, less the videos each rail holds) and the videos (a lone
+         * video's tile, and the rail's video tiles too, by their `data-video`) */
         pictures: number;
         videos: string[];
         /** the hello stands as the flow's first row */
@@ -11131,19 +11134,8 @@ export async function runSmokeGodview(opts: {
           return at;
         };
         const replySessions = replies.map(sessionOf);
-        const pictures =
-          flow === null
-            ? 0
-            : [...flow.querySelectorAll("figure.tr-conv-media")].reduce(
-                (sum, figure) => sum + (Number(figure.getAttribute("data-count")) || 0),
-                0,
-              );
-        const videos =
-          flow === null
-            ? []
-            : [...flow.querySelectorAll("figure.tr-conv-video")].map(
-                (figure) => figure.getAttribute("data-video") ?? "",
-              );
+        // the media as the view draws them, a picture and a video of one reply as ONE rail (smoke-thread-media.ts)
+        const { pictures, videos } = ${THREAD_MEDIA}(flow);
         const jump =
           thread === null ? null : thread.querySelector('.vf-chat-thread-acts button[data-act="jump"]');
         const input = document.querySelector(".vf-chat-input");
@@ -11528,7 +11520,8 @@ export async function runSmokeGodview(opts: {
           `card still in the hand; ${emptied} card(s) cleared`;
         // 5b. The spine (HR-V5; S17, S23.3): `/clear` ends the spark's session and starts another of the same run, and a
         // line with the stub's media mark sends a picture and a video in the new one. The thread follows History: both
-        // sessions drawn in order, the second's reply after the first's, the picture's figure and the video's tile; and
+        // sessions drawn in order, the second's reply after the first's, the picture and the video as that reply's one
+        // rail (the stub sends both in ONE SendUserFile, and the view draws pictures with a video as its rail); and
         // fieldd's index lists both under the spark's folder, with no bring-in asked anywhere in this rung. The two
         // lines go by fieldd's own door, as Send sends (the composer was proven in 4).
         const spark = evidence.spark;

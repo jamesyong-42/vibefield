@@ -9,11 +9,15 @@
  * (rosetta's own reply row, the pictures' figures, the videos' tiles, its session rows), counts a row by its key, and
  * after the card clears the session and sends the media line, then holds the thread to both sessions in order and
  * fieldd's index to both, with no bring-in asked anywhere in the rung.
+ * prf-9's mend (2026-11-30; S10.5, S10.6): the stub's picture and video are one reply's media, which the view draws as
+ * ONE rail (HR-D29 (a)), the video a `figure.tr-att__video` inside it. The rung reads them through
+ * `smoke-thread-media.ts`, whose own text is run here over trees the room draws.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { THREAD_MEDIA } from "../src/testing/smoke-thread-media";
 
 const smoke = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), "..", "src", "testing", "smoke.ts"),
@@ -87,10 +91,12 @@ describe("11m follows the thread: the shared view's rows, counted by key (HR-V5)
       ".tr-conv__reply",
       '[data-row="you"], .tr-conv__you',
       '[data-conv-row="boundary"][data-key^="b:"]',
-      "figure.tr-conv-media",
-      "figure.tr-conv-video",
     ])
       expect(rung, selector).toContain(selector);
+    // the media through their one reader: the rails, the lone videos' tiles and the videos inside a rail
+    expect(rung).toMatch(/const \{ pictures, videos \} = \$\{THREAD_MEDIA\}\(flow\);/u);
+    for (const selector of ["figure.tr-conv-media", "figure.tr-conv-video", "figure.tr-att__video"])
+      expect(THREAD_MEDIA, selector).toContain(selector);
     // the record's reply row is no longer what the person reads: the view's is
     expect(rung).not.toContain('[data-row="reply"] .vf-chat-reply-text');
   });
@@ -131,5 +137,76 @@ describe("11m follows the thread: the shared view's rows, counted by key (HR-V5)
     );
     expect(rung).toContain('opts.handle.client.request("compose.sparks.list", {})');
     expect(rung).not.toContain("index.enroll");
+  });
+});
+
+/** A figure as the room draws it: its classes, its attributes, its children. Enough of an element for the reader. */
+interface Figure {
+  readonly classes: readonly string[];
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly children: readonly Figure[];
+}
+
+const figure = (
+  classes: string[],
+  attributes: Record<string, string> = {},
+  children: Figure[] = [],
+): Figure => ({ classes, attributes, children });
+
+/** The element the reader is handed: `querySelectorAll("figure.<class>")` over its descendants, and `getAttribute`. */
+function element(node: Figure): unknown {
+  const below = (from: Figure): Figure[] =>
+    from.children.flatMap((child) => [child, ...below(child)]);
+  return {
+    getAttribute: (name: string) => node.attributes[name] ?? null,
+    querySelectorAll: (selector: string) => {
+      const match = /^figure\.([\w-]+)$/u.exec(selector);
+      if (match === null) throw new Error(`the reader asked for ${selector}`);
+      return below(node)
+        .filter((each) => each.classes.includes(match[1] ?? ""))
+        .map(element);
+    },
+  };
+}
+
+/** The reader's own text, run over `flow`. */
+const readMedia = (flow: Figure | null): { pictures: number; videos: string[] } =>
+  new Function(`return ${THREAD_MEDIA};`)()(flow === null ? null : element(flow));
+
+const flowOf = (...replies: Figure[]): Figure => figure(["vf-chat-flow"], {}, replies);
+const picture = (id: string): Figure => figure([], { "data-attachment-id": id });
+const videoFace = (id: string, phase: string): Figure =>
+  figure(["tr-att__video"], { "data-attachment-id": id, "data-video": phase });
+
+describe("11m's media reader, run over what the room draws (S10.5, S10.6)", () => {
+  it("reads the stub's picture and video, ONE rail of two, as one picture and one video", () => {
+    const rail = figure(["tr-conv-media"], { "data-count": "2" }, [
+      picture("a1"),
+      videoFace("a2", "idle"),
+    ]);
+    expect(readMedia(flowOf(rail))).toEqual({ pictures: 1, videos: ["idle"] });
+  });
+
+  it("counts a lone video once: the room's tile wraps a video face of its own", () => {
+    const tile = figure(["tr-conv-video"], { "data-video": "idle", "data-attachment-id": "a3" }, [
+      videoFace("a3", "idle"),
+    ]);
+    expect(readMedia(flowOf(tile))).toEqual({ pictures: 0, videos: ["idle"] });
+  });
+
+  it("reads a lone picture, a rail of one, and a rail of pictures and videos across replies", () => {
+    const one = figure(["tr-conv-media"], { "data-count": "1", "data-attachment-id": "b1" });
+    const many = figure(["tr-conv-media"], { "data-count": "5" }, [
+      picture("c1"),
+      videoFace("c2", "loading"),
+      picture("c3"),
+      videoFace("c4", "ready"),
+      picture("c5"),
+    ]);
+    expect(readMedia(flowOf(one, many))).toEqual({ pictures: 4, videos: ["loading", "ready"] });
+  });
+
+  it("reads nothing where no flow is drawn", () => {
+    expect(readMedia(null)).toEqual({ pictures: 0, videos: [] });
   });
 });
