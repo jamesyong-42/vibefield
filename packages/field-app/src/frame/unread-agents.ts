@@ -56,7 +56,7 @@ export function doneFactsOf(bulks: readonly IndexBulk[]): ReadonlyMap<string, Do
         line: `${sessions(bulk.sessions)} · ran in VibeField`,
         ranHere: true,
       });
-  // a kind brought in wins over its ran-here row: one row, the brought-in form (the lead, after Q33)
+  // a kind brought in wins over its ran-here row: one row, the brought-in form (after Q33)
   for (const bulk of bulks)
     if (bulk.kind === "outside" && measured(bulk))
       facts.set(bulk.agentKind, { line: sessions(bulk.sessions), ranHere: false });

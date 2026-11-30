@@ -5,7 +5,7 @@ import type {
 } from "@vibefield/contracts";
 import { formatBytes } from "../format/bytes";
 
-// SETTINGS → SPARKS, ITS ONE MODEL (track HR, HR-V4; HR-D17, HR-D18, HR-D27 ruled by James 2026-11-26; DESIGN.md §8
+// SETTINGS → SPARKS, ITS ONE MODEL (track HR, HR-V4; HR-D17, HR-D18, HR-D27 ruled 2026-11-26; DESIGN.md §8
 // "Settings → Sparks"; SEAMS S16 items 7 and 8). Pure: from `compose.sparks.history` (what the Sparks bulk keeps, per
 // spark and for the sparks you deleted) and `compose.sparks.list` (each spark's name and face, and whether it is at
 // work), every row and every sentence the page says. A spark's size stands only where History says it without a scan

@@ -2566,7 +2566,7 @@ function ticket(sessionId: string) {
   };
 }
 
-// HR-V4 (track HR; HR-D4, HR-D26 ruled by James 2026-11-26; DESIGN.md §8 "A profile's delete asks about its history";
+// HR-V4 (track HR; HR-D4, HR-D26 ruled 2026-11-26; DESIGN.md §8 "A profile's delete asks about its history";
 // SEAMS S16 item 5): the delete's question gains one ticked row, "Also clear Work's sessions from History", with what
 // History holds of the profile under it, and one line, the sparks that worked under it keep their conversations. The
 // box starts ticked; ticked sends `history: "clear"`, unticked `"keep"`. Holding nothing, or a History that cannot
@@ -2637,7 +2637,7 @@ describe("a profile's delete asks about its history (HR-V4)", () => {
         "88 sessions · 440.4 MB. Unticked, they stay in History, which then holds their only copy.",
       after: "The sparks that worked under Work keep their conversations.",
     });
-    // the lead, after Q33: where History cannot say the figures, the second sentence alone
+    // after Q33: where History cannot say the figures, the second sentence alone
     expect(deleteHistoryWords("Work", { held: true, sessions: null, bytes: null }).detail).toBe(
       "Unticked, they stay in History, which then holds their only copy.",
     );

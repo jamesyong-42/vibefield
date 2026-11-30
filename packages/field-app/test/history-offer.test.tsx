@@ -20,7 +20,7 @@ import type { HistoryAgentRow } from "../src/setup/history-consent";
 import { HISTORY_WORDS } from "../src/setup/history-words";
 import type { HistoryCensus } from "../src/setup/use-history-census";
 
-// HR-V3 (track HR; HR-D1, HR-D8, HR-D23 and HR-D31 ruled by James 2026-11-26; DESIGN.md §8 "The moments" — earlier
+// HR-V3 (track HR; HR-D1, HR-D8, HR-D23 and HR-D31 ruled 2026-11-26; DESIGN.md §8 "The moments" — earlier
 // sessions, offered once; History keeps what you run). Once History's room is open, its head holds one row at most:
 // the update row while `history-kept` is owed, then the offer, which names EVERY agent with sessions from outside
 // VibeField that are not brought in, once, and no longer waits for History's question to be answered with something

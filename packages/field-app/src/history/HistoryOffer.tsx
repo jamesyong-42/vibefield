@@ -13,7 +13,7 @@ import { useHistoryCensus } from "../setup/use-history-census";
 import { type HistoryOffer, offerOf, updateOwed } from "./history-offer";
 import "./history-offer.css";
 
-// HISTORY'S HEAD (track HR, HR-V3; HR-D1, HR-D8, HR-D23, HR-D31 ruled by James 2026-11-26; DESIGN.md §8 "The
+// HISTORY'S HEAD (track HR, HR-V3; HR-D1, HR-D8, HR-D23, HR-D31 ruled 2026-11-26; DESIGN.md §8 "The
 // moments" — earlier sessions, offered once; History keeps what you run). Once History's room is open, one row at
 // its head, at most: the update row while `history-kept` is owed, and after it the offer, which names every agent
 // with sessions from outside VibeField that are not brought in, once. Bring them in brings every named agent in with

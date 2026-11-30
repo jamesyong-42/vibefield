@@ -615,7 +615,7 @@ export function profileHistoryOf(bulks: IndexBulksResult, set: string): ProfileH
 }
 
 /** The box's words (DESIGN.md §8, a profile's delete): its label, its detail (the figures and the second sentence,
- * or the second sentence alone where History cannot say them: the lead, after Q33), and the line under the box. */
+ * or the second sentence alone where History cannot say them, after Q33), and the line under the box. */
 export function deleteHistoryWords(
   label: string,
   held: Extract<ProfileHistoryHeld, { held: true }>,

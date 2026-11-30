@@ -20,7 +20,7 @@ import {
 } from "./sparks-settings-model";
 import "./sparks-settings.css";
 
-// SETTINGS → SPARKS (track HR, HR-V4; HR-D17, HR-D18 and HR-D27 ruled by James 2026-11-26; DESIGN.md §8 "Settings →
+// SETTINGS → SPARKS (track HR, HR-V4; HR-D17, HR-D18 and HR-D27 ruled 2026-11-26; DESIGN.md §8 "Settings →
 // Sparks"; SEAMS S16 items 7 and 8). The sparks' own page, after History in the Workspace group: what the Sparks bulk
 // keeps, for which sparks, the sparks you deleted on one row, and the one act, Clear spark history…, asked once in the
 // page. Sparks have a history of their own, kept apart from the rest of History and cleared only here, and only whole.
@@ -74,7 +74,7 @@ export function SparksSettingsView({
   onCancel: () => void;
 }): ReactElement {
   const page = reading.kind === "read" ? reading.page : null;
-  // off while nothing is kept, and while the page cannot be read: nothing is said beside it (the lead, after Q33)
+  // off while nothing is kept, and while the page cannot be read: nothing is said beside it (after Q33)
   const off = page === null || page.empty || asking || clearing;
   return (
     <SettingsSection

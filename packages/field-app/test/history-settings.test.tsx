@@ -20,7 +20,7 @@ import {
 } from "../src/panels/history-settings-model";
 import { historyKeptOf } from "../src/panels/history-space";
 
-// HR-V3, HR-V4 (track HR; HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled by James 2026-11-26; DESIGN.md §8
+// HR-V3, HR-V4 (track HR; HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled 2026-11-26; DESIGN.md §8
 // "Settings → History"; SEAMS S16 items 1 to 4): the page lists each kind of history, measures it and clears it on
 // its own. This Mac: each agent's two kinds, Ran in VibeField and From outside VibeField, Bring in once and then only
 // Clear…; Agent Profiles, one row each; Sparks listed with no clear; On this Mac, what History keeps and Clear all of
@@ -33,7 +33,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** The day after the census's newest file (the fixture's 2025-11-25), so its last use reads "yesterday". */
 const NOW = new Date("2025-11-26T12:00:00").getTime();
 
-/** SEAMS S16 item 1's example: the bulks of one Mac, `keptBytes` the defined sum as the lead amended it (vf-clear.1
+/** SEAMS S16 item 1's example: the bulks of one Mac, `keptBytes` the defined sum as amended (vf-clear.1
  * corrects the fixture's one figure; this test holds either way). */
 const BULKS = IndexBulksResult.parse({
   ...(JSON.parse(
@@ -300,7 +300,7 @@ describe("Settings → History, its model", () => {
     ).toBeNull();
   });
 
-  // HR-V4, mend of 2026-11-27 (ds-1b's third review, the lead's decision)
+  // HR-V4, mend of 2026-11-27 (ds-1b's third review)
   const sparksAs = (over: Record<string, unknown>) =>
     historySettingsOf(
       IndexBulksResult.parse({

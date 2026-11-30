@@ -3,8 +3,8 @@ import { formatBytes } from "../format/bytes";
 import { lastUsedWords } from "../setup/history-consent";
 import { HISTORY_WORDS, listWords } from "../setup/history-words";
 
-// SETTINGS → HISTORY, ITS ONE MODEL (track HR, HR-V3 and HR-V4; HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled by
-// James 2026-11-26; DESIGN.md §8 "Settings → History"; SEAMS S16 items 1 to 4). Pure: from `index.bulks` and the agent
+// SETTINGS → HISTORY, ITS ONE MODEL (track HR, HR-V3 and HR-V4; HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled
+// 2026-11-26; DESIGN.md §8 "Settings → History"; SEAMS S16 items 1 to 4). Pure: from `index.bulks` and the agent
 // catalog's labels, every section, row and sentence the page says. Four sections in order: This Mac (each agent's two
 // kinds, Ran in VibeField and From outside VibeField, each measured and cleared on its own; Bring in once, then only
 // Clear…), Agent Profiles (one row per profile, Clear…), Sparks (listed, no clear: their own page), and On this Mac
@@ -77,7 +77,7 @@ export const HISTORY_SETTINGS_WORDS = {
   sparks: "Sparks",
   sparksLine: "Their conversations are kept apart. Nothing on this page clears them.",
   sparksSettings: "Sparks settings",
-  /** the Sparks row when no spark conversation is kept: Settings → Sparks' own sentence (the lead, 2026-11-27) */
+  /** the Sparks row when no spark conversation is kept: Settings → Sparks' own sentence (2026-11-27) */
   sparksNone: "No spark conversations are kept on this Mac.",
   /** the Sparks row's title when no spark is left and the sparks you deleted still keep conversations (§M's lean,
    * waiting on a ruling) */

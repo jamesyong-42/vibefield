@@ -18,7 +18,7 @@ import {
   sparksPageOf,
 } from "../src/panels/sparks-settings-model";
 
-// HR-V4 (track HR; HR-D17, HR-D18, HR-D27 ruled by James 2026-11-26; DESIGN.md §8 "Settings → Sparks"; SEAMS S16 items
+// HR-V4 (track HR; HR-D17, HR-D18, HR-D27 ruled 2026-11-26; DESIGN.md §8 "Settings → Sparks"; SEAMS S16 items
 // 7 and 8): the sparks' own page lists each spark with its conversations, last activity and (where History says it
 // without a scan, Q12) size, the last active first, three shown and the rest folded; the sparks you deleted on one
 // row; and Clear spark history…, asked once in the page, which empties every thread and keeps every spark.

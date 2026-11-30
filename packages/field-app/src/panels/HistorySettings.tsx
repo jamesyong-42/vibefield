@@ -33,7 +33,7 @@ import { SettingsAsk } from "./SettingsAsk";
 import { SettingsSection } from "./settings-ui";
 
 // SETTINGS → HISTORY (track AO, AO-3; AO-D9; HD-1, HD-7; rewritten for track HR, HR-V3 and HR-V4 on 2026-11-27:
-// HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled by James 2026-11-26; DESIGN.md §8 "Settings → History"). The
+// HR-D8, HR-D14, HR-D15, HR-D17, HR-D24, HR-D25 ruled 2026-11-26; DESIGN.md §8 "Settings → History"). The
 // place where each kind of history is listed, measured and cleared on its own, in four sections: **This Mac** (Look
 // again; each agent with its two kinds, Ran in VibeField and From outside VibeField, Bring in once, then only Clear…),
 // **Agent Profiles** (one row each, Clear…), **Sparks** (one row, no clear: Sparks settings opens their page) and **On

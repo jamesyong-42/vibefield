@@ -9,7 +9,7 @@ import { HISTORY_WORDS } from "../setup/history-words";
 import { agentPastMoment } from "../setup/ledger";
 import type { HistoryCensus } from "../setup/use-history-census";
 
-// HISTORY'S HEAD (track HR, HR-V3; HR-D1, HR-D8, HR-D23 and HR-D31 ruled by James 2026-11-26; DESIGN.md §8 "The
+// HISTORY'S HEAD (track HR, HR-V3; HR-D1, HR-D8, HR-D23 and HR-D31 ruled 2026-11-26; DESIGN.md §8 "The
 // moments" — earlier sessions, offered once; History keeps what you run). Pure: whether the update row is owed, and
 // the one offer row that names every agent with sessions from outside VibeField that are not brought in. The offer no
 // longer waits for History's question to be answered with something brought in: the room opens by itself (HR-D9),

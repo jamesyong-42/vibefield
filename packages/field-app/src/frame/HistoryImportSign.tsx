@@ -458,7 +458,7 @@ function AgentRows({
         <AgentRow key={agent.runtimeId || agent.kind} agent={agent} />
       ))}
       {done.map((agent) => {
-        // HR-V4 (Q33 item 10; the lead, after Q33): one row each, what it keeps under its name, the check for an
+        // HR-V4 (Q33 item 10; after Q33): one row each, what it keeps under its name, the check for an
         // agent whose sessions ran here; where History has not said it, the sign's own figure as at rest
         const kept = unread?.done?.get(agent.kind);
         return kept === undefined ? (
