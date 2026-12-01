@@ -1448,8 +1448,8 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
   - A phone not yet updated draws a "turn ended" line after every Claude Code or Codex turn, until it runs HR-V7's
     build (HR-Q18, its cost told again 11-27).
 - Not run at the land (LANDED M587…M601): a signed packaged agents check (it needs James's Developer ID), and a
-  video playing in the packaged app under the real page policy (it needs a signed package; never seen). Owed: the
-  push. A checkout that takes this land needs `../rosetta-pin` at `594be3cb5` with rosettad built there, and an
+  video playing in the packaged app under the real page policy (it needs a signed package; never seen). Pushed
+  2026-12-01 at 03:18Z (push 169; LANDED M587's landing fill). A checkout that takes this land needs `../rosetta-pin` at `594be3cb5` with rosettad built there, and an
   install, before `pnpm preflight` is green.
 - Owed by James (§5): the live proofs no test run could make, each of `draft/thinking-history-refactor.md` §10: a real
   Claude Code at a rewind, a compaction and a `/clear`, and Codex in a live run (the hermetic run waits for his

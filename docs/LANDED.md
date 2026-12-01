@@ -71082,6 +71082,46 @@ with it. On 2026-11-30 at 00:39Z James typed "2. i'm away, do tests and land eve
     `cargo test --workspace` ran green at the earlier top.
   - The smokes of block 3 ran on a tree that differs from the earlier top's by the comment sweep alone.
   - `gate:landing`'s rows the landing smokes' line does not name: not run.
+- **The landing fill (a dated note, 2026-11-30): what the proof bullets above owed.**
+  - **The land.** The line's 264 commits (the train's 262, the commit that drops rosetta's two release-age rows and
+    these records) reached local main by one fast-forward, `5ba10ffaed` to `7da33edaf2` (429 files changed), on
+    2026-11-30 (about 03:16Z on 2026-12-01), by the guarded land script (its dry run first, clean), on James's word
+    typed 2026-11-30: "Don't wait mini anymore, do things on this Mac and get everything land soon". After it:
+    `../rosetta-pin` moved `8beea2dbb0` to `594be3cb5` (objects from a local clone); the frozen install exited 0
+    ("Lockfile passes supply-chain policies (verified 17m ago)") and the tree read clean; rosettad was built from
+    the pin (cargo release, 1m 06s, exit 0). field-native was not rebuilt by the land, and `pnpm preflight` was not
+    run in that checkout.
+    PUSHED: push 169, 2026-12-01 03:18:29Z, origin's main `5ba10ffaed` to `7da33edaf2` (264 commits), read back from
+    the remote.
+  - **The line's one proof.** `pnpm verify` whole, in one command, on the test Mac at the landed commit `7da33edaf2`,
+    2026-12-01, 02:55:41Z to 03:07:51Z (run `v-hrb`), before the land: exit 0, 728 s. vitest 22,175 passed, 0 failed,
+    22 skipped; the Rust tests 716 passed, 0 failed, 15 ignored; the gen stage ran and the command exited 0.
+    Preflight passed with two warnings: that Mac's built rosettad was older than a source file of its pin after the
+    pin's swap, and R23's standing `acp` candidate note. That Mac's install of this commit before it, online, said
+    "Lockfile passes supply-chain policies (669 entries in 1.5s)": a fresh verdict with no rosetta exclude row.
+  - **The kit's whole `xcodebuild test`** on the test Mac at the same commit, 2026-12-01, 03:08:32Z to
+    03:12:10Z (run `kit-push169-tip`): xcodebuild exit 0, 207 s; 3,354 rows: 3,351 passed, 3 skipped (two
+    FieldWorkspace loopback launches and SP-7a W1), 0 failed. FieldDesignTests' stills and FieldWebTests' W2 pass
+    there.
+  - **The packaged agents check, owed above as not run on this line.** It ran on James's Mac on
+    2026-12-01 (UTC) at the landed commit's tree `7da33edaf2`, in one hold (02:55:04Z to 02:57:31Z, the screen
+    unlocked, no window opened, `kern.waketime` unmoved): the stage made by `pnpm run package:stage` (exit 0, 43 s:
+    "stage verify OK — 213 files, 324,147,349 bytes (309.13 MB); complete"), then
+    `node packaging/verify-agents-package.mjs --native-root build/stage/bin`: exit 0, 54 s, GREEN. "3 rows passed"
+    (`packages/fieldd/test/packaged-typed-agent.test.ts`); the role adds 141 ms to a typed agent's start (budget 250
+    ms: within); after a relaunch the packaged fieldd was ready in 363.6 ms and published its launchers' gateway in
+    465.8 ms (a launcher waits 8000 ms: within the wait). "Agents package verified (runtime only; release signature
+    not checked)": dev-keyed and unsigned, in the released shape.
+  - **`smoke:first-run`'s catalog walk, owed above with the screen unlocked.** It ran once on James's Mac on
+    2026-12-01 (UTC) at the landed commit's tree `7da33edaf2`, with rosettad built from `594be3cb5`, in one hold
+    (02:58:48Z to 03:01:24Z), the screen UNLOCKED before and after (no input for 567 s at its start and 720 s at its
+    end; `kern.waketime` unmoved): GREEN on its first run, exit 0, 114 s, 118 shots, all 13 frames, 58 faces by day
+    and by night. The tree's builds were made at the replay's first tip `f9d474ff9f`, whose files equal the landed
+    commit's but for seven that no build reads (`DESIGN.md`, five under `docs/`, `pnpm-workspace.yaml`'s six lines).
+    With the reds above this reads: the walk is red and green by turns under a locked screen, on main as on this
+    line, and green with the screen unlocked, once.
+  - **Still owed after this fill:** a signed packaged agents check (it needs James's Developer ID); rosetta's Atlas
+    check, waived for 0.1.12; `gate:landing`'s other rows as the entry says.
 - **OWED.**
   - **rosetta's Atlas check, waived by James for this release.** On 2026-11-30 at 00:32Z (2026-11-29 in his local day,
     US Pacific) he typed `waive Atlas for this release`. The check (the Atlas tool's `check` of rosetta's code against
