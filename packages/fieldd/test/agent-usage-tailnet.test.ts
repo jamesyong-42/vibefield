@@ -344,14 +344,19 @@ describe("UM-D8 — the phone reads its home's usage, and runs no poll of its ow
     expect(world.scripted.fetches()).toEqual(atRelease);
   }, 60_000);
 
-  it("both doors are local: a foreign device is refused before any forwarder, so the phone reads its home's usage alone", async () => {
+  it("DV-2 (2026-12-01): both doors leave the device — a foreign one is the forwarder's, and the home reads nothing of its own for it", async () => {
     const world = await boot();
+    // a desktop the mesh cannot reach is said in its honest state by the forwarder, never the D36 refusal of a local
+    // door, and never the home's own batch under another desktop's name
     for (const method of ["agents.usage", "agents.usage.subscribe"]) {
       const answer = await world.phone.attempt(method, { device: "dev-elsewhere" });
       expect(answer, method).toMatchObject({
         ok: false,
         error: {
-          data: { kind: "PRECONDITION_FAILED", details: { method, locality: "local" } },
+          data: {
+            kind: "UNAVAILABLE",
+            details: { service: "peer-link", device: "dev-elsewhere", state: "offline" },
+          },
         },
       });
     }
