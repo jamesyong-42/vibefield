@@ -1,6 +1,7 @@
 import type { AgentProfileSet } from "@vibefield/contracts";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { type ReactElement, type ReactNode, type Ref, useId, useRef } from "react";
+import type { HomeOs } from "../../devices/homes";
 import { PROFILES_WORDS } from "../../setup/profiles-words";
 import { bandsGeometry, bandsLabel } from "../../usage/bands";
 import type { ProfileMeters } from "../../usage/meters";
@@ -37,6 +38,8 @@ export const PROFILES_PARTS: ColumnParts = {
 export interface ColumnCircle {
   set: AgentProfileSet;
   meters: ProfileMeters;
+  /** DV-D3 A — the desktop's own profile wears its machine in its middle (§8 "The Bands circle"); absent, its glyph */
+  machine?: HomeOs | undefined;
 }
 
 export interface ProfilesColumnViewProps {
@@ -207,6 +210,7 @@ export function ProfilesColumnView({
                     hotDot: true,
                   })}
                   profile={circle.set}
+                  machine={circle.machine}
                 />
               </button>
               {isOpen ? (

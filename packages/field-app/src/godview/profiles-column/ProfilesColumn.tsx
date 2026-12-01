@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type HomeOs, isOwnProfile } from "../../devices/homes";
 import { hasCircle, planMeters } from "../../usage/meters";
 import type { MonitorUsagePort } from "../monitor/remote-door";
 import { useCardAim, usePinHold, usePressedFocus } from "./column-hold";
@@ -65,7 +66,12 @@ export function columnCircles(
   sets: readonly AgentProfileSet[] | null,
   rows: readonly AgentAccountUsageEntry[] | null,
   now: Date,
-  options: { installed?: ReadonlySet<string> | undefined; usageUnavailable: boolean },
+  options: {
+    installed?: ReadonlySet<string> | undefined;
+    usageUnavailable: boolean;
+    /** DV-D3 A — this desktop's mark, which its own profile wears in its middle; absent, the profile's glyph */
+    machine?: HomeOs | undefined;
+  },
 ): ColumnCircle[] {
   const shown = sets === null ? [THIS_MAC] : sets.filter(hasCircle);
   return shown.map((set) => ({
@@ -74,6 +80,7 @@ export function columnCircles(
       ...(options.installed !== undefined ? { installed: options.installed } : {}),
       usage: options.usageUnavailable ? "unavailable" : "available",
     }),
+    ...(options.machine !== undefined && isOwnProfile(set) ? { machine: options.machine } : {}),
   }));
 }
 
@@ -105,6 +112,9 @@ export interface ProfilesColumnProps {
   cardLayer?: HTMLElement | null | undefined;
   /** the terminals fill the window: no card opens or stands over them */
   covered?: boolean | undefined;
+  /** DV-D3 A — this desktop's mark (its roster platform), which its own profile wears in its middle; absent (the
+   * catalog), the profile's glyph */
+  machine?: HomeOs | undefined;
 }
 
 function ProfilesColumnController({
@@ -122,6 +132,7 @@ function ProfilesColumnController({
   now,
   cardLayer,
   covered = false,
+  machine,
 }: ProfilesColumnProps): ReactElement {
   // ruling 8: This Mac's circle lists the agents Settings lists there; until the door answers, every agent
   const [installed, setInstalled] = useState<ReadonlySet<string> | undefined>(undefined);
@@ -166,8 +177,8 @@ function ProfilesColumnController({
     return () => window.clearInterval(timer);
   }, [now]);
   const circles = useMemo<ColumnCircle[]>(
-    () => columnCircles(sets, rows, clock, { installed, usageUnavailable }),
-    [sets, rows, clock, installed, usageUnavailable],
+    () => columnCircles(sets, rows, clock, { installed, usageUnavailable, machine }),
+    [sets, rows, clock, installed, usageUnavailable, machine],
   );
   // UM-D19: several profiles make each circle the lens; one (UM-D12) has none to choose
   const lens = circles.length > 1;

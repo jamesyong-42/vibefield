@@ -573,6 +573,9 @@ export function GodviewMonitor({
     agent: agentTab,
     find: findWanted,
   });
+  // DV-D3 A (DESIGN.md §8 "The Bands circle") — this desktop's own profile wears its machine, as the roster names it;
+  // until the roster has answered (and in the catalog, which has none) it wears its glyph
+  const hereMachine = devices.find((device) => device.here)?.os;
   const chromeRef = useRef<HTMLDivElement>(null);
   const accountFacts = useMemo<MonitorAccountFacts>(
     () => ({ sets: profileSetsRead ? profileSets : null, usage: usageRows }),
@@ -1131,6 +1134,7 @@ export function GodviewMonitor({
               moment={columnMoment}
               cardLayer={cardLayer}
               covered={deckMaximized}
+              machine={hereMachine}
             />
           </ChromeBoundary>
         </div>

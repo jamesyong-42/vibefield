@@ -10854,9 +10854,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **The body** is the map, and beside it, 300 wide behind a hairline, the chosen device's card. It opens on this
     Mac chosen.
   - **The map.** Your face at the centre, 62 across, and each desktop on a wire around it.
-    - **Where each stands.** This desktop at the left, a 0.31 of the map's width from your face; the others on the
-      right half of an ellipse 0.31 of the width by 0.36 of the height about your face, evenly from −60° to 60° (one
-      alone at 0°). A phone stands 0.1 of the height from the top, above the midpoint between your face and its home.
+    - **Where each stands.** Your face at 0.5 of the map's width and 0.47 of its height; this desktop at its left,
+      0.31 of the width from it; the others on the right half of an ellipse 0.31 of the width by 0.36 of the height
+      about your face, one alone at 0°, two at ±40°, widening 10° for each more to ±80°. A phone stands 0.1 of the
+      height from the top, above the midpoint between your face and its home (70 apart where two would meet).
       ‹for James: the page placed three desktops and one phone by hand; the rule is the lead's›. A label is slid back
       inside the map's 6 edge.
     - **A desktop** is its own profile's Bands circle at **68** (§8 "The Bands circle") on a disc of the ground, its
@@ -10869,7 +10870,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       sessions", or "Asleep · last heard 18:02" (§9).
     - **The wires** run from your face's edge to each desktop's ring, 1 wide, the ink at 24%, and the chosen one's
       1.5 at 42%. An asleep desktop's wire is dashed 3 4 at 20%, and the desktop stands at 60%.
-    - **A phone** is a 44 disc of the ground ringed by the ink at 20%, holding its mark at 24, wired to its home, its
+    - **A phone** is a 44 disc of the ground ringed by the ink at 20%, holding its mark at 24 (a plain phone in the
+      device marks' own construction, `PhoneMark`, until *The Device Mark* is ruled), wired to its home, its
       line "Home: Mac mini". Its home is the desktop its product hello last reached (its phone fact's `home`, DV-2).
       A phone whose home no desktop has said stands with no wire.
     - **Choosing** a device (a click, or Return or Space on it; Tab walks them in order) rings it with the lens ring

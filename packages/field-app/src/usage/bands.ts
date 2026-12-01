@@ -154,6 +154,9 @@ export interface BandsOptions {
    * redundant … make it to show this current highlighted meter … display 7D there"). A plan with no reading keeps its
    * mark. Absent, the middle is as it always was (the golden's circles and the phone's). */
   centreWindow?: boolean;
+  /** DV (DESIGN.md §8 "The Devices map"): the largest a profile's glyph (or its machine) stands in the middle, 20
+   * everywhere but the map's own middle, 28 at its 68 circle. Absent, 20: every golden circle is as it was. */
+  glyphMax?: number;
 }
 
 /** The inner band's reach: a window of five hours or less. */
@@ -627,7 +630,15 @@ function centreOf(
     options.focus === undefined ? undefined : onCircle.find((entry) => entry.key === options.focus);
   if (options.centre === "glyph" && focused === undefined) {
     if (level <= 1 || r < 16) {
-      return [{ kind: "glyph", x: c, y: c, size: Math.min(r * 1.18, 20), paint: ink(86) }];
+      return [
+        {
+          kind: "glyph",
+          x: c,
+          y: c,
+          size: Math.min(r * 1.18, options.glyphMax ?? 20),
+          paint: ink(86),
+        },
+      ];
     }
     const size = Math.min(r * 0.62, 24);
     const items: BandsCentreItem[] = [
@@ -872,7 +883,15 @@ export function bandsGeometry(
     // the glyph stays where one plan's circle puts it, so it does not jump as the meters come and go
     const items: BandsCentreItem[] =
       options.centre === "glyph" && options.around === undefined && rings.hole >= 6.5
-        ? [{ kind: "glyph", x: c, y: c, size: Math.min(rings.hole * 1.18, 20), paint: ink(86) }]
+        ? [
+            {
+              kind: "glyph",
+              x: c,
+              y: c,
+              size: Math.min(rings.hole * 1.18, options.glyphMax ?? 20),
+              paint: ink(86),
+            },
+          ]
         : [];
     return {
       size,

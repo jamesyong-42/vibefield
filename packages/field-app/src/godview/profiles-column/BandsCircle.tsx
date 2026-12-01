@@ -2,6 +2,7 @@ import type { AgentProfileSet } from "@vibefield/contracts";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { AgentIcon, ProfileGlyph } from "@vibefield/puppeteer-view-sdk/react";
 import type { ReactElement, ReactNode } from "react";
+import type { HomeOs } from "../../devices/homes";
 import {
   arcPath,
   type BandsGeometry,
@@ -10,6 +11,7 @@ import {
   type BandsPaint,
   bandsKeyLabel,
 } from "../../usage/bands";
+import { OsMark } from "../os-marks";
 import "./profiles-column.css";
 
 // UM-3 (DESIGN.md §8 "The Bands circle"; UM-D16 = E, "Bands") — THE BANDS CIRCLE, DRAWN: every number is the meter
@@ -66,6 +68,9 @@ export interface BandsCircleProps {
   geometry: BandsGeometry;
   /** the profile whose glyph stands in the middle (a profile's circle, `centre: "glyph"`) */
   profile?: BandsProfile | undefined;
+  /** DV-D3 A (§8 "The Bands circle", "A home's own profile wears its machine"): the circle stands for a desktop's OWN
+   * profile, so its middle wears that desktop's mark in the glyph's place, ink and size */
+  machine?: HomeOs | undefined;
   /** said as an image in its own words (the popover's circle); absent, it is its control's picture */
   labelled?: boolean;
   /** the open size's per-plan pointer (`hit`): the plan the pointer is on, then null as it leaves */
@@ -141,6 +146,7 @@ function Mark({ mark }: { mark: BandsMark }): ReactElement {
 export function BandsCircle({
   geometry,
   profile,
+  machine,
   labelled = false,
   onFocusPlan,
   choosable,
@@ -158,23 +164,28 @@ export function BandsCircle({
   centre.items.forEach((item, index) => {
     const key = `centre:${index}`;
     if (item.kind === "mark") overlay.push(<Mark key={key} mark={item} />);
-    else if (item.kind === "glyph" && profile !== undefined) {
+    else if (item.kind === "glyph" && (machine !== undefined || profile !== undefined)) {
       overlay.push(
         <span
           key={key}
           className="vf-bands-glyph"
+          {...(machine !== undefined ? { "data-machine": machine } : {})}
           style={{
             left: fixed(item.x - item.size / 2),
             top: fixed(item.y - item.size / 2),
             color: bandsPaint(item.paint),
           }}
         >
-          <ProfileGlyph
-            glyph={profile.glyph}
-            kind={profile.kind}
-            filled={profile.default}
-            size={fixed(item.size)}
-          />
+          {machine !== undefined ? (
+            <OsMark os={machine} size={fixed(item.size)} />
+          ) : profile !== undefined ? (
+            <ProfileGlyph
+              glyph={profile.glyph}
+              kind={profile.kind}
+              filled={profile.default}
+              size={fixed(item.size)}
+            />
+          ) : null}
         </span>,
       );
     }
