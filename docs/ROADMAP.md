@@ -2497,6 +2497,13 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - PT-S1's two ICE candidates, named and not filed, no petition numbered: a per-frame "drawn" fact for every record a kind prepared (a model change that lands while the phone is culled morphs at the reveal, accepted for v1, the brief's R2 Q2); a desk-eye record and a body driver for every kind (choice 3's losses: the band's parallax toward the view's centre, the tip to the fingers, the eye-pinned grab) — `PT-S-the-simulator.md` §1; LANDED "PT-S1".
 
 **Desk, UI and design**
+- Every machine wears today's OS marks (a laptop for every Mac) in the Devices map, Godview's caps and the phone's
+  Devices; *The Device Mark* (WKssanrzXw3paiy9NheFtm) is not ruled, and its forms go through the one seam DV built
+  (`BandsCircle`'s `machine`, the phone's `BandsDial.machine` and `DeviceMark`) — M603.
+- Godview's column by machine has no rule for more pills than the room holds (DESIGN.md §8 "By machine", ‹for
+  James›); the phone's Devices sheet draws the cards alone where the page drew a touch-size map above them — M603.
+- The reads across desktops (DV-2's four doors with `device`, the phone's peers asked through its home) are pinned by
+  fieldd's and the kit's tests and have never run between two real desktops: owed to the two-desktop run (DS) — M603.
 - The empty pane's launcher (puppeteer-views 0.4.17, `PaneLauncherChrome`) draws a resume of its own, an arrow coming
   back round beside the set's `reset`; SG-D1 A says it takes the host's `resume` (DESIGN.md §13 "The session
   family"): a puppeteer change, released and pinned as an EL8 — LANDED M602.
@@ -2673,6 +2680,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | MV — monitor views | PARKED; landed 10-08 | `draft/monitor-view-sdk/design-mv.md`; DESIGN.md §8 | puppeteer 0.3.0 pinned 10-28 (`1469639a6`); item 39 and the tuck wait on a later release; QL ratifications |
 | HR — one road for agent history | LANDED 2026-11-30 (HR-D1…D31 ruled 11-26, none open: at the lean, in James's own words (HR-D8 neither option put to him, HR-D10 not the lean) and on the page (HR-D28 (b)); HR-Q1…Q34 at the leans): HR-V0…V5, V5b, V7, V8 and the three EL8s, M587…M601 (`94f2c25e3f` … `1d3766ea66`); HR-V6 designed and held (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed under `draft/` at the land); DESIGN.md §8/§9; DECISIONS HR | HR-V6 at James's word that the phone runs HR-V7's build · the ceiling's follow-ups · rosetta's Atlas check · the corners in §9 |
 | SG — the session mark | LANDED 2026-12-01 (SG-D1 A, SG-D2 (a), SG-D3 (a), ruled on the page *The Session Mark*): SG-1…SG-5, M602 | DESIGN.md §13 "The session family", "The session act"; DECISIONS SG | the empty pane launcher's resume from the host (puppeteer-views, then its EL8) · the phone's video play disc (§6) |
+| DV — where agents live | LANDED 2026-12-01 (DV-D1…DV-D4 A, ruled on the page *Where Agents Live*): DV-1…DV-6, M603 | DESIGN.md §8 "The Devices map — the frame's third popup", "By machine", "The phone's corner"; DECISIONS DV | the two-desktop run · *The Device Mark*'s forms through the `machine` seam · the column's pills past the room · the phone's sheet map (§6) |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |

@@ -71657,3 +71657,111 @@ this session at about 03:50Z: "i've picked lean, now start implement and land th
   says it takes the host's `resume`, a puppeteer change released and pinned as an EL8. Found here: the phone's thread
   draws a video's play disc with `resume` (`ChatThreadMedia.swift`), the session act's glyph; it wants a play of its
   own, a design question for James.
+
+## DV — where agents live: every desktop a home on the Mac and the phone — the Devices row and map, a home's own profile wearing its machine, Godview's column by machine (M603)
+
+**2026-12-01 · on local main: `aff809474` (DV-1, DESIGN.md first), `2ed0cd8ca` (DV-2, the reads leave the device),
+`ea4bede9e` (DV-3, the homes read), `a8370c5cc` (DV-4, the Devices map), `ef440743e` (DV-5, Godview's column by
+machine), `e3b7ea2e8` (DV-6, the phone), the proof's four mends (`e3aeb0c80`, `eb1e182a4`, `2f92c2334`, `3631532a4`)
+and these records, a fast-forward of `3953556cb` (M602). NOT pushed.**
+Asked by James on 2026-12-01 (11-30 PST): the tailnet's devices are one of the most important things of the product
+experience, devices become homes for agents, yet only onboarding draws them. He asked for a Devices button in the Me
+menu opening a constellation where each device shows its profiles, its status and its agents, not crowded; the meters
+revised to say where each profile lives (the device in the ring's middle); and Godview's profile column showing every
+device and filtering by it. Ruled on the page *Where Agents Live* (https://claude.ai/artifact/ARPkZ3YAnJKLxBxi9oytcZ, its
+`decisions` store, 2026-12-01 06:36:44–06:38:01Z): **DV-D1 A**, **DV-D2 A**, **DV-D3 A**, **DV-D4 A**, every mark at its
+lean. Land word, typed in this session after the picks: "good, all ruled with lean, now start implement and land this
+directly on local main".
+
+- **The doc (DV-1).** DESIGN.md §8: the Me menu's Devices row; a new entry, "The Devices map — the frame's third
+  popup"; "The Bands circle" gains "A home's own profile wears its machine"; "Godview's profiles column" gains "By
+  machine"; "The phone's corner" folds Your desktops into Devices. The placement rule the page drew by hand is the
+  lead's, written at DV-4 (one peer at 0°, two at ±40°, widening 10° for each more to ±80°).
+- **The reads across desktops (DV-2).** `agents.profileSets.list`, `agents.profileSets.subscribe`, `agents.usage` and
+  `agents.usage.subscribe` leave the device (`federate`, `stream`; D35's `device` on the two reads' params): a desktop
+  asks its peers through its own daemon and a peer answers from what it holds (UM-D8's passive watch, refreshes only for
+  its own windows or its own tailnet self). `PhoneFact.home` names the desktop a phone's product hello last reached
+  (`rememberPhone`), so every desktop learns each phone's home from the synced settings doc. Mutations stay local.
+- **The homes (DV-3).** `devices/homes.ts` is the one pure reading: the roster's desktops (this one first) and phones, a
+  phone's home by its fact, DS-L8's states in words ("Asleep · last heard 18:02", never "offline"), a peer's own profile
+  by its machine's name. `devices/home-reads.ts` holds the readers as verbs (each desktop's reading a shared feed, kept
+  for the window's life so an asleep desktop is drawn from its last reading at its age; the field board across the
+  mesh counted by state); `use-homes.ts` holds them while a reader stands (PF6). DV-D3 A: `BandsCircle`'s `machine`
+  draws the home's mark in the glyph's place (`glyphMax` keeps every golden circle as it was).
+- **The Devices map (DV-4).** `FrameDevices`, one of the frame's open surfaces (`devices`), in the Plugins popup's box
+  over the search scrim: the head (Devices, the login · Connected, Add a device, the gear, esc), the map (your face,
+  each desktop its own profile's circle at 68 with its machine in the middle, its other profiles at 38 beside it, its
+  sessions orbiting once a minute, a phone tethered to its home, asleep dashed at 60%, the lens ring, TS-D8's arrival,
+  still under Reduce Motion) and the card (state, sessions and Show in Godview, Agent Profiles rows with a kept
+  reading's age, the foot; alone, Connect your devices…). The Me menu's Devices row (`mesh`, the desktops' marks at 14,
+  an asleep one at 38%) stands where Connect your devices… stood once connected. The catalog's 11c mounts the
+  shipping view on fixture homes (busy, one asleep, alone). Its classes are `vf-dmap-*`: the first build took
+  `vf-devices-*`, Settings → Devices' own, and the render caught it.
+- **Godview's column by machine (DV-5).** With a second desktop the column is a pill per desktop under its cap (the
+  state dot and the count, "Mac mini: 2 waiting for you"); the cap is the desktop lens, one state with the Peek's
+  desktop token; a peer's profile is a lens named `desktop/profile`, and a peer's live row now keeps its owner's set
+  named with its desktop (`window-rows.ts` dropped it), read through one key (`runLensKey`) for live rows and ended
+  lanes alike. A peer lens and a desktop filter on another desktop clear each other; a plan (this desktop's) clears a
+  peer lens. The Peek offers and counts each peer's profiles; a peer's popover carries no Sign in, no Agent Profiles…,
+  no ↻ and no plan to choose. The monitor door's sixth widening, `homes`, is built in GodviewDeck on the window's client.
+- **The phone (DV-6).** Your desktops fold into the Me menu's Devices row (`mesh` joins the phone's picks), which opens
+  the Devices sheet: a card per desktop, your home first, then this phone's own ("Home: studio"). `MetersFeed` asks each
+  other desktop's profiles and cached batch of the HOME with `device`, on attach and on every meter view's open, never
+  watched and never fresh. Agent Profiles groups by home with a second desktop read: the home's own profile by its
+  machine's name, wearing it, then each peer's under its name with no lens.
+- **Proof:** the lane's ONE proof (James, 2026-12-01: one proof per lane land), in the lane's own install
+  (`/Volumes/SamsungRed/lanes/dvm`) on James's Mac under the shared heavy lock, the Mac awake throughout (one waketime
+  from the first run to the last). It took four whole verifies and four mends, each its own commit:
+  - **Verify 1** (07:55–07:57Z, at `e3b7ea2e8`): RED at biome's one error, `live-filters.ts`'s imports out of order (an
+    import added after the last `--write`). Mend `e3aeb0c80`; biome over every file the lane changes, 55 checked, clean.
+  - **Verify 2** (07:58–07:59Z): RED at `census:assert --strict`: one renderer chunk renamed, `forwarded-call-[hash].js`
+    to `meters-[hash].js` (Rollup names a shared chunk after one of its modules; DV's imports moved what it shares).
+    Mend `eb1e182a4`: `package-census.mjs --update`, as its message asks for an intended change. `gen:check` alone: fresh.
+  - **Verify 3** (08:00–08:05Z): RED at fieldd's tests alone, one row of 6,049: `agent-usage-tailnet.test.ts` still
+    pinned UM-D8's `local` usage doors, which DV-2 opened on purpose (its twin in `agent-usage.test.ts` was turned at
+    DV-2; this one was missed). Mend `2f92c2334`: the row pins the forwarder's honest answer for a desktop the mesh
+    cannot reach (`UNAVAILABLE` peer-link offline, read by a probe run first), and DECISIONS' UM row carries the dated
+    correction at its source.
+  - **Verify 4** (08:11:58–08:20:58Z, 540 s, at `2f92c2334`): GREEN. Every stage: preflight, the walls, deps, retired,
+    the iOS fixtures (490 copies), web markers, icons, typecheck (28 projects), biome, rustfmt, clippy, the bundle's
+    assert, the census, the bundled plugins, the tests, Rust's tests and gen. Of the 28 projects' tests, 20 came from
+    Nx's cache, their inputs the third run's, where each ran and passed; 8 ran: field-app 7,128 passed and 3 skipped,
+    electron-shell 4,544 and 3, fieldd 5,976 and 73 (its count read from Nx's replay of this run in verify 5),
+    fieldd-client, fieldd-supervisor, plugin-runtime, plugin-playground and terminal-perf. Rust: 716 passed, 15 ignored, 0 failed. fieldd's real-rosettad rows did not run
+    (`FIELDD_ROSETTAD_BIN` unset), as in any verify without it.
+  - **Verify 5** (09:21:47–09:27:20Z, 334 s, at `3631532a4`, the code tip that lands, these records' lines uncommitted
+    beside it): GREEN, every stage as verify 4's. 25 projects' tests from Nx's cache, their inputs verify 4's, where
+    each ran and passed; 3 ran: field-app (its count cut from Nx's printed output; 7,128 passed and 3 skipped at verify
+    4, two comments since), electron-shell 4,544 and 3, plugin-playground. Rust: 716 passed, 15 ignored, 0 failed. The
+    records add docs alone, which no stage of verify reads.
+  - **The kit's whole `xcodebuild test`** (08:21–08:23Z, at `2f92c2334`; a simulator of the lane's own, iPhone 17 on
+    iOS 26.5): 3,359 tests counted across its runs, RED at main's own two rows, as at M587 and M602
+    (`SparkStarStillTests`, 58 host-bound stills; `HostRowsTests` W2, the rig identity), and at one of the lane's:
+    `KitWordsNameNoOneTests` (item 533), `DevicesSheet.swift` writing "‹for James›" in a comment. Mend `3631532a4`
+    rewords it and its twin in `ProfilesColumnView.tsx`; the words row alone, green. The kit's DV rows at DV-6: 58 tests
+    in 4 suites green, the whole package compiled.
+  - **The landing's smokes** (`pnpm gate:landing --only smoke:godview,smoke:godview:no-record,smoke:canvas,smoke:chat-night`,
+    08:24:36–08:44:00Z at `3631532a4`, the Mac without input from 08:24:55Z on, by `HIDIdleTime`, through every run
+    below): `smoke:godview` ok (149 s), `smoke:godview:no-record` ok (118 s), `smoke:chat-night` ok (22 s).
+    `smoke:canvas` RED (875 s) at eleven problems: nine are main's own on this Mac as M587's control and M602 record
+    them (MORE, the plugins pill's ↵, and AT WORK's eight: DRAW three, REST one, RING two, STAGE two), and two are the
+    copy rows': NOTE (a still was taken for a note's words) and DROP (the note is not where the card was let go). Run
+    alone again at the tip (08:44:59–08:59:33Z): the same eleven. The control at main, `3953556cb` checked out detached
+    in the lane (09:00:16–09:14:46Z): eleven too, main's nine, a third RING row ("the desk stepped 4 times for a
+    needs-you ring") and HN-3 (the press on desk.board took no selection), which throws before the copy rows reach NOTE
+    and DROP. So the copy rows alone (`--desk-copy`), three runs on each build: main NOTE 3 of 3 and DROP 1 of 3; the
+    tip NOTE 3 of 3 and DROP 2 of 3. NOTE is main's own here; DROP comes and goes at main, and came 4 times in 5 at the
+    tip across these runs, a rate these few runs cannot tell apart from main's and which no code of DV reaches (the
+    copy door, the cards' `playAt` and the desk's pick; the closed Devices popup is `pointer-events: none` and never
+    hit-tested). Watched, not mended.
+  - **Per slice** (their messages): the slice's own field-app files (238 green at DV-3, the seven pins at DV-5),
+    `tsc --noEmit`, biome on every changed file, fieldd's usage and settings-doc rows (DV-2), the catalog rendered
+    offscreen in Day and Night (DV-4, DV-5), the kit's rows and the app under `-vf-mock` photographed (DV-6).
+- **Not run / never seen:** the rest of `gate:landing` (`pnpm still` and the other smokes); a whole verify at each commit (one
+  proof per lane). **Never seen:** two real desktops reading each other through the new doors (fieldd's and the kit's
+  rows hold the shapes and the forwarding; no second desktop answered), a phone's `home` written by a real product
+  hello, and the Devices map, Godview's caps and the phone's sheet in the running apps on a mesh (the catalog and the
+  mock were looked at; the shipping windows were not).
+- **Owed (ROADMAP §6):** the two-desktop run of the reads across desktops (DV-2's doors and the phone's peers have only
+  their tests); *The Device Mark*'s forms, which go through the one `machine` seam once ruled; the column's pills past
+  the room (a ‹for James› in §8); the phone's sheet draws no map above its cards (a ‹for James›).
