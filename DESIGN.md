@@ -4467,6 +4467,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     the reset. *(Corrected
     2026-11-06, the model's finding and the review: this said the window and the right words showed from 150,
     which the drawing's `centreSvg` never does below a 46 hole, and the model follows the drawing.)*
+  - **A home's own profile wears its machine** (*added 2026-12-01, track DV: DV-D3 A, ruled by James on the page
+    *Where Agents Live*; it builds on *The Device Mark*'s DM-D4 (a), "This Mac's profile wears this machine's mark",
+    which is not ruled yet*). In the middle of a circle that stands for a desktop's OWN profile (its native set, This
+    Mac's), the profile's glyph gives way to that desktop's mark, the chrome's device marks (`godview/os-marks.tsx`;
+    the phone's `DeviceMark`): the laptop for a Mac, Windows' and Linux's own marks, the plain screen for a platform
+    not yet said, in the glyph's ink and at its size. Every other profile keeps its own glyph and stands with its home
+    wherever homes are drawn (Godview's column by machine, the Devices map, the phone's Agent Profiles), so the middle
+    never has to tell two profiles of one machine apart. A machine's mark has no filled form: the default's fill is a
+    glyph's alone. When *The Device Mark* is ruled, its forms replace these marks here and nothing else moves.
   - **The hot dot.** A circle that stands for a profile at a small size (36, 40, 54) wears a dot while any of its
     plans runs hot: at −45° (the top right), its centre `S/2 − 3` from the middle, its radius `max(3.6, S × 0.085)`,
     in `--vf-orange`, ringed 1.6 in the ground it stands on. A dashed circle wears none. The open sizes say it in
@@ -4678,6 +4687,34 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       peer's run wear its profile and keeps it under the lens): profile ids are per desktop, so while a profile
       lens is on, a peer desktop's sessions leave Live now and recede on the stage, as an unchosen profile's do.
       The other way, a contracts change that stamps a profile's label and glyph on a peer's rows, is his to ask.
+      *Superseded 2026-12-01 for a peer's own circles (track DV, DV-D4 A, below):* the column now draws every
+      desktop's profiles, so a lens names a desktop AND a profile, and a peer's run keeps its profile under it.
+  - **By machine** (*added 2026-12-01, track DV: DV-D4 A, "A pill per home", ruled by James 2026-12-01 on the page
+    *Where Agents Live* (ARPkZ3YAnJKLxBxi9oytcZ, `draft/devices-map/`), every mark A, his word "all ruled with lean"*).
+    With a second desktop connected, the column is **one pill per desktop**, this one first and the others in the
+    roster's order, **8** apart; with one desktop it is exactly the pill above, with no cap. Each pill is the pill
+    above (52 wide, padded 6, corners 26, the Line's glass with its blur, in Godview's mode), and holds, top to foot:
+    - **its cap**: a 40 × 22 capsule, corners 11, holding the desktop's state dot (7) and its session count (11.5/650,
+      tabular, the pill's secondary ink), 5 apart. The dot is orange while a session there waits for you, green while
+      one works, the ink at 34% while all are idle; an asleep desktop's cap holds a hollow dot alone. It says the
+      desktop and its line to assistive tech ("Mac mini: 2 waiting for you").
+    - **its profiles' circles**: its own first, whose middle is its machine (§8 "The Bands circle", "A home's own
+      profile wears its machine"), then the others in that desktop's own order; This Mac's pill alone ends in the add.
+      A peer's own profile goes by its machine's name ("Mac mini"), never "This Mac".
+    - An asleep desktop's pill keeps the last reading this window took: its circles at 62%, and a dashed ring inside
+      its edge, the pill's tertiary ink at 55%.
+    - **The cap is the desktop lens.** A click shows only that desktop's sessions: it is Godview's desktop filter
+      (DS-3), ONE state with the Peek's desktop token and its Filter menu's Desktops, as the profile lens is one with
+      its tokens (SE-D2). The chosen desktop's pill wears the lens ring (2 in the solid, then 1.5 in the ink) round
+      the whole pill; a click on its cap again shows every desktop. Under the pointer the cap takes the ink at 6%.
+      Pointing at it, or the keyboard's focus on it, shows **its card**, the Devices map's card (§8 "The Devices map —
+      the frame's third popup"), at the popover's place, 16 right of the pill, by the popover's reach, grace and
+      dwell; a click pins nothing.
+    - **A peer's circle is a lens too.** The profile filter names a desktop and a profile, so a click on a peer's
+      circle shows only that profile's sessions on that desktop, and This Mac's circles name This Mac's as before; a
+      lens on a peer's profile and a desktop filter on another desktop cannot both stand, so choosing one clears the
+      other. Its popover is read from that desktop's reading and carries no Sign in, no Agent Profiles… and no ↻:
+      those acts are that desktop's own, made there.
   - **The popover** opens beside a circle while the pointer is on it, and a click pins it. It is a menu's solid in
     Godview's mode, with its ring and shadow (§2.7), corners **20**, about **566** wide and padded 12 14 11. It
     stands **16** right of the pill with its top 6 above the circle's (the pill's edge), held between the pill's top
@@ -5159,6 +5196,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   already holds (`plugins.catalog.get`, which never reads the registry). It asks once per window, on no timer and
   never as the menu opens; an answer that fails or comes late leaves the row with no count, the window says
   nothing of it, and the popup's next opening is the next read.
+  *Amended 2026-12-01 (track DV: DV-D1 A, ruled by James 2026-12-01 on the page *Where Agents Live*
+  (ARPkZ3YAnJKLxBxi9oytcZ, `draft/devices-map/`), every mark A, his word "all ruled with lean"):* **the Devices row**,
+  the door to
+  the Devices map (§8 "The Devices map — the frame's third popup"). It stands where **Connect your devices…** stands
+  while this Mac is not connected, and takes that place the moment it is, so the menu never grows: nearest first,
+  you · the update row · Settings… · Plugins… · Theme · **Devices** · New user… · then the other users. It wears
+  `mesh` at 18 in the 44px column (§13), the word **Devices**, and at its end your desktops' marks at 14, 4 apart in
+  the roster's order (this Mac first) in the row's primary ink, an asleep one at 38%: a set of marks, never names
+  (the PJ notes, 2026-09-30). A phone is no home and is not marked there. Choosing it folds the menu, as Plugins…
+  does, and opens the popup, one of the frame's open surfaces (§10). Return still lands on Settings… (AU-D5). Its
+  accessible name says the desktops ("Devices: MacBook Pro, Mac mini, asleep"). On the phone the same row folds
+  **Your desktops** into it (§8 "The phone's corner").
 - **The Connect pane** (Setup pane 4, and every surface that starts the link; track TS, ruled
   2026-10-27 — TS-D1…TS-D8, TS-D12, TS-D13; the record is `draft/thinking-tailscale-onboarding.md`,
   the page *Your Devices, One Field*). The pane keeps its place, the wizard's glass and its fixed
@@ -10785,6 +10834,77 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **Its words** are in §9 "The plugins' words": the tabs, the acts, the sources, the statement, the powers in
     plain words and every state's sentence. Nothing in it names a key, a signature, a hash, a rung, a worker or a
     process, a restart or a reload, a repository's address, a power's id or a daemon (§9, VibeField's insides).
+- **The Devices map — the frame's third popup** (track DV: DV-D1…DV-D4, ruled by James 2026-12-01 on the page *Where
+  Agents Live* (ARPkZ3YAnJKLxBxi9oytcZ, `draft/devices-map/`), every mark A, his word "all ruled with lean"; DV-D2 A,
+  "Homes in orbit"). Every desktop you connect is a home for agents (its own Agent Profiles, sign-ins and sessions),
+  and this is the one picture of them all. It is the frame's, as Plugins is, and it opens over every view.
+  - **Its door** is the Me menu's **Devices** (DV-D1; §8 "The Me menu"). ‹for James: the palette names no act for it
+    yet›.
+  - **The popup** is the Plugins popup's frame (§8 "Plugins — the frame's second popup", MK-D2 and MK-E1): 960 × 640,
+    clamped and placed as it is, solid (`--vf-chrome-solid`), corners 24, the strong hairline and the search popup's
+    shadow, over the search scrim; it pops on the island curve, and the view and the frame recede under it to 0.98 as
+    they do under Plugins. Esc and a click on the scrim fold it, and the keyboard goes back where it was. Nothing
+    under the scrim holds the keyboard.
+  - **The head**, 64 tall over a hairline: `mesh` at 18 in the tertiary ink, 22 in; **Devices** at 17/650 in the
+    primary ink over the account's line at 12 in the tertiary ink: the login in mono and "· Connected" with
+    Connected in the working green (§2.5), or "This Mac only" while it is not connected. At its end: **Add a device**,
+    a 30 capsule on the ready fill (`plus` 13, then 12.5/600), and the gear, a 30 circle holding `gear` at 17 in the
+    secondary ink, each opening Settings → Devices (§8 "Settings → Devices", where Add a device's sheet is); then
+    close, the Plugins popup's 40 circle with **esc** printed under it.
+  - **The body** is the map, and beside it, 300 wide behind a hairline, the chosen device's card. It opens on this
+    Mac chosen.
+  - **The map.** Your face at the centre, 62 across, and each desktop on a wire around it.
+    - **Where each stands.** This desktop at the left, a 0.31 of the map's width from your face; the others on the
+      right half of an ellipse 0.31 of the width by 0.36 of the height about your face, evenly from −60° to 60° (one
+      alone at 0°). A phone stands 0.1 of the height from the top, above the midpoint between your face and its home.
+      ‹for James: the page placed three desktops and one phone by hand; the rule is the lead's›. A label is slid back
+      inside the map's 6 edge.
+    - **A desktop** is its own profile's Bands circle at **68** (§8 "The Bands circle") on a disc of the ground, its
+      machine in the middle (DV-D3 A) at up to **28**, the map's own middle. Its other profiles stand beside it as
+      Bands circles at **38** on the ground with their glyphs and the hot dot, 76 from its centre at −36°, 4° and 44°
+      (then 84° and −76°). Its sessions orbit it, a dot of 2.7 each on a ring 44 from its centre, evenly from the
+      top: working in the working green, waiting for you in `--vf-orange`, idle the ink at 34%. The ring turns once
+      a minute, linear, and stands still under Reduce Motion. Under it stand its name at 13/600 in the primary ink and
+      its line at 11.5 in the tertiary ink: "This Mac · 3 sessions", "2 waiting" (in the attention ink), "No
+      sessions", or "Asleep · last heard 18:02" (§9).
+    - **The wires** run from your face's edge to each desktop's ring, 1 wide, the ink at 24%, and the chosen one's
+      1.5 at 42%. An asleep desktop's wire is dashed 3 4 at 20%, and the desktop stands at 60%.
+    - **A phone** is a 44 disc of the ground ringed by the ink at 20%, holding its mark at 24, wired to its home, its
+      line "Home: Mac mini". Its home is the desktop its product hello last reached (its phone fact's `home`, DV-2).
+      A phone whose home no desktop has said stands with no wire.
+    - **Choosing** a device (a click, or Return or Space on it; Tab walks them in order) rings it with the lens ring
+      (2 in the ground, then 1.5 in the ink) and shows its card. Under the pointer a disc of the ink at 6% stands
+      behind it (160ms `ease`); the keyboard's focus rings it in `--vf-select`.
+    - **The arrival** is the Connect pane's (§6; TS-D8): each opening draws the wires on the island curve over 560ms
+      and pops the desktops on the pop curve over 280ms, 90ms apart, their labels fading in behind them. Under Reduce
+      Motion, one 120ms fade.
+    - **While this Mac is alone** (TS-D7, "Asking again") the map shows this Mac and the onboarding's two ghosts,
+      dashed ("Your phone", "Another computer"), and the card ends in its one act, **Connect your devices…**.
+  - **The card**, padded 16 18 18:
+    - **Its head**: the device's mark at 22; its name at 16/650 and, on this desktop's, the **This Mac** tag (the
+      popover's default tag, §8 "Godview's profiles column"); its state at 12 in the secondary ink after an 8 dot:
+      green "Awake" (here) or "Awake · connected", else a hollow dot and "Asleep · last heard 18:02".
+    - **Sessions**, a section 14 under it over a hairline: "Sessions" at 13/600 with its count in the tertiary ink,
+      then each state in words after its dot ("2 working", "1 waiting for you", "3 idle"), and **Show in Godview**:
+      Chat's 28 capsule wearing `session` at 16 (SG-D2), which chooses that desktop in Godview's desktop filter (one
+      state with the column's cap, DV-D4) and shows Godview. It starts nothing. An asleep desktop's section says "Its
+      sessions answer when it wakes. What you opened from it stays where you left it."
+    - **Agent Profiles**, the same section's form: its count, then a row per profile, the desktop's own first: the
+      profile's Bands circle at 36 with its middle; its name at 13.5/600 (a peer's own goes by its machine's name);
+      its plans at 11.5 in the tertiary ink; and its tightest percent at 13/600 in tabular figures, in the attention
+      ink when it runs hot. A reading older than this opening (an asleep desktop's) draws at 50% and says "as of 6h
+      ago" after the plans, as §8 "The Bands circle" keeps a stale reading.
+    - **Its foot**: the OS and the VibeField it runs, mono 11 in the tertiary ink ("macOS · VibeField 0.9.4"). The
+      machine's plate (its chip, its memory) waits on *The Device Mark*'s `DeviceHardware`.
+    - **A phone's card**: its mark, its name and its state; **Its home**, the home's mark at 20 and its name over "Its
+      field comes through here: Godview, History and Chat on the phone read this computer."; then "A phone holds no
+      profiles and runs no sessions; it answers yours." ‹for James: the page drew Remove… under it; Remove stays in
+      Settings → Devices, which the head's gear opens›.
+  - **What it reads, only while it stands** (PF6): the roster (`device.subscribe`); this desktop's profiles and usage,
+    as the column reads them; each awake peer's, asked of it through this daemon (`agents.profileSets.subscribe` and
+    `agents.usage.subscribe` with `device`, DV-2), which the peer answers from what it holds and never reads again
+    for us; and every desktop's sessions, counted by state from the field board across the mesh (`agent.subscribe
+    {projection: "field", scope: "mesh"}`). A peer not read yet says so ("Reading…"), never a blank.
 - **The phone's History is one ledger of projects** (PJ-7, 2026-10-14; `thinking-project-places.md`
   §6.3, PJ-D24, PJ-L7): the tab reads the projects every desktop groups alike from ONE door — the
   home's, or another answering desktop's while the home sleeps — and is no longer grouped by desktop
@@ -12160,6 +12280,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   its place just above Settings… (WI-3). Choosing leaves the menu open while the phone changes behind it, as the
   Mac's does.
   *Corrected 2026-11-12 (RB-1's doc): the pick's time is 22:53:41Z by the page's store, not 23:00Z.*
+  *Amended 2026-12-01 (track DV: DV-D1 A and DV-D3 A, ruled by James 2026-12-01 on the page *Where Agents Live*
+  (ARPkZ3YAnJKLxBxi9oytcZ, `draft/devices-map/`), every mark A, his word "all ruled with lean"):* **Your desktops fold
+  into
+  Devices**: one row where they stood, `mesh` in the glyph's column, **Devices**, and at its end your desktops'
+  marks at 17, 5 apart, an asleep one at 38%, and the orange dot while one needs you. A tap folds the menu and opens
+  the **Devices sheet**: the Devices map's card for each desktop, your home first, then this phone's own card, on the
+  phone's glass sheet. ‹for James: the page drew the sheet's map at touch size above the cards; the cards come first›.
+  **Agent Profiles groups by home**: the page lists each desktop's profiles under its name, your home's first, each
+  desktop's read through your home (`device`, DV-2), and a desktop's own profile goes by its machine's name and wears
+  its machine in its middle (DV-D3).
   *Amended 2026-11-14 (WI-W2e A, James on the page The Way In, 03:47:45Z; §9 "The way in" holds the words):* under
   its notice "Couldn’t connect." the Me menu draws **Try again**, in Sign in's place, wearing SF Symbols'
   `arrow.clockwise`, as the corner's other rows wear theirs. The two never stand together: Sign in stands while the
