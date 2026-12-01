@@ -15,6 +15,9 @@ struct BandsDial: View {
   let geometry: BandsGeometry
   /// The profile whose glyph stands in the middle (a circle for one profile), or nil.
   var profile: MeterProfile? = nil
+  /// DV-D3 A (DESIGN.md §8 "The Bands circle", "A home's own profile wears its machine") — a desktop's own profile
+  /// wears its machine's mark in the glyph's place; nil, the profile's glyph.
+  var machine: DeviceMark.OS? = nil
   /// The ground the circle stands on, which the hot dot is ringed in.
   var ground: Color = ChromePalette.menuSurface
   /// An agent's mark key from its id (the home's catalog's `mark`, else the id).
@@ -129,7 +132,18 @@ struct BandsDial: View {
     }
   }
 
+  @ViewBuilder
   private func glyphView(_ profile: MeterProfile?, size: Double, paint: BandsPaint) -> some View {
+    if let machine {
+      DeviceMark(os: machine, size: CGFloat(size) * 0.8)
+        .foregroundStyle(color(paint))
+        .frame(width: CGFloat(size), height: CGFloat(size))
+    } else {
+      symbolView(profile, size: size, paint: paint)
+    }
+  }
+
+  private func symbolView(_ profile: MeterProfile?, size: Double, paint: BandsPaint) -> some View {
     Image(
       systemName: profile.map {
         ProfileGlyphSymbols.symbol(glyph: $0.glyph, native: $0.kind == "native", filled: $0.filled)

@@ -100,6 +100,31 @@ struct MetersFeedTests {
     #expect(batch.entries.count == 5)
   }
 
+  @Test("DV-6: each other desktop's profiles and cached usage are asked of the home with its device, never watched")
+  func peersAsked() async throws {
+    let door = Door()
+    let feed = MetersFeed()
+    feed.attach(door, home: "dev-home")
+    feed.attachPeers(["dev-home", "dev-mini"])
+    await settle { feed.peers["dev-mini"] != nil && !door.watched.isEmpty }
+    let peer = try #require(feed.peers["dev-mini"])
+    let ids = peer.sets.map(\.id)
+    #expect(ids == ["native", "work", "side", "new-profile"])
+    let named = door.calls.filter { $0.params?["device"] == .string("dev-mini") }.map(\.method)
+    #expect(named.contains("agents.profileSets.list"))
+    #expect(named.contains("agents.usage"))
+    let usageAsk = door.calls.first { $0.method == "agents.usage" && $0.params?["device"] != nil }?.params
+    #expect(usageAsk == .object(["device": .string("dev-mini")]))
+    // the home is never asked for itself by device, and only its own usage is watched
+    let homeNamed = door.calls.filter { $0.params?["device"] == .string("dev-home") }.count
+    #expect(homeNamed == 0)
+    let watched = door.watched.map(\.method)
+    #expect(watched == ["agents.usage.subscribe"])
+    // a desktop gone from the list takes its reading along
+    feed.attachPeers([])
+    #expect(feed.peers.isEmpty)
+  }
+
   @Test("a frame is the whole batch, and replaces it; a frame this build cannot read leaves it standing")
   func framesReplace() async throws {
     let door = Door()

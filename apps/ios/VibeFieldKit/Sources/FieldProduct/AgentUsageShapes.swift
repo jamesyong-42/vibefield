@@ -207,13 +207,24 @@ public struct AgentAccountUsageBatch: Sendable, Equatable {
 public struct AgentsUsageParams: Sendable, Equatable {
   /// read the usage again before answering
   public var refresh: Bool
+  /// DV-2 (2026-12-01) — another desktop's batch, which the home asks of it (`device`, D35's convention); nil, the
+  /// home's own
+  public var device: String?
 
-  public init(refresh: Bool = false) { self.refresh = refresh }
+  public init(refresh: Bool = false, device: String? = nil) {
+    self.refresh = refresh
+    self.device = device
+  }
 
   /// The phone's standing ask: the home's cached batch.
   public static let cached = AgentsUsageParams()
   /// A person's ask for a fresh reading.
   public static let fresh = AgentsUsageParams(refresh: true)
 
-  public var json: JSONValue { refresh ? .object(["refresh": .bool(true)]) : .object([:]) }
+  public var json: JSONValue {
+    var fields: [String: JSONValue] = [:]
+    if refresh { fields["refresh"] = .bool(true) }
+    if let device { fields["device"] = .string(device) }
+    return .object(fields)
+  }
 }

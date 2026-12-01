@@ -163,6 +163,8 @@ public struct HomeScreen: View {
   @State private var appsAboutApp: IndexAppRow?
   @Namespace private var appsZoom
   @State private var agentProfilesOpen = false
+  /// DV-6 (DV-D1 A) — the Devices sheet stands (the Me menu's Devices row opens it).
+  @State private var devicesOpen = false
   /// UM-4 (UM-D24 A) — the held face's standing (a let-go or a hold taken away closes it), and where the corner's
   /// face stands in the window.
   @State private var faceHold = FaceHold.Stand()
@@ -1417,6 +1419,8 @@ public struct HomeScreen: View {
     Color.clear
       .onChange(of: linkHome, initial: true) { syncMetersDoor() }
       .onChange(of: link?.fieldIsLive) { syncMetersDoor() }
+      // DV-6 — the other desktops the meters read through the home follow the link's list
+      .onChange(of: linkDesktops.map(\.deviceId)) { syncMetersDoor() }
       .onChange(of: scenePhase) { _, phase in
         syncMetersDoor()
         if phase != .active { cancelHold() }
@@ -1435,6 +1439,7 @@ public struct HomeScreen: View {
       if let mock {
         meters.clock = { MetersFixtureDoor.now }
         meters.attach(scenePhase == .active ? mock.metersDoor : nil, home: mock.home)
+        meters.attachPeers([])
         apps.attach(scenePhase == .active ? mock.appsDoor : nil, home: mock.home)
         return
       }
@@ -1446,6 +1451,8 @@ public struct HomeScreen: View {
       return
     }
     meters.attach(client, home: home)
+    // DV-6 — every other desktop the link lists, read through the home (`device`, DV-2)
+    meters.attachPeers(linkDesktops.map(\.deviceId))
     apps.attach(client, home: home)
   }
 
@@ -1469,7 +1476,7 @@ public struct HomeScreen: View {
 
   /// No sheet, menu or pushed screen stands: what the pull on Field and the first peek wait for.
   private var appsCalm: Bool {
-    !searchOpen && !accountMenuOpen && selection == nil && !settingsSheetOpen && !agentProfilesOpen
+    !searchOpen && !accountMenuOpen && selection == nil && !settingsSheetOpen && !agentProfilesOpen && !devicesOpen
       && createSheet == nil && chatThread == nil && history.path.isEmpty
       && !appsDoor.shelfOpen && appsDoor.zoomKey == nil
   }
@@ -1715,9 +1722,62 @@ public struct HomeScreen: View {
     return linkDesktops.first { $0.deviceId == linkHome }?.name ?? "your home"
   }
 
+  /// DV-6 — the home's mark, which its own profile wears beside other desktops (DV-D3 A).
+  private var metersHomeOS: DeviceMark.OS? {
+    guard let home = meters.reading.home, let desktop = linkDesktops.first(where: { $0.deviceId == home }) else {
+      return nil
+    }
+    return DeviceMark.OS(platform: desktop.platform)
+  }
+
+  /// DV-6 — every other desktop the meters read through the home, in the link's order, named with the home's catalog.
+  private var metersPeers: [PeerHome] {
+    linkDesktops.compactMap { desktop in
+      guard desktop.deviceId != meters.reading.home, var reading = meters.peers[desktop.deviceId] else { return nil }
+      reading.catalog = meters.reading.catalog
+      return PeerHome(
+        id: desktop.deviceId, name: desktop.name, os: DeviceMark.OS(platform: desktop.platform), reading: reading)
+    }
+  }
+
+  /// DV-6 — the field's rows the Devices sheet counts, from the same source as Live now: the link's, or the mock's.
+  private var devicesRows: [RemoteFieldRow] {
+    #if DEBUG || VF_TESTFLIGHT
+      if mock != nil { return mockSearchRows }
+    #endif
+    return link?.rows ?? []
+  }
+
+  /// DV-6 (DV-D1 A; DESIGN.md §8 "The phone's corner", amended 2026-12-01) — the Devices sheet: the Devices map's card
+  /// for each desktop, your home first, then this phone's own, on the phone's glass sheet.
+  private var devicesSheet: some View {
+    let now = meters.clock()
+    let home = meters.reading.home ?? linkHome
+    var readings: [String: MetersReading] = [:]
+    if let home { readings[home] = meters.reading }
+    for peer in metersPeers { readings[peer.id] = peer.reading }
+    let counts = metersLive == nil ? nil : DevicesSheetWords.counts(of: devicesRows, home: home)
+    let read = readings
+    let words = DevicesSheetWords(
+      desktops: accountFace.desktops, home: home, counts: counts, readings: readings, phone: DeviceWord.current.This,
+      now: now)
+    return DevicesSheet(
+      words: words,
+      geometry: { device, profile in
+        BandsLayout.geometry(
+          DevicesSheet.rowCircle, read[device]?.meters(of: profile, now: now).entries ?? [], .profileRow)
+      },
+      mark: MeterCatalog(rows: meters.reading.catalog).mark
+    )
+    .presentationDetents([.large])
+    .presentationDragIndicator(.visible)
+    .fieldGlassSheet()
+  }
+
   /// The Agent Profiles page (UM-D26 A), in Settings' sheet: paper, corners 40, the system's rise.
   private var agentProfilesSheet: some View {
-    AgentProfilesPage(feed: meters, lens: $lens, home: metersHomeName, live: metersLive)
+    AgentProfilesPage(
+      feed: meters, lens: $lens, home: metersHomeName, live: metersLive, homeOS: metersHomeOS, peers: metersPeers)
       .presentationDetents([.large])
       .presentationDragIndicator(.hidden)
       .presentationCornerRadius(40)
@@ -1978,7 +2038,7 @@ public struct HomeScreen: View {
   private var lensTokenShows: Bool {
     LensToken.shows(
       lens, onField: selectedTab == .field, searchOpen: searchOpen, faceHeld: faceHold.held != nil,
-      menuOpen: accountMenuOpen, pageOpen: selection != nil || settingsSheetOpen || agentProfilesOpen)
+      menuOpen: accountMenuOpen, pageOpen: selection != nil || settingsSheetOpen || agentProfilesOpen || devicesOpen)
   }
 
   /// The bar (IOS-9e): the account at the left, the tabs at the centre,
@@ -2201,7 +2261,13 @@ public struct HomeScreen: View {
         end: { endHold() },
         cancel: { cancelHold() },
         actions: FaceHold.actions(meters.reading.profiles),
-        perform: { performHoldAct($0) })
+        perform: { performHoldAct($0) }),
+      // DV-6 (DV-D1 A) — Devices: the menu folds, the desktops are read again, and the sheet opens
+      onDevices: {
+        setAccountMenu(open: false)
+        meters.open()
+        devicesOpen = true
+      }
     )
     .overlay(alignment: .topLeading) { demoTag }
   }
@@ -2631,6 +2697,8 @@ public struct HomeScreen: View {
           if LaunchArguments.current.contains("-vf-mock-open") { accountMenuOpen = true }
           // UM-4 — the Agent Profiles page over the fixture door's home (`-vf-mock-usage=` picks its usage state)
           if LaunchArguments.current.contains("-vf-mock-agent-profiles") { agentProfilesOpen = true }
+          // DV-6 — the Devices sheet over the mock's desktops, for a photograph
+          if LaunchArguments.current.contains("-vf-mock-devices") { devicesOpen = true }
           // UM-4 — the face held for a photograph, once the corner has placed it and the home's profiles are read
           if let reach = FaceHold.mockReach(LaunchArguments.current) {
             Task {
@@ -3207,6 +3275,9 @@ public struct HomeScreen: View {
     }
     .sheet(isPresented: $agentProfilesOpen) {
       agentProfilesSheet
+    }
+    .sheet(isPresented: $devicesOpen) {
+      devicesSheet
     }
     // RETIRED 2026-09-14 (TM-3): the write-key sheet, which took a pasted
     // capability or asked the desktop for one. Both doors are deleted.

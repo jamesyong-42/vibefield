@@ -38,7 +38,19 @@ struct AgentProfilesWords: Equatable {
     let checked: Bool
     /// whose glyph the row's circle holds (nil: every profile's)
     let profile: MeterProfile?
+    /// DV-D3 A — a desktop's own profile wears its machine in its circle's middle, while the page lists more than one
+    /// desktop (DV-6); nil, the profile's glyph
+    var machine: DeviceMark.OS? = nil
     var id: String { profileId ?? "" }
+  }
+
+  /// DV-6 (DESIGN.md §8 "The phone's corner", amended 2026-12-01: "Agent Profiles groups by home") — another desktop's
+  /// profiles under its name, after the home's: read through the home (`MetersFeed.peers`), each row its circle and its
+  /// word, no lens (the phone's lens is the home's sessions').
+  struct HomeGroup: Equatable, Identifiable {
+    let id: String
+    let name: String
+    let rows: [ProfileRow]
   }
 
   /// One row of the page's Plans group.
@@ -104,6 +116,8 @@ struct AgentProfilesWords: Equatable {
   /// "Plans", "Every plan", "Plans in Work"
   let plansHead: String
   let plans: [PlanRow]
+  /// DV-6 — each other desktop's profiles, in the link's order; empty with one desktop (the page as it was)
+  let groups: [HomeGroup]
 
   static let title = "Agent Profiles"
   static let foot = "Manage profiles in Settings → Agent Profiles. New profiles are made on a desktop."
@@ -111,7 +125,10 @@ struct AgentProfilesWords: Equatable {
   static let refreshLabel = "Refresh usage"
   static let refreshing = "Reading usage…"
 
-  init(reading: MetersReading, lens: ProfileLens, home: String, now: Date, live: PhoneSearch.Live? = nil) {
+  init(
+    reading: MetersReading, lens: ProfileLens, home: String, now: Date, live: PhoneSearch.Live? = nil,
+    homeOS: DeviceMark.OS? = nil, peers: [PeerHome] = []
+  ) {
     let every = reading.meters(of: nil, now: now)
     let several = reading.profiles.count > 1
     let firstRead = reading.firstRead
@@ -132,12 +149,16 @@ struct AgentProfilesWords: Equatable {
         several && set.isDefault ? "default" : nil, set.kind == "native" ? "the agents' own sign-ins" : nil,
         Self.counted(Self.onCircle(meters), "plan"),
       ]
+      // DV-6: beside other desktops none is "this Mac" — the home's own profile goes by its machine's name and wears it
+      let own = !peers.isEmpty && set.kind == "native"
       rows.append(
         ProfileRow(
-          profileId: set.id, name: set.label, line: parts.compactMap { $0 }.joined(separator: " · "), word: said.word,
-          hot: said.hot, checked: several && lens.profile == set.id, profile: MeterModel.profileOf(set)))
+          profileId: set.id, name: own ? home : set.label, line: parts.compactMap { $0 }.joined(separator: " · "),
+          word: said.word, hot: said.hot, checked: several && lens.profile == set.id, profile: MeterModel.profileOf(set),
+          machine: own ? homeOS : nil))
     }
     profiles = rows
+    groups = peers.map { HomeGroup(id: $0.id, name: $0.name, rows: Self.peerRows($0, now: now)) }
     let chosen = lens.chosen
     plansHead = chosen.map { "Plans in \($0.label)" } ?? (several ? "Every plan" : "Plans")
     let shown = chosen == nil ? every : reading.meters(of: chosen?.id, now: now)
@@ -180,6 +201,24 @@ struct AgentProfilesWords: Equatable {
   }
 
   /// The plans a circle draws: a reading, a first read, or one that needs you.
+  /// DV-6 — a peer's rows: its own profile first, by its machine's name and wearing it, then its others; each its
+  /// circle's word and its line, and no check.
+  static func peerRows(_ peer: PeerHome, now: Date) -> [ProfileRow] {
+    let reading = peer.reading
+    let own = reading.profiles.filter { $0.kind == "native" }
+    let others = reading.profiles.filter { $0.kind != "native" }
+    return (own + others).map { set in
+      let meters = reading.meters(of: set.id, now: now)
+      let said = word(meters, firstRead: reading.firstRead, notShared: reading.usage == .notShared)
+      let native = set.kind == "native"
+      let line = [native ? "the agents' own sign-ins" : nil, counted(onCircle(meters), "plan")]
+        .compactMap { $0 }.joined(separator: " · ")
+      return ProfileRow(
+        profileId: set.id, name: native ? peer.name : set.label, line: line, word: said.word, hot: said.hot,
+        checked: false, profile: MeterModel.profileOf(set), machine: native ? peer.os : nil)
+    }
+  }
+
   static func onCircle(_ meters: ProfileMeters) -> Int { meters.entries.filter { $0.kind != .noMeter }.count }
 
   static func counted(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count == 1 ? "" : "s")" }
@@ -282,6 +321,15 @@ struct AgentProfilesWords: Equatable {
 /// UM-4 — the Me menu's Agent Profiles row (UM-D25 A), as the corner draws it: every plan's Bands circle at 26 with
 /// nothing in its middle, the row's word (`AgentProfilesWords.word`), whether it runs hot, and the act — the corner
 /// folds its menu and the page opens.
+/// DV-6 — another desktop as the page and the Devices sheet read it: its name, its mark and its reading, asked of the
+/// home (`MetersFeed.peers`), named with the home's catalog.
+struct PeerHome: Equatable, Identifiable {
+  let id: String
+  let name: String
+  let os: DeviceMark.OS
+  let reading: MetersReading
+}
+
 struct AgentProfilesMenuRow {
   static let size: Double = 26
 
@@ -319,6 +367,10 @@ struct AgentProfilesPage: View {
   let home: String
   /// UM-5b — the field while it is live: a plan's sessions line and its Show (`AgentProfilesWords`); nil, neither.
   var live: PhoneSearch.Live? = nil
+  /// DV-6 — the home's mark, which its own profile wears beside other desktops
+  var homeOS: DeviceMark.OS? = nil
+  /// DV-6 — every other desktop, in the link's order, each read through the home
+  var peers: [PeerHome] = []
 
   @State private var focus: String? = nil
   @Environment(\.dismiss) private var dismiss
@@ -341,7 +393,8 @@ struct AgentProfilesPage: View {
   private var page: some View {
     let now = feed.clock()
     let reading = feed.reading
-    let words = AgentProfilesWords(reading: reading, lens: lens, home: home, now: now, live: live)
+    let words = AgentProfilesWords(
+      reading: reading, lens: lens, home: home, now: now, live: live, homeOS: homeOS, peers: peers)
     let mark = MeterCatalog(rows: reading.catalog).mark
     let several = reading.profiles.count > 1
     return List {
@@ -355,9 +408,20 @@ struct AgentProfilesPage: View {
           profileRow(row, reading: reading, now: now, several: several, mark: mark)
         }
       } header: {
-        ChromeListHead("Profiles")
+        // DV-6: beside other desktops the home's profiles stand under its name, as each desktop's do
+        ChromeListHead(words.groups.isEmpty ? "Profiles" : home)
       }
       .chromeRows()
+      ForEach(words.groups) { group in
+        Section {
+          ForEach(group.rows) { row in
+            peerRow(row, reading: peers.first(where: { $0.id == group.id })?.reading, now: now, mark: mark)
+          }
+        } header: {
+          ChromeListHead(group.name)
+        }
+        .chromeRows()
+      }
       Section {
         ForEach(words.plans) { row in
           AgentPlanRowView(row: row, mark: mark(row.provider)) { show in
@@ -427,6 +491,17 @@ struct AgentProfilesPage: View {
     }
   }
 
+  /// DV-6 — a peer's row: its circle and its words, and no act (its profiles are that desktop's, made there).
+  private func peerRow(
+    _ row: AgentProfilesWords.ProfileRow, reading: MetersReading?, now: Date, mark: @escaping (String) -> String
+  ) -> some View {
+    AgentProfileRowLabel(
+      row: row,
+      geometry: BandsLayout.geometry(
+        Self.rowCircle, reading?.meters(of: row.profileId, now: now).entries ?? [], .profileRow),
+      several: false, mark: mark)
+  }
+
   /// UM-D33 — ↻, before close: asks the home to read its usage again. While that reading is out it turns (the symbol's
   /// own rotate, which Reduce Motion stills) and takes no press.
   private var refreshItem: some ToolbarContent {
@@ -468,7 +543,7 @@ private struct AgentProfileRowLabel: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      BandsDial(geometry: geometry, profile: row.profile, ground: ChromePalette.fill, mark: mark)
+      BandsDial(geometry: geometry, profile: row.profile, machine: row.machine, ground: ChromePalette.fill, mark: mark)
         .overlay {
           if row.profileId == nil {
             Image(systemName: ProfileGlyphSymbols.everyProfile)

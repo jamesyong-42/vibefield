@@ -46,6 +46,7 @@
     "reset",
     "folder",
     "search",
-    "close"
+    "close",
+    "mesh"
   ]
 }

@@ -79,6 +79,11 @@ struct MetersReading: Equatable {
 @Observable
 final class MetersFeed {
   private(set) var reading = MetersReading()
+  /// DV-6 (DV-D1 A; DESIGN.md §8 "The phone's corner", amended 2026-12-01) — every other desktop's profiles and meters,
+  /// by its device id, asked of the HOME with `device` (DV-2: the home forwards to the peer, which answers from its
+  /// cache). Asked when the desktops are handed over (`attachPeers`) and whenever a meter view opens, never watched and
+  /// never fresh: the phone still polls nothing. A peer that cannot answer keeps its last reading, said at its age.
+  private(set) var peers: [String: MetersReading] = [:]
   /// UM-D33 — a person's fresh reading is out (`refresh`): the page's ↻ turns and its head says "Reading usage…".
   private(set) var refreshing = false
   /// The clock the meters are read at: the device's, or a fixture's stamp under `-vf-mock`.
@@ -90,6 +95,8 @@ final class MetersFeed {
   /// Whether `attach` has run: its first call always does, so a feed handed no door and no home says "usage
   /// unavailable", never a first read that never ends (UM-4c, 2026-11-06). Only a true repeat is skipped.
   @ObservationIgnored private var attached = false
+  /// DV-6 — the other desktops to read through the home, in the order they were handed over
+  @ObservationIgnored private var peerIds: [String] = []
 
   /// The home's door, handed over when it changes or the app comes forward (nil: none — the watch ends and the last
   /// word stands).
@@ -103,10 +110,11 @@ final class MetersFeed {
     var next = reading
     next.connected = door != nil
     if next.home != home {
-      // another home's profiles and meters are not this one's
+      // another home's profiles and meters are not this one's, nor its peers' as it read them
       next = MetersReading()
       next.connected = door != nil
       next.home = home
+      if !peers.isEmpty { peers = [:] }
     }
     // no door and no answer yet: nothing is being read, so it is unavailable — never a first read that never ends
     // (UM-4c, 2026-11-06); the next door's read replaces it
@@ -115,6 +123,18 @@ final class MetersFeed {
     guard door != nil else { return }
     readProfiles()
     readUsage()
+    readPeers()
+  }
+
+  /// DV-6 — the other desktops the home can ask (the link's desktops but the home), handed over when they change: each
+  /// one's profiles and cached usage are asked through the home; a desktop gone from the list takes its reading along.
+  func attachPeers(_ ids: [String]) {
+    let next = ids.filter { $0 != reading.home }
+    guard next != peerIds else { return }
+    peerIds = next
+    let kept = peers.filter { next.contains($0.key) }
+    if kept != peers { peers = kept }
+    readPeers()
   }
 
   /// A meter view opened (the Me menu, the page, the hold): the home's profiles again, since a sign-in on the desktop
@@ -124,6 +144,7 @@ final class MetersFeed {
   func open() {
     readProfiles()
     if reading.usage == .unavailable { readUsage() }
+    readPeers()
   }
 
   /// UM-6 (UM-D33, 2026-11-24) — the page's ↻, or its pull: ask the home to read its usage again (`agents.usage` with
@@ -148,6 +169,43 @@ final class MetersFeed {
     guard asked == ask, let answer, reading.usage != answer else { return }
     reading.usage = answer
     if answer != .notShared, watch == nil { watchUsage(door, asked: asked) }
+  }
+
+  /// DV-6 — each peer's profiles and cached batch, asked of the home with `device`. The home's catalog names their
+  /// agents (one catalog across the desktops, R23). A refusal is said; any other failure keeps the last batch.
+  private func readPeers() {
+    guard let door else { return }
+    let asked = ask
+    for id in peerIds {
+      Task { @MainActor [weak self] in
+        let named: JSONValue = .object(["device": .string(id)])
+        let sets = try? AgentProfileSetsResult(json: try await door.call("agents.profileSets.list", params: named))
+        let usage: MetersReading.Usage
+        do {
+          usage = .batch(
+            try AgentAccountUsageBatch(
+              json: try await door.call("agents.usage", params: AgentsUsageParams(device: id).json)))
+        } catch let refusal as FieldProductError where refusal.kind == "FORBIDDEN_SCOPE" {
+          usage = .notShared
+        } catch {
+          usage = .unavailable
+        }
+        guard let self, asked == self.ask, self.peerIds.contains(id) else { return }
+        var next = self.peers[id] ?? MetersReading()
+        next.connected = true
+        next.home = id
+        if let sets { next.sets = sets.sets }
+        next.catalog = self.reading.catalog
+        // a batch replaces; a failure leaves a batch already read standing (its age says how old it is)
+        if case .batch = usage {
+          next.usage = usage
+        } else if case .batch = next.usage {
+        } else {
+          next.usage = usage
+        }
+        if self.peers[id] != next { self.peers[id] = next }
+      }
+    }
   }
 
   private func readProfiles() {

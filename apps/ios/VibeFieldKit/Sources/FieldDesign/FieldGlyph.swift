@@ -60,6 +60,9 @@ public enum FieldGlyphName: String, CaseIterable, Sendable {
   case folder
   case search
   case close
+  /// DV-D1 A (2026-12-01; DESIGN.md §8 "The phone's corner", amended that day) — the Me menu's Devices row, as the
+  /// Mac's Me menu wears it: your desktops folded into one row that opens the Devices sheet.
+  case mesh
 
   var assetName: String { "glyph-\(rawValue)" }
 

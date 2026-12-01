@@ -1,4 +1,5 @@
 import FieldDesign
+import FieldMesh
 import SwiftUI
 
 /// The account corner (IOS-8b, AP-D1/D5): the owner's face in a glass circle
@@ -49,6 +50,9 @@ struct AccountCornerView: View {
   /// UM-4 (UM-D24 A) — the held face: holding the face (520 ms, 10 of slop) opens your agents' usage over the
   /// screen; a shorter touch stays the menu's tap. Nil: the face is only the menu's.
   var hold: FaceHoldActs? = nil
+  /// DV-6 (DV-D1 A) — the Devices row's act: the menu folds and the Devices sheet opens. Nil: the row says your
+  /// desktops and takes no tap.
+  var onDevices: (() -> Void)? = nil
 
   /// The circle's diameter — the bar's row, so the corner and the search
   /// circle are one size — and the menu's corner radius twice over.
@@ -380,16 +384,10 @@ struct AccountCornerView: View {
         }
       }
       separator
+      // DV-6 (DV-D1 A; DESIGN.md §8 "The phone's corner", amended 2026-12-01) — your desktops fold into Devices: one
+      // row where they stood, its marks at the end, opening the Devices sheet
       if !face.desktops.isEmpty {
-        ChromeEyebrow("Your desktops")
-          .padding(.horizontal, 14)
-          .padding(.top, 8)
-          .padding(.bottom, 4)
-        ForEach(face.desktops) { row in
-          AccountMenuRow(
-            glyph: "laptopcomputer", device: DeviceMark.OS(platform: row.platform), label: row.name,
-            word: row.word, wantsTheUser: row.wantsTheUser, action: nil)
-        }
+        DevicesMenuRow(desktops: face.desktops, action: onDevices)
       }
       if let others = face.othersLine {
         Text(others)
@@ -428,6 +426,50 @@ struct AccountCornerView: View {
       .frame(height: 1)
       .padding(.horizontal, 6)
       .padding(.vertical, 4)
+  }
+}
+
+/// DV-6 (DV-D1 A; DESIGN.md §8 "The phone's corner", amended 2026-12-01) — the Me menu's Devices row: `mesh` in the
+/// glyph's column, Devices, and at its end your desktops' marks at 17, 5 apart, an asleep one at 38%, with the orange
+/// dot while one needs you. It says its marks in words ("Devices: MacBook Pro, Mac mini, asleep").
+struct DevicesMenuRow: View {
+  let desktops: [FieldHomeModel.AccountFace.DesktopRow]
+  let action: (() -> Void)?
+
+  static let markSize: CGFloat = 17
+  static let markGap: CGFloat = 5
+  static let asleepOpacity: Double = 0.38
+
+  /// The row's words for a screen reader: each desktop by name, an asleep one said so.
+  nonisolated static func label(_ desktops: [FieldHomeModel.AccountFace.DesktopRow]) -> String {
+    guard !desktops.isEmpty else { return "Devices" }
+    let names = desktops.map { $0.word == AccountDisplay.asleep ? "\($0.name), asleep" : $0.name }
+    return "Devices: " + names.joined(separator: ", ")
+  }
+
+  var body: some View {
+    AccountMenuRow(label: "Devices", action: action) {
+      FieldGlyph(.mesh, size: 17)
+        .foregroundStyle(ChromePalette.inkSecondary)
+    }
+    .overlay(alignment: .trailing) {
+      HStack(spacing: Self.markGap) {
+        if desktops.contains(where: \.wantsTheUser) {
+          Circle().fill(ChromePalette.attention).frame(width: 6, height: 6)
+        }
+        ForEach(desktops) { row in
+          DeviceMark(os: DeviceMark.OS(platform: row.platform), size: Self.markSize)
+            .foregroundStyle(ChromePalette.inkSecondary)
+            .opacity(row.word == AccountDisplay.asleep ? Self.asleepOpacity : 1)
+        }
+      }
+      .padding(.trailing, 12)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Self.label(desktops))
+    .accessibilityAddTraits(action == nil ? [] : .isButton)
   }
 }
 
