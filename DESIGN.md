@@ -1182,7 +1182,8 @@ outside `tokens.css` is allowed, the way an emoji's bitmap is a user's face's (�
 ### 2.11 A browser profile's light (track BP)
 
 *Added 2026-11-27 (track BP, BP-S0; BP-D20 A ruled by James on the page *Profiles on a Pane*, 05:09:36Z: a profile's
-colour is one point of light; the set below, its numbers and its order ‹draft› for James's eye):* **A browser profile
+colour is one point of light). Ruled 2026-11-29 (James, the page For Your Eye, EYE-1 = A: keep these four; the set
+below, its numbers and its order):* **A browser profile
 wears one light.** A pane names a browser profile (BP-D10 A; §8 "A pane's browser profile"), and every profile but Default
 carries one of the four lights below. It is drawn in one place: the point of light in the profile's badge, beside its
 name, wherever the badge stands (a pane's glass, the Browser's rows on its page in Plugins…). The badge's list names
@@ -1224,8 +1225,10 @@ few colours a person names alone, one pane at a time and not side by side; a fif
 violet and 0.051 from rose. A light holds one value in both themes and keeps its brightness by night: it is a light,
 not paint, as the pencil is (§2.5).
 
-**Dealing** ‹draft›. New browser profile… takes the next free light in the order violet, aqua, rose, lime (farthest from
-§2.5's hues first); when all four are worn, the one the fewest profiles wear, first in that order. A profile's light can
+**Dealing.** *Ruled 2026-11-29 (James, the page For Your Eye, EYE-1 = A: keep these four):* New browser profile… takes
+the next free light in the order violet, aqua, rose, lime (farthest from
+§2.5's hues first); *‹draft› for James's eye:* when all four are worn, the one the fewest profiles wear, first in that
+order. A profile's light can
 be changed on the Browser's page (§8 "Plugins — the frame's second popup", "Its settings", the Browser's rows). Default
 has none: it wears no badge (§8 "A pane's browser profile").
 

@@ -69430,7 +69430,9 @@ contract and things in place so each plugin object can decide and implement how 
   - BP: §2.11's four lights (the set, its numbers, its order, the deal when all four are worn); the first-click rule,
     the bar's list, the cell's glyph `person`, New browser profile…'s Name/Create, the gone-profile notices, a name's
     bound (40) and uniqueness, the rows' questions and outcomes, the rename-and-light act, the item line's counting,
-    and Default's line.
+    and Default's line. *Corrected 2026-11-29 (track BP's records):* of these, §2.11's four lights (the set, its
+    numbers, its order) no longer read ‹draft›: James ruled them on 2026-11-29 (EYE-1 = A, the page *For Your Eye*;
+    DECISIONS EYE-1). The deal when all four are worn still does.
 - **What is real of BP on this line:** these documents, and the playground's generic services door (M575). No badge, no
   list of profiles and no profile record is built here.
 - **Proof (the line's; M571 to M577 each cite their own checks).** The per-commit proof, the tip's verify stages, the
@@ -69461,6 +69463,69 @@ contract and things in place so each plugin object can decide and implement how 
     (agent-process-table, agent-gateway's probe marker, agent-session's 2000 ms hold, secret-store-child), in four
     files no commit of this line touches. It is not proven timing until the control: the four files alone at that
     commit and at main `2f9474802`. The control's result comes with the landing fill.
+- **The landing fill (a dated note, 2026-11-30): what the Proof bullet above owed.**
+  - **The land.** The line's 54 commits reached local main by one fast-forward, `2f9474802a` to `1570c3aeb3`, on
+    2026-11-30 (23:11Z), on James's word that day: "Waive mini run, land everything soon". The frozen install after
+    it exited 0 and the tree read clean. PUSHED the same day: push 166, 23:14:48Z, origin's main `2f9474802` to
+    `1570c3aeb3` (54 commits), read back from the remote. Waived with the land: the test Mac's six smoke runs at the
+    tip (M578, its dated note). Nothing else was waived: of the OWED bullet below, the push alone is done.
+  - **The per-commit proof: 54 of 54 green, each from a true run on its own tree, on James's Mac.**
+    - Positions 1 to 47 (`c53066ff0f` to `4f8e018493`), two passes. The first, 2026-11-29 12:53Z to 2026-11-30
+      02:10Z, ran the line as it stood before its last re-cut, 48 commits with that day's records: 44 green and four
+      red. Position 14 was red at biome (one line's formatting, which the last fold mended: M577). Position 16 was
+      red at biome and at electron-shell's tests, and position 17 at electron-shell's tests (rows that timed out in
+      the whole run and again alone; their neighbour is named with the timing rows below). Position 33 was void: the
+      Mac slept through it and nothing of that run was kept. The re-cut replaced the trees at 14, 16 and 17.
+    - The second pass, 2026-11-30 02:15Z to 06:53Z, ran the line as landed: 47 of 47 green. A suite that was green
+      at a tree in the first pass was not run again at that tree. `c53066ff0f`: 62 suites, fieldd's whole suite among
+      them, green in the first pass. `d8050166b8` (the identity rows' fold, M577): 56 suites, green in the second.
+    - Positions 48 to 53 (mend C): M578's Proof bullet. Position 54, these records (`1570c3aeb3`): 62 suites, green,
+      2026-11-30.
+  - **The tip's verify.** `pnpm verify` whole, in one command, on the test Mac at the landed commit `1570c3aeb3`,
+    2026-11-30, 20:21Z to 20:32Z (run `v-wo9r`): exit 0, 684 s, every stage. vitest 20,758 passed, 0 failed, 22
+    skipped; the Rust tests 716 passed, 0 failed, 15 ignored; the gen check clean. Before it, at `2c2362752b`: exit
+    0, 688 s (M578). On James's Mac the stages no per-commit suite holds (preflight, `check:deps`, the retired names,
+    the iOS fixtures, the web markers, the icons, lint, cargo fmt, clippy and the Rust tests) ran each alone on
+    2026-11-30, 06:53Z to 06:58Z, at the line's 47 with the records as first written (a commit the line no longer
+    holds): ten green. They were not run again on James's Mac after mend C, which changes no Rust file and no
+    manifest.
+  - **The timing rows, whole: twelve.** Each was red in its package's whole run and green when its file ran alone,
+    so its commit's suite reads green above. No commit of the line touches a file named here.
+    - Position 25 (`13686774ea`, first pass), electron-shell, three: `smoke-profile.test.ts` "DK-18 (39): marks the
+      run, and a daemon the smoke LEFT is found by the mark, reaped, and makes the run red";
+      `typed-agent.test.ts` "still has nothing to answer, and leaves at once, for a run with no terminal";
+      `updates/release-scripts.test.ts` "LP-1: converge assesses the published DMG strictly only when the app inside
+      carries a Developer ID (developer-id app)".
+    - The two trees the re-cut replaced (then positions 16 and 17, first pass), fieldd, one each, both in
+      `custody-boot.test.ts`: "sealed, a respawn is verified too: the same questions of the new child, and fieldd's
+      own identity asked once" and "handed nothing, the floor is spawned as it always was: no pipe, no flag, and
+      nobody asks whose code it is". Beside both commits ran another line's work on the same Mac, outside the lock
+      that keeps heavy steps apart: a cargo test of a whole workspace twice and two crates' suites that start many
+      daemons (three spans, 16:26Z to 17:10Z). Beside the second also ran one focused run of
+      `release-scripts.test.ts`. Strong, not proven.
+    - Position 43 (`4b5f2936a2`, first pass), electron-shell, two: `sound-player.test.ts` "plays a silent file
+      through the system-sound path to its end"; `typed-agent.test.ts` "answers the picker's read — one stream-json
+      control request — with its own models in the agent's `initialize` rows, under the request's id, and leaves".
+    - Position 44 (`79e3a8c4b2`, first pass), electron-shell, three: `smoke-profile.test.ts` "BP-1c: a run asked to
+      keep its root (smoke:profile's phase A) keeps the home whole and stays green"; `typed-agent.test.ts` "answers
+      the launch's probes, and records its argv and its environment's NAMES — never a value";
+      `updates/release-scripts.test.ts` "LP-1: converge assesses the published DMG strictly only when the app inside
+      carries a Developer ID (adhoc app)".
+    - Position 34 (`422c77b18a`, second pass) and position 48 (`90d9af8760`, mend C1's run), fieldd, the same row
+      at both: `secret-store-child.test.ts` "keeps a profile's server values whole when the keychain does not
+      answer: nothing is written".
+    - Items for main, by the rule above (a row at two or more commits is a flaky row in the suite):
+      `secret-store-child.test.ts`'s row. And as files, each with rows at two or more commits: `typed-agent.test.ts`
+      (three commits, three rows), `updates/release-scripts.test.ts` (two; the two LP-1 rows), `smoke-profile.test.ts`
+      (two) and `custody-boot.test.ts` (two, with the neighbour above).
+  - **The control (the NOT PROVEN sub-bullet above).** The four fieldd files that held `c53066ff0f`'s red rows
+    (`agent-gateway.test.ts`, `agent-process-table.test.ts`, `agent-session.test.ts`,
+    `secret-store-child.test.ts`), run alone at 4 workers on James's Mac, 2026-11-29 09:36Z to 09:52Z, the Mac awake
+    throughout: at `c53066ff0f` three runs of three green, and at main `2f9474802` three of three green (248 passed
+    and 2 skipped in each of the six). The rows are not red by themselves at either commit. And the tree has its
+    true green: fieldd's whole suite passed at `c53066ff0f` in the per-commit proof's first pass (2026-11-29,
+    12:53Z). What reddened the two earlier whole runs is not found: load, or another file's order, in a suite whose
+    files this line does not touch. `secret-store-child.test.ts`'s row came back twice more (the timing rows).
 - **OWED:** `gate:landing` (it waits on the test Mac's link), with the stills, the two-desktop check (by hand, on a
   test Mac and James's Mac, on his word: the pane and the phone covered elsewhere, the marks elsewhere, the bar's
   acts) and the push.
@@ -69998,9 +70063,37 @@ WO-5, below); `4f08297bb3` mends it. These six commits are appended and the 47 k
     (`4e1631f9da`), before C1. By source it is main's; it is not shown at main by a run. An item for main: the row
     waits for the pick to answer the note (C3's kind of mend).
   - `smoke:market` on James's Mac, attended, once: green, 52 s.
+    > **Dated note (2026-12-01): what the runs on James's Mac ran under.** Read from that Mac's own keys at 00:47Z on
+    > 2026-12-01: the window server's `CGSSessionScreenLockedTime` (it holds only the last lock), the input idle
+    > time, and the display's on and off lines in the power log. The last key or pointer input was at 16:54:50Z on
+    > 2026-11-30. The screen locked at 17:19:51Z and stayed locked. The display was on from 07:54Z to 09:46Z and
+    > from 16:54Z to 17:55Z.
+    > - The line's first `smoke:canvas` (08:20Z to 08:36Z, at C3's work tree): the display on; its lock state was
+    >   not read.
+    > - The control at main (16:56Z to 17:11Z) and the `smoke:market` after it (17:11Z, at C3's work tree): unlocked,
+    >   the display on, nobody at the Mac.
+    > - At the tip, `smoke:canvas` (19:31Z to 19:46Z) and `smoke:market` (20:14Z): under a locked screen, the display
+    >   off, nobody at the Mac. "Attended" in this entry says a window was allowed on that display on his word; no
+    >   person watched these runs.
+    > - What the match carries: main's ten read word for word unlocked with the display on (the control) and locked
+    >   with it off (this tip's run, and two on the line that follows, M585). They do not depend on the lock. A
+    >   smoke build keeps drawing while its window is covered: two switches in
+    >   `packages/electron-shell/src/main/index.ts:304-305`, and the page's throttling off in
+    >   `packages/electron-shell/src/main/window-policy.ts:64`. The pane rows' colour figures were not traced to a
+    >   capture or to a readback inside the page.
+    > - DROP, counted again by the display: red in each of three runs with the display off (this tip's, and the two
+    >   on the line that follows), and in neither of two with it on (the line's first run; the control at main). It
+    >   follows the display, across lines. "Red 1 of 1 at the tip here; at main here, 0 of 1" above compared a locked
+    >   run with an unlocked one. By source it is still main's row; it is not shown at main under a lock.
+    > - The test Mac's two canvas runs this entry sets beside them (main's control there, and the line's run) ran
+    >   with the screen unlocked and the display held on: their row forms refuse to start under a lock and void a
+    >   run that ends under one (the forms read on 2026-12-01).
   - The test Mac at the tip: NOT RUN (B). Its screen was locked, and a smoke needs its display; its `pnpm verify`
     at `2c2362752b` is green (exit 0, 688 s, 2026-11-30). OWED before the land: `smoke:market` three runs and `smoke:canvas` three runs there,
     each whole failure line, and what DOWN-GONE's `across` reads.
+    > **Dated note (2026-11-30, at the land):** these six runs were WAIVED for the land by James on 2026-11-30
+    > ("Waive mini run, land everything soon") and were not run: the line landed without them (M570, the landing
+    > fill). They still run when that Mac's screen is unlocked, and their results come here as a dated line.
 - **CHANGED AND NOT RUN.**
   - `smoke-phone.ts` (row 33). `smoke:phone` boots simulators on a person's display and is his own launch; it has not
     run on any host with this line. Its first run is where SIM-ATTACH as rewritten, SIM-STAGED and SIM-REBIND are
@@ -70029,3 +70122,637 @@ WO-5, below); `4f08297bb3` mends it. These six commits are appended and the 47 k
   `c7e45483132e`, `e1074376fba0`). The pre-commit hook's whole input (pnpm-workspace.yaml, Cargo.toml, siblings.lock.json, its two
   scripts) is main's, byte for byte, at each of the six trees.
 - **OWED:** as M570 says, with `gate:landing`'s other smokes on this line, never yet run.
+
+## BP-S1b, BP-S3 — a browser profile's record, and main keeps the list: a named state for a bad file, the mint refuses an unlisted profile, Clear one or all (M579)
+
+**2026-11-30 · on local main: `b854c22fa9` (BP-S1b) and `1c937323db` (BP-S3). They are two commits of a line of 24 on
+`1570c3aeb3` (this entry to M585; the last commit is these records). NOT pushed.**
+James's picks on the page *Profiles on a Pane* (its second copy), read from its `decisions` store; their stamps are in
+DECISIONS' BP-D10…BP-D21 row:
+- BP-D10 A at 01:23:30Z (re-saved 02:43:31Z): a device may hold several browser profiles, each with its own sign-ins,
+  and a pane names one.
+- BP-D11 is settled by his ruling of ~01:38Z: each Mac keeps its own list.
+- BP-D19 A at 05:14:13Z: Clear data… per profile, Delete… per profile (but not Default's), and Clear all data….
+
+All of these are 2026-11-27. The earlier work: BP-S1a and BP-S2 (`7669338304`, M562) gave the id its one shape, main's
+mint refusal of a malformed ref, and Clear by known ids. BP-S0's documents are M570.
+
+- **The record (contracts, `live-surfaces.ts`; `b854c22fa9`).**
+  - `BrowserProfileRecord` is { id, label, color, createdAt }.
+    - The id is a `p-` id: main mints `p-` and 24 of [a-z0-9].
+    - The label is trimmed, then 1 to 64 characters, with no control character.
+    - The colour is one of §2.11's four ids, in their dealing order: violet, aqua, rose, lime.
+  - The list is `BrowserProfiles` { profiles, removed, lastUsed }:
+    - each id is listed once;
+    - a removed id is kept once and is never listed;
+    - `lastUsed` is the desk's id or a listed one.
+  - The bounds are 63 named profiles (`BROWSER_PROFILES_NAMED_MAX`), so Default and 63 make 64, the most Clear all
+    counts, and 4,096 removed ids. The 63 was decided in the build on 2026-11-27 (not James's ruling, ‹draft› for his
+    eye; BP-D22).
+  - The door's shapes are in `shell.ts`: the list's result, with `unreadable` as a named failed state; the strict params;
+    one refusal shape; and Clear's request, { profile } or { all: true }.
+  - Seven IPC channels sit beside Clear's. `LAYOUT.BROWSER_PROFILES_FILE` is `browser/profiles.json`. Its one generated
+    Rust row is in field-native's `registries.rs`; this is the line's only Rust change.
+- **Main's store (electron-shell, `live-surfaces/browser-profiles.ts`; `1c937323db`).**
+  - `<user root>/browser/profiles.json` has main as its only writer.
+  - Each change is written whole: a 0600 temporary, synced, then renamed over the file. Changes go one at a time, and
+    each is read and checked whole before it is written.
+  - A file that is there and can't be read as a list is the named state `unreadable`:
+    - every door answers it;
+    - nothing is written over it;
+    - it reads again once it is moved aside by hand.
+  - Create draws its id from a CSPRNG and refuses a 64th profile as `full`. Remove keeps the id removed: removals only
+    grow.
+  - Labels never reach a log line.
+- **The mint (`authority.ts`).** A `p-` ref mints only while it is listed. An unlisted ref, a removed one, and any ref
+  while the list can't be read are refused `PRECONDITION_FAILED` before any runtime starts. This includes a reload's
+  re-bind. The desk's own ref always passes.
+- **Clear (`browser-data.ts`).**
+  - { profile } clears one profile and reloads only its pages.
+  - { all } clears the desk's profile, every listed one, and every open page's profile.
+  - A request that names nothing is all, so an older page's Clear is unchanged (the first mend retires that door, M584).
+- **The door.** Six channels sit behind the registered-sender gate. Each request and each answer is parsed in main and
+  in the preload. The changed event goes to every live window with product IPC.
+- **Proof, by message.** Each check below ran on its commit as it was first cut, on the day given (see the line's
+  note).
+  - Ran at `b854c22fa9`, 2026-11-27, focused:
+    - contracts' four files, 992 rows, each new row red first against the old sources;
+    - the layout vector, 18 rows;
+    - the LAYOUT walkers, 166 rows;
+    - `tsc --noEmit` on contracts; biome check on the 24 changed files; `check:walls`; the literal lint; `gen:check`;
+    - `cargo fmt -p field-native --check`.
+    - Not run, by its message: field-native's Rust tests, any whole suite, verify, a smoke.
+  - Ran at `1c937323db`, 2026-11-27, focused:
+    - 13 files, 403 rows, each new row red first; field-app's browser-data section, 8 rows;
+    - tsc on electron-shell (both configs), field-app and contracts; biome check on 18 files; `check:walls`; the
+      literal lint; `gen:check`.
+    - Not run, by its message: any whole suite, verify, a smoke, fieldd.
+- **The line's proof (M580 to M585 each cite their own checks).** The line's one proof is `pnpm verify` whole at the
+  landed commit, owed here as a dated note (the landing fill). The per-commit proof ran at 12 of the line's first 22
+  commits and at the 23rd, and was stopped there on James's ruling (the replay's paragraph below, and M585).
+  - **The re-cut.** Each check in these entries ran on its commit as it was first cut, on the day given, and is taken
+    from that commit's own message. After those runs, the line was re-based by cherry-pick onto WO's last line
+    as it then stood (its records as first written, a commit since made again as `1570c3aeb3`) and re-cut:
+    - seven folds (the seventh on 2026-11-30, below);
+    - three commits folded away whole;
+    - messages reworded.
+    A hash here names the commit at the same position on the line as it lands: it was replayed once more, on WO's
+    mend C (below).
+  - **None of the trees of the line's first 22 commits is a tree that a message's check ran on.** The base under every one of them
+    moved: WO's last commits (11 files of code and tests) and WO's records, and then WO's mend C (the replay).
+  - **At the re-cut, compared with a plain cherry-pick of the same commits onto that base** (each hash names the
+    same position on the line as it lands):
+    - Two trees are the same: `b854c22fa9` and `1c937323db`.
+    - Seven differ by the seventh fold's five files alone: `d6df0d2932` to `456cb65e1c`, and the last of the 22, `a8e65686fb`.
+    - The other 13 differ by those five files and by the first six folds: `320dac0794` to `f219326db6`, and
+      `f0dabe2fc8` to `75bbab1166`.
+  - **The first six folds, each red at the commit it reddened and green at its new form.** Each ran focused on
+    2026-11-29, before the seventh fold, on trees without its five files:
+    - BP-S4 meets WO's homes mends. Into `320dac0794` went: desk-layer.ts lends the host's own two last; the applier,
+      home-move and layer-services rows; and the madeStays row's applier part. It was 3 of 75 red at the old commit, and
+      75 green at `320dac0794`. The fold is carried in each later tree.
+    - BP-S5b's two rows (the pane's declared halves, and t4's table) and its profiles row went into `b712803622`. They
+      were 2 of 22 and 4 of 76 red at the old commit, and 22 and 76 green at `b712803622`.
+    - The plugins model's words-ladder sample went into `b07b1a3b8e`: 1 of 51 red, then 51 green.
+    - Biome's import order in `plugins-rows.test.ts` went into `b99623bb30`: red, then clean.
+    - Main's process census lists the cleanup's pid probe, into `ca06902e2e`: 1 of 4 red, then 4 green.
+    - The madeStays row's typecheck went into `75bbab1166`: TS2379 at the old commit, then field-app's typecheck exit 0
+      at `75bbab1166`.
+  - **The seventh fold, found by reading on 2026-11-30.** BP-S6 had written its list's item and its labelled input
+    under two classes the Plugins popup already wore: `vf-plugins-item`, the row of Installed and of Updates, and
+    `vf-plugins-field`, the popup's head. `plugins.css` gave each a second top-level rule (flex made grid; on the
+    row also padding and a hairline between neighbours).
+    - Read from the sheet, it had two faces. The head and every row of Installed and Updates would have been
+      restyled by the later rule. And the head's `input` rule outranks the kit's field class, so a profile's name
+      input would have drawn as the popup's bare search field.
+    - No desktop run stood behind the original, and no row read the sheets, so nothing showed it. It was found by
+      reading the sheet for another question. It has not been seen drawn, before or after.
+    - The mend: BP's classes are their own (`vf-plugins-entries`, `vf-plugins-entry` and its parts,
+      `vf-plugins-entry-field`) in `PluginSettings.tsx`, in `plugins.css` and in one selector of
+      `plugins-settings-rows.test.tsx`; and a new row, `css-class-rules.test.ts` with its reader
+      `css-class-rules.ts`. All five files went into `d6df0d2932`. Each later commit carries the same renaming of
+      its own text.
+    - The row: over field-app's and the kit's sheets, no lone class is given two plain top-level rules that give
+      one property different values. The 12 that stand on main are pinned by class and property. Its limit: a
+      second meaning that sets only properties the first does not set passes.
+    - Ran focused on 2026-11-30, on the line's last tree: the row red before the renaming (14 where 12 are
+      pinned), then green with plugins-settings-rows, plugins-popup and plugins-community, 4 files, 156 rows;
+      field-app's typecheck, exit 0. On the line as it lands, the per-commit proof ran field-app's typecheck at `d6df0d2932` (2026-11-30) and at the tip (2026-12-01, M585): exit 0 at both.
+    - Not covered by the row: electron-shell's own sheets (`renderer-host/studio-product.css` and
+      `spike-live-surfaces-lab.css`). A later item.
+  - **The replay on WO mend C, 2026-11-30.** WO's line gained mend C (M578) and its records were made again
+    (`1570c3aeb3`), so the 22 were picked onto it one by one. None conflicted in text. Nineteen change the same
+    lines as before; three were made again, each in the commit that introduced its read: `60aa5fa12b` (BP-S5a), `b712803622`
+    (BP-S5b) and `dc625ad9ff` (mend 3's badge).
+    - **What this line would have done to WO mend C4 without that, found by reading before any run.** C4 lets a
+      removed pane keep its page through the fade of its delete, by remembering where it lived (the document keys
+      a removed object no longer). This line reads two more things by the pane's durable key: the badge it wears
+      (BP-S5a) and the profile it opens in (BP-S5b). The faces close and reopen a pane whose profile is not the
+      one its face opened in, and the host names a profile for every pane, Default too. So a removed pane's
+      profile read as none, which is a switch: its face was closed at the first frame of its fade and none could
+      open, for every pane, and its badge was gone while it faded. C4 undone.
+    - **The fold.** One helper in the kind (`last-answer.ts`): a read by the document's key gives its last answer
+      for an entity the document keys no longer, until the kind forgets it. It remembers the answer, never the
+      key. Where a pane lives (C4's own read), its badge and its profile are read through it. A keyed pane is
+      asked each time, so a true switch is untouched.
+    - **WO mend C6 met it in silence.** C6's two guards ask C4's memory whether an entity was keyed before. On
+      this line that memory is the helper, so the pick applied with no conflict and would not have typechecked.
+      Found by reading: the helper gained `had(e)` in BP-S5a's commit, and the guards read it.
+    - **Every read by the document's key in the two kinds** is listed in BP-S5a's message, with what each does for
+      a removed object.
+    - **Run on 2026-11-30 at the replayed line's code tip:** with the kind's `local.ts` as it stood before the fold,
+      3 rows red of 68 in the badge, profile and home tests (a pane in the default profile removed, and one in a
+      named profile: no face; the badge: none); 68 of 68 after. The plugin's whole suite, 273. Typechecks of
+      browser-pane, simulator and field-app, exit 0. field-app's whole suite, 487 files, 6,862 passed, 1 file and
+      3 rows skipped; electron-shell's, 272 files, 4,392 passed, 3 skipped. The import walls, the agent-id literal
+      lint and the retired names, clean.
+    - **The per-commit proof, as far as it ran.** Over the 22 replayed commits it ran from 2026-11-30 21:00Z and was
+      green at each of the first 12 (`b854c22fa9` to `dc625ad9ff`, the last at 2026-12-01 01:06Z), each from a true
+      run on its own tree, with no timing row. From about 23:20Z another line's focused test batches ran beside it
+      outside the lock, and commit 12 ran while the Mac's load read near 290. It was stopped there on James's ruling
+      of 2026-12-01 (01:08Z): "No, per commit proof should only apply when agent working directly on main, for these
+      branched out large lane of work, just one proof per lane land". The thirteenth (`b07b1a3b8e`) was in its run
+      when the stop was asked and was let finish; its verdict comes with the landing fill. The other nine were not run
+      on these trees. Mend 5's commit has its own run (M585). The line's one proof is `pnpm verify` whole at the
+      landed commit (the landing fill).
+  - **No message on this line names** a run of `pnpm verify`, of a smoke or of `gate:landing`. None names the whole
+    suite of field-app, electron-shell, contracts or fieldd. The package suites a message calls whole are plugin-sdk's,
+    browser-pane's and plugin-cli's (M582, M584).
+  - **The timing rows come whole with the landing fill.** A row there was red in its package's whole run and green when
+    its file ran alone. "Green alone" proves a row is not red by itself, not that it is timing: a row that leaks from
+    another file's order would read the same. A row at two or more commits is a flaky row in the suite and becomes its
+    own item for main.
+  - **Seen before the re-cut, on the line as it then stood (another base under it; recorded in no message):**
+    - at its tip, 2026-11-29: field-app's whole package, 479 files passed, 1 skipped, 6,827 tests passed, 3 skipped,
+      with its typecheck; plugin-sdk's whole package, 138; `gen:check`;
+    - two commits under that tip, 2026-11-29, with the sound player's addon built: electron-shell's whole package,
+      272 files, 4,388 passed, 3 skipped;
+    - timing rows: electron-shell's typed-agent and release-scripts rows, green alone; fieldd's agent-session row
+      "did not hold within 2000 ms", green alone three times.
+  - **electron-shell's sound-player row reads red wherever its addon is not built.** `pnpm verify` builds it: stage 12,
+    `pnpm bundle:assert`, runs electron-shell's `build` (its haptics and sound-player addons and its bundles) before stage
+    15, `pnpm test`, in a checkout and in CI. A run of vitest alone skips the build. The command alone is
+    `node apps/desktop/packaging/build-sound-player.mjs`.
+- **Run on a desktop at the line's tip.** 2026-11-30, on James's Mac, with its windows on that Mac's display, nobody
+  at it (on his word), under a locked screen with the display off: `smoke:canvas` and `smoke:market` at the 22nd
+  commit, `a8e65686fb`, and `smoke:canvas` again at the tip, after mend 5. At the tip `smoke:canvas` is red at eleven
+  problems, all main's (its control run's ten and DROP, M578), and `smoke:market` was green at the 22nd commit. Main's
+  ten read the same unlocked with the display on and locked with it off, and DROP follows the display. M585 has each
+  run, what the first found, and why the market run holds for the tip. The test Mac: not run, on James's word (M585).
+- **OWED:**
+  - `gate:landing`, with the stills;
+  - the smoke rows: BP-S8 is not built (below), and row 31 (`smoke:profile`) on a named profile is still unproven;
+  - the two-desktop check;
+  - the push.
+- **Not built on this line: BP-S8, the gates.**
+  - `smoke:canvas`'s cookie rows: two panes in one profile share a cookie and two in different profiles do not; a
+    Clear of one leaves the other; a switch gives a new surface.
+  - Row 31 on a named ref.
+  - Their rows in `docs/desk-gates.md`.
+  No smoke file changes on this line, but one constant of `smoke:canvas`'s HAND row and its unit row (mend 5, M585).
+- **Never seen:** a page opened in a named profile in a window. The smokes that ran on this line open the
+  default profile alone (BP-S8 is not built).
+- **No password management anywhere.** Nothing on this line keeps, fills, imports or offers a password; read in the
+  line's whole diff.
+- **The records.** This line's last commit holds these entries; the BP-D10…BP-D21 row's status note and the rows
+  BP-D22…BP-D29; and ROADMAP's BP lines.
+  Owed in the design corpus, which main does not carry:
+  - the dated corrections in `draft/thinking-browser-profile.md` (BP-D3 overturned, its §0) and ESP §7.5;
+  - ESR §6.2's channel table rows for this line's channels;
+  - petitions BP-1 and BP-2: their README rows and their texts.
+
+## BP-S6 — a plugin's settings gain a list and an act that asks first: the Browser's profiles and Clear all on its page in Plugins…, and Browsing data leaves Settings › General (M580)
+
+**2026-11-30 · on local main: `d6df0d2932`. NOT pushed.**
+James's picks on *Profiles on a Pane*, 2026-11-27:
+- BP-D21 A at 05:13:52Z: the Browser's settings go on its page in Plugins…; the form gains two kinds of row for every
+  plugin; Settings › General's "Browsing data" card leaves. His words: "each plugin has their own settings, which
+  should be differentiated from our app settings".
+- BP-D19 A, as M579 says.
+- BP-D20 A, for the badge in the rows.
+
+- **Contracts (`plugins.ts`).** `SettingsContribution.rows` adds two kinds of row that keep no value:
+  - a `list` the plugin keeps, whose items have acts. Each act has its ask, whether it destroys, and whether it removes
+    its item. The list has an `add` that asks a name.
+  - an `act` that asks first.
+  Each row declares its server in `servedBy`: either a method of the plugin's own services, or `{ power, source }`, the
+  host, for a capability the manifest asks for. The law refuses each of these in words: a power not asked, a method not
+  declared, both servers or neither, and an act's word without its ellipsis.
+  A service-served row's request and answer are parsed (six fixtures, EL9).
+- **field-app.**
+  - The model reads each row with its server, and the page resolves a row's door by its server alone, so it never asks
+    which plugin it draws.
+  - `plugins-host-rows.ts` serves `surface.browser`'s `profiles` and `clear-all` over main's door (M579). It also carries
+    BP-1c's until-quit state.
+  - The view draws:
+    - the list, ringed in the strong hairline;
+    - each item with its badge, or Default's unlit capsule;
+    - Delete… in the danger ink;
+    - each act asking in place, with Cancel leading and holding the keyboard, and a second press sending nothing.
+    Outcomes are said under their row.
+- **Settings › General's Browsing data card is unmounted** (BP-D21 A), and its state is on the Browser's page.
+  `tokens.css` gains §2.11's four lights.
+- **The catalog's two plates** (kept; until quit) mount the shipping view over a fixture main.
+- **Owed, said in its message:**
+  - An item's count line ("2 panes · signed in to 4 sites"): no door counts a profile's panes across a Mac's boards, and
+    none in main counts its sites. It is still owed at this line's tip (M584).
+  - No plugin serves rows by `service` yet: that protocol is parsed and tested, and unused in product.
+- **Proof (ran at `d6df0d2932`, 2026-11-27; focused).**
+  - Each new row was red first.
+  - contracts, 10 files, 1,154 rows; browser-pane, 12 files, 196; plugin-cli, 10 files, 135; field-app's plugins,
+    panels, catalog and boundaries files, 19 files, 428; every field-app file that reads DESIGN.md or `tokens.css`, 52
+    files, 1,341.
+  - tsc in eight packages and configs.
+  - Biome check on the 46 changed files: three warnings, each on a line older than this slice.
+  - `check:walls`; the literal lint; `pnpm gen`; every plugin's `gen:manifest` (only the Browser's moved);
+    `check:bundled-plugins` 3 of 3; `check:retired`; `check:deps`.
+  - Not run, by its message: `pnpm verify`, `census:assert`, fieldd's DESIGN.md readers.
+- **One class, one meaning (2026-11-30; M579's seventh fold).** This commit's list and name field wear their own
+  classes, and `css-class-rules.test.ts` reads the sheets. Neither was in the commit the proof above ran at.
+
+## BP-S5a — the pane's glass carries a browser profile's badge: a lit capsule leading the address, drawn by the pane's own shader (M581)
+
+**2026-11-30 · on local main: `60aa5fa12b`. NOT pushed.**
+James's BP-D20 A on *Profiles on a Pane*, 2026-11-27 05:09:36Z: the lit capsule is a display under the slab. The name
+is lit white, and the profile's colour is one point of light. BP-D14 and BP-D15 were set aside by his words of ~04:3xZ:
+"maybe a capsual lit up display badge on the glass".
+
+- **The head (`head.ts`, `head-canvas.ts`).**
+  - At rest the badge leads the centred address. In hand it stands outside the capsule's left end. On a narrow head it
+    leads the field.
+  - Its name is cut with … past 28 mm.
+  - It steps aside while the capsule says something for a moment.
+  - The name is not engraved. Its masks ride the raster's engraving rows, so no new binding is made and the pass and its
+    group layout are untouched.
+- **The shader (`browser.wgsl` `bw_badge`).**
+  - The display is shown as the page's film is.
+  - The name and its light are emitted at the day's level by night too, and the bloom widens by night.
+  - By night its near light falls on the clear glass, and a pool falls on the mat at a fifth of the page's.
+  - Every term sits behind the on-flag, so a pane with no badge runs the old arithmetic.
+- **The source, `PANE_BADGES`.** It is a service the host lends, asked by the pane's durable key and read tolerantly.
+  Nothing lent it at this commit; M583's host does.
+- **The stills.**
+  - The playground lends a state's stills the services its host would. A badge is no prop: the profile stays on its
+    Mac, WO-D2 A.
+  - Two stills were BLESSED, the badge by day and by night, on the Mac that built them (Metal, macOS 26.7.2, `webgpu`
+    0.4.0). The ten existing pane stills held byte for byte.
+- **Not here:** the badge's list, the bar's cell, and `BROWSER_PROFILES` (M583). Without WebGPU the desk shows its
+  unavailable card: the plugin has no flat drawing to give a capsule.
+- **Made again on WO mend C (2026-11-30; M579's replay).** The badge is read through `last-answer.ts`, which is
+  born in this commit: a pane the document keys no longer wears the badge it last wore, until it is forgotten.
+  One row (badge.test.ts) and one line in the pane's home row. The proof below ran on the commit as first cut.
+- **Proof (ran at `60aa5fa12b`, 2026-11-27).**
+  - Each new row was red first; one guard was shown red by a breakage run.
+  - The plugin's suite: 13 files, 221 rows.
+  - The playground's services-stills, 4 rows, and its unit suite, 72.
+  - `pnpm still`: 20 passed (96.8 s), with the measured badge row red first against the old sources.
+  - field-app: 6 files, 153 rows.
+  - tsc in three packages; biome check; `check-import-boundaries`; the literal lint.
+  - Not run, by its message: `pnpm verify`, `gate:landing`, any smoke, cargo, the whole `pnpm test`.
+
+## BP-S7 — deleting a browser profile: main's delete door clears it and ends its pages at once, its folder is swept at the next start from under the profiles root alone, and a Mac keeps at most 63 besides Default (M582)
+
+**2026-11-30 · on local main: `f3a750d3af` (the delete door and the sweep) and `ddd84497a3` (the cap's words). NOT
+pushed.**
+James's BP-D19 A, 2026-11-27 05:14:13Z: Delete… per profile, never Default's.
+
+- **Contracts.**
+  - `browserProfileDelete` takes the place of S3's remove channel. No door now takes a profile off the list and leaves
+    its pages open, so Clear all can no longer count past 64.
+  - The live-surface error `profile-removed` is permanent, and is said on the ended page's closing summary.
+- **Main's delete door.** It handles one request.
+  - The order at this commit was: off the list and kept removed; its data's clear begun; every page open in it ended
+    in the same turn.
+  - The first mend's third pass puts the end before the clear (M584).
+  - A clear that fails is said, and undoes nothing: the profile stays deleted, and its folder goes at the next start.
+  - The logs name the id and counts, never a label.
+- **The sweep (`browser-profiles-sweep.ts`).**
+  - It runs once per user root in a process. It runs as the user's list is made, before that user's support and
+    custody exist, so before any mint.
+  - A removed id's folder is named by the shell's own digest, for this shell's kind only (BP-D6). The sweep refuses:
+    - a name that is no digest's;
+    - the desk's folder, or a listed profile's;
+    - a profiles root that links out;
+    - a folder that is a link, or no folder.
+  - Only then does it delete that one folder. A link inside the folder is removed as a link, never followed.
+  - The delete's order and the sweep at the next start were decided in the build on 2026-11-27 (not James's ruling,
+    ‹draft› for his eye; BP-D28).
+- **The face.** A pane that main ended for a deleted profile fails in the SDK's new word `profile-removed`, with no
+  retry, and says §9's words. The Browser's Delete… asks main's door alone, once.
+- **The cap (`ddd84497a3`).**
+  - A Mac keeps at most 63 browser profiles besides Default, 64 in all. A 64th is refused, and nothing is made; a
+    profile deleted makes room again.
+  - New browser profile… past the cap says "This Mac keeps at most 63 browser profiles besides Default. Delete one to
+    make another." ‹draft›, under the list. It no longer says the form's "Couldn't save that. Try again.", which trying
+    again cannot help.
+  - The cap was decided in the build on 2026-11-27 (not James's ruling, ‹draft› for his eye; BP-D22).
+- **Proof.**
+  - Ran at `f3a750d3af`, 2026-11-27:
+    - Each new row was red first.
+    - Whole package suites: plugin-sdk, 136 rows; browser-pane, 223; plugin-cli, 135.
+    - Focused: electron-shell, every file that loads a changed module, 44 files, 928 passed, 1 skipped; field-app, 24
+      files, 570.
+    - tsc in six packages and configs; biome check on 35 files; `check:walls`; the literal lint; `gen:check`.
+    - Not run, by its message: any whole suite but those three, verify, a smoke, `pnpm still`, fieldd, cargo.
+  - Ran at `ddd84497a3`, 2026-11-27, focused:
+    - field-app, 17 files, 413 rows, the three new rows red first;
+    - tsc field-app; biome check on 5 files; `check:walls`; the literal lint; `gen:check`.
+- **Not built at this commit:** a pane naming its profile before its mint (M583).
+
+## BP-S4, BP-S5b — a pane's browser profile stays on its Mac, and it is switched from its badge or the bar's cell before Device: never undone by ⌘Z, never by an agent (M583)
+
+**2026-11-30 · on local main: `320dac0794` (BP-S4) and `b712803622` (BP-S5b). NOT pushed.**
+James's picks on *Profiles on a Pane*, 2026-11-27:
+- BP-D16 A at 05:11:24Z, with his note "I want both A and B, so user can select in both": the badge's list and the
+  bar's Browser profile cell before Device.
+- BP-D17 B at 05:11:27Z: ⌘Z never undoes a switch.
+- BP-D18 A at 05:11:40Z: a new pane starts in the profile last used on its Mac.
+
+WO-D2 A (2026-11-27): a pane's browser profile stays on its Mac.
+
+- **The prop (`320dac0794`).**
+  - The pane declares `profile`, "" by default. It is not in `travels`, so the home store keeps it and the board never
+    does.
+  - The host reads it against this Mac's list, and fails closed: the result is Default, a listed profile, or a named
+    failure (removed, unknown, unreadable). It never guesses.
+- **The mint.**
+  - A named profile's pool entry is `desk:<key>~<profile>`, and its reuse key is `<key>:<profile>`. Default keeps the key
+    alone, so today's panes re-bind exactly as before.
+  - Main's dedupe takes the persistent profile too.
+  - A switch mints a new surface. The page it left is let go at once, so even a switch back inside the pool's 60 s grace
+    mints anew.
+  - A run's pane keeps its run's memory session.
+- **A new pane starts in the profile used last** (D18 A), through `madeStays`, beside what a maker hands over once the
+  stamp is written. It does not apply to a run's pane, at a legacy claim, or while the list can't be read.
+- **The still's header carries the named profile**, so a still of another profile is never shown as this one's.
+- **EL7.** The window's applier refuses an agent's place or act that names `profile`. The home store refuses an
+  agent's token.
+- **The SDK's door (`b712803622`).** `BROWSER_PROFILES` has `list`, `own`, `choose`, `create`, `openList` and `changed`.
+  - A switch writes the pane's kept `profile` through the home store, never the board, and then tells main the
+    profile used last.
+  - There is no transaction, so ⌘Z never reaches it (D17 B).
+  - It refuses a profile not on the list, a run's pane, and a pane living elsewhere.
+- **The badge is a control.** On ICE 0.23.0 the first click on the badge at rest opens the list, through the pane's one
+  text part, and the same press selects the pane. In hand the badge is a named part.
+- **The badge's list** is the frame's solid menu: Open this page in, each profile, the pane's own checked, then New
+  browser profile… with its Name field and Create.
+- **The bar's cell.** "Browser profile" stands before Device, with the glyph `person`. Panes in different profiles say
+  Mixed. Its run is the host's switch for each pane, never `api.transact`.
+- **A switch reopens the face** in the new profile at the same address, fresh.
+- **No agent tool** that works an object or a page takes a `profile`.
+- **Made again on WO mend C (2026-11-30; M579's replay).** In `b712803622` the pane's own profile is read through the
+  helper: a removed pane opens in the profile it last opened in, so its face is not closed as a switch. Three rows
+  (profile.test.ts): a removed pane in the default profile and one in a named profile keep their face to the
+  fade's end, and a keyed pane whose profile moves is still closed and opened anew.
+- **At the re-cut.** Two folds land here (M579's note):
+  - the rows where BP-S4 meets WO's homes mends go into `320dac0794`;
+  - BP-S5b's halves and t4 rows go into `b712803622`.
+- **Proof.**
+  - Ran at `320dac0794`, 2026-11-28, focused:
+    - Each new row was red first, or red under a breakage run.
+    - field-app, 52 files, 864 rows, then the S4 sets; browser-pane, 241; plugin-sdk, 137; electron-shell's authority,
+      runtime and delete files, 226.
+    - tsc in six packages; biome; `check:walls`; `check:retired`; the literal lint; `check:bundled-plugins` 3 of 3;
+      `gen:check` with no diff.
+  - Ran at `b712803622`, 2026-11-28, focused:
+    - browser-pane, 252 rows; plugin-sdk, 137; plugin-cli, 136; simulator, 169; field-app, 41 files, 655, and its
+      Plugins files, 14 files, 333; fieldd's object doors, 31; electron-shell's authority, 41.
+    - tsc in seven packages; biome; walls, retired names and the literal lint; `check:bundled-plugins` 3 of 3;
+      `gen:check`.
+    - `pnpm still`, 20 of 20, nothing re-blessed.
+- **Not done at these commits** (the mends do them, M584): Browser settings… in the badge's list, and the list's
+  catalog plate.
+
+## BP (mends 1 to 4) — no path in a log, the badge's list holds the keyboard, a gone profile still wears a badge, main's store never locks, and only the person's press switches (M584)
+
+**2026-11-30 · on local main, 14 commits in four passes. NOT pushed.**
+- **Mend 1** (2026-11-27): `6828406c66`; and the Clear channel's comment, `456cb65e1c`.
+- **Mend 2** (2026-11-28): `58a5cec71f`.
+- **Mend 3** (2026-11-28): `dc625ad9ff`, `b07b1a3b8e`, `62faf60ed7`, `b99623bb30`, `f219326db6`.
+- **Mend 4** (2026-11-29): `f0dabe2fc8`, `c345bf4fae`, `ca06902e2e`, `9969fb0752`, `75bbab1166`; the words,
+  `a8e65686fb`.
+
+James's BP-D16 A to BP-D21 A (2026-11-27), and WO-D2 A.
+
+**The scopes in this entry hold against a plugin that uses the SDK's doors. They do not hold against a plugin's module
+in the shared renderer realm (the plugin-trust item, its own).**
+
+- **Mend 1. No path in a log, and BP-D4's Clear door retires.**
+  - The store's unreadable line names the list by its role and the failure by a code. Before, it named the full path,
+    and a path under the user root names the account.
+  - The sweep's refusal of an entry that is no id says the entry's length alone.
+  - `FieldHost.browserData` and its whole door are retired, and `check:retired` names them. Clear's channel keeps its
+    name and its shapes, since the profiles' Clear rides it. A request that names nothing now clears nothing.
+- **Mend 2. The badge's list opens the Browser's page in Plugins…** (`openSettings`, one way into Plugins), and it has
+  its catalog plate. DESIGN.md says what ICE 0.23.0 makes differ, each dated *Corrected 2026-11-28* and ‹draft›:
+  - the first click opens the list and selects the pane;
+  - a run's pane shows a faint, empty cell;
+  - the bar's New browser profile… confirms with "Use" (petition BP-1);
+  - a duplicate starts in the profile used last, not its source's (petition BP-2).
+  These were decided in the build on 2026-11-28 (not James's ruling, ‹draft› for his eye; BP-D29).
+- **Mend 3: two blockers and the bar's silent refusals.**
+  - The badge's list holds the keyboard: ↑ and ↓, Return and Space work in it, and no key reaches the desk while it
+    stands open.
+  - A gone profile's pane wears an unlit badge in its state's words, "Profile deleted" or "Not on this Mac" ‹draft›, so
+    it has a badge to switch from.
+  - The bar's cell names the state too. A refusal is said on the refused pane's capsule for a moment.
+- **Mend 3: main's store.**
+  - One record it can't read never locks the list: it is set aside, kept as it was, and offered nowhere.
+  - Clear all is never taken away. While the list can't be read whole, Clear all clears Default and every open page's
+    profile, and says that the rest was not reached (`unreached`).
+  - The order is now remove, end, then clear.
+  - Main holds the name rule. A name is at most 40 characters, and is refused `taken` when it is Default's or another
+    profile's (case aside, trimmed).
+  - The read is bounded at 1 MiB (`oversize`). A crash's leftover temporaries go at the next start.
+  - Deletions never run out: the sweep names the ids it may forget.
+  - These were decided in the build on 2026-11-28 (not James's ruling, ‹draft› for his eye; BP-D23 and BP-D26).
+- **Mend 3: the rest.**
+  - The bar's list keeps within the 64 choices ICE reads.
+  - Both lists name the profiles in words alone; the light is drawn in the badge only.
+  - The badge's tap target comes from the same build as its drawing.
+  - The pane's lights are held to `tokens.css`.
+  - The host pins the words of a row it serves (`HOST_SERVED_ROWS`).
+  - A delete takes the profile's stills.
+  - A failed read is asked again after 1 s, doubling, at most a minute.
+  - A switch at the live-page cap never re-holds the page it left.
+  - The badge's list closes as a choice's list does.
+  - The bar's list ends in Browser settings….
+- **Mend 3: the host's rows stay live while the Browser is off, failed or denied** (`b99623bb30`). With Settings ›
+  General's card gone, nothing else could clear a Mac's browsing data then. This was decided in the build on 2026-11-28
+  (not James's ruling, ‹draft› for his eye; BP-D27).
+- **Mend 3: the placement line says its state by a code** and names neither folder.
+- **Mend 4: lent to the Browser's kind alone, and only the person's press switches** (`f0dabe2fc8`).
+  - `PANE_BADGES` and `BROWSER_PROFILES` gain scopers. Every kind but the Browser's own (contracts' `BROWSER_PANE_TYPE`)
+    is lent neither, and the Browser's kind reads only its own panes.
+  - `choose` and `create` run only while that pane holds the person's press. The selection bar's `take` records a press
+    by key before the act runs.
+  - A press answers one ask and lapses after 10 s. None is recorded where the page holds no activation from the person.
+  - The badge's list is the host's own menu and asks no press.
+  - This was decided in the build on 2026-11-29 (not James's ruling, ‹draft› for his eye; BP-D24).
+- **Mend 4: a switch that fieldd refuses keeps the page it left** (`holdLeft`), and a switch back during the rest mints
+  anew.
+- **Mend 4: the list's temporary lives in the profiles root** (`ca06902e2e`).
+  - The temporary moved into the profiles root, and the rename stays atomic on one volume.
+  - The cleanup never takes a link, a folder, a name off the pattern, a live pid, or a file younger than 10 s.
+  - The read never blocks (`O_NONBLOCK`, then `fstat`).
+  - The delete's comments say the order as it is: the end is begun and the clear begins in the same turn, so a last
+    unload write can land, and the next start's folder delete takes it.
+  - `forget` keeps the newest 2,048 removals and never an id that a set-aside record carries.
+  - The 2,048 was decided in the build on 2026-11-29 (not James's ruling, ‹draft› for his eye; BP-D25).
+- **Mend 4: more for the window and the page** (`9969fb0752`).
+  - A pane whose profile reads unknown wipes its still.
+  - ⌘C never reaches the desk's Copy under the open list.
+  - Tab and ⇧Tab stay inside the list.
+  - The host's rows stand only on the page of the plugin whose kind they serve (`HOST_SERVED_KINDS`).
+  - The list follows the desk layer's selection.
+- **Mend 4: a row for the madeStays hook** through WO's provisional stamp (`75bbab1166`).
+- **Mend 4: the words** (`a8e65686fb`). DESIGN.md §8 "A switch" and the SDK's doc state the press's two limits, carried
+  (below).
+- **Made again on WO mend C (2026-11-30; M579's replay).** Mend 3's badge commit (`dc625ad9ff`) moves the badge's read
+  into `badgeFor`; there the read stays through the helper, as BP-S5a's re-made commit has it.
+- **Costs and carried.**
+  - **The press belongs to the pane, not to the act.** Any choice taken on the bar (the Browser's Device choice, or
+    another kind's choice in a mixed selection) records one press for each selected pane, good for 10 s. The Browser's
+    own kind may spend it on any `choose` or `create`. A press left unspent stands its 10 s. No agent route reaches it.
+  - **The 5 s activation window.** The press's gate (`navigator.userActivation.isActive`) is Chromium's transient
+    activation, true for about 5 s after any real input. In that time a plugin's renderer module in the window's main
+    world can click the bar's Browser profile pill and a row, and the Browser's real act runs the switch. No agent
+    reaches it.
+  - **Clear and delete without a press.** A plugin's renderer module can call
+    `window.vibefield.browserProfiles.clear`, `delete` and `create` without a press, as with every preload door today.
+  - **These three are carried with the plugin-trust item.** Binding the press to the act is on that item's own list:
+    only the profile choice would record a press, and an unspent press would drop when its act ends. It is built with
+    the realm work, not before, because it buys nothing while a main-world module can press the pill itself.
+  - **With no press,** the Browser's own kind can still read every profile's name and light, its own panes' profiles
+    and badges, and the changes. It can still open the badge's list and Browser settings… for its own panes. Every
+    other kind is lent neither service.
+  - **Forget's slice.** `forget` can drop an id from inside the newest 2,048 removals when an older removal could not be
+    swept. That id's panes then read "Not on this Mac", and their still stays wiped. The 2,048 is ‹draft›, not ruled.
+  - **The wiped still.** A pane whose profile reads unknown for any reason has its still wiped; a record set aside on
+    this Mac is one such reason. The still is a cache on the device, not a staying value.
+  - **The pool's grace.** A refused switch keeps the page it left only inside the pool's grace; past it, the page opens
+    fresh. A switch back while the first switch is still in flight re-holds the page it left (milliseconds).
+  - **A slow create.** If main's create takes longer than 10 s, the host's "not pressed" words can reach the capsule.
+    This is plausible, and was not run.
+  - **The linked profiles root.** With a linked `browser/profiles` folder, the list's temporary is written through the
+    link. The cleanup refuses that root, and a rename across volumes fails as unwritable.
+  - **An earlier session's provisional making** gets the profile used last at its re-stamp. This is WO's cost of the
+    provisional stamp, meeting BP-D18.
+  - **The follow's row.** It drives the stage's real wiring through a selection source of ICE's shape, not ICE's own:
+    ICE builds its own only inside its GPU layer.
+  - **The count line** (M580) is still owed.
+- **Proof.** Every row of these commits was red first on the sources before it, or under a breakage run for a guard,
+  by their messages.
+  - Mend 1:
+    - Ran at `6828406c66`, 2026-11-27, focused: tsc for contracts, electron-shell (main and renderer) and field-app;
+      electron-shell, 8 files, 93 rows; contracts' shell file, 81; field-app's panels, 7; biome check on 20 files;
+      `gen:check`; `check:walls`; `check:retired`; the literal lint.
+    - `456cb65e1c` is a comment, and nothing ran.
+  - Mend 2:
+    - Ran at `58a5cec71f`, 2026-11-28, focused: field-app, 13 files, 368 rows; plugin-sdk, 137; plugin-cli's docs
+      files, 30; tsc in three packages; biome; walls, retired names and the literal lint; `gen:check`.
+    - Not run, by its message: `pnpm still` (no plugin source changed).
+  - Mend 3, all 2026-11-28:
+    - Ran at `dc625ad9ff`: browser-pane's whole suite, 15 files, 259 rows; field-app's six BP files, 138; tsc in three
+      packages; biome; the literal lint.
+    - Ran at `b07b1a3b8e`, focused: contracts, 3 files, 993 rows; electron-shell, 7 files, 142; field-app, 5 files,
+      171; tsc in four packages; biome.
+    - Ran at `62faf60ed7`: browser-pane's suite, 15 files, 263 rows; plugin-cli's, 10 files, 136; contracts' five BP and
+      plugin files, 1,042; field-app's 53 files touching the line, 1,017; tsc in five packages; biome; walls; retired
+      names; the literal lint.
+    - Ran at `b99623bb30`: field-app's 14 plugins files, 338 rows; tsc field-app; biome.
+    - Ran at `f219326db6`: the placement file, 7 rows; field-app, 2 files, 34; tsc in two packages; biome.
+  - Mend 4, all 2026-11-29:
+    - Ran at `f0dabe2fc8`: plugin-sdk whole, 138 rows; field-app focused, 12 files, 172 rows, plus the three new files;
+      tsc in three packages; biome; walls, retired names and the literal lint.
+    - Ran at `c345bf4fae`, focused: 10 files, 190 rows; desk-profiles-switch, 18; tsc field-app; biome.
+    - Ran at `ca06902e2e`, focused: the store's file, 45 rows (11 red first); the sweep, delete and clear files, 4
+      files, 83; tsc in electron-shell and contracts; biome.
+    - Ran at `9969fb0752`, focused: 7 files, 252 rows; tsc in contracts and field-app; biome.
+    - Ran at `75bbab1166`, focused: 2 files, 53 rows, red first by a breakage trial. field-app's typecheck, exit 0,
+      ran at this commit in the re-cut's proof, before the seventh fold (M579).
+    - `a8e65686fb` is words, with `docs/plugin-authoring/objects.md` regenerated. No other check ran, by its message.
+  - **The biome warnings.** The three lint notes at `ChromeLayer.tsx`, `PluginSettings.tsx` and `Plugins.tsx` blame to
+    main before this line.
+  - **Found by this line's checks: tooling/plugin-cli's wall-parity row.** It was red since WO mend A5. It is mended on
+    WO's line and folded into its commit there (M576's line). WO's own checks had not found it.
+- **Ruled 2026-11-29 (James, the page *For Your Eye*, EYE-1 = A; DESIGN.md §2.11).** The four lights are kept, as
+  the page drew them: violet, aqua, rose and lime, each with its value, and the order they are dealt in. They had
+  been kept ‹draft› for his eye.
+- **For James's eye (‹draft› in DESIGN.md §2.11, §8 and §9):**
+  - §2.11's deal when all four lights are worn (the page did not draw it);
+  - the gone-profile badge words;
+  - the cap's words;
+  - "VibeField can't read this Mac's other browser profiles, so they weren't cleared.";
+  - the bar's "Use";
+  - the newest-2,048 floor;
+  - and BP-D22…BP-D29, the build's decisions in DECISIONS.
+- **Never seen on a real desk:**
+  - the badge, its list, the bar's cell, and a switch;
+  - the Browser's page in Plugins… with its rows, and Delete…;
+  - a sign-in kept in one named profile and not in another.
+  The badge has been drawn only in the playground's stills.
+
+## BP (mend 5) — a smoke's reading: the held bar's row expects the profile's cell first (M585)
+
+**2026-11-30 · on local main: `3ead1f2dd9`, one commit after the line's 22. NOT pushed.**
+
+**The line's smokes were first run on a desktop on 2026-11-30, after its replay and while its per-commit proof ran**
+(M579). `smoke:canvas` at `a8e65686fb` found one row of its own that this line had left stale. `3ead1f2dd9` mends the row; the
+22 before it keep their hashes and their proof.
+
+- **What was stale.** No product change. BP-S5b (`b712803622`) put a pane's Browser profile in its held bar, before
+  Device and Sound (M583). `smoke:canvas`'s HAND row (`smoke-browser-pane.ts`, `PANE.tools`) still expected the two,
+  and read red: "HAND: the held tools are profile, device, sound, not device, sound". The bar was right. The row now
+  expects the three, in order. Its unit row pins them and judges the two alone red in the row's own words.
+- **Run on a desktop, 2026-11-30, on James's Mac, with its windows on that Mac's display, nobody at it (on his
+  word).**
+  - `smoke:canvas` at `a8e65686fb`, once: RED (899 s) at fifteen problems. Ten are main's control run's of that day,
+    word for word: MORE, NOTE and AT WORK's eight (M578). The eleventh is DROP, main's one-read race, as at WO's tip
+    (M578). The twelfth is HAND, above. Three were new, all AT WORK REST: "the desk was awake at 1 of 59 looks",
+    "steps grew by 4 at rest with a mark on the board" and "submits grew by 1 at rest with a mark on the board" (the
+    next bullet).
+  - `smoke:market` at `a8e65686fb`, once: green, 52 s.
+  - `smoke:canvas` at `3ead1f2dd9`, once: RED (899 s) at eleven problems, all main's: the control's ten, word for word, and
+    DROP. No HAND. AT WORK REST read the desk asleep at each of its 58 looks, with nothing grown. No wait went unmet,
+    MEMORY passes (six pages 1897 MB against one 1412 MB) and DOWN-GONE kept its page.
+  - `smoke:market` ran at the 22nd commit and was not run again at `3ead1f2dd9`. That holds for the 23rd: the commit
+    changes one constant that `smoke:canvas`'s HAND row reads, and a unit row; `smoke:market` reads neither, and no
+    product file moves.
+  - What each ran under (M578's dated note of 2026-12-01 has the reads): all three under a locked screen with the
+    display off. The screen had locked at 17:19:51Z and the display went off at 17:55Z. Main's control of that day
+    ran unlocked with the display on.
+  - What the match carries: main's ten read word for word unlocked with the display on and locked with it off, so
+    they do not depend on the lock. A smoke build keeps drawing while its window is covered
+    (`packages/electron-shell/src/main/index.ts:304-305`, `packages/electron-shell/src/main/window-policy.ts:64`).
+    The pane rows' colour figures were not traced to a capture or to a readback inside the page.
+  - DROP follows the display, not this line: red in each of three runs with the display off (WO's tip, and these
+    two), in neither of two with it on (WO's first run; main's control). It is main's row by source; it is not shown
+    at main under a lock.
+  - The smokes that ran open the default profile alone. A page in a named profile in a window is still never seen
+    (BP-S8 is not built, M579).
+- **The wake at rest: seen once, cause NOT FOUND.** In the first run the desk woke once inside the three seconds the
+  row watches it rest: awake at one look of 59, the at-work layer stepped four times and submitted once. The marked
+  object was a photo, not a pane.
+  - Not placed on this line by reading. A pane wakes the desk for its badge, at a word of this Mac's list or of the
+    homes, and after a refused switch. The list is read once and then follows main, which writes it only inside a
+    person's act. Its one timer asks again after a failed read, and a smoke's home has no list file, which main reads
+    as an empty list. This line adds no timer and no wake to the desk's live code or to the homes.
+  - Not seen at `3ead1f2dd9`, nor in the same row at WO's tip or in main's control (M578's runs).
+  - Nobody was at the Mac: its input idle time, read at 00:07Z the next day, was 25,980 s, so no key or pointer had
+    moved there since 16:54Z, more than six hours before the run.
+  - It does not hold the land. One wake in one of two canvas runs on this line; ROADMAP §6 carries it.
+- **Two small faults found in that reading, not mended (ROADMAP §6).**
+  - A pane's badge wakes the desk and remakes every badged pane at each word of this Mac's list or of the homes,
+    without comparing the badge (`plugins/browser-pane/src/local.ts:396-398`).
+  - The window's list tells its listeners when its state has not changed, so each failed re-ask (1 s, doubling to a
+    minute) would wake a resting desk while the list can't be read
+    (`packages/field-app/src/field/desk/profiles/window-profiles.ts:57-61`). A word with no change waking the desk
+    is the nearest thing to a suspect for the wake above. It is a suspect and not shown: no failed read is known in
+    that run.
+- **The test Mac: NOT RUN.** No smoke of this line ran there, on James's word of 2026-11-30: "Don't wait mini
+  anymore, do things on this Mac and get everything land soon".
+- **Proof.** The per-commit proof ran at `3ead1f2dd9`'s tree, 2026-12-01, 00:06Z to 00:23Z: 62 suites, each green, none
+  re-run, no timing row (the suites are M578's list; electron-shell's typecheck and its whole test run are among
+  them). biome check over the commit's two files: clean. The commit was re-made with its message on the tree the
+  proof ran on.
