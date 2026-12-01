@@ -183,13 +183,20 @@ export function DeviceMark({ device }: { device: HostDevice }): ReactElement {
   );
 }
 
+/** A session act's glyph (`start`, `resume`, `jump`): 16, never under 15 (SG-D2 (a), 2026-12-01; DESIGN.md §13 "The
+ * session act"). The room's slot sizes a glyph by its place, and VibeField's sheet over the room
+ * (`history-room-acts.css`) holds a session act to that law there: 15 in a row, 16 on ④'s head and ②'s New agent. */
+const SESSION_ACT_GLYPH = 16;
+
+/** An act's content: its glyph, then its word. */
 function glyphAct(
   glyph: "resume" | "jump" | "start" | "ellipsis" | "chevron",
   word?: string,
 ): ReactNode {
+  const size = glyph === "resume" || glyph === "jump" || glyph === "start" ? SESSION_ACT_GLYPH : 13;
   return (
     <span className="vf-history-act">
-      <FieldGlyph name={glyph} size={13} />
+      <FieldGlyph name={glyph} size={size} />
       {word !== undefined && <span>{word}</span>}
     </span>
   );

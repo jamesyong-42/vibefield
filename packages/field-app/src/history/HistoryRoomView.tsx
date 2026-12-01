@@ -36,6 +36,8 @@ import "./history-host.css";
 // DK-15: on the desk the transcript's top fade is paint in the glass's own colour, never frost (the day heads
 // keep the room's own frost, N3 (a)) — in the room's own chunk, after its sheet
 import "./history-room-glass.css";
+// SG-D2 (a): the session act's sizes over the room's act slot (DESIGN.md §13 "The session act") — after its sheet too
+import "./history-room-acts.css";
 
 // THE HISTORY VIEW (AR-8c; DESIGN.md §8 "History", §10; One Frame §9 "History,
 // joined" — FC-D6, FC-D15, FC-D16): rosetta's room, the package, on the cover's

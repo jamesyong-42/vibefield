@@ -319,7 +319,7 @@ describe('the hello and its starters (DESIGN.md §8 "Chat\'s thread"; NS-D4; TH-
     expect(starters().every((button) => button.classList.contains("vf-ui-button"))).toBe(true);
     expect(
       starters().map((button) => button.querySelector(".vf-glyph")?.getAttribute("data-glyph")),
-    ).toEqual(["agents", "panes", "duplicate"]);
+    ).toEqual(["agents", "session", "duplicate"]);
     // nothing stands in the foot for it: the foot is what waits on you
     expect($(".vf-chat-items")).toBeNull();
   });

@@ -105,8 +105,10 @@ public struct ChatReceipt: Sendable, Equatable {
 
 /// One starter of the hello: a job it offers, pressed to be sent as Send sends.
 public struct ChatStarter: Sendable, Equatable {
+  /// Each starter's §13 glyph, by the Mac's names: the second wears `session`, Godview's mark (SG-D1 A, 2026-12-01; it
+  /// wore `panes`).
   public enum Glyph: String, Sendable, Equatable {
-    case agents, panes, duplicate
+    case agents, session, duplicate
   }
 
   public let glyph: Glyph
@@ -166,7 +168,7 @@ public enum ChatFlowWords {
   /// NS-D4's three starters, one per job, in the Sparks page's words as ruled, with straight apostrophes.
   public static let starters: [ChatStarter] = [
     ChatStarter(glyph: .agents, words: "Spawn 4 Grok agents to research a topic each"),
-    ChatStarter(glyph: .panes, words: "Keep track of my agents in vibe-field"),
+    ChatStarter(glyph: .session, words: "Keep track of my agents in vibe-field"),
     ChatStarter(glyph: .duplicate, words: "Have Codex review claude·2's work until it's clean"),
   ]
 

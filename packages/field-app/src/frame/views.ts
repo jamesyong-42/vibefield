@@ -4,7 +4,8 @@ import type { GlyphName } from "@vibefield/design-kit/glyphs";
 // The frame's four views as the views track draws them (One Frame FR-1;
 // DESIGN.md §8 "The views track", §10). FC-D2: four cells; the fourth is Chat,
 // built since SP-1b (its wire id stays `assistant`). FC-D4: ⌘1–⌘4 and nothing
-// else — Ctrl 1–4 off the Mac.
+// else — Ctrl 1–4 off the Mac. Godview's cell wears `session`, the mark the phone's Field tab wears (SG-D1 A,
+// 2026-12-01; DESIGN.md §13 "The session family").
 
 export interface FrameViewCell {
   readonly view: FrameView;
@@ -16,7 +17,7 @@ export interface FrameViewCell {
 /** In the track's order, which is also the keys' order. */
 export const FRAME_VIEWS: readonly FrameViewCell[] = [
   { view: "canvas", name: "Canvas", glyph: "canvas", digit: "1" },
-  { view: "godview", name: "Godview", glyph: "panes", digit: "2" },
+  { view: "godview", name: "Godview", glyph: "session", digit: "2" },
   { view: "history", name: "History", glyph: "history", digit: "3" },
   { view: "assistant", name: "Chat", glyph: "message", digit: "4" },
 ];

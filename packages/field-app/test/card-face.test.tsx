@@ -126,7 +126,7 @@ describe('round 5\'s face: three things and one line of words (DESIGN.md §8 "A 
       image: "type-image",
       file: "document",
       link: "link",
-      session: "agents",
+      session: "session",
       ref: "type-ref",
     });
   });

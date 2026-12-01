@@ -149,7 +149,7 @@ export function CrewCardView({
       <div className="vf-crew-foot">
         <div className="vf-crew-acts">
           <UiButton className="vf-crew-open" variant="quiet" onClick={() => onOpenGodview?.()}>
-            <FieldGlyph name="panes" size={14} />
+            <FieldGlyph name="session" size={16} />
             <span>{CREW_WORDS.openGodview}</span>
           </UiButton>
           {/* SP-1e4 — each of the crew's acts stands while it has a member to take (S7): never a press that does

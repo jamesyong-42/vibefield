@@ -691,6 +691,49 @@ describe("UI system ownership boundaries", () => {
     expect(source("history/HistoryOpening.tsx")).not.toContain("history-room-glass.css");
   });
 
+  it("holds History's session acts to the session act's law: a row's capsule 22 with its glyph 15, ④'s pill and ②'s New agent at 16 (SG-D2 (a))", () => {
+    // DESIGN.md §13 "The session act" (SG-D2 (a), ruled 2026-12-01) and §8 "History", a session row, as amended. The
+    // room sizes its act slot itself (every glyph 12, a row's word 10 in the tertiary ink), so the host's sheet over
+    // the room sizes it, in the glass's scope and the room's chunk. vitest loads no CSS: the rules' text is held here,
+    // and their look is for a person's eye.
+    const rules = source("history/history-room-acts.css").replace(/\/\*[\s\S]*?\*\//gu, "");
+    const blockOf = (selector: string): string => {
+      const at = rules.indexOf(`${selector} {`);
+      return at === -1 ? "" : rules.slice(at + selector.length + 2, rules.indexOf("}", at));
+    };
+    const scope = '.vf-history .ah-frame[data-ah-surface="host"]';
+    const row = blockOf(`${scope} .ah-hostact[data-place="row"]`);
+    expect(row).toContain("height: 22px;");
+    expect(row).toContain("margin: -4px 0;");
+    expect(row).toContain("color: var(--vf-text-secondary);");
+    expect(row).toContain("font-size: 11px;");
+    expect(blockOf(`${scope} .ah-hostact[data-place="row"] svg`)).toContain("width: 15px;");
+    const pill = blockOf(`${scope} .ah-hostact[data-place="pill"]`);
+    expect(pill).toContain("height: 28px;");
+    expect(pill).toContain("padding: 0 12px;");
+    expect(pill).toContain("font-size: 12.5px;");
+    expect(blockOf(`${scope} .ah-hostact[data-place="pill"] svg`)).toContain("width: 16px;");
+    expect(blockOf(`${scope} .ah-hostact[data-place="pill"] .vf-history-act`)).toContain(
+      "gap: 6px;",
+    );
+    expect(blockOf(`${scope} .ah-iconbtn.ah-hostact[data-act="new-agent"] svg`)).toContain(
+      "width: 16px;",
+    );
+    // every rule in the glass's scope, and none under 15
+    for (const sel of rules.match(/^[^\s{}][^{}]*(?=\{)/gmu) ?? []) {
+      for (const one of sel.split(",")) expect(one.trim().startsWith(scope), one).toBe(true);
+    }
+    for (const px of rules.match(/(?<=(?:width|height): )\d+(?=px)/gu) ?? []) {
+      expect(Number(px)).toBeGreaterThanOrEqual(15);
+    }
+    // in the room's own chunk: only the room's view imports it, after the room's sheet
+    const view = source("history/HistoryRoomView.tsx");
+    expect(view.indexOf('import "./history-room-acts.css";')).toBeGreaterThan(
+      view.indexOf('import "@vibefield/rosetta-room/styles/room.css";'),
+    );
+    expect(source("history/HistoryOpening.tsx")).not.toContain("history-room-acts.css");
+  });
+
   it("lays no slab on the glass: the Files rail's root row and a conversation's wait wear no ground (History QA, 2026-11-24)", () => {
     // DESIGN.md §8 "History is rosetta's room, on the cover's glass", "Its ground", as amended
     // 2026-11-24. The room painted two opaque grounds over the view's glass: the tree's root row
@@ -1962,6 +2005,8 @@ describe("UI system ownership boundaries", () => {
       "frame/view-frame.css",
       "history/history-room-view.css",
       "history/history-room-glass.css",
+      // SG-D2 (a) — the session act's sizes over the room's act slot
+      "history/history-room-acts.css",
       "field/desk/cover-still.css",
       "frame/composer.css",
       "frame/head.css",

@@ -643,7 +643,7 @@ struct ChatThreadView: View {
   static func glyph(_ starter: ChatStarter.Glyph) -> FieldGlyphName {
     switch starter {
     case .agents: .agents
-    case .panes: .panes
+    case .session: .session
     case .duplicate: .duplicate
     }
   }

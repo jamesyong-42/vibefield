@@ -38,13 +38,18 @@ public enum FieldGlyphName: String, CaseIterable, Sendable {
   case lock = "tape"
   /// IOS-12c — the phone's thread (DESIGN.md §8 "The phone's Chat", §13's drawings): a turn's tools (`code`),
   /// VibeField's notify (`message`) and a crew's start (`agents`); the earlier conversations' `chevron`; and the
-  /// hello's three starters (`agents`, `panes`, `duplicate`).
+  /// hello's three starters (`agents`, `session`, `duplicate`; the second wore `panes` until SG-D1 A, 2026-12-01).
   case code
   case message
   case agents
   case chevron
   case panes
   case duplicate
+  /// SG-D1 A (2026-12-01; DESIGN.md §13 "The session family") — `session`, the terminal's window holding the agent at
+  /// work: the Field tab, as Godview's cell wears it on the Mac, and the hello's second starter. `history` is the
+  /// History tab's and wherever the phone marks History, the Mac's own clock turning back.
+  case session
+  case history
   /// IOS-12f — New spark (DESIGN.md §8 "The phone's Chat", §13's drawings): its door beside Chat's title (`sparkle`,
   /// the Mac's create) and ↻ Another face (`reset`).
   case sparkle

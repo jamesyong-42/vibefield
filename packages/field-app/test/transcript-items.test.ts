@@ -218,7 +218,7 @@ describe("the hello, the first row (TH-Q36 (a), CO-Q2 (b))", () => {
   it("offers the starters filled from this Mac, their words alone: whether they are still read is the window's (ES-4; §9, the hello, as amended)", () => {
     const filled = [
       { glyph: "agents", words: "Spawn 4 Claude Code agents to research a topic each" },
-      { glyph: "panes", words: "Keep track of my agents in billing-api" },
+      { glyph: "session", words: "Keep track of my agents in billing-api" },
       { glyph: "duplicate", words: "Have Claude Code review codex·3's work until it's clean" },
     ] as const;
     const read = itemsOf(empty, fresh, { starters: filled });

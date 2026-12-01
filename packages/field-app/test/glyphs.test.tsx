@@ -281,12 +281,12 @@ describe("the glyph set", () => {
     });
   });
 
-  // SP-1d (§13): Chat's starters wear `agents`, `panes` and `duplicate`, already among the 64; each
-  // one's tooltip says so, after where else the chrome draws it.
-  it("says Chat's three starters wear agents, panes and duplicate (SP-1d)", () => {
-    expect([GLYPH_META.agents.role, GLYPH_META.panes.role, GLYPH_META.duplicate.role]).toEqual([
+  // SP-1d (§13): Chat's starters wear `agents`, `session` and `duplicate` (the second wore `panes` until SG-D1 A,
+  // 2026-12-01); each one's tooltip says so, after where else the chrome draws it.
+  it("says Chat's three starters wear agents, session and duplicate (SP-1d, SG-D1 A)", () => {
+    expect([GLYPH_META.agents.role, GLYPH_META.session.role, GLYPH_META.duplicate.role]).toEqual([
       "The Agents page and its head glyph; Chat's first starter",
-      "The Godview toggle: the deck's own silhouette; Chat's second starter",
+      "Godview's cell in the views track and the phone's Field tab: the terminal's window holding the agent at work; a session card's type, the crew card's Open in Godview and Chat's second starter",
       "Duplicate on the desk's selection bar (⌘D); a taped selection does not offer it; Chat's third starter",
     ]);
   });

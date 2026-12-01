@@ -312,7 +312,7 @@ function ThreadColumn({
                 {...(jumping ? { "aria-busy": true } : {})}
                 onClick={() => onJump?.(entry)}
               >
-                <FieldGlyph name="jump" size={14} />
+                <FieldGlyph name="jump" size={16} />
                 <span>Jump to</span>
               </UiButton>
             ) : (
@@ -324,7 +324,7 @@ function ThreadColumn({
                 running={act.state === "busy"}
                 onClick={() => onWake?.(entry)}
               >
-                <FieldGlyph name="resume" size={14} />
+                <FieldGlyph name="resume" size={16} />
                 <span>{act.state === "busy" ? "Waking…" : "Wake"}</span>
               </UiButton>
             )}

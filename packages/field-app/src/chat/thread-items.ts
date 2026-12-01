@@ -12,15 +12,16 @@ import type { SparkEntry } from "./spark-status";
 
 /** One starter: a job the hello offers, pressed to be sent as Send sends. */
 export interface Starter {
-  readonly glyph: "agents" | "panes" | "duplicate";
+  readonly glyph: "agents" | "session" | "duplicate";
   readonly words: string;
 }
 
 /** NS-D4's three starters, one per job, in the Sparks page's words as ruled (`sparks/src/kit.js`, VF-PM 2026-10-31),
- * with straight apostrophes. Words the spark reads, never an agent's id. */
+ * with straight apostrophes. Words the spark reads, never an agent's id. The second wears `session`, Godview's mark
+ * (SG-D1 A, 2026-12-01; it wore `panes`). */
 export const STARTERS: readonly Starter[] = Object.freeze([
   { glyph: "agents", words: "Spawn 4 Grok agents to research a topic each" },
-  { glyph: "panes", words: "Keep track of my agents in vibe-field" },
+  { glyph: "session", words: "Keep track of my agents in vibe-field" },
   { glyph: "duplicate", words: "Have Codex review claude·2's work until it's clean" },
 ]);
 

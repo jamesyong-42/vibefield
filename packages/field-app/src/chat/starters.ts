@@ -99,7 +99,7 @@ export function startersOf({ agents, rows }: StarterSources): StartersReading {
         glyph: spawn?.glyph ?? "agents",
         words: crew === undefined ? (spawn?.words ?? "") : crewWords(crew),
       },
-      { glyph: track?.glyph ?? "panes", words: folderWords(folder) },
+      { glyph: track?.glyph ?? "session", words: folderWords(folder) },
       {
         glyph: review?.glyph ?? "duplicate",
         words: reviewer === undefined ? (review?.words ?? "") : reviewWords(reviewer, handle),

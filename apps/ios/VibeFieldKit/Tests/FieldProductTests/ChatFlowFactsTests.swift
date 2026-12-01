@@ -15,7 +15,7 @@ struct ChatFlowFactsTests {
       ChatFlowWords.hello("Vela")
         == "Hi, I'm Vela. I can start agents for you, keep track of the ones you run, and carry work between them. "
         + "What first?")
-    #expect(ChatFlowWords.starters.map(\.glyph) == [.agents, .panes, .duplicate])
+    #expect(ChatFlowWords.starters.map(\.glyph) == [.agents, .session, .duplicate])
   }
 
   // MARK: - The phone's own facts

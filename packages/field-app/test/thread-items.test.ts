@@ -209,7 +209,7 @@ describe("the hello's words and its starters (DESIGN.md §8 \"Chat's thread\", t
     );
     expect(STARTERS.map((starter) => [starter.glyph, starter.words])).toEqual([
       ["agents", "Spawn 4 Grok agents to research a topic each"],
-      ["panes", "Keep track of my agents in vibe-field"],
+      ["session", "Keep track of my agents in vibe-field"],
       ["duplicate", "Have Codex review claude·2's work until it's clean"],
     ]);
   });

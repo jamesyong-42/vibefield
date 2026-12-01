@@ -1,5 +1,6 @@
-import { FieldGlyph, type GlyphName } from "@vibefield/design-kit/glyphs";
+import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { type CSSProperties, type ReactElement, useEffect, useMemo, useRef, useState } from "react";
+import { TYPE_GLYPH } from "../type-glyphs";
 import {
   type BloomField,
   type BloomPoint,
@@ -9,7 +10,7 @@ import {
   sayPx,
   wordsTop,
 } from "./bloom-geometry";
-import type { BloomModel, Bud, ChipType } from "./bloom-model";
+import type { BloomModel, Bud } from "./bloom-model";
 import "./card-bloom.css";
 
 /**
@@ -17,16 +18,6 @@ import "./card-bloom.css";
  * table's model, where the card stands and the window's size, and it answers one `choose`. A face or null for nothing.
  * While it is open it holds the keys and the pointer. The catalog mounts this same view, `still` so it hears neither.
  */
-
-/** The glyph each type wears (§13, CS-D10 A). */
-export const TYPE_GLYPH: Readonly<Record<ChipType, GlyphName>> = {
-  text: "type-text",
-  image: "type-image",
-  file: "document",
-  link: "link",
-  session: "agents",
-  ref: "type-ref",
-};
 
 export interface CardBloomViewProps {
   readonly model: BloomModel;

@@ -212,7 +212,8 @@
 
 /* The head's act (TH-2; DESIGN.md §8 "Chat's thread", the head's act): its end slot, after the words, Pause then the
    one place, 8 apart. Each is the kit's quiet button at the needs-you card's act size (28 tall, corners 14, padded
-   0 12, 12.5/500); Jump to and Wake carry their glyph at 14, then 6, then the word, and cross-fade as the spark wakes
+   0 12, 12.5/500); Jump to and Wake carry their glyph at 16 (the session act, §13; 14 until SG-D2 (a), 2026-12-01),
+   then 6, then the word, and cross-fade as the spark wakes
    or sleeps (200ms ease, as History's create does; an opacity fade, so reduced motion keeps it). */
 .vf-chat-thread-acts {
   flex: none;

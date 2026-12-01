@@ -126,7 +126,7 @@ public enum ChatStarters {
     let ruled = ChatFlowWords.starters
     return .read([
       ChatStarter(glyph: .agents, words: crew.map(crewWords) ?? ruled[0].words),
-      ChatStarter(glyph: .panes, words: folderWords(busiestFolder(live))),
+      ChatStarter(glyph: .session, words: folderWords(busiestFolder(live))),
       ChatStarter(glyph: .duplicate, words: reviewer.map { reviewWords($0, run: handle) } ?? ruled[2].words),
     ])
   }

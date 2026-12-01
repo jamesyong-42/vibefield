@@ -40,7 +40,7 @@ export function GlyphsSection(): ReactElement {
           <div className="vf-ds-glyph-size">
             <span>in a button</span>
             <UiIconButton title="Godview">
-              <FieldGlyph name="panes" size={20} />
+              <FieldGlyph name="session" size={20} />
             </UiIconButton>
             {/* Apps' button is the package circle: `package` at 18 (§13 sizes, HN-8) */}
             <UiIconButton title="Apps">
