@@ -6,7 +6,8 @@ import SwiftUI
 
 // DV-6 (track DV, DV-D1 A; DESIGN.md §8 "The phone's corner", amended 2026-12-01) — THE DEVICES SHEET. The Me menu's
 // Devices row opens it: the Devices map's card for each desktop, your home first, then this phone's own card, on the
-// phone's glass sheet. ‹for James: the page drew the sheet's map at touch size above the cards; the cards come first›.
+// phone's glass sheet. The page drew the sheet's map at touch size above the cards; the cards come first, an open call
+// in DESIGN.md §8 "The phone's corner" (DV-6, 2026-12-01).
 // `DevicesSheetWords` is every word (pure): the desktops as the corner lists them, what runs on each (the field's rows),
 // and each one's profiles (`MetersFeed`'s reading of the home and of its peers). The view draws what it is handed.
 

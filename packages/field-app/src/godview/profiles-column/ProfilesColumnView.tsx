@@ -207,7 +207,8 @@ export function ProfilesColumnView({
   // UM-R-F (c3; §8 "A circle"): the circle the pin holds wears the quiet tell, under a peek too
   const held = pinnedProfile !== undefined ? pinnedProfile : pinned ? open : null;
   const listRef = useRef<HTMLDivElement>(null);
-  // DV-D4 A: a pill per desktop holds no scroller of its own (‹for James›: more pills than the room holds)
+  // DV-D4 A: a pill per desktop holds no scroller of its own; more pills than the room holds is an open call in
+  // DESIGN.md §8 "By machine" (DV-5, 2026-12-01)
   const several = homes !== undefined && homes.length > 1;
   useOverflowMark(
     listRef,
