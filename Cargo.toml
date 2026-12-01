@@ -238,7 +238,21 @@ opt-level = 3
 # EL8 (PB, 2026-11-26). Protocol 14 adds live route replacement. Protocol 15 adds
 # public-only Funnel listeners and grant events. The five desktop sidecars share
 # this exact version. The existing field-native serves are tailnet-only.
-truffle-core = "=0.7.30"
+#
+# 0.7.30 -> 0.7.31 (2026-11-30): the cargo plane and the five npm sidecars move TOGETHER; sidecar protocol
+# 15 stands. `truffle-v0.7.31` = 26995fef5. What it carries is five fixes to the serve engine: #277 (the
+# sidecar joins a WebSocket to its backend only after the backend accepts the upgrade), #278 (the identity
+# headers reach the backend on every proxied request), #280 (the identity header names are stripped in every
+# spelling), #281 (a public listener holds at most 32 connections from one visitor, and drops a malformed
+# connection without ending) and #282 (a node asks nothing about Funnel until something asks, a subscriber
+# alone is enough, and a failed question to control keeps the node's real state). #277 to #281 are in the
+# sidecar binary alone; #282 is in both planes. truffle-core's own dependencies did not move (its Cargo.toml
+# changed only its version), so Cargo.lock moves by truffle-core alone. No source of this repo changes:
+# 0.7.31 changes no API field-native names. The kit's Swift plane STAYS 0.7.29, which ghosttea 0.16.3
+# declares exact; the Swift plane has no serve engine. The Go licence record
+# (apps/desktop/packaging/notices/go-modules.json) rides this event: it names sidecar 0.7.31, and its
+# modules and texts are what they were (the five sidecars embed the modules 0.7.30's did).
+truffle-core = "=0.7.31"
 # NF-0 (native-floor spec NF-D1): ghosttea graduated to crates.io the same way,
 # 2026-07-29 — exact pin, upgrades are deliberate events. NF-7 (2026-08-01) bumped
 # 0.6.0 → 0.7.0 for the G7/G8/G9 petition landings (shutdown drain, silent serve,

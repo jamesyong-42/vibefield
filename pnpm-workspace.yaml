@@ -706,10 +706,9 @@ minimumReleaseAgeExclude:
   # builds every sidecar with Go 1.27.4 (GO-2026-6859); protocol 13 stands. The kit's Swift plane stays 0.7.26
   # (ghosttea 0.15.0 declares it exact).
 
-  # PB's desktop EL8 adopts the five 0.7.30 sidecars together on release day.
-  # Limit the release-age exception to the exact packages verified in this event.
-  - '@vibecook/truffle-sidecar-darwin-arm64@0.7.30'
-  - '@vibecook/truffle-sidecar-darwin-x64@0.7.30'
-  - '@vibecook/truffle-sidecar-linux-arm64@0.7.30'
-  - '@vibecook/truffle-sidecar-linux-x64@0.7.30'
-  - '@vibecook/truffle-sidecar-win32-x64@0.7.30'
+  # 0.7.30 -> 0.7.31 (2026-11-30): the registry's `time` for the five sidecars: darwin-arm64
+  # 2026-11-29T11:54:39Z, darwin-x64 11:54:49Z, linux-x64 11:55:10Z, win32-x64 11:55:20Z, linux-arm64 11:55:31Z.
+  # This file sets no minimumReleaseAge, so pnpm's default of 1440 minutes holds and the window ended
+  # 2026-11-30T11:55:31Z. The event was first cut inside the window, with five rows; it is made on its final base
+  # after the window's end, so 0.7.31 needs no row and none landed. The five 0.7.30 rows went with this event:
+  # 0.7.30 (published 2026-11-27T05:50Z) is past the window too.
