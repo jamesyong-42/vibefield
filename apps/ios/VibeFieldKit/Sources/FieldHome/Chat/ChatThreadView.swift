@@ -205,7 +205,8 @@ struct ChatThreadView: View {
           Task { await model.wake(entry.spark) }
         } label: {
           HStack(spacing: 6) {
-            FieldGlyph(.resume, size: 14)
+            // the session act's glyph, never under 15 (SG-D2 (a), 2026-12-01; 14 until then)
+            FieldGlyph(.resume, size: 16)
             Text(ChatWords.wake).font(ChromeType.sans(15, .medium))
           }
         }

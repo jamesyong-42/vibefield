@@ -41,8 +41,10 @@ enum AppBar {
   static let pillWidth: CGFloat = tabWidth + 8
   static let pillHeight: CGFloat = 54
   static let iconHeight: CGFloat = 28
-  static let fieldGlyph: CGFloat = 26
-  static let symbolSize: CGFloat = 22
+  /// Field's `session` and History's `history`, the Mac's own marks for the two places (SG-D1 A, 2026-12-01;
+  /// DESIGN.md §8 "The bar, with three tabs", as amended): until then Field's own asset at 26 and Apple's clock at 22.
+  static let fieldGlyph: CGFloat = 22
+  static let historyGlyph: CGFloat = 22
   /// Chat's `tab-chat`, at History's size (Q1, decided 2026-11-05; DESIGN.md §8).
   static let chatGlyph: CGFloat = 22
   static let labelSize: CGFloat = 10
@@ -169,15 +171,10 @@ struct TabCapsule: View {
   private var legacyTabs: some View {
     HStack(spacing: 0) {
       item(.field, mark: field) {
-        Image("tab-field", bundle: .module)
-          .renderingMode(.template)
-          .resizable()
-          .scaledToFit()
-          .frame(width: AppBar.fieldGlyph, height: AppBar.fieldGlyph)
+        FieldGlyph(.session, size: AppBar.fieldGlyph)
       }
       item(.history, mark: .none) {
-        Image(systemName: "clock.arrow.circlepath")
-          .font(.system(size: AppBar.symbolSize, weight: .medium))
+        FieldGlyph(.history, size: AppBar.historyGlyph)
       }
       item(.chat, mark: chat) {
         Image("tab-chat", bundle: .module)

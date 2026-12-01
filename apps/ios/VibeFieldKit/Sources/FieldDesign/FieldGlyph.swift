@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The chrome's glyph set (DESIGN.md §13) on the phone: template images
 /// generated from `tooling/glyphs` — the same drawings the desktop draws, so
@@ -62,6 +63,12 @@ public enum FieldGlyphName: String, CaseIterable, Sendable {
   case close
 
   var assetName: String { "glyph-\(rawValue)" }
+
+  /// The same template asset for UIKit, at its own 24: the system tab bar on iOS 26 takes a `UIImage`, and the Field
+  /// and History tabs wear `session` and `history` there as the earlier bar does (SG-D1 A, 2026-12-01).
+  public var uiImage: UIImage? {
+    UIImage(named: assetName, in: .module, compatibleWith: nil)?.withRenderingMode(.alwaysTemplate)
+  }
 }
 
 public struct FieldGlyph: View {

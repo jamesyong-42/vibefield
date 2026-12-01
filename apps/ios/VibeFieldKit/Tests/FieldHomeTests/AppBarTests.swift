@@ -73,13 +73,15 @@ struct AppBarTests {
     #expect(pillInsetTop == 4)
   }
 
-  /// Q1 (decided 2026-11-05, at the lean; DESIGN.md §8): Chat's `tab-chat` is drawn at History's 22, Field's own
-  /// asset keeps its 26.
-  @Test("Chat stands third, its glyph History's size, 22")
+  /// Q1 (decided 2026-11-05, at the lean; DESIGN.md §8): Chat's `tab-chat` is drawn at History's 22. SG-D1 A
+  /// (2026-12-01): Field wears `session` and History `history`, both at 22 too (Field's own asset was 26).
+  @Test("Chat stands third, its glyph History's size, 22; Field's `session` and History's `history` at 22 beside it")
   func chatGlyph() {
     #expect(AppBar.chatGlyph == 22)
-    #expect(AppBar.chatGlyph == AppBar.symbolSize)
-    #expect(AppBar.fieldGlyph == 26)
+    #expect(AppBar.chatGlyph == AppBar.historyGlyph)
+    #expect(AppBar.fieldGlyph == 22)
+    #expect(FieldGlyphName.session.uiImage != nil)
+    #expect(FieldGlyphName.history.uiImage != nil)
     #expect(AppTab.chat.title == "Chat")
     // hoisted: no key path inside an #expect argument (T10f's kit trap)
     let titles = AppTab.capsule.map { $0.title }

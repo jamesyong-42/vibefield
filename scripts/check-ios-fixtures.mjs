@@ -1031,9 +1031,10 @@ const OS_MARKS_IOS = join(
 }
 
 // IOS-12b — Chat's tab glyph (DESIGN.md §8 "The phone's Chat": §13's
-// `message` cut as `tab-chat`, as the Mac's cell wears it): a template SVG
-// beside `tab-field`, held to design-kit's glyph data — its one stroke, at
-// §13's weight of 2.
+// `message` cut as `tab-chat`, as the Mac's cell wears it): a template SVG in
+// FieldHome's own catalog, held to design-kit's glyph data — its one stroke, at
+// §13's weight of 2. (Field's own `tab-field` stood beside it until SG-D1 A,
+// 2026-12-01: Field and History wear the set's `session` and `history` now.)
 {
   const GLYPHS = "packages/design-kit/src/glyphs/data.ts";
   const COPY =

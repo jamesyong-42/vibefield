@@ -2302,8 +2302,7 @@ public struct HomeScreen: View {
     Button {
       history.barMinimized = false
     } label: {
-      Image(systemName: "clock.arrow.circlepath")
-        .font(.system(size: AppBar.symbolSize, weight: .medium))
+      FieldGlyph(.history, size: AppBar.historyGlyph)
         .foregroundStyle(ChromePalette.ink)
         .frame(width: AppBar.height, height: AppBar.height)
         .contentShape(Circle())

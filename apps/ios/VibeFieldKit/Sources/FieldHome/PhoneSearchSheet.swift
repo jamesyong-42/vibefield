@@ -561,8 +561,8 @@ private struct PastSearchRow: View {
   var body: some View {
     Button(action: onOpen) {
       HStack(alignment: .top, spacing: SearchSheet.rowParts) {
-        Image(systemName: "clock.arrow.circlepath")
-          .font(.system(size: SearchSheet.chipGlyph, weight: .regular))
+        // History's own `history`, as its tab wears it (SG-D1 A, 2026-12-01; Apple's clock until then)
+        FieldGlyph(.history, size: FieldGlyph.box(for: SearchSheet.chipGlyph))
           .foregroundStyle(ChromePalette.inkTertiary)
           .frame(width: SearchSheet.stateDot)
           .padding(.top, SearchSheet.clockDrop)

@@ -306,7 +306,8 @@ public struct CreateSessionSheet: View {
         if model.opening {
           ProgressView().controlSize(.small)
         } else {
-          FieldGlyph(.prompt, size: 18)
+          // a shell is `terminal`'s window closed with its cursor, as the Mac marks one (SG-D1 A, 2026-12-01)
+          FieldGlyph(.terminal, size: 18)
         }
         Text(model.opening ? "Opening…" : "Terminal")
           .font(ChromeType.sans(15, .medium))

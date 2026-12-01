@@ -42,8 +42,9 @@ struct NativeHomeTabBar: UIViewRepresentable {
     host.bar.traitOverrides.horizontalSizeClass = .compact
     host.bar.items = AppTab.capsule.enumerated().map { index, tab in
       let image: UIImage? = switch tab {
-      case .field: UIImage(named: "tab-field", in: .module, compatibleWith: nil)
-      case .history: UIImage(systemName: "clock.arrow.circlepath")
+      // SG-D1 A (2026-12-01): the Mac's own marks for the two places, as the earlier bar draws them
+      case .field: FieldGlyphName.session.uiImage
+      case .history: FieldGlyphName.history.uiImage
       case .chat: UIImage(named: "tab-chat", in: .module, compatibleWith: nil)
       }
       return UITabBarItem(title: tab.title, image: image, tag: index)
