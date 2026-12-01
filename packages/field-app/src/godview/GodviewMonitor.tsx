@@ -41,6 +41,8 @@ import {
   type GodviewMonitorRunFacts,
   godviewMarkersEnabled,
 } from "../development-console";
+import { NO_SESSIONS, peerProfileOf } from "../devices/homes";
+import { useHomes } from "../devices/use-homes";
 import { useGodviewDeckMaximized } from "../frame/deck-door";
 import {
   type GodviewFindDoor,
@@ -64,7 +66,13 @@ import { liveFiltersOf, NO_COUNTED_ROWS } from "./monitor/live-filters";
 import { MonitorMomentRowsContext } from "./monitor/moment-rows";
 import { useMonitorHistory } from "./monitor/monitor-history";
 import { openEndedLane } from "./monitor/open-ended-lane";
-import { chosenProfile, showsProfileTabs } from "./monitor/profile-tabs";
+import {
+  chosenPeerProfile,
+  chosenProfile,
+  peerProfileTabs,
+  sessionsByDesk,
+  showsProfileTabs,
+} from "./monitor/profile-tabs";
 import type { MonitorDoor, MonitorFeedState } from "./monitor/remote-door";
 import type { MonitorViewEntry } from "./monitor/types";
 import {
@@ -442,8 +450,22 @@ export function GodviewMonitor({
       setProfileSetsRead(true);
     });
   }, [profilesPort]);
-  const showTabs = showsProfileTabs(profileSets);
-  const chosen = useMemo(() => chosenProfile(profileSets, profileTab), [profileSets, profileTab]);
+  // DV-5 (track DV, DV-D4 A; DESIGN.md §8 "Godview's profiles column", "By machine") — THE HOMES: every desktop's
+  // profiles and meters while the stage stands (PF6), a peer's through this daemon (`device`, DV-2); its sessions are
+  // counted below from the window's own rows. With a second desktop the column is a pill per desktop, and a peer's
+  // profile is a lens too, named `desktop/profile` (`peerProfileKey`).
+  const homes = useHomes(door?.homes ?? null, !hidden, { readings: true, sessions: false });
+  const severalHomes = homes.homes.length > 1;
+  const showTabs = showsProfileTabs(profileSets) || severalHomes;
+  const chosen = useMemo(
+    () =>
+      peerProfileOf(profileTab) !== null
+        ? chosenPeerProfile(homes.homes, profileTab)
+        : severalHomes
+          ? profileSets.find((set) => set.id === profileTab)
+          : chosenProfile(profileSets, profileTab),
+    [profileSets, profileTab, homes.homes, severalHomes],
+  );
   const chosenId = chosen?.id;
   const plan = useMemo(
     () => (planTab === null ? undefined : planChoice(profileSets, planTab)),
@@ -455,6 +477,10 @@ export function GodviewMonitor({
   profileSetsRef.current = profileSets;
   const chooseProfile = useCallback((id: string | null): void => {
     setProfileTab(id);
+    // DV-D4 A: a peer's lens clears a desktop filter on another desktop (the two cannot both stand)
+    const peer = peerProfileOf(id);
+    if (peer !== null)
+      setDeviceChoice((desk) => (desk !== null && desk !== peer.device ? null : desk));
     if (id === null) return;
     setPlanTab((key) =>
       key !== null && !planInProfile(profileSetsRef.current, key, id) ? null : key,
@@ -473,6 +499,16 @@ export function GodviewMonitor({
   // in search's Live now since P2 (GV-D3), which offers it only when there is
   // a choice to make — two desktops or more.
   const [deviceChoice, setDeviceChoice] = useState<string | null>(opened.desk);
+  // DV-D4 A — the desktop lens, one state with the column's cap and the Peek's desktop token: a desktop chosen clears
+  // a peer's lens on another desktop
+  const chooseDesk = useCallback((desk: string | null): void => {
+    setDeviceChoice(desk);
+    if (desk === null) return;
+    setProfileTab((id) => {
+      const peer = peerProfileOf(id);
+      return peer !== null && peer.device !== desk ? null : id;
+    });
+  }, []);
   // WL-1 (DESIGN.md §8 "Godview's work column") — THE WORK LENS: a project and an
   // agent chosen on the work column or in search's Live now, one at a time in each
   // group, kept as chosen and read where they stand (`standingWork`), as the
@@ -576,6 +612,26 @@ export function GodviewMonitor({
   // DV-D3 A (DESIGN.md §8 "The Bands circle") — this desktop's own profile wears its machine, as the roster names it;
   // until the roster has answered (and in the catalog, which has none) it wears its glyph
   const hereMachine = devices.find((device) => device.here)?.os;
+  // DV-5 — the Peek's offer of each peer's profiles, and each desktop's sessions for the column's caps, value-stable so
+  // a model publish that moves no count moves nothing (M195's rule for the stage's chrome)
+  const peerTabs = useMemo(() => peerProfileTabs(homes.homes, agents), [homes.homes, agents]);
+  const deskCountsNow = sessionsByDesk(agents, here);
+  const deskCounts = useHeldWhileSame(
+    deskCountsNow,
+    [...deskCountsNow]
+      .map(([desk, count]) => `${desk}:${count.working}:${count.waiting}:${count.idle}`)
+      .join("|"),
+  );
+  const columnHomes = useMemo(
+    () =>
+      severalHomes
+        ? homes.homes.map((home) => ({
+            ...home,
+            sessions: deskCounts.get(home.id) ?? NO_SESSIONS,
+          }))
+        : undefined,
+    [severalHomes, homes.homes, deskCounts],
+  );
   const chromeRef = useRef<HTMLDivElement>(null);
   const accountFacts = useMemo<MonitorAccountFacts>(
     () => ({ sets: profileSetsRead ? profileSets : null, usage: usageRows }),
@@ -633,7 +689,12 @@ export function GodviewMonitor({
     (lane: MonitorEndedRow): boolean =>
       runRecedes(
         { profile: chosenId, planRuns: pastPlanRuns },
-        { self: lane.device.self, profileSet: lane.profileSet, provider: lane.provider?.id },
+        {
+          self: lane.device.self,
+          device: lane.device.id,
+          profileSet: lane.profileSet,
+          provider: lane.provider?.id,
+        },
       ) ||
       workRecedes(
         { project: projectChosen ?? undefined, agent: agentChosen ?? undefined },
@@ -941,7 +1002,8 @@ export function GodviewMonitor({
   const liveFiltersNow = liveFiltersOf({
     devices,
     desk: deviceChosen,
-    tabs: showTabs ? tabs : null,
+    // DV-5 — each peer's profiles after this desktop's, a lens each (`desktop/profile`)
+    tabs: showTabs ? [...tabs, ...peerTabs] : null,
     profile: chosenId ?? null,
     plan:
       plan === undefined
@@ -964,7 +1026,7 @@ export function GodviewMonitor({
       transcripts,
       select: (rowId) => commands.select(rowId),
       filters: liveFilters,
-      setDesk: setDeviceChoice,
+      setDesk: chooseDesk,
       setProfile: chooseProfile,
       setPlan: choosePlan,
       setProject: setProjectTab,
@@ -979,6 +1041,7 @@ export function GodviewMonitor({
       commands,
       liveFilters,
       chooseProfile,
+      chooseDesk,
       choosePlan,
       holdKeys,
       readViewHoldsKeys,
@@ -1135,6 +1198,9 @@ export function GodviewMonitor({
               cardLayer={cardLayer}
               covered={deckMaximized}
               machine={hereMachine}
+              homes={columnHomes}
+              chosenDesk={deviceChosen}
+              onChooseDesk={chooseDesk}
             />
           </ChromeBoundary>
         </div>

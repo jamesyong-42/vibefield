@@ -1,5 +1,6 @@
 import type { RowsDeviceState } from "@vibefield/contracts";
 import type { AgentView, MonitorModel } from "@vibefield/puppeteer-view-sdk/model";
+import { peerProfileKey } from "../../devices/homes";
 import { type HeldModelRow, isTerminalBoardRow } from "./model-board";
 import type { PaneTransitions } from "./pane-transitions";
 import { NO_PEER_LINEAGE, type PeerLineage, peerHeirs } from "./peer-lineage";
@@ -187,7 +188,15 @@ export function createWindowRows(): WindowRows {
         const made: AgentView = Object.freeze({
           ...rest,
           stale,
-          ...(row.device.self && profileSet !== undefined ? { profileSet } : {}),
+          // DV-D4 A: a peer's run keeps its owner's profile NAMED WITH ITS DESKTOP (`desktop/profile`), the key a
+          // peer's lens holds, so no reader takes it for one of this desktop's (which keep their bare ids)
+          ...(profileSet === undefined
+            ? {}
+            : {
+                profileSet: row.device.self
+                  ? profileSet
+                  : peerProfileKey(row.device.id, profileSet),
+              }),
           ...(visualId !== row.id ? { visualId } : {}),
           ...(spawnHint !== undefined ? { spawnHint } : {}),
         });

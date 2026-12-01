@@ -1,4 +1,5 @@
 import type { AgentPersona, AgentProfileSet } from "@vibefield/contracts";
+import { peerProfileKey, peerProfileOf } from "../devices/homes";
 import { planMeters, sharedKey } from "./meters";
 
 // UM-5a (UM-D14; DESIGN.md §8 "Godview's profiles column") — WHICH PLAN A SESSION SPENDS, read from what every run
@@ -147,12 +148,27 @@ export interface RunLens {
 /** A run as the filter reads it: a live row's or an ended lane's. */
 export interface RecedingRun extends RunFacet {
   readonly self: boolean;
+  /** DV-D4 A — the desktop it runs on (the roster's id), which a peer's profile lens names with the profile */
+  readonly device?: string | undefined;
+}
+
+/** The key a run answers a profile lens by: this desktop's runs their set's own id, a peer's its desktop and set
+ * (`desktop/profile`); a live peer row carries it so already (`window-rows.ts`), an ended lane names its desktop. */
+export function runLensKey(
+  run: Pick<RecedingRun, "self" | "device"> & { readonly profileSet?: string | undefined },
+): string | undefined {
+  if (run.profileSet === undefined) return undefined;
+  if (run.self) return run.profileSet;
+  if (peerProfileOf(run.profileSet) !== null) return run.profileSet;
+  return run.device === undefined ? undefined : peerProfileKey(run.device, run.profileSet);
 }
 
 /** The one predicate the live row and the ended lane both call: a chosen profile keeps its own runs, a chosen plan the
  * runs on it, so under a plan a peer's run and a terminal recede (they spend no plan of this home's). */
 export function runRecedes(lens: RunLens, run: RecedingRun): boolean {
-  if (lens.profile !== undefined && !(run.self && run.profileSet === lens.profile)) return true;
+  // DV-D4 A: a lens keeps the runs under its profile on its desktop: this desktop's (a bare id) its own, a peer's
+  // (`desktop/profile`) that desktop's, and every other recedes
+  if (lens.profile !== undefined && runLensKey(run) !== lens.profile) return true;
   if (lens.planRuns === undefined) return false;
   if (!run.self || run.profileSet === undefined || run.provider === undefined) return true;
   return !lens.planRuns.has(runId(run.profileSet, run.provider));

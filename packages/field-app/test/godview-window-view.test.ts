@@ -109,22 +109,23 @@ describe("the model a ported view draws in this window (MV-4)", () => {
     expect(view.getSnapshot().model.agents.map((row) => row.id)).toEqual(["a", "b", "p"]);
   });
 
-  it("greys a peer by its desktop's standing (DS-L8), under none of its owner's profiles", () => {
+  it("greys a peer by its desktop's standing (DS-L8), its owner's profile named with its desktop (DV-D4 A)", () => {
     const owner = peer("p", 2, { stale: false });
     const model = fixtureModel([local("a", 1), owner]);
     const facts = { current: factsOf(["a", "p"], "asleep"), device: null };
     const view = createWindowViewReplica(handReplica(model), windowReader(facts));
     const asleep = view.getSnapshot().model.byId.get("p");
     expect(asleep).toMatchObject({ id: "p", stale: true });
-    expect(asleep?.profileSet).toBeUndefined();
+    // never one of this desktop's bare ids: the key a peer's lens holds
+    expect(asleep?.profileSet).toBe(`${PEER}/native`);
     // the patched row is the same object while its standing holds (MV-D21)
     facts.current = factsOf(["a", "p"], "asleep");
     expect(view.getSnapshot().model.byId.get("p")).toBe(asleep);
-    // live again: not stale, still under none of the owner's profiles
+    // live again: not stale, its profile still named with its desktop
     facts.current = factsOf(["a", "p"], "live");
     const live = view.getSnapshot().model.byId.get("p");
     expect(live).toMatchObject({ stale: false });
-    expect(live?.profileSet).toBeUndefined();
+    expect(live?.profileSet).toBe(`${PEER}/native`);
     // this desktop's rows are the replica's own, whatever a peer's standing
     expect(view.getSnapshot().model.byId.get("a")).toBe(model.byId.get("a"));
   });

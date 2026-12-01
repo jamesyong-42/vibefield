@@ -240,6 +240,24 @@ export function machineOf(
   return isOwnProfile(set) ? home.os : undefined;
 }
 
+/** DV-D4 A (§8 "Godview's profiles column", "A peer's circle is a lens too") — a peer's profile as the profile filter
+ * names it: its desktop and its id (`desktop/profile`), since profile ids are per desktop. This desktop's profiles keep
+ * their bare ids, so a lens chosen before DV still means what it meant. Set ids never hold a `/`
+ * (`AgentProfileSetId`), and roster ids are the mesh's ULIDs. */
+export function peerProfileKey(device: string, set: string): string {
+  return `${device}/${set}`;
+}
+
+/** The desktop and profile a peer's lens names, or null for one of this desktop's (a bare id). */
+export function peerProfileOf(
+  key: string | null | undefined,
+): { device: string; set: string } | null {
+  if (key === null || key === undefined) return null;
+  const at = key.indexOf("/");
+  if (at <= 0 || at === key.length - 1) return null;
+  return { device: key.slice(0, at), set: key.slice(at + 1) };
+}
+
 /** The home's profiles in its own order with its own profile first (§8 "By machine"). */
 export function homeProfiles(sets: readonly AgentProfileSet[]): AgentProfileSet[] {
   return [...sets.filter(isOwnProfile), ...sets.filter((set) => !isOwnProfile(set))];

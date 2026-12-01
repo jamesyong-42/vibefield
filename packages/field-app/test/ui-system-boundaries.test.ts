@@ -1093,8 +1093,15 @@ describe("UI system ownership boundaries", () => {
     // the field. A resting transform would bury the head under the drag strip
     // (BootRoot, 2026-07-22).
     const field = source("field.tsx");
+    // DV-4: the Devices map, the frame's third popup, is the same kind of modal
     expect(field).toContain(
-      'const modal = surface === "search" || surface === "new-spark" || surface === "plugins";',
+      [
+        "const modal =",
+        '    surface === "search" ||',
+        '    surface === "new-spark" ||',
+        '    surface === "plugins" ||',
+        '    surface === "devices";',
+      ].join("\n"),
     );
     expect(field).toContain(
       '<div className="field-recede" data-peek-recede={modal ? "true" : "false"}>',
@@ -1144,7 +1151,10 @@ describe("UI system ownership boundaries", () => {
     // recedes as the pill's sheet and Settings recede it, and the frame's box takes the desk's point and duration
     // while no cover stands. Under a cover nothing transforms the desk's box (DK-15); reduced motion recedes neither.
     const field = source("field.tsx");
-    expect(field).toContain('const pluginsOverCanvas = surface === "plugins" && !covered;');
+    // DV-4: the Devices map opens over Canvas the same way, so it recedes the desk as Plugins does
+    expect(field).toContain(
+      'const pluginsOverCanvas = (surface === "plugins" || surface === "devices") && !covered;',
+    );
     expect(field).toContain(
       "const sheetOpen = (shelf !== null && !covered) || chrome.showSettings || pluginsOverCanvas;",
     );

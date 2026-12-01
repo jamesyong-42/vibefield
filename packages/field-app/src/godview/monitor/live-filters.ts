@@ -1,3 +1,4 @@
+import { runLensKey } from "../../usage/plan-sessions";
 import type { ProfileTab } from "@vibefield/puppeteer-views";
 import type {
   LiveAgentChoice,
@@ -69,14 +70,20 @@ function offered<T extends WorkFacet>(
  * a profile only while one besides This Mac exists. Each counts its live
  * sessions, the shells too; a desktop also its agents, as its note says them.
  * A peer's run counts on its desktop and under Every profile, never under a
- * profile of this desktop's (`agentProfileSet`). */
+ * profile of this desktop's (`agentProfileSet`); since DV-D4 A, under its own
+ * desktop's profile too, which the Filter offers as a lens. */
 export function liveFiltersOf(input: LiveFiltersInput): LiveFilters {
   const onDesk = new Map<string, number>();
   const underProfile = new Map<string, number>();
   for (const row of input.agents) {
     const desk = deviceOfRow(row, input.here);
     if (desk !== undefined) onDesk.set(desk, (onDesk.get(desk) ?? 0) + 1);
-    const profile = agentProfileSet(row);
+    // DV-D4 A: a peer's run counts under its own desktop's profile (`desktop/profile`), never one of this desktop's
+    const profile = runLensKey({
+      self: row.device.self,
+      device: row.device.id,
+      profileSet: row.device.self ? agentProfileSet(row) : row.profileSet,
+    });
     if (profile !== undefined) underProfile.set(profile, (underProfile.get(profile) ?? 0) + 1);
   }
   const { devices } = input;

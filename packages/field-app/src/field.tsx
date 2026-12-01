@@ -389,11 +389,11 @@ export function FieldView({
   // spark sheet (SP-1c; §8 "The New spark sheet") is the same kind of modal,
   // and so is Plugins (MK-4a; §8 "Plugins — the frame's second popup"), the
   // one that opens over Canvas, where the desk recedes too (`sheetOpen`, above).
+  // DV-4: and the Devices map, the frame's third popup (§8), is the same kind of modal.
   const modal =
     surface === "search" ||
     surface === "new-spark" ||
     surface === "plugins" ||
-    // DV-4 — the Devices map, the frame's third popup, is the same kind of modal
     surface === "devices";
 
   return (

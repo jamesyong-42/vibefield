@@ -1,5 +1,6 @@
 import type { AgentAccountUsageEntry, AgentProfileSet, DeviceInfo } from "@vibefield/contracts";
 import type { AccountUsagePort, HistoryPort } from "@vibefield/puppeteer-views";
+import type { HomesPort } from "../../devices/home-reads";
 import type { DeckPlaced } from "../deck-placement";
 import type { RecordedLanesPort } from "./monitor-history";
 
@@ -112,6 +113,12 @@ export interface MonitorDoor {
    * (capability `history`, PF6). Optional: a door without it lends no past,
    * and the views draw runtime state alone. */
   pastLanes?: RecordedLanesPort;
+  /** DV-5 (track DV, DV-D4 A; DESIGN.md §8 "Godview's profiles column", "By
+   * machine") — the sixth widening: each desktop's Agent Profiles and meters,
+   * a peer's asked of it through this daemon (`device`, DV-2), held only while
+   * the stage is (PF6). Verbs, as every member here: `devices/home-reads.ts`.
+   * Optional: a door without it draws this desktop's column alone. */
+  homes?: HomesPort;
 }
 
 /** MV-3 — the model board's two verbs (`doors.ts` `modelBoardOver`). The

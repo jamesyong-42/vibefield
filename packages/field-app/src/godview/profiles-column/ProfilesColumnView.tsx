@@ -1,7 +1,8 @@
 import type { AgentProfileSet } from "@vibefield/contracts";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { type ReactElement, type ReactNode, type Ref, useId, useRef } from "react";
-import type { HomeOs } from "../../devices/homes";
+import { HomeCard } from "../../devices/DevicesView";
+import { type Home, type HomeOs, homeLine, sessionTotal } from "../../devices/homes";
 import { PROFILES_WORDS } from "../../setup/profiles-words";
 import { bandsGeometry, bandsLabel } from "../../usage/bands";
 import type { ProfileMeters } from "../../usage/meters";
@@ -40,7 +41,23 @@ export interface ColumnCircle {
   meters: ProfileMeters;
   /** DV-D3 A — the desktop's own profile wears its machine in its middle (§8 "The Bands circle"); absent, its glyph */
   machine?: HomeOs | undefined;
+  /** DV-D4 A — the lens's key: a peer's profile is `desktop/profile` (`peerProfileKey`); absent, the set's own id */
+  key?: string | undefined;
+  /** DV-D4 A — a peer's circle: its card is read from that desktop and carries no act of its own (§8 "By machine") */
+  peer?: boolean | undefined;
 }
+
+/** DV-D4 A — one desktop's pill: the desktop, its sessions counted, and its circles, its own first. */
+export interface ColumnHome {
+  home: Home;
+  circles: readonly ColumnCircle[];
+}
+
+/** The lens key a circle answers to: a peer's `desktop/profile`, this desktop's own set id. */
+export const circleKey = (circle: ColumnCircle): string => circle.key ?? circle.set.id;
+
+/** DV-D4 A — the pointer's and the keyboard's target for a desktop's cap (its card), beside the profiles' keys. */
+export const capTarget = (home: string): string => `\u0000home:${home}`;
 
 export interface ProfilesColumnViewProps {
   /** the profiles in Settings' order, This Mac first (a draft no agent signed in to has none, ruling 7) */
@@ -94,6 +111,37 @@ export interface ProfilesColumnViewProps {
   onRetry: (profileIds: readonly string[]) => void;
   /** UM-6 — a card's ↻: read this profile's sign-ins again (its set id, and the sign-ins its plans are read by) */
   onRefresh?: ((setId: string, profileIds: readonly string[]) => void) | undefined;
+  /** DV-D4 A (§8 "By machine") — every desktop's pill, with a second desktop; absent or one, the one pill above */
+  homes?: readonly ColumnHome[] | undefined;
+  /** the desktop lens (Godview's desktop filter): the desktop whose pill wears the lens ring */
+  chosenDesk?: string | null | undefined;
+  /** a click on a desktop's cap (its roster id) */
+  onCap?: ((home: string) => void) | undefined;
+  /** the clock a cap's card says its words at (epoch ms) */
+  now?: number | undefined;
+}
+
+/** A desktop's cap in words: its name and its line (§8 "By machine": "Mac mini: 2 waiting for you"). */
+function capWords(home: Home, now: number): string {
+  if (home.state !== "awake" || home.sessions === null)
+    return `${home.name}: ${homeLine(home, now).words}`;
+  const total = sessionTotal(home.sessions);
+  const line =
+    home.sessions.waiting > 0
+      ? `${home.sessions.waiting} waiting for you`
+      : total === 0
+        ? "No sessions"
+        : `${total} ${total === 1 ? "session" : "sessions"}`;
+  return `${home.name}: ${line}`;
+}
+
+/** The cap's dot: orange while a session there waits for you, green while one works, the ink at 34% while all idle;
+ * hollow while it sleeps. */
+function capDot(home: Home): "waiting" | "working" | "idle" | "asleep" {
+  if (home.state !== "awake") return "asleep";
+  if (home.sessions !== null && home.sessions.waiting > 0) return "waiting";
+  if (home.sessions !== null && home.sessions.working > 0) return "working";
+  return "idle";
 }
 
 /** The column's circle size (§8: "a 40 round button holding the profile's Bands circle at 40"). */
@@ -150,12 +198,228 @@ export function ProfilesColumnView({
   onOpenProfile,
   onRetry,
   onRefresh,
+  homes,
+  chosenDesk = null,
+  onCap,
+  now = Date.now(),
 }: ProfilesColumnViewProps): ReactElement {
   const popoverId = useId();
   // UM-R-F (c3; §8 "A circle"): the circle the pin holds wears the quiet tell, under a peek too
   const held = pinnedProfile !== undefined ? pinnedProfile : pinned ? open : null;
   const listRef = useRef<HTMLDivElement>(null);
-  useOverflowMark(listRef, cardLayer !== null && cardLayer !== undefined, circles.length);
+  // DV-D4 A: a pill per desktop holds no scroller of its own (‹for James›: more pills than the room holds)
+  const several = homes !== undefined && homes.length > 1;
+  useOverflowMark(
+    listRef,
+    !several && cardLayer !== null && cardLayer !== undefined,
+    circles.length,
+  );
+  const circleItem = (circle: ColumnCircle): ReactElement => {
+    const id = circleKey(circle);
+    const isChosen = lens && chosen === id;
+    const isOpen = open === id;
+    return (
+      // the pointer or the keyboard on a circle or its popover shows the popover; the circle is the control
+      <div
+        key={id}
+        className="vf-profiles-item"
+        data-profile={id}
+        {...(isOpen && pinned ? { "data-pinned": "" } : {})}
+        onPointerEnter={() => onPoint(id)}
+        onPointerLeave={() => onPoint(null)}
+        onFocus={() => onKeyboardTarget?.(id)}
+        onBlur={(event) => {
+          if (!keepsKeyboard(event.relatedTarget, event.currentTarget, id, PROFILES_PARTS)) {
+            onKeyboardTarget?.(null);
+          }
+        }}
+        onKeyDown={
+          isOpen
+            ? (event) => cardKeys(event, cardLayer, id, pinned, onClose, PROFILES_PARTS)
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          className="vf-profiles-circle"
+          aria-label={circleWords(circle, lens, isChosen)}
+          {...(lens ? { "aria-pressed": isChosen } : {})}
+          aria-expanded={isOpen}
+          {...(isOpen ? { "aria-controls": popoverId } : {})}
+          {...(isOpen ? { "data-open": "" } : {})}
+          {...(held === id ? { "data-pinned": "" } : {})}
+          onClick={() => onCircle(id)}
+        >
+          <BandsCircle
+            geometry={bandsGeometry(COLUMN_CIRCLE, circle.meters.entries, {
+              centre: "glyph",
+              hotDot: true,
+            })}
+            profile={circle.set}
+            machine={circle.machine}
+          />
+        </button>
+        {isOpen ? (
+          <CardStand layer={cardLayer} parts={PROFILES_PARTS} profile={id}>
+            <ProfilePopoverView
+              id={popoverId}
+              circle={circle}
+              lens={lens}
+              chosen={isChosen}
+              focus={focus}
+              read={read}
+              canOpen={canOpen && circle.peer !== true}
+              canRetry={canRetry && circle.peer !== true}
+              refreshing={refreshing?.has(id) === true}
+              chosenPlanFamily={chosenPlanFamily}
+              onChoosePlan={onChoosePlan}
+              onClose={onClose}
+              onFocusPlan={onFocusPlan}
+              onOpenProfile={onOpenProfile}
+              onRetry={onRetry}
+              peer={circle.peer === true}
+              {...(onRefresh !== undefined && circle.peer !== true
+                ? { onRefresh: (profileIds: readonly string[]) => onRefresh(id, profileIds) }
+                : {})}
+            />
+          </CardStand>
+        ) : null}
+      </div>
+    );
+  };
+
+  const addItem = (
+    <div key="add" className="vf-profiles-item vf-profiles-add-item">
+      {/* the pointer or the keyboard on the add shows its card; the add is the control. The limit card beside it is
+            not the add. */}
+      <div
+        className="vf-profiles-add-zone"
+        onPointerEnter={() => onPoint(ADD_TARGET)}
+        onPointerLeave={() => onPoint(null)}
+        onFocus={() => onKeyboardTarget?.(ADD_TARGET)}
+        onBlur={(event) => {
+          if (
+            !keepsKeyboard(event.relatedTarget, event.currentTarget, ADD_TARGET, PROFILES_PARTS)
+          ) {
+            onKeyboardTarget?.(null);
+          }
+        }}
+        onKeyDown={
+          addOpen && canAdd
+            ? (event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+              }
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          className="vf-profiles-add"
+          aria-label={PROFILES_WORDS.add}
+          disabled={!canAdd}
+          onClick={onAdd}
+        >
+          <FieldGlyph name="plus" size={17} />
+        </button>
+        {addOpen && canAdd ? (
+          <CardStand layer={cardLayer} parts={PROFILES_PARTS} card="add">
+            <div className="vf-profiles-addcard" role="tooltip">
+              <b>{PROFILES_WORDS.add}</b>
+              <p>{`${PROFILES_WORDS.offer} ${PROFILES_WORDS.fact}`}</p>
+              <span className="vf-profiles-addcard-foot">
+                <FieldGlyph name="gear" size={11} />
+                Opens Settings → Agent Profiles on New profile…
+              </span>
+            </div>
+          </CardStand>
+        ) : null}
+      </div>
+      <div className="vf-profiles-moment">{moment}</div>
+    </div>
+  );
+
+  const capItem = ({ home }: ColumnHome): ReactElement => {
+    const target = capTarget(home.id);
+    const isOpen = open === target;
+    const chosenCap = chosenDesk === home.id;
+    const total = home.sessions === null ? null : sessionTotal(home.sessions);
+    return (
+      <div
+        className="vf-profiles-item vf-profiles-cap-item"
+        data-profile={target}
+        onPointerEnter={() => onPoint(target)}
+        onPointerLeave={() => onPoint(null)}
+        onFocus={() => onKeyboardTarget?.(target)}
+        onBlur={(event) => {
+          if (!keepsKeyboard(event.relatedTarget, event.currentTarget, target, PROFILES_PARTS)) {
+            onKeyboardTarget?.(null);
+          }
+        }}
+        onKeyDown={
+          isOpen
+            ? (event) => cardKeys(event, cardLayer, target, pinned, onClose, PROFILES_PARTS)
+            : undefined
+        }
+      >
+        <button
+          type="button"
+          className="vf-profiles-circle vf-profiles-cap"
+          aria-label={capWords(home, now)}
+          aria-pressed={chosenCap}
+          aria-expanded={isOpen}
+          {...(isOpen ? { "data-open": "" } : {})}
+          onClick={() => onCap?.(home.id)}
+        >
+          <span className="vf-profiles-cap-dot" data-state={capDot(home)} />
+          {home.state === "awake" && total !== null ? (
+            <span className="vf-profiles-cap-count">{total}</span>
+          ) : null}
+        </button>
+        {isOpen ? (
+          <CardStand layer={cardLayer} parts={PROFILES_PARTS} profile={target}>
+            <div className="vf-profiles-homecard" role="tooltip">
+              <HomeCard home={home} now={now} />
+            </div>
+          </CardStand>
+        ) : null}
+      </div>
+    );
+  };
+
+  if (homes !== undefined && homes.length > 1) {
+    return (
+      // biome-ignore lint/a11y/useSemanticElements: the desktops' pills of buttons, not a fieldset of form inputs
+      <div
+        ref={columnRef}
+        className="vf-profiles-homes"
+        role="group"
+        aria-label="Agent profiles, by device"
+        {...(cardLayer ? { "data-cards": "layer" } : {})}
+      >
+        {homes.map((entry) => (
+          // biome-ignore lint/a11y/useSemanticElements: one desktop's cap and circles, not a fieldset of form inputs
+          <div
+            key={entry.home.id}
+            className="vf-profiles-column"
+            role="group"
+            aria-label={entry.home.name}
+            data-home={entry.home.id}
+            {...(entry.home.state !== "awake" ? { "data-asleep": "" } : {})}
+            {...(chosenDesk === entry.home.id ? { "data-lens": "" } : {})}
+            {...(cardLayer ? { "data-cards": "layer" } : {})}
+          >
+            {capItem(entry)}
+            <div className="vf-profiles-circles">{entry.circles.map(circleItem)}</div>
+            {entry.home.self ? addItem : null}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: a column of buttons — the profiles and the add — not a fieldset of form inputs
     <div
@@ -168,129 +432,9 @@ export function ProfilesColumnView({
       {/* UM-R-F (c6; §8 "The pill"): the circles' own list, which scrolls inside the pill in the stage; the add
           stands after it, at the pill's foot */}
       <div ref={listRef} className="vf-profiles-circles">
-        {circles.map((circle) => {
-          const id = circle.set.id;
-          const isChosen = lens && chosen === id;
-          const isOpen = open === id;
-          return (
-            // the pointer or the keyboard on a circle or its popover shows the popover; the circle is the control
-            <div
-              key={id}
-              className="vf-profiles-item"
-              data-profile={id}
-              {...(isOpen && pinned ? { "data-pinned": "" } : {})}
-              onPointerEnter={() => onPoint(id)}
-              onPointerLeave={() => onPoint(null)}
-              onFocus={() => onKeyboardTarget?.(id)}
-              onBlur={(event) => {
-                if (!keepsKeyboard(event.relatedTarget, event.currentTarget, id, PROFILES_PARTS)) {
-                  onKeyboardTarget?.(null);
-                }
-              }}
-              onKeyDown={
-                isOpen
-                  ? (event) => cardKeys(event, cardLayer, id, pinned, onClose, PROFILES_PARTS)
-                  : undefined
-              }
-            >
-              <button
-                type="button"
-                className="vf-profiles-circle"
-                aria-label={circleWords(circle, lens, isChosen)}
-                {...(lens ? { "aria-pressed": isChosen } : {})}
-                aria-expanded={isOpen}
-                {...(isOpen ? { "aria-controls": popoverId } : {})}
-                {...(isOpen ? { "data-open": "" } : {})}
-                {...(held === id ? { "data-pinned": "" } : {})}
-                onClick={() => onCircle(id)}
-              >
-                <BandsCircle
-                  geometry={bandsGeometry(COLUMN_CIRCLE, circle.meters.entries, {
-                    centre: "glyph",
-                    hotDot: true,
-                  })}
-                  profile={circle.set}
-                  machine={circle.machine}
-                />
-              </button>
-              {isOpen ? (
-                <CardStand layer={cardLayer} parts={PROFILES_PARTS} profile={id}>
-                  <ProfilePopoverView
-                    id={popoverId}
-                    circle={circle}
-                    lens={lens}
-                    chosen={isChosen}
-                    focus={focus}
-                    read={read}
-                    canOpen={canOpen}
-                    canRetry={canRetry}
-                    refreshing={refreshing?.has(id) === true}
-                    chosenPlanFamily={chosenPlanFamily}
-                    onChoosePlan={onChoosePlan}
-                    onClose={onClose}
-                    onFocusPlan={onFocusPlan}
-                    onOpenProfile={onOpenProfile}
-                    onRetry={onRetry}
-                    {...(onRefresh !== undefined
-                      ? { onRefresh: (profileIds: readonly string[]) => onRefresh(id, profileIds) }
-                      : {})}
-                  />
-                </CardStand>
-              ) : null}
-            </div>
-          );
-        })}
+        {circles.map(circleItem)}
       </div>
-      <div className="vf-profiles-item vf-profiles-add-item">
-        {/* the pointer or the keyboard on the add shows its card; the add is the control. The limit card beside it is
-            not the add. */}
-        <div
-          className="vf-profiles-add-zone"
-          onPointerEnter={() => onPoint(ADD_TARGET)}
-          onPointerLeave={() => onPoint(null)}
-          onFocus={() => onKeyboardTarget?.(ADD_TARGET)}
-          onBlur={(event) => {
-            if (
-              !keepsKeyboard(event.relatedTarget, event.currentTarget, ADD_TARGET, PROFILES_PARTS)
-            ) {
-              onKeyboardTarget?.(null);
-            }
-          }}
-          onKeyDown={
-            addOpen && canAdd
-              ? (event) => {
-                  if (event.key !== "Escape") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onClose();
-                }
-              : undefined
-          }
-        >
-          <button
-            type="button"
-            className="vf-profiles-add"
-            aria-label={PROFILES_WORDS.add}
-            disabled={!canAdd}
-            onClick={onAdd}
-          >
-            <FieldGlyph name="plus" size={17} />
-          </button>
-          {addOpen && canAdd ? (
-            <CardStand layer={cardLayer} parts={PROFILES_PARTS} card="add">
-              <div className="vf-profiles-addcard" role="tooltip">
-                <b>{PROFILES_WORDS.add}</b>
-                <p>{`${PROFILES_WORDS.offer} ${PROFILES_WORDS.fact}`}</p>
-                <span className="vf-profiles-addcard-foot">
-                  <FieldGlyph name="gear" size={11} />
-                  Opens Settings → Agent Profiles on New profile…
-                </span>
-              </div>
-            </CardStand>
-          ) : null}
-        </div>
-        <div className="vf-profiles-moment">{moment}</div>
-      </div>
+      {addItem}
     </div>
   );
 }

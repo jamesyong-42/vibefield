@@ -41,6 +41,7 @@ import {
   type GodviewDeckFacts,
   godviewMarkersEnabled,
 } from "../development-console";
+import { homesPortOver } from "../devices/home-reads";
 import { cardTargets } from "../frame/cards/card-targets";
 import { askGodviewDeckUp } from "../frame/deck-door";
 import { type LinePane, publishGodviewLineDoor, sayOnLine } from "../frame/line-door";
@@ -1285,6 +1286,10 @@ export function GodviewDeck({
       // TL (B-D6 (a)) — the lanes' past, the backend's, asked only while a
       // mounted view asks for it (`monitor-history.ts`, PF6)
       pastLanes: recordedLanesPortOver(doorClient),
+      // DV-5 (DV-D4 A) — every desktop's profiles and meters for the column by
+      // machine, a peer's through this daemon (`device`), on the window's own
+      // client so each is one shared feed with the Devices map's
+      homes: homesPortOver(fieldd),
       // DS-4e (2026-10-01; `thinking-desktop-sync-plane.md` §6.3) — ANOTHER
       // desktop's session, placed as any session is (GV-D4: in the focused
       // pane) through the SAME routed host a local pane rides: never ghosttea's

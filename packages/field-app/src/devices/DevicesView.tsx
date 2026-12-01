@@ -232,9 +232,7 @@ function HomeNode({
         <span className="vf-dmap-ground" style={{ width: MAP.home, height: MAP.home }}>
           <GroundCircle home={home} circle={own} size={MAP.home} />
         </span>
-        {chosen && (
-          <span className="vf-dmap-ring" style={{ width: MAP.home, height: MAP.home }} />
-        )}
+        {chosen && <span className="vf-dmap-ring" style={{ width: MAP.home, height: MAP.home }} />}
         {others.map((circle, i) => {
           const deg = ((MAP.moonAngles[i] ?? 0) * Math.PI) / 180;
           return (
@@ -307,10 +305,7 @@ function PhoneNode({
       onClick={() => onChoose(phone.id)}
     >
       <span className="vf-dmap-node-body">
-        <span
-          className="vf-dmap-hover"
-          style={{ width: MAP.phone + 12, height: MAP.phone + 12 }}
-        />
+        <span className="vf-dmap-hover" style={{ width: MAP.phone + 12, height: MAP.phone + 12 }} />
         <span className="vf-dmap-phone" style={{ width: MAP.phone, height: MAP.phone }}>
           <PhoneMark size={MAP.phoneMark} />
         </span>
@@ -471,18 +466,20 @@ function ProfileRows({ home, now }: { home: Home; now: number }): ReactElement {
   );
 }
 
-function HomeCard({
+/** A desktop's card (§8 "The card"): the map's, and (DV-D4 A) the column's cap's, which shows no Show in Godview: the
+ * cap is that lens already. */
+export function HomeCard({
   home,
-  alone,
+  alone = false,
   now,
   onShowInGodview,
   onConnect,
 }: {
   home: Home;
-  alone: boolean;
+  alone?: boolean;
   now: number;
-  onShowInGodview: (home: Home) => void;
-  onConnect: () => void;
+  onShowInGodview?: ((home: Home) => void) | undefined;
+  onConnect?: (() => void) | undefined;
 }): ReactElement {
   const counts = home.sessions;
   const total = counts === null ? 0 : sessionTotal(counts);
@@ -520,10 +517,12 @@ function HomeCard({
                 </span>
               ))}
             </div>
-            <button type="button" className="vf-dmap-act" onClick={() => onShowInGodview(home)}>
-              <FieldGlyph name="session" size={16} />
-              Show in Godview
-            </button>
+            {onShowInGodview !== undefined && (
+              <button type="button" className="vf-dmap-act" onClick={() => onShowInGodview(home)}>
+                <FieldGlyph name="session" size={16} />
+                Show in Godview
+              </button>
+            )}
           </>
         )}
       </Section>
@@ -536,7 +535,7 @@ function HomeCard({
             Connect them and each becomes a home for agents, with its own profiles and sessions, on
             this map.
           </p>
-          <button type="button" className="vf-dmap-act" data-solid="" onClick={onConnect}>
+          <button type="button" className="vf-dmap-act" data-solid="" onClick={() => onConnect?.()}>
             Connect your devices…
           </button>
         </Section>

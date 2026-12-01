@@ -78,7 +78,7 @@ export function GodviewSection({ dark = false }: { dark?: boolean } = {}): React
         </div>
       </Specimen>
       <Specimen
-        title="Profiles column — your meters at the stage's top left: one profile and three, each typical, near the limit and at its first read; a popover pinned; the add's card, and the limit moment in its place; usage unavailable; no profiles door; a first read held still (UM-3)"
+        title="Profiles column — your meters at the stage's top left: one profile and three, each typical, near the limit and at its first read; a popover pinned; the add's card, and the limit moment in its place; usage unavailable; no profiles door; a first read held still (UM-3); by machine, a pill per desktop under its cap, one chosen and one asleep (DV-5)"
         source="godview/profiles-column/ProfilesColumnView.tsx"
         bleed
       >

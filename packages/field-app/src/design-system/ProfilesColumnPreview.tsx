@@ -3,8 +3,9 @@ import { type ReactElement, useState } from "react";
 import type { GodviewTheme } from "../godview/GodviewTuningPanel";
 import { LimitMomentCard } from "../godview/LimitMoment";
 import { readWords } from "../godview/profiles-column/ProfilePopoverView";
-import { columnCircles } from "../godview/profiles-column/ProfilesColumn";
+import { columnCircles, ProfilesColumn } from "../godview/profiles-column/ProfilesColumn";
 import { ProfilesColumnView } from "../godview/profiles-column/ProfilesColumnView";
+import { DEVICES_FIXTURE_NOW, devicesFixtureHomes } from "./devices-fixtures";
 import { FIXTURE_LIMIT_MOMENT, FIXTURE_LIMIT_USAGE } from "./limit-moment-fixtures";
 import {
   FIXTURE_NATIVE,
@@ -188,11 +189,78 @@ function Plate({ plate, theme }: { plate: ColumnPlate; theme: GodviewTheme }): R
   );
 }
 
+/** DV-5 (DV-D4 A; DESIGN.md §8 "Godview's profiles column", "By machine") — the column with a second desktop: the
+ * shipping controller over the Devices map's fixture homes (`devices-fixtures.ts`), a pill per desktop under its cap. */
+interface MachinesPlate {
+  id: string;
+  caption: string;
+  state: "busy" | "asleep";
+  /** the desktop lens (its cap) */
+  desk: string | null;
+}
+
+const MACHINES: readonly MachinesPlate[] = [
+  {
+    id: "machines",
+    caption: "By machine · three desktops, one waiting for you",
+    state: "busy",
+    desk: null,
+  },
+  {
+    id: "machines-lens",
+    caption: "By machine · the Mac mini chosen: its cap is the desktop lens",
+    state: "busy",
+    desk: "dev-mini",
+  },
+  {
+    id: "machines-asleep",
+    caption: "By machine · the Windows box asleep, its last reading kept",
+    state: "asleep",
+    desk: null,
+  },
+];
+
+function MachinesPlateView({
+  plate,
+  theme,
+}: {
+  plate: MachinesPlate;
+  theme: GodviewTheme;
+}): ReactElement {
+  const homes = devicesFixtureHomes(plate.state).homes;
+  const self = homes.find((home) => home.self);
+  return (
+    <figure
+      className={`vf-godview vf-ds-profiles-plate theme-${theme}`}
+      data-profiles-plate={plate.id}
+    >
+      <figcaption className="vf-ds-profiles-caption">{plate.caption}</figcaption>
+      <ProfilesColumn
+        sets={self?.reading.sets ?? null}
+        rows={self?.reading.rows ?? null}
+        usageUnavailable={false}
+        chosen={null}
+        onChoose={NOTHING}
+        chosenPlanFamily={null}
+        onChoosePlan={NOTHING}
+        now={new Date(DEVICES_FIXTURE_NOW)}
+        machine={self?.os}
+        homes={homes}
+        chosenDesk={plate.desk}
+        onChooseDesk={NOTHING}
+      />
+    </figure>
+  );
+}
+
 export function ProfilesColumnPreview({ theme }: { theme: GodviewTheme }): ReactElement {
   return (
     <div className="vf-ds-profiles-plates">
       {PLATES.map((plate) => (
         <Plate key={plate.id} plate={plate} theme={theme} />
+      ))}
+      {MACHINES.map((plate) => (
+        <MachinesPlateView key={plate.id} plate={plate} theme={theme} />
       ))}
     </div>
   );

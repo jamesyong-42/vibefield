@@ -648,7 +648,12 @@ export function useMonitorAgents({
     return (row: MonitorAgentRow): boolean =>
       runRecedes(
         { profile: chosenProfile, planRuns },
-        { self: row.device.self, profileSet: row.profileSet, provider: row.provider?.id },
+        {
+          self: row.device.self,
+          device: row.device.id,
+          profileSet: row.profileSet,
+          provider: row.provider?.id,
+        },
       ) || workRecedes(lens, { project: projectOf(row), agent: agentOf(row) });
   }, [chosenProfile, chosenPlanRuns, projectChosen, agentChosen]);
   const kindOf = useCallback(

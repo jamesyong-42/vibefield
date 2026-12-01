@@ -78,10 +78,16 @@ export interface ProfilePopoverViewProps {
   onRetry: (profileIds: readonly string[]) => void;
   /** UM-6 — read this profile's sign-ins again (the head's ↻): every sign-in a plan on its circle is read by */
   onRefresh?: ((profileIds: readonly string[]) => void) | undefined;
+  /** DV-D4 A (§8 "By machine", "A peer's circle is a lens too") — another desktop's profile, read from its reading:
+   * no Sign in, no Agent Profiles…, no ↻ (those acts are that desktop's own, made there), and its plans are not this
+   * desktop's to choose */
+  peer?: boolean | undefined;
 }
 
 /** What a plan's row may ask for, and whether each can be asked here (§8: "No act is inert"). */
 interface RowActs {
+  /** DV-D4 A — a peer's profile: its sign-ins are made on that desktop, so no Sign in and no Retry here */
+  peer: boolean;
   canOpen: boolean;
   canRetry: boolean;
   onOpenProfile: (setId: string) => void;
@@ -98,7 +104,7 @@ function NeedAct({
   setId: string;
   acts: RowActs;
 }): ReactElement | null {
-  if (entry.need === "signing-in") return null;
+  if (entry.need === "signing-in" || acts.peer) return null;
   if (entry.need === "retry") {
     // Retry reads that one sign-in again: with no sign-in to name, or no door that reads again, none is offered
     const profileId = entry.profileId;
@@ -231,7 +237,7 @@ function PlanRow({
 }): ReactElement {
   const right = entry.right;
   const account = veiledAccount(entry.plan?.account);
-  const choosable = entry.kind !== "needs-you";
+  const choosable = !acts.peer && entry.kind !== "needs-you";
   // the badge is part of the plan's name, so the name a reader hears carries it ("ChatGPT Pro 200")
   const named = spokenPlanName(entry.title, tier);
   const lines = entry.kind === "reading" ? windowLines(entry) : undefined;
@@ -346,13 +352,14 @@ export function ProfilePopoverView({
   onOpenProfile,
   onRetry,
   onRefresh,
+  peer = false,
 }: ProfilePopoverViewProps): ReactElement {
   const { set, meters } = circle;
   // a row hands back its union key (`meters.ts`'s `${set.id}/${entry.key}`); focus and the arcs stay on the bare key
   const unionKey = (key: string): string => `${set.id}/${key}`;
   const isPressed = (key: string): boolean => chosenPlanFamily?.includes(unionKey(key)) === true;
   const toggle = (key: string): void => onChoosePlan(isPressed(key) ? null : unionKey(key));
-  const acts: RowActs = { canOpen, canRetry, onOpenProfile, onRetry };
+  const acts: RowActs = { peer, canOpen, canRetry, onOpenProfile, onRetry };
   // the middle names the window its figure reads ("7D"), not the agent its arc and its row already show (2026-11-16)
   const geometry = bandsGeometry(POPOVER_CIRCLE, meters.entries, {
     hit: true,
@@ -381,7 +388,9 @@ export function ProfilePopoverView({
   const tiers = new Map(
     meters.entries.map((entry, index): [string, TierMark] => [entry.key, marks[index]]),
   );
-  const choosable = new Set(rows.filter((row) => row.kind !== "needs-you").map((row) => row.key));
+  const choosable = new Set(
+    peer ? [] : rows.filter((row) => row.kind !== "needs-you").map((row) => row.key),
+  );
   // a row that needs you is not pressable, even while its plan is chosen (§8): the filter stands, its × is search's
   const drawnPressed = (key: string): boolean => choosable.has(key) && isPressed(key);
   const footWords = lens
@@ -469,14 +478,16 @@ export function ProfilePopoverView({
       </div>
       <div className="vf-profiles-pop-foot">
         {footWords !== null ? <span className="vf-profiles-pop-lens">{footWords}</span> : null}
-        <button
-          type="button"
-          className="vf-profiles-pop-open"
-          disabled={!canOpen}
-          onClick={() => onOpenProfile(set.id)}
-        >
-          Agent Profiles…
-        </button>
+        {peer ? null : (
+          <button
+            type="button"
+            className="vf-profiles-pop-open"
+            disabled={!canOpen}
+            onClick={() => onOpenProfile(set.id)}
+          >
+            Agent Profiles…
+          </button>
+        )}
       </div>
     </div>
   );

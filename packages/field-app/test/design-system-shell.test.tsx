@@ -47,6 +47,7 @@ vi.mock("../src/design-system/sections/OnboardingSection", stub("OnboardingSecti
 vi.mock("../src/design-system/sections/GodviewSection", stub("GodviewSection", "godview"));
 vi.mock("../src/design-system/sections/HistorySection", stub("HistorySection", "history"));
 vi.mock("../src/design-system/sections/PluginsSection", stub("PluginsSection", "plugins"));
+vi.mock("../src/design-system/sections/DevicesSection", stub("DevicesSection", "devices"));
 vi.mock("../src/design-system/sections/InventorySection", stub("InventorySection", "inventory"));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -179,6 +180,7 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       "godview",
       "history",
       "plugins",
+      "devices",
       "inventory",
     ]);
     for (const section of sections) {

@@ -14,7 +14,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { type HomeOs, isOwnProfile } from "../../devices/homes";
+import {
+  type Home,
+  type HomeOs,
+  homeProfiles,
+  isOwnProfile,
+  machineOf,
+  peerProfileKey,
+  profileName,
+} from "../../devices/homes";
 import { hasCircle, planMeters } from "../../usage/meters";
 import type { MonitorUsagePort } from "../monitor/remote-door";
 import { useCardAim, usePinHold, usePressedFocus } from "./column-hold";
@@ -23,6 +31,9 @@ import { readWords } from "./ProfilePopoverView";
 import {
   ADD_TARGET,
   type ColumnCircle,
+  type ColumnHome,
+  capTarget,
+  circleKey,
   PROFILES_PARTS,
   ProfilesColumnView,
 } from "./ProfilesColumnView";
@@ -84,6 +95,30 @@ export function columnCircles(
   }));
 }
 
+/** DV-D4 A (§8 "By machine") — a peer's circles, read from the reading this window holds of it: its own profile first,
+ * named by its machine and wearing it, each keyed `desktop/profile`; one dashed circle of its own profile while it has
+ * not been read. A peer's circle reads its plans from that desktop's rows; its installs are its own, so every agent is
+ * listed, as Settings lists them with no door. */
+export function peerCircles(home: Home, now: Date): ColumnCircle[] {
+  const sets = home.reading.sets;
+  const shown =
+    sets === null
+      ? [{ ...THIS_MAC, label: home.name }]
+      : homeProfiles(sets.filter(hasCircle)).map((set) => ({
+          ...set,
+          label: profileName(home, set),
+        }));
+  return shown.map((set) => ({
+    set,
+    meters: planMeters(set, home.reading.rows ?? [], now, {
+      usage: home.reading.usageUnavailable || sets === null ? "unavailable" : "available",
+    }),
+    key: peerProfileKey(home.id, set.id),
+    peer: true,
+    ...(machineOf(home, set) !== undefined ? { machine: machineOf(home, set) } : {}),
+  }));
+}
+
 export interface ProfilesColumnProps {
   /** the profile filter's sets; null until the feed has answered, or with no profiles door */
   sets: readonly AgentProfileSet[] | null;
@@ -115,6 +150,12 @@ export interface ProfilesColumnProps {
   /** DV-D3 A — this desktop's mark (its roster platform), which its own profile wears in its middle; absent (the
    * catalog), the profile's glyph */
   machine?: HomeOs | undefined;
+  /** DV-D4 A — every desktop, this one first, each with its reading and its sessions counted, while there are two or
+   * more: a pill per desktop. Absent, the one pill (this desktop's) */
+  homes?: readonly Home[] | undefined;
+  /** the desktop lens (Godview's desktop filter, one state with the Peek's desktop token) */
+  chosenDesk?: string | null | undefined;
+  onChooseDesk?: ((desk: string | null) => void) | undefined;
 }
 
 function ProfilesColumnController({
@@ -133,6 +174,9 @@ function ProfilesColumnController({
   cardLayer,
   covered = false,
   machine,
+  homes,
+  chosenDesk = null,
+  onChooseDesk,
 }: ProfilesColumnProps): ReactElement {
   // ruling 8: This Mac's circle lists the agents Settings lists there; until the door answers, every agent
   const [installed, setInstalled] = useState<ReadonlySet<string> | undefined>(undefined);
@@ -180,8 +224,27 @@ function ProfilesColumnController({
     () => columnCircles(sets, rows, clock, { installed, usageUnavailable, machine }),
     [sets, rows, clock, installed, usageUnavailable, machine],
   );
+  // DV-D4 A: a pill per desktop, this desktop's circles as before and each peer's from its reading
+  const columnHomes = useMemo<ColumnHome[] | undefined>(
+    () =>
+      homes === undefined || homes.length < 2
+        ? undefined
+        : homes.map((home) => ({
+            home,
+            circles: home.self ? circles : peerCircles(home, clock),
+          })),
+    [homes, circles, clock],
+  );
+  const allCircles = useMemo(
+    () => (columnHomes === undefined ? circles : columnHomes.flatMap((entry) => entry.circles)),
+    [columnHomes, circles],
+  );
+  const caps = useMemo(
+    () => new Set(columnHomes?.map((entry) => capTarget(entry.home.id)) ?? []),
+    [columnHomes],
+  );
   // UM-D19: several profiles make each circle the lens; one (UM-D12) has none to choose
-  const lens = circles.length > 1;
+  const lens = allCircles.length > 1;
   const [pointed, setPointed] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
@@ -197,7 +260,13 @@ function ProfilesColumnController({
   const keyboardProfile = keyboardTarget !== ADD_TARGET ? keyboardTarget : null;
   // the pointer, then the keyboard, then the pin: a pointer peeks over a keyboard's card as over a pinned one (c2)
   const shown = pointedProfile ?? keyboardProfile ?? pinned;
-  const open = circles.find((circle) => circle.set.id === shown)?.set.id ?? null;
+  const openCircle = allCircles.find((circle) => circleKey(circle) === shown);
+  const open =
+    openCircle !== undefined
+      ? circleKey(openCircle)
+      : shown !== null && caps.has(shown)
+        ? shown
+        : null;
   const addOpen = pointed === ADD_TARGET || (pointed === null && keyboardTarget === ADD_TARGET);
   // §8 "The reach": the pointer's own hold, its grace and its dwell; the card shows as it always did from `pointed`
   const showing = addOpen && openNewProfile !== undefined ? ADD_TARGET : open;
@@ -256,18 +325,24 @@ function ProfilesColumnController({
   }, [open]);
   // a pinned profile that leaves the column (deleted, or drawn on no circle) takes its pin along, and the keys it held
   useEffect(() => {
-    if (pinned !== null && !circles.some((circle) => circle.set.id === pinned)) setPinned(null);
-  }, [circles, pinned]);
+    if (
+      pinned !== null &&
+      !allCircles.some((circle) => circleKey(circle) === pinned) &&
+      !caps.has(pinned)
+    )
+      setPinned(null);
+  }, [allCircles, caps, pinned]);
   // …and the keyboard's card the same way
   useEffect(() => {
     if (
       keyboardTarget !== null &&
       keyboardTarget !== ADD_TARGET &&
-      !circles.some((circle) => circle.set.id === keyboardTarget)
+      !allCircles.some((circle) => circleKey(circle) === keyboardTarget) &&
+      !caps.has(keyboardTarget)
     ) {
       setKeyboardTarget(null);
     }
-  }, [circles, keyboardTarget]);
+  }, [allCircles, caps, keyboardTarget]);
   // ruling 11: a pinned popover holds Godview's keys, so Esc closes it before a pane hears it; a click outside too
   const releasePin = useCallback((): void => setPinned(null), []);
   usePinHold(pinned, closeCard, releasePin, PROFILES_INSIDE);
@@ -284,10 +359,16 @@ function ProfilesColumnController({
     if (!covered) return;
     closeCard();
   }, [covered, closeCard]);
-  const openCircle = circles.find((circle) => circle.set.id === open);
   return (
     <ProfilesColumnView
-      circles={circles}
+      circles={allCircles}
+      homes={columnHomes}
+      chosenDesk={chosenDesk}
+      now={clock.getTime()}
+      onCap={(desk) => {
+        // DV-D4 A: the cap is the desktop lens; on the chosen desktop's cap, every desktop again
+        onChooseDesk?.(chosenDesk === desk ? null : desk);
+      }}
       lens={lens}
       chosen={chosen}
       open={open}

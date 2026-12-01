@@ -631,8 +631,8 @@
   list-style: none;
 }
 
-.vf-dmap-row,
-.vf-dmap-home {
+/* a profile's row: its circle 36, its words, its figure */
+.vf-dmap-row {
   display: grid;
   align-items: center;
   gap: 10px;
@@ -640,8 +640,12 @@
   grid-template-columns: 36px minmax(0, 1fr) auto;
 }
 
+/* a phone's home: its mark 24 and its words */
 .vf-dmap-home {
+  display: grid;
   align-items: start;
+  gap: 10px;
+  padding: 5px 0;
   grid-template-columns: 24px minmax(0, 1fr);
   color: var(--vf-foreground);
 }

@@ -923,3 +923,101 @@
     animation: none;
   }
 }
+
+/* ── DV-D4 A (DESIGN.md §8 "Godview's profiles column", "By machine") — a pill per desktop, 8 apart, each with its cap
+   on top; this desktop's first and alone holding the add ── */
+.vf-profiles-homes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+}
+
+.vf-profiles-homes > .vf-profiles-column {
+  position: relative;
+  flex: none;
+}
+
+/* the chosen desktop's pill wears the lens ring round the whole pill: 2 in the solid, then 1.5 in the ink */
+.vf-profiles-homes > .vf-profiles-column[data-lens] {
+  box-shadow:
+    0 0 0 2px var(--vf-profiles-solid),
+    0 0 0 3.5px var(--vf-foreground),
+    var(--vf-profiles-line-shadow);
+}
+
+/* an asleep desktop keeps the last reading this window took: its circles at 62%, a dashed ring inside its edge */
+.vf-profiles-homes > .vf-profiles-column[data-asleep] .vf-profiles-circles {
+  opacity: 0.62;
+}
+
+.vf-profiles-homes > .vf-profiles-column[data-asleep]::after {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed color-mix(in srgb, var(--vf-text-tertiary) 55%, transparent);
+  border-radius: 26px;
+  content: "";
+  pointer-events: none;
+}
+
+/* its cap: a 40 × 22 capsule, the state dot (7) and the session count (11.5/650, tabular) 5 apart */
+.vf-profiles-circle.vf-profiles-cap {
+  display: flex;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 11px;
+  color: var(--vf-text-secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
+}
+
+/* the cap's lens ring is its pill's, never its own */
+.vf-profiles-circle.vf-profiles-cap[aria-pressed="true"] {
+  box-shadow: none;
+}
+
+.vf-profiles-cap-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--vf-foreground) 34%, transparent);
+}
+
+.vf-profiles-cap-dot[data-state="working"] {
+  background: var(--vf-green);
+}
+
+.vf-profiles-cap-dot[data-state="waiting"] {
+  background: var(--vf-orange);
+}
+
+.vf-profiles-cap-dot[data-state="asleep"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vf-foreground) 34%, transparent);
+  background: none;
+}
+
+/* the cap's card: the Devices map's card on a menu's solid, as the popover stands */
+.vf-profiles-homecard {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: inherit;
+  max-height: inherit;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  border-radius: 20px;
+  background: var(--vf-profiles-solid);
+  box-shadow:
+    0 0 0 1px var(--vf-profiles-solid-ring),
+    var(--vf-profiles-solid-shadow);
+  color: var(--vf-text-primary);
+  text-align: left;
+  cursor: default;
+  --vf-bands-ground: var(--vf-profiles-solid);
+  --vf-chrome-solid: var(--vf-profiles-solid);
+}

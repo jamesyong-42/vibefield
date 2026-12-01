@@ -177,6 +177,10 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       "unavailable",
       "no-door",
       "still",
+      // DV-5: by machine, a pill per desktop under its cap
+      "machines",
+      "machines-lens",
+      "machines-asleep",
     ]);
     for (const plate of plates) {
       expect(plate.classList.contains("vf-godview")).toBe(true);
@@ -1099,9 +1103,9 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       expect(stage.closest(".dark")).toBe(document.documentElement);
       expect(stage.querySelectorAll(".vf-stories .vf-story").length).toBe(5);
     }
-    // UM-3: the profiles column's plates follow the page into Godview's dark, every one
+    // UM-3: the profiles column's plates follow the page into Godview's dark, every one (DV-5's three by machine too)
     const darkPlates = [...(container?.querySelectorAll("[data-profiles-plate]") ?? [])];
-    expect(darkPlates).toHaveLength(14);
+    expect(darkPlates).toHaveLength(17);
     for (const plate of darkPlates) expect(plate.classList.contains("theme-dark")).toBe(true);
   });
 
