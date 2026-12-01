@@ -218,6 +218,14 @@ reads, so his commits there do not redden preflight. A pin move is
 RD-5a the same EL8 commit moves the two `@vibefield/rosetta-*` rows to the version published from that revision (and
 preflight's `PIN_EXPECTATIONS`), so rosettad and the client never name two revisions.
 
+> **Errata (2026-11-30):** this paragraph says "so rosettad and the client never name two revisions". It held for
+> the TypeScript client, the two `@vibefield/rosetta-*` rows. For the kit's Swift `RosettaClient` (`let rosettaRelease`
+> in `apps/ios/VibeFieldKit/Package.swift`) it was false from the EL8 to rosetta 0.1.7 (`ed67b0c5b`, M301; DECISIONS
+> RD dates the split 2026-11-14), where the npm rows moved to 0.1.7 and `let rosettaRelease` stayed "0.1.6", through
+> rosetta 0.1.8 to 0.1.12's npm plane, until the Swift plane's EL8 of track HR (`a54a7ed966`), which moved
+> `let rosettaRelease` to "0.1.12", the revision rosettad and the npm rows name (`594be3cb5`). Since then it holds
+> for all three.
+
 **ghosttea is released on every plane (the terminal performance source window, opened 2026-09-27, CLOSED 2026-10-24
 at the EL8 to ghosttea 0.13.1):** npm and Swift exact, and cargo as a registry pin with no `[patch.crates-io]` row.
 The lock's `ghosttea` entry (its checkout `../ghosttea-0.11.2`, at the lock's revision) is only the dev overlay's coordinate:
