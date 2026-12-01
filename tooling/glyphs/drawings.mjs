@@ -597,15 +597,8 @@ export const DRAWINGS = {
       d: `${rectPath(2.5, 6, 19, 14, 2.5)}${rectPath(6, 3.5, 6, 3.5, 1)}${rectPath(15.5, 3.5, 4, 3.5, 1)}${circlePath(12, 13, 4.2)}${circlePath(12, 13, 2.1)}${rectPath(6, 17.6, 12, 1.1, 0.5)}`,
     },
   },
-  panes: {
-    label: "Godview",
-    group: "objects",
-    role: "The Godview toggle: the deck's own silhouette; Chat's second starter",
-    instrument: { s: `${R(3, 4, 18, 16, 3)}${P("M10.5 4v16M10.5 12H21")}` },
-    hardware: {
-      d: `${circlePath(12, 12, 9)}${circlePath(12, 12, 6.15)}${circlePath(12, 12, 4.85)}${bar(12, 12, 18.5, 5.5, 0.65)}${circlePath(15.5, 14.5, 1.2)}`,
-    },
-  },
+  // `panes` (the Godview toggle, the deck's own silhouette) retired with SG-D1 A (2026-12-01): `session` is Godview's
+  // mark on both apps. Its drawings are in git.
   session: {
     label: "Session",
     group: "objects",

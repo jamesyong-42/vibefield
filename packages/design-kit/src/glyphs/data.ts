@@ -20,7 +20,7 @@ export interface GlyphMeta {
   readonly role: string;
 }
 
-export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","panes","session","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle"] as const;
+export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","session","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle"] as const;
 export type GlyphName = (typeof GLYPH_NAMES)[number];
 
 export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
@@ -71,7 +71,6 @@ export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
   clipboard: {"label":"Clipboard","group":"objects","role":"Clipboard history in the phone's plus menu"},
   package: {"label":"Artifacts","group":"objects","role":"Artifacts: the pill's package button and the covered views' circle, folded into the terminals' title bar with search"},
   capture: {"label":"Capture","group":"objects","role":"The line's snapshot; a picture card's index, and its face while it is on its way in"},
-  panes: {"label":"Godview","group":"objects","role":"The Godview toggle: the deck's own silhouette; Chat's second starter"},
   session: {"label":"Session","group":"objects","role":"Godview's cell in the views track and the phone's Field tab: the terminal's window holding the agent at work; a session card's type, the crew card's Open in Godview and Chat's second starter"},
   history: {"label":"History","group":"objects","role":"The views track's History cell and the phone's History tab: a clock turning back"},
   sidepanel: {"label":"Side panel","group":"objects","role":"Drawn nowhere in the product: the Hub side panel's toggle until FR-4, kept in the set until a glyph pass retires it"},
@@ -147,7 +146,6 @@ export const GLYPHS: Readonly<Record<GlyphName, GlyphDrawing>> = {
   clipboard: {"kind":"instrument","strokes":[["rect",{"x":"8","y":"3","width":"8","height":"4","rx":"1.2"}],["path",{"d":"M16 5h1.5A2.5 2.5 0 0 1 20 7.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-11A2.5 2.5 0 0 1 6.5 5H8M8.5 12h7M8.5 16h4.5"}]],"fills":[]},
   package: {"kind":"instrument","strokes":[["path",{"d":"M12 2.8 20 7.2v9.6l-8 4.4-8-4.4V7.2Z"}],["path",{"d":"M4.3 7.4 12 11.7l7.7-4.3M12 11.7v9.3M8 4.9l8 4.4"}]],"fills":[]},
   capture: {"kind":"instrument","strokes":[["path",{"d":"M8.5 5.5l1.3-2h4.4l1.3 2H19a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 19.5H5A2.5 2.5 0 0 1 2.5 17V8A2.5 2.5 0 0 1 5 5.5h3.5Z"}],["circle",{"cx":"12","cy":"12.5","r":"3.5"}]],"fills":[]},
-  panes: {"kind":"instrument","strokes":[["rect",{"x":"3","y":"4","width":"18","height":"16","rx":"3"}],["path",{"d":"M10.5 4v16M10.5 12H21"}]],"fills":[]},
   session: {"kind":"instrument","strokes":[["path",{"d":"M11.5 19H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5M7 9.5l3 2.5-3 2.5"}]],"fills":[["circle",{"cx":"18","cy":"18","r":"3.25"}]]},
   history: {"kind":"instrument","strokes":[["path",{"d":"M3.6 12a8.4 8.4 0 1 0 2.46-5.94"}],["path",{"d":"M3.4 4.4v3.8h3.8"}],["path",{"d":"M12 7.8v4.6l3 1.8"}]],"fills":[]},
   sidepanel: {"kind":"instrument","strokes":[["rect",{"x":"3","y":"5","width":"18","height":"14","rx":"3"}],["path",{"d":"M15 5v14"}]],"fills":[]},

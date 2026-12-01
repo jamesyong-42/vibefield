@@ -44,7 +44,6 @@ public enum FieldGlyphName: String, CaseIterable, Sendable {
   case message
   case agents
   case chevron
-  case panes
   case duplicate
   /// SG-D1 A (2026-12-01; DESIGN.md §13 "The session family") — `session`, the terminal's window holding the agent at
   /// work: the Field tab, as Godview's cell wears it on the Mac, and the hello's second starter. `history` is the
