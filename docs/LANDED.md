@@ -71584,3 +71584,76 @@ true or not be drawn.
   (M587).
 - **Not run at `4f5d4d2876`:** the process-reading tests. On the landed line: the smokes as M587 says. **Never seen:** the phone's Not
   available on a device; the packaged app's Try again over a real failed History service.
+
+## SG — the session mark: one window says a session on both apps, and every session act is one capsule (M602)
+
+**2026-12-01 · on local main: `0b5b82fce1` (SG-1, DESIGN.md first), `1e254b50f0` (SG-2, the set), `3a5637977b` (SG-3,
+the Mac), `fe59cec4df` (SG-4, the phone), `c4f50043d0` (SG-5, `panes` retires), and these records, re-based onto
+`67b499e92a` (CLAUDE.md's dated erratum, track HR's follow-up). NOT pushed.**
+Asked by James on 2026-11-29 (PST): Godview on the desktop and Field on the phone are one view with two icons; the
+terminal and the agent monitors are a pillar of the product, so "a more strong and consistent visual design and
+language" for it, starting from one icon, which then governs the small session buttons (his example: History's resume).
+Ruled on the page *The Session Mark* (https://claude.ai/artifact/4xijP6gbiGqkn9VzQ4VQDX, its `decisions` store,
+2026-12-01 03:47–03:48Z): **SG-D1 A**, **SG-D2 (a)**, **SG-D3 (a)**. SG-D3's pick is NOT the page's lean (b, Godview on
+both): the names stay, Godview on the Mac and Field on the phone, and nothing here renames either. Land word, typed in
+this session at about 03:50Z: "i've picked lean, now start implement and land this directly on local main".
+
+- **The mark (SG-D1 A; DESIGN.md §13 "The session family").** `session` is `terminal`'s window and its prompt, opened at
+  the lower right as `start`'s, `resume`'s and `jump`'s is, holding the agent's solid body: the Session Glyphs' root.
+  The views track's Godview cell, the phone's Field tab, a session card's type (its head and foot, its chip in Chat's
+  composer, its bloom's buds), the crew card's Open in Godview and Chat's second starter wear it. Retired: `panes`
+  (the set stays 72), the phone's own `tab-field` asset (three circles at a 1.7 stroke, IOS-9a's placeholder), and
+  Apple's `clock.arrow.circlepath` wherever the phone marked History (its tab, the bar folded on History, a past row in
+  search), now the set's `history` as on the Mac. The phone's launch sheet's Terminal wears `terminal`, as the Mac marks a
+  shell. The phone's picks are 33 (`session` and `history` in, `panes` out).
+- **The act (SG-D2 (a); §13 "The session act").** A button that starts, resumes or goes to a session is Chat's capsule
+  (28 tall, 0 12, 12.5/500, the glyph 16, then 6): Chat's head (Jump to, Wake, 14 until now), the crew card's foot (Open in
+  Godview, 14) and History's ④ pill (the room's 24 with its glyph at 12 and its word at 10.5). In a list's row it is the
+  same capsule at 22 with the glyph 15, quiet until the pointer comes: History's session rows, whose Resume the room drew
+  at 12 with a 10 px word in the tertiary ink, the illegible act James named. ②'s New agent draws `start` at 16. Never
+  under 15; the phone's Wake goes to 16 too. History's sizes are the host's sheet over the room
+  (`history/history-room-acts.css`, in the glass's scope and the room's chunk); rosetta-room is unchanged.
+- **Kept, by the ruling:** `prompt` (the keypad's ›_, a peer's bare shell), `agents` (a crew: the Agents page, Spawn
+  agents, the first starter, a crew's start), `outward`, the terminals' wrapper (`minimize` · `maximize` · `restore`), the
+  transcript's tool marks, the agents' own marks and Godview's monitor-view marks (puppeteer's).
+- **Also:** the card's bloom read its own copy of the type-glyph table; it reads the cards' one table now
+  (`type-glyphs.ts`), so a session's glyph cannot part between a card and its bloom.
+- **Proof:** the lane's ONE proof (James, 2026-12-01: one proof per lane land), at `53528824fa`, the code tip before the
+  re-base, in the lane's own install (`/Volumes/SamsungRed/lanes/sgm`) on James's Mac under the shared heavy lock, the Mac
+  awake throughout. The code that lands, `c4f50043d0`, is that tree and CLAUDE.md's 8 lines from `67b499e92a`
+  (`git diff --stat` names that file alone); no stage of verify reads CLAUDE.md (preflight and the walls name it in
+  comments), so the proof was not run again on the re-based tree.
+  - **The whole `pnpm verify`** (2026-12-01, 04:19–04:34Z, 873 s; the uncommitted lines of these records beside it):
+    GREEN. Every stage: preflight, the walls, deps, retired, the iOS fixtures (490 copies), web markers, icons,
+    typecheck (28 projects), biome, rustfmt, clippy, the bundle's assert, the census, the bundled plugins, the tests and
+    Rust's tests, gen. Each of the 28 projects' tests ran, none from Nx's cache: field-app 7,107 passed and 3 skipped in
+    502 files, electron-shell 4,544 and 3, contracts 2,714; fieldd passed, its count cut from Nx's printed output (its
+    passing run is in Nx's cache, which keeps no other). Rust: 716 passed, 15 ignored, 0 failed. fieldd's real-rosettad
+    rows did not run (`FIELDD_ROSETTAD_BIN` unset), as in any verify without it.
+  - **The kit's whole `xcodebuild test`** (04:14–04:17Z; a simulator of the lane's own, iPhone 17 on iOS 26.5, Xcode
+    26.6): 3,354 tests in 17 targets, 3,332 passed, 20 skipped, and RED at main's own two rows, as at M587:
+    `SparkStarStillTests` (58 stills against host-bound goldens; its first measure equal to M587's to the last digit)
+    and `HostRowsTests` W2 (the rig identity not made for the run). FieldHomeTests 905 (AppBarTests' new rows among
+    them), FieldProductTests 427 and 1 skipped (the starters' golden and the hello's facts), FieldDesignTests 100 and the
+    stills.
+  - **Per slice** (their messages): the slice's own field-app files (23 files, 562 green at SG-3), field-app's
+    `tsc --noEmit`, biome on every changed file, `check:ios-fixtures`, `build.mjs --check`.
+  - **The landing's smokes** (`pnpm gate:landing --only smoke:godview,smoke:godview:no-record,smoke:canvas,smoke:chat-night`,
+    04:37–04:56Z, the Mac unattended at the start, 1,537 s since its last input; the pinned rosettad read from the pin
+    checkout's own target): `smoke:godview` ok (148 s), `smoke:godview:no-record` ok (116 s), `smoke:chat-night` ok
+    (23 s). `smoke:canvas` RED (873 s) at eleven problems, none in a file of this change: nine are main's own on this
+    Mac by the control recorded at M587's mends (main `2f9474802a`: MORE, the plugins pill's ↵, and AT WORK's eight:
+    DRAW three, REST one, RING two, STAGE two); HN-3 (the press on desk.board took no selection) comes and goes at main
+    on both Macs; DK-11 (the press on desk.note took no selection) is its second sighting on this Mac, the first a
+    line's run that M587's mends record as neither main's nor that line's. Input landed on the Mac during the run
+    (`HIDIdleTime` 911 s at 04:56:35Z), which bites exactly those press rows. The first attempt (04:35Z) was red at
+    the launch of all four, with no window drawn: the lane's worktree had no `target` link, so the smokes found no
+    field-native ("field-native bin missing"); with the link and `cargo build -p field-native`, the run above.
+- **Not run / never seen:** the rest of `gate:landing` (`pnpm still` and the other fifteen smokes); a whole verify at each commit (one
+  proof per lane). **Never seen by eye in the running apps:** the views track's new cell at 15, History's acts at their
+  new sizes, and the phone's bar on iOS 26 and iOS 18 with `session` and `history` (the page drew each; the apps have
+  not been looked at).
+- **Owed (ROADMAP §6):** the empty pane's launcher (puppeteer-views 0.4.17) still draws its own resume arrow; SG-D1 A
+  says it takes the host's `resume`, a puppeteer change released and pinned as an EL8. Found here: the phone's thread
+  draws a video's play disc with `resume` (`ChatThreadMedia.swift`), the session act's glyph; it wants a play of its
+  own, a design question for James.
