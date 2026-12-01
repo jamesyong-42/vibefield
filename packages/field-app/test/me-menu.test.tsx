@@ -359,6 +359,49 @@ describe("MeMenuView", () => {
     expect(container?.querySelector(".vf-me-you-detail")?.getAttribute("data-tone")).toBeNull();
   });
 
+  it("DV-D1 A: Devices takes Connect your devices…'s place once connected — your desktops' marks, an asleep one faint — and opens the map", async () => {
+    const onOpenDevices = vi.fn();
+    const devices = [
+      { id: "dev-mbp", name: "MacBook Pro", os: "macos" as const, asleep: false },
+      { id: "dev-tower", name: "Windows box", os: "windows" as const, asleep: true },
+    ];
+    // not connected: Connect your devices… stands, and no Devices row
+    await mountView(
+      {
+        me: { ...ME, detail: "This Mac only", detailIsLogin: false, canLink: true },
+        devices,
+        onOpenDevices,
+      },
+      true,
+    );
+    expect(item("Connect your devices…")).toBeDefined();
+    expect(container?.querySelector("[data-me-devices]")).toBeNull();
+    await act(async () => root?.unmount());
+    root = null;
+    container?.remove();
+    // connected: the same place holds Devices
+    await mountView({ devices, onOpenDevices }, true);
+    expect(item("Connect your devices…")).toBeUndefined();
+    const row = container?.querySelector<HTMLElement>("[data-me-devices]");
+    expect(row?.textContent).toContain("Devices");
+    expect(row?.getAttribute("aria-label")).toBe("Devices: MacBook Pro, Windows box, asleep");
+    const marks = Array.from(row?.querySelectorAll(".vf-me-device") ?? []);
+    expect(marks.map((mark) => mark.querySelector("svg")?.getAttribute("data-os"))).toEqual([
+      "macos",
+      "windows",
+    ]);
+    expect(marks.map((mark) => mark.hasAttribute("data-asleep"))).toEqual([false, true]);
+    // it stands where Connect your devices… stood: under Theme, over New user…
+    const labels = items().map((node) => node.textContent ?? "");
+    expect(labels.findIndex((text) => text.includes("Devices"))).toBe(
+      labels.findIndex((text) => text.includes("New user…")) + 1,
+    );
+    await act(async () => row?.click());
+    expect(onOpenDevices).toHaveBeenCalledTimes(1);
+    // Return still lands on Settings… (AU-D5): the row holds no `data-me-nearest`
+    expect(row?.hasAttribute("data-me-nearest")).toBe(false);
+  });
+
   it("says a link state that needs the person in the attention ink (TS-2)", async () => {
     await mountView(
       {

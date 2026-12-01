@@ -60,7 +60,10 @@ export type FrameSurface =
   /** Plugins — the frame's second popup over the search scrim (MK-4a; `plugins/Plugins.tsx`;
    * DESIGN.md §8 "Plugins — the frame's second popup"). Its doors (MK-4b) are the Me menu's Plugins… and the
    * palette's two acts, and the pegboard's More in Plugins… (MK-4d), through ChromeLayer's `openPlugins`. */
-  | "plugins";
+  | "plugins"
+  /** DV-4 — the Devices map, the frame's third popup over the search scrim (`devices/Devices.tsx`; DESIGN.md §8 "The
+   * Devices map — the frame's third popup"). Its door is the Me menu's Devices row (DV-D1). */
+  | "devices";
 
 /** What a surface's own close asks of the owner: fold it if it is the one
  * open, and leave the others alone — the board's Esc must not close the palette. */

@@ -1,12 +1,14 @@
-import type {
-  ThemeName,
-  ThemePreference,
-  UpdateConsentWords,
-  UpdateView,
+import {
+  DeviceInfo,
+  type ThemeName,
+  type ThemePreference,
+  type UpdateConsentWords,
+  type UpdateView,
 } from "@vibefield/contracts";
 import { faceLiftHostClass, UserFaceView } from "@vibefield/design-kit/face";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { SegmentedControl, UiButton } from "@vibefield/design-kit/primitives";
+import { useSubscription } from "@vibefield/fieldd-client/react";
 import {
   type CSSProperties,
   Fragment,
@@ -16,13 +18,16 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { leaveFor, QuitHeldRefusal } from "../boot/switch";
+import { devicesRowLabel, type HomeOs, homesOf } from "../devices/homes";
 import { roundButtonCls } from "../field/theme-constants";
 import { usePluginUpdates } from "../frame/plugins/plugins-count";
 import { PLUGINS_DOOR, updatesWords } from "../frame/plugins/plugins-words";
+import { OsMark } from "../godview/os-marks";
 import { getHost } from "../host";
 import { errorText, NO_FLOW, type UpdatesFlow, useUpdateRestart } from "../panels/update-flow";
 import {
@@ -99,6 +104,14 @@ export interface MeMenuUpdate {
   readonly announce?: string | null;
 }
 
+/** DV-D1 A — one desktop as the Devices row marks it: its mark, its name (said, never drawn), whether it sleeps. */
+export interface MeMenuDevice {
+  readonly id: string;
+  readonly name: string;
+  readonly os: HomeOs;
+  readonly asleep: boolean;
+}
+
 export interface MeMenuViewProps {
   me: AccountMe;
   others: readonly AccountPerson[];
@@ -113,6 +126,11 @@ export interface MeMenuViewProps {
   pluginUpdates?: number | null | undefined;
   /** Your name and login open Settings → Account. */
   onOpenAccount: () => void;
+  /** DV-D1 A (DESIGN.md §8 "The Me menu", the Devices row) — your desktops, this one first, while this Mac is
+   * connected: the row that takes Connect your devices…'s place. Absent or empty: no row. */
+  devices?: readonly MeMenuDevice[] | undefined;
+  /** The Devices row opens the Devices map (§8 "The Devices map — the frame's third popup"). */
+  onOpenDevices?: (() => void) | undefined;
   /** Connect your devices… (offered only while this Mac is not connected)
    * STARTS the link (One Frame F16; TS-D1 its words): the menu folds and the
    * controller asks the daemon. */
@@ -157,7 +175,7 @@ const SEED = 56;
 function MenuIcon({
   name,
 }: {
-  name: "gear" | "plugin" | "person" | "link" | "sun" | "moon";
+  name: "gear" | "plugin" | "person" | "link" | "sun" | "moon" | "mesh";
 }): ReactElement {
   return <FieldGlyph name={name} size={18} />;
 }
@@ -205,6 +223,8 @@ export function MeMenuView({
   onOpenPlugins,
   pluginUpdates = null,
   onOpenAccount,
+  devices,
+  onOpenDevices,
   onLink,
   onSwitch,
   onNewUser,
@@ -580,6 +600,45 @@ export function MeMenuView({
         </button>
       ),
     });
+  } else if (devices !== undefined && devices.length > 0 && onOpenDevices !== undefined) {
+    // DV-D1 A (§8 "The Me menu"): Devices takes Connect your devices…'s place once this Mac is connected, so the menu
+    // never grows. Your desktops' marks at its end, 4 apart, an asleep one at 38%: a set of marks, never names.
+    rows.push({
+      key: "devices",
+      node: (delay) => (
+        <button
+          type="button"
+          role="menuitem"
+          className="vf-me-row"
+          data-me-devices=""
+          tabIndex={-1}
+          style={{ "--vf-me-delay": `${delay}ms` } as CSSProperties}
+          aria-label={devicesRowLabel(
+            devices.map((device) => ({
+              name: device.name,
+              state: device.asleep ? "asleep" : "awake",
+            })),
+          )}
+          onClick={() => act(onOpenDevices)}
+        >
+          <span className="vf-me-slot vf-me-icon">
+            <MenuIcon name="mesh" />
+          </span>
+          <span className="vf-me-row-label">Devices</span>
+          <span className="vf-me-row-end vf-me-devices" aria-hidden="true">
+            {devices.map((device) => (
+              <span
+                key={device.id}
+                className="vf-me-device"
+                data-asleep={device.asleep ? "" : undefined}
+              >
+                <OsMark os={device.os} size={14} />
+              </span>
+            ))}
+          </span>
+        </button>
+      ),
+    });
   }
   if (theme !== undefined && onThemeChange !== undefined) {
     rows.push({
@@ -917,6 +976,7 @@ export function MeMenu({
   onOpenChange,
   onOpenSettings,
   onOpenPlugins,
+  onOpenDevices,
   update,
   shortcut,
   className,
@@ -927,6 +987,8 @@ export function MeMenu({
   onOpenSettings: (page: "general" | "account" | "updates" | "whats-new") => void;
   /** Plugins… (MK-4b): the frame's Plugins popup on Discover. The row's count is the window's last read. */
   onOpenPlugins: () => void;
+  /** DV-D1 A — the Devices row opens the Devices map; absent (a catalog, a host with no roster): no row */
+  onOpenDevices?: (() => void) | undefined;
   /** AU-2 — the desktop's update projection (`desktopState.update`): `null`
    * where no updater runs, absent until the window knows the desktop's state
    * (no row then). */
@@ -937,6 +999,22 @@ export function MeMenu({
   const account = useAccountSnapshot();
   // MK-4b: what the window's last read of the plugin list found (opening the menu reads nothing).
   const pluginUpdates = usePluginUpdates();
+  // DV-D1 A — the Devices row's marks: the roster, the window's shared feed (every roster holder in the window asks it
+  // with no params, one wire subscription), your desktops this one first
+  const roster = useSubscription<unknown>("device.subscribe");
+  const devices = useMemo(() => {
+    if (roster.status !== "live") return undefined;
+    const parsed = DeviceInfo.array().safeParse(roster.data);
+    if (!parsed.success) return undefined;
+    return homesOf(parsed.data, new Map(), null).homes.map(
+      (home): MeMenuDevice => ({
+        id: home.id,
+        name: home.name,
+        os: home.os,
+        asleep: home.state === "asleep",
+      }),
+    );
+  }, [roster.status, roster.data]);
   // The app's ONE theme (FC-D5): the same store Settings → Appearance reads.
   const theme = useAppTheme();
   // TS-2 — the link's one machinery: the hand-off (F16) lives there now, shared
@@ -1173,6 +1251,8 @@ export function MeMenu({
       onOpenSettings={() => onOpenSettings("general")}
       onOpenPlugins={onOpenPlugins}
       pluginUpdates={pluginUpdates}
+      devices={devices}
+      onOpenDevices={onOpenDevices}
       onOpenAccount={() => onOpenSettings("account")}
       onLink={beginLink}
       onSwitch={

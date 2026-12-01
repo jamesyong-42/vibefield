@@ -349,7 +349,8 @@ export function FieldView({
   // nothing transforms the desk's own box there (DK-15). Plugins over Canvas
   // recedes it too, the frame's box with it as one (MK-D2; §6 "Plugins", drawn
   // at MK-4d): one point and one duration, the desk's (styles/base.css).
-  const pluginsOverCanvas = surface === "plugins" && !covered;
+  // DV-4: the Devices map (§8 "The Devices map — the frame's third popup") recedes it the same way
+  const pluginsOverCanvas = (surface === "plugins" || surface === "devices") && !covered;
   const sheetOpen = (shelf !== null && !covered) || chrome.showSettings || pluginsOverCanvas;
 
   const [hudReturning, setHudReturning] = useState(false);
@@ -388,7 +389,12 @@ export function FieldView({
   // spark sheet (SP-1c; §8 "The New spark sheet") is the same kind of modal,
   // and so is Plugins (MK-4a; §8 "Plugins — the frame's second popup"), the
   // one that opens over Canvas, where the desk recedes too (`sheetOpen`, above).
-  const modal = surface === "search" || surface === "new-spark" || surface === "plugins";
+  const modal =
+    surface === "search" ||
+    surface === "new-spark" ||
+    surface === "plugins" ||
+    // DV-4 — the Devices map, the frame's third popup, is the same kind of modal
+    surface === "devices";
 
   return (
     <div

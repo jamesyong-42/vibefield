@@ -638,3 +638,21 @@
     animation: vf-me-fade-in 120ms ease backwards;
   }
 }
+
+/* DV-D1 A (DESIGN.md §8 "The Me menu", the Devices row) — your desktops' marks at its end, 4 apart, in the row's
+   primary ink; an asleep one at 38% */
+.vf-me-devices {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vf-text-primary);
+}
+
+.vf-me-device {
+  display: inline-grid;
+  place-items: center;
+}
+
+.vf-me-device[data-asleep] {
+  opacity: 0.38;
+}

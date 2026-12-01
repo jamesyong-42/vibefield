@@ -26,6 +26,7 @@ import { sparksPortOver, startSparksFeed } from "../chat/sparks-feed";
 import { prefetchThreadWhenIdle } from "../chat/thread-chunk";
 import { ThreadHistoryFeed } from "../chat/thread-history";
 import { transcriptDoorOver } from "../chat/transcript-port";
+import { FrameDevices } from "../devices/Devices";
 import type { DocManager, DocManagerState } from "../doc-manager";
 import type { LineActs } from "../frame/Composer";
 import { Cards } from "../frame/cards/Cards";
@@ -235,6 +236,10 @@ export function ChromeLayer({
     [onSurfaceChange],
   );
   const openPluginsOnDiscover = useCallback(() => openPlugins("discover"), [openPlugins]);
+  // DV-4 — the Devices map's one way in, the Me menu's Devices row (DV-D1; DESIGN.md §8 "The Me menu"), and its own
+  // way out to Settings → Devices (the head's gear and Add a device)
+  const openDevices = useCallback(() => onSurfaceChange("devices"), [onSurfaceChange]);
+  const openDevicesSettings = useCallback(() => openSettings("devices"), [openSettings]);
   const openPluginsFromBoard = useCallback(
     (category: string) => openPlugins("discover", category),
     [openPlugins],
@@ -527,6 +532,16 @@ export function ChromeLayer({
         browserSignIns={desktopState?.browser?.signIns}
       />
 
+      {/* THE DEVICES MAP — THE FRAME'S THIRD POPUP (track DV, DV-D2 A; DESIGN.md §8 "The Devices map — the frame's
+          third popup"): drawn on the document's body over the search scrim, as Plugins is. One of the frame's open
+          surfaces (`devices`); its door is the Me menu's Devices row (DV-D1). */}
+      <FrameDevices
+        view={view}
+        surface={surface}
+        onSurfaceChange={onSurfaceChange}
+        onOpenDevicesSettings={openDevicesSettings}
+      />
+
       {/* THE HAND (track HN; DESIGN.md §8 "The hand", §10): every copy is a
           card at the window's foot, fanned like a hand you hold — the
           clipboard you can see, where the left edge's tray stood. The frame's,
@@ -568,6 +583,7 @@ export function ChromeLayer({
           onOpenChange={onMeOpenChange}
           onOpenSettings={openSettings}
           onOpenPlugins={openPluginsOnDiscover}
+          onOpenDevices={openDevices}
           // AU-2 — the update row: null where no updater runs (R1), absent
           // until the desktop's state arrives (no row yet)
           update={

@@ -80,3 +80,32 @@ export function OsMark({
     </svg>
   );
 }
+
+/** DV (DESIGN.md §8 "The Devices map", a phone) — a PHONE, in the `unknown` screen's own construction (one evenodd
+ * silhouette, 2-unit walls, the 24-unit box): a plain phone, never Apple's (LP-4). It stands where a phone is drawn as
+ * a device (the map, its card) until The Device Mark's forms are ruled. Decorative, as `OsMark` is. */
+export function PhoneMark({
+  size = 11,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}): ReactElement {
+  return (
+    <svg
+      className={className === undefined ? "vf-os-mark" : `vf-os-mark ${className}`}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      data-os="phone"
+    >
+      <path
+        d="M8.5 2h7A2.5 2.5 0 0 1 18 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19.5v-15A2.5 2.5 0 0 1 8.5 2ZM8 5v13h8V5ZM10.5 19.4h3v1.2h-3Z"
+        fill="currentColor"
+        fillRule="evenodd"
+      />
+    </svg>
+  );
+}

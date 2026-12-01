@@ -5,6 +5,7 @@ import { BrandMark } from "./catalog-ui";
 import { CanvasGroundSection } from "./sections/CanvasGroundSection";
 import { ChromeSection } from "./sections/ChromeSection";
 import { ControlsSection } from "./sections/ControlsSection";
+import { DevicesSection } from "./sections/DevicesSection";
 import { FoundationsSection } from "./sections/FoundationsSection";
 import { GlyphsSection } from "./sections/GlyphsSection";
 import { GodviewSection } from "./sections/GodviewSection";
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   ["godview", "Control room", "11"],
   ["history", "History", "11a"],
   ["plugins", "Plugins", "11b"],
+  ["devices", "Devices", "11c"],
   ["inventory", "Coverage index", "12"],
 ] as const;
 
@@ -129,6 +131,7 @@ export function DesignSystemPage({
         <GodviewSection dark={dark} />
         <HistorySection />
         <PluginsSection />
+        <DevicesSection />
         <InventorySection />
       </main>
 
