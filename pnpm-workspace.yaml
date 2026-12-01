@@ -648,12 +648,6 @@ minimumReleaseAgeExclude:
   - '@vibecook/ghosttea-react@0.16.3'
   - '@vibecook/ghosttea-frame@0.16.3'
   - '@vibecook/ghosttea@0.16.3'
-  # EL8 2026-11-30: reviewed Rosetta 0.1.12 at 594be3cb5 (rosetta PR #68: stores of sources with filters, the split,
-  # turns, the conversation view, ranged media), published 2026-11-30T01:23Z (protocol) and 01:25Z (room), inside
-  # pnpm's default window of 1,440 minutes on the day the pin moves. The two rows may go from 2026-12-01T01:26Z, in
-  # a commit of their own. The 0.1.11 rows were kept through the install that rewrote the lock, then removed.
-  - '@vibefield/rosetta-protocol@0.1.12'
-  - '@vibefield/rosetta-room@0.1.12'
   # puppeteer (RD-5's exit for its npm plane, 0.2.3 on 2026-10-26): our own packages, reviewed as an EL8 pin.
   # Every `@vibefield/puppeteer-*` package the seven rows reach is here, the adapters included: they are the
   # rows' dependencies, and the window applies to each. (Corrected 2026-11-29: that holds while the pinned version
