@@ -2465,7 +2465,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   and the Me menu's Theme, Light · Dark · Auto (FR-4).
 - **The views track** (One Frame FR-1; FC-D2, FC-D4, FC-D11, FC-D17 ruled 2026-10-01; built
   2026-10-03): the frame's way to each view (§10), the segmented control at the line's left end.
-  Four cells — Canvas (`canvas`), Godview (`panes`), History (`history`), and Assistant (`message`),
+  Four cells — Canvas (`canvas`), Godview (`session`; *amended 2026-12-01, SG-D1 A: it wore `panes`*), History (`history`), and Assistant (`message`),
   whose cell waits, faint by ink (the faint text at 55%), named "not built yet" *(amended 2026-10-31, SP-1b: the fourth
   cell is **Chat**, built — §8 "Chat's list"; it takes the orange dot when a spark needs you, and nothing waits; since
   SP-1d it takes the cyan one while a thread is unread)* — each **printing
@@ -2865,8 +2865,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       (b), his click 2026-11-04 04:20:58Z; TH0-Q12 (a), VF-PM). At the head's end, in its end slot, one place holds
       the thread's act, and while Vela works, Pause stands before it. ⋯ will stand at the slot's end when RU-19 builds
       it, and its second line is RU-19's too. Each act is a quiet pill: the kit's quiet button at the needs-you card's
-      act size (28 tall, corners 14, padded 0 12, 12.5/500), 8 apart. Jump to and Wake carry their glyph at 14, then
-      6, then the word, as History's head carries its act (§8 "History").
+      act size (28 tall, corners 14, padded 0 12, 12.5/500), 8 apart. Jump to and Wake carry their glyph at 16, then
+      6, then the word, as History's head carries its act (§8 "History"): the session act (§13). *(Amended
+      2026-12-01, SG-D2 (a): the glyph was 14.)*
       - **Awake: Jump to** (`jump`, §13), named "Jump to Vela's pane". It goes to Vela's terminal in Godview by
         History's Jump to path (§8 "History"): the window moves to Godview, and the session shows in the focused pane,
         placed as every door places one (GV-D4). Which session is read again at the press, from the board, so a pill
@@ -3187,7 +3188,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       first?"
     - 8 under the words and 40 in (the lead and its gap), the three starters, one per job, one under another, 8 apart:
       - `agents` "Spawn 4 Grok agents to research a topic each"
-      - `panes` "Keep track of my agents in vibe-field"
+      - `session` "Keep track of my agents in vibe-field" (*amended 2026-12-01, SG-D1 A: it wore `panes`*)
       - `duplicate` "Have Codex review claude·2's work until it's clean"
       These are the page's words as ruled (`sparks/src/kit.js`, VF-PM 2026-10-31), with straight apostrophes, as
       Chat's other words have them. The third names a session as the page's fixtures do, "claude·2", a handle @ does
@@ -3675,7 +3676,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       line's one rule: the model alone when none names an effort (J2), and "4 agents" alone when they differ or a
       model is not named yet. At its end, 12/500 in tertiary ink, the count, then 6, then the ring;
     - **the rows,** padded 4 8, one per member, in the order they started, as @ numbers them;
-    - **the foot,** padded 6 8 8: **Open in Godview** (`panes` 14), the kit's quiet button at the needs-you card's act
+    - **the foot,** padded 6 8 8: **Open in Godview** (`session` 16, the session act, §13; *amended 2026-12-01, SG-D1 A
+      and SG-D2 (a): `panes` 14*), the kit's quiet button at the needs-you card's act
       size (28 tall, corners 14, padded 0 12, 12.5/500), its glyph, then 6, then its word. It opens Godview (RU-7).
       While a member is at work, **Pause all** and **Stop all** follow it, 6 apart, the same quiet button, their
       words alone (SP-1e4, "The crew's acts", below). After them, at the foot's end, one line at most, 12 regular in
@@ -9463,6 +9465,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       offered here", "can’t resume" — and "its volume is not connected". ④'s head carries the same act as a pill, or the same reason after the range. Pressed,
       each does what Resume and Jump to do (above; the line's create until HN-7), and the note on the
       line says what came of it.
+      *Amended 2026-12-01 (track SG, SG-D2 (a)):* both are the session act (§13). In the row, a capsule 22 tall in
+      the row's own height, its glyph 15 and its word 11/500, no ground and the secondary ink at rest, the fill and the
+      primary ink under the pointer; on ④'s head, Chat's capsule, 28 tall with the glyph at 16 and the word at
+      12.5/500. Until then the room drew both at its own sizes: every glyph 12, the row's word 10 in the tertiary ink
+      and 20 tall, the head's pill 24 tall with its word at 10.5.
     - **New agent** is ②'s head's one primary — the `start` glyph on the room's primary fill — and
       opens the room's rows: **Starts in** names the folder ③ shows (its mark, its path, its
       branch, "1 agent is already working there"; or, dimmed, why it cannot start there: another
@@ -11468,12 +11475,13 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   (`Choose a folder` in the folder's place), with no agent the profile runs (`NO SIGN-IN AS WORK`), or with the
   desktop asleep. Success or warning at the birth; success puts the sheet away. A refusal is said over the buttons in
   secondary ink, in fieldd's own words, and a lost reply as `The desktop did not confirm the launch. Check the field
-  before trying again.`, never retried. **Terminal** stands beside Start, `prompt` and the word in the well's fill and
-  hairline: a shell in the chosen folder under the header's profile (item 587). It asks the desktop the place's ref
+  before trying again.`, never retried. **Terminal** stands beside Start, `terminal` and the word in the well's fill and
+  hairline: a shell in the chosen folder under the header's profile (item 587). *(Amended 2026-12-01, SG-D1 A: it
+  wore `prompt`; a shell is `terminal`'s closed window on both apps, §13 "The session family".)* It asks the desktop the place's ref
   names, by that ref (Browse's folder by its path), and never another desktop: `terminal.create` is local to its
   device. It always names the profile, so a desktop older than the place door refuses the shell rather than open it
   in a folder the phone did not choose; it is Off until the profile is read, with no folder, or with the desktop
-  asleep. Opening, `prompt` turns to a spinner and the word to `Opening…`, so the pill keeps its look with its hits
+  asleep. Opening, `terminal` turns to a spinner and the word to `Opening…`, so the pill keeps its look with its hits
   off (§7). While either button's press runs, the other is Off: Start while Terminal opens, Terminal while Start
   starts. Success or warning as at Start's birth, and success puts the sheet away. Its refusals are said where
   Start's are, each saying what to do next: a lost reply in Start's sentence, never retried; another desktop's place
@@ -12366,7 +12374,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     tall, 21 from the sides and the foot (IOS-9e). The capsule stays 188 wide: 8 inset and three tabs of 57⅓. The pill
     is the tab plus 8, the overhang today's 94 has on 86: 65⅓ × 54. The glyphs: Field's asset at 26, History's symbol
     at 22, and Chat's §13 message cut as `tab-chat`, as the Mac's cell wears it, at 22, History's size (VF-PM
-    2026-11-05, at IOS-12b; the design page drew the two non-Field glyphs at 23). The labels are 10 semibold;
+    2026-11-05, at IOS-12b; the design page drew the two non-Field glyphs at 23).
+    *Amended 2026-12-01 (track SG, SG-D1 A):* Field wears `session` and History the set's `history`, both at 22 beside
+    Chat's 22, so the tab bar draws the Mac's own three marks for its three places. Field's asset (IOS-9a's three
+    circles) and Apple's clock retired; the tab keeps the name Field (SG-D3 (a)). On iOS 26 the system bar draws the
+    same two template images at their own 24. The labels are 10 semibold;
     "History", 37 wide, sits under the tab's 57. The badge (PC-D5 A) is §2.5's orange with the count of sparks that
     need you, 20; with none, a cyan dot of 10 while a thread is unread. One need is one count: Field's badge counts
     only your own agents (a run with no spark, and not started by one), and a spark's need, or its agents' asks, is
@@ -12446,7 +12458,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     now, the cleared line (HR-D30), and a reply as it arrives (HR-D11, slice HR-V5b).
     - **The head:** back, the face at 30 (§2.10; the thread's one live face), then the name 17 semibold over its
       status word 13 tertiary, in the attention ink for Asking you, Needs your OK, Stuck and Rate limited (the row's
-      rule). While the spark sleeps, **Wake** (`resume` 14) stands at the head's end, the row menu's wake
+      rule). While the spark sleeps, **Wake** (`resume` 16, the session act, §13; *amended 2026-12-01, SG-D2 (a): 14*)
+      stands at the head's end, the row menu's wake
       (`compose.sparks.open`). It reads "Waking…" while it runs. Refused, the status's place says "Couldn't wake
       ‹name›: ‹fieldd's words›" in the attention ink, as the Mac's head says it, and Wake stays.
     - **⋯** ends the head, a menu: **Open its pane** while the spark's own run is on the board (its session card,
@@ -15708,7 +15721,7 @@ weight, scaled, never nine. **One drawing per meaning:** a chevron is drawn poin
 outward · link · return · backspace · ellipsis · start · resume · jump · duplicate · tape · lift · trash ·
 pen · eraser · today · strike · underline · clear-marks · highlighter · minimize · maximize · restore · sparkle; navigation: chevron · arrow; places and objects:
 gear · person · sliders · canvas · agents · profiles · plugin · mesh · terminal · pulse · code · sun ·
-moon · clipboard · package · capture · panes · history · sidepanel · bug · globe · folder · keyboard ·
+moon · clipboard · package · capture · session · history · sidepanel · bug · globe · folder · keyboard ·
 mic · scantext · snippets · prompt · sound · document · type-text · type-image · type-ref; signals: message · key · question · exclaim · flame · missing · importing;
 Studio only: layers. *Corrected 2026-10-31 (SP-1d, at its source):* `sparkle` stood here,
 Studio only, after SP-1c gave it to New spark, Chat's create (§8 "The line"). It is an action, and the
@@ -15732,13 +15745,13 @@ window with its chevron, the frame opened at the lower right to hold the verb �
 started, play for one resumed — so the noun travels with the verb (One Frame FR-3: only Canvas's
 create is a bare plus). Their Hardware records are the page's T4 column, drawn and not shipped.
 **Send** (Chat's composer, §8) needs no glyph of its own: it is `arrow`, as drawn (up). No `attach`:
-@ is typed (FC-D1). Chat's starters (§8 "Chat's thread") wear `agents`, `panes` and `duplicate`, already
-among the 64. The needs-you card (§8 "Chat's thread") needs none of its own either: its answered line
+@ is typed (FC-D1). Chat's starters (§8 "Chat's thread") wear `agents`, `session` and `duplicate`, already
+among the set *(amended 2026-12-01, SG-D1 A: the second wore `panes`)*. The needs-you card (§8 "Chat's thread") needs none of its own either: its answered line
 wears `check`, and `exclaim` when the act was not done. Nor does the crew card (§8 "Chat's crew card", SP-1e2): its
-act line wears `agents`, its foot's Open in Godview `panes`, and Done and All done `check`, all among the 64; its
+act line wears `agents`, its foot's Open in Godview `session` *(amended 2026-12-01, SG-D1 A: it wore `panes`)*, and Done and All done `check`, all among the 64; its
 Working mark is a ring, never a glyph. **The six types** (CS-D10 A, ruled by James 2026-11-09, on OB-D1 A; they replace
 the hand's six indexes, HN-D1): one glyph says a card's type — `type-text` (ragged lines: words, not a menu) · `type-image` (a
-picture in its frame) · `document` (a file) · `link` · `agents` (a session) · `type-ref` (a ◇ with its heart, the mark a design
+picture in its frame) · `document` (a file) · `link` · `session` (a session; *amended 2026-12-01, SG-D1 A: it wore `agents`, which now says a crew alone*) · `type-ref` (a ◇ with its heart, the mark a design
 tool gives a live instance: the object itself) — in the card's ink, never a colour of its own (§5). It heads the card's name,
 marks each of its faces along its foot, and is what the bloom's buds wear (*2026-11-14, item 405: the card's bloom waits
 for OB-1b; until then each card has one face, so the foot shows its one glyph*; *corrected 2026-11-18: OB-1b and
@@ -15776,6 +15789,37 @@ the page's T4. Since 2026-10-08 (P3) it is also History's create while the chose
 which it is the chosen session's act, cross-fading with `resume` in its row's place and on ④'s head.
 Since TH-2 (2026-11-05) it is also Chat's head's act while the spark is awake, **Jump to**, cross-fading with
 `resume` (**Wake**) in the head's one place (§8 "Chat's thread", the head's act).
+**The session family** (track SG; SG-D1 A and SG-D2 (a), ruled by James 2026-12-01 on the page *The Session Mark*;
+SG-D3 (a), the two names kept). The terminal and the agents at work in it are one of the product's pillars, and one
+window now says them on both apps. **`session`** is the pillar's own mark: `terminal`'s window and its prompt, the
+frame opened at the lower right as `start`'s, `resume`'s and `jump`'s is, holding there the solid body of the agent at
+work in it (a disc of radius 3.25 at 18,18). It is the root the Session Glyphs of 30 Sep were missing. It is
+Godview's cell in the views track (15), the phone's **Field** tab (22; the tab keeps its name), a session card's type
+(the six types, above), the crew card's Open in Godview (16) and Chat's second starter (16). **One window, one slot:**
+opened at the lower right, the window holds what the glyph is about: the agent's body for a session, a plus for a new
+one (`start`), play to resume one (`resume`). Opened on the left, an arrow goes in (`jump`). Closed with its cursor,
+it is a shell (`terminal`), which the phone's launch sheet's **Terminal** wears too, as the Mac's work column marks a
+shell. `prompt` stays the keypad's ›_ and a peer's bare shell, and `agents` a crew: the Agents page, Spawn agents,
+Chat's first starter, a crew's start. The mark's body is solid, so the mark holds at 13; its Hardware record is the
+T4 band with a solid disc beside it, drawn and not shipped. **Retired with it:** `panes`, Godview's cell and Chat's
+second starter until now, which leaves the set at 72; the phone's own `tab-field` asset (IOS-9a's placeholder, three
+circles at a 1.7 stroke); and Apple's `clock.arrow.circlepath` wherever the phone marked History (its tab, the bar
+folded on History, a past row in search), which is the set's `history` now, as on the Mac. `session` and `history`
+join the phone's picks. **Owed upstream:** the empty pane's launcher (puppeteer-views) still draws a resume of its
+own, an arrow coming back round, beside the set's `reset`. It should take the host's `resume`: a change in puppeteer,
+released and pinned as an EL8 event.
+**The session act** (SG-D2 (a)) is how a button that starts, resumes or goes to a session is drawn, wherever it
+stands. It is Chat's capsule: 28 tall, corners 14, padded 0 12, 12.5/500, its glyph at **16**, then 6, then its word.
+Chat's head (Jump to, Wake), the crew card's foot (Open in Godview) and History's ④ head (the room's pill) draw it.
+In a list's row it is the same capsule at **22**, its glyph at **15**, padded 0 8, 5 between, the word 11/500, quiet
+until the pointer comes: no ground and the secondary ink at rest, the fill and the primary ink under the pointer
+(History's session rows, in the row's own height). ②'s New agent, the room's icon button, draws `start` at 16; the
+palette's rows and the line's create already draw theirs at 16, and the phone's at 15 or more. **New, Resume and
+Jump to are never drawn as an act under 15**: at 13 their verb is under 4 px. A thread's quiet line that records a
+wake keeps its lead's 13, a mark in a line whose words say what happened, never a press. History's sizes are the
+host's: rosetta's room sizes its act slot itself (every glyph 12, the row's word 10 in the tertiary ink; rosetta-room
+0.1.12's `host-inputs.css`), and VibeField's sheet over the room, `history/history-room-acts.css`, in the room's chunk
+after its sheet as the glass's is, sizes it to this law.
 **The desk's seven** (2026-10-03, Chrome on the Mat §5; MC-D8 ruled 2026-10-02) are
 ICE's selection glyphs redrawn in the Instrument construction for the desk's chrome (§8):
 `duplicate` · `tape` · `lift` · `trash` on the selection bar — `tape` and `lift` are one padlock, shut
@@ -15961,7 +16005,8 @@ marks one today. On the
 phone (PJ-7) the OS marks are template SVGs in FieldDesign's `OSMarks.xcassets` (`DeviceMark`),
 copies of `os-marks.tsx`'s paths that `pnpm check:ios-fixtures` holds to them; and `start`,
 `resume` and `jump` join the phone's picks, so History's New agent, Resume and Jump to draw the
-same Session Glyphs the desktop does.
+same Session Glyphs the desktop does. *(2026-12-01, SG-D1 A:)* `session` and `history` joined them, and `panes` left
+with the set.
 
 *History:* pass 1 (2026-09-23) redrew the set at three stroke treatments and was rejected as three
 weights of one drawing; pass 2 drew three constructions — a 9×9 dot matrix on the ground's grid,
