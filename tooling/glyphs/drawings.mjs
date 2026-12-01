@@ -526,7 +526,7 @@ export const DRAWINGS = {
   terminal: {
     label: "Terminal",
     group: "objects",
-    role: "Terminal settings; Studio's command tile is the same window",
+    role: "Terminal settings, a shell in Godview's work column and the phone's Terminal: the window closed with its cursor; Studio's command tile is the same window",
     instrument: { s: `${R(3, 5, 18, 14, 3)}${P("M7 9.5l3 2.5-3 2.5M12 15h4.5")}` },
     hardware: {
       d: `${rectPath(2.5, 3, 19, 15, 3)}${rectPath(5, 5.5, 14, 10, 1.5)}M9.5 18h5l1.5 3h-8Z${rectPath(6.5, 20.5, 11, 1.5, 0.7)}`,
@@ -606,10 +606,21 @@ export const DRAWINGS = {
       d: `${circlePath(12, 12, 9)}${circlePath(12, 12, 6.15)}${circlePath(12, 12, 4.85)}${bar(12, 12, 18.5, 5.5, 0.65)}${circlePath(15.5, 14.5, 1.2)}`,
     },
   },
+  session: {
+    label: "Session",
+    group: "objects",
+    role: "Godview's cell in the views track and the phone's Field tab: the terminal's window holding the agent at work; a session card's type, the crew card's Open in Godview and Chat's second starter",
+    // SG-D1 A (2026-12-01, the page *The Session Mark*): the Session Glyphs' root. `terminal`'s window and its
+    // chevron, the frame opened at the lower right as start's, resume's and jump's is, holding the agent's solid body
+    // there, 2.25 clear of both open ends.
+    instrument: { s: P(`${WIN_OPEN}${WIN_CHEV}`), f: C(18, 18, 3.25) },
+    // The verbs' Hardware records' construction: the T4 band, narrowed, with a solid body beside it.
+    hardware: { d: `${SOLID_CHEV}${circlePath(17.5, 15, 4.25)}` },
+  },
   history: {
     label: "History",
     group: "objects",
-    role: "The views track's History cell: a clock turning back",
+    role: "The views track's History cell and the phone's History tab: a clock turning back",
     // One Frame's `g-history` (§13 of the round): the dial as `globe`'s circle
     // (radius 8.4, live 2.6–21.4), opened at the upper left where the arrow
     // turns it back, and the hands at ten past.

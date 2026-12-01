@@ -20,7 +20,7 @@ export interface GlyphMeta {
   readonly role: string;
 }
 
-export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","panes","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle"] as const;
+export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","panes","session","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle"] as const;
 export type GlyphName = (typeof GLYPH_NAMES)[number];
 
 export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
@@ -63,7 +63,7 @@ export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
   profiles: {"label":"Profiles","group":"objects","role":"Agent profiles: named presets, one folder each under the user"},
   plugin: {"label":"Plugins","group":"objects","role":"Plugins"},
   mesh: {"label":"Mesh","group":"objects","role":"The tailnet: this device and its peers"},
-  terminal: {"label":"Terminal","group":"objects","role":"Terminal settings; Studio's command tile is the same window"},
+  terminal: {"label":"Terminal","group":"objects","role":"Terminal settings, a shell in Godview's work column and the phone's Terminal: the window closed with its cursor; Studio's command tile is the same window"},
   pulse: {"label":"Diagnostics","group":"objects","role":"Diagnostics: the pulse"},
   code: {"label":"Developer","group":"objects","role":"Developer settings"},
   sun: {"label":"Sun","group":"objects","role":"Theme toggle, shown while dark; the Appearance page"},
@@ -72,7 +72,8 @@ export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
   package: {"label":"Artifacts","group":"objects","role":"Artifacts: the pill's package button and the covered views' circle, folded into the terminals' title bar with search"},
   capture: {"label":"Capture","group":"objects","role":"The line's snapshot; a picture card's index, and its face while it is on its way in"},
   panes: {"label":"Godview","group":"objects","role":"The Godview toggle: the deck's own silhouette; Chat's second starter"},
-  history: {"label":"History","group":"objects","role":"The views track's History cell: a clock turning back"},
+  session: {"label":"Session","group":"objects","role":"Godview's cell in the views track and the phone's Field tab: the terminal's window holding the agent at work; a session card's type, the crew card's Open in Godview and Chat's second starter"},
+  history: {"label":"History","group":"objects","role":"The views track's History cell and the phone's History tab: a clock turning back"},
   sidepanel: {"label":"Side panel","group":"objects","role":"Drawn nowhere in the product: the Hub side panel's toggle until FR-4, kept in the set until a glyph pass retires it"},
   bug: {"label":"Devtools","group":"objects","role":"ICE Devtools, a development-only button"},
   globe: {"label":"Proxy","group":"objects","role":"The Publish step's Proxy: a local port, served on the tailnet"},
@@ -147,6 +148,7 @@ export const GLYPHS: Readonly<Record<GlyphName, GlyphDrawing>> = {
   package: {"kind":"instrument","strokes":[["path",{"d":"M12 2.8 20 7.2v9.6l-8 4.4-8-4.4V7.2Z"}],["path",{"d":"M4.3 7.4 12 11.7l7.7-4.3M12 11.7v9.3M8 4.9l8 4.4"}]],"fills":[]},
   capture: {"kind":"instrument","strokes":[["path",{"d":"M8.5 5.5l1.3-2h4.4l1.3 2H19a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 19.5H5A2.5 2.5 0 0 1 2.5 17V8A2.5 2.5 0 0 1 5 5.5h3.5Z"}],["circle",{"cx":"12","cy":"12.5","r":"3.5"}]],"fills":[]},
   panes: {"kind":"instrument","strokes":[["rect",{"x":"3","y":"4","width":"18","height":"16","rx":"3"}],["path",{"d":"M10.5 4v16M10.5 12H21"}]],"fills":[]},
+  session: {"kind":"instrument","strokes":[["path",{"d":"M11.5 19H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5M7 9.5l3 2.5-3 2.5"}]],"fills":[["circle",{"cx":"18","cy":"18","r":"3.25"}]]},
   history: {"kind":"instrument","strokes":[["path",{"d":"M3.6 12a8.4 8.4 0 1 0 2.46-5.94"}],["path",{"d":"M3.4 4.4v3.8h3.8"}],["path",{"d":"M12 7.8v4.6l3 1.8"}]],"fills":[]},
   sidepanel: {"kind":"instrument","strokes":[["rect",{"x":"3","y":"5","width":"18","height":"14","rx":"3"}],["path",{"d":"M15 5v14"}]],"fills":[]},
   bug: {"kind":"instrument","strokes":[["path",{"d":"M9 3l1.5 2M15 3l-1.5 2M3.5 11H6M18 11h2.5M4.5 17.5l2-1.5M19.5 17.5l-2-1.5"}],["rect",{"x":"6","y":"5","width":"12","height":"16","rx":"6"}],["path",{"d":"M6 12h12M12 5v16"}]],"fills":[]},

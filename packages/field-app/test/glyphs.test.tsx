@@ -47,8 +47,9 @@ const COLOUR_LITERAL = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(|\b(?:black|whi
 describe("the glyph set", () => {
   it("has every name drawn, in one box, in currentColor and nothing else", () => {
     // SD-2 (DESIGN.md §13): `sound`, Settings → Sound's rail, was the 65th; CS-D10 A's three made 68; IK's three — the
-    // words bar's marks — made 71; round two's `highlighter`, the Highlight act's, 72
-    expect(GLYPH_NAMES.length).toBe(72);
+    // words bar's marks — made 71; round two's `highlighter`, the Highlight act's, 72; SG-D1 A's `session` 73 until
+    // `panes` retires
+    expect(GLYPH_NAMES.length).toBe(73);
     expect(GLYPH_NAMES).toContain("sound");
     expect(GLYPHS.sound.kind).toBe("instrument");
     for (const name of ["type-text", "type-image", "type-ref"] as const) {
@@ -83,6 +84,26 @@ describe("the glyph set", () => {
       );
       expect(GLYPH_META[name].label.length, name).toBeGreaterThan(0);
     }
+  });
+
+  // SG-D1 A (2026-12-01; §13 "The session family"): `session` is the Session Glyphs' root, the window `start`, `resume`
+  // and `jump` open for their verb, holding in its open corner the agent's solid body.
+  it("draws `session` as the window the session acts open, holding the agent's body (SG-D1 A)", () => {
+    const { session, start, resume } = GLYPHS;
+    if (
+      session.kind !== "instrument" ||
+      start.kind !== "instrument" ||
+      resume.kind !== "instrument"
+    ) {
+      throw new Error("the Session Glyphs are Instrument drawings");
+    }
+    const window =
+      "M11.5 19H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5M7 9.5l3 2.5-3 2.5";
+    expect(session.strokes).toEqual([["path", { d: window }]]);
+    expect(start.strokes[0]?.[1].d?.startsWith(window)).toBe(true);
+    expect(resume.strokes[0]?.[1].d?.startsWith(window)).toBe(true);
+    expect(session.fills).toEqual([["circle", { cx: "18", cy: "18", r: "3.25" }]]);
+    expect(GLYPH_META.session).toMatchObject({ label: "Session", group: "objects" });
   });
 
   it("draws Instrument at one 2-unit stroke and Hardware as one evenodd path", () => {
