@@ -893,7 +893,14 @@ export class SettingsDocService extends EventEmitter {
    * NODE_IDS_PER_ENTRY node ids, under the `no-undo:` origin. */
   async rememberPhone(
     deviceId: string,
-    seen: { tailscaleId: string; via: PhoneEvidence; name?: string | undefined },
+    seen: {
+      tailscaleId: string;
+      via: PhoneEvidence;
+      name?: string | undefined;
+      /** DV-2 (2026-12-01) — the desktop whose door its product hello reached (its stable id): the phone's home.
+       * Absent (a freeway approval): the home the record holds stands. */
+      home?: string | undefined;
+    },
     by: string,
   ): Promise<{ wrote: boolean }> {
     await this.ready();
@@ -907,10 +914,12 @@ export class SettingsDocService extends EventEmitter {
     const was = prior.success ? prior.data : undefined;
     const said = seen.name?.slice(0, DEVICE_LIMITS.NAME_CHARS);
     const name = said !== undefined && said.length > 0 ? said : was?.name;
+    const home = seen.home ?? was?.phone.home;
     const at = Date.now();
     if (
       was?.tailscaleIds.includes(seen.tailscaleId) &&
       was.name === name &&
+      was.phone.home === home &&
       at - was.phone.at < KNOWN_PHONE_REFRESH_MS
     )
       return { wrote: false };
@@ -920,7 +929,7 @@ export class SettingsDocService extends EventEmitter {
     ].slice(-DEVICE_LIMITS.NODE_IDS_PER_ENTRY);
     const entry = KnownPhone.parse({
       tailscaleIds,
-      phone: { via: seen.via, at },
+      phone: { via: seen.via, at, ...(home !== undefined ? { home } : {}) },
       ...(name !== undefined ? { name } : {}),
     });
     phones.set(deviceId, entry as never);

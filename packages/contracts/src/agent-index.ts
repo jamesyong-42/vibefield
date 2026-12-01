@@ -3021,7 +3021,11 @@ export function profileSetOfRun(
  * agents' own folders' identities (This Mac's rows fill in as each lands).
  * `refresh: true` reads them again. */
 export const AgentsProfileSetsListParams = z
-  .object({ refresh: z.boolean().optional() })
+  .object({
+    refresh: z.boolean().optional(),
+    /** DV-2 (2026-12-01) — the routing key (D35): another desktop's profiles, asked of it through this daemon */
+    device: z.string().min(1).optional(),
+  })
   .passthrough();
 export type AgentsProfileSetsListParams = z.infer<typeof AgentsProfileSetsListParams>;
 

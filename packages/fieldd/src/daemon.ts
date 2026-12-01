@@ -2815,9 +2815,12 @@ export async function bootstrap(
       // approver's own test
       if (roster.seenAsDesktop(seen.deviceId)) return;
       const name = roster.get(seen.deviceId)?.name;
+      // DV-2 (2026-12-01) — a phone's product hello reached THIS desktop: it is the phone's home
+      // (its stable id, WO-4), which the Devices map tethers it to; a freeway approval says none
+      const home = via === "product" ? roster.localDeviceId() : undefined;
       const remembered = settingsDoc.rememberPhone(
         seen.deviceId,
-        { tailscaleId: seen.tailscaleId, via, name },
+        { tailscaleId: seen.tailscaleId, via, name, ...(home !== undefined ? { home } : {}) },
         roster.currentDeviceId(),
       );
       void remembered.catch((error: unknown) =>
@@ -5217,13 +5220,17 @@ export async function bootstrap(
     // each one folder under this user. The list and its subscription are
     // reads; create, update and delete are audited; Show in Finder changes
     // nothing. A delete stops the profile's sessions first.
-    api.register("agents.profileSets.list", async (_ctx, params) => {
+    api.register("agents.profileSets.list", async (ctx, params) => {
       const parsed = AgentsProfileSetsListParams.safeParse(params ?? {});
       if (!parsed.success)
         throw new RpcCallError("PRECONDITION_FAILED", "expected { refresh? }", false);
       // a refresh is an ask: every sign-in is read again, and the frames that
-      // follow carry them (the answer says `reading`)
-      if (parsed.data.refresh === true) void agents.profiles.readIdentities();
+      // follow carry them (the answer says `reading`). DV-2 (2026-12-01): only
+      // this desktop's own windows and its own phone ask it, as the usage door
+      // reads (UM-D33); a peer daemon, now let in to read (`federate`), is
+      // answered what is held and reads nothing again
+      if (parsed.data.refresh === true && (ownWindow(ctx) || isSelfTailnetPrincipal(ctx.principal)))
+        void agents.profiles.readIdentities();
       return await agents.profiles.sets();
     });
     api.registerSubscription("agents.profileSets.subscribe", async (_ctx, _params, emit) => {

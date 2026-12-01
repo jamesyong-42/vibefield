@@ -206,6 +206,11 @@ export const PhoneFact = z
      * every connect, and the fact is refreshed at most daily (fieldd's `KNOWN_PHONE_REFRESH_MS`),
      * so it is no last-seen time */
     at: z.number().int().nonnegative(),
+    /** DV-2 (2026-12-01; track DV, the Devices map's tether) — the phone's HOME: the stable id (WO-4's
+     * `localDeviceId`) of the desktop its product hello last reached, written by that desktop, and moved by the
+     * next one it reaches. Absent: no desktop has said (a fact from a freeway approval alone, or one written
+     * before DV). ADDITIVE and tolerant: a malformed one drops ALONE, never the fact. */
+    home: z.string().min(1).max(DEVICE_LIMITS.LOCAL_ID_CHARS).optional().catch(undefined),
   })
   .passthrough();
 export type PhoneFact = z.infer<typeof PhoneFact>;

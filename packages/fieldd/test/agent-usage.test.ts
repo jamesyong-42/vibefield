@@ -59,7 +59,7 @@ import {
   type UsageScript,
   unauthenticated,
 } from "./scripted-usage";
-import { helloAs, type RpcErrorShape, until, WsRpc } from "./ws-rpc";
+import { helloAs, until, WsRpc } from "./ws-rpc";
 
 /** Small on purpose: the poller must be observable inside a test's patience. */
 const REFRESH_MS = 60;
@@ -422,7 +422,7 @@ describe("the account usage doors (AR-5d)", () => {
     expect(batch.entries.every((entry) => entry.provider === "scripted")).toBe(true);
   }, 60_000);
 
-  it("D36: a peer-fieldd principal cannot read this device's quota at all", async () => {
+  it("DV-2: a peer-fieldd principal reads the batch this device holds, and its subscription opens", async () => {
     const { daemon, mock } = await setup();
     // the capability path fieldd composes into its own serve URL
     await until(
@@ -469,20 +469,25 @@ describe("the account usage doors (AR-5d)", () => {
     // it IS the peer daemon (the peer preset), so the refusal below is the
     // peer's and not a demoted phone's
     expect(ack.grantedScopes).toEqual([...PEER_FIELDD_SCOPES]);
-    const refused = (await peer.callErr("agents.usage", {})) as RpcErrorShape;
-    expect(refused.data?.kind).toBe("FORBIDDEN_SCOPE");
     // AR-5b: the tailnet preset carried no agent.usage, so the scope wall fired
-    // before the locality wall for a peer; either way the quota never leaves.
-    // *Flipped 2026-11-06 (UM-D8 A): the phone's preset holds agent.usage, so
-    // the peer's does by derivation and the scope wall passes it. The D36 wall
-    // refuses it now: both doors are `local`, this device's quota.*
-    expect(refused.data?.details).toEqual({ method: "agents.usage", locality: "local" });
-    const refusedSub = (await peer.callErr("agents.usage.subscribe", {})) as RpcErrorShape;
-    expect(refusedSub.data?.kind).toBe("FORBIDDEN_SCOPE");
-    expect(refusedSub.data?.details).toEqual({
-      method: "agents.usage.subscribe",
-      locality: "local",
-    });
+    // before the locality wall for a peer. *Flipped 2026-11-06 (UM-D8 A): the
+    // phone's preset holds agent.usage, so the peer's does by derivation, and
+    // the D36 wall refused it: both doors were `local`.* *Flipped 2026-12-01
+    // (DV-2; the page Where Agents Live): both doors leave the device as reads
+    // (`federate`, `stream`), so a peer draws this desktop's meters. It is the
+    // phone's kind of caller: answered the batch held, never a reading of its
+    // own beyond the one a cold read kicks.*
+    const read = AgentAccountUsageBatch.parse(await peer.call("agents.usage", {}));
+    expect(Array.isArray(read.entries)).toBe(true);
+    // a peer's refresh is answered, from what is held (the phone's rule, agent-usage-tailnet.test.ts)
+    const asked = AgentAccountUsageBatch.parse(await peer.call("agents.usage", { refresh: true }));
+    expect(Array.isArray(asked.entries)).toBe(true);
+    const opened = (await peer.call("agents.usage.subscribe", {})) as {
+      subId: string;
+      snapshot: unknown;
+    };
+    expect(typeof opened.subId).toBe("string");
+    expect(AgentAccountUsageBatch.safeParse(opened.snapshot).success).toBe(true);
   }, 30_000);
 });
 

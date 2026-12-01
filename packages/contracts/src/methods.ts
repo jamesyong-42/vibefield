@@ -2889,12 +2889,21 @@ export const METHODS: MethodDef[] = [
   // Finder change nothing. A delete stops the sessions running under the
   // profile first, so it is idempotent only in the sense that deleting a
   // deleted profile is refused as NOT_FOUND, never done twice.
+  // *DV-2 (2026-12-01; track DV, DV-D2 A and DV-D4 A, the page Where Agents
+  // Live): the list and its subscription leave the device, as reads. Every
+  // desktop is a home for agents, and the Devices map and Godview's column draw
+  // each desktop's profiles, so a desktop asks a peer for ITS profiles with
+  // `device` (the D35 convention): the list `federate` (asked of its owner, as
+  // `agent.catalog` is), the subscription `stream` (the owner's frames through
+  // the home's federated proxy). The peer answers from what it holds: a peer
+  // daemon's `refresh` reads no sign-in again (daemon.ts). The mutations stay
+  // `local`: a profile is still made, changed and deleted on its own desktop.*
   defineMethod({
     surface: "product",
     method: "agents.profileSets.list",
     scope: "agent.spawn",
     idempotent: true,
-    locality: "local",
+    locality: "federate",
   }),
   // SP-1 — reachable from the tailnet like services.subscribe (agent.spawn is
   // in the phone's preset): whole `AgentsProfileSetsListResult` frames, the
@@ -2904,7 +2913,7 @@ export const METHODS: MethodDef[] = [
     method: "agents.profileSets.subscribe",
     scope: "agent.spawn",
     idempotent: true,
-    locality: "local",
+    locality: "stream",
     subscription: WHOLE_VALUE_STREAM,
   }),
   defineMethod({
@@ -3077,12 +3086,19 @@ export const METHODS: MethodDef[] = [
     idempotent: false,
     locality: "local",
   }),
+  // *DV-2 (2026-12-01; track DV, the page Where Agents Live): the two usage
+  // doors leave the device as reads, `federate` and `stream` as the profiles'
+  // are, so a desktop draws a peer's meters (`device`). A peer daemon is the
+  // phone's kind of caller here (UM-D8, UM-D33): it is answered the batch its
+  // owner holds, its subscription watches without starting the poll, and its
+  // `refresh` reads nothing again (daemon.ts) — a quota is read on its own
+  // desktop, only for its own windows and its own phone.*
   defineMethod({
     surface: "product",
     method: "agents.usage",
     scope: "agent.usage",
     idempotent: true,
-    locality: "local",
+    locality: "federate",
   }),
   // UM-D8 — reachable from the tailnet (agent.usage is in the phone's preset):
   // whole `AgentAccountUsageBatch` frames, the newest standing, at the stream floor
@@ -3091,7 +3107,7 @@ export const METHODS: MethodDef[] = [
     method: "agents.usage.subscribe",
     scope: "agent.usage",
     idempotent: true,
-    locality: "local",
+    locality: "stream",
     subscription: WHOLE_VALUE_STREAM,
   }),
   // ── agent.* (AR-3 — managed sessions: spawn, resume, the fold) ──

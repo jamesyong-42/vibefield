@@ -219,17 +219,19 @@ describe("index.* and agents.* registry rows (AR-1)", () => {
       },
       // AR-S2 — Agent Profiles (puppeteer's profile sets), on the persona
       // rows' own scope: a profile is what one spawns in
+      // DV-2 (2026-12-01): the list and its subscription leave the device as
+      // reads — a desktop asks a peer for its profiles (`device`)
       {
         method: "agents.profileSets.list",
         scope: "agent.spawn",
         idempotent: true,
-        locality: "local",
+        locality: "federate",
       },
       {
         method: "agents.profileSets.subscribe",
         scope: "agent.spawn",
         idempotent: true,
-        locality: "local",
+        locality: "stream",
       },
       {
         method: "agents.profileSets.create",
@@ -348,12 +350,13 @@ describe("index.* and agents.* registry rows (AR-1)", () => {
       // AR-5d — account usage: a READ of the agent plane, so it rides
       // AR-5b: the account's billing state, a credentialed call per reading —
       // its own scope, not the fold's
-      { method: "agents.usage", scope: "agent.usage", idempotent: true, locality: "local" },
+      // DV-2 (2026-12-01): and leave the device as reads, as the profiles do
+      { method: "agents.usage", scope: "agent.usage", idempotent: true, locality: "federate" },
       {
         method: "agents.usage.subscribe",
         scope: "agent.usage",
         idempotent: true,
-        locality: "local",
+        locality: "stream",
       },
     ]);
   });
@@ -386,6 +389,13 @@ describe("index.* and agents.* registry rows (AR-1)", () => {
       // here: it stays `local` like `index.recent` (the phone dials each
       // desktop; DS-7 may federate it with the ticket)
       "index.session.subscribe",
+      // DV-2 (2026-12-01; the page Where Agents Live) — a desktop's profiles and
+      // its meters, read by its peers for the Devices map and Godview's column;
+      // every agents.* act stays the person's at its own desktop
+      "agents.profileSets.list",
+      "agents.profileSets.subscribe",
+      "agents.usage",
+      "agents.usage.subscribe",
     ]);
     for (const m of METHODS.filter(
       (m) => m.method.startsWith("index.") || m.method.startsWith("agents."),

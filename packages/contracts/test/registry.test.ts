@@ -1173,13 +1173,14 @@ describe("UM-D8 — the phone may read usage", () => {
     }
   });
 
-  it("both usage doors stay local and reach the phone from its own preset; the subscription declares whole batches at the stream floor", () => {
+  it("both usage doors leave the device as reads and reach the phone from its own preset; the subscription declares whole batches at the stream floor", () => {
     const doors = METHODS.filter((m) => m.scope === "agent.usage");
     expect(doors.map((m) => m.method)).toEqual(["agents.usage", "agents.usage.subscribe"]);
     for (const m of doors) {
-      // the quota is THIS desktop's: the phone asks its home, and a peer
-      // daemon meets the D36 wall
-      expect(m.locality, m.method).toBe("local");
+      // the quota is still READ on its own desktop, for its own windows and
+      // phone; DV-2 (2026-12-01) lets a peer ask for what it holds (`device`),
+      // where until then a peer daemon met the D36 wall
+      expect(m.locality, m.method).toBe(m.subscription === undefined ? "federate" : "stream");
       expect(reachableFromTailnet(m), m.method).toBe(true);
       expect(m.guestOk ?? false, m.method).toBe(false);
     }

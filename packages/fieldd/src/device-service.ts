@@ -1174,7 +1174,10 @@ export class DeviceService extends EventEmitter {
     // the review's folds (5) — nor a device ever seen as a desktop, its slice away or not
     const desktop = docHost === true || this.desktopsSeen.has(deviceId);
     const known = desktop ? undefined : this.knownPhones.get(deviceId);
-    return known === undefined ? {} : { phone: { via: known.phone.via, at: known.phone.at } };
+    if (known === undefined) return {};
+    const { via, at, home } = known.phone;
+    // DV-2 — the phone's home, when a desktop has said it (the Devices map's tether)
+    return { phone: { via, at, ...(home !== undefined ? { home } : {}) } };
   }
 
   /** The review's folds (5) — a peer's slice said `docHost`: it is a desktop from now on, and the

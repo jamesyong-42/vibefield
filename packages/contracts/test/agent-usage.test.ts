@@ -26,6 +26,8 @@ const fixture = (name: string): unknown =>
 describe("the agents.usage rows (AR-5d)", () => {
   it("accepts a targeted refresh and rejects malformed refresh requests", () => {
     expect(AgentsUsageParams.parse({})).toEqual({});
+    // DV-2 — the routing key (D35), declared on the strict params
+    expect(AgentsUsageParams.parse({ device: "dev-peer" })).toEqual({ device: "dev-peer" });
     expect(
       AgentsUsageParams.parse({ refresh: true, profileIds: ["claude:native-default"] }),
     ).toEqual({ refresh: true, profileIds: ["claude:native-default"] });
@@ -39,7 +41,7 @@ describe("the agents.usage rows (AR-5d)", () => {
     }
   });
 
-  it("both doors read on agent.usage — their own scope, not the fold's — stay local, and exactly one subscribes", () => {
+  it("both doors read on agent.usage — their own scope, not the fold's — leave the device as reads (DV-2), and exactly one subscribes", () => {
     const rows = METHODS.filter((m) => m.method.startsWith("agents.usage")).map((m) => ({
       method: m.method,
       scope: m.scope,
@@ -52,14 +54,14 @@ describe("the agents.usage rows (AR-5d)", () => {
         method: "agents.usage",
         scope: "agent.usage",
         idempotent: true,
-        locality: "local",
+        locality: "federate",
         subscription: false,
       },
       {
         method: "agents.usage.subscribe",
         scope: "agent.usage",
         idempotent: true,
-        locality: "local",
+        locality: "stream",
         // UM-D8 (A), 2026-11-06 — reachable from the phone's preset now, so it
         // declares its frames (SP-1's lint): whole batches at the stream floor
         subscription: {

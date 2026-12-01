@@ -392,7 +392,7 @@ describe("406 — the account's refused and known phones (Q-PM1, Q-PM2)", () => 
   const remember = async (
     svc: SettingsDocService,
     deviceId: string,
-    seen: { tailscaleId: string; via: "freeway" | "product"; name?: string },
+    seen: { tailscaleId: string; via: "freeway" | "product"; name?: string; home?: string },
   ): Promise<boolean> => (await svc.rememberPhone(deviceId, seen, "dev-a")).wrote;
 
   it("law 2 — ⌘Z never lifts a refusal: undo reverts the settings around it, and its stack never held it", async () => {
@@ -495,6 +495,23 @@ describe("406 — the account's refused and known phones (Q-PM1, Q-PM2)", () => 
     expect(await remember(b, "dev-other", seen)).toBe(false);
     expect(await b.undo()).toEqual({ applied: false, reason: "empty-stack" });
     expect((await b.knownPhones()).size).toBe(0);
+  });
+
+  it("DV-2 — a phone's home: written by the desktop its product hello reached, moved by the next, kept by a freeway sighting", async () => {
+    const svc = make(tempDataDir());
+    const seen = { tailscaleId: "node-phone", via: "product" as const, name: "iPhone" };
+    expect(await remember(svc, "dev-phone", { ...seen, home: "local-mini" })).toBe(true);
+    expect((await svc.knownPhones()).get("dev-phone")?.phone.home).toBe("local-mini");
+    // the same home again moves nothing; a freeway approval says no home, and the one held stands
+    expect(await remember(svc, "dev-phone", { ...seen, home: "local-mini" })).toBe(false);
+    expect(await remember(svc, "dev-phone", { ...seen, via: "freeway" })).toBe(false);
+    expect((await svc.knownPhones()).get("dev-phone")?.phone.home).toBe("local-mini");
+    // its product hello reaching another desktop moves it at once, inside the day's refresh
+    expect(await remember(svc, "dev-phone", { ...seen, home: "local-mbp" })).toBe(true);
+    expect((await svc.knownPhones()).get("dev-phone")?.phone).toMatchObject({
+      via: "product",
+      home: "local-mbp",
+    });
   });
 });
 

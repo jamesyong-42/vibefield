@@ -208,6 +208,9 @@ export const AgentsUsageParams = z
   .object({
     refresh: z.boolean().optional(),
     profileIds: z.array(AgentProfileId).max(256).optional(),
+    /** DV-2 (2026-12-01) — the routing key (D35): another desktop's batch, asked of it through this daemon. The
+     * door strips its own id before the handler reads these params, and a foreign one is carried whole. */
+    device: z.string().min(1).optional(),
   })
   .strict();
 export type AgentsUsageParams = z.infer<typeof AgentsUsageParams>;
