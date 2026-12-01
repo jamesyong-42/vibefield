@@ -1,4 +1,3 @@
-import { runLensKey } from "../../usage/plan-sessions";
 import type { ProfileTab } from "@vibefield/puppeteer-views";
 import type {
   LiveAgentChoice,
@@ -6,6 +5,7 @@ import type {
   LivePlanChoice,
   LiveProjectChoice,
 } from "../../frame/find-door";
+import { runLensKey } from "../../usage/plan-sessions";
 import { choiceNote, type DeviceChoice } from "./device-filter";
 import { agentProfileSet } from "./profile-tabs";
 import type { MonitorAgent } from "./types";
