@@ -70299,6 +70299,20 @@ mint refusal of a malformed ref, and Clear by known ids. BP-S0's documents are M
   problems, all main's (its control run's ten and DROP, M578), and `smoke:market` was green at the 22nd commit. Main's
   ten read the same unlocked with the display on and locked with it off, and DROP follows the display. M585 has each
   run, what the first found, and why the market run holds for the tip. The test Mac: not run, on James's word (M585).
+- **The landing fill (a dated note, 2026-11-30): what the proof bullet above owed.**
+  - **The land.** The line's 24 commits reached local main by one fast-forward, `1570c3aeb3` to `de1439446f`, on
+    2026-11-30 (01:28Z on 2026-12-01), on James's word of that day ("get everything land soon") and his ruling on
+    the one proof (the replay's paragraph above). The frozen install after it exited 0 and the tree read clean.
+    PUSHED 2026-11-30 (01:41Z on 2026-12-01): push 167, origin's main `1570c3aeb3` to `5ba10ffaed` (25 commits: this line's 24 and the truffle EL8's one), read back from the remote.
+  - **The line's one proof.** `pnpm verify` whole, in one command, on the test Mac at the landed commit `de1439446f`,
+    2026-12-01, 01:13Z to 01:25Z (run `v-bp9`): exit 0, 696 s, every stage. vitest 21,131 passed, 0 failed, 22
+    skipped; the Rust tests 716 passed, 0 failed, 15 ignored; the gen check clean. Preflight passed with two
+    warnings: that Mac's built rosettad was older than a source file of its pin, and R23's standing candidate note.
+  - **The per-commit proof's thirteenth commit.** `b07b1a3b8e`, let finish after the stop was asked: 58 suites, each
+    green (2026-12-01, 01:23Z). The chain then stopped by its own stop file, at 13 of the 22 green and none red. The
+    last nine (`62faf60ed7` to `a8e65686fb`) have no per-commit run on these trees.
+  - **Timing rows: none.** No row of this line's per-commit runs was red in a whole run and green alone (the 13, and
+    mend 5's commit).
 - **OWED:**
   - `gate:landing`, with the stills;
   - the smoke rows: BP-S8 is not built (below), and row 31 (`smoke:profile`) on a named profile is still unproven;
@@ -70808,7 +70822,725 @@ in truffle properly". 0.7.31 is what came of it.
   biome and the single-copy check on this commit's tree, and a whole `pnpm verify` on the first cut's tree (the same
   pins and the same two lockfiles, on an earlier base). The landing's own proof and `gate:landing` are owed here as
   a dated note (the landing fill). This record was written before the landing and claims none of it.
+- **The landing fill (a dated note, 2026-11-30): what the Proof bullet above owed.**
+  - **The land.** The one commit reached local main by one fast-forward, `de1439446f` to `5ba10ffaed`, on
+    2026-11-30 (2026-12-01 01:40Z), on James's word that day: "Don't wait mini anymore, do things on this Mac and
+    get everything land soon". The frozen install after it exited 0, took the darwin-arm64 0.7.31 sidecar in place
+    of 0.7.30, and the tree read clean. field-native was not rebuilt by the land. PUSHED the same day (01:41Z on 2026-12-01): push 167, origin's main `1570c3aeb3` to `5ba10ffaed` (25 commits: BP's 24 and this one), read back from the remote.
+  - **The one proof.** James, the same day: "No, per commit proof should only apply when agent working directly on
+    main, for these branched out large lane of work, just one proof per lane land". This line is one commit, and
+    its proof is `pnpm verify` whole, in one command, on the test Mac at the landed commit `5ba10ffaed`, 2026-12-01
+    01:27Z to 01:38Z (run `v-pb1`): exit 0, 689 s, every stage. Preflight OK with two warnings: R23's `acp`
+    candidate, the base's own, and that Mac's built rosettad older than a source file of its pin. Typecheck 28
+    projects; biome 4,504 files; vitest 21,131 passed, 0 failed, 22 skipped; the Rust tests 716 passed, 0 failed,
+    15 ignored; the gen check clean.
+  - **The supply-chain verdict on these bytes.** Two installs answered from the remembered verdict the entry
+    names ("verified 2h ago"): the cut's own, and the one after the land. The test Mac's install of this commit,
+    online and with its own cache, verified afresh with no 0.7.31 row: "Lockfile passes supply-chain policies (669
+    entries in 1.3s)". The verify above began on that tree, already installed; its own offline install changed
+    nothing.
+  - **Not run.** `gate:landing`, `pnpm still` and every smoke, on either Mac: the test Mac's smoke rows were not
+    waited for (James's word above), and no smoke of this Mac was run for a one-commit pin move. The Never seen
+    bullet below stands as written: the sidecar's five changes are never seen here.
 - **Never seen.**
   - No test of this repo drives the five changes through the adopted sidecar. They are proven in truffle's own
     tests, not here.
   - The five changes on a real desk: none has been looked for.
+
+## HR-V0 — DESIGN.md first, and the train: one road for agent history, its proof and what it owes (M587)
+
+**2026-11-30 · on local main: `94f2c25e3f` to `1c351d3737`, the first 18 of a train of 262 commits on
+`5ba10ffaede2a04cf0d2164f8f13d5a0d5770094` (this entry to M601; the last commit is these records). NOT pushed.**
+James ruled all 31 of the track's marks on 2026-11-26; none was left open. Typed: HR-D1 to HR-D5 at the lean ("Good,
+agree with your leans, check everything", 01:14:57Z); HR-D6 and HR-D7 by his words of 01:14:57Z and 01:46:59Z; at
+02:59:16Z, mark by mark, HR-D8 in his own words ("it should not be a toggle, it is more of a one off decision"; neither
+option put to him), HR-D9 ("agree"), HR-D10 in his own words and not the lean (the phone moves with the rest), HR-D12
+and HR-D13 ("ok"); HR-D17 (the sparks' own bulk, 03:22:08Z), HR-D20 (a bulk is a set of folders, 03:35:28Z) and HR-D21
+(both filters, 03:51:39Z) in his own words; HR-D11, HR-D14, HR-D15, HR-D16, HR-D18 and HR-D19 at the lean ("the six
+marks all go with lean", 04:07:36Z). On the page *One Road for History*, from 04:58:27Z to 05:17:24Z: HR-D22 to HR-D31,
+nine at the lean and HR-D28 at the other option, (b): a turn's line stays a count, "Used 9 tools". The build questions
+HR-Q1…HR-Q34 at their leans (2026-11-26 and 11-27), and HR-Q6-1 at its lean (2026-11-28). The law: all transcript
+ingestion goes through rosetta; a session that ever ran in VibeField is always taken in; bringing in is asked only for
+sessions from outside VibeField, once per agent; a bulk is a set of folders and sessions, each in its own store and
+cleared alone; Chat's thread reads rosetta through a conversation view in rosetta's room package; the phone moves
+with it. On 2026-11-30 at 00:39Z James typed "2. i'm away, do tests and land everything soon".
+
+**This slice.** `94f2c25e3f`, `d2c6024583`, `815e0866cb`, `27bdbdce12`, `450adfbd7a`, `e269de7d35`, `59fc91d9e4`, `312408ecf9`,
+`cbe3de4c32`, `5fd64ca09c`, `41c24e7326`, `26c03a8019`, `4f33f99006`, `d212cc3a83`, `f1b35a447b`, `9fcb06f987`,
+`b2d70fee57`, `1c351d3737` (written 2026-11-26 and 11-27).
+- **DESIGN.md §8 and §9, before any view draws them.** History without its gate (the room, the offer, the glass,
+  Setup's ticks; the glass keys on before its past, with the service's phase); the import sign's new group; Settings →
+  History by bulk (bring in, clear, a profile's delete, and the refusal a profile's delete gains with its box ticked);
+  Settings → Sparks and the words of §9 (the Sparks clear's refusal names what its ‹N› counts); the states the design
+  page did not draw, written on their leans (HR-Q33); Chat's thread reads History (TH0-Q1 reversed at its source, the
+  new lines, the view's tokens); a reply as it arrives (the tail and its caret); the phone's thread from History, its
+  hold and its History's words; the tools' line, one for each stretch between replies, with its glyph and chevron;
+  what the thread draws for a turn's other parts, an older History service and a conversation History does not hold;
+  the record keeps every failed turn and the thread draws its line only where no end is recorded; the phone's looks.
+- **What is real here:** words and constants alone. At these 18 commits no view draws them; the later slices build
+  to them (HR-V3, HR-V4, HR-V5, HR-V5b, HR-V7), and HR-V8 takes out the passages their code retired.
+- **Proof on this train, 2026-11-30, each commit alone** (the per-commit run below): the walls and the literal lint at
+  each of the 18; the related vitest of the five packages whose tests read DESIGN.md (contracts, electron-shell,
+  field-app, plugin-simulator, sound) at each; bundle at each. All green. fieldd's seven files that read DESIGN.md:
+  the focused run (below). fieldd's whole suite: none at these trees; it ran next at `50e1f269ea` (HR-V1).
+
+**The train, its proof and what it owes (this entry to M601; each slice's entry cites its own checks).**
+
+- **What it is.** 262 commits in the design's slice order (the line was built in wave order): HR-V0, HR-V1, the later
+  slices' contracts, EL8 puppeteer 0.4.17, HR-V1b, EL8 rosetta 0.1.12, HR-V2, HR-V3, HR-V4, HR-V5, EL8 rosetta 0.1.12's
+  Swift plane, HR-V5b's Mac half, HR-V7, HR-V5b's phone half, HR-V8, then ten late mends of HR-V5 and HR-V7 and one
+  comment sweep. HR-V6 (the record shrinks) is designed and held, on no commit of the train: it ships at James's word
+  that the phone runs HR-V7's build (HR-Q4).
+- **The cut, its folds and the one stand-in (all 2026-11-30).** The line's 271 commits (one of them divided in two
+  at the cut, one file each) were cut as 272 in slice order, then folded to 265, then to 262. Each fold put a test or
+  record line into the commit that broke it, so that each commit is green alone. The top's tree,
+  `b7541823787c187348c9649b1781d2a38bbb2fd3`, was the same at 272, 265 and 262; that equality was held on the base
+  the train was cut on (`cccb2e4ebf93ccb1005e0e17e461634888115f3f`), not on `5ba10ffaede2a04cf0d2164f8f13d5a0d5770094`.
+  - 272 → 265: seven commits went into the commits they mend: a glyph test's line into `8ce96d74e6`; the Settings
+    rail test's line into `2257654850`; the clears' fakes answering `written()`, each hunk into the commit that
+    introduced its fake (`61b52bbc44`, `07df8a8a86`, `6fcf842438`, `255bbe821a`, `19851fc16d`, `477cf9316b`);
+    the clear moved onto the record's `wouldPublish` whole into `07df8a8a86`; the clear moved onto the line's ports
+    whole into `6fcf842438`; a test's format into `42c40631f1`; Try again's look into `24a5a1497c`. Moved, not
+    folded: HR-V5b's Mac commits stand before the phone's slice (the phone's mirror of the stream golden needs its
+    origin first), and biome's rider for Chat's thread goldens stands before the first commit that adds one.
+  - 265 → 262: the bundle report's admission of the gallery's sheet whole into `eda4bc3e62`; the package census's
+    shape lines split between `fe3d174160` and `fa69c4721c`; a census commit whole into `048c986bc3`. The receiving
+    commits `fe3d174160` and `fa69c4721c` carry a later census's byte figures, each message says so: `census:assert`
+    reads names and counts, never bytes.
+  - **The one stand-in:** `written: () => true,` in `spark-history-clear.test.ts`'s env record, at the eleven commits
+    `6fcf842438`, `08c80caa0d` to `eac745ef43`. The real line, `written: () => setup.orphan === undefined` with its
+    two comment lines, arrives in `477cf9316b`, the commit that defines `Setup.orphan`. It is the only line on the
+    train that no commit of the line held; both messages say so.
+  - Every message keeps its author and date; a receiving commit's message says what it holds.
+- **PROVEN AT THE EARLIER BASE: every commit on its own tree.** The 262 cut on `cccb2e4eb` (top `68bceddde`), on
+  2026-11-30, on James's Mac, each check through the load gate, none while the Mac slept (its wake time read around
+  each hold). None of the checks in this part ran on the landed line; what ran there is the next part.
+- **The per-commit suites, each commit alone, in the shape it commits** (the registry's releases its lock names). At
+  every commit: the import walls (`check:walls`) and the literal lint (`check-agent-catalog.mjs --literals`). Where its
+  files reach them: biome check on the commit's own files (196 commits); the typecheck of each touched package and its
+  dependents, and of every package at a global file (1,338 runs); the related vitest of every picked package but
+  fieldd (1,631 runs: the commit's changed files, the tests that open a changed file by path, and each package's
+  folder-walking tests; whole suites at the global-file commits; `--maxWorkers=4`); `check-ios-fixtures` (74 commits);
+  `gen:check` (29); the kit's `xcodebuild build-for-testing` (5). **3,797 results on the 262's trees, all green.**
+  **bundle** (the shell's build, then `bundle:assert` and `census:assert`), run at every commit that picks
+  electron-shell's tests, at the train's first and last commits, and at each commit that changes
+  `scripts/bundle-report.mjs` or the package census: on the 262, 174 of 174 green by tree (the run ended 20:50Z). On the
+  265 it had shown the two spans the last fold mended, and nothing else: `bundle:assert` red at the 265's positions 150
+  to 161 and 163, `census:assert` at 152, 153 and 155 to 157. A suite already green for a commit's tree was not run again; biome and
+  the vitest picks follow a commit's diff, so they were run again for each (parent, tree) pair no earlier commit had.
+  - Reds found and how they went. Every red the run met was the line's own order or the cut's, never a hunk's: the
+    glyph and rail rows, the fakes' typecheck at the clears' commits, biome over the chat-thread goldens, the
+    phone's mirror before its origin, the off pill's row, then on the 265 bundle red at positions 150 to 163 and
+    census red at 152 to 157. Each was folded or moved away (above); the fold's own red (a `Setup.orphan` read before
+    it existed) is the stand-in. On the 262 the fourteen trees the last fold made were run again, all green.
+- **fieldd, as decided in the build on 2026-11-30 (16:55Z; not James's ruling).** James was told this rule and its cost
+  on 2026-11-30 (fieldd's whole suite at every commit would hold the Mac's one heavy-run slot about 37 hours); he has
+  not answered. fieldd's typecheck:
+  at every commit, green at 262 of 262 (144 run on 2026-11-30, ending 21:25Z; 118 carried by a commit of the same
+  tree; no red); fieldd's WHOLE suite at the slice ends;
+  and fieldd's focused files per commit in short holds.
+  - **The whole suite** (serial, `CI=1`; rosettad 0.1.12 built from `594be3cb5`, sha256 `03a05aa8bbd2d313…`, except
+    at HR-V1's end, which ran 0.1.11's):
+    - at `50e1f269ea` (HR-V1's end): 359 files passed, 5 skipped; 5,577 tests passed, 15 skipped; 1,360 s, 19:51Z to
+      20:14Z.
+    - at `ddffa7a9b0` (HR-V2's end): 365 files, 5 skipped; 5,872 passed, 15 skipped; 1,392 s, 19:08Z to 19:31Z.
+    - at `ab25d54a19` (HR-V4's end): 369 files, 5 skipped; 6,014 passed, 15 skipped; 1,380 s, 18:21Z to 18:44Z.
+    - at `1b409de264` (HR-V5's end): 371 files, 5 skipped; 6,029 passed, 15 skipped; 1,435 s, 17:56Z to 18:20Z.
+    - at `780a03215d` (HR-V5b's end): two runs. The first, 07:55Z (1,483 s), red at four tests in two files and ten
+      more skipped, every one ENOENT on the rosetta checkout's fixtures folder the run's tree lacked (an
+      environment fault, before any assertion); the other 364 files green. The seven files that read that folder
+      again with the checkout in place, 08:36Z: 190 passed, 0 skipped.
+    - at the top, `1d3766ea66`: 371 files, 5 skipped (the packaged rows among them); 6,033 passed, 15 skipped;
+      1,497 s, 07:07Z to 07:32Z.
+    - HR-V8's end (`2be6006662`): no whole run exists at that tree. At it, fieldd's, contracts' and field-native's
+      subtrees equal the top's, where fieldd's whole suite ran green. Its DESIGN.md differs from the top's, and the
+      seven fieldd test files that read DESIGN.md are planned in the focused batch at `94b6c1e83a`, whose tree equals
+      that tree in every file fieldd's tests read (the two differ in `docs/` and one field-app test alone). That batch
+      did not run.
+    - Each of these trees is the 262's at that position (compared by tree id).
+  - **Counted:** 135 commits change fieldd or a file fieldd's tests open by path. Four had the whole suite at their own
+    tree (`50e1f269ea`, `ddffa7a9b0`, `ab25d54a19`, `1b409de264`). **The other 131 had it run only at a later commit:**
+    23 at `50e1f269ea`, 54 at `ddffa7a9b0`, 38 at `ab25d54a19`, 6 at `1b409de264`, 3 at `780a03215d` and 7 at the
+    top. Counted from the focused plan's commit list (its rule: a commit that touches `packages/fieldd/` or a file a
+    fieldd test opens by path), mapped onto the 262; none of the 135 was folded away.
+  - **The focused files** (66 batches over the 135 commits, about 394 minutes planned; per commit the fieldd tests it
+    changes or adds, those that open a changed file by path, those named for a changed source file and those that
+    import one directly): **batches 1 to 6 ran, and only they**, 2026-11-30 20:46Z to 21:33Z, each in a hold of its
+    own: the seven fieldd files that read DESIGN.md at `94f2c25e3f` to `e269de7d35`, 482 of 482 tests green at each.
+    Batches 7 to 66 did not run.
+- **At the top's tree, beside the per-commit run:** `pnpm test:rust` (716 passed, 15 ignored; 210 s); fieldd's
+  real-binary rows `agent-index-search` and `agent-runtime` (63 passed) and field-app's History witness (3 passed),
+  each with the 0.1.12 rosettad; field-app's whole suite (497 files and 7,083 tests passed, 1 file and 3 tests
+  skipped), electron-shell's (275 files, 4,540 passed, 3 skipped), contracts' (96 files, 2,714 passed);
+  `pnpm typecheck` (28 projects); `pnpm preflight` (OK, its one standing warning, acp); `render --prod --check`;
+  `check:walls`; the literal lint; `check-ios-fixtures` (490 copies, 115 pins); `gen:check`; biome check over every
+  file the train changes against its base (257 checked); `pnpm lint`; `check:deps`; `check:retired`;
+  `check:web-markers`; `icons:check`; `check:bundled-plugins`; `bundle:assert` (initial 1053.8 KB raw, 281.5 KB gz)
+  and `census:assert`; the kit's `build-for-testing`. Some ran on the tree before the comment sweep (`1d3766ea66`,
+  19 comment lines in 13 field-app files); field-app's whole suite, the typecheck and biome on those 13 files ran
+  again after it.
+- **The kit's whole `xcodebuild test`, at the train's top** (2026-11-30, launched after 21:07:47Z, ended before
+  21:12:01Z, the wake time unmoved; the kit's subtree `apps/ios/VibeFieldKit` = `c91bded4c4be…`; rosetta's Swift plane
+  0.1.12, truffle 0.7.29, ghosttea 0.16.3; no network fetch in the log; the iPhone 17 Pro simulator Shutdown before and
+  after): **RED, exit 65, 244 s.** 17 of 17 targets ran, 15 green and 2 red; 3,354 tests, 2 red, 20 skipped. Green:
+  FieldAgentsTests (106), FieldFreewayTests (58), FieldHistoryTests (548), FieldHomeTests (905), FieldInputTests
+  (209), FieldLockTests (24), FieldMeshTests (341), FieldProductTests (428), FieldRoutedTerminalTests (185),
+  FieldSettingsTests (48), FieldSplashTests (23), FieldSwarmTests (46), FieldTerminalTests (205), FieldWorkspaceTests
+  (38), SwarmPhysicsTests (29).
+  - **Red, FieldDesignTests** (101 tests): `SparkStarStillTests`, "each still SparkStar.metal draws is the engine's
+    picture, within the bound", 58 issues, every still out of bound (37 framed-light, 18 framed-dark, 3 free-night).
+    Its first line: `SparkStarStillTests.swift:197:7: Expectation failed: (measure → Measure(id:
+    "48-framed-light-hello-4211", pixels: 20736, max: 64, mean: 1.3892746913580247, within: 0.8186246141975309,
+    past32: 55)`. Main's own: the ledger records it at Track PF (M516, M518: "fails 58 stills against its goldens on
+    this simulator"). Its inputs (`Sources/FieldDesign`, `Tests/FieldDesignTests`, `SparkStar.metal` and every still
+    golden) are byte-equal at the train's base and top. The reading: host-bound goldens, still not explained; on the
+    test Mac at main `f8e941eeba1c` the same stills pass (as stated to these records on 2026-11-30; the whole kit test there 3,263 rows,
+    3,260 passed, 3 skipped, 0 failed: that Mac's record).
+  - **Red, FieldWebTests** (60 tests): `HostRowsTests`, "W2: the test identity was made for this run, imports, and a
+    TLS listener serves with it": `HostRowsTests.swift:141:19: Issue recorded`, "SP4C: the rig identity was not made
+    for this run (make-rig-identity.sh); this row did not run". The row records that issue by design when the rig
+    identity was not made for the run; the rig rows skip with the same words (17 of the 20 skips). Its inputs
+    (`Sources/FieldWeb`, `Tests/FieldWebTests`) are byte-equal at the train's base and top. Found: the kit's whole
+    command is red on a Mac that has not run `make-rig-identity.sh`, and `apps/ios/README.md` does not mention it. The
+    reading: red by design here; on the test Mac its runner makes the identity and W2 passes (that Mac's record).
+  - Neither red's files are touched by any commit of this train. The same test was NOT run at the train's base: the
+    base pins rosetta's Swift plane 0.1.6, and resolving it would be a network fetch.
+- **The smokes, on James's Mac, three blocks on 2026-11-30, each in one hold, its wake time unmoved, on AC power.**
+  - **Block 1 (00:55Z to 01:13Z, James away by his word of 00:39Z)**, on the line the train was cut from as it stood
+    at 00:43Z, in the dev overlay (rosetta's release tree `8e7d4e6`, whose tree is 0.1.12's; puppeteer's 0.4.16
+    tree), not on this train's trees:
+    - `smoke:godview` with rosettad: RED, twice, the same facts. Its whole failure: "Polaris's thread following its
+      spine: two sessions in order, the media line's reply in the second, a picture and a video did not happen within
+      90000ms" (`"pictures":2,"videos":[]`). The rung's reader missed a video drawn inside the room's media rail. Every
+      rung after it did not run.
+    - `smoke:godview` without rosettad: RED, twice, the same facts: "the agent's reply drawn in the flow did not happen
+      within 15000ms" (`"conv":null`, `"sessions":[]`, `"replies":0`). The rung had no arm for an index not set up, and
+      the thread drew a blank there. Every rung after it did not run.
+    - `smoke:first-run`, the night walk: RED once, in the frozen-frame class: "on the live field the glass is not the
+      field's (data-glass) · on the live field the page's own logo is not hidden · the field did not hold its frame:
+      its two captures with the field's glass differ by 0.25 (at most 0.1)". GREEN on its one re-run (30 s). No
+      commit of this train draws that part of the first run (read, not run at main).
+    - `smoke:chat-night`: GREEN, no problem.
+    - rosetta's five window tests (image-strips, image-gallery, activity-fold, history-window, transcript-loading):
+      PASS on this Mac in visible windows on `8e7d4e6` (= rosetta 0.1.12's tree).
+  - **Block 2 (02:08Z to 02:17Z; James's idle time 5,168 s before the take)**, on the line with the three mends that
+    are `45d4fc54a1`, `4e15af997a` and `6e5a5ab1ba` here, overlay as in block 1:
+    - `smoke:godview` with rosettad: rung 11m GREEN in full ("1 picture and 1 video tile (idle)"), the smoke RED at a
+      rung never reached before: "the seeded session's row to offer Resume did not happen within 30000ms" (the rung
+      chose the project's first row, since HR-D1 a live run of the smoke's own). Mended by `bb50ebf028`. The rest of
+      the smoke after that rung did not run in this block.
+    - `smoke:godview` without rosettad: GREEN; every rung after 11m ran.
+    - The packaged agents check: 3 rows passed on a stage in the overlay shape (an older rosettad and
+      puppeteer's 0.4.16 tree staged; the check starts neither): the role adds 144.8 ms (median of 20 runs, budget 250
+      ms); a relaunched packaged fieldd ready in 365.2 ms and its launchers' gateway in 468.4 ms (a launcher waits
+      8,000 ms). Unsigned and dev-keyed: "runtime only; release signature not checked".
+  - **Block 3 (05:53Z to 05:58Z), on James's typed word "run them" (about 05:40Z)**, on this train's tree as it stood
+    before the comment sweep and before the folds (the folds kept the top's tree), in the committed shape, with the
+    0.1.12 rosettad: `smoke:godview` with rosettad GREEN (146 s); without rosettad GREEN (109 s); `smoke:chat-night`
+    GREEN, no problem (24 s). Each on its first run. James's idle time read 751 s after the take and 1,058 s at the end.
+  - **Not run at the earlier base: `smoke:canvas` and the rest of `gate:landing`'s rows.** Main's own `smoke:canvas` reds,
+    as the entry *WO (mend C)* (M578) records them, at main
+    `2f9474802a` on 2026-11-30: on James's Mac, RED at ten problems: MORE, NOTE and AT WORK's eight. On a test Mac,
+    ten problems of main's control run there, which that entry does not name one by one. NOTE and HN-3 come and go
+    at main on the test Mac too. DROP is main's by source and not shown at main by a run (0 of 1 at main on James's
+    Mac).
+- **ON THE LANDED LINE.** The train was replayed onto the landed base, `5ba10ffaede2a04cf0d2164f8f13d5a0d5770094`: in two hops, with rerere off. The first hop went onto a stand-in base: BP's code tip `3ead1f2dd9` with the truffle EL8's ten non-ledger files laid on it as one commit. The landed base differs from that stand-in in four documents alone (`DESIGN.md`, `docs/DECISIONS.md`, `docs/LANDED.md`, `docs/ROADMAP.md`). It took 262 commits and five stops, each resolved by a script (`siblings.lock.json`'s note at the three EL8s, by sentence; ROADMAP's header paragraph twice, in date order), and three commit messages were edited there (the census commits', to say whose figures their bullets hold). The second hop went onto the landed base: 262 commits and two stops, both at ROADMAP's header paragraph, which BP's records had rewritten: one resolved by hand (the base's paragraph kept word for word, this track's sentence of 2026-11-27 set in it in date order), one by the script. The three EL8
+  commits' locks were regenerated by an install on the first hop, with `pnpm preflight` and
+  `node scripts/siblings.mjs render --prod --check` green at each; the second hop carried them byte for byte.
+  - **The commits were NOT proven again one by one on the landed base.** James ruled it on 2026-12-01 (about 01:08Z):
+    "No, per commit proof should only apply when agent working directly on main, for these branched out large lane of work, just one proof per lane land". A per-commit typecheck and bundle pass had begun on the replayed trees:
+    15 of 262 commits, all green, then stopped on that ruling.
+  - **The proof of the landed line:** the whole `pnpm verify` at the exact landed commit: run on the test Mac at this commit before the land, after these records were cut, so its figures are not in this entry: they are its landing fill. What stood when this was written: the whole `pnpm verify` GREEN on the test Mac at the first hop's tip `f9d474ff9f` (2026-12-01 01:03:50Z, 719 s; vitest 22,175 passed, 0 failed, 22 skipped; cargo 716 passed; preflight OK, 1 warning: that Mac's record), a tree that differs from this line's in the four documents and in the appended commit's six lines of `pnpm-workspace.yaml`. The kit's
+    whole `xcodebuild test` there: run on the test Mac at this commit before the land; its figures are the landing fill too.
+  - **The landing smokes**, by row, each with its day, its Mac and the screen's state (locked or not), each red named
+    with whether main shows it: all on James's Mac on 2026-12-01 (UTC), on the first hop's tip `f9d474ff9f` with rosettad built from `594be3cb5`, the screen LOCKED throughout (locked since 2026-11-30T17:19:51Z, no input for over 30,000 s; `kern.waketime` unmoved across each hold). The first hold (01:28:29Z to 01:38:55Z): `smoke:godview` with rosettad GREEN (146 s); without rosettad GREEN (109 s); `smoke:chat-night` GREEN (21 s); `smoke:first-run` RED on its first run (93 s: the day, night and no-webgpu walks green; the catalog walk red in 6 s, "by day the catalog showed 0 frames, not 13" and the lines that follow from it), GREEN on its one re-run (199 s: day 30 s, night 31 s, no-webgpu 25 s, the catalog walk 113 s with 118 shots and 58 faces by day and by night). The second hold (01:39:40Z to 01:55:27Z, no rosettad): `smoke:canvas` RED (897 s) at ten problems, main's ten word for word and nothing else (MORE; NOTE; AT WORK DRAW's three; AT WORK REST; AT WORK RING's two; AT WORK STAGE's two); DROP and HAND did not show. The market smoke GREEN (42 s: its listed, tampered, forged and offline runs, 0 problems). **The packaged agents check did NOT run on this line:** its stage's package step stopped (Electron's dist missing in the stage's tree) and the stage was not made again; it is owed. A control for the catalog walk (the hold 01:23:30Z to 01:27:44Z, the screen locked): at main `1570c3aeb3` RED (121 s, 118 shots: "by day t1 on --vf-chrome-solid could not be cut from its capture" and lines like it); at the earlier base's tip `68bceddde2` GREEN (113 s, 118 shots), where it had been RED in 6 s about an hour before ("0 frames, not 13"). These smokes ran on the first hop's trees. The landed commits' trees equal them in every file but the four documents, compared commit by commit (262 of 262, none failing); the appended commit then moves `pnpm-workspace.yaml` alone.
+  - **One commit appended after the train,** `c7af21fc8d`, drops rosetta's two 0.1.12 release-age rows from
+    `pnpm-workspace.yaml`. Its proof: a frozen install in a fresh worktree, whose supply-chain line reads
+    "Lockfile passes supply-chain policies (669 entries in 1.1s)", with no exclude row for rosetta and `pnpm-lock.yaml` unchanged by its sum. pnpm keys its remembered verdict on the lockfile's content and the policy's values; this commit changes the values, so the install verified afresh.
+- **CHANGED AND NOT RUN.**
+  - **The per-commit suites on the landed base:** not run, by James's ruling of 2026-12-01 (quoted above); the landed
+    line's one proof is the verify, the kit's test and the smokes above.
+  - `smoke:first-run` at the earlier base: its night walk ran on the line in the overlay shape (block 1), never on this
+    train's trees there; the three other walks never. On the landed line: the smokes' rows above. Its catalog walk:
+    red and green by turns under a locked screen, on main as on the train (the control above: main red, the train's earlier tip green; the first hop's tip red once, green on its re-run). Not the train's by those runs. **Owed: the catalog walk with the screen unlocked.**
+  - The packaged agents check: on the line's stage in the overlay shape, dev-keyed and unsigned. **A signed check is
+    not run:** `--require-signed` checks the Developer ID signature, which only a package signed with James's
+    identity carries, and making one on this Mac needs that identity from his keychain: his act, not the build's.
+  - **The kit's control at the earlier base is not run:** the base pins rosetta's Swift plane 0.1.6, every package folder
+    the build had held 0.1.12 checked out, and resolving 0.1.6 may fetch from the network; it was stopped before any
+    fetch.
+  - dev-runner's `smoke-daemons-census.test.mjs`, a test that reads other processes: not run at the 15 commits of the
+    265 whose files it reads, nor on any tree of this train (no per-process read is run on James's Mac).
+    electron-shell's three tests that read other processes (`smoke-first-run`, `smoke-profile`, `typed-agent`): not
+    run at the 20 commits of the 265 whose files they read; green only inside electron-shell's whole suite at the
+    earlier top (2026-11-30, 06:03Z).
+  - Three Electron runs at their own commits: `smoke:first-run` at `db818c5406`, and the smokes whose harness
+    `45d4fc54a1` and `6e5a5ab1ba` change (no root script runs them alone; `gate:landing` does). Not run at those
+    commits; the Godview smokes ran at the earlier top (block 3).
+  - `cargo fmt` and `cargo clippy` over the train's one Rust change (field-native's generated `registries.rs`, four
+    lines, at `f21ffc7f57`): not run at the earlier base. `cargo test -p field-native` at that commit: not run;
+    `cargo test --workspace` ran green at the earlier top.
+  - The smokes of block 3 ran on a tree that differs from the earlier top's by the comment sweep alone.
+  - `gate:landing`'s rows the landing smokes' line does not name: not run.
+- **OWED.**
+  - **rosetta's Atlas check, waived by James for this release.** On 2026-11-30 at 00:32Z (2026-11-29 in his local day,
+    US Pacific) he typed `waive Atlas for this release`. The check (the Atlas tool's `check` of rosetta's code against
+    its `atlas/` intent, expected exit 0 and no dangling marker; its tool lives in James's own checkout) was not run on
+    rosetta 0.1.12, which this train pins; it is owed as the first follow-up on rosetta's main.
+  - For main, found with the kit's run: `apps/ios/README.md` should say that its whole kit command needs
+    `make-rig-identity.sh` first.
+  - Never seen, owed by James (no run here could make them): a real Claude Code at a rewind, a compaction and a `/clear`,
+    and Codex in a live run; the restart figures and the thread's frame rate on his own history; a recorded video
+    playing in the packaged app (History's room and Chat's thread) and on the phone over ranged reads; the app with
+    one profile and nothing brought in; the phone on a device.
+- **The records.** In this train's last commit: these entries, and ROADMAP's and DECISIONS' HR lines as that commit
+  carries them. Owed in the design corpus, which main does not carry: the build's seams file as
+  `draft/history-refactor/seams.md` (so the `S<n>` citations in the code's comments resolve), the design doc as
+  `draft/thinking-history-refactor.md` with its Status flipped and the build questions folded in, the petitions'
+  rows, the errata at source in `thinking-ar-data-topology.md` (AR-D18, AR-D19) and `thinking-ar-history-room.md`, and
+  the deltas of design-04 and design-06.
+
+## HR-V1 — the marks record: a session that ran here is marked, a cleared one is tombed (M588)
+
+**2026-11-30 · on local main: `f21ffc7f57`, `254576063b`, `a80df09bd7`, `88d29b1d73`, `05de2f19aa`, `a68da87445`,
+`8c785abbfd`, `50e1f269ea` (written 2026-11-26 to 11-28). NOT pushed.**
+HR-D1 (a session that ever ran in VibeField is always taken in) and HR-D13 (what is not marked is "from outside").
+
+- **The contract (`f21ffc7f57`).** A marks line: a session that ran here is marked, a cleared one tombed. A line this
+  build cannot read is skipped, never taken as a forgery, and a tomb is undone only by a later move (`88d29b1d73`); a
+  line holds its place by its kind, seq and Mac alone, and a missing `at`, a `v` of 0 or a long kind is skipped
+  (`05de2f19aa`). Its one generated Rust row, in field-native's `registries.rs`, is the train's only Rust change.
+- **The runtime says when a run holds a session** (`254576063b`, `a80df09bd7`): at its entry, at each change, at every
+  start inside it; a start is heard on the runtime's rail, so an attach's replays are said, at the time of the move.
+- **The store (`a68da87445`, `8c785abbfd`).** A signed record (`index/marks.jsonl` and its key). It survives a folder
+  at its path, a death inside a set-aside and a record moved under it.
+- **Wired (`50e1f269ea`).** fieldd builds the marks store at boot, audited as the system actor; every statement that a
+  run holds a session is a mark; the session records seed it at every boot; the index folder is made 0700 when it
+  grants group or others anything; `index.clear`'s folder mover keeps the marks (until HR-V2 retires the mover).
+- **Not yet at this slice's end:** no publish reads the marks: the record of stores that does is HR-V2's.
+- **Proven at the earlier base (2026-11-30, each commit alone):** the walls and the literal lint at all 8; biome at 8; the
+  iOS fixtures check and `gen:check` at 4; typechecks, fieldd's among them, at all 8 (132 runs); related vitest of
+  every picked package but fieldd (131 runs); bundle at 8. All green. **fieldd's whole suite at `50e1f269ea`:** 359
+  files passed, 5 skipped; 5,577 tests passed, 15 skipped (rosettad 0.1.11; 19:51Z to 20:14Z). Six of these commits
+  are in fieldd's focused run (M587).
+- **By their messages:** each commit's own focused checks, run on the line on the day it was written, in the shape
+  the line had then; none on these trees.
+- **Not run:** `cargo fmt`, `cargo clippy` and `cargo test -p field-native` at `f21ffc7f57` (M587).
+
+## HR — the later slices' contracts: the record in format 2, rosetta's stores mirrored, History's doors, the spine and the streamed reply (M589)
+
+**2026-11-30 · on local main: `af2e3234e1`, `ce2fe85e7b`, `6866c707fb` (written 2026-11-26 and 11-27).
+NOT pushed.**
+
+- **Contracts first (`af2e3234e1`).** `IndexEnrollmentRecordV2`, the record as VibeField writes it (rosetta's keys plus
+  bulk, brought in, retired, generations, cleared at, profile, set; `INDEX_SETS`' bounds), with tolerant mirrors of
+  rosetta's store routes; `history-bulks.ts` (`BulkId`, `index.bulks` and its clear, the refusal words, the sparks'
+  own bulk); four method rows; `IndexStatus.clearedAt`; a profile's delete with `history`; the spark's
+  `historyClearedAt`; the spine's `session` line and the streamed reply's `partial` and `partial-clear` frames;
+  fixtures for each, new.
+- **Additive, and inert at this slice:** the four doors have no handler until HR-V4 wires them (`059520cbc3`); an
+  older fieldd, and this one until then, answers METHOD_NOT_FOUND. No reader changes behaviour: today's switches pass
+  the new line kind and frames over.
+- The spark-history doors sit on the window's own scope, and History's kept bytes may be unmeasured (`ce2fe85e7b`);
+  two fixtures are what the other side writes (`6866c707fb`).
+- **Proven at the earlier base (2026-11-30):** at each of the 3: the walls, the literal lint, biome, the iOS fixtures check,
+  `gen:check`, the typechecks (75 runs, fieldd's among them), related vitest of every picked package but fieldd (73
+  runs), bundle. All green. fieldd's whole suite: none here; next at `ddffa7a9b0`. All three are in the focused run.
+
+## EL8: puppeteer 0.4.17 — a forked session's id reaches the host, and a Codex app-server is ready once its socket accepts (M590)
+
+**2026-11-30 · on local main: `9c9a6a3f7a` and `7683ab1d3d` (the dev overlay's two mends, written 2026-11-27 and
+11-28) and `4a31633602` (the EL8, written 2026-11-29). Upstream: v0.4.17 = `2dd6bdd0`, puppeteer release #139,
+published 2026-11-28 07:45Z to 07:48Z; it carries 0.4.16 (release #132), never pinned here. NOT pushed.**
+
+- **What VibeField takes from it:** `session:forked`, which fieldd's runtime reads from HR-V1b on, and a run's
+  continuation saying its id is provisional until its adapter names the session (#129, #130, #134); a Claude `/clear`
+  made while no host listened replayed at the next attach (#131); a thread started, resumed or forked inside a managed
+  Codex TUI followed (#133); a managed profile's run owning its root (#135); `AgentHost.terminalInputSeen` (0.4.16),
+  which HR-V1b answers; adapter-codex's `ready()` waiting for the app-server socket to accept (#138, 0.4.17: a race
+  of about 3 in 1,000 starts).
+- **The event.** `siblings.lock.json`'s revision and `release.npm`; the seven override rows and `PIN_EXPECTATIONS`;
+  `pnpm-lock.yaml` regenerated by an install, never by hand; the views patch carried (renamed to 0.4.17, its text
+  unchanged); the phone goldens re-blessed by their one writer, moving by their version stamp alone, and the kit's
+  nine mirrors copied from them. No release-age row for 0.4.17 (past pnpm's window when the pin moved).
+- **The overlay's two mends (`9c9a6a3f7a`, `7683ab1d3d`) touch the dev overlay alone:** a linked package's committed
+  patch no longer stops the overlay's install; a puppeteer-views module loaded by its path is read overlaid. The
+  committed shape is untouched.
+- **Proven at the earlier base (2026-11-30).** The cut: the lock set back to the row before, an install with the old
+  release-age rows for that one install, then the frozen install without them; `pnpm preflight` (OK, its one standing
+  warning, acp) and `node scripts/siblings.mjs render --prod --check` green on the EL8 commit; the goldens' writer
+  ("unchanged"), `check:ios-fixtures`, the parity and Swarm rows (57 passed), the three consumers' typechecks, the
+  literal lint. The per-commit run at all 3: the walls, the literal lint, biome; at `4a31633602` also the iOS
+  fixtures check, `gen:check`, every package's typecheck and the kit's `build-for-testing`; related vitest (32 runs);
+  bundle at 2. All green. fieldd's whole suite: none here; next at `ddffa7a9b0`.
+- **By its message, on the line (2026-11-29):** field-app's and electron-shell's typechecks were red on rosetta's
+  exports alone in the line's order. On this train no code that reads them stands before rosetta's EL8, and both are
+  green at `4a31633602`.
+- **On the landed line:** its lock as the replay's first hop regenerated it by an install, with preflight and
+  `render --check` green there, carried byte for byte (M587).
+
+## HR-V1b — marks from a fork's id and from a start heard before entry, and a person's input in a run's pane (M591)
+
+**2026-11-30 · on local main: `7df0a3a584`, `5b0468f7a0` (written 2026-11-28). NOT pushed.**
+HR-Q30 (accepted): a Kimi pane on This Mac binds the one new Kimi session in its folder only once you have typed in
+that pane.
+
+- **A fork's id is marked (`7df0a3a584`)**, said `learned: "fork"`, from the run's record, with no spark: it ran here,
+  but it is not the conversation the spark's run is in, so the spine never takes it as the run's move.
+- **A start heard before fieldd's entry is kept** (one line per id, at most 8 per run and 256 runs, in memory only)
+  and said with its own time right after the entry. An agent that changes its session twice before fieldd writes its
+  first record has its earlier session marked, where it was "from outside" before.
+- **The agent host answers whether a person typed in the run's pane (`5b0468f7a0`):** true once a person's input has
+  reached that terminal since its spawn; never the host's own writes; a person who types after a host prompt is not
+  told apart and the run stays unbound (the closed side).
+- **Not here:** HR-P2's second half, a pane followed live to the session its agent moved to (HR-Q17); the joint run
+  with puppeteer's real Kimi observer (fieldd imports no adapter, walls R20 to R22).
+- **Proven at the earlier base (2026-11-30):** at both: the walls, the literal lint, biome, typechecks with fieldd's (16
+  runs), related vitest (16), bundle. All green. Both are in the focused run. fieldd's whole suite: next at
+  `ddffa7a9b0`.
+
+## EL8: rosetta 0.1.12 — stores of sources with filters, the split one way, turns, the conversation view and ranged media (M592)
+
+**2026-11-30 · on local main: `9ba2fb8d44` (written 2026-11-30). Upstream: v0.1.12 = npm-v0.1.12 = `594be3cb5`,
+rosetta PR #68, squash-merged; `@vibefield/rosetta-protocol` published 2026-11-30 01:23Z, `@vibefield/rosetta-room`
+01:25Z. NOT pushed.**
+James accepted the one way on 2026-11-26 (HR-Q20).
+
+- **What VibeField takes from it:** an enrollment record of format 2 naming stores of sources with filters, one engine
+  per store, the store routes (list, a store's sessions, reload, delete); a turn's end as a canonical notice (Claude
+  Code and Codex) and a session read by turns, from both clients; the conversation view
+  (`@vibefield/rosetta-room/conversation`); ranged media. Protocol 30 and store schema 30 do not move; Claude Code's
+  normalizer moves 39 → 40 and Codex's 22 → 23.
+- **ONE WAY.** The first start of rosettad 0.1.12 on a record of format 2 over a data root 0.1.11 wrote splits today's
+  single-store index into the record's stores. No older rosettad and no older VibeField reads that data root again.
+  This commit writes no format 2 itself: HR-V2 does, from `fa2473c68c`. On a record of format 1 the first warm start
+  reads every Claude Code and Codex source again once.
+- **The event.** The lock's revision and `release.npm` 0.1.12 (`release.swift` stays 0.1.6: its own EL8 is
+  `a54a7ed966`); the two override rows and `PIN_EXPECTATIONS`; `pnpm-lock.yaml` regenerated by an install; rosettad
+  built from `594be3cb5` (sha256 `03a05aa8bbd2d313…`). The two 0.1.12 release-age rows stand in this commit (published 2026-11-30T01:23Z and 01:25Z, inside pnpm's window of 1,440 minutes on the day the pin moved; the 0.1.11 rows were kept through the one install that rewrote the lock, then removed); the commit appended after the train, `c7af21fc8d`, drops them. Beside them stood, as
+  `5ba10ffaede2a04cf0d2164f8f13d5a0d5770094` has them: strata-ecs's one row, mille's ten and ghosttea's six; truffle and puppeteer have none there.
+- **Proven at the earlier base (2026-11-30).** The cut: the lock regenerated as for puppeteer's; `pnpm preflight` and
+  `render --prod --check` green; rosettad built at `594be3c`; `pnpm typecheck` (28 projects); `check:deps`; R23
+  `--enforce --require-rosetta`; in a scratch tree of its own, a frozen install, `bundle:assert` (initial 1049.4 KB
+  raw, 280.4 KB gz) and `census:assert`, OK. The per-commit run: the walls, the literal lint, biome, the iOS fixtures
+  check, `gen:check`, every package's typecheck, related vitest (27 runs), bundle. All green. fieldd's whole suite:
+  next at `ddffa7a9b0`.
+- **rosetta's own, as they bear here:** its five window tests PASS in visible windows on `8e7d4e6` (M587); its
+  Atlas check waived for this release by James (M587, OWED).
+- **On the landed line:** its lock as the replay's first hop regenerated it by an install, with preflight and
+  `render --check` green there, carried byte for byte (M587).
+
+## HR-V2 — the sets: the record of stores in format 2, its renderer and validator, the index service on stores, the live loop and the spine (M593)
+
+**2026-11-30 · on local main: 49 commits, `582f2d1b82` to `ddffa7a9b0` (written 2026-11-27 and 11-28). NOT pushed.**
+`582f2d1b82`, `cdffa43dc9`, `732094593f`, `103e2c13db`, `bec0fc278f`, `dd20fb3b91`, `7cb2ec2c17`, `9f4c03fb8b`,
+`c7e7132a03`, `b1d2e8eb10`, `047934c4ec`, `0ee2bd0983`, `e35dfc2749`, `1928f69e85`, `a2d690605b`, `06a26148bc`,
+`87d937a432`, `f133ed25dc`, `2a97519c40`, `4004ce09f5`, `45c1f74510`, `a42fae2d3d`, `a9dd57f514`, `18d532029f`,
+`554e90185e`, `57c200c0f1`, `2c4f99e4fe`, `5353ad1404`, `30469601c2`, `91ed4c4ddd`, `65e252ec07`, `fa2473c68c`,
+`34cc337eb6`, `1acf0d0811`, `eb62af078e`, `26779b2ac5`, `f854ba2e33`, `4d72ecdefc`, `0fe632a0e0`, `ea6ed1cff7`,
+`2fd0c5296f`, `51a14a8e8e`, `fac2c35559`, `f61a19c51f`, `b8f51f2d55`, `6f836ef180`, `7ab59bf3d9`, `15b07af42b`,
+`ddffa7a9b0`.
+
+- **The pieces before the wiring.** A failed turn's end says why in fieldd's timeline rows (rosetta's `turn_ended`);
+  the scripted rosettad (fieldd's test double) speaks format 2; a format-2 record's schema mismatch is a failure, never
+  the external rebuild; the ports the clears build to, as types alone (`103e2c13db`; nothing implements them at that
+  commit), then held by the compiler as each implementer arrives; the sets (one renderer, its validator I1…I9, where a
+  session belongs); the record (its model, its migration from format 1, its publish; one spelling per sign-in root; a
+  deleted name kept for good; a write takes every byte or throws; a lost record publishes nothing before rosetta's
+  list of stores was read; a kind not read is kept in its store's `withheld`, on disk); the remnant's guard (today's
+  index left after the split is deleted only on a split done with exactly 0 sessions unassigned, read from one answer
+  and never defaulted).
+- **fieldd writes format 2 from `fa2473c68c` (the index service on stores):** a change is published, then reloaded
+  (200 takes it, 400 rolls the file back, 409 restarts the daemon, 503 leaves it for the next start); a lost record is
+  started on its start record and seeded at the ready; a record refused at a start is set aside with its bytes; an
+  unknown agent kind is withheld for that boot; the whole clear's folder mover is retired.
+  - **Interim, said:** from `fa2473c68c` to `7912f44106` `index.clear` answers UNAVAILABLE
+    `{service: "index", state: "clear-failed"}` and moves nothing; HR-V4 wires the clears at `059520cbc3`.
+- **Live (`1acf0d0811`).** A change of the marks re-renders the record; a changed record is published and reloaded, a
+  burst coalesced (250 ms), one flight at a time; the remnant's guard asked at every ready. An Agent Profile's change
+  and a bring-in reach the record through the index service's own doors.
+- **The spine (`eb62af078e`).** A spark run's file names the sessions rosetta holds of it, at each move and in move
+  order; the sessions under a spark's folder that nothing names join its thread.
+- **The mends (`26779b2ac5` to `ddffa7a9b0`):** the rows of six fieldd files read the record of stores; a move rosetta
+  never lists holds back no later one; the scripted daemon's records meet rosetta's own; the real worlds of the open
+  ticket and the timeline wait for their session indexed; a start refused after the daemon took a record rolls back to
+  the bytes it took; S5 item 3's fold per runtime; rows over a fresh root assert rosetta's zero-store exit itself.
+- **Findings, as they stand at the top:** after the record of what History keeps is lost, an agent that was brought
+  in reads as not brought in, with its Bring in, and History's offer is NOT shown again; what it brought in stays
+  kept, counted, and is removed only by Clear all of History. A record History's service refuses at a start takes the
+  same road (set aside, a start record, a seed), but a refusal naming an unknown agent kind leaves that kind out, and
+  later in a process the file goes back to the last bytes the daemon took (HR-Q6-1, ruled 2026-11-28 at the lean).
+- **The ceiling (decided in the build at the lean, land with it; put to James on 2026-11-27, not ruled; ROADMAP §9
+  carries it for James's eye).** A list of the record holds at most 100,000 session ids
+  (`INDEX_SETS.SESSIONS_MAX`); past it History takes in nothing new for any agent and applies no bring-in, clear or
+  profile change. A clear that would cross it is refused before it removes anything.
+- **Proven at the earlier base (2026-11-30):** at each of the 49: the walls, the literal lint, biome, fieldd's typecheck
+  among 328 typecheck runs, related vitest of every picked package but fieldd (329 runs); the iOS fixtures check at
+  4, `gen:check` at 2; bundle at 35. All green. **fieldd's whole suite at `ddffa7a9b0`:** 365 files passed, 5 skipped; 5,872 tests
+  passed, 15 skipped (19:08Z to 19:31Z). 48 of the 49 are in the focused run; 54 commits in all had their whole suite
+  only here (M587).
+- **By their messages:** the focused runs each message names, on the line, over the scripted daemon and, where a message says
+  so, rosetta's development line; none on these trees. The real daemon's road end to end is HR-V5's `b027492998` and
+  `7966aaad0b`.
+
+## HR-V3 — History without the gate: the card stands while no session is listed, the offer names every agent waiting (M594)
+
+**2026-11-30 · on local main: `a7bc7730e5`, `8ce96d74e6`, `3eba8fa9d8`, `b36e46a634`, `db818c5406`, `12dfe2c1f7`
+(written 2026-11-27 to 11-29). NOT pushed.**
+HR-D8 (bringing in is one decision per agent), HR-D9 (the glass keys on "no session listed"), HR-D31 (what History
+keeps, said once).
+
+- **The tick (`a7bc7730e5`):** the kit's `UiTick`, round for a row's choice, a box inside a question.
+- **History without the gate (`8ce96d74e6`).** The glass is keyed on the listing, not on consent; the card's rows are
+  the agents not brought in, each a round tick "Bring in ‹agent›'s history", every tick on; ONE offer row names every
+  agent with sessions from outside VibeField ("Claude Code and Codex have earlier sessions on this Mac."), Bring them
+  in is one `index.enroll`; the update row says once what History keeps. Settings → History keeps its switch until
+  HR-V4's page (`ef3b720268`). The glyph test's line of the commit that followed it is folded here.
+- The frame answers History's Settings door (`3eba8fa9d8`); the tick's colour check reads its rule bodies
+  (`b36e46a634`); the smoke's History rung reads the glass card whenever it stands, never by the room's consent marker
+  (`db818c5406`); the witness waits for what is kept: a fresh root is seeded and its agent brought in (`12dfe2c1f7`).
+- **Not in this landing:** an off tick is drawn by a shadow alone, which forced-colours mode drops; the kit has no
+  forced-colours rule anywhere.
+- **Proven at the earlier base (2026-11-30):** at each of the 6: the walls, the literal lint, biome, typechecks (56 runs,
+  fieldd's at 3), related vitest (55); bundle at 5. All green. field-app's whole suite at `12dfe2c1f7`: 483 files and
+  6,863 tests passed, 1 file and 3 tests skipped (04:24Z). None of the six touches fieldd or a file its tests read.
+- **Not run at `db818c5406`:** `smoke:first-run`, whose harness it changes (M587, CHANGED AND NOT RUN). History's
+  rung of `smoke:godview` ran green at the top (block 3).
+
+## HR-V4 — clearing: History's bulks read and each cleared alone, Clear all of History, Settings → Sparks, and a profile's delete asks about its history (M595)
+
+**2026-11-30 · on local main: 51 commits (written 2026-11-27 and 11-28). NOT pushed.**
+`ff56cacb74`, `36ff16a009`, `2257654850`, `ef3b720268`, `bf47db878e`, `b14433f19a`, `61b52bbc44`, `07df8a8a86`,
+`6f2b1629ff`, `6fcf842438`, `08c80caa0d`, `255bbe821a`, `edf11b219e`, `f579e26bbc`, `a1c428ec5e`,
+`19851fc16d`, `180e1a4751`, `4989051d61`, `78d4cc0e6c`, `eac745ef43`, `477cf9316b`, `bd85398c50`,
+`5857f47faa`, `b65987272a`, `eb40382b50`, `5106139ae6`, `8f2591c2fc`, `ff901231e6`, `cd7216fb3f`,
+`0f776c5f29`, `729754a936`, `bb5b74316d`, `d802cd9b1e`, `fde56ced36`, `7099881e4f`, `5026a4e842`,
+`d9419e2ee3`, `72656cffae`, `2944019988`, `8bbb6f503e`, `63b6b7b08d`, `7912f44106`, `059520cbc3`,
+`6c8af03108`, `21f0114c35`, `e3cce47fa2`, `e3f756f116`, `a686ab2807`, `83b9447d48`, `8c190535ea`,
+`ab25d54a19`.
+HR-Q6 (a spark at work when you clear spark history: stop every spark run first, refuse if one will not stop), HR-Q7
+(the words for states the page did not draw), HR-Q31 (a clear refused while a session of its bulk runs), HR-Q8 (the
+unseen line has one act).
+
+- **The windows.** A profile's delete asks about its history: one ticked box, its figures from History, its one
+  refusal in its own words (`36ff16a009`); Settings → Sparks: each spark's conversations, the ones you deleted, the one
+  clear that reaches them (`2257654850`, with the Settings rail test's line folded here); Settings → History lists,
+  measures and clears each kind on its own, and the circle's panel brings in with one pill (`ef3b720268`); the unseen
+  line in Godview: an ended lane VibeField did not see start says why and offers Bring in…, one act (`8bbb6f503e`,
+  `63b6b7b08d`).
+- **fieldd.** History's bulks read (`61b52bbc44`); clearing a bulk by S15.7's seven steps in their order, the record
+  tried before any tomb, a clear that began finished once (`07df8a8a86`); the Sparks clear: every spark run stopped
+  first or nothing goes, each spark's own lines removed and its session dropped, its kept record and home untouched
+  (`6fcf842438`); then the mends of the clears' corners (a committed clear the model holds and rosetta never applied
+  is finished by the publish; a session that starts while a clear reads its store refuses the clear; a retired store
+  no bulk names is still History's and "clear all" deletes it; with no sparks store a Sparks clear writes each spark's
+  record before it moves its lines; a clear that wrote no tomb is said and logged as one).
+- **Wired (`059520cbc3`).** The four doors, each a desktop window's alone (a plugin, an agent's MCP session, a phone,
+  a guest, a peer daemon refused FORBIDDEN_SCOPE); `index.clear` is "clear all" and its interim `clear-failed` goes; a
+  profile's delete with its history meets History's refusals first, then ends the profile's bulk. Then: a profile's
+  delete says what became of its history, holds its flag across History's refusals, ends kept when its clear fails
+  before the record took it, and is tried in its ending mode (`6c8af03108` to `ab25d54a19`).
+- **Folded here at the cut:** the fakes' `written()` into the commits that introduced each fake, the `wouldPublish`
+  move whole into `07df8a8a86`, the ports move whole into `6fcf842438`, and the one stand-in at `6fcf842438` and
+  `08c80caa0d` to `eac745ef43` (M587).
+- **Findings, as they stand at the top:** a profile deleted with its history kept keeps its store, counted, until Clear
+  all of History. An agent that leaves VibeField's catalog in a later release keeps its profile's and the sparks'
+  clears waiting ("History is still reading this.") for as long as History holds a folder of that agent; nothing in
+  this landing removes an agent from the catalog.
+- **Proven at the earlier base (2026-11-30):** at each of the 51: the walls and the literal lint; biome at 48; typechecks
+  (533 runs, fieldd's at 41); related vitest of every picked package but fieldd (551 runs); the iOS fixtures check and
+  `gen:check` at 14; bundle at 42. All green. **fieldd's whole suite at `ab25d54a19`:** 369 files passed, 5 skipped;
+  6,014 tests passed, 15 skipped (18:21Z to 18:44Z). field-app's whole suite there: 484 files and 6,918 tests passed,
+  1 file and 3 tests skipped. 39 of the 51 are in the focused run. The end to end over the real daemon is HR-V5's
+  `7966aaad0b`.
+
+## HR-V5 — Chat's thread reads History: its spine, facts and words, its port over History's lease, the switch, and a video's address in the packaged app (M596)
+
+**2026-11-30 · on local main: 48 commits (written 2026-11-26 to 11-30). NOT pushed.**
+`518f451b1f`, `c953a85356`, `2e23aae081`, `d751432591`, `66142b71f9`, `a8219b574d`, `fea73bcaf6`, `a34120862b`,
+`eda4bc3e62`, `aa0488a6ea`, `fe3d174160`, `285d6f7a05`, `6a500b3d35`, `42c40631f1`, `26f553c69e`,
+`fa69c4721c`, `3d8caf3159`, `7d12ec1cb7`, `b1d1535fe2`, `cd778f4737`, `28c571cf13`, `60bb7f1244`,
+`04ed390848`, `9d67070bb3`, `fd011d5cb2`, `8b0abdefbb`, `7cb4d1c201`, `2726f895fd`, `3843764e94`,
+`ea43d4f0c6`, `7275322219`, `f576e6bb5a`, `58521da8d2`, `43dc5f92ae`, `f69dd7ab9c`, `66e4160f3a`,
+`7a05ca254c`, `1e86c43374`, `b027492998`, `7966aaad0b`, `f33a4dbf9e`, `80da0189ba`, `269cd97dbc`,
+`45d4fc54a1`, `4e15af997a`, `6e5a5ab1ba`, `bb50ebf028`, `1b409de264`.
+TH0-Q1 reversed (HR-D6, HR-D7, HR-D10); HR-Q1 (a video in the packaged app, at the lean), HR-Q27, HR-Q29.
+
+- **The smoke's typed agent (`518f451b1f`, `c953a85356`)** keeps a transcript, starts a new session on `/clear` and
+  sends two files, and decides where it may write before it looks. No test shows that it never looks at a root
+  outside its stage: that claim is held by reading alone. What bounds it today: its transcript root is written only
+  when it lies inside the run's own folder, as written and as resolved; any other root keeps nothing
+  (`packages/electron-shell/src/testing/typed-agent.ts` lines 360 to 382). The picture and video it sends are
+  written at the paths its stage names (lines 435 to 452), which that fence does not cover.
+- **The thread's parts.** Its spine, facts and words, and the goldens the phone is held to (`66142b71f9`); its port
+  and asset source over History's lease, by turns (`a8219b574d`); its chunk, slots and gates, the shared view mounted
+  by one module, built and not yet shown (`eda4bc3e62`, with the bundle report's admission of the gallery's sheet
+  folded in: the gallery may carry History's sheet while lazy and under its cap).
+- **The switch (`fe3d174160`).** Chat's thread reads the agent's conversation from History's service, never from the
+  record: the record is read for VibeField's own facts and the spine alone. From `66142b71f9` to `aa0488a6ea` the
+  product still draws the record. The catalog mounts the thread Chat mounts (`285d6f7a05`).
+- **The mends of the thread** (`aa0488a6ea` to `2726f895fd`): what it counts and has not read; a new spark's first
+  send; a turn holds only its own session's failed line; after a clear the cleared line leaves once a later
+  conversation began; a grant's listener that throws stops nothing.
+- **A video's address (HR-Q1).** The field-app half (`fa69c4721c`), inert until the window's door exists; the page
+  policy's `media-src` (`7275322219`); main's grant on the window's media requests (`f576e6bb5a`); one IPC row
+  (`58521da8d2`); the window's door `vibefield.media.setGrant`, validated in the preload, held by main (`43dc5f92ae`);
+  the hook armed before the first window (`f69dd7ab9c`); the message a contracts schema (`66e4160f3a`,
+  `7a05ca254c`); its wiring held by a row (`1e86c43374`). **Never seen:** a video playing in the packaged app under
+  the real page policy (it needs a signed package).
+- **The proofs.** The smoke's Chat step follows the thread (`3843764e94`); the catalog's plates of History and the
+  two Settings pages (`ea43d4f0c6`); History's road end to end over the real daemon, taking in (`b027492998`) and
+  clearing (`7966aaad0b`), with their mends (`f33a4dbf9e` to `269cd97dbc`).
+- **The smoke mends** (`45d4fc54a1` to `1b409de264`, from blocks 1 and 2, M587): rung 11m reads a picture and a
+  video as the one rail the view draws; with no session held, Chat's thread says Not available while History's service
+  is not serving, never a blank; rung 11m's arm for an index not set up; Jump to's rung chooses the seeded session's
+  own row by its id; Not available's first line alone for a service that is not coming back by itself.
+- **The late mends of this slice** stand last on the train (M601).
+- **Proven at the earlier base (2026-11-30):** at each of the 48: the walls and the literal lint; biome at 46; typechecks (137
+  runs, fieldd's at 7); related vitest (172 runs); the iOS fixtures check at 9; `gen:check` at 2; bundle at 37. All
+  green. **fieldd's whole suite at `1b409de264`:** 371 files passed, 5 skipped;
+  6,029 tests passed, 15 skipped (17:56Z to 18:20Z). field-app's whole suite there: 493 files and 7,050 tests passed,
+  1 file and 3 tests skipped. 7 of the 48 are in the focused run.
+- **Not run at their commits:** the Electron runs whose harness `45d4fc54a1` and `6e5a5ab1ba` change, and the
+  process-reading tests at 13 of these commits and at the census commit folded into `fe3d174160` and `fa69c4721c`
+  (M587). The Godview and Chat night smokes ran green at the top.
+
+## EL8: rosetta 0.1.12, the Swift plane — the kit reads turns and ranged members, and the split of 2026-11-14 ends (M597)
+
+**2026-11-30 · on local main: `a54a7ed966` (written 2026-11-30). NOT pushed.**
+
+- **What the kit takes:** `RosettaClient` 0.1.6 → 0.1.12: a session read by turns and followed by turns on its socket,
+  a member read by byte ranges, a video fed to AVFoundation from those reads. From this commit rosettad, the npm rows
+  and the kit name one revision again (the split of 2026-11-14, DECISIONS RD, ends).
+- **The event.** The lock's `release.swift`; `Package.swift`'s `rosettaRelease`, rendered from the lock; preflight's
+  Swift row; both `Package.resolved` by `xcodebuild -resolvePackageDependencies`, moving rosetta's pin alone (ghosttea
+  0.16.3 and truffle 0.7.29 unmoved); the acknowledgements regenerated by the notices tool (145 components, 117
+  texts, 0 errors, 0 gaps), moving rosetta's row alone. No lock of pnpm or cargo moves.
+- **Proven at the earlier base (2026-11-30):** the frozen install ("Already up to date"), `check:ios-fixtures`, the notices
+  test (28), `pnpm preflight`, `render --prod --check`, the kit's `build-for-testing`; the per-commit run: the walls,
+  the literal lint, biome, the iOS fixtures check, `gen:check`, every package's typecheck, related vitest (27 runs),
+  bundle. All green. **By its message, on the line (2026-11-30):** the kit's FieldHistoryTests (546 in 52 suites),
+  FieldSettingsTests (48), FieldHomeTests (904) and FieldProductTests (423), all passed; not on this tree.
+- **The kit's whole `xcodebuild test`** ran at the train's top on 2026-11-30, with this plane: FieldHistoryTests 548
+  passed among 3,354 tests in 17 targets; red at two rows, main's own and the rig's (M587).
+- **Not run:** the kit's whole test at this commit; the app's build and archive.
+
+## HR-V5b — a reply as it arrives: fieldd's frames down the record's socket, the Mac's tail and the phone's (M598)
+
+**2026-11-30 · on local main: the Mac's half `048c986bc3`, `4eaa365a90`, `507348edba`, `dec8ebe1d1`,
+`d45cfc84c8`, `7d036d023b`, `bcf1350a0c`, `677b790af4`, `f4f85286da`, before HR-V7; the phone's half `20442f7281`,
+`780a03215d`, after it (written 2026-11-28). NOT pushed.**
+
+- **The order.** The Mac's half stands before the phone's slice so the phone's mirror of the stream golden has its
+  origin first. The phone's two commits stand after it: they edit two Swift files the phone's slice adds.
+- **The Mac (`048c986bc3` and its mends).** A reply stands at the thread's foot as it arrives, drawn with the view's
+  own prose, and goes in the render that draws its landed row; a later conversation's or a new session's first reply
+  stands too; the caret follows the words of a reply's last text block; a cleared reply's timer arms again for the time
+  left. The census commit that followed it is folded into `048c986bc3`.
+- **fieldd (`677b790af4`).** Previews down the record's stream: a spark's reply as it streams reaches its windows,
+  never a line of the file (`partial` and `partial-clear`, `SPARK_TRANSCRIPT.PARTIAL_FLOOR_MS` 100).
+- The catalog's thread plates say what they show, one drawing a reply as it arrives (`7d036d023b`).
+- **The phone (`20442f7281`, `780a03215d`).** The phone draws a reply as it streams from the record's partial
+  frames, S18's handoff ported and held to the Mac's golden; its caret in tertiary ink.
+- **Proven at the earlier base (2026-11-30):** at each of the 11: the walls and the literal lint; biome at 10; the iOS
+  fixtures check at 5; typechecks (30 runs, fieldd's at 1); related vitest (45 runs); bundle at 8; the kit's
+  `build-for-testing` at `780a03215d`. All green. **fieldd's whole suite at `780a03215d`:** two runs, the first red
+  at four tests only on the missing fixtures folder (an environment fault), the seven files that read it then green
+  (190 passed) (M587). field-app's whole suite there: 494 files and 7,067 tests passed, 1 file and 3 tests
+  skipped. 2 of the 11 are in the focused run. The phone's half was in the kit's whole test at the train's top
+  (red at two rows that no commit of this train touches; M587). **Never seen:** a
+  reply streaming on a device.
+
+## HR-V7 — the phone: the spine read, the thread drawn from History by grant per session, held to the Mac's goldens, and the Swift fold retired (M599)
+
+**2026-11-30 · on local main: 31 commits (written 2026-11-27 and 11-28). NOT pushed.**
+`26c8b4345d`, `ffe794c566`, `a6ce146afe`, `c34fe6b371`, `b6df824f9b`, `55c61ab52a`, `f22915d676`, `529cbe8a61`,
+`12b5eae7a1`, `9342016cf1`, `80096c3f24`, `d5c2d4859c`, `a3cb398384`, `7ee26647a3`, `2de4a8cadf`,
+`48d55235c2`, `49418c6878`, `350da787ab`, `6b025bd343`, `203b5e6435`, `c2a7d47222`, `f7b1798096`,
+`e60b6bdb98`, `2d3c540343`, `f2fd2177da`, `78581fa83e`, `483e6be710`, `ca06a68f9a`, `f1e0bc1120`,
+`16980e0828`, `30047af65e`.
+HR-Q13 (Send keeps working while the phone cannot show a conversation), HR-Q18 (protocol 30 stands).
+
+- **The kit.** The spine on the phone (the record's session line, the ticket's spine, each conversation's chain); the
+  phone's History says the new words; a cleared bulk leaves the phone (its kept copies go at the next contact, an open
+  one says so) and the cleared note is drawn as DESIGN.md's box; a NOT_FOUND on open is a clear only when fieldd says
+  so; the thread's two rules placed as the shared view places them; a conversation read by its turns, a grant a
+  session, newest first, pictures and video through rosetta's client; a spark's `historyClearedAt`; the thread drawn
+  from History; held to every Mac chat-thread golden, mirrored; Chat's demo door draws the thread's cases; a refused
+  read says fieldd's own words; Catching up… while the socket dials again.
+- **Retired (`f1e0bc1120`):** the Swift fold and its goldens: the nine chat-flow goldens, their kit copies and the
+  checker's rows, in one commit.
+- **Cost, said again:** a phone not yet updated draws a "turn ended" line after every Claude Code or Codex turn, until
+  it runs this build (HR-Q18).
+- **Proven at the earlier base (2026-11-30):** at each of the 31: the walls and the literal lint; the iOS fixtures check at 30;
+  biome at 7; related vitest at 16; the kit's `build-for-testing` at the slice's end on this train's order (`30047af65e`).
+  All green. No Swift was compiled at the other 30 commits on this train. The kit's whole `xcodebuild test` ran at
+  the train's top on 2026-11-30: FieldHistoryTests 548, FieldHomeTests 905 and FieldProductTests 428, all passed;
+  the run red at two rows of FieldDesignTests and FieldWebTests that no commit of this train touches (M587). None of the 31 touches fieldd or a file its
+  tests read. **By their messages:** the kit's own runs on the line (2026-11-27 and 11-28), host packages and
+  simulator, where each message says; none on these trees.
+- **Not run:** the kit's whole test at any commit of this slice; at the top it ran (M587). **Never seen:** the
+  phone's thread over the mesh, with pictures and a video, and the cache drop after a clear, on a device.
+
+## HR-V8 — the paper: DECISIONS' HR row, the agent plane's pages, DESIGN.md's retired passages, the roadmap (M600)
+
+**2026-11-30 · on local main: 20 commits (written 2026-11-27 to 11-29). NOT pushed.**
+`fee811e8e1`, `327214c346`, `d28eb6ebaa`, `6ecb18d0e4`, `99ea1ffb31`, `2fbb1121f0`, `94b6c1e83a`, `07340ccc28`,
+`f0a3a6b989`, `8ea0dcaf06`, `3c0fdfdb14`, `78349bb4c5`, `bd13b8393b`, `829f311849`, `61dbd55014`,
+`9327bcfd2d`, `486d1658cb`, `8aa2a81e9d`, `4d5fcc95e2`, `2be6006662`.
+
+- **DECISIONS (`fee811e8e1`, `bd13b8393b` and mends):** track HR's row, HR-D1…HR-D31 and HR-Q1…HR-Q34, and the dated
+  flips of every row they touch; HR-Q6-1 ruled; the RD row's HR line names the three EL8s and the end of the Swift
+  split; the EL8 pins puppeteer 0.4.17, not 0.4.16 (`8aa2a81e9d`).
+- **The agent plane's pages:** rosetta's row of the ownership law says the stores (`327214c346`); the umbrella's
+  spark-transcript seam and data domains (`d28eb6ebaa`, `f0a3a6b989`, `8ea0dcaf06`); the system page's record is
+  no longer a consent, and its clears say what a refused try answers (`6ecb18d0e4`, `9327bcfd2d`); the doors page
+  names History's four doors as fieldd answers them, held to the registry by a test (`99ea1ffb31`, `3c0fdfdb14`,
+  `4d5fcc95e2`).
+- **DESIGN.md (`2fbb1121f0`, `94b6c1e83a`):** what retired goes; the rulings' marks in one form; the phone's
+  constants written; eight marked passages whose code is gone removed, with a test that holds the doc to the code.
+- **The roadmap, the catalog's plates and the landing rows (`07340ccc28`, `78349bb4c5`, `829f311849`, `61dbd55014`,
+  `2be6006662`):** what is built, what is held (HR-V6, built after the EL8s on its own branch, never on the train), the
+  findings and the land.
+- **Proven at the earlier base (2026-11-30):** at each of the 20: the walls and the literal lint; related vitest at 20 runs;
+  biome and typechecks at 3; the iOS fixtures check and `gen:check` at 1; bundle at 3. All green. **fieldd's whole
+  suite: no whole run exists at this slice's end** (`2be6006662`). At that tree fieldd's, contracts' and
+  field-native's subtrees equal the top's, where fieldd's whole suite ran green (M587); its DESIGN.md differs from
+  the top's, and the seven fieldd test files that read DESIGN.md run in the focused run at `94b6c1e83a`, whose tree
+  equals it in every file fieldd's tests read. 2 of the 20 are in the
+  focused run.
+
+## HR-V5, HR-V7 (late mends) — Not available said truly: Try again restarts a failed History service, the status read where the thread is mounted, the phone's same state; and product comments name no one (M601)
+
+**2026-11-30 · on local main: `a74916496b`, `eccae1b9f8`, `24a5a1497c`, `812985b2cb`, `551083f6d5`,
+`4f5d4d2876`, `7f76d7f4d2`, `682c3cd7ce`, `86d3d5be92`, and the comment sweep `1d3766ea66`, the train's last
+code commit (written 2026-11-30, 02:55Z to 06:10Z). NOT pushed.**
+Decided in the build on 2026-11-30 (about 02:50Z; not James's ruling, told to him as a lean): a press must do something
+true or not be drawn.
+
+- **Why last, not in their slices:** they were written on the whole line. Five edit `ThreadConversation.tsx` over
+  HR-V5b's lines, which land after HR-V5. Last, each lands on the code it was written on. The price: for these ten,
+  "a mend travels with its slice" does not hold, and HR-V5 and HR-V7 end before their last mends.
+- **What they change.**
+  - DESIGN.md §9's word list says the first line of Not available may stand alone: the dated correction at its source
+    (`a74916496b`).
+  - History's status is read where Chat's thread is mounted and folded there: a status frame no longer redraws the
+    window's chrome and the whole of Chat (`eccae1b9f8`, `682c3cd7ce`).
+  - With no session held, Try again over a failed History service asks History's own restart; no Try again where a
+    press would do nothing (`24a5a1497c`, with the later commit that took back Try again's look folded in).
+  - "‹Name›'s earlier conversation isn't in History." is not said over Not available (`812985b2cb`); a held session's
+    read that History's service closed says the first line alone (`551083f6d5`).
+  - Rung 11m's arm for an index not set up holds the first line alone and no Try again, and its other arm no Not
+    available over the reply (`4f5d4d2876`).
+  - The catalog draws Not available with no session held, through the fixture adapter (`7f76d7f4d2`).
+  - **The phone (`86d3d5be92`):** with no session held it says Not available while History's service on the keeping
+    desktop is not serving, never a blank after your bubble; its fold of the service held to the Mac's by a golden.
+  - The sweep (`1d3766ea66`): 19 comment lines in 13 field-app files name no person or team role; comments only.
+- **Kept as built:** a phase this build has not heard of reads as "restarting" (a tolerant reader's choice).
+- **Proven at the earlier base (2026-11-30):** at each of the 10: the walls and the literal lint; biome at 9; typechecks (21
+  runs); related vitest (47 runs); bundle at 9; the iOS fixtures check at 1; the kit's `build-for-testing` at the top.
+  All green. fieldd's whole suite: at the top (M587). 5 of the 10 are in the focused run. Smoke block 3 ran with
+  the first nine and without the sweep: the Godview smokes with and without rosettad and the Chat night, GREEN
+  (M587).
+- **Not run at `4f5d4d2876`:** the process-reading tests. On the landed line: the smokes as M587 says. **Never seen:** the phone's Not
+  available on a device; the packaged app's Try again over a real failed History service.

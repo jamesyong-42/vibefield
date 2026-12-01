@@ -5,7 +5,10 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-11-30, on `3ead1f2dd9`, after M585: track BP's lines alone (its block in §2, WO's Next line, its
+> Last rewritten: 2026-11-30, on `1d3766ea66`, after M601: track HR's lines alone (§1's live program,
+> its block in §2 and its dated line in HG's block, its lines in §5, §6 and §7, its row in §8 and its items in §9),
+> made from HR's own ledger entries (M587…M601) and the train's own commits. Nothing else was read again. The
+> rewrite before it: 2026-11-30, on `3ead1f2dd9`, after M585: track BP's lines alone (its block in §2, WO's Next line, its
 > lines in §5, §6 and §7, its row in §8), made from BP's own ledger entries, and of WO's its Owed line and its row in
 > §8, after its land and its push (LANDED M570, the landing fill). Nothing else was read again, so a line that a
 > milestone after M431 made stale may stand. The rewrite before it: 2026-11-30, on `2c2362752b`, after M578: track WO's
@@ -67,7 +70,8 @@
   tool plane, re-entered 10-28)**, **EY (the pages room: AGENT'S EYES' browser half, the tool plane's MT-3; EY-0
   landed 2026-11-18)**, **MK (the plugin market, ruled 11-11 and 11-12; landed on James's word but for MK-7: MK-1 in
   M303 on 11-14, the rest in M308 on 11-15, and its follow-ups in M309, M314, M315, M317, M323, M324 and M326)**,
-  **HR (one road for agent history, ruled 11-26; built on its lane with rosetta and puppeteer, landing as one)**,
+  **HR (one road for agent history, ruled 11-26; landed 2026-11-30 as one train with rosetta 0.1.12 and
+  puppeteer 0.4.17, M587…M601)**,
   the release rails, the EL8 watch, the fixer, upstream.
   The first-beta blockers are §3 item 7. Everything valid but unscheduled is §4.
 
@@ -1345,23 +1349,32 @@ agent is using"
   gate (the glass keys on "no session listed"), bringing in is one decision per agent, the import sign's panel brings
   in with one pill, and Settings → History clears each kind on its own beside Clear all of History…. The lines above
   stand for main until HR lands. *Read again 2026-11-28 on HR's whole line: it stands.*
+  *Landed 2026-11-30 with track HR (M587…M601): this is main's History now, and the lines above that key on consent or on
+  the one switch are history.*
 
-**HR — one road for agent history** · the history-refactor session (one fan-out over VibeField, rosetta and
-puppeteer, built on its own line and landing as one train) · law `draft/thinking-history-refactor.md` and its seams
+**HR — one road for agent history** · one fan-out over VibeField, rosetta and
+puppeteer, built on its own line and landed as one train · law `draft/thinking-history-refactor.md` and its seams
 (`draft/history-refactor/seams.md`), both filed under `draft/` at the land; DESIGN.md §8 (History's room, Settings →
 History, Settings → Sparks, Chat's thread, the phone's thread) and §9; DECISIONS HR; the agent plane's pages
 (AGENT_PLANE.md's HR paragraph, `architecture.html` #seams, #spark-transcript and #domains, `system.html` "History and
 enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
-- Ruled 11-26 (James, in the history-refactor session and on the page *One Road for History*): HR-D1…HR-D31, every
-  one at the lean but **HR-D28 (b)**, a turn's line stays a count ("Used 9 tools"); the build questions HR-Q1…HR-Q34
-  at the leans (11-26 and 11-27), and HR-Q6-1 at the lean (11-28). DECISIONS' HR row, with dated lines on AR-D7,
+- Ruled 11-26 (James, in his own words and on the page *One Road for History*; `draft/thinking-history-refactor.md`
+  §4): HR-D1…HR-D31, none open. At the lean: HR-D1…HR-D5, HR-D9, HR-D11…HR-D16, HR-D18 and HR-D19. In his own
+  words: HR-D6 and HR-D7, HR-D17, HR-D20 and HR-D21; HR-D8, "it should not be a toggle, it is more of a one off
+  decision, once opt in, it stays until user delete the full bulk", with neither option put to him; HR-D10, "include
+  phone side changes in this refactor so it works proper with this new direction", not the lean. On the page:
+  HR-D22…HR-D31, nine at the lean and **HR-D28 (b)**, a turn's line stays a count ("Used 9 tools"). The build
+  questions HR-Q1…HR-Q34 at the leans (11-26 and 11-27), and HR-Q6-1 at the lean (11-28). *Corrected 2026-11-30:
+  this said "HR-D1…HR-D31, every one at the lean but HR-D28 (b)"; the design doc's §4 records HR-D8 and HR-D10
+  ruled in James's own words and not at the lean, and HR-D6, D7, D17, D20 and D21 in his own words.* DECISIONS' HR row, with dated lines on AR-D7,
   AR-D17…D19, AR-D40, TH0-Q1 (reversed), TH-1, PC-D2, SP-7b, AO-D3/D9, HG-D1/D3/D4/D6/W1, HD-1/HD-2, IM-D4 and RD. The
   law: all transcript ingestion goes through rosetta; a session that ever ran in VibeField is always taken in;
   bringing in is asked only for sessions from outside VibeField, once per agent; a bulk is a set of folders and
   sessions, each in its own store and cleared alone; Chat's thread reads rosetta through a conversation view in
   rosetta's room package; the phone moves with it.
-- Built on HR's line (read 2026-11-28; not on main: the train carries it, its commits and ledger entries are the
-  land's), in the train's slice order:
+- Landed 2026-11-30: **HR-V0…HR-V5, HR-V5b, HR-V7, HR-V8 and the three EL8s** (`94f2c25e3f` … `1d3766ea66`, 262
+  commits, M587…M601; the EL8s puppeteer 0.4.17 `4a31633602`, rosetta 0.1.12's npm plane and rosettad
+  `9ba2fb8d44`, and its Swift plane `a54a7ed966`, which ends the split of 2026-11-14), in the train's slice order:
   - **HR-V0, DESIGN.md first:** every new sentence and constant of History, Settings, Setup, Sparks, Chat's thread
     and the phone, then the marked passages removed once their code was gone.
   - **HR-V1 and HR-V1b, the marks record:** the runtime says when a run holds a session (at its entry, at each
@@ -1386,21 +1399,24 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
     retired.
   - **HR-V8, the paper:** DECISIONS' HR row, the agent plane's four pages, this block, UI_SYSTEM's plates,
     desk-gates' rows.
+  - **The late mends** (2026-11-30): with no session held, Chat's thread says Not available
+    while History's service is not serving, never a blank after your bubble, with Try again only where a press does
+    something; the phone says the same.
   - The proofs: History's road taking in and clearing end to end over the real daemon (prf-5, prf-6), the witness
     (vh-14), the smoke's History rung and Chat step (vh-13, prf-7).
-- Held, NOT on the train (designed; built after the three EL8s on its own branch): **HR-V6**, the record shrinks to
+- **One way:** the first start of rosettad 0.1.12 on a format-2 record splits today's one index into stores, and no
+  older daemon or older VibeField reads that data root again (HR-Q20).
+- Held, NOT landed (designed; built on its own branch after this land): **HR-V6**, the record shrinks to
   VibeField's own facts (it stops writing replies, tools, a turn's start and end, gaps and words typed in the
   terminal) and the Mac's fold retires. It ships once the phone's HR-V7 build is the one in use (HR-Q4): an older
   phone draws a spark's replies from those lines.
-- Next, in order: rosetta 0.1.12 released (one release PR; puppeteer's eight squash PRs went out as 0.4.16 and the fix
-  of a race in a run's ready as 0.4.17, both published 2026-11-28, and the EL8 pins 0.4.17); the three EL8s
-  (puppeteer; rosetta npm and rosettad; the Swift plane), written by hand once the releases exist, never by
-  `siblings:pin`; the landing smokes on the whole line; the train in the slice order above, each commit proven alone
-  in the released shape; then the pushing session's verify on the test Mac, the fast-forward of main,
-  `pnpm gate:landing` and the kit's whole test. **One way:** the first start of rosettad 0.1.12 on a format-2 record
-  splits today's one index into stores, and no older daemon or older VibeField reads that data root again (HR-Q20).
-  Then HR-V6, at James's word that the phone runs HR-V7's build.
-- Next after the land: **the ceiling** (ruled 11-26 at the lean: land with it). A list of the record holds at most
+- Next, in order: HR-V6, at James's word that the phone runs HR-V7's build (§5); the ceiling's two follow-ups
+  (below); rosetta's Atlas check, waived for 0.1.12 by James ("waive Atlas for this release", 2026-11-30 00:32Z)
+  and owed as the first follow-up on rosetta's main (DECISIONS HR, HR-Q21). The two rosetta 0.1.12 release-age rows
+  went with the land, in a commit of their own after their day (`c7af21fc8d`).
+- **The ceiling** (decided in the build at the lean, land with it; put to James on 2026-11-27, not ruled; §9 item
+  14 carries it for James's eye, ‹draft›). *Corrected 2026-11-30: this said "Next after the land: the ceiling
+  (ruled 11-26 at the lean: land with it)"; no ruling of James's on the ceiling is on record.* A list of the record holds at most
   100,000 session ids (`INDEX_SETS.SESSIONS_MAX`); past an agent's 100,000 sessions that ran here, or 100,000 cleared,
   History takes in nothing new for any agent and applies no bring-in, clear or profile change. At 100 new sessions a
   day one agent reaches it in under three years; at 1,000 a day, in about three months. A clear that would cross it
@@ -1412,7 +1428,7 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
   MCP attribution, so VibeField's own tools left out of a turn's count, for any agent but Claude Code; an early read
   after a restart for a Codex session or one kept across several files (HR-Q34); the sidebar's "New" tag, drawn on
   the design page and not built (HR-Q33).
-- Findings of the landing (for its LANDED entry):
+- Known at the land (LANDED M587…M601):
   - After the record of what History keeps is lost, an agent that was brought in reads as not brought in, with its
     Bring in, and History's offer is NOT shown again; what it brought in stays kept, counted, and is removed only by
     Clear all of History. A profile deleted with its history kept is the same: its store stays, counted, until Clear
@@ -1431,18 +1447,22 @@ enrollment" and "The clears", `api.html` index.* and compose.sparks.*)
     alone; its case is the follow-up.
   - A phone not yet updated draws a "turn ended" line after every Claude Code or Codex turn, until it runs HR-V7's
     build (HR-Q18, its cost told again 11-27).
-- Owed by James (§5): the live proofs no lane could run, each of `draft/thinking-history-refactor.md` §10: a real
+- Not run at the land (LANDED M587…M601): a signed packaged agents check (it needs James's Developer ID), and a
+  video playing in the packaged app under the real page policy (it needs a signed package; never seen). Owed: the
+  push. A checkout that takes this land needs `../rosetta-pin` at `594be3cb5` with rosettad built there, and an
+  install, before `pnpm preflight` is green.
+- Owed by James (§5): the live proofs no test run could make, each of `draft/thinking-history-refactor.md` §10: a real
   Claude Code at a rewind, a compaction and a `/clear`, and Codex in a live run (the hermetic run waits for his
   sign-in in a home of its own); the restart figures and the thread's frame rate on his own history; a recorded
   video playing in the packaged app (History's room and Chat's thread) and on the phone over ranged reads; the app
   with one profile and nothing brought in; the phone on a device.
-- At the land (draft-side, the pushing session's): the build's seams file (`SEAMS.md`) filed as `draft/history-refactor/seams.md`, so the
+- Owed at the land, draft-side (through `pnpm commit-draft`): the build's seams file (`SEAMS.md`) filed as `draft/history-refactor/seams.md`, so the
   `S<n>` citations in VibeField's comments resolve, and the design doc as `draft/thinking-history-refactor.md` with
   its Status flipped; the build questions' list (HR-Q1…HR-Q34, DECISIONS) folded into it; the petitions' rows; the
   errata at source in `thinking-ar-data-topology.md` (AR-D18, AR-D19) and `thinking-ar-history-room.md`; the deltas of
   design-04 and design-06.
 - Crosses HG and History (AR-8) (the room and its gate), IM (the import's sign), AO (its Setup pane), IOS-12 (the
-  phone's Chat) and CO (Chat): each builds on HR's model from its land.
+  phone's Chat) and CO (Chat): each builds on HR's model from 2026-11-30.
 
 **IS — VibeField's insides are never a person's to read (items 280, 281 and 282)** · ow-design (lane `lanes/i280`) ·
 law DESIGN.md §9 "VibeField's insides are never a person's to read" (item 280), the page *Insides on Screen*
@@ -2208,6 +2228,9 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   and Codex live (the hermetic run waits for his sign-in in its own home); the restart figures and the thread's frame
   rate on his own history; a recorded video in the packaged app and on the phone; the app with one profile and
   nothing brought in; the phone on a device. And his word that the phone runs HR-V7's build, which releases HR-V6.
+- **HR's corners for James's eye** (decided in the build, not ruled; §9 items 10 to 15, each ‹draft›):
+  the Sparks row's title with no spark left, Chat's thread over a History service that is down, an old phone's
+  turn-ended line (HR-Q18's cost), the ceiling, and the words and looks the build placed in DESIGN.md.
 
 **Rulings**
 - BP-D9: a desk profile lives inside Electron's userData (lean a) — blocks R4 and the desk's sign-ins.
@@ -2425,6 +2448,18 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - M21: run `smoke:godview` again with `FIELDD_ROSETTAD_BIN` unset at any landing that touches the past door; move the rule into `docs/desk-gates.md`.
 - The debts lane's remnants, each re-checked first: which callers pass a timeout; field-native's flush behind its backoff; rosettad's signal handler armed after it announces (a rosetta petition) — LANDED "Debts, fourth/fifth part".
 - History's word: `packages/field-app/src/history/session-port.ts:125` still says "This desktop has the direct plane switched off — …"; `thisDeviceWord` is on main (`packages/field-app/src/account/link.ts:200`, AO-6a), so this is one small History commit, its test `packages/field-app/test/history-doors.test.ts:1104` — VF-PM's 10-27 13:47Z docket.
+- After the record of what History keeps is lost, an agent that was brought in reads as not brought in, with its
+  Bring in; what it brought in stays readable and counted (track HR) — LANDED M593.
+- After that loss History's offer is not shown again for that agent: it was asked once, and the offer waits only in
+  History's circle and Settings → History (track HR) — LANDED M593.
+- What that agent brought in then sits in a store no bulk names: counted in Settings → History's total, and removed
+  only by Clear all of History (track HR) — LANDED M593.
+- A profile deleted with its history kept keeps its store, listed and counted, until Clear all of History (track HR)
+  — LANDED M595.
+- An agent that leaves VibeField's catalog in a later release keeps its profile's and the sparks' clears waiting
+  ("History is still reading this.") for as long as History holds a folder of that agent: its sources are not
+  read, so a clear that would leave them behind is refused. Nothing in this landing removes an agent from the
+  catalog; the release that first does decides what happens to its folders (track HR) — LANDED M595.
 
 **Terminal (TP · GT · TM)**
 - D6's cell half: wire.rs `InputOp::PastePart`, per-activation reassembly/discard, audit lines, `CELL_CAPABILITIES += "paste-parts"`, a cell-wide bound, a wire.rs fixtures row — LANDED §TM (D6).
@@ -2462,6 +2497,8 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - PT-S1's two ICE candidates, named and not filed, no petition numbered: a per-frame "drawn" fact for every record a kind prepared (a model change that lands while the phone is culled morphs at the reveal, accepted for v1, the brief's R2 Q2); a desk-eye record and a body driver for every kind (choice 3's losses: the band's parallax toward the view's centre, the tip to the fingers, the eye-pinned grab) — `PT-S-the-simulator.md` §1; LANDED "PT-S1".
 
 **Desk, UI and design**
+- An off tick (the kit's `UiTick`) is drawn by an inset shadow alone, which forced-colours mode drops; the kit has
+  no forced-colours rule anywhere (track HR) — LANDED M594.
 - With no desk, B and the line's ⊕ still flip the Objects surface — DK-18 follow-up (b).
 - InlineNotice's attention/error tones to DESIGN.md §2.5's inks (a design-kit slice) — WP12 L3c-ii.
 - `prefers-reduced-transparency`: a DESIGN.md stance first (`440b04e`'s proposal: glass falls back to the §5 tint), for the cover glass (FC-D13/D16) and the deck's glass v2 (GT-D19), then tokens.css.
@@ -2477,6 +2514,8 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - BP's costs: a refused switch keeps the page it left only inside the pool's grace, and a switch back while the first is in flight re-holds it; a pane whose profile reads unknown for any reason has its still wiped; `forget` can drop an id from inside the newest 2,048 removals when an older one could not be swept (its panes read "Not on this Mac"); with a linked `browser/profiles` folder the list's temporary is written through the link, the cleanup refuses that root, and a rename across volumes fails as unwritable; a main create past 10 s can show "not pressed" (not run); an earlier session's provisional making gets the profile used last at its re-stamp — LANDED "BP (mends 1 to 4)".
 
 **Files, phone, accounts**
+- The kit's `SparkStarStillTests` (FieldDesignTests) is red at all 58 stills on the development Mac's simulator (Xcode 26.6's iPhone 17 Pro; the goldens were drawn on another host) since M516 (2026-11-21; M518 the same 58), and the kit's whole test of 2026-11-30 at track HR's top shows the same 58; it is green on the test Mac at `f8e941eeba1c` (as stated to these records on 2026-11-30; an iPhone 17 simulator on iOS 27.0, that Mac's GPU; the whole kit test there 3,263 rows, 3,260 passed, 3 skipped, 0 failed: the test Mac's record). Host-bound goldens is the reading; it is still not explained. Track HR changes none of its inputs — LANDED M587.
+- The kit's README (`apps/ios/README.md`) gives a whole-test command that is red on any Mac where `make-rig-identity.sh` (`Tests/FieldWebTests/Host/`) has not been run (FieldWebTests' row W2 records an issue by design; 17 rig rows skip; the test Mac's runner makes the identity, and W2 passes there: the test Mac's record), and it does not name the script; its erratum is the kit's own follow-up, and track HR changes no README under `apps/ios` — LANDED M587.
 - EACCES is not yet honest words (the files service) — `build-hf.md` M3–M5.
 - AP-D7's protocol cause (low) — `thinking-ios-account.md`. (Q13's `costRatePerMin` on the desk row is superseded by
   PG-D1 (a).)
@@ -2524,8 +2563,8 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 | truffle | Desktop pins `truffle-core = "=0.7.31"` and the five npm sidecars at 0.7.31. Swift pins 0.7.29, the version Ghosttea 0.16.3 requires. | The PB desktop EL8 of 2026-11-30 (M586) carries five fixes to the serve engine: a WebSocket is joined to its backend only after the backend accepts, the identity headers reach the backend on every proxied request and are stripped in every spelling, a public listener bounds each visitor, and a node asks about Funnel only when something asks. Live route replacement (protocol 14) and public-only Funnel serving and grant events (protocol 15) came with 0.7.30 (2026-11-26). Existing serves use the private listener. PB-2 and PB-3 build on this pin. See DECISIONS TB for the earlier pins and the platform split. |
 | ghosttea | 0.16.3 on cargo (`=0.16.3`), npm and Swift. The desktop renderer keeps its canvas across session switches and reuses recent routed attachments. Swift uses Truffle 0.7.29, with control protocol 1.20 and libghostty-vt 1.0 (Ghostty `0fa3d577`). | the EL8 of 11-23 (0.16.2 on 11-22, 0.16.1 on 11-21, 0.16.0's: 11-18; 0.15.0's: 11-12; 0.14.0's: 11-02, LANDED "EL8 — Ghostty 1.4"); no checkout needed; `../ghosttea-0.11.2` is only the overlay's coordinate |
 | ICE | `@vibecook/ice` 0.23.0 exact (overrides row; the lock's `b7c740b0`, the release commit, and tag v0.23.0 on the merge `4151e4a8`) · strata 0.13.0 via ICE · `loro-crdt` ^1.13.8, one resolution | the EL8 of 11-26 (0.22.0's: the same day; 0.21.0's: 11-25) |
-| puppeteer | `@vibefield/puppeteer-*` 0.4.15 exact (the lock's `629a447b`, v0.4.15, the release #127) | the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.15": a long paste Claude Code wraps is confirmed, and a reply stopped with Esc ends its turn), after the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.14": a briefed Grok run's MCP servers stay on the session its native viewer joins), after the EL8 of 11-24 (LANDED "EL8: puppeteer 0.4.13": 0.4.12, never pinned here, rides with it: a pane's context ring and running time, a session's usage carried by its host, the Grok adapter's session title; and 0.4.13's own: the spend view names a row by its title, a resumed Codex thread keeps its name), after the EL8 of 11-23 (LANDED "EL8: puppeteer 0.4.11": a session's own title names its row), after the EL8 of the same day (LANDED "EL8: puppeteer 0.4.10": the runtime's identity monitor, a sign-in's plan read again as it ages), after the EL8 of 11-22 (LANDED "EL8: puppeteer 0.4.9": the Codex adapter names the model switch), after the EL8 of 11-21 (LANDED "EL8: puppeteer 0.4.8"), after the EL8 of 11-20 (LANDED "EL8: puppeteer 0.4.7": 0.4.5 and 0.4.6, never pinned here, ride with it), the EL8 of 2026-11-18 (M436, `9c9d0181b`; LANDED "EL8: puppeteer 0.4.4": 0.4.3, never pinned here, rides with it), the EL8 of 2026-11-17 (M356, `787552155`; LANDED "EL8: puppeteer 0.4.2": 0.4.1, never pinned here, rides with it) and the EL8 of 11-10 (LANDED "EL8 — puppeteer 0.4.0"; RD-5a-2 `a04850e29` took it exact at 0.2.3); `../puppeteer` is the overlay's coordinate · *Corrected 2026-11-18: this row still said 0.4.0 after M356 moved the pin to 0.4.2 on 2026-11-17.* |
-| rosetta | `@vibefield/rosetta-protocol` / `-room` 0.1.11 exact · the kit's `RosettaClient` 0.1.6 exact (`let rosettaRelease`; the dated split, DECISIONS RD: none of 0.1.7 to 0.1.11 changes a Swift path) · rosettad built from `../rosetta-pin` at `8beea2dbb` (protocol and store schema 30) · MIT | the EL8 of 11-24 (M556 `1359a8956`; LANDED "EL8: rosetta 0.1.11": the worktree ledger's two host doors, wrapped diff lines, an agent consented after the first import read as an import), after 0.1.10 at `83865a707` on 11-23 (`4968b7f26`: resumable ingestion and bounded shutdown) and the EL8 of 11-23 (M538; LANDED "EL8: rosetta 0.1.9, and IM-1": the room's `importSign`, `/api/status`'s `storage` and `memory`), after the EL8 of 11-21 (M495 `6383c825e`; LANDED "EL8 — rosetta 0.1.8": Antigravity 1.4.12's writer read) and EL8 11-14 (`ed67b0c5b`, M301; 0.1.6 at `31abf8792` → `ea26b0464`, M296, 11-13; 0.1.5 at `68b80fb95`, M230, 11-08); npm and the daemon archives released (v0.1.9), Swift at v0.1.6; adopting the archives remains RD-D7; the Swift row is PAID on vf-m2 by item 257 (M233 `b3a5930b2`); its exact-tree witness stays the old mini's · *Corrected 2026-11-23: this row still said 0.1.7 after M495 moved the pin to 0.1.8 on 2026-11-21.* · *Corrected 2026-11-24: this row still said 0.1.9 at `c5eaded1d` after `4968b7f26` moved the pin to 0.1.10 on 2026-11-23; "npm and the daemon archives released (v0.1.9)" in it is v0.1.11 now.* |
+| puppeteer | `@vibefield/puppeteer-*` 0.4.17 exact (the lock's `2dd6bdd0`, v0.4.17, the release #139; the views patch carried, renamed to 0.4.17, its text unchanged) | the EL8 of 11-29 (`4a31633602`, landed 2026-11-30 with track HR, M587…M601): 0.4.16 (`6e80d32e`, the release #132), never pinned here, rides with it: `session:forked` and a forked Claude session's id at the host, a fresh Kimi or Antigravity run's id provisional until it binds, a Claude `/clear` made while no host listened replayed at the next attach, a thread inside a managed Codex TUI followed, a managed profile's run owning its root; and 0.4.17's own (#138): a Codex app-server is ready once its socket accepts. After the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.15": a long paste Claude Code wraps is confirmed, and a reply stopped with Esc ends its turn), after the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.14": a briefed Grok run's MCP servers stay on the session its native viewer joins), after the EL8 of 11-24 (LANDED "EL8: puppeteer 0.4.13": 0.4.12, never pinned here, rides with it: a pane's context ring and running time, a session's usage carried by its host, the Grok adapter's session title; and 0.4.13's own: the spend view names a row by its title, a resumed Codex thread keeps its name), after the EL8 of 11-23 (LANDED "EL8: puppeteer 0.4.11": a session's own title names its row), after the EL8 of the same day (LANDED "EL8: puppeteer 0.4.10": the runtime's identity monitor, a sign-in's plan read again as it ages), after the EL8 of 11-22 (LANDED "EL8: puppeteer 0.4.9": the Codex adapter names the model switch), after the EL8 of 11-21 (LANDED "EL8: puppeteer 0.4.8"), after the EL8 of 11-20 (LANDED "EL8: puppeteer 0.4.7": 0.4.5 and 0.4.6, never pinned here, ride with it), the EL8 of 2026-11-18 (M436, `9c9d0181b`; LANDED "EL8: puppeteer 0.4.4": 0.4.3, never pinned here, rides with it), the EL8 of 2026-11-17 (M356, `787552155`; LANDED "EL8: puppeteer 0.4.2": 0.4.1, never pinned here, rides with it) and the EL8 of 11-10 (LANDED "EL8 — puppeteer 0.4.0"; RD-5a-2 `a04850e29` took it exact at 0.2.3); `../puppeteer` is the overlay's coordinate · *Corrected 2026-11-18: this row still said 0.4.0 after M356 moved the pin to 0.4.2 on 2026-11-17.* |
+| rosetta | `@vibefield/rosetta-protocol` / `-room` 0.1.12 exact · the kit's `RosettaClient` 0.1.12 exact (`let rosettaRelease`; the split of 2026-11-14 ENDED: the three name one revision again) · rosettad built from `../rosetta-pin` at `594be3cb5` (protocol and store schema 30) · MIT | the EL8s of 11-29, landed 2026-11-30 with track HR (M587…M601): the npm plane and rosettad (`9ba2fb8d44`; v0.1.12 = npm-v0.1.12 = `594be3cb5`, rosetta PR #68): an enrollment record of format 2 names stores of sources with filters, one engine per store, with the store routes; the split at the first start on a format-2 record over a single-store data root is ONE WAY (no older rosettad or VibeField reads that data root after); a session read and followed by turns; the conversation view (`@vibefield/rosetta-room/conversation`); a member read by byte ranges; Claude Code's normalizer 39 → 40, Codex's 22 → 23. Then the Swift plane (`a54a7ed966`): turns, ranged members and a video fed to AVFoundation from those reads. The two 0.1.12 release-age rows went at 2026-12-01T02:48Z, after their day, in a commit of their own (`c7af21fc8d`, landed with the train). The Atlas check was waived for 0.1.12 by James (DECISIONS HR, HR-Q21) and is owed as the first follow-up on rosetta's main. After the EL8 of 11-24 (M556 `1359a8956`; LANDED "EL8: rosetta 0.1.11": the worktree ledger's two host doors, wrapped diff lines, an agent consented after the first import read as an import), after 0.1.10 at `83865a707` on 11-23 (`4968b7f26`: resumable ingestion and bounded shutdown) and the EL8 of 11-23 (M538; LANDED "EL8: rosetta 0.1.9, and IM-1": the room's `importSign`, `/api/status`'s `storage` and `memory`), after the EL8 of 11-21 (M495 `6383c825e`; LANDED "EL8 — rosetta 0.1.8": Antigravity 1.4.12's writer read) and EL8 11-14 (`ed67b0c5b`, M301; 0.1.6 at `31abf8792` → `ea26b0464`, M296, 11-13; 0.1.5 at `68b80fb95`, M230, 11-08); npm and the daemon archives released (v0.1.9), Swift at v0.1.6; adopting the archives remains RD-D7; the Swift row is PAID on vf-m2 by item 257 (M233 `b3a5930b2`); its exact-tree witness stays the old mini's · *Corrected 2026-11-23: this row still said 0.1.7 after M495 moved the pin to 0.1.8 on 2026-11-21.* · *Corrected 2026-11-24: this row still said 0.1.9 at `c5eaded1d` after `4968b7f26` moved the pin to 0.1.10 on 2026-11-23; "npm and the daemon archives released (v0.1.9)" in it is v0.1.11 now.* · *2026-11-30: its "Swift at v0.1.6" is v0.1.12 now (the Swift plane's EL8, `a54a7ed966`).* |
 | mille | `@vibecook/mille` and `mille-ui` 0.3.6 exact (the overrides rows; the lock's `85c35e7d`, tag v0.3.6) | the EL8 of 2026-11-17 (M359, `0d1e63b07`; LANDED "EL8 — mille 0.3.6"): RD-5's exit for mille's npm plane, and FS-1b's sibling window closed; `../mille-pin` is the overlay's coordinate · *Corrected 2026-11-18: this row still said `link:../mille-pin` at `c8160d5` and no release past v0.3.4 after M359 moved mille to npm 0.3.6 on 2026-11-17.* |
 | agent-browser | 0.41.0, tag `1453dd37` — RECORDED, not installed (contracts' `pages-record.ts`, EY-0); the install is EY-1's (ask 2 A) | upstream #2445 (`53384771`, merged 2026-11-15), the fix for the event gate behind K1's Path 1 red, was in no release at the 2026-11-17 read (latest 0.43.0); the move off 0.41.0 is a later EL8, to the first release that carries it · *Corrected 2026-11-25: this row said "RECORDED, not installed" after EY-1 1a's EL8 installed 0.41.0 (2026-11-24). 0.41.0 is installed and pinned (`apps/desktop/package.json` and the lock, preflight's pin tie through `scripts/pages-pin.mjs`, wall R33), and its release binary is never started: the engine main starts is the pin's build from source (`pages-record.ts` `sourceBuild`). A packaged app carries no engine yet (1b-ii), so a package has no pages.* |
 | rustc | 1.99.1 (`rust-toolchain.toml`) | EL8 |
@@ -2560,6 +2599,11 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
   `npm-v0.1.9` and pinned here the same day (M538). 0.1.9 carries #60 (`f2809e3`): the room's R11 `importSign`,
   which History's circle draws (IM-1), and `/api/status`'s `storage` and `memory`. 0.1.8 (#58 and #42, the
   release #59, `bf5b526de`) was pinned 11-21 (M495).
+- Upstream, track HR (read from the EL8s' own commits, 2026-11-29 and 11-30): rosetta 0.1.12 is PR #68's squash on
+  rosetta's main, tagged v0.1.12 and npm-v0.1.12 at `594be3cb5`, pinned on every plane (§2's HR block). Its
+  follow-ups, each rosetta's: the Atlas check, waived for this release by James, first on its main; the gallery's own sheet;
+  a stray copy of a transcript filed inside another session's folder, which can keep a chosen session out until it
+  is removed (what History holds of that session stays).
 - **puppeteer:** 0.4.0 PUBLISHED 11-09 (`v0.4.0` = `e6e4753d`) and pinned at M274 · 0.4.1 (PU-R's bands, #82) and
   0.4.2 (2026-11-13; puppeteer's halves of items 354 and 357, #85) pinned at M356 (2026-11-17) · a later release
   for AO-7's `installRecipe`, item 39 and the tuck (item 50's env seam LANDED 11-17 through 0.4.2, M361) · PU-12
@@ -2576,6 +2620,11 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
   plan's tier beside its name; it needs #90 released first, so it rides the release after 0.4.3), #60 (Antigravity
   1.4.12 journals read beside 1.1.20) and #61 (an OpenCode 2.x binary refused on the 1.x line). The EL8 to each
   release is the next train's.
+- Upstream, track HR: 0.4.16 (release #132, `6e80d32e`) and 0.4.17 (release #139, `2dd6bdd0`, published 2026-11-28)
+  are pinned at 0.4.17 (§7's row). Not in them: a pane followed to the session its agent moved to (HR-P2's second
+  half) and a re-attach for the eight agents other than Claude Code (§2's HR block). That a re-attached Claude
+  session gets the record its launch reported is proved through VibeField's service with a scripted agent, not with
+  puppeteer's own Claude provider, and puppeteer's release paper says so.
 - **mille:** M11 (with WIN). **ICE:** I47, I48 (named, parked) · the remount edge (a pointer `leave` with no point; a
   candidate if presence UX needs it) · NodeNext portability. **strata:** S3/S4's residue (parked: a measured join or
   reload wall on a real desk document).
@@ -2616,7 +2665,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | EL8 — pins | ACTIVE (watch) | DECISIONS TB; the manifests | ghosttea 0.16.0 (published 2026-11-18) LANDED 11-19 as M434, TL-4b (item 529) next on it; then puppeteer 0.4.3 and the release after it (the plan's tier), rosetta's next release (#42, #58), truffle 0.7.29 and ICE 0.18.0, each when it is published; none is published at this read but ghosttea's. · Swift rejoin |
 | AR — agent runtime | PARKED; AR-3…AR-5b, AR-7, AR-7j, AR-S1…S4e2, AR-S5 landed | `thinking-ar-agent-plane.md`, `thinking-ar-data-topology.md`, `thinking-ar7-typed-agents.md`, `thinking-ar-agents-settings.md` | AR-6 on AR6-D; AR-7j LANDED (M128 `45c3680a3`) |
 | MV — monitor views | PARKED; landed 10-08 | `draft/monitor-view-sdk/design-mv.md`; DESIGN.md §8 | puppeteer 0.3.0 pinned 10-28 (`1469639a6`); item 39 and the tuck wait on a later release; QL ratifications |
-| HR — one road for agent history | ACTIVE since 11-26 (HR-D1…D31 and HR-Q1…Q34 ruled, all at the lean but HR-D28 (b)); HR-V0…V5, V5b, V7 and V8 built on its line, HR-V6 designed and held, none on main (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed at the land); DESIGN.md §8/§9; DECISIONS HR | rosetta 0.1.12 released (puppeteer 0.4.17 is), the three EL8s, the landing smokes, the train; then HR-V6 at the phone's build, and the ceiling's follow-ups |
+| HR — one road for agent history | LANDED 2026-11-30 (HR-D1…D31 ruled 11-26, none open: at the lean, in James's own words (HR-D8 neither option put to him, HR-D10 not the lean) and on the page (HR-D28 (b)); HR-Q1…Q34 at the leans): HR-V0…V5, V5b, V7, V8 and the three EL8s, M587…M601 (`94f2c25e3f` … `1d3766ea66`); HR-V6 designed and held (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed under `draft/` at the land); DESIGN.md §8/§9; DECISIONS HR | HR-V6 at James's word that the phone runs HR-V7's build · the ceiling's follow-ups · rosetta's Atlas check · the corners in §9 |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |
@@ -2719,3 +2768,32 @@ D-1 and D-10, he ruled A the same morning (DECISIONS' compact row). What stays o
 9. **The deal when all four profile lights are worn** (DESIGN.md §2.11 "Dealing", ‹draft›; track BP): the page *For
    Your Eye* did not draw it. A new profile takes the light the fewest profiles wear, first in the order violet,
    aqua, rose, lime. Lean: as built.
+10. ‹draft› **The Sparks row's title when no spark is left** (track HR; DESIGN.md §8 "Settings → History", the
+   Sparks row): with no spark left and the conversations of the sparks you deleted still kept, "0 sparks'
+   conversations" would be false. The build draws the title without its count, "Deleted sparks' conversations",
+   over the same figures, marked in DESIGN.md as waiting on James. Put to James on 2026-11-27; not ruled. Lean: as
+   built.
+11. ‹draft› **Try again over a History service that is down, with no session held** (track HR; DESIGN.md §8
+   "Chat's thread", Not available): the build (2026-11-30) draws Try again only where a press does something:
+   over a failed service it asks History's service to start again, as History's own restart does; over one coming
+   back by itself, not set up, or stopped, none. Told to James as a lean on 2026-11-30; not ruled. Lean: as built.
+12. ‹draft› **Chat's thread over a History service that is down: three corners** (track HR): the build
+   (2026-11-30) leaves them as they are. With a session held and the service failed or stopped, the thread keeps
+   "Catching up…" while its read is retried, a guess for a service that does not come back by itself (the shared
+   view's state); a `closed` read while the service serves still says "VibeField is restarting it." (telling the
+   two apart needs a fourth answer); a phase this build has not heard of reads as restarting (kept as a tolerant
+   reader's choice). A refused restart from Chat's Try again shows no words in Chat. Not put to James before these
+   records. No lean recorded for the first two; the third: as built.
+13. ‹draft› **What an old phone shows** (HR-Q18's cost): the build keeps rosetta's protocol at 30, so a phone not
+   yet updated also shows a line "Session notice · turn ended" after every Claude Code or Codex turn, until it runs
+   HR-V7's build. Put to James again on 2026-11-27, with the cost told whole; not answered, so his ruling of Q18
+   stands. Lean: accept the line on an old phone.
+14. ‹draft› **History's ceiling** (track HR): the build holds one agent's sessions that ran here, and its cleared
+   sessions, each to 100,000; past either, History takes in nothing new and applies no bring-in, clear or profile
+   change. Decided in the build at the lean (land with it); put to James on 2026-11-27, not ruled. Lean: land with
+   the ceiling, and make the structural change next (§2's HR block).
+15. ‹draft› **The words and looks the build placed** (track HR; DESIGN.md §8 "Chat's thread", "Settings →
+   History", "Settings → Sparks", the phone's thread, and §9; the passages dated 2026-11-27 to 11-30 and marked as
+   placed in the build): where no ruling gave words, the build wrote them in James's voice, among them "Reading…",
+   "Couldn't read these steps.", "Earlier steps", "Couldn't load this picture.", "Play video", and "Couldn't
+   read spark history." for an older service. The words were told to James on 2026-11-27; not ruled. Lean: as built.

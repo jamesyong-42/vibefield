@@ -105,7 +105,8 @@ rosetta's own pages for stores, turns and the view are in its `docs/ARCHITECTURE
 2026-11-28; it lands as one train after puppeteer 0.4.17 and rosetta 0.1.12. Until HR-V6, which is held until the
 phone runs HR-V7's build, fieldd's record still writes a spark's replies and tools from the run: the one reader of
 an agent's turns outside rosetta that stays; nothing of this build draws those lines, and a phone not yet updated
-still does.*
+still does.* *Landed 2026-11-30 (M587…M601): the train is on main, after puppeteer 0.4.17 and
+rosetta 0.1.12 on every plane; HR-V6 is still held.*
 
 ## The five family pages
 
@@ -140,7 +141,11 @@ Main-tracked:
 Design corpus (`draft/`, tracked on the local-only `dev-local` branch, never on main):
 
 - `draft/thinking-ar-agent-plane.md` — the triad design: the ownership law, the planes, the identity spine, the durability ceilings, the cross-repo asks. §17 is the re-verification delta. **RATIFIED 2026-09-12**
-- `draft/thinking-ar-data-topology.md` — consent by construction, the machine scope, personas as profiles, who writes what. **RATIFIED 2026-09-12**
+- `draft/thinking-ar-data-topology.md` — consent by construction, the machine scope, personas as profiles, who writes what. **RATIFIED 2026-09-12**; *amended 2026-11-26 by track HR (DECISIONS' AR-D15…D22 row: D17 stands with the marks record
+  beside it, D18 amended, D19 reopened by HR-D4), landed 2026-11-30*
+- `draft/thinking-history-refactor.md` and its seams, `draft/history-refactor/seams.md` — one road for agent history
+  (track HR): all transcript ingestion through rosetta, the bulks as stores, Chat's thread and the phone's read from
+  History. **RULED 2026-11-26; LANDED 2026-11-30** (M587…M601); HR-V6 held
 - `draft/thinking-ar-sibling-workbench.md` — the three-repo workbench: the link mechanism, the pin, the walls, the build, the exit (W-D8). **current**, its exit
   superseded by RD-5 (a `release` block recorded in `siblings.lock.json`, the entry kept as the dev overlay's
   coordinate; `draft/thinking-release-deps.md`)
