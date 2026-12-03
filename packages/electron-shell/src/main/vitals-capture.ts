@@ -36,7 +36,9 @@ export interface CaptureTracing {
     recording_mode: "record-until-full";
     trace_buffer_size_in_kb: number;
   }): Promise<void>;
-  /** writes the trace to the path given and resolves with it */
+  /** writes the trace to the path given and resolves with it. Since Electron 45 the bytes are Perfetto's protobuf
+   * (Chromium's JSON trace through Electron 43), which is why a trace's own name ends `.pftrace`; main never reads
+   * them, it moves the file and says its size. */
   stopRecording(resultFilePath: string): Promise<string>;
 }
 

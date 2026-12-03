@@ -53,6 +53,7 @@ import {
 import {
   app,
   BrowserWindow,
+  ClipboardItem,
   clipboard,
   crashReporter,
   dialog,
@@ -651,7 +652,7 @@ async function main(
             supportDialogOpen = false;
           }
         },
-        copyText: (raw) => {
+        copyText: async (raw) => {
           const text =
             typeof raw === "object" && raw !== null && "text" in raw ? raw.text : undefined;
           // the copy door's bound, by reference since HN-5: the picture door's words read it too
@@ -667,7 +668,9 @@ async function main(
             harnessCopies.push(text);
             return { copied: true };
           }
-          clipboard.writeText(text);
+          // awaited: Electron's `clipboard.writeText` answers with a promise since Electron 44, and `copied`
+          // is said only once the words are on the pasteboard (a write that fails is the door's error)
+          await clipboard.writeText(text);
           return { copied: true };
         },
       },
@@ -2320,7 +2323,18 @@ async function main(
         );
         return image.isEmpty() ? null : image;
       },
-      write: (item) => clipboard.write(item),
+      // Electron 44's clipboard takes `ClipboardItem`s and answers with a promise. The two types are named
+      // HERE and nowhere a page can reach (a ClipboardItem's keys are a capability: `text/uri-list` puts
+      // real files on the pasteboard). The picture goes as the PNG of the DECODED image, so no byte the
+      // page sent reaches the pasteboard as it came; the words go beside it in the same item, and one
+      // `write` commits both together (LC-19).
+      write: ({ image, text }) =>
+        clipboard.write([
+          new ClipboardItem({
+            "image/png": new Blob([new Uint8Array(image.toPNG())], { type: "image/png" }),
+            ...(text === undefined ? {} : { "text/plain": text }),
+          }),
+        ]),
       ...(harnessPictures === null || harnessCopies === null
         ? {}
         : {

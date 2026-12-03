@@ -2468,7 +2468,10 @@
                   both the read and its <code>OPTIONS</code> preflight answer with allow-origin; Chromium
                   sent no private- or local-network access header and blocked nothing — its local-network
                   access rules did not engage for this custom secure scheme reaching
-                  <code>127.0.0.1</code>. <span class="badge tone-built">Built</span>
+                  <code>127.0.0.1</code>. Measured again on Electron 45.6.0 (Chromium 156) at the pin's move,
+                  2026-12-02, by the same rung: the same three answers (the socket's 101, the read's 200 and its
+                  preflight's 200, each with allow-origin), no network-access header asked, nothing blocked.
+                  <span class="badge tone-built">Built</span>
                 </p>
               </div>
             </div>

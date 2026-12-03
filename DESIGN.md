@@ -8078,8 +8078,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - While **App trace** is chosen and none runs, a line in the tertiary ink says what a trace holds: the
       addresses and titles of the pages open in VibeField, and that it stays on this computer.
     - The files stay on this computer, in the user's own folder (`LAYOUT.VITALS_CAPTURES_DIR`, `vitals/captures`):
-      a `.json` trace for Perfetto or Chrome's tracing viewer, a `.cpuprofile` for Chrome's DevTools, a small
-      `.json` count. The newest ten are kept; they are sent nowhere and go in no support bundle by themselves.
+      a `.pftrace` trace for Perfetto, a `.cpuprofile` for Chrome's DevTools, a small `.json` count. The newest
+      ten are kept; they are sent nowhere and go in no support bundle by themselves. *Corrected 2026-12-02 (the
+      Electron 45 upgrade): this said "a `.json` trace for Perfetto or Chrome's tracing viewer". Electron 45's
+      `contentTracing` writes Perfetto's protobuf and no JSON, which Chrome's older tracing viewer does not read; a
+      trace made before the upgrade keeps its `.json` name and its place among the newest ten.*
     - Frames are counted only while a count is armed: counting needs a callback every frame, which keeps a page
       awake, so it is never left on (VT-D9).
   - **Incidents** (VT-4b, *added 2026-11-24*; VT-D11 A). An incident is a bad moment fieldd keeps on this computer

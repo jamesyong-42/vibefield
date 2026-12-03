@@ -61,6 +61,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { readUsersFile } from "@vibefield/users";
 import type { BrowserWindow, NativeImage, ProcessMetric } from "electron";
+import { isNoFrameYet } from "../main/capture-frame";
 import { loadRenderer } from "../main/windows";
 import { cutChip, measureChip } from "./smoke-contrast";
 import { WITHOUT_WEBGPU } from "./smoke-unavailable";
@@ -1823,8 +1824,16 @@ export async function firstRunRows(
       const look = splashLook(seen);
       if (look === "stop" || seen === null) break;
       if (look === "take" || (look === "keep" && early === null)) {
-        early = { image: await d.win.capturePage(), seen };
-        if (look === "take") break;
+        // Chromium 156 (Electron 45) refuses a capture asked before the page's first frame stands, where
+        // Chromium 150 held it (main's capture-frame.ts): that is "not yet", and the next beat asks again
+        const image = await d.win.capturePage().catch((error: unknown) => {
+          if (isNoFrameYet(error)) return null;
+          throw error;
+        });
+        if (image !== null) {
+          early = { image, seen };
+          if (look === "take") break;
+        }
       }
       await sleep(50);
     }

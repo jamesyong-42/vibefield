@@ -44,7 +44,7 @@
     "@vibefield/fieldd": "workspace:*",
     "@vibefield/terminal-perf": "workspace:*",
     "@vitejs/plugin-react": "^6.0.3",
-    "electron": "^43.1.1",
+    "electron": "^45.6.0",
     "esbuild": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

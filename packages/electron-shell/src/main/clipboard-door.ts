@@ -30,13 +30,16 @@ import type { AuditAppendV1 } from "@vibefield/contracts/diagnostics";
 //    and never the text, best-effort and never awaited: a paste is the person's
 //    own chord in their own window and does not wait on fieldd, and a failed
 //    append is the caller's warn line.
+// The read itself is awaited: Electron's `clipboard.readText()` answers with a promise since
+// Electron 44 (it was a plain string through 43). The focus is asked before the read starts, as
+// it was; a read that rejects rejects the door, and nothing is audited as read.
 // The ipcMain wiring lives in ipc.ts, like every other door's.
 
 export interface ClipboardDoorOptions<Sender extends { readonly id: number }> {
   readonly owns: (sender: Sender) => boolean;
   /** the sender's window AND its page hold the focus */
   readonly focused: (sender: Sender) => boolean;
-  readonly read: () => string;
+  readonly read: () => Promise<string>;
   readonly audit: (record: AuditAppendV1) => Promise<void>;
   readonly operationId: () => string;
   readonly onRefused?: (
@@ -102,7 +105,7 @@ export function createClipboardDoor<Sender extends { readonly id: number }>(
     }
     ClipboardReadRequest.parse(raw);
     if (!options.focused(sender)) return refuse(sender, "unfocused");
-    const text = options.read();
+    const text = await options.read();
     const bytes = utf8ByteLength(text);
     if (bytes > SHELL_CLIPBOARD.READ_MAX_BYTES) return refuse(sender, "too-large", bytes);
     const result = ClipboardReadResultSchema.parse({ status: "read", text });
@@ -138,9 +141,10 @@ export interface ClipboardImageDoorOptions<Sender extends { readonly id: number 
   /** the PNG as a picture (main: `nativeImage.createFromBuffer`), null when it holds none */
   readonly decode: (png: Uint8Array) => Picture | null;
   /** the picture, with the copy's words beside it when it has any, onto the system clipboard
-   * as ONE item (main: `clipboard.write(item)`) — never two writes, each of which replaces the
-   * pasteboard */
-  readonly write: (item: { readonly image: Picture; readonly text?: string }) => void;
+   * as ONE item (main: one `clipboard.write([item])`, a `ClipboardItem` of the picture's PNG and
+   * the words) — never two writes, each of which replaces the pasteboard. A promise since
+   * Electron 44: the door answers `written` only once it has settled. */
+  readonly write: (item: { readonly image: Picture; readonly text?: string }) => Promise<void>;
   /** A marked smoke run's record (R-T 4, main's `harnessPictures` and `harnessCopies`): the
    * picture's size and the words kept IN PLACE of the write — the pasteboard is the
    * person's — after every check a write passes. */
@@ -206,7 +210,7 @@ export function createClipboardImageDoor<Sender extends { readonly id: number },
     }
     if (picture === null) return refuse(sender, "not-an-image", bytes);
     if (options.keep !== undefined) options.keep(bytes, text);
-    else options.write(text === undefined ? { image: picture } : { image: picture, text });
+    else await options.write(text === undefined ? { image: picture } : { image: picture, text });
     return ClipboardWriteImageResultSchema.parse({ status: "written" });
   };
 }

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Electron's binary, fetched and proven before anything reads it (2026-10-26). Electron 43 has NO postinstall: its
-// package's index.js downloads the binary (`dist/`, then `path.txt` naming it) at the first plain
-// `require("electron")`, so `pnpm install` leaves none, and whatever requires Electron first downloads it mid-run. On
-// CI that was a unit test, while the smoke launcher's rows read path.txt (main's verify 40333930954). Two callers
-// fetch it here instead: CI's verify job, right after its install, and `siblings use` (RD-2), whose shape switch
-// re-creates Electron's store directory without it. The fetch is Electron's own install.js (its `install-electron`
-// bin: @electron/get's cache, checked against the package's checksums.json). The proof is the one Electron's index.js
-// leans on: path.txt present, and the binary it names executable.
+// Electron's binary, fetched and proven before anything reads it (2026-10-26). Electron's package has NO postinstall
+// (read in its package.json at 43.1.1, and again at 45.6.0 on 2026-12-02: no `scripts`, the same two bins, and an
+// install.js that differs only in loading its extractor late): its index.js downloads the binary (`dist/`, then
+// `path.txt` naming it) at the first plain `require("electron")`, so `pnpm install` leaves none, and whatever requires
+// Electron first downloads it mid-run. On CI that was a unit test, while the smoke launcher's rows read path.txt
+// (main's verify 40333930954). Two callers fetch it here instead: CI's verify job, right after its install, and
+// `siblings use` (RD-2), whose shape switch re-creates Electron's store directory without it. The fetch is Electron's
+// own install.js (its `install-electron` bin: @electron/get's cache, checked against the package's checksums.json).
+// The proof is the one Electron's index.js leans on: path.txt present, and the binary it names executable.
 
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readFileSync, realpathSync } from "node:fs";

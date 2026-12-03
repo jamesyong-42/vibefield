@@ -2452,7 +2452,7 @@ export function configureBrowserEngineIdentity(): void {
   app.userAgentFallback = nativeEngineAgent().userAgent;
 }
 
-/** Pinned Electron 43 Browser OSR adapter. */
+/** The Browser OSR adapter of the pinned Electron (43 when written; 45 since 2026-12-02). */
 /** EY-1 (1f, 2026-11-19): what the native tells its maker. A pop-up the run's policy allowed and the address rule then
  * refused is the two having diverged (the policy asks the same rule first), so the maker says it loudly. */
 export interface BrowserSurfaceNativeHooks {

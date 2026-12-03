@@ -98,6 +98,10 @@ class Files implements CaptureFiles {
   }
 }
 
+/** What the fake recording writes: a Perfetto packet's first bytes and no JSON, as Electron 45's recording is. Main
+ * never reads a trace; it moves the file and says its size. */
+const TRACE_BYTES = "\n\u0002\b\u0001";
+
 class Tracing implements CaptureTracing {
   started: unknown[] = [];
   stopped: string[] = [];
@@ -109,7 +113,7 @@ class Tracing implements CaptureTracing {
   };
   stopRecording = async (path: string): Promise<string> => {
     this.stopped.push(path);
-    this.files.files.set(path, { text: '{"traceEvents":[]}', mode: 0o644 });
+    this.files.files.set(path, { text: TRACE_BYTES, mode: 0o644 });
     return path;
   };
 }
@@ -218,7 +222,7 @@ describe("VT-5 — the trace", () => {
       kind: "trace",
       seconds: 10,
       name,
-      bytes: '{"traceEvents":[]}'.length,
+      bytes: TRACE_BYTES.length,
     });
     // free again
     expect(captures.arm({ kind: "trace", seconds: 10 })).toEqual({ accepted: true });
@@ -665,7 +669,9 @@ describe("VT-5 — the captures' doors answer the Vitals window alone", () => {
         },
         current: () => ({ state: "running", kind: "trace", seconds: 10, endsAt: 1 }),
         revealPath: (raw) =>
-          (raw as { name?: string }).name === "trace-20261124T140700000Z.json" ? "/x/t.json" : null,
+          (raw as { name?: string }).name === "trace-20261124T140700000Z.pftrace"
+            ? "/x/t.pftrace"
+            : null,
       },
       reveal: (path) => shown.push(path),
     });
@@ -678,7 +684,7 @@ describe("VT-5 — the captures' doors answer the Vitals window alone", () => {
     });
     expect(call(VITALS_CAPTURE_CHANNELS.current, stranger)).toEqual({ state: "idle" });
     expect(
-      call(VITALS_CAPTURE_CHANNELS.reveal, stranger, { name: "trace-20261124T140700000Z.json" }),
+      call(VITALS_CAPTURE_CHANNELS.reveal, stranger, { name: "trace-20261124T140700000Z.pftrace" }),
     ).toEqual({
       revealed: false,
     });
@@ -693,11 +699,13 @@ describe("VT-5 — the captures' doors answer the Vitals window alone", () => {
       revealed: false,
     });
     expect(
-      call(VITALS_CAPTURE_CHANNELS.reveal, vitalsFrame, { name: "trace-20261124T140700000Z.json" }),
+      call(VITALS_CAPTURE_CHANNELS.reveal, vitalsFrame, {
+        name: "trace-20261124T140700000Z.pftrace",
+      }),
     ).toEqual({
       revealed: true,
     });
-    expect(shown).toEqual(["/x/t.json"]);
+    expect(shown).toEqual(["/x/t.pftrace"]);
     stop();
     expect(removed.sort()).toEqual(
       [

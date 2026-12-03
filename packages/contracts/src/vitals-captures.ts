@@ -5,7 +5,8 @@ import { VITALS_CAPTURES } from "./registries";
 // recorder is cheap on purpose: one reading a second, no frame counted, no profiler. A person chasing something arms
 // a deep capture by hand from the Vitals window; it runs one length from a closed list and switches itself off.
 //
-//   trace     a Chromium trace of the whole app (Electron main's `contentTracing`), a `.json` Perfetto opens;
+//   trace     a Chromium trace of the whole app (Electron main's `contentTracing`), a `.pftrace` Perfetto opens
+//             (Perfetto's protobuf since Electron 45, 2026-12-02; Chromium's JSON trace, a `.json`, before it);
 //   profile   a CPU profile of fieldd, taken from INSIDE it (`node:inspector`'s in-process session: no debugging
 //             port is ever opened), a `.cpuprofile` Chrome's DevTools open;
 //   frames    the desk's window counts its own frames for the length, a small `.json`.
@@ -55,14 +56,22 @@ export type VitalsCaptureFailure = z.infer<typeof VitalsCaptureFailure>;
 // ---------------------------------------------------------------------------------------------------------------
 
 const EXTENSION: Readonly<Record<VitalsCaptureKind, string>> = {
-  trace: ".json",
+  trace: ".pftrace",
   profile: ".cpuprofile",
   frames: ".json",
 };
 
-/** `<kind>-<UTC stamp to the millisecond>.<ext>`, e.g. `trace-20261124T101500123Z.json`: fixed width, so names sort
- * by time. */
-const NAME = /^(trace|profile|frames)-(\d{8}T\d{9}Z)(\.json|\.cpuprofile)$/;
+/** What a kind was written as BEFORE its extension moved, still a capture's own name. A trace was `.json` while
+ * Electron wrote Chromium's JSON trace (through Electron 43); Electron 45 writes Perfetto's protobuf, which is no
+ * JSON, so a trace is a `.pftrace` since 2026-12-02. The older files stay in people's folders: the retention rule
+ * counts and removes them as it always did, and Show in Finder shows them. Nothing writes one. */
+const EARLIER_EXTENSION: Readonly<Partial<Record<VitalsCaptureKind, string>>> = {
+  trace: ".json",
+};
+
+/** `<kind>-<UTC stamp to the millisecond>.<ext>`, e.g. `trace-20261124T101500123Z.pftrace`: fixed width, so names
+ * sort by time. */
+const NAME = /^(trace|profile|frames)-(\d{8}T\d{9}Z)(\.json|\.cpuprofile|\.pftrace)$/;
 export const VITALS_CAPTURE_NAME_MAX = 48;
 
 /** A capture file's name: its kind and when it began. */
@@ -79,7 +88,7 @@ export function parseVitalsCaptureName(
   const match = NAME.exec(name);
   if (match === null) return null;
   const kind = match[1] as VitalsCaptureKind;
-  if (EXTENSION[kind] !== match[3]) return null;
+  if (EXTENSION[kind] !== match[3] && EARLIER_EXTENSION[kind] !== match[3]) return null;
   return { kind, stamp: match[2] as string };
 }
 

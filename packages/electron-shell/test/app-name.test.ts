@@ -10,6 +10,12 @@ import { describe, expect, it } from "vitest";
 // file holds the NAME: main calls `app.setName` once, at module scope, before the boot that awaits `whenReady` and
 // before any top-level `await`, with the frozen productName. Changing it would hand every installed copy a new,
 // empty item, and their stored cookies would no longer open.
+//
+// Read again at Electron 45.6.0's source for the Electron 45 upgrade (2026-12-02, `shell/browser/
+// electron_browser_main_parts.cc`): the same function sets the same two names in the same words (`app_name +
+// " Safe Storage"`, and the account `app_name`), and the cookie store's key still comes from
+// `g_browser_process->os_crypt_async()` under the same fuse (`net/network_context_service.cc`). Read, not measured: a
+// signed package's cookies opening across the upgrade is `smoke:profile`'s row on a signed build.
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 const INDEX = join(SRC, "main", "index.ts");

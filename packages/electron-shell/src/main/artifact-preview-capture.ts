@@ -9,6 +9,7 @@ import {
   ShellWebContentsCaptureArtifactPreviewResult,
 } from "@vibefield/contracts";
 import { durableRename } from "@vibefield/logging";
+import { isNoFrameYet } from "./capture-frame";
 
 const PREVIEW_PARTITION_PREFIX = "vibefield-artifact-preview:";
 /** Item 378 — where a capture's WebRTC TCP is sent: a loopback port nothing serves, so a relay over TCP or TLS never
@@ -123,6 +124,14 @@ export type PreviewSessionRetiredReason =
  * it. A clearing still unsettled by then retires the session, and the capture takes a fresh one. */
 export const PREVIEW_SESSION_CLEAR_BOUND_MS = 2_000;
 
+/** The Electron 45 upgrade (2026-12-02): how long a capture asks again for a page Chromium holds no frame of yet,
+ * and the beat it asks on (`capture-frame.ts` has the measurement: Chromium 156 refuses a capture asked the moment
+ * the load resolves, where Chromium 150 held it until the frame stood). The page's first frame came within 11 ms
+ * in that measurement; the bound is for a slow page, and stays well inside the capture's own deadline
+ * (ARTIFACT_PREVIEW_LIMITS.DEADLINE_MS). Past it the refusal is the capture's failure, as it was. */
+export const PREVIEW_FIRST_FRAME_BOUND_MS = 2_000;
+const PREVIEW_FIRST_FRAME_BEAT_MS = 25;
+
 export interface ArtifactPreviewCaptureOptions {
   dataDir: string;
   native: ArtifactPreviewCaptureNative;
@@ -131,6 +140,10 @@ export interface ArtifactPreviewCaptureOptions {
   onSessionRetired?: (reason: PreviewSessionRetiredReason, captures: number) => void;
   /** Item 519: the clearing bound; PREVIEW_SESSION_CLEAR_BOUND_MS unless a test shortens it. */
   clearBoundMs?: number;
+  /** The first frame's bound; PREVIEW_FIRST_FRAME_BOUND_MS unless a test shortens it. */
+  firstFrameBoundMs?: number;
+  /** The wait between two asks for the first frame; a timer unless a test steps it. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** Item 519 (2026-11-18): one artifact's capture session, kept so its next capture reuses it once it is cleared. */
@@ -177,6 +190,8 @@ export class ArtifactPreviewCapture {
   readonly #randomId: () => string;
   readonly #onSessionRetired: (reason: PreviewSessionRetiredReason, captures: number) => void;
   readonly #clearBoundMs: number;
+  readonly #firstFrameBoundMs: number;
+  readonly #sleep: (ms: number) => Promise<void>;
   /** Item 519: each artifact's kept session, by artifact id. */
   readonly #sessions = new Map<string, HeldPreviewSession>();
 
@@ -186,6 +201,8 @@ export class ArtifactPreviewCapture {
     this.#randomId = options.randomId ?? (() => randomBytes(18).toString("base64url"));
     this.#onSessionRetired = options.onSessionRetired ?? (() => undefined);
     this.#clearBoundMs = options.clearBoundMs ?? PREVIEW_SESSION_CLEAR_BOUND_MS;
+    this.#firstFrameBoundMs = options.firstFrameBoundMs ?? PREVIEW_FIRST_FRAME_BOUND_MS;
+    this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   async capture(
@@ -298,15 +315,7 @@ export class ArtifactPreviewCapture {
           "artifact did not return a capturable page",
         );
       }
-      const rawImage = await abortable(
-        window.webContents.capturePage({
-          x: 0,
-          y: 0,
-          width: ARTIFACT_PREVIEW_LIMITS.WIDTH,
-          height: ARTIFACT_PREVIEW_LIMITS.HEIGHT,
-        }),
-        signal,
-      );
+      const rawImage = await this.#captureWhenDrawn(window.webContents, signal);
       const normalized = rawImage.resize({
         width: ARTIFACT_PREVIEW_LIMITS.WIDTH,
         height: ARTIFACT_PREVIEW_LIMITS.HEIGHT,
@@ -376,6 +385,33 @@ export class ArtifactPreviewCapture {
       // artifact's next capture waits for it instead (item 519).
       if (held !== null) this.#release(held, teardownClean);
       if (tempPath !== null) await rm(tempPath, { force: true }).catch(() => undefined);
+    }
+  }
+
+  /** The page's picture, asked again on a short beat while Chromium holds no frame of it yet (the Electron 45
+   * upgrade, 2026-12-02; `capture-frame.ts`). Any other refusal, and that one past the bound, is thrown as it
+   * came: the capture fails as it did before. A cancel ends the wait at once. */
+  async #captureWhenDrawn(
+    contents: PreviewWebContents,
+    signal: AbortSignal,
+  ): Promise<PreviewImage> {
+    let waited = 0;
+    for (;;) {
+      try {
+        return await abortable(
+          contents.capturePage({
+            x: 0,
+            y: 0,
+            width: ARTIFACT_PREVIEW_LIMITS.WIDTH,
+            height: ARTIFACT_PREVIEW_LIMITS.HEIGHT,
+          }),
+          signal,
+        );
+      } catch (error) {
+        if (!isNoFrameYet(error) || waited >= this.#firstFrameBoundMs) throw error;
+      }
+      await abortable(this.#sleep(PREVIEW_FIRST_FRAME_BEAT_MS), signal);
+      waited += PREVIEW_FIRST_FRAME_BEAT_MS;
     }
   }
 

@@ -20,6 +20,12 @@
 // There is no `KeyDown`, and the async pairs carry no `dur` — a reducer that
 // reads `dur` gets nothing and reports zero. Both traps are why this file
 // exists rather than a jq one-liner in a runbook.
+//
+// SINCE ELECTRON 45 (2026-12-02) the events come from Chromium's DevTools
+// protocol, not `contentTracing`, which now writes Perfetto's protobuf and no
+// JSON (the lab's `json-trace.ts`). Chromium 156 emits the same four names in
+// the same shapes there, with the pair's id in `id` (measured on an offscreen
+// page, keys sent to it); `asyncKey` below already reads it.
 
 export interface TraceEvent {
   name?: string;

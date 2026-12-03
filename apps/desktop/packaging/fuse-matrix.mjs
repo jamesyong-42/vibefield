@@ -16,7 +16,8 @@
 //
 // WHY @electron/fuses IS PINNED EXPLICITLY (WP5, 2026-07-25): electron-builder
 // pulls in 1.8.0 transitively, whose V1 enum stops at index 7 — it has no name
-// for `WasmTrapHandlers`. Electron 43's actual fuse wire carries NINE fuses, so
+// for `WasmTrapHandlers`. Electron 43's actual fuse wire carries NINE fuses (and
+// Electron 45's the same nine, read from its binary's wire on 2026-12-02), so
 // building against the transitive version failed immediately and correctly:
 // "the fuse wire has 9 fuses but you only provided a config for 8". That error
 // is `strictlyRequireAllFuses` doing precisely the job §9.1 describes — a fuse

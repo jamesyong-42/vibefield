@@ -23,14 +23,17 @@ vi.mock("@vibefield/logging", async (importOriginal) => {
 
 import {
   ArtifactPreviewCapture,
+  ArtifactPreviewCaptureError,
   type ArtifactPreviewCaptureNative,
   hasJpegEnvelope,
   isAllowedPreviewRequest,
   isAllowedTopLevelNavigation,
   isArtifactPreviewSession,
   isCapturableResponseStatus,
+  PREVIEW_FIRST_FRAME_BOUND_MS,
   sanitizePreviewTitle,
 } from "../src/main/artifact-preview-capture";
+import { isNoFrameYet } from "../src/main/capture-frame";
 
 const ARTIFACT_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const URL = "https://device.tail1234.ts.net:12000/";
@@ -1090,5 +1093,133 @@ describe("item 519 — an artifact's capture session is reused only once it is c
       `${PARTITION_PREFIX}r-3`,
       `${PARTITION_PREFIX}r-1`,
     ]);
+  });
+});
+
+// The Electron 45 upgrade (2026-12-02). Chromium 156 refuses a capture asked the moment a load resolves, before
+// the page's first frame stands (`UnknownVizError`), where Chromium 150 held it (capture-frame.ts has the
+// measurement). The capture asks again on a short beat, within a bound; every other refusal is as it was.
+describe("the Electron 45 upgrade — a capture asked before the page's first frame", () => {
+  const thumbnailOf = (root: string) =>
+    join(root, "artifacts", "previews", ARTIFACT_ID, "thumbnail.jpg");
+
+  it("asks again while Chromium holds no frame of the page, and commits the picture once one stands", async () => {
+    const root = dataDir();
+    const rig = captureRig();
+    rig.window.webContents.capturePage
+      .mockRejectedValueOnce(new Error("UnknownVizError"))
+      .mockRejectedValueOnce(new Error("UnknownVizError"));
+    const slept: number[] = [];
+    const capture = new ArtifactPreviewCapture({
+      dataDir: root,
+      native: rig.native,
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    });
+    const result = await capture.capture(
+      { artifactId: ARTIFACT_ID, url: MADE_URL, allowHosts: ALLOW_HOSTS },
+      new AbortController().signal,
+    );
+    expect(result).toEqual({ captured: true, title: "Made app", digest: sha256(MADE_JPEG) });
+    expect(rig.window.webContents.capturePage, "asked three times").toHaveBeenCalledTimes(3);
+    expect(slept, "one short beat between two asks").toEqual([25, 25]);
+    expect(sha256(readFileSync(thumbnailOf(root)))).toBe(sha256(MADE_JPEG));
+  });
+
+  it("PIN: past the bound the refusal is the capture's failure, as before: INTERNAL, retryable, no thumbnail", async () => {
+    const root = dataDir();
+    const rig = captureRig();
+    rig.window.webContents.capturePage.mockRejectedValue(new Error("UnknownVizError"));
+    const slept: number[] = [];
+    const capture = new ArtifactPreviewCapture({
+      dataDir: root,
+      native: rig.native,
+      firstFrameBoundMs: 100,
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    });
+    const failure = await capture
+      .capture({ artifactId: ARTIFACT_ID, url: MADE_URL }, new AbortController().signal)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ArtifactPreviewCaptureError);
+    expect(failure).toMatchObject({ kind: "INTERNAL", retryable: true });
+    // the first ask, then one after each 25 ms beat of the 100 ms bound
+    expect(rig.window.webContents.capturePage).toHaveBeenCalledTimes(5);
+    expect(slept).toEqual([25, 25, 25, 25]);
+    expect(existsSync(thumbnailOf(root)), "nothing is committed").toBe(false);
+    expect(rig.window.destroyed, "the window is destroyed all the same").toBe(true);
+  });
+
+  it("PIN: any other refusal is not asked again", async () => {
+    for (const words of ["Not implemented", "Unknown", "Timeout", "the page crashed"]) {
+      const rig = captureRig();
+      rig.window.webContents.capturePage.mockRejectedValue(new Error(words));
+      const sleep = vi.fn(async (_ms: number) => undefined);
+      const capture = new ArtifactPreviewCapture({ dataDir: dataDir(), native: rig.native, sleep });
+      const failure = await capture
+        .capture({ artifactId: ARTIFACT_ID, url: MADE_URL }, new AbortController().signal)
+        .catch((error: unknown) => error);
+      expect(failure, words).toMatchObject({ kind: "INTERNAL", retryable: true });
+      expect(rig.window.webContents.capturePage, words).toHaveBeenCalledTimes(1);
+      expect(sleep, words).not.toHaveBeenCalled();
+    }
+  });
+
+  it("a cancel ends the wait for the first frame at once", async () => {
+    const rig = captureRig();
+    rig.window.webContents.capturePage.mockRejectedValue(new Error("UnknownVizError"));
+    const controller = new AbortController();
+    let waiting: (() => void) | undefined;
+    const reached = new Promise<void>((resolve) => {
+      waiting = resolve;
+    });
+    const capture = new ArtifactPreviewCapture({
+      dataDir: dataDir(),
+      native: rig.native,
+      // a beat that never ends: only the cancel can end this capture
+      sleep: () => {
+        waiting?.();
+        return new Promise<void>(() => undefined);
+      },
+    });
+    const running = capture
+      .capture({ artifactId: ARTIFACT_ID, url: MADE_URL }, controller.signal)
+      .catch((error: unknown) => error);
+    await reached;
+    controller.abort();
+    expect(await running).toMatchObject({ kind: "TIMEOUT", retryable: true });
+    expect(rig.window.webContents.capturePage).toHaveBeenCalledTimes(1);
+    expect(rig.window.destroyed).toBe(true);
+  });
+
+  it("the bound stays inside the capture's own deadline", () => {
+    expect(PREVIEW_FIRST_FRAME_BOUND_MS).toBeLessThan(8_000);
+  });
+
+  it("knows Electron's names for a copy with no frame to make, and nothing near them", () => {
+    for (const words of [
+      "UnknownVizError",
+      "VizSentEmptyBitmap",
+      "EmbeddingTokenChanged",
+      "Frame Gone",
+    ]) {
+      expect(isNoFrameYet(new Error(words)), words).toBe(true);
+    }
+    for (const words of [
+      "Unknown",
+      "Not implemented",
+      "Timeout",
+      "Error: UnknownVizError",
+      "unknownvizerror",
+      "",
+    ]) {
+      expect(isNoFrameYet(new Error(words)), words).toBe(false);
+    }
+    // only an Error's own message: a bare string or a look-alike object says nothing
+    expect(isNoFrameYet("UnknownVizError")).toBe(false);
+    expect(isNoFrameYet({ message: "UnknownVizError" })).toBe(false);
+    expect(isNoFrameYet(undefined)).toBe(false);
   });
 });

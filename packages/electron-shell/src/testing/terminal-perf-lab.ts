@@ -51,6 +51,7 @@ import { app, type BrowserWindow, contentTracing, screen } from "electron";
 import type { WindowRegistry } from "../main/window-policy";
 import { createMainWindow, loadRenderer } from "../main/windows";
 import { askGodviewDeckUp, sayingDeckAsk } from "./godview-deck-up";
+import { type JsonTraceRecording, startJsonTrace } from "./json-trace";
 import {
   type ElectronProcessSample,
   type ProcessResourceSample,
@@ -893,7 +894,19 @@ async function readResources(
 /** §19's self-describing rule: every artifact records what was REQUESTED and
  * what `getCategories()` reported at each end. The two differ, and the doc says
  * why — `getCategories()` reports what is AVAILABLE, which grows as code paths
- * are first reached, so it is not a list of what a recording enabled. */
+ * are first reached, so it is not a list of what a recording enabled.
+ *
+ * The recording itself goes through the window's debugger (`json-trace.ts`),
+ * not `contentTracing.startRecording`: since Electron 45 that writes Perfetto's
+ * protobuf, and the driver's reducer reads JSON events. `getCategories()` is
+ * still `contentTracing`'s, and still says what is available.
+ *
+ * The "start" list is read right AFTER the recording starts (2026-12-03). On
+ * Electron 45 `getCategories()` answers an EMPTY list until the tracing
+ * service has been asked for a recording: measured on 45.6.0, 0 before any
+ * recording and 313 the moment one has started, where 43.1.1 answered 303
+ * from the first call. Read before the start, the lab's own run on 45.6.0
+ * recorded "0 categories at start, 313 at the end", which says nothing. */
 const TRACE_CATEGORIES = [
   "benchmark",
   "input",
@@ -1109,9 +1122,11 @@ export async function runTerminalPerfLab(opts: {
     // recording: `open -> first pane paint` (§18.7) is one of the five
     // sensations and it happens exactly once per process.
     let availableAtStart: string[] = [];
+    let recording: JsonTraceRecording | null = null;
     if (tracing) {
+      recording = await startJsonTrace(win.webContents.debugger, TRACE_CATEGORIES);
+      // after the start, not before: Electron 45 knows no category until a recording was asked for
       availableAtStart = await contentTracing.getCategories();
-      await contentTracing.startRecording({ included_categories: TRACE_CATEGORIES });
     }
 
     // TP-S1m — the main thread's own account of the open, OFF by default.
@@ -1360,13 +1375,16 @@ export async function runTerminalPerfLab(opts: {
     await lab(win, "lab.stopProbes()");
     emit({ kind: "resources", phase: "after", ...(await readResources(opts.handle, [win])) });
 
-    if (tracing) {
+    if (recording !== null) {
       const availableAtEnd = await contentTracing.getCategories();
-      const tracePath = await contentTracing.stopRecording(join(outDir, "trace.json"));
+      const saved = await recording.stop(join(outDir, "trace.json"));
       emit({
         kind: "trace",
         at: Date.now(),
-        path: tracePath,
+        path: saved.path,
+        bytes: saved.bytes,
+        // Chromium's own word that its buffer filled: a reduced trace then undercounts
+        dataLossOccurred: saved.dataLossOccurred,
         requestedTraceConfig: { included_categories: TRACE_CATEGORIES },
         availableCategoriesAtStart: availableAtStart,
         availableCategoriesAtEnd: availableAtEnd,

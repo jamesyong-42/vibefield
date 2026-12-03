@@ -11,8 +11,16 @@ import { createClipboardDoor, createClipboardImageDoor } from "../src/main/clipb
 const registered = { id: 7 };
 const stranger = { id: 99 };
 
-function world(over: { focused?: boolean; text?: string; audit?: () => Promise<void> } = {}) {
-  const read = vi.fn(() => over.text ?? "git status\n");
+function world(
+  over: {
+    focused?: boolean;
+    text?: string;
+    audit?: () => Promise<void>;
+    read?: () => Promise<string>;
+  } = {},
+) {
+  // a promise, as Electron's `clipboard.readText()` answers since Electron 44
+  const read = vi.fn(over.read ?? (async () => over.text ?? "git status\n"));
   const records: AuditAppendV1[] = [];
   const onRefused = vi.fn();
   const onAuditFailed = vi.fn();
@@ -122,6 +130,28 @@ describe("createClipboardDoor (item 102)", () => {
     await expect(throwing.door(registered, {})).resolves.toMatchObject({ status: "read" });
     expect(throwing.onAuditFailed).toHaveBeenCalledOnce();
   });
+
+  it("waits for the read, and a read that rejects rejects the door with nothing audited as read", async () => {
+    let settle: ((text: string) => void) | undefined;
+    const slow = world({
+      read: () =>
+        new Promise<string>((resolve) => {
+          settle = resolve;
+        }),
+    });
+    const answer = slow.door(registered, {});
+    // the pasteboard has not answered yet: neither has the door, and nothing is audited
+    await Promise.resolve();
+    expect(slow.records).toEqual([]);
+    settle?.("ls -la\n");
+    await expect(answer).resolves.toEqual({ status: "read", text: "ls -la\n" });
+    expect(slow.records).toMatchObject([{ outcome: "succeeded", attrs: { bytes: 7 } }]);
+
+    const failing = world({ read: () => Promise.reject(new Error("the pasteboard is away")) });
+    await expect(failing.door(registered, {})).rejects.toThrow(/the pasteboard is away/);
+    expect(failing.records).toEqual([]);
+    expect(failing.onRefused).not.toHaveBeenCalled();
+  });
 });
 
 // HN-5 — the write half's promises: a registered sender sending a picture's bytes, and
@@ -133,12 +163,17 @@ describe("createClipboardDoor (item 102)", () => {
 /** A PNG's signature: the door never reads the bytes, its decoder does. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-function picture(over: { decoded?: "empty" | "throws"; keep?: boolean } = {}) {
+function picture(
+  over: { decoded?: "empty" | "throws"; keep?: boolean; write?: () => Promise<void> } = {},
+) {
   const decode = vi.fn((png: Uint8Array) => {
     if (over.decoded === "throws") throw new Error("not a PNG");
     return over.decoded === "empty" ? null : { png };
   });
-  const write = vi.fn();
+  // a promise, as Electron's `clipboard.write()` answers since Electron 44
+  const write = vi.fn<(item: { image: { png: Uint8Array }; text?: string }) => Promise<void>>(
+    over.write ?? (async () => undefined),
+  );
   const kept: Array<{ bytes: number; text: string | undefined }> = [];
   const onRefused = vi.fn();
   const door = createClipboardImageDoor({
@@ -175,6 +210,29 @@ describe("createClipboardImageDoor (HN-5)", () => {
     });
     expect(write).toHaveBeenCalledOnce();
     expect(write.mock.calls).toEqual([[{ image: { png: PNG }, text: "Ship the desk by Friday." }]]);
+  });
+
+  it("says written only once the write has settled, and a write that rejects rejects the door", async () => {
+    let settle: (() => void) | undefined;
+    const slow = picture({
+      write: () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
+    });
+    let answered = false;
+    const answer = slow.door(registered, PNG).then((result) => {
+      answered = true;
+      return result;
+    });
+    await vi.waitFor(() => expect(slow.write).toHaveBeenCalledOnce());
+    expect(answered).toBe(false);
+    settle?.();
+    await expect(answer).resolves.toEqual({ status: "written" });
+
+    const failing = picture({ write: () => Promise.reject(new Error("the pasteboard is away")) });
+    await expect(failing.door(registered, PNG, "words")).rejects.toThrow(/the pasteboard is away/);
+    expect(failing.onRefused).not.toHaveBeenCalled();
   });
 
   it("refuses a stranger before decoding anything", async () => {

@@ -79,7 +79,7 @@ lives in the manifests (`Cargo.toml`, `pnpm-workspace.yaml`); cite them from the
 ```sh
 node scripts/siblings.mjs fetch rosetta  # clone at its pin; preserves existing checkouts
 pnpm install
-node scripts/electron-binary.mjs # Electron's binary: Electron 43 has no postinstall (fetched lazily otherwise)
+node scripts/electron-binary.mjs # Electron's binary: its package has no postinstall (fetched lazily otherwise)
 pnpm siblings       # the sibling checkouts: path, pin, dirtiness, built binaries
 pnpm siblings:build # rosettad from ../rosetta-pin (and any unreleased sibling's JavaScript)
 pnpm preflight      # tool versions + sibling pins + import-boundary walls

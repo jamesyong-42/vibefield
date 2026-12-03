@@ -63,7 +63,7 @@ describe("VT-5 — what may be armed", () => {
 
 describe("VT-5 — the files", () => {
   it("names a file by its kind and its UTC time to the millisecond, fixed width", () => {
-    expect(vitalsCaptureName("trace", AT)).toBe("trace-20261124T140700005Z.json");
+    expect(vitalsCaptureName("trace", AT)).toBe("trace-20261124T140700005Z.pftrace");
     expect(vitalsCaptureName("profile", AT)).toBe("profile-20261124T140700005Z.cpuprofile");
     expect(vitalsCaptureName("frames", AT)).toBe("frames-20261124T140700005Z.json");
     for (const kind of VITALS_CAPTURE_KINDS) {
@@ -74,12 +74,35 @@ describe("VT-5 — the files", () => {
     }
   });
 
+  it("still reads a trace written before Electron 45 as a capture's own, and writes none", () => {
+    // Chromium's JSON trace, a `.json`, through Electron 43; Perfetto's protobuf, a `.pftrace`, since
+    const earlier = "trace-20261124T140700005Z.json";
+    expect(parseVitalsCaptureName(earlier)).toEqual({
+      kind: "trace",
+      stamp: "20261124T140700005Z",
+    });
+    expect(VitalsCaptureRevealParams.safeParse({ name: earlier }).success).toBe(true);
+    expect(vitalsCaptureName("trace", AT)).not.toBe(earlier);
+    // the one retention rule counts it with the rest, by its time
+    const newer = Array.from({ length: 10 }, (_, index) =>
+      vitalsCaptureName("trace", AT + (index + 1) * 60_000),
+    );
+    expect(vitalsCapturesToRemove([...newer, earlier])).toEqual([earlier]);
+    expect(vitalsCapturesToRemove([earlier, ...newer.slice(1)])).toEqual([]);
+  });
+
   it("reads no path, no stranger's file and no temporary as a capture's own", () => {
     for (const name of [
+      "../trace-20261124T140700005Z.pftrace",
+      "/tmp/trace-20261124T140700005Z.pftrace",
       "../trace-20261124T140700005Z.json",
       "/tmp/trace-20261124T140700005Z.json",
       "trace-20261124T140700005Z.cpuprofile",
       "profile-20261124T140700005Z.json",
+      "profile-20261124T140700005Z.pftrace",
+      "frames-20261124T140700005Z.pftrace",
+      ".trace-20261124T140700005Z.pftrace.part",
+      "trace-20261124T140700005Z.pftrace.part",
       ".trace-20261124T140700005Z.json.part",
       "trace-20261124T140700005Z.json.part",
       "notes.txt",

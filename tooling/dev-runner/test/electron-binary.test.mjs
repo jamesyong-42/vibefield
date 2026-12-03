@@ -1,6 +1,7 @@
-// Electron's binary, fetched and proven (scripts/electron-binary.mjs): Electron 43 has no postinstall, so CI's verify job
-// and `siblings use` run its own install.js here, and a binary that is not there and executable afterwards is refused in
-// words. A fake Electron package stands in: its install.js says how it was run and writes what the case gives it.
+// Electron's binary, fetched and proven (scripts/electron-binary.mjs): Electron's package has no postinstall, so CI's
+// verify job and `siblings use` run its own install.js here, and a binary that is not there and executable afterwards
+// is refused in words. A fake Electron package stands in: its install.js says how it was run and writes what the case
+// gives it.
 import assert from "node:assert/strict";
 import {
   chmodSync,

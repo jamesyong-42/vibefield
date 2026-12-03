@@ -1220,9 +1220,12 @@ export function installShape(root, overlay = readOverlay(root), previous = []) {
   }
   // A shape switch's last step (RD-2): pnpm re-creates a package's store directory when a switch moves it (the dev
   // resolution dropped Electron's optional `supports-color` peer, so Electron moves between two directories), and
-  // Electron's binary (`dist/` and `path.txt`) is not in the content store. Electron 43 has no postinstall to re-run,
-  // so this tree's Electron gets its binary here, as a fresh lane's does. (2026-10-26: scripts/electron-binary.mjs took
-  // the function, CI's verify its second caller. This said "no switch's log shows Electron's postinstall": there is none.)
+  // Electron's binary (`dist/` and `path.txt`) is not in the content store. Electron's package has no postinstall to
+  // re-run, so this tree's Electron gets its binary here, as a fresh lane's does. (2026-10-26: scripts/electron-binary.mjs
+  // took the function, CI's verify its second caller. This said "no switch's log shows Electron's postinstall": there is
+  // none.) (2026-12-02, the Electron 45 upgrade: the committed lock's Electron rows carry no `supports-color` peer
+  // either since that install, read in pnpm-lock.yaml, so a switch may no longer move the directory. Not measured on a
+  // switch; the fetch below proves the binary either way.)
   let electron;
   try {
     electron = ensureElectronBinary(root);

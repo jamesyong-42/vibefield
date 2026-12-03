@@ -91,7 +91,7 @@ describe("the clipboard read door, main's half (item 102)", () => {
 
   it("reads for a registered, focused window", async () => {
     const sender = { id: 3 };
-    const read = vi.fn(() => "pwd\n");
+    const read = vi.fn(async () => "pwd\n");
     registerClipboardRead({ owns: (s: unknown) => s === sender } as never, {
       focused: () => true,
       read,
@@ -105,7 +105,7 @@ describe("the clipboard read door, main's half (item 102)", () => {
 
   it("refuses a stranger and an unfocused window without reading; the refusal is logged", async () => {
     const sender = { id: 4 };
-    const read = vi.fn(() => "secret\n");
+    const read = vi.fn(async () => "secret\n");
     const warn = vi.fn();
     let focused = true;
     registerClipboardRead(
@@ -203,7 +203,7 @@ describe("the preload's clipboard picture door (HN-5)", () => {
 describe("the clipboard picture door, main's half (HN-5)", () => {
   it("writes the picture and the words for a registered window, asking no focus", async () => {
     const sender = { id: 5 };
-    const write = vi.fn();
+    const write = vi.fn(async () => undefined);
     registerClipboardWriteImage({ owns: (s: unknown) => s === sender } as never, {
       decode: (png) => ({ png }),
       write,
@@ -221,7 +221,7 @@ describe("the clipboard picture door, main's half (HN-5)", () => {
   it("refuses a stranger without decoding, and logs it", async () => {
     const sender = { id: 6 };
     const decode = vi.fn((png: Uint8Array) => ({ png }));
-    const write = vi.fn();
+    const write = vi.fn(async () => undefined);
     const warn = vi.fn();
     registerClipboardWriteImage(
       { owns: (s: unknown) => s === sender } as never,

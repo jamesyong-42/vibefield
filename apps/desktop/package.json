@@ -80,7 +80,7 @@
     "@electron/fuses": "^2.1.3",
     "@resvg/resvg-js": "2.6.2",
     "@vibefield/electron-shell": "workspace:*",
-    "electron": "^43.1.1",
+    "electron": "^45.6.0",
     "electron-builder": "26.15.7",
     "postject": "^1.0.0-alpha.6"
   },

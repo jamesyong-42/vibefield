@@ -945,6 +945,13 @@ function renderMarkdown(
       "",
       `Perfetto trace: \`${String(trace["path"])}\` — open it at ui.perfetto.dev.`,
       "",
+      ...(trace["dataLossOccurred"] === true
+        ? [
+            "> **Chromium dropped events from this trace** (its buffer filled). Every count reduced from it is a " +
+              "floor, not a total.",
+            "",
+          ]
+        : []),
       `- \`requestedTraceConfig\`: \`${JSON.stringify(trace["requestedTraceConfig"])}\``,
       `- \`availableCategoriesAtStart\`: ${atStart.length} categories`,
       `- \`availableCategoriesAtEnd\`: ${atEnd.length} categories` +
