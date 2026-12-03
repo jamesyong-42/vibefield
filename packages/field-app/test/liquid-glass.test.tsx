@@ -542,3 +542,55 @@ describe("the material's sheet (glass.css) and its tokens, held to DESIGN.md §5
     expect(GLASS_SETTLE_MS).toBe(120);
   });
 });
+
+// ── the catalog's plates ─────────────────────────────────────────────────────────────────────────────────────────
+
+const CATALOG = join(HERE, "..", "src", "design-system");
+
+describe("the catalog's liquid glass (docs/UI_SYSTEM.md: the shipping pieces and the kit's own primitive)", () => {
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+  });
+
+  it("stands the four shipping pieces over its busy ground, each wearing the kit's class — never a copy of their markup or CSS", async () => {
+    const { GlassFramePlate, GlassTierPlate } = await import("../src/design-system/GlassPreview");
+    host = document.createElement("div");
+    document.body.append(host);
+    mount(
+      <>
+        <GlassTierPlate />
+        <GlassFramePlate view="canvas" />
+        <GlassFramePlate view="covered" />
+      </>,
+    );
+    for (const piece of [".vf-line", ".vf-head-place", ".vf-package-circle", ".vf-peek-find"]) {
+      const worn = [...document.querySelectorAll(piece)];
+      expect(worn.length, piece).toBeGreaterThan(0);
+      for (const element of worn) expect(element.classList.contains(GLASS_CLASS), piece).toBe(true);
+    }
+    // the tier plate's own specimens wear the kit's class at the four sizes
+    const sizes = [...document.querySelectorAll(".vf-ds-glass-piece")].map((piece) => [
+      piece.classList.contains(GLASS_CLASS),
+      piece.getAttribute("data-size"),
+    ]);
+    expect(sizes).toEqual([
+      [true, "circle"],
+      [true, "pill"],
+      [true, "circle"],
+      [true, "line"],
+    ]);
+    const fixture = readFileSync(join(CATALOG, "GlassPreview.tsx"), "utf8");
+    expect(fixture).toContain("useGlassLens(ref)");
+    expect(fixture).not.toMatch(/className="vf-(?:line|head|package|peek|glass)/u);
+    expect(fixture).not.toContain("<style");
+    const sheet = readFileSync(join(CATALOG, "styles", "foundations.css"), "utf8");
+    expect(sheet).not.toMatch(/\.vf-(?:glass|line|head-place|package-circle|peek-find)\b/u);
+    // mounted on the page, in Foundations, beside §4–5's elevation
+    const page = readFileSync(join(CATALOG, "sections", "FoundationsSection.tsx"), "utf8");
+    expect(page).toMatch(/<GlassTierPlate \/>/u);
+    expect(page).toMatch(/<GlassFramePlate view="canvas" \/>/u);
+    expect(page).toMatch(/<GlassFramePlate view="covered" \/>/u);
+  });
+});
