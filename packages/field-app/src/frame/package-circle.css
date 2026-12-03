@@ -1,14 +1,16 @@
 /* The package circle (DESIGN.md §8 "The head" — the package circle; PL-D2
-   ruled by James 2026-10-29, Cards in Hand; HN-8; §5 the line's glass, §6 the
+   ruled by James 2026-10-29, Cards in Hand; HN-8; §5 the liquid glass, §6 the
    step, §10 its place). Under a cover the pill is the desk's and hides with
    it, and Artifacts' door stands alone at the head's left. Tokens only. */
 
 /* ── THE CIRCLE — the frame's, at the head's left ─────────────────────────
-   A 40 glass circle (the line's glass) at x 96, `top-2`, on the lights' axis
-   — the left slot's start, mirroring search's circle at the right end
-   (peek.css). Above the cover with the line and the corner (62); no-drag, as
-   it stands in the window's drag strip. The pill's sheet grows from it and
-   stands in its place while it shows (§8 "The head"; at the foot). */
+   A 40 glass circle at x 96, `top-2`, on the lights' axis — the left slot's
+   start, mirroring search's circle at the right end (peek.css). Above the
+   cover with the line and the corner (62); no-drag, as it stands in the
+   window's drag strip. The pill's sheet grows from it and stands in its place
+   while it shows (§8 "The head"; at the foot). Its material is the kit's
+   `.vf-glass` (LG-1, 2026-12-03), which the view puts on it everywhere but
+   the bar: the Line tier, and the lens once it stands still. */
 .vf-package-circle {
   position: absolute;
   z-index: 62;
@@ -17,19 +19,6 @@
   width: 40px;
   height: 40px;
   border-radius: 20px;
-  background: color-mix(in srgb, var(--vf-chrome-solid) 88%, transparent);
-  backdrop-filter: blur(24px);
-  box-shadow:
-    0 0 0 1px var(--vf-hairline),
-    var(--vf-shadow-island);
-}
-
-.dark .vf-package-circle {
-  background: color-mix(in srgb, var(--vf-chrome-solid) 94%, transparent);
-  box-shadow:
-    0 0 0 1px var(--vf-hairline-strong),
-    var(--vf-shadow-island),
-    inset 0 1px 0 rgb(255 255 255 / 6%);
 }
 
 /* `package` 18 in secondary ink, primary under the pointer and while its
@@ -83,7 +72,8 @@
    the bar's own controls' box (30 × 24, corners 8), centred on the bar's axis
    as search is at its other end, `package` 13 in the terminal's ink at 64%,
    the full ink on a 10% fill of it under the pointer. No glass: it stands on
-   the bar. The ink is the deck's, lent on the document by Godview's stage. */
+   the bar, wearing no `.vf-glass` there (LG-1). The ink is the deck's, lent on
+   the document by Godview's stage. */
 .vf-package-circle[data-bar] {
   top: 3px;
   width: var(--vf-godview-deck-control-width);
@@ -91,11 +81,6 @@
   border-radius: var(--vf-godview-deck-control-radius);
   background: transparent;
   backdrop-filter: none;
-  box-shadow: none;
-}
-
-.dark .vf-package-circle[data-bar] {
-  background: transparent;
   box-shadow: none;
 }
 

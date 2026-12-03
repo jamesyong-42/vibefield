@@ -1,4 +1,5 @@
 import type { DocRegistryEntry } from "@vibefield/contracts";
+import { GLASS_CLASS, useGlassLens } from "@vibefield/design-kit/glass";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import {
   type CSSProperties,
@@ -258,6 +259,11 @@ export function HeadPlaceView({
 }: HeadPlaceViewProps): ReactElement {
   const pathRef = useRef<HTMLDivElement>(null);
   const open = shelf !== null;
+  // LG-1 (2026-12-03; DESIGN.md §5 "The liquid glass") — the closed pill wears the kit's liquid glass: the Line tier
+  // while its width moves, the lens once it stands still. Open it is the sheet, rows to be read and never a lens, so
+  // it leaves the class while it is open and its lens goes with it.
+  const glassRef = useRef<HTMLDivElement>(null);
+  useGlassLens(glassRef);
   // Turned while open (§6): the shelves change in place and the sheet never regrows — said to
   // the CSS for that change, and forgotten as the sheet shuts, so the next opening rises in.
   // Folded, once it shuts: reduced motion fades the sheet out at its size before it is the pill
@@ -350,7 +356,8 @@ export function HeadPlaceView({
   return (
     // biome-ignore lint/a11y/useSemanticElements: the pill is a row of controls that grows into a sheet, not a fieldset of form inputs
     <div
-      className="vf-head-place no-drag"
+      ref={glassRef}
+      className={open ? "vf-head-place no-drag" : `vf-head-place ${GLASS_CLASS} no-drag`}
       data-head-place=""
       data-head-sheet=""
       data-open={open ? "true" : "false"}

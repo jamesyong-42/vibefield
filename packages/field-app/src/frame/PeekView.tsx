@@ -1,4 +1,5 @@
 import type { FrameView } from "@vibefield/contracts";
+import { GLASS_CLASS, useGlassLens } from "@vibefield/design-kit/glass";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { AgentIcon, ProfileGlyph } from "@vibefield/puppeteer-view-sdk/react";
 import { keyLegend } from "@vibefield/puppeteer-view-sdk/toolkit";
@@ -10,7 +11,9 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  type RefObject,
   useId,
+  useRef,
 } from "react";
 import { OS_LABEL, OsMark } from "../godview/os-marks";
 import { AgentMark, ProjectMark, projectInkOf } from "../godview/work-column/WorkMarks";
@@ -94,8 +97,9 @@ export function PeekButtonView({
   open: boolean;
   onPress: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
-  /** the glass itself, which the controller measures (the bar steps aside) */
-  findRef?: Ref<HTMLDivElement>;
+  /** the glass itself, which the controller measures (the bar steps aside); the button's own ref when none is given
+   * (its glass needs one) */
+  findRef?: RefObject<HTMLDivElement | null>;
   token?: PeekToken | null;
   onClearToken?: () => void;
   /** Godview's terminals are maximized (GV-D11): the same button stands in
@@ -119,6 +123,12 @@ export function PeekButtonView({
         ]
           .filter((part) => part !== undefined)
           .join(" · ");
+  // LG-1 (2026-12-03; DESIGN.md §5 "The liquid glass") — the circle wears the kit's liquid glass, the Line tier while
+  // its width moves (a token grown or cleared) and the lens once it stands still; folded into the terminals' title
+  // bar it wears no glass at all, so it leaves the class there and its lens goes with it
+  const ownRef = useRef<HTMLDivElement>(null);
+  const glassRef = findRef ?? ownRef;
+  useGlassLens(glassRef);
   // the parts the glass grows, in the tokens' order, each named by its filter
   const parts: (readonly [string, ReactNode])[] = [];
   if (token?.desk) {
@@ -175,8 +185,8 @@ export function PeekButtonView({
   }
   return (
     <div
-      ref={findRef}
-      className="vf-peek-find no-drag"
+      ref={glassRef}
+      className={bar ? "vf-peek-find no-drag" : `vf-peek-find ${GLASS_CLASS} no-drag`}
       data-scoped={token === null || bar ? undefined : "true"}
       data-bar={bar ? "true" : undefined}
       data-step={step ?? undefined}
