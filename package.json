@@ -41,6 +41,7 @@
     "perf:terminal:capture": "pnpm --filter @vibefield/terminal-perf capture",
     "perf:terminal": "node tooling/terminal-perf/bin/terminal-perf.ts",
     "perf:godview": "node scripts/perf-godview.mjs",
+    "perf:gpu-pieces": "node scripts/perf-gpu-pieces.mjs",
     "capture:godview": "node scripts/capture-godview.mjs",
     "lab:live-surfaces": "pnpm --filter @vibefield/desktop lab:live-surfaces",
     "lab:plugin-runtime:soak": "pnpm --filter @vibefield/desktop lab:plugin-runtime:soak",

@@ -1,0 +1,30 @@
+// @vitest-environment node
+
+import { describe, expect, it } from "vitest";
+import { CHAT_STATES } from "../src/design-system/chat-fixtures";
+import { GPU_LAB_SCENES, gpuLabAskOf } from "../src/design-system/GpuLab";
+
+// THE GPU PIECES' LAB (GP-0, 2026-12-03): the catalog's page mounts one scene alone where its address asks for the
+// lab, and the catalog everywhere else. What an address asks is read here; the scenes themselves are the catalog's own
+// plates, held by their own tests.
+
+describe("the GPU pieces' lab reads what a page's address asks of it", () => {
+  it("is not asked by the catalog's own address, nor by a scene it does not have", () => {
+    expect(gpuLabAskOf("")).toBeNull();
+    expect(gpuLabAskOf("?section=chrome")).toBeNull();
+    expect(gpuLabAskOf("?lab=godview")).toBeNull();
+  });
+
+  it("mounts each scene by its name, by day unless the address says the night", () => {
+    for (const scene of GPU_LAB_SCENES) {
+      expect(gpuLabAskOf(`?lab=${scene}`)).toEqual({ scene, chat: "list", dark: false });
+      expect(gpuLabAskOf(`?lab=${scene}&theme=dark`)?.dark).toBe(true);
+    }
+  });
+
+  it("gives Chat any of its plates' states, and the list for a state it does not know", () => {
+    for (const state of CHAT_STATES)
+      expect(gpuLabAskOf(`?lab=chat&state=${state}`)?.chat).toBe(state);
+    expect(gpuLabAskOf("?lab=chat&state=nowhere")?.chat).toBe("list");
+  });
+});
