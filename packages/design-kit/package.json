@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@types/react": "catalog:",
+    "@webgpu/types": "^0.1.74",
     "react": "catalog:",
     "typescript": "catalog:"
   }
