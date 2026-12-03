@@ -1,5 +1,7 @@
 import { type RefObject, useEffect } from "react";
 import { acquireLens, type LensHandle, type LensSpec } from "./lens-registry";
+// the material's sheet travels with its class: whoever names GLASS_CLASS reaches this module (index.ts says why)
+import "./glass.css";
 
 // The liquid glass on a wearer (DESIGN.md §5 "The liquid glass"; LG-1, 2026-12-03). A wearer is an element wearing
 // the material's class; the lens is put on it here, once its size holds still. The CSS needs none of this to be safe:

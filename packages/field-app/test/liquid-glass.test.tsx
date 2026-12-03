@@ -506,6 +506,16 @@ describe("the material's sheet (glass.css) and its tokens, held to DESIGN.md §5
     expect(night).not.toContain("--vf-glass-rim");
   });
 
+  it("travels with its class: the module that defines GLASS_CLASS imports the sheet, and the leaf's index imports nothing", () => {
+    // under the kit's `sideEffects` a bundler reaches a re-exported name past the index, so a sheet imported there was
+    // dropped from the catalog's bundle (LG-1's first capture: every wearer transparent, no backdrop filter)
+    const hook = readFileSync(join(KIT, "glass", "use-glass-lens.ts"), "utf8");
+    expect(hook).toMatch(/^import "\.\/glass\.css";$/mu);
+    expect(hook).toContain(`export const GLASS_CLASS = "${GLASS_CLASS}";`);
+    const index = readFileSync(join(KIT, "glass", "index.ts"), "utf8");
+    expect(index).not.toMatch(/^import /mu);
+  });
+
   it("draws every colour from a token", () => {
     expect(GLASS_CSS).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(|hsla?\(|\bwhite\b|\bblack\b/i);
   });
