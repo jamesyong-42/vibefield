@@ -5,7 +5,9 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-11-30, on `1d3766ea66`, after M601: track HR's lines alone (§1's live program,
+> Last rewritten: 2026-12-03, on `986456e27`, after M604: the Electron pin alone (§7's new row and its three lines
+> in §6), made from M604's own ledger entry. Nothing else was read again. The rewrite before it: 2026-11-30, on
+> `1d3766ea66`, after M601: track HR's lines alone (§1's live program,
 > its block in §2 and its dated line in HG's block, its lines in §5, §6 and §7, its row in §8 and its items in §9),
 > made from HR's own ledger entries (M587…M601) and the train's own commits. Nothing else was read again. The
 > rewrite before it: 2026-11-30, on `3ead1f2dd9`, after M585: track BP's lines alone (its block in §2, WO's Next line, its
@@ -2415,6 +2417,14 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - Shipped Rust daemons inherited `allow-jit`, shipped binaries embedded `~/.cargo/registry` paths, and `package-census
   --assert --strict` was red on MV's chunks (`build-hf.md` M3–M5) — LANDED "LP-6" (each daemon its own entitlements),
   "LP-6b" (no build paths) and "LP-6c" (the census strict in verify, on a fresh baseline).
+- Before an Electron 46 pin: custody's keystore (`custody/keystore-electron.ts`) moves to the async `safeStorage`
+  calls. Electron 45 deprecates the three synchronous ones (one line each at its first call) and 46 removes them; the
+  move changes `Keystore`'s interface, so it is its own slice — LANDED "EL8: Electron 45" (M604).
+- Electron 45, never seen: Copy and paste by hand, words and a picture (no run writes the person's clipboard); row 31
+  `smoke:profile` on a signed package; Windows and Linux — LANDED "EL8: Electron 45" (M604).
+- Electron 45, watched: Chromium's own log says `Message N rejected by interface blink.mojom.WidgetHost` where a page
+  or a window had just gone (7 lines in 4 green smoke runs, none on 43.1.1, not reproduced by probe) — LANDED "EL8:
+  Electron 45" (M604).
 
 **AL and the dev runner**
 - The dev runner's SIGTERM teardown dies before `stopDaemons` under `pnpm dev` (three times 10-17); read why, fix at the cause — `draft/handover/2026-10-17-focus-audit.md`.
@@ -2581,6 +2591,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 | mille | `@vibecook/mille` and `mille-ui` 0.3.6 exact (the overrides rows; the lock's `85c35e7d`, tag v0.3.6) | the EL8 of 2026-11-17 (M359, `0d1e63b07`; LANDED "EL8 — mille 0.3.6"): RD-5's exit for mille's npm plane, and FS-1b's sibling window closed; `../mille-pin` is the overlay's coordinate · *Corrected 2026-11-18: this row still said `link:../mille-pin` at `c8160d5` and no release past v0.3.4 after M359 moved mille to npm 0.3.6 on 2026-11-17.* |
 | agent-browser | 0.41.0, tag `1453dd37` — RECORDED, not installed (contracts' `pages-record.ts`, EY-0); the install is EY-1's (ask 2 A) | upstream #2445 (`53384771`, merged 2026-11-15), the fix for the event gate behind K1's Path 1 red, was in no release at the 2026-11-17 read (latest 0.43.0); the move off 0.41.0 is a later EL8, to the first release that carries it · *Corrected 2026-11-25: this row said "RECORDED, not installed" after EY-1 1a's EL8 installed 0.41.0 (2026-11-24). 0.41.0 is installed and pinned (`apps/desktop/package.json` and the lock, preflight's pin tie through `scripts/pages-pin.mjs`, wall R33), and its release binary is never started: the engine main starts is the pin's build from source (`pages-record.ts` `sourceBuild`). A packaged app carries no engine yet (1b-ii), so a package has no pages.* |
 | rustc | 1.99.1 (`rust-toolchain.toml`) | EL8 |
+| Electron | `^45.6.0` in its three manifests (`apps/desktop`, `packages/electron-shell`, `tooling/dev-runner`); the lock resolves 45.6.0 (Chromium 156.0.8078.114, Node 24.23.0) | the EL8 of 2026-12-03 (M604, `986456e27`; LANDED "EL8: Electron 45"): from 43.1.1, two majors, three breaks mended (the async clipboard, Perfetto traces, a page capture asked before the first frame). Owed before a 46 pin: custody's keystore on the async `safeStorage` calls (§6) |
 
 Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 - **ghosttea:** G29 (the link hook names its session; drafted; gates GT-D22's file half) · G30 (the routed
