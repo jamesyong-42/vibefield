@@ -113,6 +113,21 @@
   --vf-night-glass-ring: rgb(255 255 255 / 14%);
   --vf-night-glass-blur: 16px;
   --vf-night-hush: color-mix(in srgb, var(--vf-spark-night) 58%, transparent);
+  /* §5 the liquid glass (track LG, LG-1, 2026-12-03; the look is the owner's to tune): the frame's four floating
+     pieces, settled. The tint is the solid chrome's share over the bent backdrop and the rim its three inset lights
+     (top, foot, all round), both by theme. The lens's four numbers are one set in both lights, read off the piece by
+     the kit's glass/ when it makes a lens for a size: the blur's standard deviation, the saturation, the displacement's
+     scale and the rim's band (or the piece's radius where that is smaller). The top light is the Line tier's by night,
+     which the material's base wears. */
+  --vf-glass-tint: 46%;
+  --vf-glass-rim:
+    inset 0 1px 1px rgb(255 255 255 / 90%), inset 0 -1px 1px rgb(255 255 255 / 35%),
+    inset 0 0 0 1px rgb(255 255 255 / 30%);
+  --vf-glass-lens-blur: 3px;
+  --vf-glass-saturate: 1.4;
+  --vf-glass-scale: 40px;
+  --vf-glass-band: 14px;
+  --vf-glass-top-light: rgb(255 255 255 / 6%);
 
   /* §2.5 State & system color */
   --vf-green: #30d158;
@@ -603,6 +618,11 @@
   --vf-shadow-dialog: 0 48px 120px rgb(0 0 0 / 48%), 0 14px 40px rgb(0 0 0 / 30%);
   --vf-shadow-wizard: 0 8px 30px rgb(0 0 0 / 40%);
   --vf-shadow-search: 0 40px 100px rgb(0 0 0 / 60%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  /* §5 the liquid glass by night (LG-1): a thicker tint, and the rim's lights dimmed so they never glare */
+  --vf-glass-tint: 52%;
+  --vf-glass-rim:
+    inset 0 1px 1px rgb(255 255 255 / 28%), inset 0 -1px 1px rgb(255 255 255 / 10%),
+    inset 0 0 0 1px rgb(255 255 255 / 8%);
 
   /* §5 the hand's cards by night: the stock keeps its white, read at 86% of its day, and casts
      a deeper shadow */
