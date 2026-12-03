@@ -1346,7 +1346,8 @@ exception again.
 | Tier | Recipe | Use |
 |---|---|---|
 | Island | surface `/80` + `backdrop-blur-xl` (hover `/90`) | the file tree's context menu (§8 "The file tree"); the closed pill and its toolbars retired with the island (FR-2, DK-13) |
-| Line (MC-D2, ruled 2026-10-01) | `--vf-chrome-solid` at 88% (94% by night) + a 24px blur, ringed by the hairline (`--vf-hairline-strong` by night), the island shadow, and by night a 6% top light (`inset 0 1px 0` white/6) | the line (§8), and Chat's composer without the blur, on the panel's solid ground (§8 "Chat's composer") *(corrected 2026-10-31, SP-1d: this said "the composer line", which stopped being a composer at HN-2)*; the views track at its left end on the same pane of glass — the track's own pill folded into it 2026-10-03 (FR-2); the head's name pill and zoom readout, the frame's floating controls at the top (FR-3, 2026-10-03); on the desk, the selection bar and the tools in hand (§8; MC-D2, R20); Godview's profiles column, WITH its 24 blur, over the stage and in Godview's own mode (§2.7 "The app's chrome in Godview's mode"; §8 "Godview's profiles column"; *added 2026-11-06, UM-D21*) |
+| Line (MC-D2, ruled 2026-10-01) | `--vf-chrome-solid` at 88% (94% by night) + a 24px blur, ringed by the hairline (`--vf-hairline-strong` by night), the island shadow, and by night a 6% top light (`inset 0 1px 0` white/6) | the line (§8), and Chat's composer without the blur, on the panel's solid ground (§8 "Chat's composer") *(corrected 2026-10-31, SP-1d: this said "the composer line", which stopped being a composer at HN-2)*; the views track at its left end on the same pane of glass — the track's own pill folded into it 2026-10-03 (FR-2); the head's name pill and zoom readout, the frame's floating controls at the top (FR-3, 2026-10-03); on the desk, the selection bar and the tools in hand (§8; MC-D2, R20); Godview's profiles column, WITH its 24 blur, over the stage and in Godview's own mode (§2.7 "The app's chrome in Godview's mode"; §8 "Godview's profiles column"; *added 2026-11-06, UM-D21*). *Since LG-1 (2026-12-03):* the line, the name pill, the package circle and the Peek's circle wear it only while they move, and the liquid glass (below) once they stand still |
+| Liquid glass (LG-1, 2026-12-03, the look is the owner's to tune) | the Line tier while the piece's size moves; settled, the backdrop bent by a lens made for its size (`backdrop-filter: url(#…)` — the rim's band pushes what is behind it inward, softened at `--vf-glass-lens-blur` 3, displaced at `--vf-glass-scale` 40, saturated `--vf-glass-saturate` 1.4) under `--vf-chrome-solid` at `--vf-glass-tint` (46%; 52% by night), a lit rim (`--vf-glass-rim`), the hairline (`--vf-hairline-strong` by night) and the island shadow; under reduced transparency the solid chrome with no backdrop filter | the four floating pieces: the line, the package circle, the head's name pill while it is closed, and the Peek's circle ("The liquid glass", below) |
 | Sheet | surface `/90` + `backdrop-blur-3xl` | the pill's sheet — its Fields shelf (the fields explorer) and its Artifacts shelf — grown from the head's pill (FR-3) or, under a cover, the package circle (HN-8, §8 "The head"); the open tray left at DK-13 |
 | Overlay chip | surface `/90–95` + `backdrop-blur-xl` | no wearer today: the put-back affordance and the HUD's toasts retired (DK-13, DK-17); the peers' chips wear the line's glass and the status line solid chrome (§8) |
 | Backdrop dim | `black/10` light · `black/40` dark | behind open sheets; canvas recedes to `scale(0.98)` |
@@ -1395,6 +1396,37 @@ grows upward from your face's column and stands 8 above the line with the face b
 (§8, the bar grown) is the fifth, with two exceptions (R20, 2026-10-03): its corners are 20, the
 bar's own, and it is placed from its own row — the bar's row stays where the bar stood and the rows
 grow away from it — rather than grown from a control in the frame.
+
+**The liquid glass** (track LG, LG-1, 2026-12-03, the look is the owner's to tune; the design kit's `glass/`). The
+frame's four floating pieces bend what is behind them: **the line** (§8 "The line"), **the package circle** (§8 "The
+head"; never its form in the terminals' title bar, which has no glass), **the head's name pill** while it is closed (§8
+"The head") and **the Peek's circle** (§8 "Search — the Peek"; never its form in the bar). Every other wearer of the
+line's glass keeps the Line tier. Electron has no glass of its own, and a native glass view would stand above all of
+the page, so the lens is made in CSS.
+- **What it is.** The backdrop is filtered through an SVG filter made for the piece's exact size: a displacement map,
+  drawn once on a 2D canvas, in which a band inside the rim pushes what is behind it inward — the band is
+  `--vf-glass-band` (14) or the piece's corner radius where that is smaller, its push the square of how near the rim a
+  point stands, and nothing at the flat middle. The backdrop is softened (`--vf-glass-lens-blur`, a standard deviation
+  of 3), displaced through the map (`--vf-glass-scale`, 40) and saturated (`--vf-glass-saturate`, 1.4). Over it: a thin
+  tint, `--vf-chrome-solid` at `--vf-glass-tint` (46% by day, 52% by night); a lit rim, `--vf-glass-rim`, three inset
+  lights (white at 90% along the top, 35% along the foot and 30% all round by day; 28, 10 and 8% by night); the
+  piece's own hairline (`--vf-hairline-strong` by night) and the island shadow. The lens's four numbers are one set in
+  both lights and only the tint and the rim change with the theme, so a change of theme never remakes a lens.
+- **Made once per size.** A lens is made for a width × height × corner and kept: the pieces of one size share it, and
+  it is let go when its last wearer lets go, so a pill that passes through many sizes leaves no pile. It is never
+  remade per frame. Measured on the owner's Mac (Electron 45.6.0, five pieces over a desk redrawing at 120 Hz): the GPU
+  process at 2.5% of a core against 2.8% for the Line tier's 24 blur, and five maps made in 21 ms, once.
+- **A piece that is moving is not bent.** While its size changes (the name pill's 600ms growth into its sheet and back,
+  a path that changes width) a piece wears the Line tier, and the lens for its settled size goes on once that size has
+  held still for 120ms. The name pill's open sheet keeps the sheet tier: an open panel is rows to be read, not a lens.
+- **No glass on glass.** A wearer inside another wearer keeps the Line tier.
+- **Three fallbacks, in CSS, needing no script.** The material's base is the Line tier (its night top light the token
+  `--vf-glass-top-light`, white at 6%), so a piece with no lens yet, or
+  in a browser that cannot take an SVG filter as a backdrop filter (`CSS.supports("backdrop-filter", "url(#a)")`),
+  reads as it did. Under reduced transparency (`prefers-reduced-transparency: reduce`) the piece is the solid chrome,
+  `--vf-chrome-solid`, with no backdrop filter at all, ringed and shadowed as the Line tier.
+- **The words come first.** The words and glyphs on a piece stay readable over a busy or a dark desk (§2.4): the tint
+  is the number that holds them, and the first to raise when a desk takes them.
 
 **On the desk each object draws its own material** (DK-D2; *rewritten 2026-10-07, DK-17* — this
 paragraph read "the composited profile draws the card's material on the ground", ICE design-013 Q8,
@@ -2509,7 +2541,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   *shortened by Cards in Hand — LN-D1 and LN-D3 ruled by James 2026-10-29, the leans; built at HN-2*):
   the frame's foot (§10), the same in every view — `[views] snapshot create`: the views, the snapshot
   and the view's one act. It is no longer the composer: typing lives where it is read, in a pane or
-  in Chat's thread (HN-L6). **300 × 52** on the line's glass (§5), padding 5 × 6, corners 26, its
+  in Chat's thread (HN-L6). **300 × 52** on the line's glass (§5; the liquid glass once it stands still, LG-1,
+  2026-12-03), padding 5 × 6, corners 26, its
   pieces 6 apart and centred on the foot axis, standing **76 from the window's left** — never nearer,
   so it never meets the corner's face — on y 734 (x 76–376, y 708–760 at the default 1180 × 780); the
   hand takes the middle of the foot (§8 "The hand"). From the left:
@@ -4061,7 +4094,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   its dot's "Apps — …", the sheet's two shelves Fields and Apps, and the covered sheet's name "Apps"
   (§8 "Artifacts — the Artifacts shelf's contents", as amended; §9 "Apps"). The code changes at
   MA-4; until then the words below are what it draws.
-  - **The name pill** — the line's glass (§5), corners 20, padded 0 6 0 16: the field's name at
+  - **The name pill** — the line's glass (§5; closed and still, the liquid glass, LG-1, 2026-12-03), corners 20,
+    padded 0 6 0 16: the field's name at
     13/500 in primary ink, then **the chevron** — a 28 round button, `chevron` 12 turned down in
     tertiary ink (the ready fill and primary under the pointer) — which grows the pill's sheet on its
     Fields shelf, the fields explorer; then the rule and **the package** (below), which grows it on
@@ -4123,7 +4157,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **The package circle** (PL-D2 — "Agents start their servers in Godview. Publishing one shouldn't
     need a trip to the desk."; built at HN-8): under a cover — Godview, History and, once it is
     built, Chat (the Assistant's cell; *built since SP-1b, 2026-10-31*) — **a lone package circle** stands at the head's left: a 40
-    glass circle (the line's glass, §5) **at x 96**, `top-2`, on the lights' axis — the left slot's
+    glass circle (the line's glass, §5; the liquid glass once it stands still, LG-1, 2026-12-03) **at x 96**,
+    `top-2`, on the lights' axis — the left slot's
     start, mirroring search's circle at the right end (§8 "Search — the Peek") — holding `package`
     18 in secondary ink (primary under the pointer), above the cover with the line and the corner
     (62). Its tooltip, its name and its dot are the pill's package's (the dot 7 in from the
@@ -9701,7 +9736,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   switch, a typed name's offer, a live row's profile and the live peek's head; the scope row and its dropdowns are
   gone from the code too.* *(Corrected the same day, the M-desk stack: this said "Nothing is drawn yet: SE-1 draws
   it, and until then the scope row stands.")*
-  - **The button** is the frame's: a 40 glass circle (the line's glass, §5) at the head's right end —
+  - **The button** is the frame's: a 40 glass circle (the line's glass, §5; the liquid glass once it stands still,
+    LG-1, 2026-12-03) at the head's right end —
     16 in, `top-2`, on the lights' axis — holding `search` 15 in secondary ink (primary under the
     pointer), lifted 8 so **its key is printed under it**, as the views track prints its keys: ⌘F at
     9/600 in secondary ink, the ⌘ at 8.5/500 in tertiary (Ctrl F off the Mac). It stands above the
