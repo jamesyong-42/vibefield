@@ -1,0 +1,71 @@
+/* The liquid glass (DESIGN.md §5 "The liquid glass"; LG-1, 2026-12-03, the look is the owner's to tune): the
+   material of the frame's four floating pieces. Tokens only.
+
+   Its base is the Line tier (§5), so a wearer with no lens — while its size moves, before it settles, where the
+   browser cannot take an SVG filter as a backdrop filter, or with no script at all — reads as the line's glass
+   always did. Once the wearer's size holds still, `use-glass-lens.ts` sets `data-glass-lens` and `--vf-glass-lens`
+   (the `url(#id)` of the lens made for its size): the backdrop bent, a thin tint, the lit rim. A wearer keeps its own
+   geometry, transitions and states; the material is only its ground, ring and shadow. */
+.vf-glass {
+  background: color-mix(in srgb, var(--vf-chrome-solid) 88%, transparent);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 0 0 1px var(--vf-hairline),
+    var(--vf-shadow-island);
+}
+
+.dark .vf-glass {
+  background: color-mix(in srgb, var(--vf-chrome-solid) 94%, transparent);
+  box-shadow:
+    0 0 0 1px var(--vf-hairline-strong),
+    var(--vf-shadow-island),
+    inset 0 1px 0 var(--vf-glass-top-light);
+}
+
+/* Settled: the lens, under the thin tint, ringed by the hairline and lit at the rim. */
+.vf-glass[data-glass-lens] {
+  background: color-mix(in srgb, var(--vf-chrome-solid) var(--vf-glass-tint), transparent);
+  backdrop-filter: var(--vf-glass-lens, blur(24px));
+  box-shadow:
+    0 0 0 1px var(--vf-hairline),
+    var(--vf-shadow-island),
+    var(--vf-glass-rim);
+}
+
+.dark .vf-glass[data-glass-lens] {
+  box-shadow:
+    0 0 0 1px var(--vf-hairline-strong),
+    var(--vf-shadow-island),
+    var(--vf-glass-rim);
+}
+
+/* Reduced transparency: the solid chrome, with no backdrop filter at all — lens or not — ringed and shadowed as the
+   Line tier. */
+@media (prefers-reduced-transparency: reduce) {
+  .vf-glass,
+  .vf-glass[data-glass-lens] {
+    background: var(--vf-chrome-solid);
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px var(--vf-hairline),
+      var(--vf-shadow-island);
+  }
+
+  .dark .vf-glass,
+  .dark .vf-glass[data-glass-lens] {
+    background: var(--vf-chrome-solid);
+    box-shadow:
+      0 0 0 1px var(--vf-hairline-strong),
+      var(--vf-shadow-island),
+      inset 0 1px 0 var(--vf-glass-top-light);
+  }
+}
+
+/* The document's one `<svg>` of lenses (lens-registry.ts): sized nothing, out of the layout, never hit. */
+.vf-glass-lenses {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
