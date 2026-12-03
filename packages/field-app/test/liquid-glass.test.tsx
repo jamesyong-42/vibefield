@@ -594,3 +594,25 @@ describe("the catalog's liquid glass (docs/UI_SYSTEM.md: the shipping pieces and
     expect(page).toMatch(/<GlassFramePlate view="covered" \/>/u);
   });
 });
+
+describe("where the four pieces wear it (DESIGN.md §5: the name pill closed only, never a bar form)", () => {
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+  });
+
+  it("puts the glass on the name pill while it is closed and takes it off while it is the open sheet", async () => {
+    const { HeadPlaceView } = await import("../src/frame/HeadView");
+    host = document.createElement("div");
+    document.body.append(host);
+    const pill = (): Element | null => document.querySelector(".vf-head-place");
+    mount(<HeadPlaceView name="Studio desk" />);
+    expect(pill()?.classList.contains(GLASS_CLASS)).toBe(true);
+    act(() => root?.render(<HeadPlaceView name="Studio desk" shelf="fields" />));
+    expect(pill()?.getAttribute("data-open")).toBe("true");
+    expect(pill()?.classList.contains(GLASS_CLASS)).toBe(false);
+    act(() => root?.render(<HeadPlaceView name="Studio desk" />));
+    expect(pill()?.classList.contains(GLASS_CLASS)).toBe(true);
+  });
+});
