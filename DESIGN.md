@@ -2325,10 +2325,11 @@ and the eased approaches. Lengths are in ink px.
   hidden they draw nothing and ask nothing.
   *Amended 2026-12-04 (GP-8):* **the long motions move at about 30 a second.** While the only things moving on
   screen are the two that last as long as their cause does, the ink at work (a wet stretch running its stroke, its
-  sheen, the foil's band) and a ring leaving a sticker that waits for you, the marks ask the next frame seven eighths
-  of a thirtieth of a second after the last, so the desk draws about 30 a second for them whatever the display. A
-  gesture keeps about 60: an arrival, a departure, a pop, a crew's growing or withdrawing, a change of ink, a shiver,
-  a dim easing with the hand, and a spark's live star. *Why:* work moves the ink for as long as its agent works, and
+  sheen, the foil's band, and their easing from one work to the next and to rest) and a ring leaving a sticker that
+  waits for you, the marks ask the next frame seven eighths of a thirtieth of a second after the last, so the desk
+  draws about 30 a second for them whatever the display. A gesture keeps about 60: an arrival, a departure, a pop, a
+  sticker's lift or its settling back, a seat's move, a crew's growing or withdrawing, a change of ink, a shiver, a
+  dim easing with the hand, and a spark's live star. *Why:* work moves the ink for as long as its agent works, and
   a ring is out for 2.2 of every 2.4 s for as long as its agent waits, which may be hours; in the desk's frame every
   frame of either is a whole desk's (measured 2026-12-04: one agent reading on one object held about 28% of a core,
   more than any other piece of the window). A wet stretch at 95 or 235 px a second and a ring growing 10 px a second
