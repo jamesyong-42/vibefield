@@ -61,6 +61,8 @@ export interface ServeSpec {
   /** MA-3f (DR-D11 (a)) — response headers on every response of a `dir` serve: a made app's policy.
    * Forwarded verbatim to native.mesh.serve.add. */
   headers?: Array<{ name: string; value: string }>;
+  /** PB-3 — the app API route a published app's `dir` serve carries (`ServeAppApi`). Forwarded verbatim. */
+  appApi?: { targetPort: number; pathSecret: string };
   allow?: string[];
   /** false = plain HTTP inside WireGuard (the product serve's choice; no
    * MagicDNS-cert dependency). Forwarded verbatim to native.mesh.serve.add. */
