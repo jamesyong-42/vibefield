@@ -1276,7 +1276,7 @@ async fn serve_add(
                 .collect()
         })
         .unwrap_or_default();
-    let cfg = match build_serve_config(ServeConfigInput {
+    let mut cfg = match build_serve_config(ServeConfigInput {
         serve_id,
         name,
         target: &target,
@@ -1292,6 +1292,13 @@ async fn serve_add(
         Ok(c) => c,
         Err(msg) => return err(id, "PRECONDITION_FAILED", -32005, &msg, false, None),
     };
+    // PB-3 — a published app's `/.vibefield/v1`, beside its folder: a dir serve is always in
+    // routes mode, so one more route is one more entry. Refused whole on any other arm.
+    match app_api_route(&target, params.get("appApi")) {
+        Ok(Some(route)) => cfg.routes.push(route),
+        Ok(None) => {}
+        Err(msg) => return err(id, "PRECONDITION_FAILED", -32005, &msg, false, None),
+    }
     // F1 (FW-L10) — a freeway-door serve goes onto THIS floor boot's listener with its path secret,
     // or nowhere. A freeway serve the node lists is then this boot's own, so a fieldd that restarts
     // under the floor adopts it instead of replacing it (which would drop every link on it), and
@@ -1652,6 +1659,58 @@ fn parse_public_routes(routes: &Value) -> Result<Vec<ProxyRoute>, String> {
         });
     }
     Ok(out)
+}
+
+/// PB-3 (the app's data calls, 2026-12-03) — the prefix a published app's page calls under, on its
+/// own origin. contracts `APP_API.PREFIX`; fieldd's app door answers behind it.
+pub const APP_API_PREFIX: &str = "/.vibefield/v1";
+
+/// PB-3 — the app API route a published app's `dir` serve may carry (contracts `ServeAppApi`):
+/// `/.vibefield/v1` → `http://127.0.0.1:<targetPort>/a/<pathSecret>`, the prefix STRIPPED, so the
+/// page's `/.vibefield/v1/data/trips` reaches fieldd's app door as `/a/<pathSecret>/data/trips`.
+///
+/// As narrow as a cell route, for the same EL7 reason: a loopback port and a secret, and nothing
+/// else. The prefix and the `/a/` segment are fixed HERE, the secret's alphabet is one no path
+/// can be built from (no `/`, no `%`, no `?`), and every other arm refuses it, so the worst a
+/// compromised fieldd can publish through it is another loopback port on a machine it already
+/// owns. The route names no allow-list of its own: the serve's login gate covers it.
+///
+/// The secret is the provenance proof the product door's is (`SecretDoor`): fieldd reads the
+/// app and the door from it and trusts the stamped identity only behind it, so a same-uid
+/// process dialling the loopback door and typing `Tailscale-*` headers reaches nothing. Like
+/// that one, it is never projected (`serve_entry_json` reads only target, allow and tls).
+pub fn app_api_route(target: &Value, raw: Option<&Value>) -> Result<Option<ProxyRoute>, String> {
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    if target.get("kind").and_then(Value::as_str) != Some("dir") {
+        return Err("appApi is only supported for dir serves".into());
+    }
+    let port = raw
+        .get("targetPort")
+        .and_then(Value::as_u64)
+        .ok_or("appApi.targetPort required")?;
+    let port = u16::try_from(port).map_err(|_| "appApi.targetPort out of range".to_string())?;
+    if port == 0 {
+        return Err("appApi.targetPort must be nonzero".into());
+    }
+    let secret = raw
+        .get("pathSecret")
+        .and_then(Value::as_str)
+        .ok_or("appApi.pathSecret required")?;
+    let alphabet = |b: u8| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-';
+    if !(16..=256).contains(&secret.len()) || !secret.bytes().all(alphabet) {
+        return Err("appApi.pathSecret must be 16 to 256 of [A-Za-z0-9._-]".into());
+    }
+    Ok(Some(ProxyRoute {
+        prefix: APP_API_PREFIX.into(),
+        target_url: Some(format!("http://127.0.0.1:{port}/a/{secret}")),
+        dir: None,
+        fallback: None,
+        strip_prefix: true, // the door answers `/a/<secret>/<route>`, never the page's prefix
+        allow: vec![],
+        headers: vec![],
+    }))
 }
 
 pub fn build_serve_config(input: ServeConfigInput<'_>) -> Result<ProxyConfig, String> {
@@ -3076,5 +3135,71 @@ mod tests {
         assert_eq!(cfg.routes.len(), 2);
         assert_eq!(cfg.routes[1].dir.as_deref(), Some(PUB_DIR));
         assert_eq!(cfg.routes[1].fallback.as_deref(), Some("/index.html"));
+    }
+
+    /// PB-3 — the app API route rides a published app's folder serve: one more route, its prefix
+    /// stripped, onto the loopback door with the secret as the TARGET's path.
+    #[test]
+    fn a_folder_serve_carries_the_app_api_route() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../contracts/fixtures/serve-config.app-api.json"
+        ))
+        .unwrap();
+        // the fixture's folder is a Unix path; the platform's own stands in for it
+        let target = json!({"kind": "dir", "path": PUB_DIR});
+        let mut cfg = build_serve_config(ServeConfigInput {
+            listen_port: Some(17_055),
+            ..serve_input("artifact-01JDQ8W3Z5K9V2M4N6P8R0T2X4-x", &target)
+        })
+        .expect("a published app's folder serve builds");
+        let route = app_api_route(&target, fixture.get("appApi"))
+            .expect("the fixture's route is admitted")
+            .expect("the fixture names one");
+        cfg.routes.push(route);
+        let api = cfg
+            .routes
+            .iter()
+            .find(|route| route.prefix == APP_API_PREFIX)
+            .expect("the route is mounted");
+        assert_eq!(
+            api.target_url.as_deref(),
+            Some("http://127.0.0.1:52811/a/p.01JDQ8W3Z5K9V2M4N6P8R0T2X4.Zq3vTq0xk2W9yR5uN8bM1aLcD4eF6gH")
+        );
+        assert!(api.strip_prefix);
+        assert!(api.dir.is_none() && api.fallback.is_none());
+        assert!(api.allow.is_empty(), "the serve's login gate covers it");
+        // the folder is still the root route
+        assert!(cfg
+            .routes
+            .iter()
+            .any(|route| route.prefix == "/" && route.dir.is_some()));
+        // absent: no route at all
+        assert!(app_api_route(&target, None).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_app_api_route_is_refused_off_a_folder_and_with_a_secret_a_path_could_be_built_from() {
+        let dir = json!({"kind": "dir", "path": PUB_DIR});
+        let ok = json!({"targetPort": 52_811, "pathSecret": "p.app_1.Zq3vTq0xk2W9yR5u"});
+        assert!(app_api_route(&dir, Some(&ok)).unwrap().is_some());
+        for target in [
+            json!({"kind": "port", "port": 3000}),
+            json!({"kind": "routes"}),
+        ] {
+            assert!(app_api_route(&target, Some(&ok)).is_err());
+        }
+        for secret in [
+            "short",
+            "p.app_1/../../t/secret00",
+            "p.app_1.Zq3vTq0xk2W9yR5u?x=1",
+            "p.app_1.Zq3vTq0xk2W9yR5u%2F",
+        ] {
+            let raw = json!({"targetPort": 52_811, "pathSecret": secret});
+            assert!(app_api_route(&dir, Some(&raw)).is_err(), "{secret}");
+        }
+        for port in [json!(0), json!(70_000), json!("52811")] {
+            let raw = json!({"targetPort": port, "pathSecret": "p.app_1.Zq3vTq0xk2W9yR5u"});
+            assert!(app_api_route(&dir, Some(&raw)).is_err());
+        }
     }
 }
