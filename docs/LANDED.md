@@ -72612,7 +72612,7 @@ IN-D1 (a), IN-D2 (c) (Electron's own app shim), IN-D3 (a); AT-D2 (a); the lead's
 
 ## The Apps Track — its rulings and seams: an app or a page, one AppTarget, the record's seal, and these records (M617)
 
-**(hashes at the land) · 12 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
+**(hashes at the land) · 13 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
 ruled (PB, AP of Apps and Pages, AW, IN, AT)" (written 2026-12-03 23:40Z) · "AT: one AppTarget — the word for an app or
 a page is declared once, in contracts' app-target.ts" · "AT: the stack's first check, three mends — a test's import, a
 test's cast, and the layout vector's row" · "AT: the stack's imports in order — four files where two slices' import
@@ -72624,7 +72624,8 @@ published app remembers the session that published it — the tool door names th
 door joins its project" · "PB-1 mend: the tool plane's lists and words hold the artifacts room — every agent's five rows,
 and the pages' words still close the sentence" · "PB-1: the Mac shelf and a session's stack read where a published app
 was made — its project's island, its session's pile" · "AT: the census baseline names the track's build outputs — the
-app's window, the dealt icons' document, and the chunks they split" (written 2026-12-04 (UTC)) · the `docs:` commits of
+app's window, the dealt icons' document, and the chunks they split" · "AT mend: the census baseline, read again on the
+tree the at-work marks' land now lies under" (written 2026-12-04 (UTC)) · the `docs:` commits of
 this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README and `.env.example`.
 
 - **The lead's ruling 1 (2026-12-04 01:01Z; the lead's reading of AP-D1 (a) and James's words of 2026-12-01, not his
@@ -72692,6 +72693,31 @@ this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README an
   window's native show. The three are owed a re-run on an awake, unlocked display, and were NOT re-run at these
   records: until they are, nothing here says the desk's GPU rows, the first run's faces or Studio pass on this
   stack.
+- **Re-based before the land (2026-12-04).** Main moved to `43661303e` while these records were written (the land of
+  the spark's faces and the at-work marks, M606), so the stack was re-based onto it: the same commits in the same
+  order, its ledger entries renumbered M607…M619 (they were written as M606…M618), and one commit added ("AT mend:
+  the census baseline, read again…"). **Everything said above ran on the stack as it stood on main `6faba42c4`.**
+  Met in the re-base and resolved by hand: the catalog's page test, which that land had split by section (the
+  shelf's and Live's lines ported into its Panels row); ROADMAP §9's numbers (the versions' sheet is question 21);
+  the census baseline (the two joined by their rows, then read again on the re-based tree: sizes alone moved);
+  the release-age rows (both lands' kept). The lock file was made again by an install: it is that land's plus
+  rosetta's fifteen lines. Checked after it: every file this stack alone touches is byte for byte what it was (407),
+  and every file that land alone touches is main's (77); twelve files both touch were merged.
+- **On the re-based tip (the mend's commit), on this Mac, none of it the proof:** every stage of `pnpm verify`, each
+  alone under one hold (`lead-rb-final-all-1`), all green: preflight, the walls, deps, retired names, the iOS
+  fixtures, the web markers, the icons and `gen:check`; the typecheck of every project; lint over the whole tree
+  (4,836 files, no error); `bundle:assert`, `census:assert` and `check:bundled-plugins`; cargo fmt, clippy and
+  `cargo test` (727 passed, none failed, 15 ignored); `pnpm test` in every project (vitest: 1,456 files and 22,814
+  tests passed, 82 skipped, none failed; node's runner: 571 passed). The landing gates, the whole list
+  (`lead-rb-smokes-1`, 11:30Z to 12:01Z; the screen read locked before and after, and the Mac had taken no input
+  for over two hours): sixteen of nineteen green, `smoke:first-run` among them this time (its earlier red met the
+  display going to sleep mid-run). `smoke:pages` blind, as before. `smoke:studio` red on its window's native show
+  (45 s). `smoke:canvas` red on two rows: Plugins did not open from the pill's ↵ within 5 s, and a still was taken
+  for a note's words. **A control of `smoke:canvas` on main `43661303e` itself, the same hour and the same locked
+  screen (`lead-ctl-canvas-1`), was red on those two rows and on two more** (a press on a note took no selection; a
+  dropped note was not where its card was let go): so the two rows are not this stack's. Whether they are the
+  locked screen's or main's own is NOT known here. `smoke:canvas` and `smoke:studio` are owed a re-run on an awake,
+  unlocked display, and were not re-run at these records.
 - **The session-and-project slice, done:** a published app's row names the agent session that last published it
   (`ArtifactPublishedFacts.sessionId`, `rootSessionId`, replicated by its desktop) and the project that session was
   made in (`projectKey`, `place`, `ink`, joined at the answering door from the root session's cwd, never
@@ -72765,6 +72791,9 @@ from it and, for the first start, from the source.
   (`electron`, `@electron/get`, `sumchecker`) take back the `(supports-color@7.2.0)` peer suffix they carried at 43.1.1
   and lost at the EL8 to Electron 45 (M604), no package and no version moving with it; rosettad built from
   `a9f256ac8` (`cargo build --release --locked --offline -p rosettad`, sha256 `85f3bb5cc105efa1…`).
+  *Corrected 2026-12-04 (the re-base):* on the main this commit landed on, the Electron rows already carried the
+  suffix (M606's own install wrote it), so the lock moves by rosetta's fifteen lines alone, +15 −15, as the
+  commit's amended body says; the install on the re-based tree leaves the lock exactly as committed.
 - **Ran (the commit's body, each through the lane's gate, in the committed shape):** rosetta's own read-back of the
   published pair into a clean consumer (`check-packages.mjs --published`); the install (the supply-chain policy check
   passing all 669 entries) and a frozen offline install after it; `siblings.mjs render --prod --check`;

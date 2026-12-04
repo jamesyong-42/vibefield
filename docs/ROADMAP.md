@@ -2077,12 +2077,14 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 
 **AT — the Apps Track (Publish and Share, Apps and Pages, The App Window, Install as App)** · lane `/Volumes/SamsungRed/lanes/at` · law DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", "The dealt icon", "What a session made, in the pane's other corner", "The app's window", "The phone's Apps", §9 "The shelf's islands", "Share's words", "The app's window", "Install as App"; DECISIONS PB, AP of *Apps and Pages*, AW, IN, AT and the lead's rulings 1 and 2
 - Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built 2026-12-04 by seven builders in parallel,
-  stacked onto main `6faba42c4`, with the lead's wiring where slices met; landed as M607 on, at the land's tip
+  stacked on main `6faba42c4` and re-based onto `43661303e` (M606's land) before its own, with the lead's wiring
+  where slices met; landed as M607 on, at the land's tip
   (hashes at the land). Nothing of it was seen running, on a phone or over a live tailnet; the public door was never
-  opened on a real tailnet. The landing gates ran on this Mac at the stack's hundred and fourteenth commit:
-  fifteen of nineteen green, `smoke:pages` blind (no engine source build named), and `smoke:canvas`,
-  `smoke:first-run` and `smoke:studio` red on a locked screen, owed a re-run awake (LANDED M617). The proof is the
-  test Mac's whole `pnpm verify` at the landing tip, ordered by the PM.
+  opened on a real tailnet. On the re-based tip, on this Mac: every stage of `pnpm verify` green, each alone; the
+  landing gates with the screen locked, sixteen of nineteen green, `smoke:pages` blind (no engine source build
+  named), `smoke:studio` red on its window's show, and `smoke:canvas` red on two rows that main itself is red on
+  in the same state; the two are owed a re-run awake (LANDED M617). The proof is the test Mac's whole
+  `pnpm verify` at the landing tip, ordered by the PM.
 - **Built:** PB-1 publish (an agent's built folder kept as a version, its versions doors); PB-2 Share (one public door
   per Mac, Share's four doors); PB-3 the data service, its door and `vf.js`, carried on a published app's private
   serve when its version declares data (the previous boot's serve retired first; a private call with no login is
@@ -2707,10 +2709,10 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   window host quitting, so a later ⌘W destroys rather than hides until the next launch — LANDED M615.
 - rosetta 0.1.13's first start rebuilds History's index from its ledgers (schema 30 → 31): read in the source, never
   run over a data root 0.1.12 wrote, and how long History is away on a real root is NOT measured — LANDED M618.
-- The EL8 to rosetta 0.1.13's install gave the lock's Electron rows (`electron`, `@electron/get`, `sumchecker`) back the
-  `(supports-color@7.2.0)` peer suffix they lost at the EL8 to Electron 45 (M604); no package or version moved, and a
-  frozen install takes the lock either way. The two 0.1.13 release-age rows go once a day old, in a commit of their
-  own — LANDED M618.
+- The two rosetta 0.1.13 release-age rows go once a day old, in a commit of their own — LANDED M618.
+- `smoke:canvas` on a locked screen is red on main `43661303e` itself (the pill's ↵ for Plugins, a still taken for a
+  note's words, a press that took no selection, a dropped note's place): host state or main's own was not told
+  apart; a run on an awake, unlocked display tells — LANDED M617.
 - A page's glyph is worn only when its icon word is one of DESIGN.md §13's 73 glyph names, and the Artifact tool's
   own example words ("chart", "calendar", "recipe", "map") name none, so most published pages still wear the
   picture alone: a word-to-glyph table, or new drawings, is a design question. A published app carries no icon
