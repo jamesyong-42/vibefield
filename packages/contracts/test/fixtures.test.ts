@@ -132,8 +132,6 @@ import {
   AppMe,
   AppRow,
 } from "../src/app-data";
-import { SystemShellAppsInstalledParams, SystemShellAppsInstalledResult } from "../src/app-install";
-import { AppWindowAct, AppWindowFrame, ShellOpenAppWindowParams } from "../src/app-window";
 import {
   ShellAppsGoneParams,
   ShellAppsRetitledParams,
@@ -141,6 +139,7 @@ import {
   SystemShellAppsInstalledParams,
   SystemShellAppsInstalledResult,
 } from "../src/app-install";
+import { AppWindowAct, AppWindowFrame, ShellOpenAppWindowParams } from "../src/app-window";
 import {
   ArtifactCatalogSlice,
   ArtifactMarkParams,
