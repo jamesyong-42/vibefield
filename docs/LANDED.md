@@ -71871,3 +71871,84 @@ control worktree of main on Electron 43.1.1 beside it. The comments at source da
   changes `Keystore`'s interface, so it is its own slice); Copy and paste tried by hand on Electron 45, words and a
   picture; row 31 on a signed package at Electron 45; the `WidgetHost` line, watched. After this lands, a checkout on
   main needs `pnpm install` and `node scripts/electron-binary.mjs` before its next `pnpm dev`.
+
+## GP and LG — the window's GPU pieces measured, Chat's live faces at a third less, and the liquid glass on the frame's four floating pieces (M605)
+
+**2026-12-03 (James's day; 2026-12-04 by UTC) · on local main: `8bff05d03` and `fdfe1a1d8` (GP-0, the lab), `6c77a9bbc` (GP-1),
+`23c12e7a8`…`b1029e767` (LG-1a…LG-1g) and these records, a fast-forward of `3f0738e0e` (M604). NOT pushed.**
+Asked by James in one session on 2026-12-03, after a day's research with him on Electron and Apple's glass: "there are
+many pieces in our ui that renders with webgpu and they are scattered in many places … i'm thinking about combine them
+into one top chrome layer webgpu canvas to reduce gpu resouce usage"; then "any ideas on further optimize these", and
+"for liquid glass ui, i'm thinking about making not only compose bar, but also the artifact apps button, file pill,
+search button, all into liquid glass". His word to build and land: "now help me implement this and measure before
+after performance, you land the critical works, and let opus subagents work on other tasks in parallel". The lane:
+`/Volumes/SamsungRed/lanes/gp` (branch `gp/land`; the glass on `lg/glass`, built by an Opus builder and joined by
+cherry-pick), with a control worktree at GP-0 beside it as the base arm of every measurement.
+
+- **GP-0, the lab.** `pnpm perf:gpu-pieces` (`scripts/perf-gpu-pieces.mjs`, its Electron main
+  `perf-gpu-pieces-main.cjs`, its pure reader `perf-gpu-pieces-method.mjs`): the catalog's page with `?lab=<scene>`
+  mounts ONE shipping view alone in a window (`design-system/GpuLab.tsx`: Chat's panel in any plate's state, the head
+  and the line over a mat that moves, a blank floor; `&faces=flat` takes the star engine out of any scene), in a base
+  build and a change, a fresh Electron each launch, read paired as `perf-godview.mjs` reads (a round is A · B · A′;
+  the effect is the median of B − A and reads only clear of the largest |A′ − A|). It reads the main thread's work
+  (CDP), the renderer's and the GPU process's share of a core, the frames and every canvas's backing store.
+  Offscreen by default; `--window shown` for the display's own rate.
+- **What it found a GPU surface costs** (this Mac, an M1 Max on a 120 Hz display, Electron 45.6.0; scratch pages
+  through the lab's own main, two passes): the cost is the FRAMES a surface presents, not its size. One canvas
+  drawing 60 times a second took the GPU process about 5 to 6% of a core and the renderer 2 to 3%, at 60 px or 1400 px
+  alike; 120 a second took twice that. Every further WebGL2 context took about 2% more (six small canvases: 14 to
+  17%); six small WebGPU canvases on one device took 7 to 9% together. Area costs memory. So James's one
+  window-sized canvas would have cost its area in memory and saved no frame; what saves is fewer frames and fewer
+  contexts.
+- **GP-1, Chat's live faces.** Chat with a thread open drew its window-sized layer on every display frame for as
+  long as it stood (the thread head's face is always live). A stage now passes over a display frame that comes sooner
+  than three quarters of a 60th after its last (`stageDraws`; DESIGN.md §2.10, as the phone already holds); a face's
+  ground (`surfaceBehind`, a computed-style walk for every face on every frame) is read when the face's own render
+  reads a new one and four times a second besides; and Chat's one layer is as wide as where its faces stand (the
+  list's column and the thread head's face). A first cut that made the list and the head each a stage dropped the
+  pixels as far and cost MORE GPU time (two contexts); it did not land. Measured on the display at the landing tip, five rounds, every
+  row clear of the null arm: the main thread 53.2 to 31.3 ms a second (−41%), script 25.6 to 13.0 (−50%), the
+  renderer 10.9% to 6.8% of a core (−34%), the GPU process 15.0% to 9.0% (−37%), the layer 4.15 to 1.03 megapixels
+  (−75%) (`perf/ab-final-shown`; the Mac's 1-minute load was 29 at its start; an earlier run under a load of 130
+  gave −36%, −46%, −31%, −35% and −75%).
+- **LG-1, the liquid glass** (DESIGN.md §5 "The liquid glass", a new tier, "the look is the owner's to tune"). Electron
+  has no native glass (its `setGlassEffect` PR closed unmerged on 2026-06-30), and a native glass view lies over every
+  web view of its window, so the material is CSS: `backdrop-filter: url(#lens)`, the lens an SVG filter made once for
+  a piece's exact size (a displacement map whose rim pushes what is behind it inward, a soft blur, more saturation),
+  under a thin tint and a lit rim. ONE design-kit primitive (`packages/design-kit/src/glass/`: the pure map, the
+  lenses kept per size and counted, the wearer's hook, the class) worn by the line, the package circle, the closed
+  name pill and the Peek's circle; each piece's own copy of the Line tier went. Its base IS the Line tier, so a piece
+  whose size is moving, a window that cannot take an SVG filter as a backdrop, and reduced transparency (solid, no
+  backdrop filter) all read as before; no glass on glass. Measured against the Line tier, the head's pill and the
+  line over a mat moving at 120 Hz, five rounds, the same run: the GPU process 23.1% to 24.8% of a core (+0.9, inside
+  the null arm), the renderer 6.4% to 7.8% (+1.3, clear). The moving ground under ANY backdrop-filtered piece is most
+  of that scene's cost, with either material. LG-1g: a piece wears its lens from its first frame; the 120 ms settle is
+  for a size that has moved.
+- **Ran at the landed tip `b1029e767`:** `pnpm verify` whole (`logs/verify-2.log`: exit 0 in 582 s, no red and no
+  sleep; `verify-1.log` the same at `fe7867df2`, before LG-1g); the landing gates (`pnpm gate:landing`: 19 gates at
+  `b1029e767` (`logs/gate-1`, 01:45–02:14Z, James at the Mac, idle 0 s). 14 ok: `still`, `smoke`,
+  `smoke:canvas:no-gpu`, `smoke:canvas:no-webgpu`, `smoke:kind-faults`, `smoke:plugin-restart`, `smoke:plugin`,
+  `smoke:godview`, `smoke:chat-night`, `smoke:terminal-door`, `smoke:terminal-direct`, `smoke:studio`,
+  `smoke:bundled`, `smoke:market`. `smoke:pages` BLIND (no engine source set, as at M604). `smoke:canvas` RED at
+  eleven problems: MORE and AT WORK's eight (main's own in every run, ROADMAP §6) and the two press rows that come and
+  go on main (HN-3 and DK-11, ROADMAP §6); the control (GP-0's tree, main's product code), run after it with the Mac
+  idle 208 s at its start, gave MORE, NOTE, DROP and AT WORK's eight and neither press row (`logs/canvas-control`).
+  `smoke:godview:no-record` red once at a keyboard row ("⌥↵ to open the launcher's field and keep the keyboard in
+  it"), green on the control and on the lane in the run after (`logs/ab1-control`, `logs/ab1-lane`). `smoke:first-run`
+  red once at three night contrast rows read off a frame that had not yet changed; in the run after, the control was
+  red at other rows (the day walk's glass, the catalog's frames) and the lane green. `smoke:capture-webrtc` RED on the
+  lane and on the control alike ("artifact did not return a capturable page", every leg): main's own with a person at
+  the Mac, green at M604's landing run with the Mac idle; filed (ROADMAP §6). The lane's canvas smoke was not run
+  again with the Mac idle). Per slice: the named test files in each commit's own message.
+- **Owed.** James's eye on the glass in the running app, over the real desk and by night (the captures are the
+  catalog's, over a fixture desk: `handoff/lg-glass/`); its tint and rim are tokens. A wearer snaps from the Line
+  tier to the lens when a size change settles (the name pill eases its tint; the others do not): a DESIGN.md call.
+  The lab has no scene for the at-work layer yet (its catalog plate stood in its DOM form in the lab's window). What
+  is left of Chat's cost is one live layer at 60 a second, about 4.5% of a core in the renderer and 7.5% in the GPU
+  process above the lab's floor, for as long as a thread stands, the spark asleep or not: whether a face at rest
+  should draw slower, or the head's face be live only while its spark works, is James's (ROADMAP §9).
+- **In flight on the same track, not landed:** GP-5 (the star's shader in WGSL and its WebGPU renderer, equal to this
+  Mac's engine within 1 of 255 on 58 stills and 186 moving row sets; its hash's `sin` reduced precisely by James's
+  ruling of 2026-12-03, so every device draws one face, ROADMAP §9; then a canvas a live face on one device in a
+  worker) and GP-6 (a host pass in ICE, petition I63, for the desk's at-work marks: designed, its ICE slices building
+  in the lane's own clone).
