@@ -81,6 +81,9 @@ import {
   ArtifactUnpublishInput,
   ArtifactUnpublishOutput,
   ArtifactUpdateInput,
+  PagePublishInput,
+  PagePublishOutput,
+  PageUpdateInput,
 } from "./publish";
 
 // The tool plane (track MT; `draft/thinking-tool-plane.md`, ruled by James on its page 2026-10-30 21:19–21:20Z; the
@@ -123,7 +126,16 @@ export const TOOL_SCOPES = ["profiles", "device", "object", "self"] as const;
 export type ToolScope = (typeof TOOL_SCOPES)[number];
 
 /** The slice that builds a row (the compose plane's order; MT-1 onward adds its own). */
-export const TOOL_SLICES = ["CP-1", "CP-2", "CP-3", "CP-4", "OB-3", "EY-2", "PB-1"] as const;
+export const TOOL_SLICES = [
+  "CP-1",
+  "CP-2",
+  "CP-3",
+  "CP-4",
+  "OB-3",
+  "EY-2",
+  "PB-1",
+  "PB-8",
+] as const;
 export type ToolSlice = (typeof TOOL_SLICES)[number];
 
 /** The facts a refusal names in its `fact`, so the model can act on it (the study's §8). The first eight are the
@@ -790,7 +802,7 @@ export const TOOLS: readonly ToolDef[] = [
     ...ARTIFACTS,
     readOnly: true,
     description:
-      "List the apps published on this computer: each one's id, name, the version on show, its address, and whether it is yours to update. Only the user shares an app.",
+      "List the apps and pages published on this computer: each one's id, name, kind, the version on show, its address (a URL page's link), and whether it is yours to update. Only the user shares one.",
   },
   {
     name: "artifact_preview",
@@ -806,7 +818,7 @@ export const TOOLS: readonly ToolDef[] = [
     destructive: false,
     idempotent: true,
     description:
-      'Publish a built folder (absolute, with index.html at its root) as an app the user opens on their computer and phone. VibeField keeps a copy as a version. Write the id it returns into the folder\'s vibefield.app.json as "id", so your next publish adds a version. Only the user can make it public.',
+      'Publish a built folder (absolute, index.html at its root) as an app the user opens on their computer and phone; VibeField keeps it as a version. Name its icon in "icon" (one word, like "globe"). Write the id it returns into vibefield.app.json as "id" so your next publish adds a version.',
   },
   {
     name: "artifact_update",
@@ -815,7 +827,7 @@ export const TOOLS: readonly ToolDef[] = [
     destructive: false,
     idempotent: true,
     description:
-      "Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one.",
+      'Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one. "icon" changes the word its icon wears.',
   },
   {
     name: "artifact_unpublish",
@@ -824,7 +836,29 @@ export const TOOLS: readonly ToolDef[] = [
     destructive: true,
     idempotent: true,
     description:
-      "Remove one of your apps and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
+      "Remove one of your apps or pages and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
+  },
+  // PB-8 (2026-12-04; the person's ruling 1b: an app and a page are two kinds, declared at publish) — the page's two
+  // rows, beside the app's in the same room
+  {
+    name: "page_publish",
+    ...ARTIFACTS,
+    slice: "PB-8",
+    readOnly: false,
+    destructive: false,
+    idempotent: true,
+    description:
+      "Publish a page the user reads, not an app: exactly one of an HTML file, a built folder with index.html, or an https url. VibeField keeps a file or folder and serves it; a url stays a link the user opens in the browser. A page gets no icon. Keep the id for page_update.",
+  },
+  {
+    name: "page_update",
+    ...ARTIFACTS,
+    slice: "PB-8",
+    readOnly: false,
+    destructive: false,
+    idempotent: true,
+    description:
+      "Show something new on one of your pages, by its id: another HTML file, folder or https url, of the kind it was published with. Its address stays, and a file or folder page keeps its earlier versions.",
   },
 ];
 
@@ -891,6 +925,9 @@ export const TOOL_SCHEMAS = {
   artifact_publish: { input: ArtifactPublishInput, output: ArtifactPublishOutput },
   artifact_update: { input: ArtifactUpdateInput, output: ArtifactPublishOutput },
   artifact_unpublish: { input: ArtifactUnpublishInput, output: ArtifactUnpublishOutput },
+  // PB-8 (a page's publish; publish.ts)
+  page_publish: { input: PagePublishInput, output: PagePublishOutput },
+  page_update: { input: PageUpdateInput, output: PagePublishOutput },
 } as const satisfies Record<string, { input: z.ZodTypeAny; output: z.ZodTypeAny }>;
 
 export type ServedToolName = keyof typeof TOOL_SCHEMAS;

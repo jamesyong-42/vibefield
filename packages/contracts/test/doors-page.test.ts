@@ -73,6 +73,8 @@ describe("the doors page names the published apps' doors as the registry declare
     "artifact_publish",
     "artifact_update",
     "artifact_unpublish",
+    "page_publish",
+    "page_update",
   ]) {
     it(`the tool door names ${tool} in the artifacts family`, () => {
       expect(rowOf(tool)).toContain("<code>artifacts</code>");

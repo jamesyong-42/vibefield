@@ -3656,7 +3656,7 @@ export const SERVED_TOOLS = [
     "audience": "agent",
     "scope": "device",
     "slice": "PB-1",
-    "description": "List the apps published on this computer: each one's id, name, the version on show, its address, and whether it is yours to update. Only the user shares an app.",
+    "description": "List the apps and pages published on this computer: each one's id, name, kind, the version on show, its address (a URL page's link), and whether it is yours to update. Only the user shares one.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3710,6 +3710,17 @@ export const SERVED_TOOLS = [
               "public": {
                 "type": "boolean",
                 "const": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "page"
+                ]
+              },
+              "link": {
+                "type": "string",
+                "maxLength": 2048
               }
             },
             "required": [
@@ -3875,7 +3886,7 @@ export const SERVED_TOOLS = [
     "audience": "agent",
     "scope": "device",
     "slice": "PB-1",
-    "description": "Publish a built folder (absolute, with index.html at its root) as an app the user opens on their computer and phone. VibeField keeps a copy as a version. Write the id it returns into the folder's vibefield.app.json as \"id\", so your next publish adds a version. Only the user can make it public.",
+    "description": "Publish a built folder (absolute, index.html at its root) as an app the user opens on their computer and phone; VibeField keeps it as a version. Name its icon in \"icon\" (one word, like \"globe\"). Write the id it returns into vibefield.app.json as \"id\" so your next publish adds a version.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3894,6 +3905,10 @@ export const SERVED_TOOLS = [
           "type": "string",
           "minLength": 1,
           "maxLength": 128
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 256
         }
       },
       "required": [
@@ -3966,6 +3981,71 @@ export const SERVED_TOOLS = [
           "required": [
             "declares",
             "collections"
+          ],
+          "additionalProperties": true
+        },
+        "icon": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "enum": [
+                "mobius",
+                "night",
+                "equipotential",
+                "print",
+                "wormhole",
+                "warp",
+                "contour"
+              ]
+            },
+            "palette": {
+              "type": "string",
+              "enum": [
+                "prism",
+                "velvet",
+                "orphic",
+                "rouge",
+                "oxblood",
+                "lacquer",
+                "enamel",
+                "ultramarine",
+                "afterglow",
+                "champagne",
+                "malachite",
+                "pearl",
+                "obsidian",
+                "accretion",
+                "neptune",
+                "comet",
+                "redshift",
+                "saturn-blue",
+                "fiery-warm",
+                "ocean-teal",
+                "neon-tunnel",
+                "cosmic-vortex",
+                "nebula-flow",
+                "crimson-supernova",
+                "golden-rings",
+                "solar-flare",
+                "emerald-ripple",
+                "plasma-arc"
+              ]
+            },
+            "glyph": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            },
+            "servedBy": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "pattern",
+            "palette"
           ],
           "additionalProperties": true
         }
@@ -3986,7 +4066,7 @@ export const SERVED_TOOLS = [
     "audience": "agent",
     "scope": "device",
     "slice": "PB-1",
-    "description": "Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one.",
+    "description": "Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one. \"icon\" changes the word its icon wears.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4004,6 +4084,10 @@ export const SERVED_TOOLS = [
           "type": "string",
           "minLength": 1,
           "maxLength": 4096
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 256
         }
       },
       "required": [
@@ -4079,6 +4163,71 @@ export const SERVED_TOOLS = [
             "collections"
           ],
           "additionalProperties": true
+        },
+        "icon": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "enum": [
+                "mobius",
+                "night",
+                "equipotential",
+                "print",
+                "wormhole",
+                "warp",
+                "contour"
+              ]
+            },
+            "palette": {
+              "type": "string",
+              "enum": [
+                "prism",
+                "velvet",
+                "orphic",
+                "rouge",
+                "oxblood",
+                "lacquer",
+                "enamel",
+                "ultramarine",
+                "afterglow",
+                "champagne",
+                "malachite",
+                "pearl",
+                "obsidian",
+                "accretion",
+                "neptune",
+                "comet",
+                "redshift",
+                "saturn-blue",
+                "fiery-warm",
+                "ocean-teal",
+                "neon-tunnel",
+                "cosmic-vortex",
+                "nebula-flow",
+                "crimson-supernova",
+                "golden-rings",
+                "solar-flare",
+                "emerald-ripple",
+                "plasma-arc"
+              ]
+            },
+            "glyph": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+            },
+            "servedBy": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "pattern",
+            "palette"
+          ],
+          "additionalProperties": true
         }
       },
       "required": [
@@ -4097,7 +4246,7 @@ export const SERVED_TOOLS = [
     "audience": "agent",
     "scope": "device",
     "slice": "PB-1",
-    "description": "Remove one of your apps and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
+    "description": "Remove one of your apps or pages and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4126,6 +4275,222 @@ export const SERVED_TOOLS = [
       },
       "required": [
         "removed"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "page_publish",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-8",
+    "description": "Publish a page the user reads, not an app: exactly one of an HTML file, a built folder with index.html, or an https url. VibeField keeps a file or folder and serves it; a url stays a link the user opens in the browser. A page gets no icon. Keep the id for page_update.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "pageId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "const": "page"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "file",
+            "url"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "unchanged": {
+          "type": "boolean",
+          "const": true
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "pageId",
+        "name",
+        "kind",
+        "source",
+        "version",
+        "state"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "page_update",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-8",
+    "description": "Show something new on one of your pages, by its id: another HTML file, folder or https url, of the kind it was published with. Its address stays, and a file or folder page keeps its earlier versions.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "pageId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "const": "page"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "file",
+            "url"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "link": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "unchanged": {
+          "type": "boolean",
+          "const": true
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "pageId",
+        "name",
+        "kind",
+        "source",
+        "version",
+        "state"
       ],
       "additionalProperties": true
     }

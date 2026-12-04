@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { IndexApp, indexAppPageSource } from "../src/agent-index";
 import { AppTarget } from "../src/app-target";
 import {
   ArtifactCatalogEntry,
@@ -21,10 +22,19 @@ import {
 } from "../src/mgmt";
 import {
   ArtifactPublishInput,
+  ArtifactPublishOutput,
+  ArtifactsListApp,
+  ArtifactUpdateInput,
   ArtifactVersionsResult,
   cameThroughPublicDoor,
+  PagePublishInput,
+  PagePublishOutput,
+  PageUpdateInput,
+  PUBLISH_PROBLEMS,
   PublicShareLink,
   PublishedAppRecord,
+  PublishedAppsRegistry,
+  PublishedLinkPage,
   publicShareLink,
   readPublishManifest,
   SHARE_STATES,
@@ -176,19 +186,21 @@ describe("PB-1 — the versions door", () => {
 describe("PB-1 — the artifacts room: five rows, and no row shares (PB-D3 (a))", () => {
   const names = TOOLS.filter((t) => t.family === "artifacts").map((t) => t.name);
 
-  it("serves MT-2's five verbs, every agent's, held to this device", () => {
+  it("serves MT-2's five verbs and, since PB-8, a page's two, every agent's, held to this device", () => {
     expect(names).toEqual([
       "artifacts_list",
       "artifact_preview",
       "artifact_publish",
       "artifact_update",
       "artifact_unpublish",
+      "page_publish",
+      "page_update",
     ]);
     for (const name of names) {
       const row = toolRow(name);
       expect(row?.audience, name).toBe("agent");
       expect(row?.scope, name).toBe("device");
-      expect(row?.slice, name).toBe("PB-1");
+      expect(row?.slice, name).toBe(name.startsWith("page_") ? "PB-8" : "PB-1");
       expect(Object.hasOwn(TOOL_SCHEMAS, name), name).toBe(true);
     }
   });
@@ -198,9 +210,181 @@ describe("PB-1 — the artifacts room: five rows, and no row shares (PB-D3 (a))"
       expect(tool.name, tool.name).not.toMatch(/share|public|funnel/);
     }
     const shape = ArtifactPublishInput.shape;
-    expect(Object.keys(shape).sort()).toEqual(["folder", "name"]);
-    // a share asked through the input's passthrough is carried, never read: the room reads `folder` and `name` alone
+    // PB-8 — and the app's icon word
+    expect(Object.keys(shape).sort()).toEqual(["folder", "icon", "name"]);
+    // a share asked through the input's passthrough is carried, never read: the room reads `folder`, `name` and
+    // `icon` alone
     expect(ArtifactPublishInput.safeParse({ folder: "relative/dist" }).success).toBe(false);
+    for (const input of [PagePublishInput, PageUpdateInput])
+      expect(JSON.stringify(Object.keys(input.innerType().shape))).not.toMatch(/share|public/);
+  });
+});
+
+// PB-8 (2026-12-04; the person's ruling 1b: an app and a page are two kinds, declared at publish; reports/pb8-contracts.md)
+describe("PB-8 — a page's publish, its record and its row", () => {
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const pageId = "a".repeat(64);
+
+  it("a page names exactly one source: an absolute .html file, an absolute folder or an https url", () => {
+    for (const ok of [
+      { file: "/work/notes/report.html" },
+      { file: "/work/notes/old.HTM" },
+      { folder: "/work/site/dist" },
+      { url: "https://example.com/post" },
+    ])
+      expect(PagePublishInput.safeParse(ok).success, JSON.stringify(ok)).toBe(true);
+    for (const bad of [
+      {},
+      { file: "/a.html", url: "https://example.com" },
+      { file: "/a.html", folder: "/b" },
+      { file: "notes/report.html" },
+      { file: "/work/notes/report.md" },
+      { folder: "dist" },
+      { url: "http://example.com" },
+      { url: "file:///etc/passwd" },
+    ])
+      expect(PagePublishInput.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    const none = PagePublishInput.safeParse({});
+    expect(none.success ? "" : none.error.issues[0]?.message).toBe(
+      "give exactly one of folder, file or url",
+    );
+    expect(PageUpdateInput.safeParse({ id, url: "https://example.com/v2" }).success).toBe(true);
+    expect(PageUpdateInput.safeParse({ url: "https://example.com/v2" }).success).toBe(false);
+  });
+
+  it("an app's icon word is optional; one too long for any word is refused at the door, and the room keeps rosetta's rule", () => {
+    expect(ArtifactPublishInput.safeParse({ folder: "/a/dist", icon: "globe" }).success).toBe(true);
+    expect(ArtifactUpdateInput.safeParse({ id, folder: "/a/dist", icon: "code" }).success).toBe(
+      true,
+    );
+    expect(
+      ArtifactPublishInput.safeParse({ folder: "/a/dist", icon: "x".repeat(257) }).success,
+    ).toBe(false);
+    // the face it was dealt rides the answer
+    const out = ArtifactPublishOutput.parse({
+      id,
+      name: "Trips",
+      version: 1,
+      state: "active",
+      appData: { declares: false, collections: [] },
+      icon: { pattern: "night", palette: "prism" },
+    });
+    expect(out.icon).toMatchObject({ pattern: "night" });
+  });
+
+  it("a page's answer says its kind, its target id and its source", () => {
+    const out = PagePublishOutput.parse({
+      id,
+      pageId,
+      name: "example.com",
+      kind: "page",
+      source: "url",
+      version: 1,
+      state: "link",
+      link: "https://example.com/post",
+    });
+    expect(out).toMatchObject({ kind: "page", source: "url", pageId });
+    expect(PagePublishOutput.safeParse({ ...out, kind: "app" }).success).toBe(false);
+  });
+
+  it("the record keeps the declared kind and the icon word; a word it cannot read is none, never the record", () => {
+    const record = {
+      artifactId: id,
+      title: "Report",
+      origin: { by: "agent", profiles: ["work"] },
+      current: 1,
+      next: 2,
+      versions: [
+        { version: 1, digest: "d".repeat(64), files: 1, bytes: 10, publishedAt: 1, by: "agent" },
+      ],
+      network: [],
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    expect(PublishedAppRecord.parse({ ...record, kind: "page" }).kind).toBe("page");
+    expect(PublishedAppRecord.parse({ ...record, kind: "later" }).kind).toBeUndefined();
+    expect(PublishedAppRecord.parse({ ...record, iconWord: "globe" }).iconWord).toBe("globe");
+    expect(
+      PublishedAppRecord.parse({ ...record, iconWord: "Not A Word!" }).iconWord,
+    ).toBeUndefined();
+  });
+
+  it("a URL page's record is its https link, its version and its maker; an older file reads with no links", () => {
+    const link = {
+      artifactId: id,
+      title: "example.com",
+      url: "https://example.com/post",
+      version: 2,
+      by: "agent",
+      origin: { by: "agent", profiles: ["work"] },
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    expect(PublishedLinkPage.parse(link).version).toBe(2);
+    expect(PublishedLinkPage.safeParse({ ...link, url: "http://example.com" }).success).toBe(false);
+    expect(PublishedAppsRegistry.parse({ v: 1, apps: [], shares: [] }).links).toEqual([]);
+  });
+
+  it("a row says the declared kind; a URL page is a `link` row with its link and no served address", () => {
+    const base = {
+      artifactId: id,
+      title: "example.com",
+      originDeviceId: "dev-a",
+      originBootId: "boot-a",
+      advertisedAvailability: "active",
+      availabilityAt: 1,
+      publishedAt: 1,
+      updatedAt: 1,
+    };
+    const row = ArtifactCatalogEntry.parse({
+      ...base,
+      kind: "link",
+      link: "https://example.com/post",
+      published: { version: 1, versions: 1, by: "agent", kind: "page", pageId },
+    });
+    expect(row).toMatchObject({ kind: "link", link: "https://example.com/post" });
+    expect(row.published).toMatchObject({ kind: "page", pageId });
+    // a link that is not https is none; a published fact it cannot read is none, never the row
+    expect(
+      ArtifactCatalogEntry.parse({ ...base, kind: "link", link: "javascript:alert(1)" }).link,
+    ).toBeUndefined();
+    const odd = ArtifactPublishedFacts.parse({
+      version: 1,
+      versions: 1,
+      by: "agent",
+      kind: "widget",
+      pageId: "short",
+      iconWord: "Bad Word",
+    });
+    expect(odd.kind).toBeUndefined();
+    expect(odd.pageId).toBeUndefined();
+    expect(odd.iconWord).toBeUndefined();
+    // an older reader's kinds are proxy and folder; this one's adds link
+    expect(ArtifactCatalogEntry.safeParse({ ...base, kind: "later" }).success).toBe(false);
+  });
+
+  it("the list says a page's kind and a URL page's link; a file the page cannot be is no-file", () => {
+    const listed = ArtifactsListApp.parse({
+      id,
+      name: "example.com",
+      version: 1,
+      versions: 1,
+      state: "link",
+      yours: true,
+      kind: "page",
+      link: "https://example.com/post",
+    });
+    expect(listed).toMatchObject({ kind: "page", link: "https://example.com/post" });
+    expect(PUBLISH_PROBLEMS).toContain("no-file");
+  });
+
+  it("History's default, made explicit: a page with its bytes is a file page, one with only a link a URL page", () => {
+    expect(indexAppPageSource({ availability: "captured" })).toBe("file");
+    expect(
+      indexAppPageSource({ availability: "missing", hostedUrl: "https://example.com/p" }),
+    ).toBe("url");
+    expect(indexAppPageSource({ availability: "missing" })).toBeUndefined();
+    expect(IndexApp.shape.pageSource.safeParse("later").success).toBe(true);
   });
 });
 

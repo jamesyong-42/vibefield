@@ -133,18 +133,51 @@ export const ArtifactRefreshPreviewResult = z.union([
 ]);
 export type ArtifactRefreshPreviewResult = z.infer<typeof ArtifactRefreshPreviewResult>;
 
-/** PB-1 (track PB, PB-D2 (a), ruled 2026-11-26) — a published app's facts on its rows: the version it serves, how many
- * versions it keeps, and who published the one on show (an agent, or the person). Present ONLY on a published app, whose
- * source is a version VibeField keeps (publish.ts). Read with `.catch(undefined)` beside every row that carries it, so
- * a reader that cannot read it loses the fact and never the row. */
 /** PB-1 — History's id for a session, as a published app's row carries it (`IndexApp.sessionId`'s grammar, bounded:
  * the row is replicated). */
 export const PublishedSessionId = z.string().min(1).max(256);
+
+/** PB-8 (2026-12-04; the person's ruling 1b: an app and a page are two kinds, declared at publish) — what a published
+ * thing IS, as its publish declared it and its record keeps it. Absent on a row: an app (everything published before
+ * this field was one). A reader draws a card for a page and an icon for an app; it never reads the kind from the door a
+ * row comes from. */
+export const PUBLISHED_KINDS = ["app", "page"] as const;
+export const PublishedKind = z.enum(PUBLISHED_KINDS);
+export type PublishedKind = z.infer<typeof PublishedKind>;
+
+/** PB-8 — an app's icon word as its publish named it: rosetta's rule (`madeAppIconWord`, agent-index.ts, which reads a
+ * raw word into this grammar): lower case ASCII letters, digits, hyphens and inner spaces, at most
+ * MADE_APP_LIMITS.ICON_WORD_CHARS. Spelled here because agent-index.ts imports this file. */
+export const PublishedIconWord = z
+  .string()
+  .min(1)
+  .max(MADE_APP_LIMITS.ICON_WORD_CHARS)
+  .regex(/^[a-z0-9-](?:[a-z0-9 -]*[a-z0-9-])?$/, "an icon word, as rosetta keeps it");
+
+/** PB-8 — a published page's target id (`AppTarget`'s `{kind: "page", appId}`): 64 lowercase hex, `MadeAppId`'s
+ * grammar, which fieldd derives from the page's artifact id (`publishedPageId`, publish-service.ts). Spelled here
+ * because `MadeAppId` is declared below. */
+const PublishedPageId = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** PB-1 (track PB, PB-D2 (a), ruled 2026-11-26) — a published app's facts on its rows: the version it serves, how many
+ * versions it keeps, and who published the one on show (an agent, or the person). Present ONLY on a published app, whose
+ * source is a version VibeField keeps (publish.ts). Read with `.catch(undefined)` beside every row that carries it, so
+ * a reader that cannot read it loses the fact and never the row.
+ * *PB-8 (2026-12-04):* a published PAGE carries them too, with `kind: "page"`: a page VibeField keeps and serves
+ * (the row's `kind` is `folder`), or a URL page (the row's `kind` is `link`). */
 export const ArtifactPublishedFacts = z
   .object({
     version: z.number().int().positive().safe(),
     versions: z.number().int().positive().safe(),
     by: z.enum(["agent", "person"]),
+    /** PB-8 — the declared kind (`PublishedKind`). Absent: an app. */
+    kind: PublishedKind.optional().catch(undefined),
+    /** PB-8 — a page's target id (`AppTarget` `{kind: "page", appId: pageId}`): what its star, Recent and Share name.
+     * Present on a page alone. */
+    pageId: PublishedPageId.optional().catch(undefined),
+    /** PB-8 — the icon word an app's publish named (`PublishedIconWord`): its dealt icon's glyph when §13 holds one of
+     * that name. Present on an app alone; absent when its publish named none. */
+    iconWord: PublishedIconWord.optional().catch(undefined),
     /** PB-3 — the version on show declares the app's data (its vibefield.app.json names a room or a collection), so
      * its private serve carries the data route (`/.vibefield/v1`). Never the route itself: its secret is per boot and
      * is never written down. */
@@ -203,11 +236,21 @@ export const LocalArtifactIntent = z
   .passthrough();
 export type LocalArtifactIntent = z.infer<typeof LocalArtifactIntent>;
 
+/** How an artifact's row is reached: a live server (`proxy`), a folder VibeField serves (`folder`), or, since PB-8
+ * (2026-12-04), a URL page VibeField serves nothing of (`link`: its `link` is the page's own https address, opened in
+ * the person's browser). An older reader drops a `link` row (its reader is strict on `kind`), never its slice. */
+export const ARTIFACT_KINDS = ["proxy", "folder", "link"] as const;
+export const ArtifactKind = z.enum(ARTIFACT_KINDS);
+export type ArtifactKind = z.infer<typeof ArtifactKind>;
+
+/** PB-8 — a URL page's address: `MadeAppHostedUrl`'s grammar (https, a host, no credentials), declared below. */
+const ArtifactLink = z.lazy(() => MadeAppHostedUrl);
+
 export const ArtifactStatus = z
   .object({
     artifactId: ArtifactId,
     title: ArtifactTitle,
-    kind: z.enum(["proxy", "folder"]),
+    kind: ArtifactKind,
     status: z.enum(["active", "starting", "removing", "source-unavailable", "error"]),
     url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
     error: z.string().max(ARTIFACT_LIMITS.ERROR_CHARS).optional(),
@@ -220,6 +263,8 @@ export const ArtifactStatus = z
     published: ArtifactPublishedFacts.optional().catch(undefined),
     /** PB-2 (AP-D9 (a)) — the app is shared through the public door right now. */
     public: z.literal(true).optional().catch(undefined),
+    /** PB-8 — a URL page's address; present on a `link` row alone. */
+    link: ArtifactLink.optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactStatus = z.infer<typeof ArtifactStatus>;
@@ -251,7 +296,7 @@ export const ArtifactCatalogEntry = z
   .object({
     artifactId: ArtifactId,
     title: ArtifactTitle,
-    kind: z.enum(["proxy", "folder"]),
+    kind: ArtifactKind,
     originDeviceId: z.string().min(1),
     originBootId: z.string().min(1),
     url: z.string().min(1).max(ARTIFACT_LIMITS.URL_CHARS).optional(),
@@ -269,6 +314,10 @@ export const ArtifactCatalogEntry = z
      * listener (`artifactDealtIconUrl`). Absent: not dealt yet, or an origin of an older build; a reader draws the
      * fallback squircle. Unreadable costs the icon alone. */
     icon: DealtIcon.optional().catch(undefined),
+    /** PB-8 (2026-12-04) — a URL page's own https address (`kind: "link"` alone): never served by VibeField and never
+     * bound to the origin's name, unlike `url`. A reader opens it in the person's browser. Unreadable costs the link,
+     * and a `link` row without one cannot be opened. */
+    link: ArtifactLink.optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactCatalogEntry = z.infer<typeof ArtifactCatalogEntry>;

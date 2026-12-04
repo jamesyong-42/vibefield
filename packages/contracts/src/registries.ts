@@ -1090,6 +1090,8 @@ export const APP_PUBLISH = {
   PROBLEM_NAME: "bad-name",
   /** a file or folder publish could not read */
   PROBLEM_UNREADABLE: "unreadable",
+  /** PB-8 — a page's file is not there, or is not one .html file */
+  PROBLEM_NO_FILE: "no-file",
 } as const;
 
 /** PB-2 (PB-D5 (a): one door on your Mac, apps under paths; PB-D6 (a), PB-D7 (b), PB-D8 (a); ruled 2026-11-26 and

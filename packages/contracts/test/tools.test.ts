@@ -106,6 +106,8 @@ describe("the catalog's names (MT-L1, ruling 1)", () => {
       "artifact_publish",
       "artifact_update",
       "artifact_unpublish",
+      "page_publish",
+      "page_update",
     ]);
   });
 
@@ -169,7 +171,7 @@ describe("served and planned (ruling 2)", () => {
   // spark's alone, with its destructive and idempotent hints said. CP-3's two act too (the person;
   // `draft/compose-plane/cp3-the-person.md`, ruled 2026-10-31): asking is a spark's, telling every agent's (MT-D11).
   it("serves exactly the rows whose slice has landed: CP-1's read, CP-2's and CP-3's act", () => {
-    const landed = ["CP-1", "CP-2", "CP-3", "OB-3", "EY-2", "PB-1"];
+    const landed = ["CP-1", "CP-2", "CP-3", "OB-3", "EY-2", "PB-1", "PB-8"];
     for (const t of TOOLS.filter((x) => served.has(x.name))) {
       expect(landed, t.name).toContain(t.slice);
       if (t.slice === "CP-1") expect(t.readOnly, t.name).toBe(true);
@@ -189,7 +191,8 @@ describe("served and planned (ruling 2)", () => {
         expect(t.object, t.name).toBe("vibefield.browser-pane");
       }
       // PB-1 (2026-12-03) — the artifacts room: every agent's, on this device, and no row shares (PB-D3 (a))
-      if (t.slice === "PB-1") {
+      // PB-8 (2026-12-04) — and a page's two rows, under the same rules
+      if (t.slice === "PB-1" || t.slice === "PB-8") {
         expect(t.family, t.name).toBe("artifacts");
         expect(t.scope, t.name).toBe("device");
         expect(t.name, t.name).not.toMatch(/share|public/);

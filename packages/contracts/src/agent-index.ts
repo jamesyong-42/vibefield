@@ -9,6 +9,7 @@ import {
 } from "./artifacts";
 import { isAbsoluteDesktopPath } from "./paths";
 import { PlaceFactsList, PlaceRef, ProjectKey } from "./project-places";
+import { PageSource } from "./publish";
 import {
   INDEX_ACTIVITY,
   INDEX_TAILNET_LIMITS,
@@ -1480,7 +1481,24 @@ export type IndexAppsSource = z.infer<typeof IndexAppsSource>;
  *  - openedAt (A3, 2026-12-03; AP-D8 (a), Recent is what you opened last): the person's last open of the app from any
  *    of their devices, epoch ms on the home's clock, joined at this door from the settings document's
  *    `madeApps.opened` as `kept` is from `madeApps.kept`. Absent: no open is kept for it. Never a replicated row's
- *    fact; one this build cannot read is none. */
+ *    fact; one this build cannot read is none.
+ *  - pageSource: PB-8 (2026-12-04; the person's ruling 1b, the default for what History finds): every row of this door
+ *    is a PAGE, published with no one asking, and this says which kind of page, joined at THIS door from the serving
+ *    row (`indexAppPageSource`): `file` when its desktop's History holds the page's own bytes (`availability`
+ *    `captured`), which VibeField serves (`artifact.open`, as before); `url` when it holds none and the row names a
+ *    hosted link (`hostedUrl`): a URL PAGE, whose press opens that link in the person's browser. Absent: neither (no
+ *    bytes and no link), a page that cannot be opened. It names what a reader inferred from `availability`, `openable`
+ *    and `hostedUrl`, which stay as they were. */
+/** PB-8 — a page row's source by the rule above (`PageSource`, publish.ts: the same two words a published page's
+ * answer says), from its serving row's facts. */
+export function indexAppPageSource(row: {
+  availability: string;
+  hostedUrl?: string | undefined;
+}): PageSource | undefined {
+  if (row.availability === "captured") return "file";
+  return row.hostedUrl !== undefined && row.hostedUrl !== "" ? "url" : undefined;
+}
+
 export const IndexApp = IndexCatalogApp.omit({ projectId: true })
   .extend({
     appKey: z.string().min(1),
@@ -1495,6 +1513,7 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
     hidden: z.literal(true).optional(),
     openable: z.boolean(),
     public: z.literal(true).optional().catch(undefined),
+    pageSource: PageSource.optional().catch(undefined),
   })
   .passthrough();
 export type IndexApp = z.infer<typeof IndexApp>;

@@ -5,8 +5,13 @@ import {
   ArtifactId,
   ArtifactTitle,
   Blake3Hex,
+  MadeAppHostedUrl,
+  MadeAppId,
+  PublishedIconWord,
+  PublishedKind,
   PublishedSessionId,
 } from "./artifacts";
+import { DealtIcon } from "./dealt-icons";
 import { VibefieldAppManifest } from "./made-app-network";
 import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
 
@@ -25,6 +30,12 @@ import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
 //
 // Everything here is TS-only: fieldd, the window and the phone read it, and the floor's half is mgmt.ts' MESH_PUBLIC.
 // Every reader is tolerant: an answer this build cannot read loses that field, never the row.
+//
+// PB-8 (2026-12-04; the person's ruling 1b: "these two are two different things") — an APP and a PAGE are two kinds,
+// DECLARED when published and written on the record and its row (`PublishedKind`). Both are published by this one
+// machine: an app from a built folder (`artifact_publish`), a page from one HTML file, a built folder or a URL
+// (`page_publish`). A page VibeField keeps is served as an app is; a URL page is kept as its URL alone and served by
+// nothing. A page is never dealt an icon, never carries the data route and is never installed as an app.
 
 /** The file fieldd keeps a desktop's published apps and shares in: its own, beside AH's intent file, never replicated
  * and never answered whole by a door. */
@@ -127,6 +138,11 @@ export const PublishedAppRecord = z
   .object({
     artifactId: ArtifactId,
     title: ArtifactTitle,
+    /** PB-8 — what it is, as its first publish declared it; never changed by a later one. Absent: an app (a record
+     * written before Line 2). */
+    kind: PublishedKind.optional().catch(undefined),
+    /** PB-8 — an app's icon word, as its last publish that named one gave it. A page has none. */
+    iconWord: PublishedIconWord.optional().catch(undefined),
     origin: z
       .object({ by: Publisher, profiles: z.array(z.string().min(1).max(128)).max(16) })
       .passthrough(),
@@ -153,12 +169,36 @@ export const ShareRecord = z
   .passthrough();
 export type ShareRecord = z.infer<typeof ShareRecord>;
 
-/** `PUBLISHED_APP_REGISTRY_FILE`: a reader drops a record it cannot read and keeps the rest. */
+/** PB-8 (2026-12-04) — a URL PAGE as its desktop keeps it: the page's own https address and nothing kept of it. Its
+ * artifact id is in the same space as the published apps' (one cap, ARTIFACT_LIMITS.LOCAL_OBJECTS, for both lists);
+ * `version` counts its publishes (`page_update` replaces the URL and adds one). Who may change it is `origin`'s rule, as
+ * for an app. */
+export const PublishedLinkPage = z
+  .object({
+    artifactId: ArtifactId,
+    title: ArtifactTitle,
+    url: MadeAppHostedUrl,
+    version: AppVersionNumber,
+    /** who published the URL on show */
+    by: Publisher,
+    origin: z
+      .object({ by: Publisher, profiles: z.array(z.string().min(1).max(128)).max(16) })
+      .passthrough(),
+    session: PublishedAppSession.optional().catch(undefined),
+    createdAt: z.number().int().nonnegative(),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type PublishedLinkPage = z.infer<typeof PublishedLinkPage>;
+
+/** `PUBLISHED_APP_REGISTRY_FILE`: a reader drops a record it cannot read and keeps the rest. PB-8: `links` holds the
+ * URL pages (`PublishedLinkPage`); a file without it holds none. */
 export const PublishedAppsRegistry = z
   .object({
     v: z.literal(1),
     apps: z.array(z.unknown()).max(ARTIFACT_LIMITS.LOCAL_OBJECTS),
     shares: z.array(z.unknown()).max(PUBLIC_SHARE.SHARES).default([]),
+    links: z.array(z.unknown()).max(ARTIFACT_LIMITS.LOCAL_OBJECTS).default([]),
   })
   .passthrough();
 export type PublishedAppsRegistry = z.infer<typeof PublishedAppsRegistry>;
@@ -201,6 +241,7 @@ export const PUBLISH_PROBLEMS = [
   APP_PUBLISH.PROBLEM_LONG_PATH,
   APP_PUBLISH.PROBLEM_NAME,
   APP_PUBLISH.PROBLEM_UNREADABLE,
+  APP_PUBLISH.PROBLEM_NO_FILE,
 ] as const;
 export type PublishProblemKind = (typeof PUBLISH_PROBLEMS)[number];
 
@@ -240,6 +281,10 @@ export const ArtifactsListApp = z
     url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
     yours: z.boolean(),
     public: z.literal(true).optional(),
+    /** PB-8 — an app or a page; absent: an app */
+    kind: PublishedKind.optional(),
+    /** PB-8 — a URL page's own address (its `state` is `link`) */
+    link: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
   })
   .passthrough();
 export type ArtifactsListApp = z.infer<typeof ArtifactsListApp>;
@@ -288,12 +333,18 @@ export const ArtifactPreviewOutput = z
   .passthrough();
 export type ArtifactPreviewOutput = z.infer<typeof ArtifactPreviewOutput>;
 
+/** PB-8 — an app's icon word as an agent gives it: any short text, read by rosetta's rule (`madeAppIconWord`): trimmed,
+ * lower-cased, ASCII letters, digits, hyphens and inner spaces, at most 40. Anything else is no word, never a refusal. */
+const IconWordInput = z.string().max(256);
+
 export const ArtifactPublishInput = z
-  .object({ folder: BuiltFolder, name: ArtifactTitle.optional() })
+  .object({ folder: BuiltFolder, name: ArtifactTitle.optional(), icon: IconWordInput.optional() })
   .passthrough();
 export type ArtifactPublishInput = z.infer<typeof ArtifactPublishInput>;
 
-export const ArtifactUpdateInput = z.object({ id: ArtifactId, folder: BuiltFolder }).passthrough();
+export const ArtifactUpdateInput = z
+  .object({ id: ArtifactId, folder: BuiltFolder, icon: IconWordInput.optional() })
+  .passthrough();
 export type ArtifactUpdateInput = z.infer<typeof ArtifactUpdateInput>;
 
 /** What `artifact_publish` and `artifact_update` answer.
@@ -315,9 +366,76 @@ export const ArtifactPublishOutput = z
     skipped: z.number().int().nonnegative().optional(),
     /** PB-3 — the app's data, as the published version declares it (the guide only while it declares nothing) */
     appData: PublishAppData.optional(),
+    /** PB-8 — the app's icon, dealt at this publish (its pattern, palette and glyph): absent when the deal refused */
+    icon: DealtIcon.optional(),
   })
   .passthrough();
 export type ArtifactPublishOutput = z.infer<typeof ArtifactPublishOutput>;
+
+// ── PB-8: the page's two tools (the artifacts room, beside the app's) ──
+
+/** One HTML file on this desktop: an absolute path ending `.html` or `.htm`. */
+const HtmlFile = z
+  .string()
+  .min(1)
+  .max(ARTIFACT_LIMITS.PATH_CHARS)
+  .refine(
+    (path) => path.startsWith("/") && /\.html?$/i.test(path),
+    "an absolute path to an .html file",
+  );
+
+/** What a page is published from: EXACTLY ONE of a built folder (index.html at its root), one HTML file, or a URL
+ * (https). A file or a folder is kept and served by VibeField; a URL is kept as a URL page. */
+const PageSourceFields = {
+  folder: BuiltFolder.optional(),
+  file: HtmlFile.optional(),
+  url: MadeAppHostedUrl.optional(),
+} as const;
+const oneSource = (input: { folder?: unknown; file?: unknown; url?: unknown }): boolean =>
+  [input.folder, input.file, input.url].filter((one) => one !== undefined).length === 1;
+const ONE_SOURCE = "give exactly one of folder, file or url";
+
+export const PagePublishInput = z
+  .object({ ...PageSourceFields, name: ArtifactTitle.optional() })
+  .passthrough()
+  .refine(oneSource, ONE_SOURCE);
+export type PagePublishInput = z.infer<typeof PagePublishInput>;
+
+export const PageUpdateInput = z
+  .object({ id: ArtifactId, ...PageSourceFields })
+  .passthrough()
+  .refine(oneSource, ONE_SOURCE);
+export type PageUpdateInput = z.infer<typeof PageUpdateInput>;
+
+/** Where a published page's content is: kept and served by VibeField (`file`, from a file or a folder), or a URL
+ * page (`url`). */
+export const PAGE_SOURCES = ["file", "url"] as const;
+export const PageSource = z.enum(PAGE_SOURCES);
+export type PageSource = z.infer<typeof PageSource>;
+
+/** What `page_publish` and `page_update` answer.
+ *  - id: the page's id, which `page_update` names (a page has no manifest to write it into).
+ *  - pageId: its target id, what its star, Recent and Share name (`AppTarget` `{kind: "page", appId: pageId}`).
+ *  - version: the version on show (each update one more); `unchanged: true` when the file, folder or URL was the same
+ *    as the one on show, and nothing was added.
+ *  - state: a served page's serve state (`starting` until its listener reports); `link` for a URL page.
+ *  - url: a served page's own address, once reported. link: a URL page's address. */
+export const PagePublishOutput = z
+  .object({
+    id: ArtifactId,
+    pageId: MadeAppId,
+    name: ArtifactTitle,
+    kind: z.literal("page"),
+    source: PageSource,
+    version: AppVersionNumber,
+    state: z.string().min(1).max(32),
+    url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
+    link: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
+    unchanged: z.literal(true).optional(),
+    skipped: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
+export type PagePublishOutput = z.infer<typeof PagePublishOutput>;
 
 export const ArtifactUnpublishInput = z.object({ id: ArtifactId }).passthrough();
 export type ArtifactUnpublishInput = z.infer<typeof ArtifactUnpublishInput>;
