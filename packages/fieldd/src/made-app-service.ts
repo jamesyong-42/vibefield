@@ -669,6 +669,19 @@ export class MadeAppService {
     return this.#liveUrl(this.#previewsDeclared, port);
   }
 
+  /** PB-2 (PB-D5 (a)) — a page's held file for a public share (share-service.ts): the folder this desktop built for the
+   * page it last exported, with the page's own policy, or undefined when it holds none (never opened here, or its policy
+   * cannot be composed). The share serves the same folder the private serve does, so it reads no byte of it. */
+  sharedView(
+    appId: string,
+  ): { folder: string; fallback?: "/index.html"; headers: readonly ServeHeader[] } | undefined {
+    const record = this.#registry.apps.get(appId);
+    if (record?.exportedDigest === undefined || record.network === undefined) return undefined;
+    const headers = madeAppServeHeaders({ source: "captured", hosts: record.network });
+    if (!headers.ok) return undefined;
+    return { folder: this.#folder(record.appId, record.exportedDigest), headers: headers.headers };
+  }
+
   /** Slice 3a's `AppIntentStamps.of`: what this desktop stamps on its own row of `appId`. */
   of(appId: string): MadeAppStamp | undefined {
     const preview = this.#registry.apps.get(appId)?.preview;

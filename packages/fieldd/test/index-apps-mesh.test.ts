@@ -404,6 +404,7 @@ function appsMesh(
     local?: LocalApps;
     intents?: MadeAppIntentReader;
     icons?: DealtIconReader;
+    shared?: { of(device: string, appId: string): boolean; onChanged?(l: () => void): () => void };
     joinProject?: (device: string, rootSessionId: string) => AppProjectJoin | undefined;
     exportReady?: (device: string) => boolean;
     now?: () => number;
@@ -425,6 +426,7 @@ function appsMesh(
     },
     ...(opts.intents !== undefined ? { intents: opts.intents } : {}),
     ...(opts.icons !== undefined ? { icons: opts.icons } : {}),
+    ...(opts.shared !== undefined ? { shared: opts.shared } : {}),
     ...(opts.exportReady !== undefined ? { exportReady: opts.exportReady } : {}),
     ...(opts.now !== undefined ? { now: opts.now } : {}),
     staleAfterMs: opts.staleAfterMs ?? 5_000,
@@ -1014,6 +1016,38 @@ describe("AppsMesh — the fold (MA-D4)", () => {
       devices: ["dev-c", "dev-a", "dev-b"],
     });
     expect(narrowed.sources.map((source) => source.device)).toEqual(["dev-a", "dev-c"]);
+  });
+
+  // PB-2 (AP-D9 (a)) — the public mark: joined at this door from this desktop's shares, never a replicated row's word.
+  it("marks a page this desktop shares, follows a share's change, and never takes the mark from a row", async () => {
+    const a = owner("dev-a");
+    const shared = app("dev-a", "shared", 300);
+    const plain = { ...app("dev-a", "plain", 200), public: true };
+    a.apps.upsert([shared, plain]);
+    const w = world("dev-a", [a], []);
+    const open = new Set<string>([shared.appId]);
+    const listeners = new Set<() => void>();
+    const { mesh } = appsMesh(w, a, {
+      shared: {
+        of: (device, appId) => device === "dev-a" && open.has(appId),
+        onChanged: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    });
+    const marks = () =>
+      mesh.list({ scope: "local" }, windowCtx).rows.map((row) => [row.title, row.public ?? null]);
+    expect(marks()).toEqual([
+      ["App shared", true],
+      ["App plain", null],
+    ]);
+    open.delete(shared.appId);
+    for (const listener of listeners) listener();
+    expect(marks()).toEqual([
+      ["App shared", null],
+      ["App plain", null],
+    ]);
   });
 
   // Hide dropped (James, 2026-11-13 01:29:54Z): no app is hidden. A reader whose intent still names `hidden` (an older

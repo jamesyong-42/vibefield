@@ -1470,6 +1470,8 @@ export type IndexAppsSource = z.infer<typeof IndexAppsSource>;
  *  - icon: A2 (2026-12-03), the app's dealt icon (`DealtIcon`, dealt-icons.ts), joined at THIS door from the person's
  *    synced deals and this desktop's drawn pictures, never replicated. Absent: not dealt yet, or a deal this build
  *    cannot read; a reader draws today's icon. A replicated row that carries one is read as carrying none.
+ *  - public: PB-2 (AP-D9 (a)) — the page is shared through its desktop's public door right now: joined at THIS door from
+ *    this desktop's own shares, for a row this desktop serves; never a replicated row's word. The shelves' globe reads it.
  * *Corrected 2026-11-13 (James, 01:29:54Z: Hide dropped):* `hidden` is retired: no door sets it, and `openable` is a
  * verified copy on a desktop that can export it.
  *  - openedAt (A3, 2026-12-03; AP-D8 (a), Recent is what you opened last): the person's last open of the app from any
@@ -1490,6 +1492,7 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
     hidden: z.literal(true).optional(),
     openable: z.boolean(),
     icon: DealtIcon.optional().catch(undefined),
+    public: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type IndexApp = z.infer<typeof IndexApp>;

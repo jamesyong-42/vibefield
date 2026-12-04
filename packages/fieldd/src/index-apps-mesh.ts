@@ -115,6 +115,12 @@ export interface AppsMeshOptions {
   icons?: DealtIconReader;
   /** whether a desktop can export a page (RO-32; the daemon's answer since MA-3f). Absent: no desktop can */
   exportReady?: (device: string) => boolean;
+  /** PB-2 (AP-D9 (a)) — whether this desktop shares a page it serves through its public door right now, and when that
+   * moved. Absent: no row is marked. */
+  shared?: {
+    of(device: string, appId: string): boolean;
+    onChanged?(listener: () => void): () => void;
+  };
   logger?: Logger;
   now?: () => number;
   /** test seams for the cadences (defaults: INDEX_MESH) */
@@ -333,6 +339,11 @@ export class AppsMesh extends EventEmitter {
       if (!this.#disposed) this.#changed("local");
     });
     if (offIcons !== undefined) this.#off.push(offIcons);
+    // PB-2 — a share opened or stopped moves this desktop's rows' public mark
+    const offShared = this.#opts.shared?.onChanged?.(() => {
+      if (!this.#disposed) this.#changed("local");
+    });
+    if (offShared !== undefined) this.#off.push(offShared);
     this.#opts.roster.on("changed", this.#onRoster);
     this.#reconcile();
     const tick = Math.max(250, Math.min(10_000, Math.floor(this.#staleAfterMs / 2)));
@@ -641,6 +652,7 @@ export class AppsMesh extends EventEmitter {
       kept: _kept,
       openedAt: _openedAt,
       hidden: _hidden,
+      public: _public,
       appKey: _appKey,
       foldKey: _foldKey,
       devices: _devices,
@@ -661,6 +673,9 @@ export class AppsMesh extends EventEmitter {
       ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
       openable: fold.serving.availability === "captured" && this.#exportReady(fold.serving.device),
       ...(icon !== undefined ? { icon } : {}),
+      ...(this.#opts.shared?.of(fold.serving.device, fold.serving.appId) === true
+        ? { public: true as const }
+        : {}),
     };
   }
 

@@ -312,6 +312,14 @@ export class MockMgmtServer {
   /** TM-2 — every serve.remove's serveId, in order: the remove-then-add dance
    * a route change costs is only visible as a SEQUENCE. */
   readonly meshRemovedServeIds: string[] = [];
+  /** PB-2 — the node's Funnel status as `native.mesh.funnel.status` answers it, and each frame of its stream
+   * (`pushFunnel`). `"unsupported"` answers UNAVAILABLE `public-unsupported`, as a floor whose sidecar cannot. */
+  funnel: Record<string, unknown> | "unsupported" = { state: "ready", ports: [443, 8443, 10000] };
+  /** PB-2 — every `native.mesh.serve.update`'s params, in order (the public door's route tables) */
+  readonly meshUpdateParams: Array<Record<string, unknown>> = [];
+  /** PB-2 — while set, answers every public serve's add with the engine's refusal code in its message (e.g.
+   * `FUNNEL_NOT_GRANTED`), as field-native maps it: PRECONDITION_FAILED {code}. The engine refuses each ask alike. */
+  refusePublicAdds: string | null = null;
   /** one-shot fault seams for crash-safe artifact reconciliation tests */
   failNextServeAdd = false;
   failNextServeRemove = false;
@@ -1146,13 +1154,27 @@ export class MockMgmtServer {
         }
         const name = String(p["name"]);
         const serveId = typeof p["serveId"] === "string" ? p["serveId"] : name;
-        const target = p["target"] as { port?: unknown } | undefined;
+        const target = p["target"] as { port?: unknown; kind?: unknown } | undefined;
+        if (target?.kind === "public" && this.refusePublicAdds !== null) {
+          const code = this.refusePublicAdds;
+          reply({
+            error: {
+              code: -32005,
+              message: `proxy error: [${code}] the tailnet refused a public serve`,
+              data: { kind: "PRECONDITION_FAILED", retryable: false, details: { code } },
+            },
+          });
+          return;
+        }
+        // PB-2 — the floor composes the public door's listener: port 443, TLS (mesh.rs's public arm)
+        const doorPort = target?.kind === "public" ? 443 : undefined;
         const listenPort =
-          typeof p["listenPort"] === "number"
+          doorPort ??
+          (typeof p["listenPort"] === "number"
             ? p["listenPort"]
             : typeof target?.port === "number"
               ? target.port
-              : 0;
+              : 0);
         const collision = [...this.meshServes.values()].find(
           (entry) => entry.listenPort === listenPort && entry.serveId !== serveId,
         );
@@ -1172,7 +1194,10 @@ export class MockMgmtServer {
           name,
           listenPort,
           target: p["target"],
-          url: `${scheme}://mock.ts.net:${listenPort}`,
+          url:
+            doorPort !== undefined
+              ? "https://mock.ts.net"
+              : `${scheme}://mock.ts.net:${listenPort}`,
           ...(p["allow"] !== undefined ? { allow: p["allow"] } : {}),
           ...(p["tls"] !== undefined ? { tls: p["tls"] } : {}),
           ...(p["previewDir"] !== undefined ? { previewDir: p["previewDir"] } : {}),
@@ -1211,6 +1236,64 @@ export class MockMgmtServer {
           return;
         }
         reply({ result: { serveId, removed: true } });
+        return;
+      }
+      // PB-2 — the public door's routes in place, and the node's Funnel status (field-native mgmt/mesh.rs)
+      case "native.mesh.serve.update": {
+        this.meshUpdateParams.push({ ...p });
+        const serveId = String(p["serveId"]);
+        const entry = this.meshServes.get(serveId) as { target?: { kind?: unknown } } | undefined;
+        if (entry === undefined) {
+          reply({
+            error: {
+              code: -32003,
+              message: "serve not found",
+              data: { kind: "NOT_FOUND", retryable: false },
+            },
+          });
+          return;
+        }
+        if (entry.target?.kind !== "public") {
+          reply({
+            error: {
+              code: -32005,
+              message: "only a public serve's routes change in place",
+              data: {
+                kind: "PRECONDITION_FAILED",
+                retryable: false,
+                details: { code: "NOT_PUBLIC" },
+              },
+            },
+          });
+          return;
+        }
+        const routes = Array.isArray(p["publicRoutes"]) ? p["publicRoutes"].length : 0;
+        reply({ result: { serveId, routes } });
+        return;
+      }
+      case "native.mesh.funnel.status":
+      case "native.mesh.funnel.subscribe": {
+        if (this.funnel === "unsupported") {
+          reply({
+            error: {
+              code: -32006,
+              message: "this node cannot open a public door",
+              data: {
+                kind: "UNAVAILABLE",
+                retryable: false,
+                details: { service: "mesh", state: "public-unsupported" },
+              },
+            },
+          });
+          return;
+        }
+        if (msg.method === "native.mesh.funnel.status") {
+          reply({ result: { ...this.funnel } });
+          return;
+        }
+        const subId = `s${this.nextSub++}`;
+        this.issued.push({ sock, subId, method: msg.method });
+        reply({ result: { subId, snapshot: { ...this.funnel } } });
         return;
       }
       case "native.mesh.serve.subscribe": {
@@ -1842,6 +1925,12 @@ export class MockMgmtServer {
    * first, then push, the way a real registry moves. */
   pushPeersDelta(payload: unknown): void {
     this.pushDelta("mesh.peers.subscribe", payload);
+  }
+
+  /** PB-2 — the node's Funnel access moved: `funnel` is what a later status answers, and each funnel stream hears it. */
+  pushFunnel(status: Record<string, unknown>): void {
+    this.funnel = status;
+    this.pushDelta("mesh.funnel.subscribe", status);
   }
 
   pushServeDelta(entry: unknown): void {

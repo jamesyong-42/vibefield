@@ -1,10 +1,12 @@
 // PB-1 (track PB; PB-D2 (a)) — the versions doors over a real daemon and the mock floor: registered, held to their
 // rows, and answering NOT_FOUND for an app this desktop does not publish. The files worker is not started in this
 // harness, so a publish through the daemon is not here (publish.test.ts runs the worker's module in process).
+// PB-2 — the share doors the same way: wired to the share service, the board whole, and nothing opened at boot
+// (share.test.ts drives the door itself over a real MeshClient).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SOCKETS } from "@vibefield/contracts";
+import { PUBLIC_SHARE, ShareBoard, SOCKETS } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { bootstrap } from "../src/index";
@@ -40,7 +42,7 @@ async function boot() {
   });
   const shell = new WsRpc(ws);
   await helloAs(shell, daemon.shellToken, "shell-main");
-  return { shell };
+  return { shell, mock };
 }
 
 describe("PB-1 — the versions doors over a real daemon", () => {
@@ -60,5 +62,38 @@ describe("PB-1 — the versions doors over a real daemon", () => {
     const { shell } = await boot();
     const error = await shell.callErr("artifact.version.show", { artifactId: A, version: 0 });
     expect(error.data?.kind).toBe("PRECONDITION_FAILED");
+  });
+});
+
+describe("PB-2 — the share doors over a real daemon", () => {
+  it("answers each door honestly with nothing published, and opens no door at boot", async () => {
+    const { shell, mock } = await boot();
+    const target = { kind: "app", artifactId: A };
+    expect(await shell.call("artifact.share.state", { target })).toMatchObject({
+      target,
+      state: "off",
+    });
+    const refused = await shell.callErr("artifact.share.open", { target });
+    expect(refused.data?.kind).toBe("NOT_FOUND");
+    // a page this desktop holds no file of: said, and nothing kept
+    const page = { kind: "page", appId: "a".repeat(64) };
+    expect(await shell.call("artifact.share.open", { target: page })).toMatchObject({
+      state: "unavailable",
+      reason: PUBLIC_SHARE.REASON_NO_FILE,
+    });
+    expect(await shell.call("artifact.share.close", { target: page })).toMatchObject({
+      state: "stopped",
+    });
+    const sub = (await shell.call("artifact.share.subscribe", {})) as { snapshot: unknown };
+    expect(ShareBoard.parse(sub.snapshot)).toEqual({
+      door: { state: "closed", shares: 0 },
+      shares: [],
+    });
+    expect(
+      mock.meshAddParams.some((p) => (p["target"] as { kind?: string }).kind === "public"),
+    ).toBe(false);
+    expect(mock.meshRemovedServeIds).not.toContain(PUBLIC_SHARE.SERVE_ID);
+    const malformed = await shell.callErr("artifact.share.open", { target: { kind: "app" } });
+    expect(malformed.data?.kind).toBe("PRECONDITION_FAILED");
   });
 });

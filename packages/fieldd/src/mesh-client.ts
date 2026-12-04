@@ -7,6 +7,8 @@ import {
   MeshEgressRouteRef,
   MeshEgressRouteTable,
   type NativeHealth,
+  NativeMeshFunnelStatus,
+  type PublicServeRoute,
   ServeConfig,
   ServeStatus,
 } from "@vibefield/contracts";
@@ -42,12 +44,18 @@ export interface ServeSpec {
     | { kind: "dir"; path: string; fallback?: "/index.html" }
     /** TM-2 — a serve whose whole surface is `routes` below, with NO implicit
      * root route. The terminal-cell listener's shape. */
-    | { kind: "routes" };
+    | { kind: "routes" }
+    /** PB-2 — the Mac's one public door, whose whole surface is `publicRoutes` (the floor composes its port, TLS and
+     * Funnel). */
+    | { kind: "public" };
   /** TM-2 — declared path routes, each a prefix onto ONE loopback port. Only
    * meaningful for `kind: "routes"`; every other kind ignores it. The native
    * side builds these with `stripPrefix` true (a cell door matches `/control`
    * and `/frames` exactly) and refuses an empty list. */
   routes?: Array<{ prefix: string; targetPort: number }>;
+  /** PB-2 — the public door's routes, each a key onto a kept folder; only for `kind: "public"`. Changed in place by
+   * `updatePublicRoutes`, never by a remove and add. */
+  publicRoutes?: PublicServeRoute[];
   /** App-owned static route mounted ahead of the source root. */
   previewDir?: string;
   /** MA-3f (DR-D11 (a)) — response headers on every response of a `dir` serve: a made app's policy.
@@ -201,6 +209,32 @@ export class MeshClient extends EventEmitter {
       this.emitServesChanged();
       return { removed: true };
     });
+  }
+
+  /** PB-2 — replace the public door's whole route table in place (`native.mesh.serve.update`): the listener never
+   * closes, so opening or stopping one share never drops another's visitors. The desired spec takes the table too, so
+   * a re-add after the node restarts carries it. Serialized with the reconcile, so a pass never re-adds an old table
+   * over a newer one. Throws the floor's refusal: NOT_FOUND while the door is not placed. */
+  updatePublicRoutes(serveId: string, publicRoutes: PublicServeRoute[]): Promise<void> {
+    const spec = this.desired.get(serveId);
+    if (spec !== undefined) this.desired.set(serveId, { ...spec, publicRoutes });
+    return this.enqueue(async () => {
+      await this.link.request("native.mesh.serve.update", { serveId, publicRoutes });
+    });
+  }
+
+  /** PB-2 — whether this node may open a public door (`native.mesh.funnel.status`). Throws the floor's refusal: the
+   * node gate while the node is down, UNAVAILABLE `public-unsupported` on a floor that cannot. */
+  async funnelStatus(): Promise<NativeMeshFunnelStatus> {
+    return NativeMeshFunnelStatus.parse(await this.link.request("native.mesh.funnel.status", {}));
+  }
+
+  /** PB-2 — the node's Funnel status, then each change (`native.mesh.funnel.subscribe`), for a `MeshStream`. */
+  subscribeFunnel(
+    onEvent: (payload: unknown, kind: "snapshot" | "delta") => void,
+    opts: NativeSubscribeOptions = {},
+  ): Promise<{ snapshot: unknown; dispose: () => void }> {
+    return this.link.subscribe("native.mesh.funnel.subscribe", {}, onEvent, opts);
   }
 
   /** Read the node's complete serve inventory without changing desired state. */

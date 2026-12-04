@@ -182,6 +182,7 @@ import {
   ProjectListParams,
   ProjectSessionsParams,
   ProjectSubscribeParams,
+  PUBLIC_SHARE,
   RendererParticipantIdentity,
   type RestartScheduled,
   ROWS,
@@ -197,6 +198,7 @@ import {
   SetupHideParams,
   SetupMomentParams,
   SetupTutorialParams,
+  ShareParams,
   ShellDialogPickFolderParams,
   type ShellDialogPickFolderResult,
   ShellLinkUrl,
@@ -380,6 +382,7 @@ import {
 import { MESH_BUS_CARRIES_CONTENT } from "./mesh-bus";
 import { MeshClient, meshNodeUp, type ServeSpec, type ServeState } from "./mesh-client";
 import { MeshLaneLink } from "./mesh-lane";
+import { MeshStream } from "./mesh-stream";
 import { NativeLink, RpcCallError, reconnectDelayMs } from "./native-link";
 import {
   type FloorCensus,
@@ -458,6 +461,7 @@ import { ServiceRegistry } from "./service-registry";
 import { SessionMarks } from "./session-marks";
 import { SettingsDocService } from "./settings-doc";
 import { SetupLedgerStore } from "./setup-ledger";
+import { ShareService } from "./share-service";
 import {
   appBundleOf,
   fileRelaunchLog,
@@ -2508,6 +2512,9 @@ export async function bootstrap(
     // PB-1 — the published apps (publish-service.ts), built with the artifact service in the boot below; the tool
     // plane's artifacts room is built before it and asks through this ref, answering `starting` until then
     let publishRef: PublishService | null = null;
+    // PB-2 — the shares (share-service.ts), built beside it; the made apps' rows read their public mark through it
+    let sharesRef: ShareService | null = null;
+    const sharedRowListeners = new Set<() => void>();
     const requirePublish = (): PublishService => {
       if (publishRef === null)
         throw new RpcCallError("UNAVAILABLE", "publishing is starting", true, {
@@ -9473,6 +9480,16 @@ export async function bootstrap(
       joinProject: appProjectOf,
       intents: keptApps,
       icons: dealtIcons,
+      // PB-2 (AP-D9 (a)) — a page this desktop shares says so on its own row
+      shared: {
+        of: (device, appId) =>
+          device === devices.currentDeviceId() &&
+          (sharesRef?.isShared({ kind: "page", appId }) ?? false),
+        onChanged: (listener) => {
+          sharedRowListeners.add(listener);
+          return () => sharedRowListeners.delete(listener);
+        },
+      },
       ...historyCadences,
       logger,
     });
@@ -9532,6 +9549,8 @@ export async function bootstrap(
     let lastArtifactServeSpecs: ServeSpec[] | null = null;
     // MA-3e — the made apps' serves, held for the same reason as AH's
     let lastMadeServeSpecs: ServeSpec[] | null = null;
+    // PB-2 — the public door, as the share service last declared it (share-service.ts): null while no share stands
+    let lastPublicDoorSpec: ServeSpec | null = null;
     let lastServeAllowLogin: string | null = null;
     // TM-2 — the terminal-cell listener's spec, owned by the driver below and
     // held here because `setServes` replaces the DESIRED SET wholesale: every
@@ -9556,6 +9575,8 @@ export async function bootstrap(
         // MA-3e — the made apps' serves and their one previews serve, as the
         // made-app service last declared them (made-app-service.ts)
         ...(lastMadeServeSpecs ?? []),
+        // PB-2 — the one public door, with its whole route table (changed in place between declarations)
+        ...(lastPublicDoorSpec === null ? [] : [lastPublicDoorSpec]),
       ];
     };
     links.on("changed", () => {
@@ -9956,6 +9977,78 @@ export async function bootstrap(
       logger,
     });
     publishRef = publish;
+    // PB-2 — the shares and the one public door (share-service.ts): a person's press from a window or the phone, never an
+    // agent's. The records live in the published apps' file; the door rides the daemon's desired serves and changes its
+    // routes in place.
+    const publicDoorHost = (): string | undefined => {
+      for (const name of [PUBLIC_SHARE.SERVE_NAME, "product"]) {
+        const url = mesh.serves().find((serve) => serve.name === name)?.url;
+        if (url === undefined) continue;
+        try {
+          const host = canonicalTailnetDnsName(new URL(url).hostname);
+          if (host !== undefined) return host;
+        } catch {
+          // not a URL: the next name says it
+        }
+      }
+      return undefined;
+    };
+    const shares = new ShareService({
+      store: publish,
+      targets: {
+        app: (artifactId) => publish.served(artifactId),
+        hasApp: (artifactId) => publish.has(artifactId),
+        page: (appId) => madeAppsRef?.sharedView(appId),
+        markApp: (artifactId, shared) => artifacts.setPublic(artifactId, shared),
+      },
+      door: {
+        declare: async (spec) => {
+          lastPublicDoorSpec = spec;
+          await mesh.setServes(desiredServes());
+        },
+        remove: async () => {
+          await mesh.removeServe(PUBLIC_SHARE.SERVE_ID);
+        },
+        update: async (routes) => {
+          if (lastPublicDoorSpec !== null)
+            lastPublicDoorSpec = { ...lastPublicDoorSpec, publicRoutes: routes };
+          await mesh.updatePublicRoutes(PUBLIC_SHARE.SERVE_ID, routes);
+        },
+        state: () =>
+          mesh.serves().find((serve) => (serve.serveId ?? serve.name) === PUBLIC_SHARE.SERVE_ID),
+        present: async () =>
+          (await mesh.observedServes()).some((serve) => serve.serveId === PUBLIC_SHARE.SERVE_ID),
+        funnel: () => mesh.funnelStatus(),
+        host: publicDoorHost,
+        watchFunnel: (onChange) => {
+          const stream = new MeshStream({
+            label: "native.mesh.funnel.subscribe",
+            subscribe: (onEvent, opts) => mesh.subscribeFunnel(onEvent, opts),
+            wake: mesh,
+            onEvent: () => onChange(),
+            onSnapshot: (_snapshot, again) => {
+              if (again) onChange();
+            },
+            logger,
+          });
+          void stream.start().catch(() => undefined);
+          return () => stream.stop();
+        },
+        onServes: (onChange) => {
+          mesh.on("serves-changed", onChange);
+          return () => mesh.off("serves-changed", onChange);
+        },
+      },
+      linked: () => linkedLogin() !== null,
+      deviceId: () => devices.currentDeviceId(),
+      logger,
+    });
+    sharesRef = shares;
+    shares.onBoard(() => {
+      for (const listener of sharedRowListeners) listener();
+    });
+    // a version shown, published or dropped moves its share's folder; an unpublished app takes its share with it
+    publish.onChanged(() => void shares.sync());
 
     // MA-3e — the made-app service (made-app-service.ts, 3b): a made app is
     // served only when a person opens it, at its own origin for life, beside
@@ -10128,6 +10221,7 @@ export async function bootstrap(
         docSync?.stop();
         laneLink.close();
         docs.dispose();
+        shares.dispose(); // PB-2 — the door stays up for the successor, which adopts it
         const artifactDrain = artifacts.dispose();
         // MA-3e — the made serves stay up for the successor, which adopts them
         const madeAppsDrain = madeAppsRef?.dispose();
@@ -10204,6 +10298,9 @@ export async function bootstrap(
       await madeAppsRef.start();
       // PB-1 — re-point any published app whose serve is not on its version (a crash between the record and the serve)
       await publish.start();
+      // PB-2 — the door adopted (it outlives this process on the floor) or reopened with the kept shares' table
+      await shares.start();
+      madeAppsRef.on("previews-changed", () => void shares.sync());
       if (fatalReason || native.superseded || native.closed)
         throw new Error(fatalReason ?? "native link closed during service initialization");
     } catch (e) {
@@ -10218,6 +10315,7 @@ export async function bootstrap(
       docSync?.stop();
       laneLink.close();
       docs.dispose();
+      shares.dispose(); // PB-2
       const artifactDrain = artifacts.dispose();
       const madeAppsDrain = madeAppsRef?.dispose(); // MA-3e
       board.dispose();
@@ -10398,6 +10496,55 @@ export async function bootstrap(
           outcome: result.dropped ? "succeeded" : "cancelled",
           ...(!result.dropped ? { reasonCode: "VERSION_NOT_FOUND" } : {}),
         }),
+      );
+    });
+    // PB-2 (PB-D8 (a)) — Share: the person's press from a window, or the phone asking its home, which carries the call
+    // whole to the app's desktop (`federate`: a `device` routes it). Every open and close is audited by its target,
+    // never its key. The board is this desktop's door and shares, whole.
+    const parseShare = (method: string, params: unknown) => {
+      const parsed = ShareParams.safeParse(params ?? {});
+      if (!parsed.success)
+        throw new RpcCallError(
+          "PRECONDITION_FAILED",
+          `${method}: expected { target: { kind: "app", artifactId } | { kind: "page", appId }, device? }`,
+          false,
+        );
+      return parsed.data.target;
+    };
+    const shareAuditTarget = (target: ShareParams["target"]) =>
+      target.kind === "app"
+        ? { kind: "artifact", id: target.artifactId }
+        : { kind: "made-app", id: target.appId };
+    api.register("artifact.share.open", async (ctx, params) => {
+      admitApps(ctx, "artifact.share.open", true);
+      const target = parseShare("artifact.share.open", params);
+      return await audit.required(
+        ctx,
+        { action: "artifact.share.open", target: shareAuditTarget(target) },
+        () => shares.open(target),
+        (view) => ({ outcome: "succeeded", attrs: { state: view.state } }),
+      );
+    });
+    api.register("artifact.share.close", async (ctx, params) => {
+      admitApps(ctx, "artifact.share.close", true);
+      const target = parseShare("artifact.share.close", params);
+      return await audit.required(
+        ctx,
+        { action: "artifact.share.close", target: shareAuditTarget(target) },
+        () => shares.close(target),
+        () => ({ outcome: "succeeded" }),
+      );
+    });
+    api.register("artifact.share.state", (ctx, params) => {
+      admitApps(ctx, "artifact.share.state", true);
+      return shares.view(parseShare("artifact.share.state", params));
+    });
+    api.registerSubscription("artifact.share.subscribe", (ctx, _params, emit) => {
+      admitApps(ctx, "artifact.share.subscribe", false);
+      return wholeValueDoor(
+        { read: () => shares.board(), onChange: (listener) => shares.onBoard(() => listener()) },
+        emit,
+        { onError: streamFrameFailed("artifact.share.subscribe") },
       );
     });
     api.register("artifact.list", () => ({ artifacts: artifacts.artifacts() }));
@@ -11068,6 +11215,8 @@ export async function bootstrap(
             [
               "artifacts",
               () => {
+                // PB-2 — the shares first: the public door stays up (field-native outlives fieldd), its successor adopts it
+                shares.dispose();
                 artifactDrain = artifacts.dispose();
               },
             ],

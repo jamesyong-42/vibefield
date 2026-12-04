@@ -1,0 +1,533 @@
+// PB-2 (track PB, Publish and Share; PB-D5 (a) one public door per Mac with a secret path per share, PB-D6 (a) a
+// visitor is nobody, PB-D7 (b) a link lives until it is stopped, PB-D8 (a) the phone shares by asking the Mac; The App
+// Window's AW-D4 (a): the first Share asks nothing more) — this desktop's shares and its ONE public door.
+//
+// A share is the person's press (PB-L2): `artifact.share.open` from a window or the phone, never an agent's tool. It
+// mints a key (128 random bits, lowercase base32) and keeps `{target, key, openedAt}` in the published apps' private
+// registry (publish-service.ts holds the file; the key is in that file and in the door's route, and in no log, audit
+// record or other file). The door is one Funnel serve on this Mac's node (`PUBLIC_SHARE.SERVE_ID`, inside AH's
+// `artifact-` namespace, so a restarted fieldd adopts it and never sweeps it as a stray), whose whole surface is one
+// route per share: `/s/<key>` onto the kept folder of the app's version on show (or the page's held file), under the
+// app's own policy headers. Routes change IN PLACE (`native.mesh.serve.update`, truffle 0.7.31), so opening or stopping
+// one share never drops another's visitors. The door opens with the first share and closes with the last.
+//
+// Honest states (`SHARE_STATES`, DESIGN.md §9 "Share's words"): the door is opened only when the node's Funnel status
+// reads ready. Otherwise every share says why (needs-https, needs-approval with Tailscale's own link, unavailable with
+// its reason) and the share is KEPT: the press was made, so the moment the person approves (the Funnel stream moves)
+// the door opens without a second press. A target this desktop cannot serve (no linked login, no file) is answered
+// unavailable and nothing is kept. `opening` covers the first reach of a newly opened door (PUBLIC_SHARE.OPENING_MS).
+//
+// What this service never does: read a byte of a shared folder (EL2: the sidecar serves it), log a key, or let a
+// request through the door name anyone (PB-3's data calls ask `cameThroughPublicDoor`, contracts publish.ts).
+
+import { randomBytes } from "node:crypto";
+import {
+  type NativeMeshFunnelStatus,
+  PUBLIC_SHARE,
+  type PublicDoorView,
+  type PublicServeRoute,
+  publicShareLink,
+  type ServeHeader,
+  type ShareBoard,
+  type ShareRecord,
+  type ShareTarget,
+  type ShareView,
+} from "@vibefield/contracts";
+import { createNoopLogger, type Logger } from "@vibefield/logging";
+import type { ServeSpec, ServeState } from "./mesh-client";
+import { isMeshNodeGate } from "./mesh-stream";
+import { RpcCallError } from "./native-link";
+
+/** What one share serves: a folder this desktop keeps, with its policy. */
+export interface SharedFolder {
+  readonly folder: string;
+  readonly fallback?: "/index.html";
+  readonly headers: readonly ServeHeader[];
+}
+
+/** The two kinds of thing a share opens, as this desktop holds them (daemon.ts adapts the real services). */
+export interface ShareTargets {
+  /** a published app's version on show (PublishService.served); undefined while it has none */
+  app(artifactId: string): SharedFolder | undefined;
+  /** whether this desktop publishes the app at all (a share of an app that is gone is dropped) */
+  hasApp(artifactId: string): boolean;
+  /** a page's held file (the made app's built view); undefined when VibeField holds none. Absent: no page shares. */
+  page?(appId: string): SharedFolder | undefined;
+  /** AP-D9's mark on the app's row (ArtifactService.setPublic) */
+  markApp(artifactId: string, shared: boolean): Promise<unknown>;
+}
+
+/** Where the share records live: the published apps' registry (PublishService), one durable write each. */
+export interface ShareStore {
+  shares(): readonly ShareRecord[];
+  setShares(shares: readonly ShareRecord[]): void;
+}
+
+/** The public door as the mesh holds it (daemon.ts over MeshClient). */
+export interface PublicDoorPort {
+  /** Put the door's spec (with its whole table) into the desired serves, or take it out (null), and reconcile. */
+  declare(spec: ServeSpec | null): Promise<void>;
+  /** Close the door: its serve removed (the `artifact-` namespace is never swept as a stray). */
+  remove(): Promise<void>;
+  /** Replace the door's routes in place. Throws NOT_FOUND while the door is not placed. */
+  update(routes: PublicServeRoute[]): Promise<void>;
+  /** The door's serve as the mesh last reported it. */
+  state(): ServeState | undefined;
+  /** Whether the node lists the door now (a predecessor's, adopted across a fieldd restart). Throws while the node is
+   * down. */
+  present(): Promise<boolean>;
+  /** This node's Funnel status; throws the floor's refusal. */
+  funnel(): Promise<NativeMeshFunnelStatus>;
+  /** This Mac's MagicDNS name, when the mesh has said it. */
+  host(): string | undefined;
+  /** Follow the node's Funnel status while any share is kept; the answer stops it. */
+  watchFunnel(onChange: () => void): () => void;
+  /** The moments the door's serve state may have moved (the serves changed); the answer stops listening. */
+  onServes(onChange: () => void): () => void;
+}
+
+export interface ShareServiceOptions {
+  readonly targets: ShareTargets;
+  readonly store: ShareStore;
+  readonly door: PublicDoorPort;
+  /** whether this desktop has a linked login (no login, no node, no door) */
+  readonly linked: () => boolean;
+  /** this desktop's id, said on each share (the phone composes `asleep` for a Mac that does not answer) */
+  readonly deviceId?: () => string | undefined;
+  readonly logger?: Logger;
+  readonly now?: () => number;
+  /** a key's 26 characters (tests) */
+  readonly mintKey?: () => string;
+}
+
+/** Why the door cannot open now, as a share says it. */
+interface DoorProblem {
+  readonly state: "needs-https" | "needs-approval" | "unavailable";
+  readonly reason?: string;
+  readonly enableUrl?: string;
+  readonly text?: string;
+}
+
+const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
+
+/** 128 random bits as 26 lowercase base32 characters (`PUBLIC_SHARE.KEY_CHARS`, the floor's KEY_PATTERN). */
+export function mintShareKey(): string {
+  const bytes = randomBytes(16);
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out;
+}
+
+/** One target's identity, compared by value. */
+export function shareTargetKey(target: ShareTarget): string {
+  return target.kind === "app" ? `app:${target.artifactId}` : `page:${target.appId}`;
+}
+
+/** The engine's refusal codes (field-native `PUBLIC_REFUSAL_CODES`), as a share says each. */
+function problemOfCode(text: string | undefined): DoorProblem | undefined {
+  if (text === undefined) return undefined;
+  if (text.includes("[FUNNEL_HTTPS_OFF]")) return { state: "needs-https" };
+  if (text.includes("[FUNNEL_NOT_GRANTED]")) return { state: "needs-approval" };
+  if (text.includes("[FUNNEL_PORT_NOT_ALLOWED]") || text.includes("[FUNNEL_UNAVAILABLE]"))
+    return { state: "unavailable", reason: PUBLIC_SHARE.REASON_CONTROL };
+  return undefined;
+}
+
+/** A Funnel status that is not ready, as a share says it. */
+function problemOfFunnel(status: NativeMeshFunnelStatus): DoorProblem | undefined {
+  switch (status.state) {
+    case "ready":
+      return undefined;
+    case "needsHttps":
+      return { state: "needs-https", ...(status.text !== undefined ? { text: status.text } : {}) };
+    case "needsGrant":
+      return {
+        state: "needs-approval",
+        ...(status.enableUrl !== undefined ? { enableUrl: status.enableUrl } : {}),
+        ...(status.text !== undefined ? { text: status.text } : {}),
+      };
+    default:
+      return {
+        state: "unavailable",
+        reason: PUBLIC_SHARE.REASON_CONTROL,
+        ...((status.text ?? status.reason) !== undefined
+          ? { text: (status.text ?? status.reason) as string }
+          : {}),
+      };
+  }
+}
+
+/** A refused Funnel read, as a share says it: the node down, a floor that cannot, or anything else. */
+function problemOfRefusal(error: unknown): DoorProblem {
+  if (isMeshNodeGate(error)) return { state: "unavailable", reason: PUBLIC_SHARE.REASON_NO_MESH };
+  const details = (error as { details?: { state?: unknown } } | null)?.details;
+  if (error instanceof RpcCallError && details?.state === "public-unsupported")
+    return { state: "unavailable", reason: PUBLIC_SHARE.REASON_NOT_SUPPORTED };
+  return { state: "unavailable", reason: PUBLIC_SHARE.REASON_FAILED };
+}
+
+export class ShareService {
+  readonly #opts: ShareServiceOptions;
+  readonly #log: Logger;
+  readonly #now: () => number;
+  /** the sync chain: one pass at a time, each after the act that asked it */
+  #chain: Promise<void> = Promise.resolve();
+  /** the door is in the desired set (this process declared it) */
+  #declared = false;
+  /** when this process saw the door it opened answer active: the start of its first reach */
+  #openedAt: number | undefined;
+  /** the door was already active when this process first saw it (adopted across a restart): no first reach */
+  #adopted = false;
+  /** why the door cannot open, from the last pass's Funnel read or the door's own error */
+  #problem: DoorProblem | undefined;
+  /** the apps this service marked public */
+  readonly #marked = new Set<string>();
+  readonly #listeners = new Set<(board: ShareBoard) => void>();
+  #offFunnel: (() => void) | null = null;
+  #offServes: (() => void) | null = null;
+  #timer: ReturnType<typeof setTimeout> | null = null;
+  #lastBoard = "";
+  #disposed = false;
+  /** the first pass looked for a door no share stands behind (a crash between the last Stop and the door's close) */
+  #swept = false;
+
+  constructor(opts: ShareServiceOptions) {
+    this.#opts = opts;
+    this.#log = (opts.logger ?? createNoopLogger()).child({ component: "share" });
+    this.#now = opts.now ?? Date.now;
+  }
+
+  /** The boot pass: the door adopted or reopened with the kept shares' table, and the apps' marks set. */
+  start(): Promise<void> {
+    this.#offServes = this.#opts.door.onServes(() => this.#emit());
+    return this.sync();
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.#offServes?.();
+    this.#offFunnel?.();
+    this.#offFunnel = null;
+    if (this.#timer !== null) clearTimeout(this.#timer);
+  }
+
+  /** The person's press: a share opened (or the one standing, with its key), answered with its state. A target this
+   * desktop cannot serve answers `unavailable` and keeps nothing; an app it does not publish is NOT_FOUND. */
+  async open(target: ShareTarget): Promise<ShareView> {
+    if (!this.#opts.linked()) return this.#unavailable(target, PUBLIC_SHARE.REASON_NOT_LINKED);
+    if (target.kind === "app" && !this.#opts.targets.hasApp(target.artifactId))
+      throw new RpcCallError("NOT_FOUND", "no app by that id is published on this computer", false);
+    if (this.#folderOf(target) === undefined)
+      return this.#unavailable(target, PUBLIC_SHARE.REASON_NO_FILE);
+    const id = shareTargetKey(target);
+    const records = this.#opts.store.shares();
+    if (!records.some((record) => shareTargetKey(record.target) === id)) {
+      if (records.length >= PUBLIC_SHARE.SHARES)
+        throw new RpcCallError(
+          "RESOURCE_EXHAUSTED",
+          "this computer shares as many as it can",
+          false,
+          {
+            resource: "shares",
+            limit: PUBLIC_SHARE.SHARES,
+          },
+        );
+      const key = (this.#opts.mintKey ?? mintShareKey)();
+      this.#opts.store.setShares([...records, { target, key, openedAt: this.#now() }]);
+    }
+    await this.sync();
+    return this.view(target);
+  }
+
+  /** The person's Stop: the route goes at once, the link opens nothing, and the key is never used again. */
+  async close(target: ShareTarget): Promise<ShareView> {
+    const id = shareTargetKey(target);
+    const records = this.#opts.store.shares();
+    const kept = records.filter((record) => shareTargetKey(record.target) !== id);
+    if (kept.length !== records.length) {
+      this.#opts.store.setShares(kept);
+      await this.sync();
+    }
+    return { target, state: "stopped", ...this.#device() };
+  }
+
+  /** A share's state as this desktop holds it. */
+  view(target: ShareTarget): ShareView {
+    const id = shareTargetKey(target);
+    const record = this.#opts.store.shares().find((r) => shareTargetKey(r.target) === id);
+    if (record === undefined) return { target, state: "off", ...this.#device() };
+    return this.#viewOf(record);
+  }
+
+  /** The door and every share, whole (`artifact.share.subscribe`'s value). */
+  board(): ShareBoard {
+    const shares = this.#opts.store.shares().map((record) => this.#viewOf(record));
+    return { door: this.#doorView(shares), shares };
+  }
+
+  /** Whether an app's or a page's share stands (the rows' public mark). */
+  isShared(target: ShareTarget): boolean {
+    const id = shareTargetKey(target);
+    return this.#opts.store.shares().some((record) => shareTargetKey(record.target) === id);
+  }
+
+  /** `artifact.share.subscribe`: every whole board that differs from the last; the answer stops listening. */
+  onBoard(listener: (board: ShareBoard) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /** One pass: the records held to what still exists, the door declared or closed, its table replaced, the marks set.
+   * Serialized; never rejects (a failed step is the door's state, said by every share). */
+  sync(): Promise<void> {
+    const run = this.#chain.then(() => this.#pass());
+    this.#chain = run.catch(() => undefined);
+    return run.catch((error: unknown) => {
+      this.#log.warn(
+        "fieldd.share.sync_failed",
+        "The public door could not be brought up to date",
+        {
+          error: error instanceof Error ? error.name : "unknown",
+        },
+      );
+    });
+  }
+
+  async #pass(): Promise<void> {
+    if (this.#disposed) return;
+    const door = this.#opts.door;
+    // a share of an app this desktop no longer publishes goes with it
+    const records = this.#opts.store.shares();
+    const live = records.filter(
+      (record) =>
+        record.target.kind !== "app" || this.#opts.targets.hasApp(record.target.artifactId),
+    );
+    if (live.length !== records.length) this.#opts.store.setShares(live);
+
+    await this.#mark(live);
+    if (live.length === 0 || !this.#opts.linked()) {
+      this.#offFunnel?.();
+      this.#offFunnel = null;
+      this.#problem = undefined;
+      if (this.#declared) {
+        this.#declared = false;
+        this.#openedAt = undefined;
+        this.#adopted = false;
+        await door.declare(null);
+        await door.remove();
+      } else if (!this.#swept && (await door.present().catch(() => false))) {
+        // a door the floor kept with no share behind it (fieldd stopped between the last Stop and the close): closed
+        await door.remove().catch(() => undefined);
+      }
+      this.#swept = true;
+      this.#emit();
+      return;
+    }
+    this.#swept = true;
+    this.#offFunnel ??= door.watchFunnel(() => void this.sync());
+
+    const routes = this.#routes(live);
+    if (!this.#declared) {
+      // a door the floor kept across a fieldd restart is adopted as it stands: no first reach, and its routes replaced
+      this.#adopted = await door.present().catch(() => false);
+      if (!this.#adopted) {
+        // a new door opens only when the node may funnel; a share kept meanwhile opens at the Funnel stream's change
+        try {
+          this.#problem = problemOfFunnel(await door.funnel());
+        } catch (error) {
+          this.#problem = problemOfRefusal(error);
+        }
+        if (this.#problem !== undefined) {
+          this.#emit();
+          return;
+        }
+      }
+      this.#declared = true;
+    }
+    await door.declare(this.#spec(routes));
+    try {
+      await door.update(routes);
+      this.#problem = undefined;
+    } catch (error) {
+      // the add itself failed (the door's serve carries the engine's words), or the floor cannot change routes
+      this.#problem =
+        problemOfCode(door.state()?.error) ??
+        (error instanceof RpcCallError && error.kind === "NOT_FOUND"
+          ? undefined
+          : problemOfRefusal(error));
+    }
+    this.#emit();
+  }
+
+  #spec(routes: PublicServeRoute[]): ServeSpec {
+    return {
+      serveId: PUBLIC_SHARE.SERVE_ID,
+      name: PUBLIC_SHARE.SERVE_NAME,
+      target: { kind: "public" },
+      publicRoutes: routes,
+    };
+  }
+
+  #routes(records: readonly ShareRecord[]): PublicServeRoute[] {
+    const routes: PublicServeRoute[] = [];
+    for (const record of records) {
+      const folder = this.#folderOf(record.target);
+      if (folder === undefined) continue;
+      routes.push({
+        prefix: `${PUBLIC_SHARE.PATH_PREFIX}${record.key}`,
+        dir: folder.folder,
+        ...(folder.fallback !== undefined ? { fallback: folder.fallback } : {}),
+        ...(folder.headers.length > 0 ? { headers: [...folder.headers] } : {}),
+      });
+    }
+    return routes;
+  }
+
+  #folderOf(target: ShareTarget): SharedFolder | undefined {
+    return target.kind === "app"
+      ? this.#opts.targets.app(target.artifactId)
+      : this.#opts.targets.page?.(target.appId);
+  }
+
+  async #mark(records: readonly ShareRecord[]): Promise<void> {
+    const shared = new Set(
+      records.flatMap((record) => (record.target.kind === "app" ? [record.target.artifactId] : [])),
+    );
+    for (const artifactId of shared) {
+      if (this.#marked.has(artifactId)) continue;
+      await this.#opts.targets.markApp(artifactId, true).catch(() => undefined);
+      this.#marked.add(artifactId);
+    }
+    for (const artifactId of [...this.#marked]) {
+      if (shared.has(artifactId)) continue;
+      await this.#opts.targets.markApp(artifactId, false).catch(() => undefined);
+      this.#marked.delete(artifactId);
+    }
+  }
+
+  /** The door's own state, from the last pass and the mesh's word on its serve. */
+  #doorState(): { state: PublicDoorView["state"]; problem?: DoorProblem } {
+    if (!this.#declared) {
+      if (this.#problem !== undefined)
+        return { state: this.#problem.state, problem: this.#problem };
+      return { state: "closed" };
+    }
+    const serve = this.#opts.door.state();
+    if (this.#problem !== undefined) return { state: this.#problem.state, problem: this.#problem };
+    if (serve?.status === "error") {
+      const problem = problemOfCode(serve.error) ?? {
+        state: "unavailable" as const,
+        reason: PUBLIC_SHARE.REASON_FAILED,
+      };
+      return { state: problem.state, problem };
+    }
+    if (serve?.status !== "active") return { state: "opening" };
+    if (this.#adopted) return { state: "open" };
+    const now = this.#now();
+    this.#openedAt ??= now;
+    return now - this.#openedAt < PUBLIC_SHARE.OPENING_MS
+      ? { state: "opening" }
+      : { state: "open" };
+  }
+
+  #doorView(shares: readonly ShareView[]): PublicDoorView {
+    const { state, problem } = this.#doorState();
+    return {
+      state: shares.length === 0 && !this.#declared ? "closed" : state,
+      ...(problem?.enableUrl !== undefined ? { enableUrl: problem.enableUrl } : {}),
+      ...(problem?.reason !== undefined ? { reason: problem.reason } : {}),
+      ...(problem?.text !== undefined ? { text: problem.text } : {}),
+      shares: shares.filter((share) => share.state === "on" || share.state === "opening").length,
+    };
+  }
+
+  #viewOf(record: ShareRecord): ShareView {
+    const target = record.target;
+    if (!this.#opts.linked())
+      return this.#unavailable(target, PUBLIC_SHARE.REASON_NOT_LINKED, record.openedAt);
+    if (this.#folderOf(target) === undefined)
+      return this.#unavailable(target, PUBLIC_SHARE.REASON_NO_FILE, record.openedAt);
+    const { state, problem } = this.#doorState();
+    const since = { since: record.openedAt };
+    if (problem !== undefined || state === "closed") {
+      const said = problem ?? { state: "unavailable" as const, reason: PUBLIC_SHARE.REASON_FAILED };
+      return {
+        target,
+        state: said.state,
+        ...(said.enableUrl !== undefined ? { enableUrl: said.enableUrl } : {}),
+        ...(said.reason !== undefined ? { reason: said.reason } : {}),
+        ...(said.text !== undefined ? { text: said.text } : {}),
+        ...since,
+        ...this.#device(),
+      };
+    }
+    const host = this.#opts.door.host();
+    const link = host === undefined ? undefined : publicShareLink(host, record.key);
+    // no name to say yet: the door is up and the link is not, so it is still opening
+    const shown = link === undefined ? "opening" : state === "open" ? "on" : "opening";
+    return {
+      target,
+      state: shown,
+      ...(link !== undefined ? { link, code: link } : {}),
+      ...since,
+      ...this.#device(),
+    };
+  }
+
+  #unavailable(target: ShareTarget, reason: string, since?: number): ShareView {
+    return {
+      target,
+      state: "unavailable",
+      reason,
+      ...(since !== undefined ? { since } : {}),
+      ...this.#device(),
+    };
+  }
+
+  #device(): { device?: string } {
+    const device = this.#opts.deviceId?.();
+    return device !== undefined ? { device } : {};
+  }
+
+  /** Tell the board's listeners when it moved, and wake once more when a first reach ends. */
+  #emit(): void {
+    if (this.#disposed) return;
+    const board = this.board();
+    if (this.#timer !== null) {
+      clearTimeout(this.#timer);
+      this.#timer = null;
+    }
+    if (board.door.state === "opening" && this.#openedAt !== undefined) {
+      const left = this.#openedAt + PUBLIC_SHARE.OPENING_MS - this.#now();
+      if (left > 0) {
+        this.#timer = setTimeout(() => {
+          this.#timer = null;
+          this.#emit();
+        }, left + 50);
+        this.#timer.unref?.();
+      }
+    }
+    const said = JSON.stringify(board);
+    if (said === this.#lastBoard) return;
+    this.#lastBoard = said;
+    for (const listener of this.#listeners) {
+      try {
+        listener(board);
+      } catch {
+        // a listener's fault is its own
+      }
+    }
+  }
+}
