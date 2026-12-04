@@ -110,6 +110,8 @@ struct AppsTile: View {
       }
     }
     .accessibilityLabel(app.title)
+    // AP-3 (2026-12-04, §9's shelf words): the icon's marks, said after its name, "Serving" and "Public"
+    .accessibilityValue(AppsMarkWords.spoken(app, isPublic: facts.isPublic(.app(app))))
   }
 
   private func perform(_ act: AppsTileAct) {

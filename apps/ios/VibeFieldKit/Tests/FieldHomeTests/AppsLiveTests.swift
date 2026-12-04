@@ -325,6 +325,13 @@ struct AppsLiveTests {
       let app = try ArtifactViewRow(json: AppsLive.row("d", availability: state))
       #expect(AppsLiveDot.of(app) == nil, "\(state)")
     }
+    // §9: a serving app's dot is said "Serving", never "Live"; the asleep mark says nothing
+    let both = AppsMarkWords.spoken(live, isPublic: true)
+    #expect(both == "Serving, Public")
+    let quiet = AppsMarkWords.spoken(away, isPublic: false)
+    #expect(quiet == "")
+    let shared = AppsMarkWords.spoken(offline, isPublic: true)
+    #expect(shared == "Public")
   }
 
   private static func publishedRow() throws -> ArtifactViewRow {

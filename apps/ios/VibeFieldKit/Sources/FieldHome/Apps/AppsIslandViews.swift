@@ -150,7 +150,7 @@ struct AppsGlobeSticker: View {
       .modifier(AppsStickerShadow())
       .rotationEffect(.degrees(AppsCardChrome.globeTilt))
       .accessibilityElement()
-      .accessibilityLabel("Public")
+      .accessibilityLabel(AppsMarkWords.isPublic)
   }
 }
 
@@ -208,7 +208,7 @@ struct AppsStarDisc: View {
       .overlay { AppsStarFilled(size: AppsCardChrome.star).foregroundStyle(Color.white) }
       .frame(width: AppsCardChrome.starDisc, height: AppsCardChrome.starDisc)
       .accessibilityElement()
-      .accessibilityLabel("Favorite")
+      .accessibilityLabel(AppsMarkWords.favorite)
   }
 }
 

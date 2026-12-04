@@ -87,4 +87,26 @@ enum AppsLiveDot: Equatable {
     case .asleep: ChromePalette.inkT4
     }
   }
+
+  /// What VoiceOver says of the dot: "Serving" for a serving app (§9, corrected 2026-12-04: never "Live", the Mac's
+  /// Hub region's name); the asleep mark says nothing, as the icon's dimming says nothing.
+  var spoken: String? {
+    switch self {
+    case .live: AppsMarkWords.serving
+    case .asleep: nil
+    }
+  }
+}
+
+/// §9's words for the marks a thing wears, in the register of each other: a public thing's globe, a favorite's star,
+/// a serving app's dot.
+enum AppsMarkWords {
+  static let isPublic = "Public"
+  static let favorite = "Favorite"
+  static let serving = "Serving"
+
+  /// An app icon's marks, said after its name: "Serving, Public", either alone, or nothing.
+  static func spoken(_ app: ArtifactViewRow, isPublic: Bool) -> String {
+    [AppsLiveDot.of(app)?.spoken, isPublic ? Self.isPublic : nil].compactMap { $0 }.joined(separator: ", ")
+  }
 }
