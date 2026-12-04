@@ -67,3 +67,24 @@ struct AppsThingIcon: View {
     }
   }
 }
+
+/// AP-3 (2026-12-04) — the live dot (§8 "A live app wears a 12 green dot"; §2.4's table: "the live dot asleep" is a
+/// mark, t4), read from the app's own row: green while it serves (`active` on an origin that answers), the quiet mark
+/// while its desktop does not answer, and none while it is starting, being removed, or cannot serve (its honest screen
+/// says why when it is opened).
+enum AppsLiveDot: Equatable {
+  case live
+  case asleep
+
+  static func of(_ app: ArtifactViewRow) -> AppsLiveDot? {
+    if !app.originOnline || app.availability == .offline { return .asleep }
+    return app.availability == .active ? .live : nil
+  }
+
+  var fill: Color {
+    switch self {
+    case .live: ChromePalette.green
+    case .asleep: ChromePalette.inkT4
+    }
+  }
+}

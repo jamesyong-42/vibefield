@@ -134,9 +134,10 @@ enum AppsFrameVerb: Equatable, Hashable {
   }
 }
 
-/// The two doors ⋯ will hold, each a port that answers nothing yet: Versions (a made app's presentations, PB-1's
-/// `artifact.versions` for published apps) and Open on ‹desktop› (the Mac's own window, IN-2). Until one answers,
-/// its verb is not in ⋯.
+/// The two doors ⋯ will hold, each a port that answers nothing yet: Versions of a page (a made app's presentations)
+/// and Open on ‹desktop› (the Mac's own window, IN-2). Until one answers, its verb is not in ⋯. AP-4 (2026-12-04): a
+/// published app's Versions is PB-1's `artifact.versions`, which answers a phone, so the frame offers it from its own
+/// port (`AppsAppScreen.makeVersions`, `AppsVersionsModel`).
 struct AppsFrameDoors {
   var versions: Bool = false
   var openOn: Bool = false

@@ -1732,11 +1732,19 @@ public struct HomeScreen: View {
         makeShare: {
           AppsShareModel(door: AppsHomeShareDoor(door: shareDoor), target: AppsShareTarget.of(thing, sources: sources))
         },
-        agent: thing.page.flatMap(appsAgentLabel), foot: about.cardFoot
+        agent: thing.page.flatMap(appsAgentLabel), foot: about.cardFoot,
+        // AP-4: a published app's kept versions, asked of its own desktop through the home (PB-1)
+        makeVersions: appsVersions(thing, door: shareDoor)
       )
       .environment(\.appsIconSource, appsIconSource)
       .appsZoomDestination(sourceID: thing.id, in: appsZoom, reduced: reduceMotion)
     }
+  }
+
+  /// AP-4 — ⋯'s Versions, for a published app alone.
+  private func appsVersions(_ thing: AppsThing, door: (any ChatDoor)?) -> (@MainActor () -> AppsVersionsModel)? {
+    guard let app = thing.app, app.published != nil else { return nil }
+    return { @MainActor in AppsVersionsModel(door: door, app: app) }
   }
 
   /// The desktop a thing is on, as its row and the roster name it.

@@ -422,7 +422,12 @@ enum AppsCardWords {
 
   /// "Today", "Yesterday", else the day as "Nov 28" (with its year when it is not this year's).
   static func day(_ row: IndexAppRow, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
-    let at = Date(timeIntervalSince1970: TimeInterval(MadeAppFacts.at(row)) / 1000)
+    day(at: MadeAppFacts.at(row), now: now, calendar: calendar, locale: locale)
+  }
+
+  /// The same for any epoch-ms instant (AP-4: a published app's version).
+  static func day(at ms: Int64, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+    let at = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
     if calendar.isDate(at, inSameDayAs: now) { return "Today" }
     if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(at, inSameDayAs: yesterday) {
       return "Yesterday"

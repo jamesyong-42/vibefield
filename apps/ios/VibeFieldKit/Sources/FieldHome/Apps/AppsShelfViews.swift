@@ -126,7 +126,11 @@ struct AppsTile: View {
   private var icon: some View {
     AppsAppIcon(app: app, side: side)
       .overlay(alignment: .topTrailing) {
-        if unopened { AppsUnopenedMark() }
+        if unopened {
+          AppsUnopenedMark()
+        } else if let live = AppsLiveDot.of(app) {
+          AppsIconDot(fill: live.fill)
+        }
       }
       .overlay(alignment: .bottomTrailing) {
         // AP-D9 (a): the globe sticker at the picture's bottom right, standing out past its corner
@@ -142,8 +146,17 @@ struct AppsTile: View {
 /// §8: an app you have not opened wears a 12 cyan dot, 3 outside the squircle, ringed 2 in the paper.
 private struct AppsUnopenedMark: View {
   var body: some View {
+    AppsIconDot(fill: ChromePalette.info)
+  }
+}
+
+/// §8's dot at an icon's top right: 12, 3 outside the squircle, ringed 2 in the paper.
+struct AppsIconDot: View {
+  let fill: Color
+
+  var body: some View {
     Circle()
-      .fill(ChromePalette.info)
+      .fill(fill)
       .frame(width: AppIcon.dot, height: AppIcon.dot)
       .background {
         Circle()
@@ -539,6 +552,8 @@ struct AppsAppScreen: View {
   var onUnfold: (() -> Void)?
   /// A4 — ⋯'s doors that answer nothing yet.
   var doors = AppsFrameDoors.notYet
+  /// AP-4 — ⋯'s Versions for a published app (`artifact.versions`); nil offers none.
+  var makeVersions: (@MainActor () -> AppsVersionsModel)?
 
   @Environment(\.openURL) private var openURL
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -549,6 +564,8 @@ struct AppsAppScreen: View {
   @State private var pressed: Bool?
   /// What the last press the home did not take says, until the next.
   @State private var starWords: String?
+  /// ⋯'s Versions while its sheet stands.
+  @State private var versionsShown: AppsVersionsModel?
 
   private static let titleSize: CGFloat = 20
   private static let detailSize: CGFloat = 15
@@ -602,6 +619,11 @@ struct AppsAppScreen: View {
     .sheet(isPresented: $showsAbout) {
       AppsAboutSheet(about: about)
         .presentationDetents([.medium])
+    }
+    .sheet(item: $versionsShown) { model in
+      AppsVersionsSheet(model: model, desktop: desktop)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
     .sheet(item: $card) { share in
       AppsAppCard(thing: thing, agent: agent, desktop: desktop, foot: foot, share: share)
@@ -779,7 +801,7 @@ struct AppsAppScreen: View {
 
   private var verbs: [AppsFrameVerb] {
     AppsFrameVerb.of(
-      page: onReload != nil, versions: doors.versions, openOn: doors.openOn ? desktop : nil,
+      page: onReload != nil, versions: doors.versions || makeVersions != nil, openOn: doors.openOn ? desktop : nil,
       hosted: honest.act?.host)
   }
 
@@ -788,7 +810,8 @@ struct AppsAppScreen: View {
     case .reload: onReload?()
     case .about: showsAbout = true
     case .openIn: if let act = honest.act { open(act) }
-    case .versions, .openOn: break
+    case .versions: versionsShown = makeVersions?()
+    case .openOn: break
     }
   }
 

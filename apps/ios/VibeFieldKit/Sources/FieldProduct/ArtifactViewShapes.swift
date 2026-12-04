@@ -54,6 +54,9 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
   public let openedAt: Int64?
   /// Shared right now through the public door (PB-2's `public: true`, AP-D9 (a)).
   public let isPublic: Bool
+  /// A published app's facts (PB-1's `published`): the version on show, how many it keeps, and who published it.
+  /// Absent on every other app, and on a home from before PB-1.
+  public let published: ArtifactPublishedFacts?
   public let unknownFields: [String]
 
   public var id: String { artifactKey }
@@ -80,7 +83,8 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
     kept = object.bool("kept") == true
     openedAt = object.int("openedAt").flatMap { $0 >= 0 ? $0 : nil }
     isPublic = object.bool("public") == true
-    for known in ["originBootId", "advertisedAvailability", "availabilityAt", "name", "published"] {
+    published = ArtifactPublishedFacts(json: object.value("published"))
+    for known in ["originBootId", "advertisedAvailability", "availabilityAt", "name"] {
       _ = object.value(known)
     }
     unknownFields = object.unknownFields
@@ -121,6 +125,69 @@ public struct ArtifactViewList: Sendable, Equatable {
       var object = try WireObject(shape: "ArtifactListResult", value: json)
       rows = try object.rows("artifacts", ArtifactViewRow.init(json:), dropped: &dropped)
     }
+    droppedRows = dropped
+  }
+}
+
+/// PB-1's `ArtifactPublishedFacts`: read whole or not at all, so a fact this build cannot read costs the fact and never
+/// the row (the contracts' `.catch(undefined)`).
+public struct ArtifactPublishedFacts: Sendable, Equatable {
+  /// The version on show.
+  public let version: Int64
+  /// How many it keeps.
+  public let versions: Int64
+  /// Who published the one on show: an agent or the person. An open grammar, kept as it came.
+  public let by: String
+
+  public init?(json: JSONValue?) {
+    guard let version = json?["version"]?.intValue, version > 0,
+      let versions = json?["versions"]?.intValue, versions > 0,
+      let by = json?["by"]?.stringValue, !by.isEmpty
+    else { return nil }
+    self.version = version
+    self.versions = versions
+    self.by = by
+  }
+}
+
+/// PB-1's `AppVersion`: one kept version of a published app, as `artifact.versions` answers it.
+public struct AppVersionRow: Sendable, Equatable, Identifiable {
+  public let version: Int64
+  public let digest: String
+  public let files: Int64
+  public let bytes: Int64
+  public let publishedAt: Int64
+  /// `agent` or `person`; an open grammar, kept as it came.
+  public let by: String
+
+  public var id: Int64 { version }
+
+  public init(json: JSONValue) throws {
+    var object = try WireObject(shape: "AppVersion", value: json)
+    version = try object.requiredInt("version")
+    digest = try object.requiredString("digest")
+    files = object.int("files") ?? 0
+    bytes = object.int("bytes") ?? 0
+    publishedAt = try object.requiredInt("publishedAt")
+    by = try object.requiredString("by")
+    guard version > 0 else { throw WireDecodeError(shape: "AppVersion", reason: "a version is numbered from 1") }
+  }
+}
+
+/// PB-1's `ArtifactVersionsResult`: the version on show and every kept one, newest first. A version this build cannot
+/// read is left out, never the list (as the contracts read it).
+public struct ArtifactVersionsResult: Sendable, Equatable {
+  public let artifactId: String
+  public let current: Int64
+  public let versions: [AppVersionRow]
+  public let droppedRows: [String]
+
+  public init(json: JSONValue) throws {
+    var object = try WireObject(shape: "ArtifactVersionsResult", value: json)
+    artifactId = try object.requiredString("artifactId")
+    current = try object.requiredInt("current")
+    var dropped: [String] = []
+    versions = try object.rows("versions", AppVersionRow.init(json:), dropped: &dropped)
     droppedRows = dropped
   }
 }

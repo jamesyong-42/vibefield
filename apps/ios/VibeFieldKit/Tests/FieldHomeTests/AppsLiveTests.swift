@@ -60,6 +60,9 @@ struct AppsLiveTests {
     var snapshot: JSONValue? = AppsLive.list([AppsLive.row("one", at: 100), AppsLive.row("two", at: 900)])
     var liveRefusal: FieldProductError?
     var markRefusal: FieldProductError?
+    /// What `artifact.versions` answers.
+    var versions: Result<JSONValue, FieldProductError> = .failure(
+      FieldProductError(kind: "NOT_FOUND", message: "method not found", code: -32601))
 
     final class Watch: ChatWatch {
       func cancel() {}
@@ -72,6 +75,7 @@ struct AppsLiveTests {
       case "artifact.mark":
         if let markRefusal { throw markRefusal }
         return .object([:])
+      case "artifact.versions": return try versions.get()
       default: throw FieldProductError(kind: "NOT_FOUND", message: method)
       }
     }
@@ -305,5 +309,98 @@ struct AppsLiveTests {
     }
     #expect(key == "app:a")
     #expect(honest.act == nil)
+  }
+
+  // MARK: - The live dot and Versions (AP-3, AP-4)
+
+  @Test("AP-3: the live dot is read from the app's own row: green while it serves, the quiet mark while away")
+  func liveDot() throws {
+    let live = try ArtifactViewRow(json: AppsLive.row("a"))
+    #expect(AppsLiveDot.of(live) == .live)
+    let away = try ArtifactViewRow(json: AppsLive.row("b", online: false))
+    #expect(AppsLiveDot.of(away) == .asleep)
+    let offline = try ArtifactViewRow(json: AppsLive.row("c", availability: "offline"))
+    #expect(AppsLiveDot.of(offline) == .asleep)
+    for state in ["starting", "removing", "source-unavailable", "error", "unknown"] {
+      let app = try ArtifactViewRow(json: AppsLive.row("d", availability: state))
+      #expect(AppsLiveDot.of(app) == nil, "\(state)")
+    }
+  }
+
+  private static func publishedRow() throws -> ArtifactViewRow {
+    guard case .object(var fields) = AppsLive.row("pub-1", origin: "studio") else { throw CancellationError() }
+    fields["published"] = .object(["version": .int(2), "versions": .int(2), "by": .string("agent")])
+    return try ArtifactViewRow(json: .object(fields))
+  }
+
+  @Test("AP-4: Versions asks the app's own desktop through the home and shows every kept version, the one on show")
+  func versionsRead() async throws {
+    let home = Home()
+    let version: (Int64, Int64) -> JSONValue = { number, at in
+      .object([
+        "version": .int(number), "digest": .string(String(repeating: "a", count: 64)), "files": .int(12),
+        "bytes": .int(482_113), "publishedAt": .int(at), "by": .string("agent"),
+      ])
+    }
+    home.versions = .success(
+      .object([
+        "artifactId": .string("pub-1"), "current": .int(2),
+        "versions": .array([version(2, 1_796_340_000_000), version(1, 1_796_330_000_000)]),
+      ]))
+    let model = AppsVersionsModel(door: home, app: try Self.publishedRow())
+    #expect(model.card == .reading)
+    await model.read()
+    guard case .shown(let current, let versions) = model.card else {
+      Issue.record("not shown: \(model.card)")
+      return
+    }
+    #expect(current == 2)
+    let numbers = versions.map(\.version)
+    #expect(numbers == [2, 1])
+    let asked = try #require(home.calls.first { $0.method == "artifact.versions" }?.params)
+    #expect(asked["artifactId"]?.stringValue == "pub-1")
+    #expect(asked["device"]?.stringValue == "studio")
+  }
+
+  @Test("AP-4: Versions on a home from before the door, on an app no longer published, and with no answer")
+  func versionsHonest() async throws {
+    let app = try Self.publishedRow()
+    let older = Home()
+    let notYet = AppsVersionsModel(door: older, app: app)
+    await notYet.read()
+    #expect(notYet.card == .notYet)
+    let gone = Home()
+    gone.versions = .failure(FieldProductError(kind: "NOT_FOUND", message: "not published", code: -32004))
+    let none = AppsVersionsModel(door: gone, app: app)
+    await none.read()
+    #expect(none.card == .gone)
+    let down = Home()
+    down.versions = .failure(FieldProductError(kind: "UNAVAILABLE", message: "asleep"))
+    let unreachable = AppsVersionsModel(door: down, app: app)
+    await unreachable.read()
+    #expect(unreachable.card == .unreachable)
+    let noDoor = AppsVersionsModel(door: nil, app: app)
+    await noDoor.read()
+    #expect(noDoor.card == .unreachable)
+  }
+
+  @Test("AP-4: a version's line, its day, who published it, its files and its size; ⋯ holds Versions when offered")
+  func versionsWords() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+    let locale = Locale(identifier: "en_US")
+    let now = Date(timeIntervalSince1970: 1_796_299_200)  // 2026-12-03 12:00 UTC
+    let row = try AppVersionRow(
+      json: .object([
+        "version": .int(2), "digest": .string(String(repeating: "b", count: 64)), "files": .int(12),
+        "bytes": .int(482_113), "publishedAt": .int(1_796_290_200_000), "by": .string("agent"),
+      ]))
+    let line = AppsVersionsWords.line(row, now: now, calendar: calendar, locale: locale)
+    #expect(line == "Today · by an agent · 12 files · 482 kB")
+    #expect(AppsVersionsWords.by("person") == "by you")
+    #expect(AppsVersionsWords.by("robot") == nil)
+    #expect(AppsVersionsWords.version(3) == "Version 3")
+    let verbs = AppsFrameVerb.of(page: true, versions: true, openOn: nil, hosted: nil)
+    #expect(verbs == [.reload, .versions, .about])
   }
 }

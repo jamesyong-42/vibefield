@@ -33,6 +33,8 @@ struct AppsOpenScreen: View {
   var makeShare: (@MainActor () -> AppsShareModel)?
   var agent: String?
   var foot: String = ""
+  /// AP-4 — ⋯'s Versions for a published app.
+  var makeVersions: (@MainActor () -> AppsVersionsModel)?
 
   @State private var reloads = 0
   @State private var colors = AppsPageColors()
@@ -44,7 +46,7 @@ struct AppsOpenScreen: View {
     AppsAppScreen(
       thing: thing, honest: face.honest ?? honest, about: about, desktop: desktop, onClose: onClose, face: face,
       page: page(face), onReload: reload, onStar: onStar, makeShare: makeShare, agent: agent, foot: foot,
-      colors: colors, folded: face.isPage && fold.folded, onUnfold: { fold.unfold() })
+      colors: colors, folded: face.isPage && fold.folded, onUnfold: { fold.unfold() }, makeVersions: makeVersions)
   }
 
   private func page(_ face: AppsOpenFace) -> AnyView? {
