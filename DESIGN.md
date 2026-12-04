@@ -2543,7 +2543,71 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     `min(600px, 100% − 88px)`, where it was 420: three rows of tiles and the heads above them. Its
     width stays 544, so the Hub's 504 and its three-across tiles stand. The pill's sheet on the
     desk keeps 420: it turns between Fields and Apps in place and never regrows (HN-8).
-    ‹for James: whether the pill's sheet grows too.›
+    ‹for James: whether the pill's sheet grows too.› *Answered 2026-12-03 (A3, below): the pill's sheet holds
+    Fields alone and keeps 420; Apps opens from the circle in every view.*
+  *Amended 2026-12-03 (track AP, A3; AP-D1, AP-D4, AP-D5, AP-D6, AP-D8 and AP-D9 (a), ruled on the page Apps and
+  Pages, its v5 to v8 drawing the islands, the fold, the card rows and Favorites; AW-D6 and AW-D7 (a) on The App
+  Window):* **the shelf is islands, on both screens.** The two groups above and the made group's periods give way to
+  one shelf, each part on an island of its own. The acts, the honest states and where a press goes (above) stand;
+  where a line here differs from one above, this one stands. The numbers are the Mac's; the phone's are §8 "The
+  phone's Apps" as A3 amends it there.
+  - **Two shapes, by what a thing is** (AP-D1 (a)). An **app** runs, with its own address and its own state: a live
+    serve published by hand (Live's Proxy and Folder) and an agent's publish (PB-1). A **page** is made to be looked
+    at: every made app the fold answers (`index.apps.list`), an agent's artifact or an HTML file. An app wears an
+    icon and a page a card. Nothing on the wire says which: the shelf reads it from the door a row comes from, so a
+    page that is published as an app changes shape once.
+  - **The order** (AP-D5 (a)): the search field, then **Favorites**, then **Recent**, then one island per project,
+    newest first by its newest thing, then **No project** for what has none, then **Live** at the foot (a live
+    serve has no project). An island with nothing in it is not drawn.
+  - **An island** is a card of its own on the sheet's grouped ground (`--vf-shelf-ground`: `#F2F2F7` at 94% by
+    day, `#0C0C0E` at 94% by night): `#FFFFFF` by day and `#1C1C1E` by night (`--vf-shelf-island`, iOS's grouped
+    colours), corners 24, padded 14 16 16, 12 between islands, its edge a 0.5 ring (`--vf-shelf-island-ring`: black
+    at 4% by day, white at 8% by night) and by day a soft double shadow, `0 1px 2px` black at 4% under `0 6px 18px`
+    black at 5%, none by night (`--vf-shelf-island-shadow`, spelled `0 0 0 transparent` so the ring's list stays whole). Its head is 28 tall, 12 above what it holds: a 20 glyph in the secondary ink
+    (Favorites' filled star, The App Window's path; Recent's clock; a project's folder in its ink at a quarter and
+    stroked in it, the work column's project mark), the island's name at 17/650 in the primary ink, and its count
+    at 13 in the tertiary ink at the head's right.
+  - **Apps** stand in a grid six across, 14 between rows: the icon at 60 and its name under it at 11/13 in the
+    primary ink, two lines at most. **Two rows at most**, twelve: past them **the expand**, a 28 round button on the
+    fill at the head's right end holding `chevron` 14 turned down, opens the rest in place and turns up to fold
+    them again. The rest rise in, 6 up and from 0.96, over 320ms on the island curve; under reduced motion they
+    are there at once.
+  - **Pages** stand in one row of cards that scrolls sideways, 12 apart and snapping to each card: 216 wide in a
+    project's island, 140 in Favorites and Recent. The row **fades where the island's edge cuts it**: over its right
+    64 while there is more to swipe, over its left 48 once it has been swiped.
+  - **The icon** is the app's dealt picture (A2) at iOS's corner (22.5% of its side), and until the deal reaches
+    it §2.9's fallback squircle. A serving app wears its **live dot** at the icon's top right: 12, `--vf-green`,
+    3 outside the corner, ringed 2 in the island.
+  - **The card** is the page's preview at 16:10, corners 14 (11 on a card under 200), on the canvas ground with
+    the hairline ring, and under it, 8 below (6 small), its title at 15/19 600 on a project's row and 13/16 in
+    Favorites and Recent, two lines at most, its fact line at 12 (11 small) in the tertiary ink (the day on a
+    project's row; the project in Favorites and Recent), and the line that says where a press goes (MA-D16,
+    above). The card moves as a tile did (1.03 under the pointer, 0.95 pressed, 200ms `ease`, still under reduced
+    motion). Its menu is a chip at the preview's top right, shown under the pointer and the focus, and it opens
+    over the card itself, 6 in, since a row that scrolls sideways clips whatever hangs below it.
+  - **The maker's seal** (AP-D4 (a)) stands on the preview's bottom left, 8 in (6 on a small card): the agent's
+    own mark at 64% on a die-cut square of sticker paper, 28 (24 on a small card), its corners 30% of its side,
+    turned −5°, the sticker's paper, cut and cast (§2.8). A page whose agent the catalog does not name wears the
+    seal with §13's `document` in the secondary ink.
+  - **The globe** (AP-D9 (a)): a public thing wears a globe sticker at its picture's bottom right, on the seal's
+    paper turned −8°, `globe` in `--vf-public` (`#5856D6`, indigo, one value in both themes): on an icon 36% of its side, never
+    under 15, standing 8% of it outside the corner; on a card 26 (22 small), 7 in. Private wears nothing. Until
+    PB-2 shares a thing, nothing is public.
+  - **Favorites** (AP-D6 (a); AW-D7 (a), the star is Keep, renamed): the favorite apps in its grid, then on the
+    same island one row of the favorite pages, 140 wide. Its count is the apps and the pages. A favorite page
+    elsewhere on the shelf wears **a white star on a dark disc** at its preview's top right (24 round,
+    `--vf-shelf-star-disc`, black at 55% in both themes, the star 14), which gives its corner to the menu's chip
+    under the pointer.
+  - **Recent** (AP-D8 (a)): what you opened last, on any of your devices, newest first, favorites left out: one
+    row of apps, six at most, and one row of cards. Its count says when ("Opened lately"). A thing never opened is
+    not in it: it waits on its project's island, which rises to the top as the newest. The home keeps the open
+    (`IndexApp.openedAt`, the settings document's `madeApps.opened`); a live serve's open is not kept yet.
+  - **Live** keeps the Hub whole on its island: its header, its tiles, Publish… and its acts. *Its serves are apps
+    and are to wear icons; they keep the Hub's tiles until the deal reaches them (A2).*
+  - **Search** ("Search apps and pages") narrows every island but Live to what matches, by the door's own `q`.
+  - **The sheet** is the circle's in every view (§8 "The head", as amended this day): 544 × 600 from x 96, its
+    ground the shelf's grouped grey, the islands 16 from its sides. The made group's own head, its periods and
+    its 16:10 tiles three across retire with this.
 - **Edge trays — the notch and its drawer** — *retired 2026-10-30 (HN-8; PL-D1…PL-D3 ruled by James
   2026-10-29, Cards in Hand; HN-L7: the edges' drawers retire with the edges).* What it was
   (2026-09-23, James; the record is `draft/composer/compact.html` §15–19 and `compact.md` Parts
@@ -4155,6 +4219,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   its dot's "Apps — …", the sheet's two shelves Fields and Apps, and the covered sheet's name "Apps"
   (§8 "Artifacts — the Artifacts shelf's contents", as amended; §9 "Apps"). The code changes at
   MA-4; until then the words below are what it draws.
+  *Amended 2026-12-03 (track AP, A3; the page Apps and Pages v5, AP-D5 (a): "the apps entry point on desktop should
+  still live in the top left button so it is accessible from all four views"):* **the package circle stands in all
+  four views**, Canvas too: at x 96, `top-2`, the frame's (62), as below, and in every view it grows the one sheet on
+  Apps, 544 × 600 (§8 "Artifacts — the Artifacts shelf's contents", as amended this day), ⌘1 to ⌘4 never moving it.
+  **The name pill gives up its package** and the rule before it: it keeps the field's name and the chevron, and its
+  sheet holds Fields alone at 420, so no view has two doors to one sheet and the pill's sheet never turns between
+  shelves. Opening either sheet folds the other (one surface, below). **On Canvas the circle's sheet reaches past
+  the window's middle** (x 640 at the default 1180) where the pill stands: the sheet stands above the pill, and its
+  dim rises over the desk's chrome, the pill and the zoom readout, as it rises over a cover (61, under the frame's
+  62), so the pill shows dimmed past the sheet's edge and takes no press while the sheet is out; the field recedes
+  under it as under the pill's sheet. Where the entries below say the package sits in the pill, that the circle
+  stands only under a cover, or that the pill's sheet turns to Artifacts, this stands in their place.
   - **The name pill** — the line's glass (§5; closed and still, the liquid glass, LG-1, 2026-12-03), corners 20,
     padded 0 6 0 16: the field's name at
     13/500 in primary ink, then **the chevron** — a 28 round button, `chevron` 12 turned down in
@@ -14307,7 +14383,10 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   apps**, and search's placeholder is **Search**: the bar's field said "Search sessions", a word no line here held.
   *Amended 2026-11-06 (the lead's ruling 24, ‹for James›): recent searches retire from search; the sheet's one
   Recent is MA-D7's apps strip.* The shelf's field says "Search apps" (the page's). The desktop's
-  groups are **Live**, the Hub's header, and **From your agents**.
+  groups are **Live**, the Hub's header, and **From your agents**. *Amended 2026-12-03 (track AP, A3): the
+  desktop's shelf is islands now — **Favorites**, **Recent**, each project and **No project** — with Live on an
+  island of its own at the foot, so **From your agents** and the made group's day headings retired with A3, and its
+  field says "Search apps and pages" (the words are "The shelf's islands", below).*
 - **The foot** counts what is true: "142 apps on 2 desktops · mini is asleep — 23 of its apps wait for it".
 - **The phone's own words**, as MA-6e built them: the answering desktop when the phone's list of desktops names
   none, "Your desktop"; search's strip, "All apps"; the group of apps with no project, "No project"; an empty
@@ -14349,7 +14428,9 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   (until DS-9)›.
 - **The desktop's shelf.** The package's name and tooltip are **Apps** ("Close the apps" while its shelf shows), and
   its dot says "Apps — vibe-field's source is unavailable" or "Apps — 2 sources unavailable". The Hub's states speak
-  for **Live** alone, since **From your agents** stands under whatever Live says (§8). *(Live's four waits, and the
+  for **Live** alone, since **From your agents** stands under whatever Live says (§8). *(Since A3, 2026-12-03, the
+  package is the circle's in every view, and the islands stand above Live, which speaks for itself on its own
+  island at the shelf's foot.)* *(Live's four waits, and the
   ‹for James› on their headings, retired at FL-2, 2026-11-09: Live has no off.)* An empty Live says **"No apps yet"** with its one **Publish…** ‹for James:
   that heading, false while your agents' pages stand below it, and its second line›. ‹for James: the Live header's
   quiet count ("4 shared"), and whether the made group has one›.
@@ -14367,13 +14448,28 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   says its desktop's name. A tile that opens a link says ‹host› after `outward`, and its tooltip "Open ‹app› in
   ‹host›". Live's empty row says "Publish a proxy or a folder" beside **Publish…**: the heading "No apps yet" is
   gone, which closes the slot above that called it false. The made group's headings are **Today**, **Yesterday**,
-  **Previous 7 days**, **Previous 30 days** and then a month ("October", "December 2025"). A tile's menu says why it
+  **Previous 7 days**, **Previous 30 days** and then a month ("October", "December 2025"). *(Retired 2026-12-03 at
+  A3: the islands replaced the days, and a page's day is its card's fact line on its project's row, in Chat's day
+  words: "Today", "Yesterday", else the date, "Tue, Nov 3".)* A tile's menu says why it
   has no preview in About's three lines above, with two of the desk's own: on the app's own desktop, while its
   drawing is owed, "No preview yet — it's being drawn" (VibeField is open there, so "the next time VibeField is
   open" would be false); and on a Mac that is not connected "No preview yet — previews are drawn once your devices
   are connected". A press whose desktop has no connection of its own says "Can't reach
   ‹desktop›" over "It isn't connected to your devices yet." (it said "your tailnet", a word that stays in Network
   details).
+- **The shelf's islands** (*added 2026-12-03, track AP, A3; where each stands is §8 "Artifacts — the Artifacts
+  shelf's contents", as amended that day; AW-D7 (a), the star is Keep renamed*). Apps and **pages** are the two
+  things on the shelf, and "artifact" stays the code's word; the states' words above still say app for a page (the
+  phone's are held to them word for word), until the one rename that follows. The heads are
+  **Favorites**, **Recent**, a project's name, **No project** (the phone's word) and **Live**. A head's count says
+  "‹n› apps · ‹m› pages", either alone when the other is none ("1 app", "1 page"); Recent's says **Opened lately**.
+  The expand says "Show all ‹n› apps" and, opened, "Show fewer apps". The field says "Search apps and pages". A
+  thing's menu says **Add to Favorites** or **Remove from Favorites** where it said Keep or Stop keeping (The App
+  Window's words; Keep's refusals become the star's in the one rename that follows). A public thing's globe is said
+  "Public", a favorite page's star "Favorite", a serving app's dot "Live". With nothing from the agents the
+  islands say "Nothing from your agents yet" over "What your agents make and publish appears here." (Live, below
+  them, says its own); a search that finds nothing, "Nothing matches “‹q›”"; a reading that failed, "Your agents'
+  pages can't be read right now", with **Try again**.
 - **Install as App** (*added 2026-12-03, IN-3 and IN-4; IN-D1 (a), IN-D2 (c). Each is a draft until it is ruled.*
   The rows of the window's ⋯ that say them are §8's "The app window"; the code's one copy is
   contracts `APP_INSTALL_WORDS`.) An installed app is a Mac app of its own in **VibeField Apps**, a folder in your
@@ -15988,6 +16084,12 @@ turns to −11° and rises 1.5, in 180ms on the pop curve; reduced motion (M6), 
 is the only paper on the glass, and the one exception to this section's law: a small component of
 the bar (`PaperCard`), not a name in the set, in the card's inks and not `currentColor`, drawn
 nowhere else, and it carries no state.
+
+**The star of Favorites is not a name in the set either** (*added 2026-12-03, track AP, A3*): The App Window's own
+star (AW-D6 (a)), its one path filled in `currentColor` (`FavoriteStar`), drawn on the Apps shelf's Favorites head and
+on a favorite page's disc (§8 "Artifacts — the Artifacts shelf's contents", as amended that day). It marks a place and
+carries no state; the window's star button, which is on or off, is the window's to draw. When the set takes a star,
+this one becomes it.
 
 **Sizes** are the host's, by CSS: 12 (captions) · 13–16 (row controls; the pill's package at 15) ·
 18 (the Settings rail, the line's snapshot, the package circle and its sheet's row, the Me menu) ·

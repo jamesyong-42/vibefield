@@ -206,6 +206,15 @@
   --vf-pane-sticker-size: 22px;
   --vf-pane-sticker-edge: 1.5px;
   --vf-pane-sticker-ink: #1c1c1e;
+  /* §8 "Artifacts — the Artifacts shelf's contents", as amended 2026-12-03 (A3): the shelf's islands on the sheet's
+     grouped ground (iOS's grouped colours), their ring and their shadow by day; a favorite page's star disc; and the
+     public globe's ink (AP-D9 (a)), one value in both themes as the sticker's paper it stands on is */
+  --vf-shelf-ground: rgb(242 242 247 / 94%);
+  --vf-shelf-island: #ffffff;
+  --vf-shelf-island-ring: rgb(0 0 0 / 4%);
+  --vf-shelf-island-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 18px rgb(0 0 0 / 5%);
+  --vf-shelf-star-disc: rgb(0 0 0 / 55%);
+  --vf-public: #5856d6;
   --vf-coin-rim: conic-gradient(
     from 210deg,
     #fbfbfd,
@@ -628,6 +637,12 @@
      a deeper shadow */
   --vf-card-dim: 0.86;
   --vf-card-shade: 1.7;
+
+  /* §8 the shelf by night (A3): the islands dark on near-black, their ring white, no shadow */
+  --vf-shelf-ground: rgb(12 12 14 / 94%);
+  --vf-shelf-island: #1c1c1e;
+  --vf-shelf-island-ring: rgb(255 255 255 / 8%);
+  --vf-shelf-island-shadow: 0 0 0 transparent;
 
   /* §2.8 the face — the paper stays white; the pewter darkens with the room */
   --vf-sticker-shadow: rgb(0 0 0 / 50%);

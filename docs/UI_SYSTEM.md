@@ -79,6 +79,14 @@ The catalog currently mounts these shipping views directly:
   its stills are its own); its fieldd acts (open, keep, hide, Versions' read) never settle, and its
   "Open in ‹host›" is the shipping link, to the fixture's hosted address. The catalog's CSS may not
   own a `.vf-apps-*` rule (`ui-system-boundaries.test.ts`)
+- *added 2026-12-03 (track AP, A3):* the group above became the Apps shelf's ISLANDS — Favorites,
+  Recent, each project and No project, pages as cards with the maker's seal and apps as icons — on
+  the same adapter, which now also hands the shelf fixture apps through its port (the door that
+  publishes apps is another slice's). Its states are many (past the two-row fold, two makers, two
+  shared), few, none, night, reading, unbuilt and unconnected, at the sheet's 512 on its grouped
+  ground; the Hub's plate stands on Live's own island (`ShelfLiveIsland`, the shipping one). The
+  catalog's CSS may not own a `.vf-shelf-*` rule either, and the head's plates and the live head
+  stand the package circle at the head's left, where A3 put Apps' one door
 - Godview stage, monitor registry, tuning panel, unavailable terminal deck, and the complete
   swarm-circle state matrix — and, since GV-D1 (2026-10-11), Godview's head: the shipping
   `GodviewHeadView`, which the shipping monitor mounts, so every Godview specimen wears it and no
