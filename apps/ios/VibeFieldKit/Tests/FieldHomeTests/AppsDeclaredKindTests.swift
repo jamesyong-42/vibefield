@@ -255,6 +255,22 @@ struct AppsDeclaredKindTests {
     #expect(byPerson == .file && byPerson.spoken == "A file")
   }
 
+  @Test("PB-8b: a published page that names its maker wears the seal a History page of that maker wears, by one rule")
+  func sealByMaker() throws {
+    let catalog = AgentCatalog(entries: [])
+    let named = try ArtifactViewRow(
+      json: AppsLive.row("m", published: AppsLive.pagePublished("m", provider: "some-agent")))
+    let published = AppsMaker.of(AppsThing.of(named), catalog: catalog)
+    #expect(published == .agent(mark: "some-agent", label: "some-agent"))
+    #expect(published.spoken == "Made by some-agent")
+    let history = try Self.page("h", extra: ["provider": .string("some-agent")])
+    let found = AppsMaker.of(AppsThing.page(history), catalog: catalog)
+    #expect(found == published, "the same maker reads the same seal from either row")
+    let link = try ArtifactViewRow(json: AppsLive.link("l"))
+    let unnamed = AppsMaker.of(AppsThing.of(link), catalog: catalog)
+    #expect(unnamed == .someAgent, "a row naming none keeps the file's mark")
+  }
+
   @Test("a published page's card words: its project in Favorites, its day on its island")
   func cardWords() throws {
     let page = AppsThing.of(try Self.published("pub", at: 1_764_806_400_000, projectKey: "p-a"))

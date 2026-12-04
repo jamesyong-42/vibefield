@@ -1,5 +1,5 @@
 {
-  "//": "PB-8 — a URL PAGE: published as a link to a site VibeField does not serve. Its serve kind is `link`; it carries its own https `link` and NO `url` (no address, no port, no preview, no icon). It is open on every device whatever its origin's state (`openable`, `availability` `active`): the Mac's `artifact.reveal` hands `link` to the person's browser, never an app window; the phone opens `link` in Safari. Its second version is its second URL (a republish replaces the URL shown); a URL page keeps one, so `versions` is 1. An older reader refuses the row on its `kind` (the catalog reader drops it, never its slice).",
+  "//": "PB-8 — a URL PAGE: published as a link to a site VibeField does not serve. Its serve kind is `link`; it carries its own https `link` and NO `url` (no address, no port, no preview, no icon). It is open on every device whatever its origin's state (`openable`, `availability` `active`): the Mac's `artifact.reveal` hands `link` to the person's browser, never an app window; the phone opens `link` in Safari. Its second version is its second URL (a republish replaces the URL shown); a URL page keeps one, so `versions` is 1. An older reader refuses the row on its `kind` (the catalog reader drops it, never its slice). PB-8b (2026-12-04; AP-D4 (a)): `published.provider` names the agent that published the version on show, recorded at the publish in the catalog's vocabulary (a History page's `provider`), so one seal reads both rows; present only when an agent published it.",
   "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB2",
   "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FB2",
   "title": "example.com",
@@ -20,6 +20,7 @@
     "version": 2,
     "versions": 1,
     "by": "agent",
+    "provider": "claude",
     "kind": "page",
     "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
     "sessionId": "01JF0000000000000000000SES",

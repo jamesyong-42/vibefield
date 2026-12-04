@@ -161,7 +161,7 @@ public enum PublishedKind: String, Sendable, Equatable, CaseIterable {
 /// the row (the contracts' `.catch(undefined)`). AP-3 (2026-12-04): where it was made, five more fields each read on
 /// its own the same way — absent, the wrong type or a value outside its grammar is absent, never the facts.
 /// AP-7d (2026-12-04): PB-8's three, each read on its own the same way: the declared kind, a page's target id and an
-/// app's icon word.
+/// app's icon word. PB-8b (the same day): the agent that published it, `provider`.
 public struct ArtifactPublishedFacts: Sendable, Equatable {
   /// The version on show.
   public let version: Int64
@@ -177,6 +177,11 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
   /// The icon word an app's publish named (PB-8's `iconWord`, `AppIconWord`'s grammar). The phone draws nothing from
   /// it: an app's served picture already wears its glyph. Read on an app alone.
   public let iconWord: String?
+  /// PB-8b (2026-12-04) — the agent that published the version on show (`provider`, `AgentProviderId`'s grammar): the
+  /// catalog's id, the same word a History page's `provider` is, so a page's seal reads either row by one rule. Absent:
+  /// the person published it, an older home, or a word outside the grammar. An open grammar, never compared to a
+  /// literal (R23b).
+  public let provider: String?
   /// History's id of the agent session that last published it, and its root when it was delegated (`PublishedSessionId`:
   /// 1 to 256 characters). Replicated with the row.
   public let sessionId: String?
@@ -202,6 +207,7 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
     kind = declared
     pageId = declared == .page ? json?["pageId"]?.stringValue.flatMap { Self.isPageId($0) ? $0 : nil } : nil
     iconWord = declared == .app ? json?["iconWord"]?.stringValue.flatMap { Self.isIconWord($0) ? $0 : nil } : nil
+    provider = json?["provider"]?.stringValue.flatMap { Self.isProvider($0) ? $0 : nil }
     sessionId = Self.bounded(json?["sessionId"]?.stringValue)
     rootSessionId = Self.bounded(json?["rootSessionId"]?.stringValue)
     let project = Self.bounded(json?["projectKey"]?.stringValue).flatMap { key in
@@ -225,6 +231,19 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
   /// `MadeAppId`'s grammar, which a page's target id wears: 64 lowercase hex.
   static func isPageId(_ text: String) -> Bool {
     text.utf8.count == 64 && text.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
+  }
+
+  /// `AgentProviderId`'s bound.
+  static let providerChars = 128
+
+  /// `AgentProviderId`: 1 to 128 of ASCII letters, digits, `.`, `_` and `-`, led by a letter or a digit.
+  static func isProvider(_ text: String) -> Bool {
+    let bytes = Array(text.utf8)
+    guard let first = bytes.first, bytes.count <= providerChars else { return false }
+    let alnum: (UInt8) -> Bool = {
+      (0x41...0x5A).contains($0) || (0x61...0x7A).contains($0) || (0x30...0x39).contains($0)
+    }
+    return alnum(first) && bytes.allSatisfy { alnum($0) || $0 == 0x2E || $0 == 0x5F || $0 == 0x2D }
   }
 
   /// `AppIconWord`: 1 to 40 of lower-case ASCII letters, digits, hyphens and inner spaces.

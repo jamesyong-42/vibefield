@@ -190,23 +190,31 @@ enum AppsMaker: Equatable, Sendable {
   /// An HTML file with no agent behind it.
   case file
 
-  /// AP-7d (2026-12-04) — an agent the row does not name: a published page's row says an agent published it and
-  /// never which, so its seal wears the file's mark (DESIGN.md §8, AP-7d).
+  /// AP-7d (2026-12-04) — an agent the row does not name: a published row from before PB-8b says an agent published it
+  /// and never which, so its seal wears the file's mark (DESIGN.md §8, AP-7d).
   case someAgent
 
   static func of(_ row: IndexAppRow, catalog: AgentCatalog) -> AppsMaker {
-    guard let provider = row.provider, !provider.isEmpty else { return .file }
+    of(provider: row.provider, catalog: catalog) ?? .file
+  }
+
+  /// The one rule for a seal (AP-D4 (a)): a row's `provider` through the catalog, its mark and its label (R23b, never
+  /// a literal). Nil when the row names none.
+  static func of(provider: String?, catalog: AgentCatalog) -> AppsMaker? {
+    guard let provider, !provider.isEmpty else { return nil }
     let id = AgentProvider(rawValue: provider)
     let entry = catalog.entry(for: id)
     return .agent(mark: id.markKey(with: entry), label: id.displayName(with: entry))
   }
 
-  /// AP-7d — what made a card of either kind: a History page's agent through the catalog; a published page's "an
-  /// agent" or a file, by who published the one on show.
+  /// AP-7d — what made a card of either kind: a History page's agent through the catalog. PB-8b (2026-12-04): a
+  /// published row's maker by the same rule (`published.provider`, the catalog's id); with none, "an agent" or a file,
+  /// by who published the one on show.
   static func of(_ thing: AppsThing, catalog: AgentCatalog) -> AppsMaker {
     switch thing {
     case .page(let page): of(page, catalog: catalog)
-    case .app(let row), .published(let row): row.published?.by == agentWord ? .someAgent : .file
+    case .app(let row), .published(let row):
+      of(provider: row.published?.provider, catalog: catalog) ?? (row.published?.by == agentWord ? .someAgent : .file)
     }
   }
 

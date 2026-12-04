@@ -51,12 +51,14 @@ enum AppsLive {
 
   /// AP-7d — the published facts of a thing its publish declared a page.
   static func pagePublished(
-    _ id: String, by: String = "agent", projectKey: String? = nil, ink: Int64? = nil, pageId: String? = nil
+    _ id: String, by: String = "agent", projectKey: String? = nil, ink: Int64? = nil, pageId: String? = nil,
+    provider: String? = nil
   ) -> JSONValue {
     var fields: [String: JSONValue] = [
       "version": .int(1), "versions": .int(1), "by": .string(by), "kind": .string("page"),
       "pageId": .string(pageId ?? Self.pageId(id)),
     ]
+    if let provider { fields["provider"] = .string(provider) }
     if let projectKey { fields["projectKey"] = .string(projectKey) }
     if let ink { fields["ink"] = .int(ink) }
     return .object(fields)

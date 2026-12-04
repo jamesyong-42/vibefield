@@ -267,6 +267,7 @@ struct ArtifactViewShapesTests {
     #expect(facts.kind == .page && facts.iconWord == nil)
     #expect(facts.pageId == "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6")
     #expect(facts.projectKey == "r:01JF00000000000000000PROJ" && facts.ink == 4)
+    #expect(facts.provider == "claude", "PB-8b: the agent that published it, the catalog's id")
     let unknown = row.unknownFields.filter { $0 != "//" }
     #expect(unknown.isEmpty, "a fixture's note is its only word the row does not read")
   }
@@ -281,6 +282,7 @@ struct ArtifactViewShapesTests {
     let facts = try #require(row.published)
     #expect(facts.kind == .page && facts.version == 2 && facts.versions == 1)
     #expect(facts.pageId == "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6")
+    #expect(facts.provider == "claude")
     let unknown = row.unknownFields.filter { $0 != "//" }
     #expect(unknown.isEmpty)
   }
@@ -291,6 +293,7 @@ struct ArtifactViewShapesTests {
     #expect(row.kind == "folder" && !row.declaresPage)
     let facts = try #require(row.published)
     #expect(facts.kind == .app && facts.iconWord == "globe" && facts.pageId == nil)
+    #expect(facts.provider == "claude", "an app's facts carry its maker too; nothing draws it")
     let icon = try #require(row.icon)
     #expect(icon.pattern == "night" && icon.palette == "saturn-blue" && icon.glyph == "globe")
     let address = row.dealtIconURL(px: 256)
@@ -361,6 +364,31 @@ struct ArtifactViewShapesTests {
     good["iconWord"] = .string(String(repeating: "a", count: 40))
     let longest = try #require(ArtifactPublishedFacts(json: .object(good)))
     #expect(longest.iconWord?.count == 40)
+  }
+
+  @Test("PB-8b: the maker is read in AgentProviderId's grammar; a person's facts and an unreadable word name none")
+  func makerGrammar() throws {
+    let base: [String: JSONValue] = ["version": .int(1), "versions": .int(1), "by": .string("agent")]
+    for good in ["claude", "some-agent.v2_x", "9lives", String(repeating: "a", count: 128)] {
+      var fields = base
+      fields["provider"] = .string(good)
+      let facts = try #require(ArtifactPublishedFacts(json: .object(fields)))
+      #expect(facts.provider == good, "\(good)")
+    }
+    for bad: JSONValue in [
+      .string(""), .string("-lead"), .string("has space"), .string("dot/slash"),
+      .string(String(repeating: "a", count: 129)), .int(3),
+    ] {
+      var fields = base
+      fields["provider"] = bad
+      let facts = try #require(ArtifactPublishedFacts(json: .object(fields)))
+      #expect(facts.provider == nil, "\(bad)")
+      #expect(facts.version == 1, "the facts stand without it")
+    }
+    var person = base
+    person["by"] = .string("person")
+    let byPerson = try #require(ArtifactPublishedFacts(json: .object(person)))
+    #expect(byPerson.provider == nil)
   }
 
   @Test("AP-7d: a `link` row is a URL page: its link is read, it has no URL and no icon, and it is a page")
