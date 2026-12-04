@@ -5,7 +5,9 @@ import {
   AT_WORK_SHADER_TOKENS,
   atWorkShaderColours,
 } from "../src/field/desk/at-work/at-work-shader";
-import { colourOf } from "../src/frame/cards/press/press-colours";
+import { BACK_MARK } from "../src/frame/cards/press/back-mark";
+import { colourOf, pressColours } from "../src/frame/cards/press/press-colours";
+import { PRESS_TOKENS } from "../src/frame/cards/press/press-numbers";
 
 // A TOKEN'S COLOUR AS THE ROOT SPELLS IT (GP-6f, 2026-12-04). The press and the desk's at-work marks read their
 // colours off the root's tokens as text (`rootToken`: an unregistered custom property answers as written). The text is
@@ -70,5 +72,31 @@ describe("the at-work marks' colours, read off a built app's root", () => {
         name === AT_WORK_SHADER_TOKENS.cut ? "" : (BUILT[name] ?? ""),
       ),
     ).toBeNull();
+  });
+});
+
+describe("the cards' press, read off a built app's root", () => {
+  // The same reader, the same end: the pressed band carries its own alpha (`--vf-card-press-deboss`), which the built
+  // stylesheet holds as eight hex digits (read in `dist/renderer/assets/*.css`, 2026-12-04). Refused, it left the
+  // press with no colours: no print and no lamp in a build, the cards on their flat stock.
+  const BUILT: Record<string, string> = {
+    [PRESS_TOKENS.paper]: "#f4efe5",
+    [PRESS_TOKENS.field]: "#2d4824",
+    [PRESS_TOKENS.rule]: "#eee4c8",
+    [PRESS_TOKENS.deboss]: "#14240e29",
+    "--vf-mark-rose": "#ff0054",
+    "--vf-mark-mint": "#00f59b",
+    "--vf-mark-cobalt": "#083cff",
+  };
+
+  it("names every light the back's mark reads", () => {
+    for (const [token] of BACK_MARK.lights) expect(BUILT[token], token).toBeDefined();
+  });
+
+  it("has its colours: the band as the stylesheet spells it, alpha and all", () => {
+    const colours = pressColours((name) => BUILT[name] ?? "");
+    expect(colours).not.toBeNull();
+    expect(colours?.deboss).toBe("#14240e29");
+    expect(colours?.paper).toEqual([244, 239, 229]);
   });
 });
