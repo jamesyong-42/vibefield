@@ -64,7 +64,7 @@ function channels(hex: string): [number, number, number, number] {
   ];
 }
 
-function storage(device: GPUDevice, label: string, values: Float32Array): GPUBuffer {
+function storage(device: GPUDevice, label: string, values: Float32Array<ArrayBuffer>): GPUBuffer {
   const buffer = device.createBuffer({
     label,
     size: Math.max(16, values.byteLength),
