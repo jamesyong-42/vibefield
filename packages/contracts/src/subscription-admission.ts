@@ -89,6 +89,13 @@ export const SUBSCRIPTION_ADMISSION: Readonly<Record<string, SubscriptionAdmissi
     reason:
       "The live artifact catalog is one whole value, held at most twice by a window (counted), under the default holders.",
   },
+  // PB-2 (2026-12-03) — a desktop's public door and its shares: one whole value, as the live catalog is.
+  "artifact.share.subscribe": {
+    class: "one",
+    identity: {},
+    reason:
+      "A desktop's public door and its shares ride one whole value, held by a window or a phone under the default holders.",
+  },
   "device.subscribe": {
     class: "one",
     identity: {},

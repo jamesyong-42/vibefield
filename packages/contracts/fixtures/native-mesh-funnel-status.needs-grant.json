@@ -1,0 +1,6 @@
+{
+  "state": "needsGrant",
+  "ports": [],
+  "enableUrl": "https://login.tailscale.com/f/funnel?node=nodeid",
+  "text": "Funnel is not enabled on your tailnet."
+}

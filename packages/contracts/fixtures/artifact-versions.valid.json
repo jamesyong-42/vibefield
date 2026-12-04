@@ -1,0 +1,22 @@
+{
+  "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "current": 2,
+  "versions": [
+    {
+      "version": 2,
+      "digest": "8f3c2a7d9b1e4f6a0c5d8e2b7a9f1c3e5d7b9a1c3e5f7d9b1a3c5e7f9d1b3a5c",
+      "files": 12,
+      "bytes": 482113,
+      "publishedAt": 1796340000000,
+      "by": "agent"
+    },
+    {
+      "version": 1,
+      "digest": "1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d",
+      "files": 11,
+      "bytes": 470021,
+      "publishedAt": 1796330000000,
+      "by": "agent"
+    }
+  ]
+}

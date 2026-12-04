@@ -3648,5 +3648,375 @@ export const SERVED_TOOLS = [
       ],
       "additionalProperties": true
     }
+  },
+  {
+    "name": "artifacts_list",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-1",
+    "description": "List the apps published on this computer: each one's id, name, the version on show, its address, and whether it is yours to update. Only the user shares an app.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "version": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "versions": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "state": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "yours": {
+                "type": "boolean"
+              },
+              "public": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version",
+              "versions",
+              "state",
+              "yours"
+            ],
+            "additionalProperties": true
+          },
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "apps"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "artifact_preview",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-1",
+    "description": "Check a built folder before you publish it, as publish would: an index.html at its root, no links, within the size limits, and every page and stylesheet using relative URLs, because a shared app is served under a path. Keeps and serves nothing.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "ready": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "file": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "line": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            },
+            "required": [
+              "problem"
+            ],
+            "additionalProperties": true
+          },
+          "maxItems": 16
+        },
+        "unscanned": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "ready",
+        "name",
+        "files",
+        "bytes",
+        "problems"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "artifact_publish",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-1",
+    "description": "Publish a built folder (absolute, with index.html at its root) as an app the user opens on their computer and phone. VibeField keeps a copy as a version. Write the id it returns into the folder's vibefield.app.json as \"id\", so your next publish adds a version. Only the user can make it public.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "unchanged": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "state"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "artifact_update",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-1",
+    "description": "Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "folder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "id",
+        "folder"
+      ],
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "unchanged": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "state"
+      ],
+      "additionalProperties": true
+    }
+  },
+  {
+    "name": "artifact_unpublish",
+    "family": "artifacts",
+    "category": "artifacts",
+    "audience": "agent",
+    "scope": "device",
+    "slice": "PB-1",
+    "description": "Remove one of your apps and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": true
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "additionalProperties": true
+    }
   }
 ] as const;

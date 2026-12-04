@@ -10,6 +10,7 @@ import {
   FILE_TRANSFER_ROOTS,
   NATIVE_FLOOR_TICK,
   PORTS,
+  PUBLIC_SHARE,
 } from "./registries";
 
 // Management channel (design-01 §5.2, M2 subset): native.lifecycle.* + the mesh
@@ -962,8 +963,57 @@ export const ServeTarget = z.discriminatedUnion("kind", [
       kind: z.literal("routes"),
     })
     .passthrough(),
+  /** PB-2 (PB-D5 (a), 2026-11-26) — the Mac's ONE public door: a Funnel serve (truffle 0.7.31, RFC 033) on
+   * MESH_PUBLIC.LISTEN_PORT, TLS, with no allow-list (no public caller has a login), whose whole surface is
+   * `ServeConfig.publicRoutes`, one per shared app or page. An empty list is the door open and empty, answering 404 to
+   * every path: it opens before the first share is routed and stays open while routes change in place
+   * (`native.mesh.serve.update`). The floor composes the config: a caller names no port, no TLS and no allow. */
+  z
+    .object({
+      kind: z.literal("public"),
+    })
+    .passthrough(),
 ]);
 export type ServeTarget = z.infer<typeof ServeTarget>;
+
+/** PB-2 — the floor's half of the public door (`PUBLIC_SHARE` in registries.ts is the product's), generated into Rust
+ * (`registries::mesh_public`):
+ *  - LISTEN_PORT: the door's one port (Funnel serves 443, 8443 and 10000; VibeField uses 443, so a link has no port).
+ *  - ROUTES_MAX: truffle's route bound per serve (`[TOO_MANY_ROUTES]`), checked here first.
+ *  - ROUTE_PREFIX, KEY_PATTERN: a public route's prefix is ROUTE_PREFIX then one key in KEY_PATTERN, with no trailing
+ *    slash (a trailing slash never matched in the pinned engine, TM-2b); the floor refuses any other.
+ *  - STATE_UNSUPPORTED: `UnavailableDetails.state` when this node cannot open a public door or change routes in place
+ *    (a sidecar below protocol 15, which the core names `Unsupported`), and the funnel doors' answer with no node. */
+export const MESH_PUBLIC = {
+  SERVICE: "mesh",
+  STATE_UNSUPPORTED: "public-unsupported",
+  LISTEN_PORT: 443,
+  ROUTES_MAX: 1024,
+  ROUTE_PREFIX: PUBLIC_SHARE.PATH_PREFIX,
+  KEY_PATTERN: `^[a-z2-7]{${PUBLIC_SHARE.KEY_CHARS}}$`,
+} as const;
+
+/** One key of the public door: lowercase base32, MESH_PUBLIC.KEY_PATTERN. */
+export const PublicShareKey = z.string().regex(new RegExp(MESH_PUBLIC.KEY_PATTERN));
+export type PublicShareKey = z.infer<typeof PublicShareKey>;
+
+/** A public route's prefix: `/s/<key>`, no trailing slash. */
+export const PUBLIC_ROUTE_PREFIX_PATTERN = `^\\/s\\/[a-z2-7]{${PUBLIC_SHARE.KEY_CHARS}}$`;
+
+/** PB-2 — one route of the public door: a shared app's or page's kept folder, served as static files under
+ * `/s/<key>` (truffle strips the prefix for a folder, and answers `/s/<key>` with a redirect to `/s/<key>/`, T-4),
+ * with its own response headers (the app's policy, `Referrer-Policy: no-referrer` among them, so a key never leaves in
+ * a `Referer`). DELIBERATELY a folder and nothing else: no target URL, no allow-list, no non-loopback reach. The
+ * folder is absolute; fieldd names only folders it keeps. */
+export const PublicServeRoute = z
+  .object({
+    prefix: z.string().regex(new RegExp(PUBLIC_ROUTE_PREFIX_PATTERN)),
+    dir: z.string().min(1),
+    fallback: z.literal("/index.html").optional(),
+    headers: ServeHeaders.optional(),
+  })
+  .passthrough();
+export type PublicServeRoute = z.infer<typeof PublicServeRoute>;
 
 export const ServeConfig = z
   .object({
@@ -986,6 +1036,9 @@ export const ServeConfig = z
      * would silently fall back to a default target — a caller with nothing to
      * publish removes the serve instead, which is what fieldd's driver does. */
     routes: z.array(ServeRoute).optional(),
+    /** PB-2 — the public door's routes. ONLY meaningful for `target.kind: "public"`, where they are its whole surface
+     * and may be empty; the floor refuses them on any other kind. */
+    publicRoutes: z.array(PublicServeRoute).max(MESH_PUBLIC.ROUTES_MAX).optional(),
     /** Optional app-owned static preview root mounted ahead of the source route. */
     previewDir: z.string().min(1).optional(),
     /** MA-3f (DR-D11 (a)) — response headers set on every response of this serve, the page and its
@@ -1029,6 +1082,52 @@ export const ServeEntry = z
   })
   .passthrough();
 export type ServeEntry = z.infer<typeof ServeEntry>;
+
+/** PB-2 — `native.mesh.serve.update`: replace a PUBLIC serve's routes in place (truffle 0.7.31 `proxy().update`, RFC
+ * 033's live routes). The listener never closes: a route equal in both tables keeps its requests, a route gone answers
+ * 404 at once, so opening or stopping one share never drops another's visitors. The WHOLE table, never a patch; an
+ * empty one keeps the door open and answers 404 to every path. Only a serve added with `target.kind: "public"` may be
+ * updated; any other is refused PRECONDITION_FAILED. An unknown id is NOT_FOUND, as `serve.remove` answers. A node that
+ * cannot change routes in place answers UNAVAILABLE `{service: "mesh", state: MESH_PUBLIC.STATE_UNSUPPORTED}`. */
+export const NativeMeshServeUpdateParams = z
+  .object({
+    serveId: z.string().min(1),
+    publicRoutes: z.array(PublicServeRoute).max(MESH_PUBLIC.ROUTES_MAX),
+  })
+  .passthrough();
+export type NativeMeshServeUpdateParams = z.infer<typeof NativeMeshServeUpdateParams>;
+
+export const NativeMeshServeUpdateResult = z
+  .object({
+    serveId: z.string().min(1),
+    /** the routes the door now serves */
+    routes: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type NativeMeshServeUpdateResult = z.infer<typeof NativeMeshServeUpdateResult>;
+
+/** PB-2 — whether this node may open a public door (truffle 0.7.31 `funnel().status()`, `FunnelState`):
+ * `ready`; `needsHttps` (HTTPS certificates are off for the tailnet); `needsGrant` (the tailnet's policy gives this node
+ * no funnel attribute: a person approves it once, at `enableUrl` when control gives one); `unavailable` (control offers
+ * no way, or could not be asked: `reason`, in control's or truffle's words). A reader takes a state it does not know as
+ * `unavailable`. */
+export const NATIVE_FUNNEL_STATES = ["ready", "needsHttps", "needsGrant", "unavailable"] as const;
+export const NativeMeshFunnelState = z.enum(NATIVE_FUNNEL_STATES);
+export type NativeMeshFunnelState = z.infer<typeof NativeMeshFunnelState>;
+
+/** `native.mesh.funnel.status`'s answer and each frame of `native.mesh.funnel.subscribe`: the node's Funnel status as
+ * truffle reports it. `ports` are the ports the tailnet lets this node funnel; `text` is control's own words for the
+ * step. A node that is not running answers UNAVAILABLE MESH_NOT_UP, as the other mesh doors do. */
+export const NativeMeshFunnelStatus = z
+  .object({
+    state: NativeMeshFunnelState,
+    ports: z.array(z.number().int().min(1).max(65535)),
+    enableUrl: z.string().min(1).optional(),
+    text: z.string().optional(),
+    reason: z.string().optional(),
+  })
+  .passthrough();
+export type NativeMeshFunnelStatus = z.infer<typeof NativeMeshFunnelStatus>;
 
 // ---- MeshData lanes (C6 / D5) ----
 //

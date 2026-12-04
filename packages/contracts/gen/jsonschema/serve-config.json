@@ -891,6 +891,19 @@
             "kind"
           ],
           "additionalProperties": true
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "public"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": true
         }
       ]
     },
@@ -910,6 +923,60 @@
       "required": [
         "prefix",
         "targetPort"
+      ],
+      "additionalProperties": true
+    },
+    "ServeHeader": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192,
+          "pattern": "^[\\x21-\\x7e](?:[\\x21-\\x7e \\t]*[\\x21-\\x7e])?$"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "additionalProperties": true
+    },
+    "ServeHeaders": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ServeHeader"
+      },
+      "maxItems": 32
+    },
+    "PublicServeRoute": {
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "pattern": "^\\/s\\/[a-z2-7]{26}$"
+        },
+        "dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fallback": {
+          "type": "string",
+          "const": "/index.html"
+        },
+        "headers": {
+          "$ref": "#/definitions/ServeHeaders"
+        }
+      },
+      "required": [
+        "prefix",
+        "dir"
       ],
       "additionalProperties": true
     },

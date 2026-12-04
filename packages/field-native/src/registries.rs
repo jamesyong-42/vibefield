@@ -96,6 +96,18 @@ pub mod mesh_file_transfer {
     pub const PROGRESS_MIN_INTERVAL_MS: u64 = 500;
 }
 
+/// PB-2 — the public door's floor half (contracts mgmt.ts `MESH_PUBLIC`): its port, truffle's
+/// route bound, the route prefix and the key's grammar, and the word for a node that cannot
+/// open one. One authority with fieldd's share service; see mgmt.ts.
+pub mod mesh_public {
+    pub const SERVICE: &str = "mesh";
+    pub const STATE_UNSUPPORTED: &str = "public-unsupported";
+    pub const LISTEN_PORT: u64 = 443;
+    pub const ROUTES_MAX: u64 = 1024;
+    pub const ROUTE_PREFIX: &str = "/s/";
+    pub const KEY_PATTERN: &str = "^[a-z2-7]{26}$";
+}
+
 /// DR-2a — the drive's bounds (`DRIVE_LIMITS`): the object cap the floor hands its node's
 /// file transfer, the lane record and the pulls in flight. One authority with fieldd and
 /// mille-drive's open; see registries.ts.
@@ -353,7 +365,7 @@ pub mod layout {
     pub const ARTIFACT_PREVIEWS_DIR: &[&str] = &["artifacts", "previews"];
     pub const ARTIFACT_MADE_DIR: &[&str] = &["artifacts", "made"];
     pub const ARTIFACT_MADE_PREVIEWS_DIR: &[&str] = &["artifacts", "made-previews"];
-    pub const ARTIFACT_DEALT_ICONS_DIR: &[&str] = &["artifacts", "dealt-icons"];
+    pub const ARTIFACT_PUBLISHED_DIR: &[&str] = &["artifacts", "published"];
     pub const AUDIT_DIR: &[&str] = &["audit"];
     pub const PLUGINS_INSTALLED_DIR: &[&str] = &["plugins", "installed"];
     pub const PLUGIN_RECORDS_FILE: &[&str] = &["fieldd", "plugins", "install-records.json"];
@@ -461,7 +473,7 @@ pub mod layout {
         ("ARTIFACT_PREVIEWS_DIR", ARTIFACT_PREVIEWS_DIR),
         ("ARTIFACT_MADE_DIR", ARTIFACT_MADE_DIR),
         ("ARTIFACT_MADE_PREVIEWS_DIR", ARTIFACT_MADE_PREVIEWS_DIR),
-        ("ARTIFACT_DEALT_ICONS_DIR", ARTIFACT_DEALT_ICONS_DIR),
+        ("ARTIFACT_PUBLISHED_DIR", ARTIFACT_PUBLISHED_DIR),
         ("AUDIT_DIR", AUDIT_DIR),
         ("PLUGINS_INSTALLED_DIR", PLUGINS_INSTALLED_DIR),
         ("PLUGIN_RECORDS_FILE", PLUGIN_RECORDS_FILE),

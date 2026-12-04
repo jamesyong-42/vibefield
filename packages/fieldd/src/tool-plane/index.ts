@@ -178,6 +178,7 @@ const ROOM_WORDS: Record<ToolFamily, string> = {
   object: "work the objects you placed or the user handed you",
   you: "reach the user",
   pages: "use the browser pages you open or the user hands you",
+  artifacts: "publish apps from built folders",
 };
 
 /** §6's paragraph for a caller that holds the desk's rows: every harness that shows a server's instructions shows these

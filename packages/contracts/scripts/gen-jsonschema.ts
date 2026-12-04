@@ -134,6 +134,7 @@ import {
   LogValueV1,
   PluginLogProvenanceV1,
 } from "../src/logging";
+import { ServeHeader, ServeHeaders } from "../src/made-app-network";
 import {
   DesiredState,
   DesiredTerminal,
@@ -195,6 +196,10 @@ import {
   NativeHealth,
   NativeMarksSetParams,
   NativeMarksSetResult,
+  NativeMeshFunnelState,
+  NativeMeshFunnelStatus,
+  NativeMeshServeUpdateParams,
+  NativeMeshServeUpdateResult,
   NativePrepareRestartParams,
   NativePrepareRestartResult,
   NativeRestartReason,
@@ -211,6 +216,7 @@ import {
   ObservedWorker,
   PeerInfo,
   PingAck,
+  PublicServeRoute,
   ServeConfig,
   ServeEntry,
   ServeRoute,
@@ -303,6 +309,11 @@ const BASE_SHARED = {
   // TM-2 (F-H3) — the routes serve's per-route shape, named for the same
   // typify reason as everything else here.
   ServeRoute,
+  // PB-2 — the public door's route, and the response headers it shares with the folder serve
+  // (`ServeConfig.headers`): embedded twice, so named, or the second copy dedupes into a nested $ref.
+  ServeHeader,
+  ServeHeaders,
+  PublicServeRoute,
   ServeConfig,
   ServeEntry,
   MeshLaneClass,
@@ -539,6 +550,12 @@ const bundle = tightenLoggingWireSchema(
       NativeFileTransferRow,
       NativeFileTransferSnapshot,
       NativeFileTransferDelta,
+      // PB-2 — the public door's floor seam (mgmt.ts): routes replaced in place, and the node's Funnel status. Bundle-
+      // only: no other seam's entry embeds them; the state is named because the status and its frames share it.
+      NativeMeshServeUpdateParams,
+      NativeMeshServeUpdateResult,
+      NativeMeshFunnelState,
+      NativeMeshFunnelStatus,
       // OB custody — the floor's half (mgmt.ts): its bootstrap line and the marks verb. Bundle-only
       // for the same reason: no other seam's entry embeds them. The secret is custody.ts's
       // `CustodySecret`, named so the floor reads one typed, pattern-checked string. The hello

@@ -1034,6 +1034,86 @@ export const MADE_APP_VIEW = {
   REFUSED_LOCAL_POLICY: "policy-unreadable",
 } as const;
 
+/** PB-1 (track PB, Publish and Share; PB-D2 (a), PB-D3 (a), ruled 2026-11-26) — what publishing a built folder may
+ * hold, and the words its refusals carry. A published app is an AH artifact whose source is a VERSION VibeField keeps:
+ * the built folder copied once by the files worker (EL2: the bytes never enter fieldd's control process) into
+ * `LAYOUT.ARTIFACT_PUBLISHED_DIR/<artifactId>/<versionDigest>/`, and never the project folder.
+ *  - FILES, BYTES, FILE_BYTES, DEPTH, PATH_BYTES: one version's bounds. A built app past them is refused with the
+ *    bound named; nothing is cut. Provisional, set 2026-12-03 above what a built single-page app is.
+ *  - VERSIONS_KEPT: the versions one app keeps. A publish past it drops the oldest that is not current.
+ *  - SCAN_BYTES: the largest `.html` or `.css` file publish reads for root-absolute URLs; a larger one is copied and
+ *    not read, and the answer says so.
+ *  - PROBLEMS: the most problems one answer names.
+ *  - SERVICE and the STATE_* words: `UnavailableDetails` of a publish that cannot run now.
+ *  - The PROBLEM_* words: why a folder cannot be published as it is, each one an act its agent can take.
+ * TS-only: the files worker and fieldd read it, the floor never. */
+export const APP_PUBLISH = {
+  FILES: 5_000,
+  BYTES: 256 * 1024 * 1024,
+  FILE_BYTES: 64 * 1024 * 1024,
+  DEPTH: 32,
+  PATH_BYTES: 1_024,
+  VERSIONS_KEPT: 20,
+  SCAN_BYTES: 4 * 1024 * 1024,
+  PROBLEMS: 16,
+  SERVICE: "publish",
+  STATE_FILES_DOWN: "files-unavailable",
+  STATE_NOT_STARTED: "starting",
+  /** this Mac has no linked Tailscale login, so nothing can serve an app it publishes */
+  STATE_NOT_LINKED: "not-linked",
+  /** the folder is not there, or is not a folder */
+  PROBLEM_NO_FOLDER: "no-folder",
+  /** no `index.html` at the folder's root */
+  PROBLEM_NO_INDEX: "no-index",
+  /** a symbolic link, or anything that is neither a file nor a folder */
+  PROBLEM_LINK: "link",
+  /** a page loads or links a root-absolute URL (`/assets/x.js`), which breaks under a shared link's path */
+  PROBLEM_ABSOLUTE_URL: "absolute-url",
+  PROBLEM_TOO_MANY_FILES: "too-many-files",
+  PROBLEM_TOO_LARGE: "too-large",
+  PROBLEM_FILE_TOO_LARGE: "file-too-large",
+  PROBLEM_TOO_DEEP: "too-deep",
+  PROBLEM_LONG_PATH: "long-path",
+  /** a name that is not plain UTF-8 or holds a character a path cannot carry */
+  PROBLEM_NAME: "bad-name",
+  /** a file or folder publish could not read */
+  PROBLEM_UNREADABLE: "unreadable",
+} as const;
+
+/** PB-2 (PB-D5 (a): one door on your Mac, apps under paths; PB-D6 (a), PB-D7 (b), PB-D8 (a); ruled 2026-11-26 and
+ * 2026-12-03) — the public door's product words. ONE public serve per Mac (truffle 0.7.31's Funnel, port 443, TLS,
+ * no allow-list), every shared app or page at a secret path of its own: `/s/<key>/`, where `<key>` is KEY_CHARS of
+ * lowercase base32 drawn from 130 random bits (PB-L6: the address is public, the key is the secret).
+ *  - SERVE_ID, SERVE_NAME: the door's engine identity and the name truffle carries. Inside AH's `artifact-`
+ *    namespace, so MeshClient adopts it across a fieldd restart and never removes it as a stray.
+ *  - PATH_PREFIX: every shared route's first segment.
+ *  - OPENING_MS: how long a share reads `opening` after the door first opened: the first reach of a new public name
+ *    takes about 40 s (truffle's live check S3, 2026-11-27: 42 s on a fresh node).
+ *  - SHARES: the most shares one Mac holds open: truffle's route bound (1024) less room.
+ *  - SERVICE and the REASON_* words: why a share cannot open now (`ShareView.reason`), each said in DESIGN.md §9.
+ * TS-only; the floor's half is mgmt.ts' MESH_PUBLIC. */
+export const PUBLIC_SHARE = {
+  SERVE_ID: "artifact-public-door",
+  SERVE_NAME: "public-door",
+  PATH_PREFIX: "/s/",
+  KEY_CHARS: 26,
+  OPENING_MS: 45_000,
+  SHARES: 1_000,
+  SERVICE: "share",
+  /** this Mac has no linked Tailscale login, so it has no node to open a door on */
+  REASON_NOT_LINKED: "not-linked",
+  /** the node is not running */
+  REASON_NO_MESH: "no-mesh",
+  /** this Mac's floor or sidecar cannot open a public door (an older build) */
+  REASON_NOT_SUPPORTED: "not-supported",
+  /** the tailnet's control server offers no way to turn it on (its own words in `text`) */
+  REASON_CONTROL: "control",
+  /** VibeField does not hold the app's or the page's file */
+  REASON_NO_FILE: "no-file",
+  /** the door was asked and did not open */
+  REASON_FAILED: "failed",
+} as const;
+
 /** DR-2a (`draft/thinking-drive.md` v0.3, DR-L8: "a drive still copying, an object not yet held, a desktop out of
  * room, and a sibling release not yet adopted each say so") — the drive's honest refusal vocabulary
  * (`DriveUnavailableDetails`, drive.ts): `UnavailableDetails.service` on every refusal, and the states a reader
@@ -2786,6 +2866,10 @@ export const LAYOUT = {
    * live-artifact previews. After each capture fieldd hard-links the JPEG from ARTIFACT_PREVIEWS_DIR into
    * `made-previews/<previewId>/thumbnail.jpg` (`fs.link`, never a read), and removes a hidden app's link. */
   ARTIFACT_MADE_PREVIEWS_DIR: ["artifacts", "made-previews"],
+  /** PB-1 (PB-D2 (a), 2026-11-26) — the published apps' kept versions: `published/<artifactId>/<versionDigest>/`, each
+   * a built folder the files worker copied once and never changes (a `.staging-*` folder beside them while one is
+   * copied). fieldd names the folders and opens no file in them (EL2); truffle serves them. */
+  ARTIFACT_PUBLISHED_DIR: ["artifacts", "published"],
   /** A2 (2026-12-03) — where Electron main writes the dealt icons it draws (`shell.icons.draw`):
    * `dealt-icons/v<ENGINE>/<variant>/<px>.png` for the served squares, and `.../<variant>/mac/<px>.png` for the Mac
    * icon file's drawings (IN-1). Main's own folder, never served: fieldd hard-links the served squares into

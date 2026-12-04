@@ -1,0 +1,20 @@
+{
+  "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "title": "Trip Planner",
+  "kind": "folder",
+  "originDeviceId": "01J00000000000000000000001",
+  "originDeviceName": "studio",
+  "originBootId": "fieldd-a1b2c3d4e5f60718",
+  "originOnline": true,
+  "url": "https://studio.tail1234.ts.net:17180",
+  "openable": true,
+  "advertisedAvailability": "active",
+  "availability": "active",
+  "availabilityAt": 1796340000002,
+  "editable": true,
+  "publishedAt": 1796330000000,
+  "updatedAt": 1796340000001,
+  "published": { "version": 2, "versions": 2, "by": "agent" },
+  "public": true
+}

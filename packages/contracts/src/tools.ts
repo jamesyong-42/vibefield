@@ -71,6 +71,17 @@ import {
   PagesWaitForTextInput,
   PagesWaitMsInput,
 } from "./pages";
+import {
+  ArtifactPreviewInput,
+  ArtifactPreviewOutput,
+  ArtifactPublishInput,
+  ArtifactPublishOutput,
+  ArtifactsListInput,
+  ArtifactsListOutput,
+  ArtifactUnpublishInput,
+  ArtifactUnpublishOutput,
+  ArtifactUpdateInput,
+} from "./publish";
 
 // The tool plane (track MT; `draft/thinking-tool-plane.md`, ruled by James on its page 2026-10-30 21:19–21:20Z; the
 // plan is `draft/tool-plane/IMPLEMENTATION.md` §3). Every tool VibeField offers an agent is ONE ROW here, served by the
@@ -97,6 +108,7 @@ export const TOOL_FAMILIES = [
   "object",
   "you",
   "pages",
+  "artifacts",
 ] as const;
 export type ToolFamily = (typeof TOOL_FAMILIES)[number];
 
@@ -111,7 +123,7 @@ export const TOOL_SCOPES = ["profiles", "device", "object", "self"] as const;
 export type ToolScope = (typeof TOOL_SCOPES)[number];
 
 /** The slice that builds a row (the compose plane's order; MT-1 onward adds its own). */
-export const TOOL_SLICES = ["CP-1", "CP-2", "CP-3", "CP-4", "OB-3", "EY-2"] as const;
+export const TOOL_SLICES = ["CP-1", "CP-2", "CP-3", "CP-4", "OB-3", "EY-2", "PB-1"] as const;
 export type ToolSlice = (typeof TOOL_SLICES)[number];
 
 /** The facts a refusal names in its `fact`, so the model can act on it (the study's §8). The first eight are the
@@ -195,6 +207,18 @@ const PAGES = {
   audience: "agent",
   object: "vibefield.browser-pane",
   slice: "EY-2",
+} as const;
+
+// PB-1 (track PB; PB-D2 (a), PB-D3 (a), ruled 2026-11-26) — the artifacts room, MT-2's five verbs (`thinking-tool-plane.md`
+// §4): every agent's (MT-D2), held to this desktop (`device`). An agent publishes a built folder as a version VibeField
+// keeps, and changes only the apps an agent published under an Agent Profile it holds. NO row shares, and no row's
+// argument does: a public link is the person's press alone (PB-L2, EL7).
+const ARTIFACTS = {
+  family: "artifacts",
+  category: "artifacts",
+  audience: "agent",
+  scope: "device",
+  slice: "PB-1",
 } as const;
 
 /** Every row, in the version 2 page's order with the new rooms after it. History and the projects list are the `agent`
@@ -761,6 +785,47 @@ export const TOOLS: readonly ToolDef[] = [
     description:
       "Close the pages you opened. Pages the user handed you go back to them, their panes left open. You can open a page again later.",
   },
+  {
+    name: "artifacts_list",
+    ...ARTIFACTS,
+    readOnly: true,
+    description:
+      "List the apps published on this computer: each one's id, name, the version on show, its address, and whether it is yours to update. Only the user shares an app.",
+  },
+  {
+    name: "artifact_preview",
+    ...ARTIFACTS,
+    readOnly: true,
+    description:
+      "Check a built folder before you publish it, as publish would: an index.html at its root, no links, within the size limits, and every page and stylesheet using relative URLs, because a shared app is served under a path. Keeps and serves nothing.",
+  },
+  {
+    name: "artifact_publish",
+    ...ARTIFACTS,
+    readOnly: false,
+    destructive: false,
+    idempotent: true,
+    description:
+      'Publish a built folder (absolute, with index.html at its root) as an app the user opens on their computer and phone. VibeField keeps a copy as a version. Write the id it returns into the folder\'s vibefield.app.json as "id", so your next publish adds a version. Only the user can make it public.',
+  },
+  {
+    name: "artifact_update",
+    ...ARTIFACTS,
+    readOnly: false,
+    destructive: false,
+    idempotent: true,
+    description:
+      "Publish a new version of one of your apps from a built folder. The app keeps its address; the older versions are kept and the user can go back to one.",
+  },
+  {
+    name: "artifact_unpublish",
+    ...ARTIFACTS,
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    description:
+      "Remove one of your apps and every version VibeField kept of it. Its address stops answering, and a link the user shared closes.",
+  },
 ];
 
 /** Each served row's input and output: a row the server lists has an entry here, and the rest arrive with their slices. */
@@ -820,6 +885,12 @@ export const TOOL_SCHEMAS = {
   browser_tab_close: { input: PagesPageInput, output: PagesClosedOutput },
   browser_eval: { input: PagesEvalInput, output: PagesActOutput },
   browser_close: { input: PagesNoInput, output: PagesClosedOutput },
+  // PB-1 (the artifacts room; publish.ts)
+  artifacts_list: { input: ArtifactsListInput, output: ArtifactsListOutput },
+  artifact_preview: { input: ArtifactPreviewInput, output: ArtifactPreviewOutput },
+  artifact_publish: { input: ArtifactPublishInput, output: ArtifactPublishOutput },
+  artifact_update: { input: ArtifactUpdateInput, output: ArtifactPublishOutput },
+  artifact_unpublish: { input: ArtifactUnpublishInput, output: ArtifactUnpublishOutput },
 } as const satisfies Record<string, { input: z.ZodTypeAny; output: z.ZodTypeAny }>;
 
 export type ServedToolName = keyof typeof TOOL_SCHEMAS;

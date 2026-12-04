@@ -1,0 +1,15 @@
+{
+  "serveId": "artifact-public-door",
+  "name": "public-door",
+  "target": { "kind": "public" },
+  "publicRoutes": [
+    {
+      "prefix": "/s/k4fh2q7xwmrb5d3nyc6ta2pz4e",
+      "dir": "/var/lib/vibefield/users/u1/artifacts/published/01ARZ3NDEKTSV4RRFFQ69G5FAV/8f3c2a7d9b1e4f6a0c5d8e2b7a9f1c3e5d7b9a1c3e5f7d9b1a3c5e7f9d1b3a5c",
+      "headers": [
+        { "name": "Content-Security-Policy", "value": "default-src 'self'" },
+        { "name": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
+  ]
+}

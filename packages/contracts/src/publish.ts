@@ -1,0 +1,451 @@
+import { z } from "zod";
+import { ARTIFACT_LIMITS, ArtifactId, ArtifactTitle, Blake3Hex, MadeAppId } from "./artifacts";
+import { VibefieldAppManifest } from "./made-app-network";
+import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
+
+// ── PB-1 Publish and PB-2 Share (track PB, `Publish and Share`; ruled by James 2026-11-26 and 2026-12-03: PB-D2 (a) a
+// built folder kept as a version, PB-D3 (a) an agent publishes and never shares, PB-D5 (a) one public door per Mac with
+// apps under paths, PB-D6 (a) a visitor gets just the app, PB-D7 (b) a link lives until you stop it, PB-D8 (a) you
+// share from the Mac and the phone; The App Window's AW-D4 (a): the first Share asks nothing more) ──
+//
+// A PUBLISHED APP is an AH artifact (`ArtifactId`, its title, its port for life, its login gate, its row on
+// `artifact.subscribe`) whose source is a VERSION VibeField keeps: the agent's built folder, copied once by the files
+// worker into `LAYOUT.ARTIFACT_PUBLISHED_DIR/<artifactId>/<versionDigest>/` and never changed. So the app opens after
+// its project folder is gone. The manifest's `id` is the artifact's id.
+//
+// A SHARE opens one app or one page to anyone holding its link, through the Mac's ONE public door (a Funnel serve),
+// at a secret path of its own. It is a person's press, never an agent's: no tool shares, and no tool argument does.
+//
+// Everything here is TS-only: fieldd, the window and the phone read it, and the floor's half is mgmt.ts' MESH_PUBLIC.
+// Every reader is tolerant: an answer this build cannot read loses that field, never the row.
+
+/** The file fieldd keeps a desktop's published apps and shares in: its own, beside AH's intent file, never replicated
+ * and never answered whole by a door. */
+export const PUBLISHED_APP_REGISTRY_FILE = "field.published-apps.v1.json";
+
+/** One published version's number: 1, 2, 3… in publishing order, never reused within an app. */
+export const AppVersionNumber = z.number().int().positive().safe();
+export type AppVersionNumber = z.infer<typeof AppVersionNumber>;
+
+/** Who published a version. */
+export const PUBLISHERS = ["agent", "person"] as const;
+export const Publisher = z.enum(PUBLISHERS);
+export type Publisher = z.infer<typeof Publisher>;
+
+/** One kept version of a published app, as a door answers it.
+ *  - digest: blake3 over the version's files (each file's path, size and blake3, in path order): what names its
+ *    folder. Publishing the same bytes again finds the same digest and adds no version.
+ *  - files, bytes: what it holds.
+ *  - publishedAt: epoch ms, this desktop's clock. by: an agent or the person. */
+export const AppVersion = z
+  .object({
+    version: AppVersionNumber,
+    digest: Blake3Hex,
+    files: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative(),
+    publishedAt: z.number().int().nonnegative(),
+    by: Publisher,
+  })
+  .passthrough();
+export type AppVersion = z.infer<typeof AppVersion>;
+
+const DeviceParam = z.string().min(1).max(256);
+
+/** `artifact.versions`: a published app's versions. `device` routes it to the app's desktop (`federate`). */
+export const ArtifactVersionsParams = z
+  .object({ artifactId: ArtifactId, device: DeviceParam.optional() })
+  .passthrough();
+export type ArtifactVersionsParams = z.infer<typeof ArtifactVersionsParams>;
+
+/** What `artifact.versions` answers: the version on show, and every kept version, newest first, at most
+ * APP_PUBLISH.VERSIONS_KEPT. A version this build cannot read is left out, never the list. An app that is not a
+ * published one answers NOT_FOUND. */
+export const ArtifactVersionsResult = z
+  .object({
+    artifactId: ArtifactId,
+    current: AppVersionNumber,
+    versions: z
+      .array(z.unknown())
+      .max(APP_PUBLISH.VERSIONS_KEPT)
+      .transform((rows) =>
+        rows.flatMap((row) => {
+          const read = AppVersion.safeParse(row);
+          return read.success ? [read.data] : [];
+        }),
+      ),
+  })
+  .passthrough();
+export type ArtifactVersionsResult = z.infer<typeof ArtifactVersionsResult>;
+
+/** `artifact.version.show`: make a kept version the one on show (the app answers its `ArtifactStatus`). Its address,
+ * its data and its share stay; a share serves the new version at once. */
+export const ArtifactVersionShowParams = z
+  .object({ artifactId: ArtifactId, version: AppVersionNumber })
+  .passthrough();
+export type ArtifactVersionShowParams = z.infer<typeof ArtifactVersionShowParams>;
+
+/** `artifact.version.drop`: remove a kept version and its folder. The version on show is refused
+ * (PRECONDITION_FAILED, `details.problem: "current"`): show another first. */
+export const ArtifactVersionDropParams = z
+  .object({ artifactId: ArtifactId, version: AppVersionNumber })
+  .passthrough();
+export type ArtifactVersionDropParams = z.infer<typeof ArtifactVersionDropParams>;
+
+export const ArtifactVersionDropResult = z.object({ dropped: z.boolean() }).passthrough();
+export type ArtifactVersionDropResult = z.infer<typeof ArtifactVersionDropResult>;
+
+// ── the private registry (fieldd's alone: never replicated, never answered whole) ──
+
+/** One published app as its desktop keeps it: who published it first (an agent under which Agent Profiles, or the
+ * person), its versions, the one on show, the next number, and what its manifest said that its serve needs (the
+ * fallback and the network hosts, read again by `madeAppPolicyFromManifest` at use). An agent may change it only when
+ * `origin.by` is `agent` and its profiles meet the caller's (or both name none). */
+export const PublishedAppRecord = z
+  .object({
+    artifactId: ArtifactId,
+    title: ArtifactTitle,
+    origin: z
+      .object({ by: Publisher, profiles: z.array(z.string().min(1).max(128)).max(16) })
+      .passthrough(),
+    current: AppVersionNumber,
+    next: AppVersionNumber,
+    versions: z.array(AppVersion).min(1).max(APP_PUBLISH.VERSIONS_KEPT),
+    fallback: z.literal("/index.html").optional(),
+    network: z.array(z.string().min(1).max(253)).max(64),
+    createdAt: z.number().int().nonnegative(),
+    updatedAt: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type PublishedAppRecord = z.infer<typeof PublishedAppRecord>;
+
+/** One open share as its desktop keeps it: what, under which key, since when. The key is the secret (PB-L6): it is
+ * in this file and in the public door's route, and in no log, audit record or other file. */
+export const ShareRecord = z
+  .object({
+    target: z.lazy(() => ShareTarget),
+    key: z.string().regex(new RegExp(`^[a-z2-7]{${PUBLIC_SHARE.KEY_CHARS}}$`)),
+    openedAt: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type ShareRecord = z.infer<typeof ShareRecord>;
+
+/** `PUBLISHED_APP_REGISTRY_FILE`: a reader drops a record it cannot read and keeps the rest. */
+export const PublishedAppsRegistry = z
+  .object({
+    v: z.literal(1),
+    apps: z.array(z.unknown()).max(ARTIFACT_LIMITS.LOCAL_OBJECTS),
+    shares: z.array(z.unknown()).max(PUBLIC_SHARE.SHARES).default([]),
+  })
+  .passthrough();
+export type PublishedAppsRegistry = z.infer<typeof PublishedAppsRegistry>;
+
+// ── the manifest, as publish reads it ──
+
+/** `vibefield.app.json` as publish reads it, at the BUILT folder's root (DR-D3 (a)): today's tolerant reader
+ * (`VibefieldAppManifest`, which reads `network`) and three more fields, each read tolerantly and stripped, never
+ * refusing the manifest:
+ *  - id: the app this folder is a version of, the `artifactId` an earlier publish answered (the agent writes it back;
+ *    VibeField never writes into a project). One this desktop does not hold is ignored, and a new app is minted.
+ *  - name: the app's name on the shelf, an `ArtifactTitle`.
+ *  - fallback: `"/index.html"` serves the page for any path that is not a file (a client-side router). Absent: a
+ *    missing file is a 404.
+ * Every other field is the app's and passes through. */
+export const PublishManifest = VibefieldAppManifest.extend({
+  id: ArtifactId.optional().catch(undefined),
+  name: ArtifactTitle.optional().catch(undefined),
+  fallback: z.literal("/index.html").optional().catch(undefined),
+});
+export type PublishManifest = z.infer<typeof PublishManifest>;
+
+/** Reads a manifest's raw JSON as publish does: anything that is not an object is an empty manifest. */
+export function readPublishManifest(raw: unknown): PublishManifest {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const read = PublishManifest.safeParse(raw);
+  return read.success ? read.data : {};
+}
+
+/** Why a folder cannot be published as it is (`APP_PUBLISH.PROBLEM_*`): each names what to change. */
+export const PUBLISH_PROBLEMS = [
+  APP_PUBLISH.PROBLEM_NO_FOLDER,
+  APP_PUBLISH.PROBLEM_NO_INDEX,
+  APP_PUBLISH.PROBLEM_LINK,
+  APP_PUBLISH.PROBLEM_ABSOLUTE_URL,
+  APP_PUBLISH.PROBLEM_TOO_MANY_FILES,
+  APP_PUBLISH.PROBLEM_TOO_LARGE,
+  APP_PUBLISH.PROBLEM_FILE_TOO_LARGE,
+  APP_PUBLISH.PROBLEM_TOO_DEEP,
+  APP_PUBLISH.PROBLEM_LONG_PATH,
+  APP_PUBLISH.PROBLEM_NAME,
+  APP_PUBLISH.PROBLEM_UNREADABLE,
+] as const;
+export type PublishProblemKind = (typeof PUBLISH_PROBLEMS)[number];
+
+/** One problem with a folder: what, where (`file` relative to the folder, `line` 1-based), and for an absolute URL the
+ * URL as written. A reader takes a problem it does not know by its words alone. */
+export const PublishProblem = z
+  .object({
+    problem: z.string().min(1).max(64),
+    file: z.string().max(APP_PUBLISH.PATH_BYTES).optional(),
+    line: z.number().int().positive().optional(),
+    url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
+  })
+  .passthrough();
+export type PublishProblem = z.infer<typeof PublishProblem>;
+
+// ── the agents' five tools (MT-2's names; the artifacts room) ──
+
+/** A built folder on this desktop: an absolute path. */
+const BuiltFolder = z
+  .string()
+  .min(1)
+  .max(ARTIFACT_LIMITS.PATH_CHARS)
+  .refine((path) => path.startsWith("/"), "an absolute path");
+
+export const ArtifactsListInput = z.object({}).passthrough();
+export type ArtifactsListInput = z.infer<typeof ArtifactsListInput>;
+
+/** One published app as an agent is listed it. `yours`: you may update or unpublish it (an agent changes only apps an
+ * agent published under an Agent Profile it holds). `public`: the person shared it. */
+export const ArtifactsListApp = z
+  .object({
+    id: ArtifactId,
+    name: ArtifactTitle,
+    version: AppVersionNumber,
+    versions: z.number().int().positive(),
+    state: z.string().min(1).max(32),
+    url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
+    yours: z.boolean(),
+    public: z.literal(true).optional(),
+  })
+  .passthrough();
+export type ArtifactsListApp = z.infer<typeof ArtifactsListApp>;
+
+export const ArtifactsListOutput = z
+  .object({ apps: z.array(ArtifactsListApp).max(ARTIFACT_LIMITS.LOCAL_OBJECTS) })
+  .passthrough();
+export type ArtifactsListOutput = z.infer<typeof ArtifactsListOutput>;
+
+export const ArtifactPreviewInput = z.object({ folder: BuiltFolder }).passthrough();
+export type ArtifactPreviewInput = z.infer<typeof ArtifactPreviewInput>;
+
+/** What `artifact_preview` answers: the checks publish would make, and nothing kept or served. `ready` is true when
+ * publish would take the folder as it is. `unscanned` names files too large to read for URLs. */
+export const ArtifactPreviewOutput = z
+  .object({
+    ready: z.boolean(),
+    name: ArtifactTitle,
+    id: ArtifactId.optional(),
+    files: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative(),
+    problems: z.array(PublishProblem).max(APP_PUBLISH.PROBLEMS),
+    unscanned: z.array(z.string().max(APP_PUBLISH.PATH_BYTES)).max(APP_PUBLISH.PROBLEMS).optional(),
+    /** entries whose name begins with `.` (but `.well-known`): never read and never kept */
+    skipped: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
+export type ArtifactPreviewOutput = z.infer<typeof ArtifactPreviewOutput>;
+
+export const ArtifactPublishInput = z
+  .object({ folder: BuiltFolder, name: ArtifactTitle.optional() })
+  .passthrough();
+export type ArtifactPublishInput = z.infer<typeof ArtifactPublishInput>;
+
+export const ArtifactUpdateInput = z.object({ id: ArtifactId, folder: BuiltFolder }).passthrough();
+export type ArtifactUpdateInput = z.infer<typeof ArtifactUpdateInput>;
+
+/** What `artifact_publish` and `artifact_update` answer.
+ *  - id: the app's id, which the agent writes into the folder's `vibefield.app.json` as `id` so its next publish adds
+ *    a version to the same app.
+ *  - version: the version on show; `unchanged: true` when the folder held the same bytes as a kept version, which is
+ *    shown again and no version is added.
+ *  - state: the serve's, as `ArtifactStatus.status` says it (`starting` until its listener reports).
+ *  - url: the app's own address on the person's devices, once its listener has reported it. */
+export const ArtifactPublishOutput = z
+  .object({
+    id: ArtifactId,
+    name: ArtifactTitle,
+    version: AppVersionNumber,
+    state: z.string().min(1).max(32),
+    url: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional(),
+    unchanged: z.literal(true).optional(),
+    /** entries whose name begins with `.` (but `.well-known`): never read and never kept */
+    skipped: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
+export type ArtifactPublishOutput = z.infer<typeof ArtifactPublishOutput>;
+
+export const ArtifactUnpublishInput = z.object({ id: ArtifactId }).passthrough();
+export type ArtifactUnpublishInput = z.infer<typeof ArtifactUnpublishInput>;
+
+export const ArtifactUnpublishOutput = z.object({ removed: z.boolean() }).passthrough();
+export type ArtifactUnpublishOutput = z.infer<typeof ArtifactUnpublishOutput>;
+
+// ── PB-2 Share ──
+
+/** What a share opens: a published app (`artifactId`), or a page an agent made (`appId`, track MA) whose file
+ * VibeField holds. A page that lives only as a link elsewhere has no door of ours. */
+export const ShareTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
+  z.object({ kind: z.literal("page"), appId: MadeAppId }).passthrough(),
+]);
+export type ShareTarget = z.infer<typeof ShareTarget>;
+
+/** `artifact.share.open`, `.close` and `.state`. `device` routes the call to the desktop that holds the app
+ * (`federate`); absent, it is this desktop's. Open asks nothing more (AW-D4 (a)) and has no closing time (PB-D7 (b)). */
+export const ShareParams = z
+  .object({ target: ShareTarget, device: DeviceParam.optional() })
+  .passthrough();
+export type ShareParams = z.infer<typeof ShareParams>;
+
+/** A share's honest states (DESIGN.md §9 "Share's words" says each):
+ *  - off: not shared.
+ *  - opening: the route is up and the public name may not answer yet: the first reach of a new name takes about
+ *    40 s (PUBLIC_SHARE.OPENING_MS).
+ *  - on: shared; `link` opens it.
+ *  - stopped: the person stopped it (close's answer); the link opens nothing.
+ *  - needs-https: HTTPS certificates are off for the tailnet.
+ *  - needs-approval: the tailnet has not allowed this Mac to share; `enableUrl` is Tailscale's own page for it, when
+ *    its control server gives one.
+ *  - unavailable: it cannot open now; `reason` says why (PUBLIC_SHARE.REASON_*), and `text` carries control's words.
+ *  - asleep: never said by the Mac itself. A reader (the phone, another desktop) composes it for a share whose Mac
+ *    does not answer.
+ * A reader takes a state it does not know as `unavailable`. */
+export const SHARE_STATES = [
+  "off",
+  "opening",
+  "on",
+  "stopped",
+  "needs-https",
+  "needs-approval",
+  "unavailable",
+  "asleep",
+] as const;
+export type ShareState = (typeof SHARE_STATES)[number];
+
+export const SHARE_UNAVAILABLE_REASONS = [
+  PUBLIC_SHARE.REASON_NOT_LINKED,
+  PUBLIC_SHARE.REASON_NO_MESH,
+  PUBLIC_SHARE.REASON_NOT_SUPPORTED,
+  PUBLIC_SHARE.REASON_CONTROL,
+  PUBLIC_SHARE.REASON_NO_FILE,
+  PUBLIC_SHARE.REASON_FAILED,
+] as const;
+export type ShareUnavailableReason = (typeof SHARE_UNAVAILABLE_REASONS)[number];
+
+/** A shared link: `https://<the Mac's MagicDNS name>/s/<key>/`, printable ASCII, no credentials, query or fragment.
+ * The text a card shows and copies, and what its code encodes. */
+export const PublicShareLink = z
+  .string()
+  .max(ARTIFACT_LIMITS.URL_CHARS)
+  .refine(isPublicShareLink, "a public share link");
+export type PublicShareLink = z.infer<typeof PublicShareLink>;
+
+const LINK_PATTERN = new RegExp(
+  `^https:\\/\\/([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)\\/s\\/([a-z2-7]{${PUBLIC_SHARE.KEY_CHARS}})\\/$`,
+);
+
+function isPublicShareLink(raw: string): boolean {
+  const match = LINK_PATTERN.exec(raw);
+  return match !== null && (match[1]?.includes(".") ?? false);
+}
+
+/** Compose a share's link from the Mac's MagicDNS name and the share's key: the one spelling. */
+export function publicShareLink(host: string, key: string): string | undefined {
+  const link = `https://${host}${PUBLIC_SHARE.PATH_PREFIX}${key}/`;
+  return isPublicShareLink(link) ? link : undefined;
+}
+
+/** One share as a door answers it. `link` and `code` come from the daemon (the window and the phone DRAW the code
+ * from `code` and never compose either); today `code` is the link itself. */
+export const ShareView = z
+  .object({
+    target: ShareTarget,
+    state: z.enum(SHARE_STATES).catch("unavailable"),
+    link: PublicShareLink.optional().catch(undefined),
+    code: PublicShareLink.optional().catch(undefined),
+    enableUrl: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional().catch(undefined),
+    reason: z.string().max(64).optional().catch(undefined),
+    text: z.string().max(ARTIFACT_LIMITS.ERROR_CHARS).optional().catch(undefined),
+    since: z.number().int().nonnegative().optional().catch(undefined),
+    device: z.string().min(1).max(256).optional().catch(undefined),
+  })
+  .passthrough();
+export type ShareView = z.infer<typeof ShareView>;
+
+/** The public door's own state: `closed` (no share open, and no door), `opening` (its first reach), `open`, or why it
+ * cannot open (`needs-https`, `needs-approval` with `enableUrl`, `unavailable` with `reason`). */
+export const PUBLIC_DOOR_STATES = [
+  "closed",
+  "opening",
+  "open",
+  "needs-https",
+  "needs-approval",
+  "unavailable",
+] as const;
+export type PublicDoorState = (typeof PUBLIC_DOOR_STATES)[number];
+
+export const PublicDoorView = z
+  .object({
+    state: z.enum(PUBLIC_DOOR_STATES).catch("unavailable"),
+    enableUrl: z.string().max(ARTIFACT_LIMITS.URL_CHARS).optional().catch(undefined),
+    reason: z.string().max(64).optional().catch(undefined),
+    text: z.string().max(ARTIFACT_LIMITS.ERROR_CHARS).optional().catch(undefined),
+    shares: z.number().int().nonnegative(),
+  })
+  .passthrough();
+export type PublicDoorView = z.infer<typeof PublicDoorView>;
+
+/** `artifact.share.subscribe`'s value, whole each time: this desktop's door and its shares. */
+export const ShareBoard = z
+  .object({
+    door: PublicDoorView,
+    shares: z
+      .array(z.unknown())
+      .max(PUBLIC_SHARE.SHARES)
+      .transform((rows) =>
+        rows.flatMap((row) => {
+          const read = ShareView.safeParse(row);
+          return read.success ? [read.data] : [];
+        }),
+      ),
+  })
+  .passthrough();
+export type ShareBoard = z.infer<typeof ShareBoard>;
+
+// ── the one question PB-3's data calls ask: did this request come through the public door? ──
+
+/** The headers the serve engine sets (truffle 0.7.31): `Tailscale-Funnel-Request: ?1` on every request that came
+ * through a public serve, and the caller's login on a request through a tailnet serve. Every `Tailscale-*` header a
+ * caller sent is stripped before either is set. Lowercase, as Node spells received headers. */
+export const DOOR_HEADERS = {
+  FUNNEL: "tailscale-funnel-request",
+  FUNNEL_VALUE: "?1",
+  LOGIN: "tailscale-user-login",
+} as const;
+
+/** A request as `cameThroughPublicDoor` reads it: its headers (Node's `IncomingHttpHeaders` fits) and, when known, the
+ * path it was served at before any prefix was stripped. */
+export interface DoorRequest {
+  readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>;
+  readonly path?: string;
+}
+
+/** Whether a request came through the public door, and so names NOBODY (PB-L5, PB-D6 (a)). It is true unless the
+ * request PROVABLY came through a private door with a login:
+ *  - the funnel header is present, whatever its value;
+ *  - the login header is missing, empty, or sent more than once (a missing login is nobody, never the owner);
+ *  - its path is under PUBLIC_SHARE.PATH_PREFIX.
+ * So a same-uid process that dials a loopback port and types headers can only make itself LESS than the owner. This is
+ * the belt: the authority is the route a request arrived on, whose secret path only the serve's config holds
+ * (PB-L18, as `product-api.ts` reads `/t/<secret>`). */
+export function cameThroughPublicDoor(request: DoorRequest): boolean {
+  const header = (name: string): readonly string[] => {
+    const value = request.headers[name];
+    if (value === undefined) return [];
+    return typeof value === "string" ? [value] : value;
+  };
+  if (header(DOOR_HEADERS.FUNNEL).length > 0) return true;
+  const login = header(DOOR_HEADERS.LOGIN);
+  if (login.length !== 1 || (login[0] ?? "").trim() === "") return true;
+  return request.path?.startsWith(PUBLIC_SHARE.PATH_PREFIX) === true;
+}

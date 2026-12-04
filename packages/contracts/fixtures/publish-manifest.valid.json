@@ -1,0 +1,7 @@
+{
+  "id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "name": "Trip Planner",
+  "fallback": "/index.html",
+  "network": ["api.example.com"],
+  "theirs": { "kept": "as is" }
+}

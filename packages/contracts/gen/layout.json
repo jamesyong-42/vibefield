@@ -40,9 +40,9 @@
     "artifacts",
     "made-previews"
   ],
-  "ARTIFACT_DEALT_ICONS_DIR": [
+  "ARTIFACT_PUBLISHED_DIR": [
     "artifacts",
-    "dealt-icons"
+    "published"
   ],
   "AUDIT_DIR": [
     "audit"

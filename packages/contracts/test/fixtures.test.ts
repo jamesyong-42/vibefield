@@ -288,6 +288,9 @@ import {
   NativeLinkHealth,
   NativeMarksSetParams,
   NativeMarksSetResult,
+  NativeMeshFunnelStatus,
+  NativeMeshServeUpdateParams,
+  NativeMeshServeUpdateResult,
   NativePrepareRestartParams,
   NativePrepareRestartResult,
   NativeShutdownParams,
@@ -357,6 +360,17 @@ import {
   ProjectSummary,
 } from "../src/project-doors";
 import { PlaceFacts, PlaceRef } from "../src/project-places";
+import {
+  ArtifactVersionDropParams,
+  ArtifactVersionDropResult,
+  ArtifactVersionShowParams,
+  ArtifactVersionsParams,
+  ArtifactVersionsResult,
+  PublishManifest,
+  ShareBoard,
+  ShareParams,
+  ShareView,
+} from "../src/publish";
 import { SERVE_HEADER_LIMITS } from "../src/registries";
 import { StagedReleaseIdentity } from "../src/release-identity";
 import { RemoteEndpointSet } from "../src/remote-endpoints";
@@ -604,6 +618,25 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // FL-2a — the window opening a Live app: the row it names, and the answer once the shell has it.
   "artifact-reveal-params": ArtifactRevealParams,
   "artifact-reveal": ArtifactRevealResult,
+  // PB-1 (publish.ts; TS-only) — a published app's versions, the version shown and dropped, and the manifest as
+  // publish reads it. Their own rows: publish.test.ts.
+  "artifact-versions-params": ArtifactVersionsParams,
+  "artifact-versions": ArtifactVersionsResult,
+  "artifact-version-show-params": ArtifactVersionShowParams,
+  "artifact-version-drop-params": ArtifactVersionDropParams,
+  "artifact-version-drop": ArtifactVersionDropResult,
+  "publish-manifest": PublishManifest,
+  // PB-2 (publish.ts; TS-only) — Share: its params (an app, a page routed to its desktop), a share in four states, and
+  // the board a desktop's subscription answers. Their own rows: publish.test.ts.
+  "share-params": ShareParams,
+  "share-view": ShareView,
+  "share-board": ShareBoard,
+  // PB-2 — the public door's floor seam (mgmt.ts): routes replaced in place, and the node's Funnel status in three
+  // states. field-native parses each (fixture_parity.rs `mesh_public_fixtures`); `serve-config.public*` is the door's
+  // own add, open with one route and open and empty.
+  "native-mesh-serve-update-params": NativeMeshServeUpdateParams,
+  "native-mesh-serve-update-result": NativeMeshServeUpdateResult,
+  "native-mesh-funnel-status": NativeMeshFunnelStatus,
   "made-app-registry": MadeAppRegistry,
   "made-app-intent": MadeAppIntentRow,
   // DR-1a — a built app's own `vibefield.app.json` (DR-D3 (a)); its hostile reads, the serve's

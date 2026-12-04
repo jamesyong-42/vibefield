@@ -1,0 +1,6 @@
+{
+  "serveId": "artifact-public-door",
+  "name": "public-door",
+  "target": { "kind": "public" },
+  "publicRoutes": []
+}

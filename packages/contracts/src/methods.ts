@@ -788,6 +788,30 @@ export const METHODS: MethodDef[] = [
     locality: "local",
     subscription: true,
   }),
+  // PB-2 (PB-D5 (a)) — the public door's floor seam (mgmt.ts `MESH_PUBLIC`): routes replaced in place on the one
+  // public serve, and whether this node may open one at all (truffle 0.7.31's Funnel status, then each change).
+  defineMethod({
+    surface: "mgmt",
+    method: "native.mesh.serve.update",
+    scope: null,
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "mgmt",
+    method: "native.mesh.funnel.status",
+    scope: null,
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "mgmt",
+    method: "native.mesh.funnel.subscribe",
+    scope: null,
+    idempotent: true,
+    locality: "local",
+    subscription: true,
+  }),
 
   // FW-D4 (thinking-freeway.md v0.3 §4.3, §5.2) — the freeway's floor seam. fieldd
   // DECLARES (one replace-whole declaration: who is admitted, the loopback doors, the
@@ -1234,6 +1258,66 @@ export const METHODS: MethodDef[] = [
     scope: "apps.use",
     idempotent: false,
     locality: "local",
+  }),
+  // PB-1 (track PB, PB-D2 (a), ruled 2026-11-26) — a published app's versions (publish.ts). The list is the window's
+  // and the phone's read, `federate` as `artifact.open` is: a `device` carries it to the app's desktop. Making a
+  // version current and dropping one reshape a serve, so they ride `artifact.publish` and stay `local`: nothing a
+  // tailnet caller sends changes which version an app serves.
+  defineMethod({
+    surface: "product",
+    method: "artifact.versions",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "federate",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "artifact.version.show",
+    scope: "artifact.publish",
+    idempotent: true,
+    locality: "local",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "artifact.version.drop",
+    scope: "artifact.publish",
+    idempotent: true,
+    locality: "local",
+  }),
+  // PB-2 (PB-D5 (a), PB-D7 (b), PB-D8 (a); AW-D4 (a)) — Share: a PERSON's press, on the Mac or on the phone asking
+  // the Mac (publish.ts `ShareParams`, `ShareView`). `apps.use`, the window's and the phone's and never a plugin's or
+  // an agent's (PB-D3 (a): no tool shares, and no tool argument does). `federate`, as `artifact.open`: the phone asks
+  // its home, which carries the call WHOLE to the desktop that holds the app, which answers and audits it. Idempotent:
+  // opening an open share answers it as it stands, and closing a closed one answers `stopped`. The subscription is this
+  // desktop's door and its shares, whole values at the stream floor.
+  defineMethod({
+    surface: "product",
+    method: "artifact.share.open",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "federate",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "artifact.share.close",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "federate",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "artifact.share.state",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "federate",
+  }),
+  defineMethod({
+    surface: "product",
+    method: "artifact.share.subscribe",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "sync",
+    subscription: WHOLE_VALUE_STREAM,
   }),
 
   // C4 — DeviceService (design-04 D31, P1-lite: roster only; PeerLink/D32 and

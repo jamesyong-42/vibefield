@@ -9,7 +9,7 @@
   "ARTIFACT_PREVIEWS_DIR": ["artifacts", "previews"],
   "ARTIFACT_MADE_DIR": ["artifacts", "made"],
   "ARTIFACT_MADE_PREVIEWS_DIR": ["artifacts", "made-previews"],
-  "ARTIFACT_DEALT_ICONS_DIR": ["artifacts", "dealt-icons"],
+  "ARTIFACT_PUBLISHED_DIR": ["artifacts", "published"],
   "AUDIT_DIR": ["audit"],
   "PLUGINS_INSTALLED_DIR": ["plugins", "installed"],
   "PLUGIN_RECORDS_FILE": ["fieldd", "plugins", "install-records.json"],

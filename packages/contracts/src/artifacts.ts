@@ -131,6 +131,26 @@ export const ArtifactRefreshPreviewResult = z.union([
 ]);
 export type ArtifactRefreshPreviewResult = z.infer<typeof ArtifactRefreshPreviewResult>;
 
+/** PB-1 (track PB, PB-D2 (a), ruled 2026-11-26) — a published app's facts on its rows: the version it serves, how many
+ * versions it keeps, and who published the one on show (an agent, or the person). Present ONLY on a published app, whose
+ * source is a version VibeField keeps (publish.ts). Read with `.catch(undefined)` beside every row that carries it, so
+ * a reader that cannot read it loses the fact and never the row. */
+export const ArtifactPublishedFacts = z
+  .object({
+    version: z.number().int().positive().safe(),
+    versions: z.number().int().positive().safe(),
+    by: z.enum(["agent", "person"]),
+  })
+  .passthrough();
+export type ArtifactPublishedFacts = z.infer<typeof ArtifactPublishedFacts>;
+
+/** PB-1 — a published app's serve headers, as its private intent keeps them (the app's policy from its manifest,
+ * `madeAppServeHeaders`). Read again by `ServeHeaders` (made-app-network.ts) before they reach a serve; this is only
+ * the record's shape, so this file need not import that one. */
+const ArtifactIntentHeaders = z
+  .array(z.object({ name: z.string().min(1), value: z.string().min(1) }).passthrough())
+  .max(32);
+
 export const LocalArtifactIntent = z
   .object({
     artifactId: ArtifactId,
@@ -151,6 +171,12 @@ export const LocalArtifactIntent = z
     updatedAt: z.number().int().nonnegative(),
     /** Present only for the one-window C6 adapter/migration. */
     legacyName: LegacyArtifactName.optional(),
+    /** PB-1 — a published app's serve headers (its policy). Absent on every other artifact, whose serve is as before. */
+    headers: ArtifactIntentHeaders.optional(),
+    /** PB-1 — a published app's facts (`ArtifactPublishedFacts`); absent on every other artifact. */
+    published: ArtifactPublishedFacts.optional().catch(undefined),
+    /** PB-2 — shared through the public door right now (AP-D9 (a)); absent when it is not. */
+    public: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type LocalArtifactIntent = z.infer<typeof LocalArtifactIntent>;
@@ -168,6 +194,10 @@ export const ArtifactStatus = z
     updatedAt: z.number().int().nonnegative(),
     /** Compatibility echo for legacy callers; never used as identity. */
     name: LegacyArtifactName.optional(),
+    /** PB-1 — present only on a published app. */
+    published: ArtifactPublishedFacts.optional().catch(undefined),
+    /** PB-2 (AP-D9 (a)) — the app is shared through the public door right now. */
+    public: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactStatus = z.infer<typeof ArtifactStatus>;
@@ -208,6 +238,10 @@ export const ArtifactCatalogEntry = z
     availabilityAt: z.number().int().nonnegative(),
     publishedAt: z.number().int().nonnegative(),
     updatedAt: z.number().int().nonnegative(),
+    /** PB-1 — present only on a published app: every desktop's shelf reads which version is on show. */
+    published: ArtifactPublishedFacts.optional().catch(undefined),
+    /** PB-2 (AP-D9 (a)) — shared through its desktop's public door right now: every shelf wears the globe sticker. */
+    public: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactCatalogEntry = z.infer<typeof ArtifactCatalogEntry>;

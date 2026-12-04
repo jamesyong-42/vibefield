@@ -45,6 +45,7 @@ export * from "./plugin-words";
 export * from "./plugins";
 export * from "./project-doors";
 export * from "./project-places";
+export * from "./publish";
 export * from "./registries";
 export * from "./release-identity";
 export * from "./remote-endpoints";

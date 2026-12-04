@@ -369,6 +369,8 @@ describe("SP-1 — the subscription descriptor (SP-L4)", () => {
     const stream = { shape: "stream", cadenceFloorMs: PRODUCT_API_LIMITS.STREAM_MIN_INTERVAL_MS };
     expect(reachable).toEqual({
       "artifact.subscribe": stream,
+      // PB-2 (2026-12-03) — a desktop's public door and its shares, whole values, as Live's catalog is
+      "artifact.share.subscribe": stream,
       "device.subscribe": stream,
       "services.subscribe": stream,
       "agents.profileSets.subscribe": stream,
@@ -1110,9 +1112,19 @@ describe("MA-1a — the six made-app doors, declared", () => {
       expect(grants.granted, source).toEqual([]);
       expect(grants.denied, source).toEqual([{ capability: "apps.use", reason: "entry-kind" }]);
     }
-    // the made apps' two acts and the Live apps' open are the scope's only doors
+    // the made apps' two acts and the Live apps' open are the scope's doors, and since PB-1 and PB-2 (2026-12-03) a
+    // published app's versions list and Share, the person's press on the Mac or the phone (PB-D8 (a))
     const acts = METHODS.filter((m) => m.scope === "apps.use").map((m) => m.method);
-    expect(acts.sort()).toEqual(["artifact.mark", "artifact.open", "artifact.reveal"]);
+    expect(acts.sort()).toEqual([
+      "artifact.mark",
+      "artifact.open",
+      "artifact.reveal",
+      "artifact.share.close",
+      "artifact.share.open",
+      "artifact.share.state",
+      "artifact.share.subscribe",
+      "artifact.versions",
+    ]);
   });
 
   it("leaves the live artifacts' doors as they were: local mutations, sync reads", () => {
@@ -1128,6 +1140,9 @@ describe("MA-1a — the six made-app doors, declared", () => {
       "artifact.refreshPreview": ["artifact.publish", "local"],
       "artifact.list": ["workspace.read", "sync"],
       "artifact.subscribe": ["workspace.read", "sync"],
+      // PB-1 (2026-12-03): which version a published app serves is a local mutation on the same scope
+      "artifact.version.show": ["artifact.publish", "local"],
+      "artifact.version.drop": ["artifact.publish", "local"],
     });
     expect(TAILNET_SCOPES).not.toContain("artifact.publish");
   });

@@ -16,7 +16,8 @@ use field_native::contracts::{
     NativeDoorSnapshot, NativeDoorSubscribeResult, NativeFileTransferDelta,
     NativeFileTransferPullParams, NativeFileTransferPullResult, NativeFileTransferRootsParams,
     NativeFileTransferRootsResult, NativeFileTransferSnapshot, NativeHealth, NativeMarksSetParams,
-    NativeMarksSetResult, NativePrepareRestartParams, NativePrepareRestartResult,
+    NativeMarksSetResult, NativeMeshFunnelStatus, NativeMeshServeUpdateParams,
+    NativeMeshServeUpdateResult, NativePrepareRestartParams, NativePrepareRestartResult,
     NativeShutdownParams, NativeShutdownResult, NativeTerminalStartedForSetParams,
     NativeTerminalStartedForSetResult, NativeTickParams, NativeVitalsSnapshot,
     NativeVitalsWatchSetParams, ObservedState, PeerInfo, PingAck, RpcNotification, RpcRequest,
@@ -341,6 +342,11 @@ fn mgmt_mesh_fixtures() {
     // `terminalServeSpec`, and its fieldd-side test asserts exactly that — so
     // the golden and the wire cannot drift apart again.
     roundtrip::<ServeConfig>("serve-config.routes.json", true);
+    // PB-2 (PB-D5 (a)) — the Mac's public door: one route onto a kept folder, and open and empty.
+    // The empty table is inbound only (fieldd sends it, the floor reads it), and the twin's
+    // optional list skips an empty one when it writes, so that row is read, not echoed.
+    roundtrip::<ServeConfig>("serve-config.public.json", true);
+    roundtrip::<ServeConfig>("serve-config.public-empty.json", false);
     roundtrip::<ServeEntry>("serve-entry.valid.json", true);
     // UA-P-4 (RFC 025 §3.6) — `native.mesh.self`, which this crate EMITS, so
     // both rows are strict: the shape fieldd's `MeshSelfIdentity.parse` reads
@@ -431,6 +437,27 @@ fn native_door_fixtures() {
         .unwrap()
         .get("pane")
         .is_none());
+}
+
+#[test]
+fn mesh_public_fixtures() {
+    // PB-2 — the public door's floor seam: the routes fieldd replaces in place (inbound) and
+    // the floor's answer, and the node's Funnel status in three states, which this crate EMITS
+    // (the status answer and each subscription frame), so all are strict.
+    roundtrip::<NativeMeshServeUpdateParams>("native-mesh-serve-update-params.valid.json", true);
+    roundtrip::<NativeMeshServeUpdateParams>("native-mesh-serve-update-params.empty.json", true);
+    roundtrip::<NativeMeshServeUpdateResult>("native-mesh-serve-update-result.valid.json", true);
+    roundtrip::<NativeMeshFunnelStatus>("native-mesh-funnel-status.ready.json", true);
+    roundtrip::<NativeMeshFunnelStatus>("native-mesh-funnel-status.needs-grant.json", true);
+    roundtrip::<NativeMeshFunnelStatus>("native-mesh-funnel-status.unavailable.json", true);
+    // The route's prefix carries the contract's pattern into the twin: a trailing slash, or a
+    // key outside the grammar, is refused on this side as zod refuses it.
+    let mut slash = load("native-mesh-serve-update-params.valid.json");
+    slash["publicRoutes"][0]["prefix"] = Value::from("/s/k4fh2q7xwmrb5d3nyc6ta2pz4e/");
+    assert!(serde_json::from_value::<NativeMeshServeUpdateParams>(slash).is_err());
+    let mut key = load("native-mesh-serve-update-params.valid.json");
+    key["publicRoutes"][0]["prefix"] = Value::from("/s/K4FH2Q7XWMRB5D3NYC6TA2PZ4E");
+    assert!(serde_json::from_value::<NativeMeshServeUpdateParams>(key).is_err());
 }
 
 #[test]

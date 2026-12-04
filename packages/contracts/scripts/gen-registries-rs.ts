@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MESH_EGRESS, MESH_FILE_TRANSFER, NATIVE_REFUSALS } from "../src/mgmt";
+import { MESH_EGRESS, MESH_FILE_TRANSFER, MESH_PUBLIC, NATIVE_REFUSALS } from "../src/mgmt";
 import {
   APP_ID,
   CELL_ISOLATION,
@@ -117,6 +117,17 @@ const lines: string[] = [
   "/// the progress cadence, one vocabulary for the floor's writer and fieldd's reader.",
   "pub mod mesh_file_transfer {",
   ...Object.entries(MESH_FILE_TRANSFER).map(([k, v]) =>
+    typeof v === "number"
+      ? `    pub const ${k}: u64 = ${v};`
+      : `    pub const ${k}: &str = "${v}";`,
+  ),
+  "}",
+  "",
+  "/// PB-2 — the public door's floor half (contracts mgmt.ts `MESH_PUBLIC`): its port, truffle's",
+  "/// route bound, the route prefix and the key's grammar, and the word for a node that cannot",
+  "/// open one. One authority with fieldd's share service; see mgmt.ts.",
+  "pub mod mesh_public {",
+  ...Object.entries(MESH_PUBLIC).map(([k, v]) =>
     typeof v === "number"
       ? `    pub const ${k}: u64 = ${v};`
       : `    pub const ${k}: &str = "${v}";`,

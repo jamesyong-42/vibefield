@@ -1,0 +1,7 @@
+{
+  "target": { "kind": "app", "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FAV" },
+  "state": "needs-approval",
+  "enableUrl": "https://login.tailscale.com/f/funnel?node=nodeid",
+  "text": "Funnel is not enabled on your tailnet.",
+  "device": "dev-a"
+}
