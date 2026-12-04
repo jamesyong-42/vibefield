@@ -2588,6 +2588,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     an app is a row of the `artifact.*` doors (`artifact.subscribe`, the one list the package's dot reads), a page a
     row of `index.apps.*`; every island holds both. A page an agent later publishes is a new app with a row of its
     own, and the page stays a card: the "changes shape once" above is not built.
+    *Amended 2026-12-04 (AP-7c; the person's ruling of that day: an app and a page are two different things, and which
+    one a thing is is declared when it is published):* **the shape follows the declared kind, never the door.** A
+    **card** is every row of `index.apps.*` (History's pages: every artifact History finds is a page by the ruling's
+    default, its `pageSource` saying which kind) and every row of the `artifact.*` doors whose publish declared a page
+    (`published.kind: "page"`: a page VibeField keeps and serves, or a URL page, whose row's kind is `link`). An
+    **icon** is every other `artifact.*` row: a published app, and a live server or a served folder made by hand (the
+    lead's default: they are apps). The rule is one function, `shelfKindOf` in field-app's `frame/apps/shelf.ts`, and
+    every reader of the shelf, a session's pile and History's pile asks it. A page is never an icon anywhere on the
+    shelf and offers no Install as App (§9 "Install as App").
   - **The order** (AP-D5 (a)): the search field, then **Favorites**, then **Recent**, then one island per project,
     newest first by its newest thing, then **No project** for what has none, then **Live** at the foot (a live
     serve has no project). An island with nothing in it is not drawn. *Amended 2026-12-04 (AP-3):* an app's row
@@ -2597,6 +2606,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     app's row now names the agent session that last published it, and the door joins that session's project, so a
     **published app stands on its project's island**, its icon before the island's pages. A live serve, and an app
     published before that field (or while History could not name its session), still stand on No project.
+    *Amended 2026-12-04 (AP-7c):* a **published page** stands on the island of its project (`published.projectKey`,
+    the project of the session that published it, joined as an app's is) among History's pages, newest first with
+    them, after the island's apps; one with no project stands on No project. A URL page stands where its project puts
+    it, as any page.
   - **An island** is a card of its own on the sheet's grouped ground (`--vf-shelf-ground`: `#F2F2F7` at 94% by
     day, `#0C0C0E` at 94% by night): `#FFFFFF` by day and `#1C1C1E` by night (`--vf-shelf-island`, iOS's grouped
     colours), corners 24, padded 14 16 16, 12 between islands, its edge a 0.5 ring (`--vf-shelf-island-ring`: black
@@ -2636,10 +2649,28 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     above). The card moves as a tile did (1.03 under the pointer, 0.95 pressed, 200ms `ease`, still under reduced
     motion). Its menu is a chip at the preview's top right, shown under the pointer and the focus, and it opens
     over the card itself, 6 in, since a row that scrolls sideways clips whatever hangs below it.
+    *Amended 2026-12-04 (AP-7c):* **a published page's card** is a page's card. Its preview is the still its own
+    serve keeps (the row's thumbnail), and until it has one §2.9's fallback squircle; its fact line is a card's; its
+    third line is its desktop's name, and the state's word when a press cannot open it now (§9). Its menu holds the
+    star alone (its Versions… is its window's ⋯, §8 "The app's window"). A press opens it in its own window, as an
+    app's does (`artifact.reveal`; the home records the open for Recent); one that cannot open says why in the
+    shelf's alert, in an app's words (§9). Its star and its open name it by its page target, `{kind: "page", appId:
+    published.pageId}`.
+    *Added 2026-12-04 (AP-7c; a DRAFT: no mark of the pages draws it, ‹for James›):* **a URL page's card** — a page
+    with no real file, only its link (a row of History whose `pageSource` is `url`, or a published URL page) — has
+    no preview to show and never wears the fallback squircle, which would say nothing of where it goes. Its well,
+    the same 16:10 on the canvas ground with the hairline ring, holds §13's `link` at 22 (18 on a small card) in the
+    secondary ink, and 6 under it (4 small) **the site's host** at 13/16 500 (11/14 small) in the secondary ink, one
+    line that ends in an ellipsis, held 16 in from the well's sides (12 small). The seal, a favorite's disc and the
+    globe stand on it as on any card. Its third line is MA-D16's link line (`outward` and the host). A press opens its
+    URL in the person's browser, never in an app window: a History row by its link, as MA-D16's did; a published URL
+    page through `artifact.reveal`, which its home opens through the shell's link open and records for Recent.
   - **The maker's seal** (AP-D4 (a)) stands on the preview's bottom left, 8 in (6 on a small card): the agent's
     own mark at 64% on a die-cut square of sticker paper, 28 (24 on a small card), its corners 30% of its side,
     turned −5°, the sticker's paper, cut and cast (§2.8). A page whose agent the catalog does not name wears the
     seal with §13's `document` in the secondary ink.
+    *Amended 2026-12-04 (AP-7c):* a published page's row names no agent (its `published.by` says only an agent or the
+    person), so its seal wears `document` until a row names one.
   - **The globe** (AP-D9 (a)): a public thing wears a globe sticker at its picture's bottom right, on the seal's
     paper turned −8°, `globe` in `--vf-public` (`#5856D6`, indigo, one value in both themes): on an icon 36% of its side, never
     under 15, standing 8% of it outside the corner; on a card 26 (22 small), 7 in. Private wears nothing. Until
@@ -2661,6 +2692,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     holds **only the Hub's controls for serving by hand**: its header ("Live", "‹n› shared"), one row "Publish a
     proxy or a folder" with Publish… in every catalog, the "Publish" step's two cards and forms, and its honest
     states. It is no second listing.
+    *Amended 2026-12-04 (AP-7c):* its count ("‹n› shared") counts what VibeField serves in your tailnet, so a URL
+    page, of which it serves nothing, is not counted.
   - **Search** ("Search apps and pages") narrows every island but Live to what matches, by the door's own `q`.
   - **The sheet** is the circle's in every view (§8 "The head", as amended this day): 544 × 600 from x 96, its
     ground the shelf's grouped grey, the islands 16 from its sides. The made group's own head, its periods and
@@ -8978,6 +9011,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     corners speak one language: what it uses on the right, what it made on the left. *Amended 2026-12-04 (PB-1):*
     its apps are the published apps whose row names the session that last published them, or whose root is the
     pane's, by the pages' rule; an app published before that field stands on no pile.
+    *Amended 2026-12-04 (AP-7c; the person's ruling of that day):* a **published page** whose row names the session,
+    or its root, stands on the pile as a page, by the same rule, never as an app (`shelfKindOf`, §8 "Artifacts — the
+    Artifacts shelf's contents"): its sticker is its still cut as a page's preview is, or the paper with its initial;
+    a press opens it as the shelf opens it, a URL page in the person's browser. History's **Made in this session**
+    lists it as a "Page".
     - **The stickers.** The same paper as the tool stickers' (`--vf-sticker-edge`, the 1.5 edge
       `--vf-pane-sticker-edge`, the cut and the cast). An app is its icon at 22 (`--vf-pane-sticker-size`): its dealt
       picture, or §2.9's fallback squircle with its initial, the paper at corners of 6.5. A page is its preview cut
@@ -14821,12 +14859,17 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   holds as many as VibeField keeps. Remove one to add ‹title›." at the bound, "This window can't change Favorites
   yet.", "Couldn't add ‹title› to Favorites. Try again." and "Couldn't remove ‹title› from Favorites. Try again.";
   a thing gone, "‹title› is no longer in Apps."
+  *Added 2026-12-04 (AP-7c):* a published page's third line says its desktop's name and, when a press cannot open it
+  now, one word: "not answering" (its desktop is away), "starting", "removing", "can't open", or "failed" in the
+  error's tone; a press that cannot open says it in an app's words above. A URL page's card names its site's host on
+  its face and in its third line; it is never named a link or a URL on screen.
 - **A session's stack** (*added 2026-12-03, track AP, A6; where it stands is §8 "What a session made, in the pane's
   other corner"*). The pile's words say what it holds, pages first: "3 pages · 1 app · made here", "1 page · made
   here". Folded, the pile is named "Made in this session: 3 pages · 1 app" with the hint "Show them"; fanned, its
   foot "Fold them". A sticker is named "‹title›, a page" or "‹title›, an app", with "Open it"; its capsule says
   "‹title› · page ↗". A page that cannot open here and holds no link stands in the pile but takes no press, and its
   name says so: "‹title›, a page that can't open here". History's act is named **Made in this session**, and its rows say "Page" or "App" after the title.
+  *Added 2026-12-04 (AP-7c):* a published page is named as any page, "‹title›, a page", and its row says "Page".
 - **Install as App** (*added 2026-12-03, IN-3 and IN-4; IN-D1 (a), IN-D2 (c). Each is a draft until it is ruled.*
   The rows of the window's ⋯ that say them are §8's "The app window"; the code's one copy is
   contracts `APP_INSTALL_WORDS`.) An installed app is a Mac app of its own in **VibeField Apps**, a folder in your
