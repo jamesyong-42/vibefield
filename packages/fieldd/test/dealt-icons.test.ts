@@ -301,27 +301,45 @@ describe("the service — deal, draw, link, answer", () => {
     expect(again.of(subject(1).foldKey)?.servedBy).toBe("dev-a");
   });
 
-  it("a failed drawing leaves today's icon, and is asked again only after the retry", async () => {
+  it("a failed drawing leaves today's icon, and no drawing is asked again until the retry, or a shell registers", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     let failing = true;
     const stand = shell(dataDir, { fail: () => failing });
     let now = 10_000;
-    const apps = [subject(1)];
+    const apps = [subject(1), subject(2)];
     const service = await serviceOn(settings, dataDir, () => apps, stand, {
       now: () => now,
       retryMs: 60_000,
     });
     await settled(service);
-    expect(stand.asked).toHaveLength(1);
+    expect(stand.asked, "one failure holds every drawing").toHaveLength(1);
     expect(service.of(subject(1).foldKey)?.servedBy).toBeUndefined();
     await settled(service);
     expect(stand.asked, "not asked again inside the retry").toHaveLength(1);
     failing = false;
     now += 60_000;
     await settled(service);
-    expect(stand.asked).toHaveLength(2);
+    expect(stand.asked).toHaveLength(3);
     expect(service.of(subject(1).foldKey)?.servedBy).toBe("dev-a");
+    expect(service.of(subject(2).foldKey)?.servedBy).toBe("dev-a");
+
+    // a shell that registers lifts the wait at once
+    const other = settingsOn(tempDataDir());
+    const otherDir = tempDataDir();
+    let broken = true;
+    const second = shell(otherDir, { fail: () => broken });
+    const again = await serviceOn(other, otherDir, () => [subject(3)], second, {
+      now: () => now,
+      retryMs: 60_000,
+    });
+    await settled(again);
+    expect(second.asked).toHaveLength(1);
+    broken = false;
+    again.shellRegistered();
+    await settled(again);
+    expect(second.asked).toHaveLength(2);
+    expect(again.of(subject(3).foldKey)?.servedBy).toBe("dev-a");
   });
 
   it("an app whose maker named a glyph wears it, drawn as a picture of its own; a name that is not one costs it", async () => {

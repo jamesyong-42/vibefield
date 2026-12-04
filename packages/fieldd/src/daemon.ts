@@ -9438,7 +9438,7 @@ export async function bootstrap(
       logger: logger.child({ component: "made_apps.dealt_icons" }),
     });
     dealtIconsRef = dealtIcons;
-    api.onShellRegistered(() => dealtIcons.reconsider());
+    api.onShellRegistered(() => dealtIcons.shellRegistered());
     appsMesh = new AppsMesh({
       local: indexApps,
       roster: devices,

@@ -28,8 +28,9 @@ import { dealOne, deckReads, type Placed, placedOf } from "./dealer";
 //    it in a hidden window of its own (`shell.icons.draw`) and writes it under ARTIFACT_DEALT_ICONS_DIR, and this
 //    service hard-links the served sizes into the previews serve's folder (`made-previews/icons/v<ENGINE>/…`), as a
 //    preview is linked: `fs.link` to a dot-temp, then a rename, never a read of the bytes (EL2). One drawing at a
-//    time, asked only while a shell that draws is connected; a failed one is asked again after DEALT_ICON's retry,
-//    or when a shell registers. A picture already on disk is served whether or not any window is open.
+//    time, asked only while a shell that draws is connected; after a failed one no drawing is asked until DEALT_ICON's
+//    retry has passed or a shell registers (a shell that cannot draw one picture, with no WebGPU say, cannot draw the
+//    next). A picture already on disk is served whether or not any window is open.
 //  - THE ROW. `of(foldKey)` answers what the apps door joins (`IndexApp.icon`): the deal, the maker's glyph (none
 //    today: nothing keeps the publish's icon word), and `servedBy` this desktop once the picture is linked here.
 
@@ -92,8 +93,9 @@ export class DealtIconService implements DealtIconReader {
   #deals = new Map<string, DealtIconDeal>();
   /** pictures linked into the served folder, by variant */
   readonly #drawn = new Set<string>();
-  /** a picture whose drawing failed, and when */
-  readonly #failed = new Map<string, number>();
+  /** when the last drawing failed: every drawing waits DRAW_RETRY_MS after it (a shell that cannot draw one picture,
+   * with no WebGPU say, cannot draw the next), or until a shell registers */
+  #failedAt: number | null = null;
   #drawing = false;
   #scheduled = false;
   /** passes run one after another, never two at once */
@@ -154,6 +156,12 @@ export class DealtIconService implements DealtIconReader {
       if (this.#disposed) return;
       void this.settle();
     });
+  }
+
+  /** A shell (re)registered: a failed drawing need not wait for its retry, since this shell may draw. */
+  shellRegistered(): void {
+    this.#failedAt = null;
+    this.reconsider();
   }
 
   /** One pass, after any pass already running: what the scheduler runs, and what a test awaits. */
@@ -234,28 +242,24 @@ export class DealtIconService implements DealtIconReader {
   /** Draw, one at a time, every picture an app here wears and this desktop does not serve yet. */
   #queueDraws(subjects: readonly DealSubject[]): void {
     if (this.#drawing || this.#disposed || !this.#opts.drawAvailable()) return;
-    const now = this.#now();
     const retryMs = this.#opts.retryMs ?? DEALT_ICON.DRAW_RETRY_MS;
+    if (this.#failedAt !== null) {
+      const wait = this.#failedAt + retryMs - this.#now();
+      if (wait > 0) {
+        this.#retryIn(wait);
+        return;
+      }
+    }
     let next: DealtIconFace | undefined;
-    let soonest = Number.POSITIVE_INFINITY;
     for (const subject of subjects) {
       const deal = this.#deals.get(dealtIconKey(subject.foldKey));
       if (deal === undefined) continue;
       const face = this.#faceOf(subject.foldKey, deal);
-      const variant = dealtIconVariant(face);
-      if (this.#isDrawn(variant)) continue;
-      const failedAt = this.#failed.get(variant);
-      if (failedAt !== undefined && now - failedAt < retryMs) {
-        soonest = Math.min(soonest, failedAt + retryMs - now);
-        continue;
-      }
+      if (this.#isDrawn(dealtIconVariant(face))) continue;
       next = face;
       break;
     }
-    if (next === undefined) {
-      if (Number.isFinite(soonest)) this.#retryIn(soonest);
-      return;
-    }
+    if (next === undefined) return;
     const face = next;
     this.#drawing = true;
     void this.#drawOne(face).finally(() => {
@@ -272,11 +276,11 @@ export class DealtIconService implements DealtIconReader {
         throw new Error(`the shell drew engine ${answer.engine}, not ${DEALT_ICON.ENGINE}`);
       }
       this.#link(variant);
-      this.#failed.delete(variant);
+      this.#failedAt = null;
       this.#drawn.add(variant);
       this.#tell();
     } catch (error) {
-      this.#failed.set(variant, this.#now());
+      this.#failedAt = this.#now();
       this.#log.warn("fieldd.dealt_icons.draw_failed", "A dealt icon was not drawn", {
         variant,
         error: error instanceof Error ? error.message.slice(0, 200) : String(error),
