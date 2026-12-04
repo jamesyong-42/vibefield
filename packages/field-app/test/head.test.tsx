@@ -19,7 +19,10 @@
  * "Artifacts — the Artifacts shelf's contents" as amended 2026-11-05, §9
  * "Apps"): the shelf's screen words are Apps — the Hub's states speak for Live
  * alone — and the shelf holds From your agents after the Hub, asked with the
- * window's client the head's feed hands it; the internal names stay.
+ * window's client the head's feed hands it; the internal names stay. A3
+ * (2026-12-03; §8 "The head" and "Artifacts" as amended that day): the pill
+ * holds the field alone, Apps grows from the package circle in every view,
+ * Canvas too, and the shelf holds the islands, then Live on its own island.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +41,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SyncQuestionDoor } from "../src/account/sync-question";
 import type { DocManagerApi, DocManagerState } from "../src/doc-manager";
 import { resetDocSyncStatuses, setDocSyncStatuses } from "../src/doc-sync-store";
+import { SHELF_WORDS, shelfShowAll } from "../src/frame/apps/shelf";
 import { publishGodviewDeck, resetGodviewDeckDoorForTest } from "../src/frame/deck-door";
 import type { FrameSurface } from "../src/frame/frame-surface";
 import { Head, useShownShelf } from "../src/frame/Head";
@@ -1159,11 +1163,16 @@ describe("TS-6 — New field asks the sync question while a link owes it (TS-D13
   });
 });
 
-/** HN-8 — the pill's package, and a shelf of the pill's sheet. */
-const pack = (): HTMLButtonElement => $("[data-head-place] .vf-head-pack") as HTMLButtonElement;
+/** A3 — the Apps sheet's own package (the circle's sheet, in every view), the package circle
+ * itself, and a shelf: Fields the pill's, Apps the circle's sheet's. */
+const pack = (): HTMLButtonElement => $(".vf-head-sheet .vf-head-pack") as HTMLButtonElement;
+const circle = (): HTMLButtonElement => $(".vf-package-button") as HTMLButtonElement;
 const shelf = (which: "fields" | "artifacts"): HTMLElement | null =>
-  $(`[data-head-place] [data-shelf="${which}"]`);
+  which === "fields"
+    ? $('[data-head-place] [data-shelf="fields"]')
+    : $('.vf-head-sheet [data-shelf="artifacts"]');
 const HEAD_CSS = readFileSync(join(process.cwd(), "src/frame/head.css"), "utf8");
+const SHELF_CSS = readFileSync(join(process.cwd(), "src/frame/apps/apps-shelf.css"), "utf8");
 const CIRCLE_CSS = readFileSync(join(process.cwd(), "src/frame/package-circle.css"), "utf8");
 /** The head's motion under reduced motion (M6): its stylesheet's last media block. */
 const REDUCED_CSS = HEAD_CSS.slice(HEAD_CSS.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
@@ -1189,27 +1198,25 @@ function transitionOf(rule: string, property: string): string | undefined {
   return declared(rule, "transition")?.match(new RegExp(`(?:^|, )${property} ([^,]+)`, "u"))?.[1];
 }
 
-describe("the package (PL-D1) — the pill's second button", () => {
-  it("stands after the chevron and a 1 × 18 rule: `package`, named Apps", () => {
-    mount();
-    const rule = $(".vf-head-chev")?.nextElementSibling;
-    expect(rule?.className).toBe("vf-head-rule");
-    expect(rule?.getAttribute("aria-hidden")).toBe("true");
-    expect(rule?.nextElementSibling).toBe(pack());
-    expect(pack().querySelector("[data-glyph]")?.getAttribute("data-glyph")).toBe("package");
-    expect(pack().getAttribute("aria-label")).toBe("Apps");
-    expect(pack().title).toBe("Apps");
-    expect(pack().getAttribute("aria-expanded")).toBe("false");
-    const drawn = ruleIn(HEAD_CSS, ".vf-head-rule");
-    expect(drawn).toContain("width: 1px;");
-    expect(drawn).toContain("height: 18px;");
-    expect(drawn).toContain("background: var(--vf-hairline-strong);");
+describe("the pill holds the field alone (A3) — Apps is the package circle's, in every view", () => {
+  it("draws no package and no rule after the chevron; the circle stands at the head's left on Canvas too: `package` 18, named Apps", () => {
+    mount({ circle: true });
+    expect($(".vf-head-chev")?.nextElementSibling ?? null).toBeNull();
+    expect($("[data-head-place] .vf-head-pack")).toBeNull();
+    expect($(".vf-head-rule")).toBeNull();
+    expect(ruleIn(HEAD_CSS, ".vf-head-rule")).toBe("");
+    expect(circle().querySelector("[data-glyph]")?.getAttribute("data-glyph")).toBe("package");
+    expect(circle().querySelector('svg[data-glyph="package"]')?.getAttribute("width")).toBe("18");
+    expect(circle().getAttribute("aria-label")).toBe("Apps");
+    expect(circle().title).toBe("Apps");
+    expect(circle().getAttribute("aria-expanded")).toBe("false");
   });
 });
 
 describe("the package's dot (PL-D1) — standing states only, read from the catalog by the head", () => {
   it("stands while a source is unavailable, its words the package's — the sheet shut, no Hub bound", () => {
-    mount();
+    mount({ circle: true });
+    expect($(".vf-package-dot")).toBeNull();
     expect($(".vf-head-pack-dot")).toBeNull();
     act(() =>
       setArtifactCatalog([
@@ -1217,19 +1224,23 @@ describe("the package's dot (PL-D1) — standing states only, read from the cata
         artifact("Docs", "active", 1),
       ]),
     );
+    expect($(".vf-package-circle .vf-package-dot")).not.toBeNull();
+    expect(circle().title).toBe("Apps — vibe-field's source is unavailable");
+    expect(circle().getAttribute("aria-label")).toBe(circle().title);
+    // the sheet's own package, shut under the circle, says the same
     expect(pack().querySelector(".vf-head-pack-dot")).not.toBeNull();
-    expect(pack().title).toBe("Apps — vibe-field's source is unavailable");
-    expect(pack().getAttribute("aria-label")).toBe(pack().title);
+    expect(pack().title).toBe(circle().title);
     act(() =>
       setArtifactCatalog([
         artifact("vibe-field", "source-unavailable", 0),
         artifact("Docs", "source-unavailable", 1),
       ]),
     );
-    expect(pack().title).toBe("Apps — 2 sources unavailable");
+    expect(circle().title).toBe("Apps — 2 sources unavailable");
     act(() => setArtifactCatalog([artifact("vibe-field", "active", 0)]));
+    expect($(".vf-package-dot")).toBeNull();
     expect($(".vf-head-pack-dot")).toBeNull();
-    expect(pack().title).toBe("Apps");
+    expect(circle().title).toBe("Apps");
     // orange, ringed in the solid chrome so it reads on the glass (§2.5: attention, never red)
     const dot = ruleIn(HEAD_CSS, ".vf-head-pack-dot");
     expect(dot).toContain("background: var(--vf-orange);");
@@ -1237,7 +1248,7 @@ describe("the package's dot (PL-D1) — standing states only, read from the cata
   });
 
   it("leaves every other state to the shelf: starting, removing, error, offline, unknown", () => {
-    mount();
+    mount({ circle: true });
     act(() =>
       setArtifactCatalog(
         (["starting", "removing", "error", "offline", "unknown"] as const).map((state, index) =>
@@ -1246,13 +1257,14 @@ describe("the package's dot (PL-D1) — standing states only, read from the cata
       ),
     );
     expect($(".vf-head-pack-dot")).toBeNull();
+    expect($(".vf-package-dot")).toBeNull();
   });
 
   it("keeps the last good reading when a list cannot be read — a tolerant reader", () => {
-    mount();
+    mount({ circle: true });
     act(() => setArtifactCatalog([artifact("vibe-field", "source-unavailable")]));
     act(() => setArtifactCatalog({ artifacts: "not a list" }));
-    expect(pack().title).toBe("Apps — vibe-field's source is unavailable");
+    expect(circle().title).toBe("Apps — vibe-field's source is unavailable");
   });
 
   it("stands on the package while its shelf shows, the button saying Close there", () => {
@@ -1263,12 +1275,13 @@ describe("the package's dot (PL-D1) — standing states only, read from the cata
   });
 });
 
-describe("the sheet's two shelves (PL-D1) — one surface, the button pressed shown on", () => {
-  it("opens on Apps from the package: it is on and says Close, the chevron names its shelf", () => {
-    mount();
-    act(() => pack().click());
+describe("the frame's two sheets (PL-D1; A3) — one surface, the button pressed shown on", () => {
+  it("opens Apps from the circle on Canvas: the circle's sheet grows, the pill stays the pill, the chevron names its shelf", () => {
+    mount({ circle: true });
+    act(() => circle().click());
     expect(surfaceNow).toBe("artifacts");
-    expect($("[data-head-place]")?.dataset.open).toBe("true");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("true");
+    expect($("[data-head-place]")?.dataset.open).toBe("false");
     expect(pack().getAttribute("aria-expanded")).toBe("true");
     expect(pack().getAttribute("aria-label")).toBe("Close the apps");
     expect(pack().title).toBe("Close  Esc");
@@ -1279,10 +1292,12 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     expect(shelf("artifacts")?.hasAttribute("inert")).toBe(false);
     expect(shelf("fields")?.hasAttribute("data-shown")).toBe(false);
     expect(shelf("fields")?.hasAttribute("inert")).toBe(true);
+    // the pill holds no Apps shelf of its own
+    expect($('[data-head-place] [data-shelf="artifacts"]')).toBeNull();
     // the button that is on shuts it
     act(() => pack().click());
     expect(surfaceNow).toBeNull();
-    expect($("[data-head-place]")?.dataset.open).toBe("false");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("false");
   });
 
   it('names its shelf Apps on screen and keeps the inside word: the surface `artifacts`, `data-shelf="artifacts"` (MA-D13 (a); L17)', () => {
@@ -1294,37 +1309,24 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     expect(shelf("fields")?.getAttribute("aria-label")).toBe("Fields");
   });
 
-  it("turns in place: the other button changes the shelf, the sheet stays out, the turn forgotten once shut", () => {
-    mount({ open: "fields" });
+  it("trades the two sheets, never turns one: the circle folds the pill's Fields as Apps grows, and the chevron folds Apps as Fields grows", () => {
+    mount({ open: "fields", circle: true });
     const place = $("[data-head-place]");
-    expect(place?.hasAttribute("data-turned")).toBe(false);
-    act(() => pack().click());
-    expect(surfaceNow).toBe("artifacts");
     expect(place?.dataset.open).toBe("true");
-    expect(place?.hasAttribute("data-turned")).toBe(true);
-    expect(shelf("fields")?.hasAttribute("data-shown")).toBe(false);
-    expect(shelf("artifacts")?.hasAttribute("data-shown")).toBe(true);
+    act(() => circle().click());
+    expect(surfaceNow).toBe("artifacts");
+    expect(place?.dataset.open).toBe("false");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("true");
     act(() => button("Fields").click());
     expect(surfaceNow).toBe("fields");
+    expect(place?.dataset.open).toBe("true");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("false");
     expect(button("Close the fields").title).toBe("Close  Esc");
-    expect(pack().title).toBe("Apps");
     act(() => button("Close the fields").click());
     expect(surfaceNow).toBeNull();
-    // the next opening rises in behind the morph again
+    // the pill's sheet holds Fields alone, so it has no turn between shelves left to mark
     expect(place?.hasAttribute("data-turned")).toBe(false);
-  });
-
-  it("changes its shelves in 180ms `ease`, in place, and at once under reduced motion (§6)", () => {
-    expect(ruleIn(HEAD_CSS, ".vf-head-place[data-turned] .vf-head-shelf[data-shown]")).toMatch(
-      /opacity 180ms ease,\s*visibility 0s;/,
-    );
-    expect(ruleIn(HEAD_CSS, ".vf-head-place[data-turned] .vf-head-shelf")).toContain(
-      "transform: none;",
-    );
-    const reduced = HEAD_CSS.slice(HEAD_CSS.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(ruleIn(reduced, ".vf-head-place[data-turned] .vf-head-shelf[data-shown]")).toContain(
-      "transition: none;",
-    );
+    expect(HEAD_CSS).not.toContain("[data-turned]");
   });
 
   it("grows to 544 × 420, never ending nearer the line than 8, and stands with the frame", () => {
@@ -1367,11 +1369,12 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     expect(HEAD_CSS).toMatch(/@keyframes vf-head-out \{\s*to \{\s*opacity: 0;\s*\}\s*\}/u);
   });
 
-  it("marks a fold, never the first paint nor a turn, so reduced motion fades out only a sheet that was open (M6; ruling 2)", () => {
-    mount();
+  it("marks a fold, never the first paint nor a sheet it never was, so reduced motion fades out only a sheet that was open (M6; ruling 2)", () => {
+    mount({ circle: true });
     const place = $("[data-head-place]");
     expect(place?.hasAttribute("data-folded")).toBe(false);
-    act(() => pack().click());
+    // Apps is the circle's sheet: the pill never opened, so it has nothing to fold
+    act(() => circle().click());
     expect(place?.hasAttribute("data-folded")).toBe(false);
     act(() => button("Fields").click());
     expect(place?.hasAttribute("data-folded")).toBe(false);
@@ -1379,16 +1382,24 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     expect(surfaceNow).toBeNull();
     expect(place?.hasAttribute("data-folded")).toBe(true);
     // opened again, it fades in as any opening does
-    act(() => pack().click());
+    act(() => button("Fields").click());
     expect(place?.hasAttribute("data-folded")).toBe(false);
+    // and Apps opening folds it, as any shutting does
+    act(() => circle().click());
+    expect(place?.hasAttribute("data-folded")).toBe(true);
   });
 
-  it("is one of the frame's surfaces: opening it on either shelf folds the zoom's menu", () => {
-    mount();
+  it("is one of the frame's surfaces: opening either sheet folds the zoom's menu", () => {
+    mount({ circle: true });
     clickTimes($(".vf-head-zoom") as HTMLButtonElement, 1);
     expect(surfaceNow).toBe("zoom");
-    act(() => pack().click());
+    act(() => circle().click());
     expect(surfaceNow).toBe("artifacts");
+    expect($(".vf-head-zoom-menu")).toBeNull();
+    clickTimes($(".vf-head-zoom") as HTMLButtonElement, 1);
+    expect(surfaceNow).toBe("zoom");
+    act(() => button("Fields").click());
+    expect(surfaceNow).toBe("fields");
     expect($(".vf-head-zoom-menu")).toBeNull();
   });
 
@@ -1398,11 +1409,11 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     expect(surfaceNow).toBeNull();
   });
 
-  it("shuts on Esc from a field on the shelf, and gives the keyboard back to the button that opened it", async () => {
+  it("shuts on Esc from a field on the shelf, and gives the keyboard back to the circle that opened it — on Canvas too", async () => {
     giveClient();
-    mount();
-    act(() => pack().focus());
-    act(() => pack().click());
+    mount({ circle: true });
+    act(() => circle().focus());
+    clickTimes(circle(), 1);
     await settle();
     const field = shelf("artifacts")?.querySelector<HTMLInputElement>('input[type="search"]');
     act(() => field?.focus());
@@ -1416,7 +1427,7 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
     }
     expect(surfaceNow).toBeNull();
     expect(viewEsc).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(pack());
+    expect(document.activeElement).toBe(circle());
   });
 
   it("leaves a rename its own Esc while the sheet is out: the name stands, and so does the sheet", () => {
@@ -1430,7 +1441,7 @@ describe("the sheet's two shelves (PL-D1) — one surface, the button pressed sh
   });
 });
 
-describe('the Apps shelf holds Live and From your agents (DESIGN.md §8 "Artifacts — the Artifacts shelf\'s contents", as amended)', () => {
+describe('the Apps shelf holds the islands, then Live on its own island (DESIGN.md §8 "Artifacts — the Artifacts shelf\'s contents", as amended 2026-12-03)', () => {
   it("draws Live with no plugin registered: Live is the app's own, and it says no wait (FL-2)", async () => {
     const door = appsDoor();
     act(() => setHeadAppsClient(door.client));
@@ -1445,11 +1456,11 @@ describe('the Apps shelf holds Live and From your agents (DESIGN.md §8 "Artifac
 
   it("mounts Live only while the shelf shows: a shut sheet asks nothing", async () => {
     const door = giveClient();
-    mount();
+    mount({ circle: true });
     await settle();
     expect(liveIn(host)).toBeNull();
     expect(door.methods()).not.toContain("artifact.subscribe");
-    act(() => pack().click());
+    act(() => circle().click());
     await settle();
     expect(liveIn(shelf("artifacts"))?.getAttribute("aria-label")).toBe("Live");
     expect(door.methods()).toContain("artifact.subscribe");
@@ -1469,49 +1480,48 @@ describe('the Apps shelf holds Live and From your agents (DESIGN.md §8 "Artifac
     expect(liveIn(shelf("artifacts"))).toBeNull();
   });
 
-  it("hosts Live in a container pinned at the OPEN sheet's inner width, so its tiles never reflow while the sheet grows or folds (PL-D3; ruling 1)", async () => {
+  it("hosts the shelf in a box pinned at the OPEN sheet's inner width, and Live on its own island, a container, so its tiles never reflow while the sheet grows or folds (PL-D3; ruling 1)", async () => {
     giveClient();
     mount({ open: "artifacts" });
     await settle();
-    // Live stands in the shelf's one inner box, never in the shelf itself
+    // Live stands in the shelf's one inner box, on its island, never in the shelf itself
     const box = shelf("artifacts")?.firstElementChild;
     expect(box?.className).toBe("vf-head-hub");
-    expect(liveIn(box)).not.toBeNull();
-    // the box is the container the Hub's stylesheet asks (PL-D3) — at the open sheet's width
-    // (`cqw`: the window's, with no container above the head; the catalog's plate stages one)
-    // less the shelf's padding at each side
+    const island = liveIn(box)?.parentElement;
+    expect(island?.matches('.vf-shelf-island[data-island="live"]')).toBe(true);
+    expect(island?.getAttribute("aria-label")).toBe("Live");
+    // the box is pinned at the open sheet's width (`cqw`: the window's, with no container above the
+    // head; the catalog's plate stages one) less the shelf's padding at each side
     const hub = ruleIn(HEAD_CSS, ".vf-head-hub");
     expect(hub).toContain("container-type: inline-size;");
-    const open = ruleIn(HEAD_CSS, '.vf-head-place[data-open="true"]').match(
+    const open = ruleIn(HEAD_CSS, '.vf-head-sheet[data-open="true"]').match(
       /\swidth: min\((\d+)%, (\d+rem)\);/u,
     );
-    const side = Number(ruleIn(HEAD_CSS, ".vf-head-shelf").match(/padding: \d+px (\d+)px/u)?.[1]);
-    expect([open?.[1], open?.[2], side]).toEqual(["56", "34rem", 20]);
+    const narrowing = ruleIn(HEAD_CSS, '.vf-head-shelf[data-shelf="artifacts"]');
+    const side = Number(narrowing.match(/padding: \d+px (\d+)px/u)?.[1]);
+    expect([open?.[1], open?.[2], side]).toEqual(["56", "34rem", 16]);
     expect(hub).toContain(`width: calc(min(${open?.[1]}cqw, ${open?.[2]}) - ${2 * side}px);`);
+    // Live's island is the container the Hub's stylesheet asks (PL-D3), at the width the Hub is drawn
+    expect(ruleIn(SHELF_CSS, '.vf-shelf-island[data-island="live"]')).toContain(
+      "container-type: inline-size;",
+    );
     // the shelf narrows with the morph, so it is no container: it clips the box instead, as the
     // sheet's own `overflow: hidden` does — the query never sees the width shrink
-    const narrowing = ruleIn(HEAD_CSS, '.vf-head-shelf[data-shelf="artifacts"]');
     expect(narrowing).not.toContain("container-type");
     expect(narrowing).toContain("overflow-x: hidden;");
-    // the covered sheet opens to the same width, so the same box serves it
-    expect(ruleIn(HEAD_CSS, '.vf-head-sheet[data-open="true"]')).toContain(
-      `width: min(${open?.[1]}%, ${open?.[2]});`,
-    );
   });
 
   it("draws no fade at the shelf's foot, so the Hub's buttons are never faded — Fields keeps the explorer's (ruling 9)", () => {
     mount({ view: "godview", open: "artifacts" });
     const fade = "vf-mask-fade-bottom";
     expect(shelf("fields")?.classList.contains(fade)).toBe(true);
+    expect(shelf("artifacts")).not.toBeNull();
     expect(shelf("artifacts")?.classList.contains(fade)).toBe(false);
-    const covered = $('.vf-head-sheet [data-shelf="artifacts"]');
-    expect(covered).not.toBeNull();
-    expect(covered?.classList.contains(fade)).toBe(false);
   });
 });
 
-describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts — the Artifacts shelf\'s contents", as amended; L14, L17)', () => {
-  /** The made group in a shelf: `MadeApps`' own root, named by its heading. */
+describe('MA-4c, as A3 reshapes it — the islands above Live (DESIGN.md §8 "Artifacts — the Artifacts shelf\'s contents", as amended 2026-12-03; L14, L17)', () => {
+  /** The islands in a shelf: `MadeApps`' own root, named by its region. */
   const madeIn = (within: Element | null | undefined): HTMLElement | null =>
     within?.querySelector<HTMLElement>("section.vf-apps") ?? null;
   /** Whether `later` follows `earlier` in the document. */
@@ -1522,7 +1532,7 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     later !== undefined &&
     (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-  it("stands after Live in the shelf's one box — Live first, then From your agents — read over the window's client, the whole mesh", async () => {
+  it("stands before Live in the shelf's one box — the islands, then Live on its own island — read over the window's client, the whole mesh", async () => {
     const door = appsDoor();
     act(() => setHeadAppsClient(door.client));
     mount({ open: "artifacts" });
@@ -1531,12 +1541,14 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     const live = liveIn(box);
     expect(live?.getAttribute("aria-label")).toBe("Live");
     const made = madeIn(box);
-    expect(made?.getAttribute("aria-label"), "From your agents, in the shelf's one box").toBe(
-      "From your agents",
+    expect(made?.getAttribute("aria-label"), "the islands, in the shelf's one box").toBe(
+      SHELF_WORDS.region,
     );
-    expect(made?.querySelector("h2")?.textContent).toBe("From your agents");
-    expect(follows(live, made), "Live comes first, From your agents follows").toBe(true);
-    // its doors are the window's, asked by the group itself (L14): the shelf's pings and its pages
+    expect(made?.querySelector<HTMLInputElement>('input[type="search"]')?.placeholder).toBe(
+      SHELF_WORDS.search,
+    );
+    expect(follows(made, live), "the islands come first, Live follows at the foot").toBe(true);
+    // its doors are the window's, asked by the shelf itself (L14): the shelf's pings and its pages
     expect(door.methods()).toContain("index.apps.subscribe");
     expect(door.asked.find((call) => call.method === "index.apps.list")?.params).toMatchObject({
       scope: "mesh",
@@ -1547,10 +1559,10 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     vi.useFakeTimers();
     const door = appsDoor();
     act(() => setHeadAppsClient(door.client));
-    mount();
+    mount({ circle: true });
     await settle();
     expect(door.asked, "nothing asked while the sheet is shut").toEqual([]);
-    act(() => pack().click());
+    act(() => circle().click());
     await settle();
     expect(
       door.methods().filter((method) => method === "index.apps.subscribe"),
@@ -1566,7 +1578,7 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     );
   });
 
-  it("holds the same two groups in the covered sheet, grown from the package circle (PL-D2)", async () => {
+  it("is the same sheet over a cover, grown from the package circle (PL-D2), and the pill holds no Apps shelf of its own", async () => {
     const door = appsDoor();
     act(() => setHeadAppsClient(door.client));
     mount({ view: "godview", open: "artifacts" });
@@ -1575,12 +1587,11 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     expect(covered?.getAttribute("aria-label")).toBe("Apps");
     const live = liveIn(covered);
     const made = madeIn(covered);
-    expect(made?.getAttribute("aria-label"), "From your agents in the covered sheet").toBe(
-      "From your agents",
+    expect(made?.getAttribute("aria-label"), "the islands in the covered sheet").toBe(
+      SHELF_WORDS.region,
     );
-    expect(follows(live, made), "Live comes first there too").toBe(true);
-    // the pill's own sheet, shut under the cover, holds neither
-    expect(madeIn(shelf("artifacts"))).toBeNull();
+    expect(follows(made, live), "Live at the foot there too").toBe(true);
+    expect($('[data-head-place] [data-shelf="artifacts"]')).toBeNull();
   });
 
   it("draws neither group where no daemon is asked — the catalog's live head, these tests — as the dot reads none (a PIN)", () => {
@@ -1613,8 +1624,8 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
       await settle();
       expect(
         madeIn(shelf("artifacts"))?.getAttribute("aria-label"),
-        "the made group, over the client the feed handed the head",
-      ).toBe("From your agents");
+        "the islands, over the client the feed handed the head",
+      ).toBe(SHELF_WORDS.region);
       expect(door.methods()).toContain("index.apps.subscribe");
       act(() => feedRoot.unmount());
       await settle();
@@ -1659,7 +1670,7 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
       expect(
         madeIn(shelf("artifacts"))?.getAttribute("aria-label"),
         "the second feed's client still stands once the first feed has gone",
-      ).toBe("From your agents");
+      ).toBe(SHELF_WORDS.region);
       expect(second.methods()).toContain("index.apps.subscribe");
       expect(first.methods()).not.toContain("index.apps.subscribe");
     } finally {
@@ -1669,22 +1680,23 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     }
   });
 
-  it("stands From your agents right under Live, 24 apart, whatever Live says", async () => {
-    expect(declared(ruleIn(HEAD_CSS, ".vf-head-hub"), "gap"), "the two groups' gap").toBe("24px");
+  it("stands Live on its own island right after the islands, 12 apart, whatever Live says", async () => {
+    expect(declared(ruleIn(HEAD_CSS, ".vf-head-hub"), "gap"), "the islands' gap").toBe("12px");
     giveClient();
     mount({ open: "artifacts" });
     await settle();
     const live = liveIn(shelf("artifacts"));
-    // MA-D16 (2026-11-24): an empty Live is its header and one row, so the made group starts in sight
+    // MA-D16 (2026-11-24): an empty Live is its header and one row
     expect(live?.textContent).toContain("Publish a proxy or a folder");
     expect(live?.textContent).not.toContain("No apps yet");
-    expect(live?.parentElement?.children.length, "Live and From your agents").toBe(2);
-    expect(live?.nextElementSibling, "From your agents right after Live").toBe(
+    const island = live?.parentElement;
+    expect(island?.parentElement?.children.length, "the islands, then Live's").toBe(2);
+    expect(island?.previousElementSibling, "Live's island right after the islands").toBe(
       madeIn(shelf("artifacts")),
     );
   });
 
-  it("says the shelf's words as DESIGN.md §9 \"Apps\" and the head's amendment rule them (MA-D13 (a))", async () => {
+  it('says the shelf\'s words as DESIGN.md §9 "Apps" and "The shelf\'s islands" and the head\'s amendment rule them (MA-D13 (a); A3)', async () => {
     const design = readFileSync(join(process.cwd(), "../../DESIGN.md"), "utf8");
     const from = design.indexOf("**Apps** (track MA, ruled 2026-11-05");
     expect(from, 'DESIGN.md §9 "Apps"').toBeGreaterThan(-1);
@@ -1701,7 +1713,11 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
       '"Close the apps"',
       '"Apps — vibe-field\'s source is unavailable"',
       '"Apps — 2 sources unavailable"',
-      "**Live**, the Hub's header, and **From your agents**",
+      "**From your agents** and the made group's day headings retired with A3",
+      '"Search apps and pages"',
+      `"${SHELF_WORDS.empty}"`,
+      `"${shelfShowAll(14).replace("14", "‹n›")}"`,
+      `"${SHELF_WORDS.showFewer}"`,
     ]) {
       expect(apps, word).toContain(word);
     }
@@ -1710,8 +1726,8 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
     act(() => setArtifactCatalog([artifact("vibe-field", "source-unavailable", 0)]));
     const door = appsDoor();
     act(() => setHeadAppsClient(door.client));
-    mount({ view: "godview" });
-    expect(pack().title).toBe("Apps — vibe-field's source is unavailable");
+    mount({ view: "godview", circle: true });
+    expect(circle().title).toBe("Apps — vibe-field's source is unavailable");
     act(() => setSurfaceNow?.("artifacts"));
     await settle();
     const sheet = $(".vf-head-sheet");
@@ -1719,11 +1735,13 @@ describe('MA-4c — From your agents beside the Hub (DESIGN.md §8 "Artifacts �
       "Close the apps",
     );
     expect(sheet?.querySelector(".vf-head-sheet-name")?.textContent).toBe("Apps");
-    expect(madeIn(sheet)?.querySelector("h2")?.textContent).toBe("From your agents");
+    expect(
+      madeIn(sheet)?.querySelector<HTMLInputElement>('input[type="search"]')?.placeholder,
+    ).toBe("Search apps and pages");
   });
 });
 
-describe("under a cover — the same sheet, grown from the package circle (PL-D2)", () => {
+describe("the Apps sheet, grown from the package circle in every view (PL-D2; A3)", () => {
   const circleSheet = (): HTMLElement | null => $(".vf-head-sheet");
 
   it("holds Apps alone above the cover, its head row the circle's own, outside the canvas's head", async () => {
@@ -1762,10 +1780,13 @@ describe("under a cover — the same sheet, grown from the package circle (PL-D2
     expect($(".vf-head-dim")?.dataset.open).toBe("false");
   });
 
-  it("is not drawn on Canvas, where the pill holds the package", () => {
+  it("grows from the circle on Canvas too, the pill staying the pill, its dim over the pill and the readout (A3)", () => {
     mount({ open: "artifacts" });
-    expect(circleSheet()).toBeNull();
-    expect($("[data-head-place]")?.dataset.open).toBe("true");
+    expect(circleSheet()?.dataset.open).toBe("true");
+    expect($("[data-head-place]")?.dataset.open).toBe("false");
+    const dim = $(".vf-head-dim");
+    expect(dim?.dataset.open).toBe("true");
+    expect(dim?.hasAttribute("data-covered")).toBe(true);
   });
 
   it("shuts on its dim", () => {
@@ -1816,13 +1837,14 @@ describe("under a cover — the same sheet, grown from the package circle (PL-D2
     expect(name).toContain("font-weight: 600;");
   });
 
-  it("takes the circle's place with nothing moving: its package draws the circle's 18 where the circle drew it, its dot where the circle's is — the pill's own stays 15 (M1; ruling 4)", () => {
+  it("takes the circle's place with nothing moving: its package draws the circle's 18 where the circle drew it, its dot where the circle's is (M1; ruling 4)", () => {
     mount({ view: "godview", open: "artifacts", circle: true });
     const glyph = (at: Element | null | undefined): string | null | undefined =>
       at?.querySelector('svg[data-glyph="package"]')?.getAttribute("width");
     expect(glyph(circleSheet()?.querySelector(".vf-head-pack"))).toBe("18");
     expect(glyph($(".vf-package-button"))).toBe("18");
-    expect(glyph(pack())).toBe("15");
+    // the pill holds no package of its own since A3
+    expect($("[data-head-place] .vf-head-pack")).toBeNull();
     // by the stylesheets' numbers: the circle, 40 at its place, its dot 7 in from its top right…
     const circle = ruleIn(CIRCLE_CSS, ".vf-package-circle");
     const circleDot = ruleIn(CIRCLE_CSS, ".vf-package-dot");
@@ -1929,7 +1951,7 @@ describe("under a cover — the same sheet, grown from the package circle (PL-D2
     expect(declared(shown, "transition")).toBe("opacity 90ms ease");
   });
 
-  it("folds over its 600ms as the cover lowers, Live still in it — never moving it to the pill (ruling 5)", async () => {
+  it("folds over its 600ms as the cover lowers, Live still in it — the one sheet, never moving it to the pill (ruling 5)", async () => {
     vi.useFakeTimers();
     giveClient();
     mount({ view: "godview", open: "artifacts" });
@@ -1941,33 +1963,32 @@ describe("under a cover — the same sheet, grown from the package circle (PL-D2
     act(() => setSurfaceNow?.(null));
     expect(circleSheet()?.dataset.open).toBe("false");
     expect(liveIn(circleSheet())).toBe(live);
-    expect(liveIn(shelf("artifacts"))).toBeNull();
+    expect($("[data-head-place]")?.dataset.open).toBe("false");
     act(() => vi.advanceTimersByTime(599));
     expect(liveIn(circleSheet())).toBe(live);
     act(() => vi.advanceTimersByTime(1));
-    expect(circleSheet()).toBeNull();
+    // the sheet stays drawn, shut, the circle's box on Canvas as anywhere; its shelf lets go
+    expect(circleSheet()?.dataset.open).toBe("false");
     expect(liveIn(document.body)).toBeNull();
   });
 
-  it("lets the pill's sheet fold as a cover rises, Live still on its shelf — the covered sheet never hosts it (ruling 5)", async () => {
+  it("folds the same way as a cover rises over Canvas, Live still in it, and lets it go once the fold ends (ruling 5)", async () => {
     vi.useFakeTimers();
     giveClient();
     mount({ open: "artifacts" });
     await settle();
-    const live = liveIn(shelf("artifacts"));
+    const live = liveIn(circleSheet());
     expect(live).not.toBeNull();
     act(() => setViewNow?.("godview"));
     act(() => setSurfaceNow?.(null));
-    expect($("[data-head-place]")?.dataset.open).toBe("false");
-    expect(liveIn(shelf("artifacts"))).toBe(live);
-    expect(circleSheet()).not.toBeNull();
-    expect(liveIn(circleSheet())).toBeNull();
+    expect(circleSheet()?.dataset.open).toBe("false");
+    expect(liveIn(circleSheet())).toBe(live);
     act(() => vi.advanceTimersByTime(600));
     expect(liveIn(document.body)).toBeNull();
   });
 
-  it("lays its dim over the cover only while the covered sheet shows — the dim follows the sheet it dims (§10; ruling 7)", () => {
-    mount({ open: "artifacts" });
+  it("lays its dim at 61 only while the Apps sheet shows — the dim follows the sheet it dims (§10; ruling 7)", () => {
+    mount({ open: "fields" });
     const dim = (): HTMLElement | null => $(".vf-head-dim");
     // the pill's sheet: its dim at 40, under the cover
     expect(dim()?.dataset.open).toBe("true");
@@ -1984,6 +2005,11 @@ describe("under a cover — the same sheet, grown from the package circle (PL-D2
     expect(dim()?.hasAttribute("data-covered")).toBe(true);
     act(() => setSurfaceNow?.(null));
     expect(dim()?.hasAttribute("data-covered")).toBe(false);
+    // and on Canvas (A3): the same 61, over the pill and the readout the sheet reaches past
+    act(() => setViewNow?.("canvas"));
+    act(() => setSurfaceNow?.("artifacts"));
+    expect(dim()?.dataset.open).toBe("true");
+    expect(dim()?.hasAttribute("data-covered")).toBe(true);
   });
 
   it("lifts its dim over the cover at once and keeps it there through its own fade — and a status line stands over it (§10; ruling 7)", () => {

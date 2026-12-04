@@ -31,6 +31,7 @@ import {
   resetHistoryLineDoorForTest,
   runChosenSession,
 } from "../src/frame/line-door";
+import { PackageCircle } from "../src/frame/PackageCircle";
 import type { FrameActRun } from "../src/frame/palette-acts";
 import { ViewsTrackView } from "../src/frame/ViewsTrack";
 import { type FieldHost, setHost } from "../src/host";
@@ -133,6 +134,8 @@ function mount(door: LineViewDoor | null = null): void {
     };
     return (
       <>
+        {/* the package circle at the head's left, in every view (A3), as ChromeLayer mounts it */}
+        <PackageCircle view={view} surface={surface} shelf={shelf} onSurfaceChange={setSurface} />
         <Head
           manager={manager}
           canvas={canvas}
@@ -263,28 +266,30 @@ describe("the frame's one owner of the open surface", () => {
     expect($(".vf-head-zoom-menu")).toBeNull();
   });
 
-  it("holds the pill's sheet as ONE surface on two shelves — turning it folds nothing, and it folds and is folded by the rest (HN-8)", () => {
+  it("holds the frame's two sheets as ONE value on two shelves — one opening folds the other, and they fold and are folded by the rest (HN-8; A3)", () => {
     mount();
     click(".vf-head-zoom");
     expect(surfaceNow).toBe("zoom");
-    // the package opens the sheet on Artifacts, folding the zoom's menu
-    click(".vf-head-pack");
+    // the package circle opens the Apps sheet (on Canvas too since A3), folding the zoom's menu
+    click(".vf-package-button");
     expect(surfaceNow).toBe("artifacts");
     expect($(".vf-head-zoom-menu")).toBeNull();
-    expect($("[data-head-place]")?.dataset.open).toBe("true");
-    // the chevron turns the same sheet to Fields: one value, still open
+    expect($(".vf-head-sheet")?.dataset.open).toBe("true");
+    expect($("[data-head-place]")?.dataset.open).toBe("false");
+    // the chevron opens Fields: one value, so the Apps sheet folds as the pill grows
     click('.vf-head-chev[aria-label="Fields"]');
     expect(surfaceNow).toBe("fields");
     expect($("[data-head-place]")?.dataset.open).toBe("true");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("false");
     click(".vf-me-face");
     expect(surfaceNow).toBe("me");
     expect($("[data-head-place]")?.dataset.open).toBe("false");
-    click(".vf-head-pack");
+    click(".vf-package-button");
     expect(surfaceNow).toBe("artifacts");
     expect($(".vf-me")?.hasAttribute("data-open")).toBe(false);
     click(".vf-line-create");
     expect(surfaceNow).toBe("objects");
-    expect($("[data-head-place]")?.dataset.open).toBe("false");
+    expect($(".vf-head-sheet")?.dataset.open).toBe("false");
     act(() => setSurfaceNow?.("artifacts"));
     act(() => setViewNow?.("godview"));
     expect(surfaceNow).toBeNull();

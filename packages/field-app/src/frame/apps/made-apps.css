@@ -1,12 +1,11 @@
-/* MA-4a — FROM YOUR AGENTS (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended
-   2026-11-05; §2.9's one exception, "a made app's fallback icon"; §7 and M6 for the motion). The
-   shelf's second group, drawn by field-app beside the hosted Hub at the shelf's width: its head
-   (the heading and the "Search apps" field), its days, and each day's made tiles in the Hub's tile
-   form, kept (live-apps.css, HN-8): three across, 16 between rows and 14
-   between columns; the 16:10 well at corners 10 with the hairline ring, the strong ring under the
-   pointer; the name, the fact line, and the desktop with its state; the overflow on a chip over the
-   well; the tiles move as the fields' do and hold still under reduced motion. A tile whose desktop
-   is not live is greyed, its image at 0.55.
+/* MA-4a, as A3 reshapes it (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended
+   2026-11-05 and 2026-12-03; §2.9's one exception, "a made app's fallback icon"; §7 and M6 for the
+   motion). A made row is a PAGE on the shelf (AP-D1 (a)), and its tile is a CARD in an island's row
+   (apps-shelf.css lays the islands, the rows and the stickers): the 16:10 well at corners 14 (11
+   on a small card) with the hairline ring, the strong ring under the pointer; the title, the fact
+   line, and the desktop with its state; the overflow on a chip over the well, shown under the
+   pointer and the focus, its menu opening over the card; the cards move as the fields' tiles do and
+   hold still under reduced motion. A card whose desktop is not live is greyed, its image at 0.55.
    Tokens only: no colour is named here. The fallback squircle's ink rides one custom property,
    --vf-apps-ink, which the tile sets from the design kit's projectInk; the night's tile is the
    kit's --vf-app-fallback-tile (DESIGN.md §2.9). */
@@ -16,30 +15,6 @@
   min-width: 0;
   flex-direction: column;
   gap: 12px;
-}
-
-.vf-apps-head {
-  display: flex;
-  min-height: 32px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 0 0 2px;
-}
-
-.vf-apps-head h2 {
-  margin: 0;
-  color: var(--vf-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.vf-apps-search {
-  width: 12rem;
-  height: 30px;
-  flex: 0 1 auto;
-  font-size: 12px;
 }
 
 .vf-apps-reading {
@@ -101,8 +76,8 @@
 }
 
 /* What a press could not open is said where the person is (MA-D16): the notice and the error hold
-   to the top of the shelf while the list scrolls under them, on the sheet's own solid surface from
-   edge to edge (the shelf pads 20 at each side), a hairline under them. */
+   to the top of the shelf while the islands scroll under them, on the sheet's own solid surface
+   from edge to edge (the shelf pads 16 at each side since A3), a hairline under them. */
 .vf-apps-alerts {
   position: sticky;
   z-index: 4;
@@ -110,20 +85,20 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 0 -20px;
-  padding: 8px 20px;
+  margin: 0 -16px;
+  padding: 8px 16px;
   background: var(--vf-chrome-solid);
   box-shadow: 0 1px 0 var(--vf-hairline);
 }
 
-/* The shelf pads 12 above its content, and a held band rests at the content's edge: the same
-   surface covers that strip, so no tile shows through above the band. */
+/* The shelf pads 4 above its content, and a held band rests at the content's edge: the same
+   surface covers that strip, so no card shows through above the band. */
 .vf-apps-alerts::before {
   position: absolute;
   right: 0;
   bottom: 100%;
   left: 0;
-  height: 12px;
+  height: 4px;
   background: inherit;
   content: "";
 }
@@ -169,32 +144,9 @@
   text-decoration: none;
 }
 
-.vf-apps-days {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.vf-apps-day > h3 {
-  margin: 0 0 8px;
-  padding: 0 2px;
-  color: var(--vf-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.vf-apps-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The tiles move as the fields' do (§7; §8 "Artifacts", HN-8 ruling 12): 1.03 under the pointer,
-   0.95 pressed, over 200ms ease. The tile under the pointer stands above its neighbours, and the
-   one holding the focus (its menu open) above that, so its menu stays on top. */
+/* The cards move as the fields' tiles do (§7; §8 "Artifacts", HN-8 ruling 12): 1.03 under the
+   pointer, 0.95 pressed, over 200ms ease. The card under the pointer stands above its neighbours,
+   and the one holding the focus (its menu open) above that, so its menu stays on top. */
 .vf-apps-tile {
   position: relative;
   min-width: 0;
@@ -220,7 +172,7 @@
   width: 100%;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -243,8 +195,12 @@
   outline-offset: 2px;
 }
 
-/* The well: the app's preview, the page's top at its capture's 640 by 400, which is the well's own
-   16:10, so it fills it whole; or the fallback squircle centred in it. */
+.vf-apps-tile[data-size="small"] .vf-apps-tile__open {
+  gap: 6px;
+}
+
+/* The well: the page's preview, its top at its capture's 640 by 400, which is the well's own 16:10,
+   so it fills it whole; or the fallback squircle centred in it. Corners 14, 11 on a small card. */
 .vf-apps-well {
   position: relative;
   display: grid;
@@ -252,10 +208,14 @@
   overflow: hidden;
   place-items: center;
   aspect-ratio: 16 / 10;
-  border-radius: 10px;
+  border-radius: 14px;
   background-color: var(--vf-canvas-bg);
   box-shadow: 0 0 0 1px var(--vf-hairline);
   transition: box-shadow 180ms ease;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-well {
+  border-radius: 11px;
 }
 
 .vf-apps-tile:hover .vf-apps-well {
@@ -313,25 +273,39 @@
   padding: 0 2px;
 }
 
+/* The title at 15/19 600 on a project's row and 13/16 on a small card, two lines at most; the fact
+   line at 12 (11 small) in the tertiary ink. */
 .vf-apps-tile__facts strong {
+  display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   color: var(--vf-text-primary);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .vf-apps-tile__facts small {
   max-width: 100%;
   overflow: hidden;
-  margin-top: 3px;
+  margin-top: 1px;
   color: var(--vf-text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-tile__facts strong {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-tile__facts small {
+  font-size: 11px;
+  line-height: 14px;
 }
 
 /* The third line says where a press goes (MA-D16, 2026-11-24; §8 as amended that day). The name
@@ -377,15 +351,16 @@
   }
 }
 
-/* The overflow on a chip over the well, its menu hanging from the tile's right, and from its left
-   in a day's first column, so it never leaves the shelf (§8 "Artifacts", HN-8 ruling 13). */
+/* The overflow on a chip over the well, at its top right, shown under the pointer and the focus
+   (A3: at rest a favorite's star holds the corner); its menu opens OVER the card, 6 in, since a row
+   that scrolls sideways clips whatever hangs below it. */
 .vf-apps-menu {
   position: static;
 }
 
 .vf-apps-menu summary {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: 6px;
   right: 6px;
   display: grid;
@@ -409,14 +384,20 @@
   color: var(--vf-text-primary);
 }
 
+.vf-apps-tile:not(:hover, :focus-within) .vf-apps-menu:not([open]) summary {
+  opacity: 0;
+}
+
 .vf-apps-menu > div {
   position: absolute;
   z-index: 3;
-  top: 40px;
+  top: 36px;
   right: 6px;
+  left: 6px;
   display: flex;
-  width: 152px;
+  max-height: calc(100% - 42px);
   flex-direction: column;
+  overflow-y: auto;
   padding: 5px;
   border-radius: 12px;
   background: var(--vf-chrome-solid);
@@ -434,11 +415,6 @@
   font-size: 11px;
   line-height: 1.35;
   white-space: normal;
-}
-
-.vf-apps-tile:nth-child(3n + 1) .vf-apps-menu > div {
-  right: auto;
-  left: 6px;
 }
 
 .vf-apps-menu button,
@@ -463,7 +439,7 @@
   opacity: 0.35;
 }
 
-/* Versions, in place of the days (the Hub's Publish step's shape): Back, then the app's
+/* Versions, in place of the islands (the Hub's Publish step's shape): Back, then the app's
    presentations newest first, each opened by its own. */
 .vf-apps-step-head {
   display: flex;

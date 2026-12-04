@@ -1,0 +1,375 @@
+/* THE SHELF'S ISLANDS (track AP, A3, 2026-12-03; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
+   amended that day; §2.8 the sticker's paper; §6 the island curve and M6). Every number is the ruled page's (Apps and
+   Pages, v5 to v8) at the Mac's sheet: the search field, then the islands 12 apart, each a card on the sheet's grouped
+   ground — its head, its apps six across folding to two rows, its pages one row of cards that scrolls sideways and
+   fades at the island's edge — and on a card's preview the maker's seal, the star and the globe. Tokens only: no
+   colour is named here. The card's own form (its well, its words, its menu) is made-apps.css's. */
+
+.vf-shelf {
+  gap: 12px;
+}
+
+/* The search field heads the shelf: 36 tall, corners 10, 14 (the page's, at the Mac's sheet). */
+.vf-shelf-search {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+/* ── AN ISLAND ─────────────────────────────────────────────────────────────
+   White by day and dark by night on the sheet's grouped ground, corners 24, padded 14 16 16, a 0.5 ring and by
+   day the soft double shadow. Live is an island too (HeadView), the Hub inside it whole. */
+.vf-shelf-island {
+  position: relative;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border-radius: 24px;
+  background: var(--vf-shelf-island);
+  box-shadow:
+    0 0 0 0.5px var(--vf-shelf-island-ring),
+    var(--vf-shelf-island-shadow);
+  color: var(--vf-text-primary);
+}
+
+/* Live's island holds the Hub whole, and is a container, so the Hub's own stylesheet answers the width the Hub is
+   drawn at (PL-D3): the island's, inside the sheet's box that keeps its width through the morph. */
+.vf-shelf-island[data-island="live"] {
+  container-type: inline-size;
+}
+
+/* Its head: 28 tall, 12 above what it holds — the 20 glyph, the name at 17/650, the count at 13 at the right, and
+   past two rows the expand at the right end. */
+.vf-shelf-island__head {
+  display: flex;
+  height: 28px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 12px;
+}
+
+.vf-shelf-island__head h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--vf-text-primary);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-shelf-island__glyph {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  color: var(--vf-text-secondary);
+}
+
+.vf-shelf-island__count {
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  overflow: hidden;
+  color: var(--vf-text-tertiary);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The expand: a 28 round button on the fill, `chevron` 14 turned down, up once opened (the glyph turns, the button
+   stays). */
+.vf-shelf-island__expand {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-right: -4px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--vf-fill);
+  color: var(--vf-text-secondary);
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.vf-shelf-island__count + .vf-shelf-island__expand {
+  margin-left: 0;
+}
+
+.vf-shelf-island__head > h3 + .vf-shelf-island__expand {
+  margin-left: auto;
+}
+
+.vf-shelf-island__expand:hover {
+  color: var(--vf-text-primary);
+}
+
+.vf-shelf-island__expand:focus-visible {
+  outline: 2px solid var(--vf-select);
+  outline-offset: 2px;
+}
+
+/* ── ITS APPS, AS ICONS ────────────────────────────────────────────────────
+   Six across, 14 between rows; the icon at 60 and its name at 11/13 under it, two lines at most. Past two rows the
+   rest are hidden while the island is folded, and rise in (6 up, from 0.96, 320ms on the island curve) as it opens. */
+.vf-shelf-apps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-items: center;
+  row-gap: 14px;
+  list-style: none;
+}
+
+.vf-shelf-island[data-folded] .vf-shelf-app[data-more] {
+  display: none;
+}
+
+.vf-shelf-island[data-rose]:not([data-folded]) .vf-shelf-app[data-more] {
+  animation: vf-shelf-rise 320ms var(--vf-ease-island) both;
+}
+
+@keyframes vf-shelf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+.vf-shelf-app {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
+.vf-shelf-app__open {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The icon at 60, iOS's corner (22.5% of its side): the dealt picture, or §2.9's fallback squircle. */
+.vf-shelf-app__icon {
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 60px;
+  border-radius: 22.5%;
+}
+
+.vf-shelf-app__open:focus-visible {
+  outline: none;
+}
+
+.vf-shelf-app__open:focus-visible .vf-shelf-app__icon {
+  outline: 2px solid var(--vf-select);
+  outline-offset: 2px;
+}
+
+.vf-shelf-app__icon > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.vf-shelf-app__name {
+  display: -webkit-box;
+  max-width: 84px;
+  overflow: hidden;
+  color: var(--vf-text-primary);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The live dot: 12, §2.5's healthy, 3 outside the corner, ringed 2 in the island. */
+.vf-shelf-app__live {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vf-green);
+  box-shadow: 0 0 0 2px var(--vf-shelf-island);
+}
+
+/* ── ITS PAGES, AS A ROW OF CARDS ──────────────────────────────────────────
+   One row, 12 apart, snapping to each card, the island's own padding carried into it so a card scrolls to its edge;
+   216 wide on a project's island, 140 in Favorites and Recent (`--vf-shelf-card`, the island's). It fades where the
+   island's edge cuts it: over the right 64 while there is more to swipe, over the left 48 once swiped. */
+.vf-shelf-row {
+  display: flex;
+  gap: 12px;
+  margin: 14px -16px 0;
+  padding: 0 16px 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 16px;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+
+.vf-shelf-island__head + .vf-shelf-row {
+  margin-top: 0;
+}
+
+.vf-shelf-row > * {
+  width: var(--vf-shelf-card);
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.vf-shelf-row[data-fade-right] {
+  mask-image: linear-gradient(90deg, black calc(100% - 64px), transparent calc(100% - 4px));
+}
+
+.vf-shelf-row[data-fade-left] {
+  mask-image: linear-gradient(90deg, transparent 4px, black 48px);
+}
+
+.vf-shelf-row[data-fade-left][data-fade-right] {
+  mask-image: linear-gradient(
+    90deg,
+    transparent 4px,
+    black 48px,
+    black calc(100% - 64px),
+    transparent calc(100% - 4px)
+  );
+}
+
+/* ── THE STICKERS ON A PICTURE (§2.8's paper, cut and cast) ────────────────
+   The maker's seal at a card's bottom left (AP-D4 (a)): 28 (24 small), 8 in (6), corners 30% of its side, turned −5°,
+   the agent's own mark at 64%. */
+.vf-shelf-seal {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: 8px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 30%;
+  background: var(--vf-sticker-edge);
+  box-shadow:
+    0 0 0 0.7px var(--vf-sticker-cut),
+    0 0.7px 0.8px var(--vf-sticker-shadow),
+    0.4px 1.5px 2.4px var(--vf-sticker-shadow);
+  color: var(--vf-pane-sticker-ink);
+  transform: rotate(-5deg);
+}
+
+.vf-shelf-seal__mark {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.vf-apps-tile[data-size="small"] .vf-shelf-seal {
+  bottom: 6px;
+  left: 6px;
+  width: 24px;
+  height: 24px;
+}
+
+.vf-apps-tile[data-size="small"] .vf-shelf-seal__mark {
+  font-size: 15px;
+}
+
+/* The globe (AP-D9 (a)): a round sticker of the same paper at the picture's bottom right, turned −8°, `globe` in the
+   public ink. On a card 26 (22 small), 7 in; on an icon 36% of its side, never under 15, 8% outside its corner. */
+.vf-shelf-globe {
+  position: absolute;
+  z-index: 1;
+  right: 7px;
+  bottom: 7px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--vf-sticker-edge);
+  box-shadow:
+    0 0 0 0.7px var(--vf-sticker-cut),
+    0 0.8px 1px var(--vf-sticker-shadow),
+    0 2px 5px var(--vf-sticker-shadow);
+  color: var(--vf-public);
+  transform: rotate(-8deg);
+}
+
+.vf-shelf-globe > .vf-glyph {
+  width: 68%;
+  height: 68%;
+}
+
+.vf-apps-tile[data-size="small"] .vf-shelf-globe {
+  right: 5px;
+  bottom: 5px;
+  width: 22px;
+  height: 22px;
+}
+
+.vf-shelf-app__icon > .vf-shelf-globe {
+  right: -8%;
+  bottom: -8%;
+  width: max(15px, 36%);
+  height: max(15px, 36%);
+}
+
+/* A favorite page's star (AP-D6 (a)): white on the dark disc at the preview's top right, 24 round, the star 14. It
+   gives its corner to the menu's chip under the pointer and the focus. */
+.vf-shelf-star {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--vf-shelf-star-disc);
+  color: var(--vf-sticker-edge);
+  transition: opacity 120ms ease;
+}
+
+.vf-apps-tile:is(:hover, :focus-within) .vf-shelf-star {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-shelf-island[data-rose]:not([data-folded]) .vf-shelf-app[data-more] {
+    animation: none;
+  }
+
+  .vf-shelf-row {
+    scroll-behavior: auto;
+  }
+
+  .vf-shelf-star {
+    transition: none;
+  }
+}

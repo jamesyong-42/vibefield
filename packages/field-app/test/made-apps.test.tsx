@@ -40,7 +40,6 @@ import {
 } from "../src/frame/apps/design-system";
 import { MadeApps } from "../src/frame/apps/MadeApps";
 import {
-  FROM_YOUR_AGENTS,
   MADE_APP_OPEN_RETRY_DELAYS_MS,
   MADE_APP_OPENING_LATE_MS,
   MADE_APP_PREVIEW_RETRY_DELAYS_MS,
@@ -57,13 +56,10 @@ import {
   madeAppAway,
   madeAppDesktop,
   madeAppErrorWords,
-  madeAppFacts,
   madeAppHost,
   madeAppImageUrl,
   madeAppInitial,
   madeAppLinkOf,
-  madeAppPeriods,
-  madeAppPeriodWords,
   madeAppPreviewNote,
   madeAppProjectNames,
   madeAppRefusalOf,
@@ -74,8 +70,8 @@ import {
   markMadeApp,
   openMadeApp,
   pageMadeApps,
-  SEARCH_APPS,
 } from "../src/frame/apps/made-apps";
+import { SHELF_WORDS, shelfNoMatch } from "../src/frame/apps/shelf";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -301,8 +297,9 @@ const actIn = (scope: Element | undefined, label: string): HTMLElement | undefin
     (element) => element.textContent?.trim() === label,
   );
 const notice = (): Element | undefined => container?.querySelector(".vf-apps-notice") ?? undefined;
-const dayHeadings = (): string[] =>
-  [...(container?.querySelectorAll(".vf-apps-day > h3") ?? [])].map(
+/** The islands' heads, in their order (A3). */
+const islandHeads = (): string[] =>
+  [...(container?.querySelectorAll(".vf-shelf-island__head h3") ?? [])].map(
     (heading) => heading.textContent ?? "",
   );
 
@@ -333,59 +330,6 @@ describe("the group's reading (pure)", () => {
     expect(madeAppAt(undated)).toBe(0);
   });
 
-  it("MA-D16: groups newest first by WHEN, never by day — Today, Yesterday, the two spans, then months — and an undated app last", () => {
-    const { publishedAt: _none, ...undated } = app(9, { title: "Undated" });
-    const daysAgo = (d: number): number => new Date(2026, 10, 5 - d, 12, 0).getTime();
-    const periods = madeAppPeriods(
-      [
-        app(2, { title: "An hour ago", publishedAt: hoursAgo(1) }),
-        app(3, { title: "Two hours ago", publishedAt: hoursAgo(2) }),
-        app(4, { title: "Yesterday's", publishedAt: hoursAgo(26) }),
-        app(5, { title: "Three days ago", publishedAt: daysAgo(3) }),
-        app(6, { title: "A week ago", publishedAt: daysAgo(7) }),
-        app(7, { title: "Eight days ago", publishedAt: daysAgo(8) }),
-        app(8, { title: "Thirty days ago", publishedAt: daysAgo(30) }),
-        app(10, { title: "In September", publishedAt: new Date(2026, 8, 20, 9, 0).getTime() }),
-        app(11, { title: "Also September", publishedAt: new Date(2026, 8, 2, 9, 0).getTime() }),
-        app(12, { title: "Last December", publishedAt: new Date(2025, 11, 24, 9, 0).getTime() }),
-        undated,
-      ],
-      NOW,
-      "en-US",
-    );
-    expect(periods.map((period) => period.label)).toEqual([
-      "Today",
-      "Yesterday",
-      "Previous 7 days",
-      "Previous 30 days",
-      "September",
-      "December 2025",
-      "No date",
-    ]);
-    expect(periods.map((period) => period.apps.map((one) => one.title))).toEqual([
-      ["An hour ago", "Two hours ago"],
-      ["Yesterday's"],
-      ["Three days ago", "A week ago"],
-      ["Eight days ago", "Thirty days ago"],
-      ["In September", "Also September"],
-      ["Last December"],
-      ["Undated"],
-    ]);
-  });
-
-  it("MA-D16: counts whole local days, so the hour never moves an app across a heading", () => {
-    const at = (day: number, hour: number, minute = 0): number =>
-      new Date(2026, 10, day, hour, minute).getTime();
-    // 00:05 today, seen at 23:55: still today; 23:55 yesterday, seen at 00:05: yesterday, ten minutes on
-    expect(madeAppPeriodWords(at(5, 0, 5), at(5, 23, 55), "en-US")).toBe("Today");
-    expect(madeAppPeriodWords(at(4, 23, 55), at(5, 0, 5), "en-US")).toBe("Yesterday");
-    expect(madeAppPeriodWords(at(3, 23, 55), at(5, 0, 5), "en-US")).toBe("Previous 7 days");
-    // a time ahead of this clock (another desktop's) reads today, never a heading of its own
-    expect(madeAppPeriodWords(at(6, 9), at(5, 15), "en-US")).toBe("Today");
-    expect(madeAppPeriodWords(0, at(5, 15), "en-US")).toBe("No date");
-    expect(dayWords(at(3, 23, 55), at(5, 0, 5), "en-US")).not.toBe("Previous 7 days");
-  });
-
   it("names the agent by the catalog's label — the provider, else the kind — and no literal (R23b)", () => {
     expect(AGENT, "the catalog has a first row").toBeDefined();
     expect(madeAppAgentLabel(app(1))).toBe(AGENT?.label);
@@ -395,16 +339,6 @@ describe("the group's reading (pure)", () => {
     );
     const { provider: _p, kind: _k, ...nobody } = app(3);
     expect(madeAppAgentLabel(nobody)).toBeUndefined();
-  });
-
-  it("says the fact line ‹agent› · ‹project›, either alone, else the page's file name (§8)", () => {
-    const names = new Map([[VIBE_FIELD.key, VIBE_FIELD.name]]);
-    expect(madeAppFacts(app(1), names)).toBe(`${AGENT?.label} · vibe-field`);
-    expect(madeAppFacts(app(1), new Map())).toBe(AGENT?.label);
-    const { provider: _p, kind: _k, ...nobody } = app(2);
-    expect(madeAppFacts(nobody, names)).toBe("vibe-field");
-    const { projectKey: _key, ...orphan } = nobody;
-    expect(madeAppFacts(orphan, names)).toBe("app-2.html");
   });
 
   it("draws the fallback's letter from the title's first letter or digit, upper case (§2.9)", () => {
@@ -872,8 +806,8 @@ describe("the doors the group asks (fakes: fieldd's handlers are MA-3e's)", () =
 
 // ── the group over a client ─────────────────────────────────────────────────────────────────────
 
-describe("<MadeApps> — the group over its client", () => {
-  it("follows the pings and pages the fold, and draws its head, its days and its tiles newest first", async () => {
+describe("<MadeApps> — the shelf's islands over its client (A3)", () => {
+  it("follows the pings and pages the fold, and draws the search, its project's island and the cards newest first", async () => {
     const door = fakeClient({
       "index.apps.list": () => ({
         rows: [
@@ -892,16 +826,19 @@ describe("<MadeApps> — the group over its client", () => {
       scope: "mesh",
       limit: MADE_APPS_PAGE_LIMIT,
     });
-    expect(container?.querySelector(".vf-apps-head h2")?.textContent).toBe(FROM_YOUR_AGENTS);
     const search = container?.querySelector<HTMLInputElement>('input[type="search"]');
-    expect(search?.placeholder).toBe(SEARCH_APPS);
-    expect(search?.getAttribute("aria-label")).toBe(SEARCH_APPS);
-    expect(dayHeadings()).toEqual(["Today", "Yesterday"]);
+    expect(search?.placeholder).toBe(SHELF_WORDS.search);
+    expect(search?.getAttribute("aria-label")).toBe(SHELF_WORDS.search);
+    // every row is a page (AP-D1 (a)) on its project's island, the island's count saying how many
+    expect(islandHeads()).toEqual(["vibe-field"]);
+    expect(container?.querySelector(".vf-shelf-island__count")?.textContent).toBe("3 pages");
     expect(tileTitles()).toEqual(["Release notes", "Bundle size", "Launch checklist"]);
-    expect(tileOf("Release notes")?.querySelector("small")?.textContent).toBe(
-      `${AGENT?.label} · vibe-field`,
-    );
+    // on a project's row the fact line is the page's day
+    expect(tileOf("Release notes")?.querySelector("small")?.textContent).toBe("Today");
+    expect(tileOf("Launch checklist")?.querySelector("small")?.textContent).toBe("Yesterday");
     expect(statusOf("Release notes")).toBe("studio");
+    // the maker's seal stands on the preview (AP-D4 (a))
+    expect(tileOf("Release notes")?.querySelector(".vf-apps-well .vf-shelf-seal")).not.toBeNull();
   });
 
   it("re-pages on every ping, so an app another desktop made arrives without a reload (L3)", async () => {
@@ -1074,7 +1011,7 @@ describe("<MadeApps> — the group over its client", () => {
     expect(actIn(notice(), "Open in claude.ai")?.getAttribute("href")).toBe(HOSTED);
   });
 
-  it("keeps ONCE at the home by the fold key, whoever holds it, and the menu then says Stop keeping", async () => {
+  it("keeps ONCE at the home by the fold key, whoever holds it, and the menu then says Remove from Favorites (AW-D7 (a): the star is Keep, renamed)", async () => {
     let kept = false;
     const held = app(2, { title: "Release notes", devices: [STUDIO, MINI] });
     const door = fakeClient({
@@ -1088,14 +1025,14 @@ describe("<MadeApps> — the group over its client", () => {
       },
     });
     await mount(door.client);
-    const keep = actIn(tileOf("Release notes"), "Keep");
-    expect(keep, "the menu's Keep").toBeDefined();
+    const keep = actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite);
+    expect(keep, "the menu's Add to Favorites").toBeDefined();
     await press(keep);
     expect(door.callsOf("artifact.mark").map((call) => call.params)).toEqual([
       { foldKey: held.foldKey, kept: true },
     ]);
-    const stop = actIn(tileOf("Release notes"), "Stop keeping");
-    expect(stop, "the menu's Stop keeping").toBeDefined();
+    const stop = actIn(tileOf("Release notes"), SHELF_WORDS.removeFavorite);
+    expect(stop, "the menu's Remove from Favorites").toBeDefined();
     await press(stop);
     expect(door.callsOf("artifact.mark").map((call) => call.params)).toEqual([
       { foldKey: held.foldKey, kept: true },
@@ -1104,7 +1041,7 @@ describe("<MadeApps> — the group over its client", () => {
   });
 
   // Hide dropped (James, 2026-11-13 01:29:54Z): the tile's menu holds no Hide from Apps.
-  it("offers Keep and Versions in the tile's menu, and never Hide from Apps", async () => {
+  it("offers Add to Favorites and Versions in the card's menu, and never Hide from Apps", async () => {
     const door = fakeClient({
       "index.apps.list": () => ({
         rows: [app(2, { title: "Release notes" })],
@@ -1112,7 +1049,10 @@ describe("<MadeApps> — the group over its client", () => {
       }),
     });
     await mount(door.client);
-    expect(actIn(tileOf("Release notes"), "Keep"), "the menu's Keep").toBeDefined();
+    expect(
+      actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite),
+      "the menu's Add to Favorites",
+    ).toBeDefined();
     expect(actIn(tileOf("Release notes"), "Versions"), "the menu's Versions").toBeDefined();
     expect(actIn(tileOf("Release notes"), "Hide from Apps"), "no Hide").toBeUndefined();
   });
@@ -1128,12 +1068,15 @@ describe("<MadeApps> — the group over its client", () => {
       },
     });
     await mount(door.client);
-    await press(actIn(tileOf("Release notes"), "Keep"));
+    await press(actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite));
     expect(door.callsOf("artifact.mark")).toHaveLength(1);
     const alert = container?.querySelector('.vf-apps-error[role="alert"]');
     expect(alert?.textContent).toBe("Keeping apps isn't ready yet.");
     expect(tileTitles()).toEqual(["Release notes"]);
-    expect(actIn(tileOf("Release notes"), "Keep"), "Keep still offered").toBeDefined();
+    expect(
+      actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite),
+      "Add to Favorites still offered",
+    ).toBeDefined();
   });
 
   it("says a keep past the bound in its words on the tile's alert, and Keep stays offered", async () => {
@@ -1147,13 +1090,16 @@ describe("<MadeApps> — the group over its client", () => {
       },
     });
     await mount(door.client);
-    await press(actIn(tileOf("Release notes"), "Keep"));
+    await press(actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite));
     expect(door.callsOf("artifact.mark")).toHaveLength(1);
     const alert = container?.querySelector('.vf-apps-error[role="alert"]');
     expect(alert?.textContent).toBe(
       "You're keeping as many apps as VibeField holds. Stop keeping one to keep Release notes.",
     );
-    expect(actIn(tileOf("Release notes"), "Keep"), "Keep still offered").toBeDefined();
+    expect(
+      actIn(tileOf("Release notes"), SHELF_WORDS.addFavorite),
+      "Add to Favorites still offered",
+    ).toBeDefined();
   });
 
   it("shows Versions in place, newest first, and opens the one chosen by its presentation", async () => {
@@ -1256,7 +1202,7 @@ describe("<MadeApps> — the group over its client", () => {
     });
     await mount(door.client);
     expect(text()).toContain("This Mac is still reading its history");
-    expect(text()).not.toContain("No apps from your agents yet");
+    expect(text()).not.toContain(SHELF_WORDS.empty);
     ready = true;
     await door.ping();
     expect(tileTitles()).toEqual(["Release notes"]);
@@ -1271,7 +1217,7 @@ describe("<MadeApps> — the group over its client", () => {
     });
     await mount(door.client);
     expect(text()).toContain("This Mac is still reading its history");
-    expect(text()).not.toContain("No apps from your agents yet");
+    expect(text()).not.toContain(SHELF_WORDS.empty);
     expect(text()).not.toContain("can't be read right now");
   });
 
@@ -1282,19 +1228,17 @@ describe("<MadeApps> — the group over its client", () => {
     });
     await mount(door.client);
     expect(text()).toContain("studio is still reading its history");
-    expect(text()).not.toContain("No apps from your agents yet");
+    expect(text()).not.toContain(SHELF_WORDS.empty);
     rows = [app(2, { title: "Release notes" })];
     await door.ping();
     expect(tileTitles()).toEqual(["Release notes"]);
     expect(text()).toContain("studio is still reading its history");
   });
 
-  it("says an empty group, and an unreadable one with Try again", async () => {
+  it("says an empty shelf in the islands' words — never a bare sheet — and an unreadable one with Try again", async () => {
     const empty = fakeClient();
     await mount(empty.client);
-    expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(
-      "No apps from your agents yet",
-    );
+    expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(SHELF_WORDS.empty);
     act(() => root?.unmount());
     root = null;
     container?.remove();
@@ -1307,7 +1251,7 @@ describe("<MadeApps> — the group over its client", () => {
     });
     await mount(broken.client);
     expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(
-      "Your agents' apps can't be read right now",
+      SHELF_WORDS.unreadable,
     );
     refuse = false;
     await press(actIn(container ?? undefined, "Try again"));
@@ -1319,7 +1263,7 @@ describe("<MadeApps> — the group over its client", () => {
     await mount(door.client);
     expect(tileTitles()).toEqual([]);
     expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(
-      "Your agents' apps can't be read right now",
+      SHELF_WORDS.unreadable,
     );
   });
 
@@ -1399,7 +1343,7 @@ describe("<MadeApps> — the group over its client", () => {
     await act(async () => vi.advanceTimersByTime(MADE_APPS_SEARCH_DEBOUNCE_MS));
     await settle();
     expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(
-      "No apps match “zebra”",
+      shelfNoMatch("zebra"),
     );
     expect(MADE_APPS_QUERY_MAX, "IndexAppsParams bounds q").toBe(512);
     const search = container?.querySelector<HTMLInputElement>('input[type="search"]');
@@ -1586,7 +1530,7 @@ describe("<MadeApps> — the group over its client", () => {
     expect(toneOf("Release notes")).toBe("healthy");
   });
 
-  it("reads the project names again with every re-page, so the fact line follows PJ's grouping", async () => {
+  it("reads the project names again with every re-page, so the island's name follows PJ's grouping", async () => {
     let name = "vibe-field";
     const door = fakeClient({
       "index.apps.list": RELEASE_LIST,
@@ -1597,13 +1541,11 @@ describe("<MadeApps> — the group over its client", () => {
       }),
     });
     await mount(door.client);
-    const facts = (): string | null | undefined =>
-      tileOf("Release notes")?.querySelector("small")?.textContent;
-    expect(facts()).toBe(`${AGENT?.label} · vibe-field`);
+    expect(islandHeads()).toEqual(["vibe-field"]);
     name = "field";
     await door.ping();
     expect(door.callsOf("project.list")).toHaveLength(2);
-    expect(facts()).toBe(`${AGENT?.label} · field`);
+    expect(islandHeads()).toEqual(["field"]);
   });
 
   it("says a reading that holds fewer apps than the fold, never silently", async () => {
@@ -1652,17 +1594,40 @@ const rule = (selector: string): string => {
   return at < 0 ? "" : CSS.slice(at, CSS.indexOf("\n}", at));
 };
 
-describe("the made tile's form (made-apps.css; tokens only)", () => {
-  it("lays each day out three across, 16 between rows and 14 between columns, as the Hub's tiles are", () => {
-    const tilesRule = rule(".vf-apps-tiles");
-    expect(tilesRule).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
-    expect(tilesRule).toContain("gap: 16px 14px;");
+describe("the page card's form (made-apps.css; tokens only; A3)", () => {
+  it("titles a card at 15/19 600 on a project's row and 13/16 on a small one, two lines at most, its fact line at 12 (11 small)", () => {
+    const title = rule(".vf-apps-tile__facts strong");
+    expect(title).toContain("font-size: 15px;");
+    expect(title).toContain("font-weight: 600;");
+    expect(title).toContain("line-height: 19px;");
+    expect(title).toContain("-webkit-line-clamp: 2;");
+    expect(rule(".vf-apps-tile__facts small")).toContain("font-size: 12px;");
+    const small = rule('.vf-apps-tile[data-size="small"] .vf-apps-tile__facts strong');
+    expect(small).toContain("font-size: 13px;");
+    expect(small).toContain("line-height: 16px;");
+    expect(rule('.vf-apps-tile[data-size="small"] .vf-apps-tile__facts small')).toContain(
+      "font-size: 11px;",
+    );
   });
 
-  it("draws the well 16:10, corners 10, the hairline ring — strong under the pointer", () => {
+  it("opens its menu over the card, since a row that scrolls sideways clips what hangs below it, and shows its chip under the pointer and the focus", () => {
+    const menu = rule(".vf-apps-menu > div");
+    expect(menu).toContain("left: 6px;");
+    expect(menu).toContain("right: 6px;");
+    expect(menu).toContain("max-height: calc(100% - 42px);");
+    expect(menu).toContain("overflow-y: auto;");
+    expect(
+      rule(".vf-apps-tile:not(:hover, :focus-within) .vf-apps-menu:not([open]) summary"),
+    ).toContain("opacity: 0;");
+  });
+
+  it("draws the well 16:10, corners 14 (11 small), the hairline ring — strong under the pointer", () => {
     const well = rule(".vf-apps-well");
     expect(well).toContain("aspect-ratio: 16 / 10;");
-    expect(well).toContain("border-radius: 10px;");
+    expect(well).toContain("border-radius: 14px;");
+    expect(rule('.vf-apps-tile[data-size="small"] .vf-apps-well')).toContain(
+      "border-radius: 11px;",
+    );
     expect(well).toContain("box-shadow: 0 0 0 1px var(--vf-hairline);");
     expect(rule(".vf-apps-tile:hover .vf-apps-well")).toContain(
       "box-shadow: 0 0 0 1px var(--vf-hairline-strong);",
@@ -1861,12 +1826,16 @@ describe("<MadeApps> — MA-D16: a Mac that is not connected, and where a press 
     expect(connectRow()?.querySelector(".vf-ts-mark")).toBeNull();
     await press(actIn(connectRow() ?? undefined, "Connect…"));
     expect(connect).toHaveBeenCalledTimes(1);
-    // the row stands at the group's head, above the tiles
-    const order = [...(container?.querySelector(".vf-apps")?.children ?? [])].map(
-      (child) => child.className,
+    // the row stands at the shelf's head, under the search and above the islands
+    const order = [...(container?.querySelector(".vf-apps")?.children ?? [])].map((child) =>
+      child.classList.contains("vf-shelf-search")
+        ? "search"
+        : child.classList.contains("vf-shelf-island")
+          ? "island"
+          : child.className,
     );
-    expect(order.indexOf("vf-apps-connect")).toBeGreaterThan(order.indexOf("vf-apps-head"));
-    expect(order.indexOf("vf-apps-connect")).toBeLessThan(order.indexOf("vf-apps-days"));
+    expect(order.indexOf("vf-apps-connect")).toBeGreaterThan(order.indexOf("search"));
+    expect(order.indexOf("vf-apps-connect")).toBeLessThan(order.indexOf("island"));
   });
 
   it("names this Mac's tiles This Mac while it is not connected, the state's word whole after it", async () => {
@@ -1987,30 +1956,47 @@ describe("the catalog's made-apps plate (docs/UI_SYSTEM.md: the shipping view on
     await settle();
   }
 
-  it("PIN: offers the five states the plan names and MA-D16's sixth, on the plates' fixed clock (15:00 on the viewer's own)", () => {
+  it("PIN: offers many, few, none, night and the honest states, on the plates' fixed clock (15:00 on the viewer's own)", () => {
     expect(MADE_APPS_PREVIEW_STATES).toEqual([
-      "populated",
-      "fallback",
+      "many",
+      "few",
+      "none",
+      "night",
       "reading",
       "unbuilt",
-      "empty",
       "unconnected",
     ]);
     expect(MADE_APPS_FIXTURE_NOW).toBe(new Date(2026, 10, 5, 15, 0).getTime());
   });
 
-  it("mounts the shipping group in every state over its fixture client", async () => {
-    await plate("populated");
-    expect(dayHeadings()).toEqual(["Today", "Yesterday"]);
-    expect(tiles()).toHaveLength(4);
+  it("mounts the shipping shelf in every state over its fixture client and fixture apps", async () => {
+    await plate("many");
+    // Favorites, Recent, each project newest first, then No project (AP-D5 (a))
+    expect(islandHeads()).toEqual([
+      "Favorites",
+      "Recent",
+      "vibe-field",
+      "kyoto-trip",
+      "rosetta",
+      "No project",
+    ]);
     const stills = [...(container?.querySelectorAll<HTMLImageElement>(".vf-apps-well img") ?? [])];
-    expect(stills).toHaveLength(3);
+    expect(stills.length).toBeGreaterThan(0);
     for (const still of stills) expect(still.getAttribute("src")).toMatch(/^data:image\/svg\+xml/u);
     expect(statusOf("Launch checklist")).toBe("mini · asleep");
+    // the apps the port hands in stand as icons; No project's thirteen fold past two rows of six
+    const loose = container?.querySelector('.vf-shelf-island[data-island="loose"]');
+    expect(loose?.hasAttribute("data-folded")).toBe(true);
+    expect(loose?.querySelectorAll(".vf-shelf-app")).toHaveLength(13);
+    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(1);
+    expect(container?.querySelectorAll(".vf-shelf-globe").length).toBeGreaterThan(0);
 
-    await plate("fallback");
-    expect(container?.querySelectorAll(".vf-apps-well .vf-apps-icon")).toHaveLength(3);
-    expect(container?.querySelectorAll('.vf-apps-icon[data-ink="true"]')).toHaveLength(2);
+    await plate("few");
+    expect(container?.querySelectorAll(".vf-apps-well .vf-apps-icon")).toHaveLength(2);
+    expect(container?.querySelectorAll(".vf-shelf-app")).toHaveLength(1);
+
+    await plate("night");
+    expect(container?.querySelector(".dark .vf-shelf-island")).not.toBeNull();
 
     await plate("reading");
     expect(text()).toContain("studio is still reading its history");
@@ -2023,23 +2009,15 @@ describe("the catalog's made-apps plate (docs/UI_SYSTEM.md: the shipping view on
       "the menu's hosted link",
     ).toBeDefined();
 
-    await plate("empty");
-    expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(
-      "No apps from your agents yet",
-    );
+    await plate("none");
+    expect(container?.querySelector(".vf-apps-quiet strong")?.textContent).toBe(SHELF_WORDS.empty);
 
-    // MA-D16: a Mac that is not connected — the row, this Mac's own word, the three kinds, the periods
+    // MA-D16: a Mac that is not connected — the row, this Mac's own word, the three kinds
     await plate("unconnected");
     expect(container?.querySelector(".vf-apps-connect strong")?.textContent).toBe(
       MADE_APPS_CONNECT.title,
     );
-    expect(dayHeadings()).toEqual([
-      "Today",
-      "Yesterday",
-      "Previous 7 days",
-      "Previous 30 days",
-      "September",
-    ]);
+    expect(islandHeads()).toEqual(["vibe-field", "rosetta", "No project"]);
     expect(statusOf("Release notes, 0.9")).toBe("This Mac");
     expect(statusOf("Bundle size"), "a page and a link: it opens as the app").toBe("This Mac");
     expect(actIn(tileOf("Bundle size"), "Open in claude.ai")).toBeDefined();
@@ -2049,7 +2027,7 @@ describe("the catalog's made-apps plate (docs/UI_SYSTEM.md: the shipping view on
   });
 
   it("PIN: its client answers a fieldd act with nothing, so an open on a plate never settles", async () => {
-    const client = madeAppsPreviewClient("populated");
+    const client = madeAppsPreviewClient("many");
     const answer = await Promise.race([
       client.request("artifact.open", { appId: hex64(1) }).then(() => "answered"),
       new Promise((done) => setTimeout(() => done("pending"), 20)),

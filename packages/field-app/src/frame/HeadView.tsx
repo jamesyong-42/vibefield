@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ShelfLiveIsland } from "./apps/ShelfIsland";
 import type { SheetShelf } from "./frame-surface";
 import { ARTIFACTS } from "./head-artifacts";
 import type { HeadCrumb } from "./head-canvas";
@@ -23,17 +24,19 @@ import type { ViewKeys } from "./views";
 import { formatZoomPercent, ZOOM_ACTS, type ZoomAct, zoomKeyLabel } from "./zoom";
 import "./menu.css";
 import "./head.css";
+import "./apps/apps-shelf.css";
 
 // THE HEAD (DESIGN.md §8 "The head", §10; One Frame FR-2, FR-6, §4, §6, §7;
 // FC-D8, FC-D9) — controller-free, so the catalog mounts this exact markup on
 // fixtures. On Canvas: the name pill centred on the window — the field's name
-// and, inside a folder, the crumbs folded in, then the chevron and, after a
-// rule, the package (HN-8, PL-D1) — which grows into its sheet on two
-// shelves, Fields and Apps (the `artifacts` shelf: MA-D13 (a), the screen's
-// word is Apps); the zoom readout at the right, which grows its menu. Under a
-// cover the pill is the desk's and hides with it, and the same sheet grows on
-// Apps from the package circle (PL-D2). What the head DOES lives in
-// `Head.tsx`; what it shows is all props.
+// and, inside a folder, the crumbs folded in, then the chevron — which grows
+// into its sheet on Fields; the zoom readout at the right, which grows its
+// menu. Under a cover the pill is the desk's and hides with it. Apps (the
+// `artifacts` shelf: MA-D13 (a), the screen's word is Apps) grows from the
+// package circle in EVERY view (A3, 2026-12-03, §8 "The head" as amended that
+// day: the pill gave up its package and its rule, so no view has two doors to
+// one sheet). What the head DOES lives in `Head.tsx`; what it shows is all
+// props.
 
 /** The sync dot after the name (C6-4): a standing fact, or none. */
 export interface HeadDot {
@@ -53,8 +56,9 @@ export interface HeadDocTile {
 }
 
 /** What the sheet's Apps shelf holds (HN-8; DESIGN.md §8 "Artifacts — the Artifacts shelf's
- * contents", as amended 2026-11-09 — the `artifacts` shelf, Apps on screen): two groups in its
- * one box, LIVE first and then FROM YOUR AGENTS (`made`, MA-4c). */
+ * contents", as amended 2026-12-03 — the `artifacts` shelf, Apps on screen): the ISLANDS first
+ * (`made`, A3: the search, Favorites, Recent and each project) and LIVE on its own island at the
+ * foot (`live`, the Hub whole). */
 export interface HeadArtifacts {
   readonly live: ReactNode;
   readonly made: ReactNode;
@@ -86,17 +90,18 @@ export interface HeadPlaceViewProps {
   renaming?: string | null;
   /** The rename input, so the controller can put the caret in it. */
   renameRef?: Ref<HTMLInputElement>;
-  /** The sheet is out on this shelf (HN-8): the pill has grown into it. Null: the pill. */
+  /** The shelf the frame's sheet shows (HN-8): on `fields` the pill has grown into it; `artifacts` is the
+   * circle's sheet (A3), so the pill stays the pill. Null: neither. */
   shelf?: SheetShelf | null;
   /** A field is loading: renaming and New field wait. */
   busy?: boolean;
   docs?: readonly HeadDocTile[];
   currentId?: string | null;
-  /** The chevron and the package ask for their shelf, or null to shut the sheet: the button
-   * that is on shuts it, the other opens it on its shelf or turns it there in place. */
+  /** The chevron asks for Fields, the circle's sheet for nothing (null shuts whichever sheet is
+   * out); the button that is on shuts it. */
   onShelf?: (shelf: SheetShelf | null) => void;
-  /** The package's standing dot (PL-D1): the words its tooltip and name say while a live app's
-   * source is unavailable; null, no dot. */
+  /** The package's standing dot (PL-D1), which the circle's sheet's own package wears: the words its
+   * tooltip and name say while a live app's source is unavailable; null, no dot. */
   packageDot?: string | null;
   /** What the Apps shelf holds while it shows, and through its fold; null while shut. */
   artifacts?: HeadArtifacts | null;
@@ -168,19 +173,16 @@ function DocThumbnail({ src }: { src: string }): ReactElement {
   );
 }
 
-/** The package (PL-D1): 28 round like the chevron, on while its shelf shows — `package` 15 in the
- * pill's row, and the circle's 18 in the covered sheet's, which stands in the circle's place (§8
- * "The head"). Its dot says a STANDING state only, and its words are the button's own tooltip and
- * name. */
+/** The circle's sheet's own package (PL-D1, PL-D2): 28 round, on while its sheet shows, holding the
+ * circle's 18 where the circle held it (§8 "The head"). Its dot says a STANDING state only, and its
+ * words are the button's own tooltip and name. Since A3 (2026-12-03) the pill holds none. */
 function PackageButton({
   on,
   dot,
-  glyph,
   onPress,
 }: {
   readonly on: boolean;
   readonly dot: string | null;
-  readonly glyph: 15 | 18;
   readonly onPress: () => void;
 }): ReactElement {
   const name = dot ?? ARTIFACTS;
@@ -193,18 +195,19 @@ function PackageButton({
       title={on ? "Close  Esc" : name}
       onClick={onPress}
     >
-      <FieldGlyph name="package" size={glyph} />
+      <FieldGlyph name="package" size={18} />
       {dot === null ? null : <span className="vf-head-pack-dot" aria-hidden="true" />}
     </button>
   );
 }
 
-/** The Apps shelf (`artifacts` inside, Apps on screen — MA-D13 (a)): its two groups in one box
- * pinned at the OPEN sheet's inner width — a container, so the Hub's own stylesheet and From
- * your agents' answer it with their tiles (PL-D3), and one the sheet's morph clips rather than
- * narrows, so neither reflows while the sheet grows or folds. Live first, then From your agents.
- * Unlike Fields it has no fade at its foot: the
- * Hub's buttons are never faded (§8 "The head"). */
+/** The Apps shelf (`artifacts` inside, Apps on screen — MA-D13 (a)): one box pinned at the OPEN
+ * sheet's inner width — a container, so the Hub's own stylesheet answers it with its tiles (PL-D3),
+ * and one the sheet's morph clips rather than narrows, so nothing reflows while the sheet grows or
+ * folds. A3 (2026-12-03; AP-D5 (a)): the islands first — the search, Favorites, Recent, each
+ * project (`made`, which draws them) — and Live on an island of its own at the foot, the Hub
+ * whole (a live serve has no project). Unlike Fields it has no fade at its foot: the Hub's
+ * buttons are never faded (§8 "The head"). */
 function ArtifactsShelf({
   shown,
   artifacts,
@@ -223,8 +226,8 @@ function ArtifactsShelf({
       <div className="vf-head-hub">
         {artifacts === null ? null : (
           <>
-            {artifacts.live}
             {artifacts.made}
+            <ShelfLiveIsland>{artifacts.live}</ShelfLiveIsland>
           </>
         )}
       </div>
@@ -232,7 +235,7 @@ function ArtifactsShelf({
   );
 }
 
-/** The name pill, and the sheet it grows into on two shelves (M1: one element). */
+/** The name pill, and the sheet it grows into on Fields (M1: one element). */
 export function HeadPlaceView({
   name,
   path = [],
@@ -244,8 +247,6 @@ export function HeadPlaceView({
   docs = [],
   currentId = null,
   onShelf,
-  packageDot = null,
-  artifacts = null,
   onJump,
   onRename,
   onRenameDraft,
@@ -258,24 +259,18 @@ export function HeadPlaceView({
   side,
 }: HeadPlaceViewProps): ReactElement {
   const pathRef = useRef<HTMLDivElement>(null);
-  const open = shelf !== null;
+  // The pill grows on Fields alone (A3, 2026-12-03): Apps is the circle's sheet in every view.
+  const open = shelf === "fields";
   // LG-1 (2026-12-03; DESIGN.md §5 "The liquid glass") — the closed pill wears the kit's liquid glass: the Line tier
   // while its width moves, the lens once it stands still. Open it is the sheet, rows to be read and never a lens, so
   // it leaves the class while it is open and its lens goes with it.
   const glassRef = useRef<HTMLDivElement>(null);
   useGlassLens(glassRef);
-  // Turned while open (§6): the shelves change in place and the sheet never regrows — said to
-  // the CSS for that change, and forgotten as the sheet shuts, so the next opening rises in.
   // Folded, once it shuts: reduced motion fades the sheet out at its size before it is the pill
-  // again (M6), which a pill that was never a sheet — the first paint — must not do.
-  const [turn, setTurn] = useState({ shelf, turned: false, folded: false });
-  if (turn.shelf !== shelf) {
-    setTurn({
-      shelf,
-      turned: turn.shelf !== null && shelf !== null,
-      folded: turn.shelf !== null && shelf === null,
-    });
-  }
+  // again (M6), which a pill that was never a sheet — the first paint — must not do. (Until A3 the
+  // sheet also TURNED between Fields and Apps in place; it has one shelf now.)
+  const [fold, setFold] = useState({ open, folded: false });
+  if (fold.open !== open) setFold({ open, folded: fold.open && !open });
   // Open, the row heads the sheet with the field's name alone (One Frame §7).
   const names = open ? [name] : [name, ...path.map((crumb) => crumb.label)];
   const depths = open ? [0] : [0, ...path.map((crumb) => crumb.depth)];
@@ -361,8 +356,7 @@ export function HeadPlaceView({
       data-head-place=""
       data-head-sheet=""
       data-open={open ? "true" : "false"}
-      {...(turn.turned ? { "data-turned": "" } : {})}
-      {...(turn.folded ? { "data-folded": "" } : {})}
+      {...(fold.folded ? { "data-folded": "" } : {})}
       role="group"
       aria-label="Where you are"
       {...(side === undefined ? {} : { style: { "--vf-head-side": `${side}px` } as CSSProperties })}
@@ -421,13 +415,6 @@ export function HeadPlaceView({
         >
           <FieldGlyph name="chevron" size={12} turn={90} />
         </button>
-        <span className="vf-head-rule" aria-hidden="true" />
-        <PackageButton
-          on={shelf === "artifacts"}
-          dot={packageDot}
-          glyph={15}
-          onPress={() => onShelf?.(shelf === "artifacts" ? null : "artifacts")}
-        />
       </div>
       <section
         className="vf-head-shelf vf-head-explorer vf-no-scrollbar vf-mask-fade-bottom"
@@ -515,12 +502,11 @@ export function HeadPlaceView({
           })}
         </div>
       </section>
-      <ArtifactsShelf shown={shelf === "artifacts"} artifacts={artifacts} />
     </div>
   );
 }
 
-/** The same sheet under a cover (HN-8, PL-D2; DESIGN.md §8 "The head"), grown from the package
+/** The Apps sheet (HN-8, PL-D2; A3 in every view; DESIGN.md §8 "The head"), grown from the package
  * circle at the head's left — or, while Godview's terminals are maximized, from the bar's own
  * control — on Apps alone: Fields are the desk's and stay with the pill. Its head row is the
  * circle's own: the package, now a 28 round button, holding the circle's 18 where the circle held
@@ -551,7 +537,7 @@ function HeadCircleSheetView({
       inert={!open}
     >
       <div className="vf-head-sheet-row">
-        <PackageButton on={on} dot={packageDot} glyph={18} onPress={onShut} />
+        <PackageButton on={on} dot={packageDot} onPress={onShut} />
         <span className="vf-head-sheet-name">{ARTIFACTS}</span>
       </div>
       <ArtifactsShelf shown={open} artifacts={artifacts} />
@@ -648,7 +634,7 @@ export interface HeadViewProps {
   /** A view covers the canvas, and the head goes with it (DESIGN.md §8 "The
    * covers over the desk"): it is DOM over the desk, never in the desk's blurred
    * still, so the cover's tint alone would leave the pill and the readout sharp.
-   * The sheet does not (HN-8): under a cover it grows from the package circle. */
+   * The circle's sheet does not: it is the frame's (HN-8, A3). */
   covered?: boolean;
   /** Godview's terminals are maximized and the package stands in their title
    * bar (PL-D2 with GV-D11): the covered sheet is shut into the bar's own
@@ -658,9 +644,9 @@ export interface HeadViewProps {
 
 /** The whole head: the sheet's dim, the name pill at the centre, the right
  * slot — the readout alone since FR-4 (the theme went into the Me menu, and
- * Artifacts, behind the right notch until HN-8, into the pill's package) —
- * and, under a cover and through its fold after one, the sheet the package
- * circle grows. */
+ * Artifacts, behind the right notch until HN-8, into the pill's package, and
+ * since A3 into the package circle) — and the sheet the package circle grows,
+ * in every view. */
 export function HeadView({
   place,
   zoom,
@@ -684,23 +670,17 @@ export function HeadView({
   }, []);
   const side = Math.max(96, right + 16 + 12);
   const shelf = place.shelf ?? null;
-  const artifacts = place.artifacts ?? null;
-  // Under a cover the sheet holds Apps alone, grown from the package circle; the pill's
-  // own sheet stays shut, as the pill is the desk's and hides with it.
-  const pillOpen = !covered && shelf !== null;
-  const circleOpen = covered && shelf === "artifacts";
-  // The Hub stays in the sheet that showed it — through that sheet's fold, also when a change
-  // of view folds it — and never moves to the other, where it would mount afresh (§8 "The head").
-  const showsIn = shelf !== "artifacts" ? null : covered ? "circle" : "pill";
-  const [hubIn, setHubIn] = useState<"pill" | "circle">(showsIn ?? "pill");
-  if (showsIn !== null && showsIn !== hubIn) setHubIn(showsIn);
-  // The covered sheet folds over its 600ms also as the cover lowers, so it stays for its fold.
-  const circleSheet = useLingering(covered, SHEET_FOLD_MS);
+  // The pill grows on Fields, on Canvas alone (under a cover it is the desk's and hides with it).
+  // Apps is the circle's sheet in EVERY view (A3, 2026-12-03; §8 "The head" as amended that day).
+  const pillOpen = !covered && shelf === "fields";
+  const circleOpen = shelf === "artifacts";
   return (
     <>
       {/* The sheet's dim (§5 backdrop dim): outside the canvas's head, so it can stand over a
-          cover — over the cover and under the frame (§10), and only while the covered sheet
-          shows: it follows the sheet it dims — and a click on it shuts the sheet. */}
+          cover — over the cover and under the frame (§10), and only while the circle's sheet
+          shows: it follows the sheet it dims — and a click on it shuts the sheet. On Canvas the
+          circle's sheet reaches past the window's middle, where the pill stands: the same 61 lays
+          the dim over the desk's chrome too, the pill and the readout, under the sheet (A3). */}
       <div
         className="vf-head-dim"
         data-open={pillOpen || circleOpen ? "true" : "false"}
@@ -711,12 +691,7 @@ export function HeadView({
       {/* `display: contents`: no box, so every piece keeps its place. It carries only the
           visibility the pieces inherit while a view covers the canvas. */}
       <div className="vf-head" {...(covered ? { "data-covered": "" } : {})}>
-        <HeadPlaceView
-          {...place}
-          shelf={covered ? null : shelf}
-          artifacts={hubIn === "pill" ? artifacts : null}
-          side={side}
-        />
+        <HeadPlaceView {...place} shelf={pillOpen ? "fields" : null} side={side} />
         <div
           ref={toolsRef}
           className="vf-head-tools no-drag hud-flight"
@@ -725,15 +700,13 @@ export function HeadView({
           <HeadZoomView {...zoom} />
         </div>
       </div>
-      {circleSheet ? (
-        <HeadCircleSheetView
-          open={circleOpen}
-          bar={bar}
-          packageDot={place.packageDot ?? null}
-          artifacts={hubIn === "circle" ? artifacts : null}
-          onShut={() => place.onShelf?.(null)}
-        />
-      ) : null}
+      <HeadCircleSheetView
+        open={circleOpen}
+        bar={bar}
+        packageDot={place.packageDot ?? null}
+        artifacts={place.artifacts ?? null}
+        onShut={() => place.onShelf?.(null)}
+      />
     </>
   );
 }

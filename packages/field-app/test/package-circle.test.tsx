@@ -141,9 +141,9 @@ const placeOf = (selector: string): [string | null, string | null] => {
 };
 
 describe("the package circle (PL-D2; DESIGN.md §8, the head)", () => {
-  it("stands under a cover alone — Godview, History and Chat — and on Canvas the pill holds the package", () => {
+  it("stands in all four views — Canvas too since A3 (2026-12-03), where the pill gave up its package", () => {
     mount();
-    expect(circle()).toBeNull();
+    expect(circle()).not.toBeNull();
     act(() => setViewNow?.("godview"));
     expect(circle()).not.toBeNull();
     // it stands in the window's drag strip, and takes its own press
@@ -158,7 +158,7 @@ describe("the package circle (PL-D2; DESIGN.md §8, the head)", () => {
     act(() => setViewNow?.("assistant"));
     expect(circle()).not.toBeNull();
     act(() => setViewNow?.("canvas"));
-    expect(circle()).toBeNull();
+    expect(circle()).not.toBeNull();
   });
 
   it("grows the pill's sheet on Apps through the frame's one value and folds it; opening it folds whatever was open, and anything opening folds it", () => {

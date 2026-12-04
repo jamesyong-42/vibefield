@@ -11,11 +11,11 @@ import type { MadeAppsClient } from "./apps/made-apps";
 // - THE PACKAGE'S DOT is the catalog's STANDING state, read by the head itself over the window's
 //   fieldd client (`artifact.subscribe`, on the workspace.read the window's token holds), so it
 //   stands while the sheet is shut. A module store (the sync dot's pattern, `doc-sync-store.ts`): FED once inside FielddProvider
-//   (FieldView), READ by the pill's package and the covered views' circle, so neither subscribes
+//   (FieldView), READ by the package circle and the Apps sheet's own package, so neither subscribes
 //   twice, and a head with no daemon to ask (the catalog, the tests) reads no dot.
 // - THE WINDOW'S CLIENT FOR THE SHELF (MA-4c; L14; FL-2; §8 "Artifacts — the Artifacts shelf's
-//   contents", as amended 2026-11-09): both groups, Live and From your agents, ask the window's own
-//   doors. A module store as the dot's: FED by the same feed, inside FielddProvider, and READ by the
+//   contents", as amended 2026-11-09 and, A3, 2026-12-03): both, the islands and Live, ask the
+//   window's own doors. A module store as the dot's: FED by the same feed, inside FielddProvider, and READ by the
 //   head's controller, so a head with no daemon to ask (the catalog, the tests) draws neither group.
 // - THE WORDS ARE APPS (MA-D13 (a); §9 "Apps"): "Artifact" is the code's word, never the
 //   screen's, so the names here (`ARTIFACTS`, the `artifacts` surface) stay as they are.

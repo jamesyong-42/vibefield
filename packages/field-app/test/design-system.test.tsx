@@ -393,20 +393,26 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(question?.querySelector('form[aria-label="Sync question"]')).not.toBeNull();
     expect(question?.querySelector(".vf-head-docs")?.hasAttribute("hidden")).toBe(true);
     expect(question?.querySelectorAll('input[type="checkbox"]')).toHaveLength(3);
-    // HN-8 (PL-D1, PL-D2) — the package after the chevron's rule, with its standing dot in its
-    // own plate; the sheet on Artifacts holding Live's adapter; and under a cover the same sheet,
-    // grown from the package circle, on Artifacts alone
-    const pack = headPlate("top")?.querySelector<HTMLButtonElement>(".vf-head-pack");
-    expect(pack?.previousElementSibling?.className).toBe("vf-head-rule");
-    expect(pack?.previousElementSibling?.previousElementSibling?.className).toBe("vf-head-chev");
+    // HN-8 (PL-D1, PL-D2), as A3 (2026-12-03) moves Apps' door: the pill holds the field alone,
+    // and the package circle stands at the head's left in every plate, with its standing dot in
+    // its own plate; the Apps sheet grows from it over the desk and under a cover alike
+    const top = headPlate("top");
+    expect(top?.querySelector("[data-head-place] .vf-head-pack")).toBeNull();
+    expect(top?.querySelector(".vf-head-rule")).toBeNull();
+    const pack = top?.querySelector<HTMLButtonElement>(".vf-package-button");
     expect(pack?.title).toBe("Apps");
-    expect(pack?.querySelector(".vf-head-pack-dot")).toBeNull();
-    const dotted = headPlate("package-dot")?.querySelector<HTMLButtonElement>(".vf-head-pack");
-    expect(dotted?.querySelector(".vf-head-pack-dot")).not.toBeNull();
-    expect(dotted?.title).toBe("Apps — vibe-field's source is unavailable");
+    expect(top?.querySelector(".vf-package-dot")).toBeNull();
+    const dotted = headPlate("package-dot");
+    expect(dotted?.querySelector(".vf-package-circle .vf-package-dot")).not.toBeNull();
+    expect(dotted?.querySelector<HTMLButtonElement>(".vf-package-button")?.title).toBe(
+      "Apps — vibe-field's source is unavailable",
+    );
     const artifacts = headPlate("artifacts");
-    const on = artifacts?.querySelector<HTMLButtonElement>('.vf-head-pack[aria-expanded="true"]');
+    const on = artifacts?.querySelector<HTMLButtonElement>(
+      '.vf-head-sheet .vf-head-pack[aria-expanded="true"]',
+    );
     expect(on?.title).toBe("Close  Esc");
+    expect(artifacts?.querySelector('[data-head-place][data-open="true"]')).toBeNull();
     expect(artifacts?.querySelector(".vf-head-chev")?.getAttribute("title")).toBe("Fields");
     expect(
       artifacts?.querySelector('[data-shelf="artifacts"][data-shown] .vf-artifact-panel'),
@@ -418,22 +424,21 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(
       artifacts?.querySelector('[data-shelf="artifacts"] .vf-artifact-header h2')?.textContent,
     ).toBe("Live");
-    // MA-4c (§8 as amended): From your agents follows Live in the one box — the shipping group
-    // over its fixture adapter, never a copy
-    for (const [plate, live] of [
-      ["artifacts", "vf-artifact-panel"],
-      ["covered", "vf-artifact-panel"],
-    ] as const) {
-      // the shelf that shows: under a cover the pill's own stands shut beside the circle's sheet
+    // A3 (§8 as amended 2026-12-03): the islands, then Live on its own island, in the one box —
+    // the shipping shelf over its fixture adapter, never a copy
+    for (const plate of ["artifacts", "covered"] as const) {
       const hub = headPlate(plate)?.querySelector(
-        '[data-shelf="artifacts"][data-shown] .vf-head-hub',
+        '.vf-head-sheet [data-shelf="artifacts"][data-shown] .vf-head-hub',
       );
       const groups = Array.from(hub?.children ?? []);
       expect(
-        groups.map((group) => group.className.split(" ")[0]),
+        groups.map((group) => group.className.split(" ").at(-1)),
         plate,
-      ).toEqual([live, "vf-apps"]);
-      expect(groups[1]?.getAttribute("aria-label"), plate).toBe("From your agents");
+      ).toEqual(["vf-shelf", "vf-shelf-island"]);
+      expect(groups[0]?.getAttribute("aria-label"), plate).toBe("Apps and pages");
+      expect(groups[0]?.querySelectorAll(".vf-shelf-island").length, plate).toBeGreaterThan(2);
+      expect(groups[1]?.getAttribute("aria-label"), plate).toBe("Live");
+      expect(groups[1]?.querySelector(".vf-artifact-panel"), plate).not.toBeNull();
     }
     const covered = headPlate("covered");
     expect(covered?.querySelector(".vf-head")?.hasAttribute("data-covered")).toBe(true);
@@ -1170,11 +1175,14 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       place?.querySelector<HTMLButtonElement>('button[aria-label="Fields"]')?.click(),
     );
     expect(place?.dataset.open).toBe("true");
-    // HN-8: its package turns the same sheet to Apps in place. The catalog has no daemon to ask, so
-    // the shelf holds neither group (FL-2): the plates above hold them on their fixture adapters.
-    await act(async () => place?.querySelector<HTMLButtonElement>(".vf-head-pack")?.click());
-    expect(place?.dataset.open).toBe("true");
-    const artifacts = place?.querySelector('[data-shelf="artifacts"][data-shown]');
+    // A3: the package circle at the head's left grows the Apps sheet over the desk, folding the
+    // pill's Fields (one surface). The catalog has no daemon to ask, so the shelf holds neither
+    // the islands nor Live (FL-2): the plates above hold them on their fixture adapters.
+    const stage = container?.querySelector<HTMLElement>(".vf-ds-field-stage");
+    await act(async () => stage?.querySelector<HTMLButtonElement>(".vf-package-button")?.click());
+    expect(place?.dataset.open).toBe("false");
+    const artifacts = stage?.querySelector('.vf-head-sheet [data-shelf="artifacts"][data-shown]');
+    expect(artifacts).not.toBeNull();
     expect(artifacts?.querySelector(".vf-head-hub")?.children).toHaveLength(0);
     // The old Objects sheet is gone (DK-13, R21): the playground's line raises the PEGBOARD behind it — the
     // desk's drawer's stand-in with the shipping filters in its band — and its ⊕ is what turns to ✕; the stage
@@ -1249,10 +1257,11 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       await Promise.resolve();
     });
     expect(container?.textContent).toContain("VibeField docs");
-    // HN-8: the Hub's plate gives it the Artifacts shelf's width, a container its tile form
-    // answers — the plugin's own panel, Publish… first in its catalog
+    // HN-8: the Hub's plate gives it the Apps shelf's width, on Live's own island (A3), a container
+    // its tile form answers — the plugin's own panel, Publish… first in its catalog
     const shelf = container?.querySelector(".vf-ds-shelf-stage");
-    expect(shelf?.firstElementChild?.className).toBe("vf-artifact-panel");
+    expect(shelf?.firstElementChild?.matches('.vf-shelf-island[data-island="live"]')).toBe(true);
+    expect(shelf?.firstElementChild?.firstElementChild?.className).toBe("vf-artifact-panel");
     expect(shelf?.querySelector(".vf-artifact-list > li")?.className).toBe("vf-artifact-publish");
   });
 

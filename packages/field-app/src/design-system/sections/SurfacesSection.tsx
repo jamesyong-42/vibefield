@@ -8,6 +8,7 @@ import {
   MadeAppsPreview,
   type MadeAppsPreviewState,
 } from "../../frame/apps/design-system";
+import { ShelfLiveIsland } from "../../frame/apps/ShelfIsland";
 import { LoadingVeilView } from "../../hud/LoadingVeil";
 import { AppearanceSectionView } from "../../panels/AppearanceSection";
 import { ProfileMark } from "../../panels/agents/ProfilesView";
@@ -282,8 +283,8 @@ export function SurfacesSection(): ReactElement {
       </div>
 
       <Specimen
-        title="From your agents — the made apps beside the Hub, at the shelf's width"
-        source="frame/apps/MadeApps.tsx · DESIGN.md §8, §2.9, §9"
+        title="The Apps shelf's islands — Favorites, Recent, each project, at the sheet's width"
+        source="frame/apps/MadeApps.tsx · ShelfIsland.tsx · DESIGN.md §8, §2.9, §9"
         darkStage
       >
         <MadeAppsSpecimen />
@@ -711,9 +712,11 @@ function ProfilesSettingsSpecimen(): ReactElement {
   );
 }
 
-/** The Artifact Hub in every production state at the width the pill's sheet
- * gives its Artifacts shelf (HN-8, PL-D3) — the stage is a container 504 wide,
- * the shelf inside the sheet's 544, where it answers with its tile form. The head's plates show the shelf itself, in the sheet. */
+/** The Artifact Hub in every production state, on Live's own island (the shipping
+ * `ShelfLiveIsland`, A3) at the width the Apps sheet gives its shelf (HN-8, PL-D3) —
+ * the stage is 512 inside, the sheet's 544 less its 16 at each side, and the island
+ * a container, where the Hub answers with its tile form. The head's plates show the
+ * shelf itself, in the sheet. */
 function ArtifactsSpecimen(): ReactElement {
   const [state, setState] = useState<LiveAppsPreviewState>("empty");
   const options = ["empty", "populated", "loading", "unavailable"] as const;
@@ -729,18 +732,21 @@ function ArtifactsSpecimen(): ReactElement {
         />
       </div>
       <div className="vf-ds-shelf-stage">
-        <LiveAppsPreview state={state} />
+        <ShelfLiveIsland>
+          <LiveAppsPreview state={state} />
+        </ShelfLiveIsland>
       </div>
     </div>
   );
 }
 
-/** From your agents (MA-4a; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended
- * 2026-11-05) in every state its fixture adapter offers, on the same 504 stage as the Hub's plate:
- * the shipping `MadeApps` over `frame/apps/design-system.tsx`'s client, never a copy. Its fieldd
- * acts never settle; its "Open in ‹host›" is the shipping link, to the fixture's hosted address. */
+/** The Apps shelf's islands (A3; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
+ * amended 2026-12-03) in every state its fixture adapter offers — many, few, none, night and the honest
+ * states — on the same stage as the Hub's plate: the shipping `MadeApps` over
+ * `frame/apps/design-system.tsx`'s client and fixture apps, never a copy. Its fieldd acts never
+ * settle; its "Open in ‹host›" is the shipping link, to the fixture's hosted address. */
 function MadeAppsSpecimen(): ReactElement {
-  const [state, setState] = useState<MadeAppsPreviewState>("populated");
+  const [state, setState] = useState<MadeAppsPreviewState>("many");
   return (
     <div className="vf-ds-shelf-plate">
       <div className="vf-ds-production-statebar">
@@ -749,7 +755,7 @@ function MadeAppsSpecimen(): ReactElement {
           options={MADE_APPS_PREVIEW_STATES}
           value={state}
           onChange={setState}
-          label="From your agents state"
+          label="Apps shelf state"
         />
       </div>
       <div className="vf-ds-shelf-stage">

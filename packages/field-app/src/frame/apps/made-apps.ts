@@ -46,6 +46,9 @@ import { getRendererLogger } from "../../logging";
 //   MA-3f — an app its desktop cannot write out, with "Open in ‹host›" when it has a hosted link.
 // - Every answer is PARSED, never cast (tolerant reader): a page this build cannot read refuses the
 //   whole reading in words rather than drawing half of it.
+// - A3 (2026-12-03; AP-D1 (a), AP-D5 (a)): the made rows are the shelf's PAGES, laid out on islands
+//   (`shelf.ts`); the group's heading, its search words, its periods by when and its fact line retired
+//   with the islands.
 
 /** The calls the group makes of fieldd: the window's FielddClient (structurally), or a test's or the
  * catalog's fixture client. */
@@ -58,8 +61,6 @@ export interface MadeAppsClient {
   ): Promise<{ snapshot: unknown; unsubscribe: () => void }>;
 }
 
-/** The group's heading (DESIGN.md §9 "Apps": the desktop's groups are Live and From your agents). */
-export const FROM_YOUR_AGENTS = "From your agents";
 /** The connect row (MA-D16, 2026-11-24; DESIGN.md §8, §9 "Apps": a draft, owed to James): what a Mac
  * that is not connected is told, once, at the head of the group. */
 export const MADE_APPS_CONNECT = {
@@ -67,9 +68,6 @@ export const MADE_APPS_CONNECT = {
   detail: "Connect your devices to open them on your phone and your other computers.",
   act: "Connect…",
 } as const;
-/** The search field's words (§9: "The shelf's field says "Search apps""). */
-export const SEARCH_APPS = "Search apps";
-
 /** One page of `index.apps.list` (the door admits 1..500). */
 export const MADE_APPS_PAGE_LIMIT = 100;
 /** The pages one reading walks at most FOR EACH DESKTOP in its sources: `MADE_APP_LIMITS.ROWS` is
@@ -145,12 +143,6 @@ export interface MadeAppVersionsRead {
   readonly canonicalReady: boolean;
 }
 
-/** One period of the group, newest first (`madeAppPeriods`). */
-export interface MadeAppPeriod {
-  readonly label: string;
-  readonly apps: readonly IndexApp[];
-}
-
 /** The group's reading. */
 export type MadeAppsFeed =
   | { readonly phase: "loading" }
@@ -180,51 +172,6 @@ export function madeAppDayWords(at: number, now: number, locale?: string): strin
   return at > 0 ? dayWords(at, now, locale) : NO_DATE;
 }
 
-/** The local midnight a time's day starts at. */
-function dayStart(at: number): number {
-  const day = new Date(at);
-  day.setHours(0, 0, 0, 0);
-  return day.getTime();
-}
-
-/** The heading an app stands under (MA-D16, 2026-11-24; DESIGN.md §8, "laid out by when, in six
- * words at most, never by day"): Today, Yesterday, Previous 7 days, Previous 30 days, then its
- * month, with the year once it is not this year's; "No date" for an app with no time. Whole local
- * days are counted, so a clock change never moves an app across a heading. */
-export function madeAppPeriodWords(at: number, now: number, locale?: string): string {
-  if (at <= 0) return NO_DATE;
-  const days = Math.round((dayStart(now) - dayStart(at)) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days <= 7) return "Previous 7 days";
-  if (days <= 30) return "Previous 30 days";
-  const day = new Date(at);
-  const thisYear = day.getFullYear() === new Date(now).getFullYear();
-  return day.toLocaleDateString(
-    locale,
-    thisYear ? { month: "long" } : { month: "long", year: "numeric" },
-  );
-}
-
-/** The group's periods, newest first (`madeAppPeriodWords`), an app with no time last. The door's
- * own order breaks a tie. A day's heading over one tile is what made the shelf long: 44 apps stood
- * under 23 of them. */
-export function madeAppPeriods(
-  apps: readonly IndexApp[],
-  now: number,
-  locale?: string,
-): MadeAppPeriod[] {
-  const ordered = [...apps].sort((a, b) => madeAppAt(b) - madeAppAt(a));
-  const periods: { label: string; apps: IndexApp[] }[] = [];
-  for (const app of ordered) {
-    const label = madeAppPeriodWords(madeAppAt(app), now, locale);
-    const last = periods[periods.length - 1];
-    if (last !== undefined && last.label === label) last.apps.push(app);
-    else periods.push({ label, apps: [app] });
-  }
-  return periods;
-}
-
 /** The agent's label through the catalog's readers (R23b): the row's `provider`, else its `kind`;
  * nothing when the catalog names neither. */
 export function madeAppAgentLabel(app: IndexApp): string | undefined {
@@ -233,17 +180,6 @@ export function madeAppAgentLabel(app: IndexApp): string | undefined {
   if (byProvider !== undefined) return byProvider;
   const id = app.kind === undefined ? undefined : AGENT_CATALOG_READERS.idForKind(app.kind);
   return id === undefined ? undefined : AGENT_CATALOG_READERS.entry(id)?.label;
-}
-
-/** The fact line (§8): `‹agent› · ‹project›`, either alone when the other is unknown, else the
- * page's file name. */
-export function madeAppFacts(app: IndexApp, projects: ReadonlyMap<string, string>): string {
-  const agent = madeAppAgentLabel(app);
-  const project = app.projectKey === undefined ? undefined : projects.get(app.projectKey);
-  const facts = [agent, project].filter(
-    (fact): fact is string => fact !== undefined && fact !== "",
-  );
-  return facts.length > 0 ? facts.join(" · ") : app.filename;
 }
 
 /** The fallback icon's letter (§2.9's exception): the title's first letter or digit, upper case,

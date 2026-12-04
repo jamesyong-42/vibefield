@@ -52,8 +52,9 @@ import {
 
 // THE HEAD'S CONTROLLER (DESIGN.md §8 "The head", §10; One Frame FR-3). It
 // owns what the head DOES — the field's name and the path to read, renaming in
-// place, the explorer's acts, the zoom's menu and its keys, and since HN-8 the
-// sheet's two shelves and the Hub its Artifacts shelf hosts — and nothing it
+// place, the explorer's acts, the zoom's menu and its keys, and what the Apps
+// sheet holds (grown from the package circle in every view since A3,
+// 2026-12-03; the pill grows on Fields alone) — and nothing it
 // shows, which is `HeadView`'s. Which of the frame's surfaces is open is NOT
 // its own: that has one owner (FieldView, `frame-surface.ts`), and this asks
 // it — and which shelf of the sheet shows is that owner's one reading of it
@@ -194,13 +195,14 @@ export function Head({
   // C6-4 — per-field sync standing (absent: sync has nothing to say).
   const syncStatuses = useDocSyncStatuses() ?? [];
   const busy = state.phase === "loading";
-  // HN-8 — the pill's sheet is ONE surface on two shelves (PL-D1): `shelf` says which shows.
+  // HN-8 — the frame's sheets are ONE surface (PL-D1): `shelf` says which shows (the pill's on
+  // Fields, the circle's on Apps since A3).
   const fieldsOpen = shelf === "fields";
   const zoomOpen = surface === "zoom";
   // PL-D1 — the package's standing dot, read from the catalog by the head itself.
   const packageDot = useArtifactsDot();
-  // The shelf's two groups, Live and From your agents: asked over the window's own client, which
-  // the head's feed hands in; none where no daemon is asked (the catalog, the tests).
+  // The Apps shelf's islands and Live: asked over the window's own client, which the head's feed
+  // hands in; none where no daemon is asked (the catalog, the tests).
   const appsClient = useHeadAppsClient();
   // MA-D16: while this Mac is not connected the made group offers the link (§8 "Asking again", a row)
   const offersConnect = useHeadOffersConnect();
@@ -271,16 +273,17 @@ export function Head({
     if (fieldsOpen) void manager.refreshDocs().catch(() => {});
   }, [fieldsOpen, manager]);
 
-  // What held the keyboard as the pill's sheet came to show — the button that
-  // opened it or turned it — for Esc to give it back. Under a cover nothing is
-  // kept: the package circle is the covered sheet's one door, and it takes the
-  // keyboard back on every fold, Esc's included (`PackageCircle`) — a keyboard's
-  // open has by then taken the keyboard into the sheet, to its own package.
+  // What held the keyboard as the pill's sheet came to show — the chevron that
+  // opened it — for Esc to give it back. On Apps nothing is kept, in any view:
+  // the package circle is that sheet's one door (A3, 2026-12-03), and it takes
+  // the keyboard back on every fold, Esc's included (`PackageCircle`) — a
+  // keyboard's open has by then taken the keyboard into the sheet, to its own
+  // package.
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const focused = document.activeElement;
     opener.current =
-      shelf !== null && view === "canvas" && focused instanceof HTMLElement ? focused : null;
+      shelf === "fields" && view === "canvas" && focused instanceof HTMLElement ? focused : null;
   }, [shelf, view]);
 
   // Esc shuts the sheet, on either shelf — on the capture phase, so the canvas
@@ -491,8 +494,9 @@ export function Head({
 
   const openConnect = useCallback(() => requestShellPresentation("open-connect"), []);
   // The Apps shelf's contents while it shows, and through its fold (DESIGN.md §8 "Artifacts —
-  // the Artifacts shelf's contents", as amended 2026-11-09): Live, then From your agents, so each
-  // asks only while the shelf shows. A Live that throws is held to its own group.
+  // the Artifacts shelf's contents", as amended 2026-12-03, A3): the islands (`made`), then Live
+  // on its own island, so each asks only while the shelf shows. A Live that throws is held to its
+  // own island.
   const artifacts: HeadArtifacts | null =
     !artifactsHeld || appsClient === null
       ? null
@@ -521,8 +525,8 @@ export function Head({
         busy,
         docs,
         currentId,
-        // The button that is on shuts the sheet; the other opens it on its shelf,
-        // or turns it there in place — one surface, so turning folds nothing.
+        // The chevron shuts the pill's sheet when it is on and opens it on Fields when it is not
+        // (folding the Apps sheet, one surface); the circle's sheet's own package shuts it.
         onShelf: (next) => {
           if (next !== null) onSurfaceChange(next);
           else if (shelf !== null) fold(shelf);

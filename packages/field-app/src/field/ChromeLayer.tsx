@@ -458,14 +458,13 @@ export function ChromeLayer({
       {/* Chrome overlays sit OUTSIDE the scene's recede (a sheet's) — they never
           scale with the desk. Under the Peek they recede with the cover and the
           still, in field.tsx's `.field-recede` (DESIGN.md §6). */}
-      {/* THE PACKAGE CIRCLE (PL-D2, HN-8; DESIGN.md §8 "The head"): under a
-          cover the pill is the desk's and hides, and Artifacts' door stands
-          alone at the head's left, at 96 — search's mirror, above the cover
-          (62), folded into the terminals' title bar with search while they are
-          maximized. It grows the pill's sheet on its Artifacts shelf, the
-          frame's `artifacts`, and steps aside while the sheet stands in its
-          place (M1). Before the head in the document, so the sheet, at the same
-          62, is the one on top as the two hand over. */}
+      {/* THE PACKAGE CIRCLE (PL-D2, HN-8; A3, 2026-12-03: in all four views;
+          DESIGN.md §8 "The head"): Apps' one door at the head's left, at 96 —
+          search's mirror, above the cover (62), folded into the terminals'
+          title bar with search while they are maximized. It grows the Apps
+          sheet, the frame's `artifacts`, and steps aside while the sheet
+          stands in its place (M1). Before the head in the document, so the
+          sheet, at the same 62, is the one on top as the two hand over. */}
       <PackageCircle
         view={view}
         surface={surface}
@@ -474,12 +473,12 @@ export function ChromeLayer({
       />
 
       {/* THE HEAD (One Frame FR-3, DESIGN.md §8 "The head"): the field's name
-          pill with the crumbs folded in, the chevron and the package (HN-8,
-          PL-D1), which grow its sheet on Fields or Artifacts — the Hub's, hosted
-          on that shelf — and the zoom readout, alone at the right since FR-4
-          took the theme into the Me menu. The pill is still the canvas's chrome,
-          under the cover; its sheet stands with the frame (62), so under a
-          cover the package circle grows it on Artifacts (PL-D2). */}
+          pill with the crumbs folded in and the chevron, which grows its sheet
+          on Fields (since A3 the pill holds no package), the zoom readout,
+          alone at the right since FR-4 took the theme into the Me menu, and
+          the Apps sheet the package circle grows in every view. The pill is
+          still the canvas's chrome, under the cover; the sheets stand with the
+          frame (62). */}
       <Head
         manager={manager}
         canvas={head}

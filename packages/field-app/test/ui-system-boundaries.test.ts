@@ -288,6 +288,9 @@ describe("UI system ownership boundaries", () => {
     // MA-4a (the lead's C18): From your agents' plates stage the shipping group at the shelf's
     // width, and never restyle a made tile; its rules are made-apps.css's
     expect(catalogCss).not.toMatch(/^\.vf-apps(?:\b|-)/m);
+    // A3 (2026-12-03): the islands' plates stage the shipping shelf, and never restyle an island,
+    // a card's sticker or an icon; their rules are apps-shelf.css's
+    expect(catalogCss).not.toMatch(/^\.vf-shelf(?:\b|-)/m);
     // item 550 (2026-11-18): the at-work plates lay the lit mat; the mark's rules are at-work.css's
     expect(catalogCss).not.toMatch(/^\.vf-atwork(?:\b|-|_)/m);
     // SP-1b: Chat's plate is a box on the frame's ground; the panel's rules are the product's
@@ -1397,28 +1400,29 @@ describe("UI system ownership boundaries", () => {
 
   it("keeps Live's plate on its fixture adapter, at the shelf's width — never the Hub's markup (HN-8)", () => {
     // The catalog stands in for what a host supplies — the product client,
-    // through `frame/apps/design-system.tsx` — and gives Live the width the pill's
-    // sheet gives its Artifacts shelf, in a container, where its own stylesheet
-    // answers with its tile form (PL-D3). The drawer that held it until HN-8 left
-    // with the edges.
+    // through `frame/apps/design-system.tsx` — and gives Live the width the Apps
+    // sheet gives its shelf, on Live's own island (the shipping `ShelfLiveIsland`
+    // since A3, 2026-12-03), a container where its own stylesheet answers with
+    // its tile form (PL-D3). The drawer that held it until HN-8 left with the
+    // edges.
     const page = source("design-system/sections/SurfacesSection.tsx");
-    expect(page).toMatch(/<LiveAppsPreview state=\{state\} \/>/u);
-    expect(page).not.toMatch(/className="vf-(?:artifact|side-panel)/u);
+    expect(page).toMatch(/<ShelfLiveIsland>\s*<LiveAppsPreview state=\{state\} \/>/u);
+    expect(page).not.toMatch(/className="vf-(?:artifact|side-panel|shelf)/u);
     expect(page).not.toContain("useVisiblePluginSurfaces");
     expect(source("design-system/styles/scenes.css")).toMatch(
-      /\.vf-ds-shelf-stage \{[^}]*504px\);[^}]*container-type: inline-size;/u,
+      /\.vf-ds-shelf-stage \{[^}]*544px\);[^}]*padding: 12px 16px;[^}]*container-type: inline-size;/u,
     );
   });
 
-  it("keeps From your agents' plate on its own fixture adapter, at the shelf's width — the shipping MadeApps, never its markup (MA-4a)", () => {
+  it("keeps the shelf's islands' plate on its own fixture adapter, at the shelf's width — the shipping MadeApps, never its markup (MA-4a; A3)", () => {
     // The catalog stands in for what a host supplies — the client's answers, the clock and the
-    // image transport (`frame/apps/design-system.tsx`, beside the shipping groups) — and stages the group where the Hub's plate stands, in the
-    // 504 container the pill's sheet gives its Apps shelf. Never the group's classes, never a
-    // stylesheet, never the window's client.
+    // image transport (`frame/apps/design-system.tsx`, beside the shipping groups) and, since A3, the apps a
+    // later door hands the shelf — and stages the islands where the Hub's plate stands, at the width the Apps
+    // sheet gives its shelf. Never the shelf's classes, never a stylesheet, never the window's client.
     const adapter = source("frame/apps/design-system.tsx");
     expect(adapter).toMatch(/<MadeApps\s/u);
     expect(adapter).toContain("madeAppsPreviewClient(state)");
-    expect(adapter).not.toMatch(/className="vf-apps/u);
+    expect(adapter).not.toMatch(/className="vf-(?:apps|shelf)/u);
     expect(adapter).not.toContain("<style");
     expect(adapter).not.toContain("useFielddClient");
     expect(adapter).not.toContain("getHost");

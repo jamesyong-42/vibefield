@@ -8,12 +8,13 @@ import "./package-circle.css";
 // THE PACKAGE CIRCLE (DESIGN.md §8 "The head" — the package circle; PL-D2
 // ruled by James 2026-10-29, Cards in Hand: "Agents start their servers in
 // Godview. Publishing one shouldn't need a trip to the desk."; HN-8) —
-// controller-free, so the catalog mounts this exact markup on fixtures. Under
-// a cover the pill is the desk's and hides with it, and Apps' door stands
-// alone at the head's left, the mirror of search's circle at its right: the
-// frame's, above the cover. Its tooltip, its name and its dot are the pill's
-// package's, in Apps' words (MA-D13 (a); DESIGN.md §9 "Apps"). What it DOES
-// lives in `PackageCircle.tsx`; what it shows is all props.
+// controller-free, so the catalog mounts this exact markup on fixtures. Apps'
+// door stands alone at the head's left, the mirror of search's circle at its
+// right: the frame's, above the cover — in all four views since A3
+// (2026-12-03), Canvas too, where the pill gave up its package. Its tooltip,
+// its name and its dot are the package's, in Apps' words (MA-D13 (a); DESIGN.md
+// §9 "Apps"). What it DOES lives in `PackageCircle.tsx`; what it shows is all
+// props.
 
 export interface PackageCircleViewProps {
   /** Its sheet shows: the frame's one owner holds `artifacts`. */
@@ -33,8 +34,8 @@ export interface PackageCircleViewProps {
   readonly step?: PeekStep | null;
 }
 
-/** The covered views' package circle: `package` 18 on the liquid glass at x
- * 96, which grows the pill's sheet on its Apps shelf. While the sheet
+/** The package circle: `package` 18 on the liquid glass at x 96, which grows
+ * the Apps sheet in every view (A3). While the sheet
  * shows, the sheet stands in its place, its head row the circle's own, so the
  * circle steps aside — unseen, but where the keyboard comes back to — and its
  * button is on, saying what pressing it again does, as the pill's package

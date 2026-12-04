@@ -8,18 +8,18 @@ import { PackageCircleView } from "./PackageCircleView";
 import { useFindStep } from "./Peek";
 
 // THE PACKAGE CIRCLE'S CONTROLLER (DESIGN.md §8 "The head" — the package
-// circle; PL-D2, HN-8). It owns what the circle DOES — that it stands under a
-// cover only (on Canvas the pill holds the package), where it stands (the
-// head's left, or the terminals' title bar while they are maximized, stepping
-// with search), what its press asks, and where the keyboard goes as its sheet
-// grows and folds — and nothing it shows, which is `PackageCircleView`'s. The
-// sheet it grows is NOT its own: it is the pill's (`Head.tsx`), on its
-// Artifacts shelf, and which shelf shows is the frame's one value
+// circle; PL-D2, HN-8; A3, 2026-12-03: in ALL FOUR views, Canvas too, where the
+// pill gave up its package). It owns what the circle DOES — where it stands
+// (the head's left, or the terminals' title bar while they are maximized,
+// stepping with search), what its press asks, and where the keyboard goes as
+// its sheet grows and folds — and nothing it shows, which is
+// `PackageCircleView`'s. The sheet it grows is NOT its own: it is the head's
+// (`Head.tsx`), the Apps sheet, and whether it shows is the frame's one value
 // (`frame-surface.ts`, `artifacts`), which this asks — and reads as the owner
-// reads it for the view (`useShownShelf`), the head's own reading — so under a
-// cover the sheet holds Artifacts alone, and opening it folds whatever else was
-// open. Its dot is the head's reading of the catalog (`head-artifacts.ts`), the
-// pill's package's own, so the two never say different things.
+// reads it for the view (`useShownShelf`), the head's own reading — so opening
+// it folds whatever else was open, the pill's Fields included. Its dot is the
+// head's reading of the catalog (`head-artifacts.ts`), the sheet's own
+// package's, so the two never say different things.
 
 export interface PackageCircleProps {
   readonly view: FrameView;
@@ -42,7 +42,7 @@ export function PackageCircle({
   surface,
   shelf,
   onSurfaceChange,
-}: PackageCircleProps): ReactElement | null {
+}: PackageCircleProps): ReactElement {
   const open = shelf === "artifacts";
   const dot = useArtifactsDot();
   // GV-D11 with PL-D2: while Godview's terminals are maximized the same button
@@ -94,8 +94,6 @@ export function PackageCircle({
     }
   }, [open]);
 
-  // On Canvas there is no circle: the pill holds the package (PL-D1).
-  if (view === "canvas") return null;
   return (
     <PackageCircleView
       open={open}

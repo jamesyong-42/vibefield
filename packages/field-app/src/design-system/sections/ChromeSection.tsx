@@ -195,14 +195,14 @@ export function ChromeSection({
           <HeadPlate state="zoom" keys="other" />
         </div>
         <p className="vf-ds-stage-caption">
-          Every state the page's head plates draw — the field's top as one name, the package after
-          its rule and with its dot while a source is unavailable, the crumbs folded into the pill
-          inside a folder, a long path in a narrow window dropping whole leading names, renaming in
-          place, the sheet grown from the pill on Fields and on Apps (Live's tiles or why it waits —
-          the plugin off, the Hub opening — then From your agents), the same sheet under a cover
-          grown from the package circle, the zoom's solid menu with its keys, and the palette under
-          the head — then the zoom's keys as Windows says them, in this page's theme. No keycaps and
-          no plus in the head.
+          Every state the page's head plates draw — the field's top as one name, the package circle
+          at the head's left with its dot while a source is unavailable, the crumbs folded into the
+          pill inside a folder, a long path in a narrow window dropping whole leading names,
+          renaming in place, the pill's sheet grown on Fields, the Apps sheet grown from the circle
+          over the desk (the islands — Favorites, Recent, each project — then Live on its own
+          island) and the same sheet under a cover, the zoom's solid menu with its keys, and the
+          palette under the head — then the zoom's keys as Windows says them, in this page's theme.
+          No keycaps and no plus in the head.
         </p>
       </Specimen>
 
@@ -330,14 +330,14 @@ export function ChromeSection({
           ))}
         </div>
         <p className="vf-ds-stage-caption">
-          Under a cover the pill is the desk's and hides with it, and Apps' door stands alone at the
-          head's left: the package circle, 40 on the line's glass at x 96, search's mirror. Over
-          Godview the Stories row keeps one head gap from it, a side of 148; over History its dot
-          says an app's source is unavailable, and its tooltip which — "Apps — vibe-field's source
-          is unavailable"; while the terminals are maximized it stands at the left end of their
-          title bar, 30 × 24 in the deck's ink, as search stands at the right, its tooltip saying
-          how many — "Apps — 2 sources unavailable". It grows the pill's sheet on its Apps shelf,
-          which the head's plates draw: Live, then From your agents.
+          Apps' door stands at the head's left in every view, Canvas too since A3: the package
+          circle, 40 on the line's glass at x 96, search's mirror; under a cover the pill is the
+          desk's and hides with it. Over Godview the Stories row keeps one head gap from it, a side
+          of 148; over History its dot says an app's source is unavailable, and its tooltip which —
+          "Apps — vibe-field's source is unavailable"; while the terminals are maximized it stands
+          at the left end of their title bar, 30 × 24 in the deck's ink, as search stands at the
+          right, its tooltip saying how many — "Apps — 2 sources unavailable". It grows the Apps
+          sheet, which the head's plates draw: the islands, then Live on its own island.
         </p>
       </Specimen>
 

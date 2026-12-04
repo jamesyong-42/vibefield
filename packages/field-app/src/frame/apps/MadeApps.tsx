@@ -11,7 +11,6 @@ import { type ReactElement, useEffect, useRef, useState } from "react";
 import { thisDeviceWord } from "../../account/link";
 import { MadeAppTile } from "./MadeAppTile";
 import {
-  FROM_YOUR_AGENTS,
   MADE_APP_OPEN_RETRY_DELAYS_MS,
   MADE_APP_SERVING_HELD_MS,
   MADE_APPS_CONNECT,
@@ -27,10 +26,8 @@ import {
   madeAppDesktop,
   madeAppErrorKind,
   madeAppErrorWords,
-  madeAppFacts,
   madeAppHost,
   madeAppImageUrl,
-  madeAppPeriods,
   madeAppPreviewNote,
   madeAppReadingLine,
   madeAppRefusalOf,
@@ -42,16 +39,28 @@ import {
   madeAppVersions,
   markMadeApp,
   openMadeApp,
-  SEARCH_APPS,
   useMadeAppsFeed,
 } from "./made-apps";
+import { ShelfIsland } from "./ShelfIsland";
+import {
+  NO_SHELF_APPS,
+  SHELF_WORDS,
+  type ShelfApp,
+  type ShelfIslandModel,
+  shelfIslands,
+  shelfMakerId,
+  shelfNoMatch,
+  shelfPagePublic,
+} from "./shelf";
 import "./made-apps.css";
+import "./apps-shelf.css";
 
-// FROM YOUR AGENTS — the group (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended
-// 2026-11-05 and 2026-11-24; §9 "Apps"): its head (the heading and the "Search apps" field that
-// searches it), the connect row on a Mac that is not connected, its periods newest first (Today,
-// Yesterday, Previous 7 days, Previous 30 days, then by month), each a grid of made tiles three across
-// at the shelf's width, its honest states
+// THE SHELF'S ISLANDS (A3, 2026-12-03; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
+// amended 2026-11-05, 2026-11-24 and 2026-12-03; §9 "Apps" and "The shelf's islands"): the search field
+// that searches it, the connect row on a Mac that is not connected, then the islands (`shelf.ts`):
+// Favorites, Recent, each project newest first, and No project — the made rows as PAGES, cards in each
+// island's row (AP-D1 (a)), and the apps a port hands it as icons. Until A3 this was "From your agents",
+// one group laid out by when (MA-D16's periods), its tiles three across. Its honest states
 // (reading, empty, unreadable, a desktop asleep or on another build, an app not written out yet with
 // "Open in ‹host›"), and the in-place Versions step. A controller-free view over a client: the
 // shelf's host (4c) hands it the window's FielddClient, the catalog its fixture adapter
@@ -93,6 +102,12 @@ export interface MadeAppsProps {
   /** opens a hosted link in the person's browser (the window's own policy; a test's or the catalog's
    * records it) */
   readonly openLink?: (url: string) => void;
+  /** A3's port for the APPS (AP-D1 (a)): an agent's publish (PB-1) is another builder's door, so the shelf is
+   * handed its apps, each with its own open; none until that door lands (`NO_SHELF_APPS`), some in the catalog. */
+  readonly apps?: readonly ShelfApp[];
+  /** A3's port for a page's globe (AP-D9 (a)): PB-2's `public` on its row, read tolerantly (`shelfPagePublic`), so
+   * nothing wears it before PB-2 shares a page. */
+  readonly isPublic?: (page: IndexApp) => boolean;
 }
 
 /** A hosted link, opened as every link out of the window is: a new browsing context the shell denies
@@ -146,6 +161,8 @@ export function MadeApps({
   previewSrc = madeAppImageUrl,
   connect,
   openLink = openInBrowser,
+  apps: shelfApps = NO_SHELF_APPS,
+  isPublic = shelfPagePublic,
 }: MadeAppsProps): ReactElement {
   const alone = connect !== undefined;
   const [query, setQuery] = useState("");
@@ -470,25 +487,63 @@ export function MadeApps({
   }
 
   const reading = madeAppsFeedReadingLines(feed, here);
+  // The apps the port hands in narrow by the same search the door answers the pages with.
+  const needle = q.toLowerCase();
+  const shownApps =
+    q === "" ? shelfApps : shelfApps.filter((app) => app.title.toLowerCase().includes(needle));
+  const favoriteOf = (app: IndexApp): boolean => markOf(app)?.kept ?? app.kept === true;
+  const islands = shelfIslands({ pages: apps, apps: shownApps, projects, favoriteOf });
+  const nothing = feed.phase === "live" && islands.length === 0 && reading.length === 0;
+
+  /** One page's card, as an island draws it: its fact line is the day on a project's row and the project in
+   * Favorites and Recent; a favorite wears its star outside Favorites. */
+  const card = (island: ShelfIslandModel) => (app: IndexApp, small: boolean) => {
+    const source = sourceOf(app);
+    const kept = favoriteOf(app);
+    const imageUrl = previewSrc(app, sources);
+    const at = madeAppAt(app);
+    const day = at > 0 ? madeAppDayWords(at, clock, locale) : null;
+    const project = app.projectKey === undefined ? undefined : projects.get(app.projectKey);
+    const facts = small ? (project ?? day ?? "") : (day ?? "");
+    return (
+      <MadeAppTile
+        key={app.appKey}
+        app={app}
+        facts={facts}
+        desktop={desktopOf(app)}
+        state={stateOf(app)}
+        muted={madeAppAway(source)}
+        imageUrl={imageUrl}
+        day={day}
+        previewNote={madeAppPreviewNote(app, source, desktopOf(app), alone, imageUrl !== undefined)}
+        kept={kept}
+        small={small}
+        showStar={island.kind !== "favorites"}
+        makerId={shelfMakerId(app)}
+        isPublic={isPublic(app)}
+        busy={busy.has(app.appKey)}
+        onOpen={() => open(app)}
+        onKeep={() => void mark(app, { kept: !kept })}
+        onVersions={() => void showVersions(app)}
+      />
+    );
+  };
 
   return (
     <section
-      className="vf-apps"
-      aria-label={FROM_YOUR_AGENTS}
+      className="vf-apps vf-shelf"
+      aria-label={SHELF_WORDS.region}
       aria-busy={feed.phase === "loading" ? "true" : undefined}
     >
-      <div className="vf-apps-head">
-        <h2>{FROM_YOUR_AGENTS}</h2>
-        <input
-          type="search"
-          className={`${uiFieldClass} vf-apps-search`}
-          placeholder={SEARCH_APPS}
-          aria-label={SEARCH_APPS}
-          maxLength={MADE_APPS_QUERY_MAX}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+      <input
+        type="search"
+        className={`${uiFieldClass} vf-shelf-search`}
+        placeholder={SHELF_WORDS.search}
+        aria-label={SHELF_WORDS.search}
+        maxLength={MADE_APPS_QUERY_MAX}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       {connect !== undefined && (
         <div className="vf-apps-connect">
           <FieldGlyph name="mesh" size={18} />
@@ -513,61 +568,20 @@ export function MadeApps({
       {feed.phase === "error" && (
         <EmptyState
           className="vf-apps-quiet"
-          title="Your agents' apps can't be read right now"
+          title={SHELF_WORDS.unreadable}
           actions={<UiButton onClick={retry}>Try again</UiButton>}
         />
       )}
-      {feed.phase === "live" && apps.length === 0 && reading.length === 0 && (
+      {nothing && (
         <EmptyState
           className="vf-apps-quiet"
-          title={q === "" ? "No apps from your agents yet" : `No apps match “${q}”`}
+          title={q === "" ? SHELF_WORDS.empty : shelfNoMatch(q)}
+          {...(q === "" ? { description: SHELF_WORDS.emptyLine } : {})}
         />
       )}
-      {apps.length > 0 && (
-        <div className="vf-apps-days">
-          {madeAppPeriods(apps, clock, locale).map((period, index) => (
-            <section
-              key={`${index}:${period.label}`}
-              className="vf-apps-day"
-              aria-label={period.label}
-            >
-              <h3>{period.label}</h3>
-              <ul className="vf-apps-tiles">
-                {period.apps.map((app) => {
-                  const source = sourceOf(app);
-                  const kept = markOf(app)?.kept ?? app.kept === true;
-                  const imageUrl = previewSrc(app, sources);
-                  const at = madeAppAt(app);
-                  return (
-                    <MadeAppTile
-                      key={app.appKey}
-                      app={app}
-                      facts={madeAppFacts(app, projects)}
-                      desktop={desktopOf(app)}
-                      state={stateOf(app)}
-                      muted={madeAppAway(source)}
-                      imageUrl={imageUrl}
-                      day={at > 0 ? madeAppDayWords(at, clock, locale) : null}
-                      previewNote={madeAppPreviewNote(
-                        app,
-                        source,
-                        desktopOf(app),
-                        alone,
-                        imageUrl !== undefined,
-                      )}
-                      kept={kept}
-                      busy={busy.has(app.appKey)}
-                      onOpen={() => open(app)}
-                      onKeep={() => void mark(app, { kept: !kept })}
-                      onVersions={() => void showVersions(app)}
-                    />
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
+      {islands.map((island) => (
+        <ShelfIsland key={island.key} island={island} renderPage={card(island)} />
+      ))}
     </section>
   );
 }

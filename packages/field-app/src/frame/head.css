@@ -212,10 +212,11 @@
   background: var(--vf-orange);
 }
 
-/* The chevron to Fields and the package to Artifacts (PL-D1): 28 round
-   buttons in tertiary ink, primary on the ready fill under the pointer — and
-   held so while the button's shelf shows: the button pressed is on. The
-   chevron turns up only on Fields; the package holds its dot. */
+/* The chevron to Fields (and the circle's sheet's own package, PL-D1): 28
+   round buttons in tertiary ink, primary on the ready fill under the pointer —
+   and held so while the button's sheet shows: the button pressed is on. The
+   chevron turns up; the package holds its dot. Since A3 (2026-12-03) the pill
+   holds the chevron alone: Apps grows from the package circle in every view. */
 .vf-head-chev,
 .vf-head-pack {
   position: relative;
@@ -249,16 +250,6 @@
   transform: rotate(180deg);
 }
 
-/* The rule before the package: 1 × 18 in the strong hairline, 5 clear each
-   side as the selection bar's (the row's 6 gap, less 1 of its own). */
-.vf-head-rule {
-  width: 1px;
-  height: 18px;
-  flex: none;
-  margin: 0 -1px;
-  background: var(--vf-hairline-strong);
-}
-
 /* The package's dot (PL-D1): STANDING states only, as the sync dot's — 6px,
    3 in from the button's top right, ringed 1.5 in the solid chrome so it
    reads on the glass; orange while an artifact's source is unavailable (§2.5:
@@ -288,13 +279,11 @@
   outline-offset: 2px;
 }
 
-/* ── THE SHEET'S SHELVES (HN-8; §8 "The head", §6) — Fields, the explorer,
-   and Artifacts, the Hub's: one at a time under the head row, each rising in
-   behind the morph as the explorer always did (the content reveal 180ms
-   behind its container). Turned while the sheet is open (`data-turned`),
-   they change IN PLACE — one fades out and the other in over 180ms `ease`,
-   the sheet never regrowing, as a covered view's content changes under a
-   cover that stays. */
+/* ── THE SHEETS' SHELVES (HN-8; §8 "The head", §6) — Fields, the explorer,
+   in the pill's sheet, and Apps in the circle's: each rising in behind the
+   morph as the explorer always did (the content reveal 180ms behind its
+   container). Until A3 (2026-12-03) the pill's sheet held both and turned
+   between them in place; it holds Fields alone now. */
 .vf-head-shelf {
   position: absolute;
   top: 40px;
@@ -322,48 +311,33 @@
     visibility 0s;
 }
 
-.vf-head-place[data-turned] .vf-head-shelf {
-  transform: none;
-  transition:
-    opacity 180ms ease,
-    visibility 0s linear 180ms;
-}
-
-.vf-head-place[data-turned] .vf-head-shelf[data-shown] {
-  transition:
-    opacity 180ms ease,
-    visibility 0s;
-}
-
 /* The Apps shelf (the `artifacts` shelf, Apps on screen: MA-D13 (a)) holds
-   two groups in one box (§8 "Artifacts — the Artifacts shelf's contents", as
-   amended 2026-11-05): Live, the Hub's own surface, the side panel's
-   contribution, then From your agents, field-app's own. The box is pinned at
-   the OPEN sheet's inner width — the sheet's `min(56%, 34rem)` of the window,
-   less the shelf's 20 at each side: 504 at 544. It is spelled in `cqw`
+   the islands in one box (§8 "Artifacts — the Artifacts shelf's contents", as
+   amended 2026-12-03, A3): the search, Favorites, Recent and each project,
+   field-app's own (`apps-shelf.css`), then Live, the Hub's own surface, on an
+   island of its own. The box is pinned at the OPEN sheet's inner width — the
+   sheet's `min(56%, 34rem)` of the window, less the shelf's 16 at each side:
+   512 at 544. It is spelled in `cqw`
    because a percentage here would be the shelf's, which the morph narrows:
    with no container above the head the unit is the window's own (the small
    viewport), and the catalog's plate, the window it stages, is one, so a
    plate narrower than the window measures as that window would. The box is a
-   container, so the Hub's own stylesheet and From your agents' answer it with
-   their tiles (PL-D3), and it keeps its width while the sheet grows and
-   folds: the shelf clips it, so neither query sees the width shrink and
-   nothing reflows mid-morph. The two groups stand 24 apart, twice a group's
-   own 12, so they read as two (§8 "Artifacts — the Artifacts shelf's contents", as amended).
-   From your agents FOLLOWS Live, whatever Live says: with no Hub bound,
-   Live's words stand at their own height above it (below), so it never sinks
-   to the box's foot: it stands right under Live through the Hub's restart,
-   never remounted. */
+   container, so the Hub's own stylesheet answers it with its tiles (PL-D3),
+   and it keeps its width while the sheet grows and folds: the shelf clips
+   it, so no query sees the width shrink and nothing reflows mid-morph. The
+   islands stand 12 apart. The shelf stands on the sheet's grouped ground
+   (the sheet's own, below) and pads 16 at its sides, as the page draws it. */
 .vf-head-shelf[data-shelf="artifacts"] {
   overflow-x: hidden;
+  padding: 4px 16px 22px;
 }
 
 .vf-head-hub {
   display: flex;
-  width: calc(min(56cqw, 34rem) - 40px);
+  width: calc(min(56cqw, 34rem) - 32px);
   min-height: 100%;
   flex-direction: column;
-  gap: 24px;
+  gap: 12px;
   container-type: inline-size;
 }
 
@@ -648,12 +622,14 @@
 
 /* The sheet's dim (§5 backdrop dim) — a click on it closes the sheet. It
    follows the sheet it dims (§10): under the pill's sheet at 40, as it always
-   has, and over the cover and under the frame (61) only while the covered
-   sheet shows, behind the sheet the package circle grows — so the dim of a
-   pill's sheet that a change of view folds never rises over the cover coming
-   up. It keeps the 61 through its own fade out, never dropping under the
-   cover mid-fade. The status line (61, later in the document) stands over
-   it: an honest state stays readable and clickable while a sheet is open. */
+   has, and over the cover and under the frame (61) only while the circle's
+   sheet shows, behind it — so the dim of a pill's sheet that a change of view
+   folds never rises over the cover coming up. On Canvas (A3, 2026-12-03) the
+   same 61 lays it over the desk's chrome, the pill and the readout at 50, so
+   the pill shows dimmed past the circle's sheet and takes no press. It keeps
+   the 61 through its own fade out, never dropping under the cover mid-fade.
+   The status line (61, later in the document) stands over it: an honest
+   state stays readable and clickable while a sheet is open. */
 .vf-head-dim {
   position: absolute;
   z-index: 40;
@@ -678,9 +654,10 @@
   pointer-events: auto;
 }
 
-/* ── THE SHEET UNDER A COVER (HN-8, PL-D2; §8 "The head") ──────────────────
-   The same sheet, grown from the package circle: the frame's (62), outside
-   the canvas's head, so it stands above the cover the pill hides under. Shut
+/* ── THE APPS SHEET, IN EVERY VIEW (HN-8, PL-D2; A3; §8 "The head") ───────
+   The sheet grown from the package circle: the frame's (62), outside the
+   canvas's head, so it stands above the cover the pill hides under and, on
+   Canvas, above the pill itself where it reaches past the window's middle. Shut
    it is the circle's own box at the head's left — 40 round at x 96, on the
    lights' axis, the line's glass — and unseen: the circle stands there. It
    grows from that box in 600ms on the island curve to the pill's sheet's
@@ -727,13 +704,14 @@
 }
 
 /* MA-D16 (2026-11-24; §8 "Artifacts — the Artifacts shelf's contents", as amended that day): the
-   circle's sheet holds Apps alone, so it opens to 600 where the pill's keeps 420 (the pill's turns
-   between Fields and Apps in place and never regrows). Its width stays the Hub's. */
+   circle's sheet holds Apps alone, so it opens to 600 where the pill's keeps 420. Its width stays
+   the Hub's. A3 (2026-12-03): it is the Apps sheet in every view, and it stands on the shelf's
+   grouped ground, so the islands read white on grey by day and dark on near-black by night. */
 .vf-head-sheet[data-open="true"] {
   width: min(56%, 34rem);
   height: min(600px, calc(100% - 88px));
   border-radius: 22px 22px 40px 40px;
-  background: var(--vf-chrome-surface);
+  background: var(--vf-shelf-ground);
   backdrop-filter: blur(64px);
   box-shadow:
     0 0 0 1px var(--vf-hairline-strong),
@@ -903,7 +881,7 @@
     width: min(56%, 34rem);
     height: min(600px, calc(100% - 88px));
     border-radius: 22px 22px 40px 40px;
-    background: var(--vf-chrome-surface);
+    background: var(--vf-shelf-ground);
     backdrop-filter: blur(64px);
     box-shadow:
       0 0 0 1px var(--vf-hairline-strong),
@@ -931,9 +909,7 @@
       visibility 0s linear 90ms;
   }
 
-  :is(.vf-head-place, .vf-head-sheet)[data-open="true"] .vf-head-shelf[data-shown],
-  .vf-head-place[data-turned] .vf-head-shelf,
-  .vf-head-place[data-turned] .vf-head-shelf[data-shown] {
+  :is(.vf-head-place, .vf-head-sheet)[data-open="true"] .vf-head-shelf[data-shown] {
     transition: none;
   }
 

@@ -12,30 +12,35 @@ import { type ReactElement, useMemo } from "react";
 import { LiveApps } from "./LiveApps";
 import { MadeApps } from "./MadeApps";
 import type { MadeAppsClient } from "./made-apps";
+import type { ShelfApp } from "./shelf";
 
-// THE CATALOG'S ADAPTER for From your agents (docs/UI_SYSTEM.md "Catalog fidelity"): the SHIPPING `MadeApps` over a fixture
-// client per state. Only what a host supplies is replaced — the client's answers, the clock, and the
-// image transport (the catalog has no tailnet, so its stills are pictures it draws itself, as the
-// hand's plates draw theirs). The markup, the interaction state, the accessibility and the CSS are
-// the product's. Its states: populated, fallback icons, a library still reading, the apps a desktop
-// cannot write out yet (MA-4's witness; since MA-3f, one on an older build), empty, and a Mac that
-// is not connected (MA-D16, 2026-11-24): the connect row, this Mac's own word on its tiles, the
-// three kinds of app by what a press opens, and the periods past yesterday.
+// THE CATALOG'S ADAPTER for the Apps shelf's islands (docs/UI_SYSTEM.md "Catalog fidelity"; A3,
+// 2026-12-03): the SHIPPING `MadeApps` over a fixture client per state, and the apps port fed fixture
+// apps. Only what a host supplies is replaced — the client's answers, the clock, the image transport
+// (the catalog has no tailnet, so its stills are pictures it draws itself, as the hand's plates draw
+// theirs) and the apps a later door hands the shelf. The markup, the interaction state, the
+// accessibility and the CSS are the product's. Its states: many (Favorites, Recent, three projects, one
+// past the two-row fold, and No project), few, none, night (many, in the night look), a library still
+// reading, the pages a desktop cannot write out yet (MA-4's witness; since MA-3f, one on an older
+// build), and a Mac that is not connected (MA-D16, 2026-11-24): the connect row, this Mac's own word
+// on its cards, and the three kinds of page by what a press opens.
 
 export type MadeAppsPreviewState =
-  | "populated"
-  | "fallback"
+  | "many"
+  | "few"
+  | "none"
+  | "night"
   | "reading"
   | "unbuilt"
-  | "empty"
   | "unconnected";
 
 export const MADE_APPS_PREVIEW_STATES: readonly MadeAppsPreviewState[] = [
-  "populated",
-  "fallback",
+  "many",
+  "few",
+  "none",
+  "night",
   "reading",
   "unbuilt",
-  "empty",
   "unconnected",
 ];
 
@@ -45,10 +50,10 @@ export const MADE_APPS_PREVIEW_STATES: readonly MadeAppsPreviewState[] = [
 export const MADE_APPS_FIXTURE_NOW = new Date(2026, 10, 5, 15, 0).getTime();
 const hoursAgo = (h: number): number => MADE_APPS_FIXTURE_NOW - h * 3_600_000;
 
-/** The agent the plates name, picked by index as the other fixtures pick theirs (R23b: never a
- * literal). */
+/** The agents the plates name, picked by index as the other fixtures pick theirs (R23b: never a
+ * literal): the first makes most pages, the second a few, so two seals show. */
 const AGENT = AGENT_CATALOG[0];
-const AGENT_KIND = AGENT?.seams.rosetta?.kind;
+const OTHER_AGENT = AGENT_CATALOG[1];
 
 const STUDIO = "01J9ZK3M5Q8XR2V7N4B6C1D0EF";
 const MINI = "01J9ZM0PQ7W3E6R8T2Y4U1I5O9";
@@ -56,6 +61,7 @@ const MINI = "01J9ZM0PQ7W3E6R8T2Y4U1I5O9";
 const PROJECTS: readonly { key: string; name: string; ink: number }[] = [
   { key: "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8", name: "vibe-field", ink: 412 },
   { key: "p1:q2w4e6r8t0y1u3i5o7p9a2s4d6f8", name: "rosetta", ink: 77 },
+  { key: "p1:z3x5c7v9b1n3m5a7s9d1f3g5h7j9", name: "kyoto-trip", ink: 9 },
 ];
 
 function fixtureProject(project: { key: string; name: string; ink: number }): ProjectSummary {
@@ -92,11 +98,17 @@ function fixtureApp(
     openable?: boolean;
     hostedUrl?: string;
     availability?: IndexApp["availability"];
+    kept?: boolean;
+    openedAt?: number;
+    other?: boolean;
+    shared?: boolean;
   },
 ): IndexApp {
   const device = facts.device ?? STUDIO;
   const appId = hex64(seed);
   const project = facts.project === undefined ? undefined : PROJECTS[facts.project];
+  const maker = facts.other === true ? OTHER_AGENT : AGENT;
+  const makerKind = maker?.seams.rosetta?.kind;
   return {
     appKey: `${device}:${appId}`,
     foldKey: facts.hostedUrl !== undefined ? `hosted:${facts.hostedUrl}` : `app:${device}:${appId}`,
@@ -106,8 +118,8 @@ function fixtureApp(
     presentationId: hex64(seed + 100),
     title: facts.title,
     filename: `${facts.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.html`,
-    ...(AGENT_KIND !== undefined ? { kind: AGENT_KIND } : {}),
-    ...(AGENT !== undefined ? { provider: AGENT.id } : {}),
+    ...(makerKind !== undefined ? { kind: makerKind } : {}),
+    ...(maker !== undefined ? { provider: maker.id } : {}),
     sessionId: `ses-${seed}`,
     timelineId: `artifact-message-${seed}`,
     versions: 1,
@@ -125,6 +137,10 @@ function fixtureApp(
         }
       : {}),
     ...(project !== undefined ? { projectKey: project.key, ink: project.ink } : {}),
+    ...(facts.kept === true ? { kept: true as const } : {}),
+    ...(facts.openedAt !== undefined ? { openedAt: facts.openedAt } : {}),
+    // PB-2's field, which the globe reads tolerantly before it lands (`shelfPagePublic`)
+    ...(facts.shared === true ? { public: true } : {}),
     openable: facts.openable ?? true,
   };
 }
@@ -160,33 +176,76 @@ const UNCONNECTED_SOURCE: IndexAppsSource = {
 
 const HOSTED = "https://claude.ai/public/artifacts/7d0c2f3a-1b4e-4f6a-9c8d-2e5b7a9c1d3f";
 
+/** Many pages: favorites, opened ones, three projects and one with none, previews and fallbacks, two makers, two
+ * shared. */
+function manyPages(): IndexApp[] {
+  return [
+    fixtureApp(1, {
+      title: "Publish and Share",
+      at: hoursAgo(2),
+      project: 0,
+      preview: true,
+      kept: true,
+      openedAt: hoursAgo(1),
+    }),
+    fixtureApp(2, {
+      title: "Usage this week",
+      at: hoursAgo(3),
+      project: 0,
+      preview: true,
+      openedAt: hoursAgo(1.5),
+    }),
+    fixtureApp(3, { title: "The Session Mark", at: hoursAgo(26), project: 0, preview: true }),
+    fixtureApp(4, {
+      title: "Release notes 0.7.31",
+      at: hoursAgo(27),
+      project: 1,
+      preview: true,
+      other: true,
+      openedAt: hoursAgo(5),
+    }),
+    fixtureApp(5, { title: "Serve engine review", at: hoursAgo(60), project: 1 }),
+    fixtureApp(6, {
+      title: "Kyoto, five days",
+      at: hoursAgo(120),
+      project: 2,
+      preview: true,
+      kept: true,
+      shared: true,
+    }),
+    fixtureApp(7, {
+      title: "Ryokan shortlist",
+      at: hoursAgo(130),
+      project: 2,
+      preview: true,
+      shared: true,
+      openedAt: hoursAgo(30),
+    }),
+    fixtureApp(8, {
+      title: "Launch checklist",
+      device: MINI,
+      at: hoursAgo(140),
+      project: 1,
+      openable: false,
+    }),
+    fixtureApp(9, { title: "Palette study", at: hoursAgo(200), preview: true }),
+  ];
+}
+
 function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
   switch (state) {
-    case "populated":
+    case "many":
+    case "night":
+      return { rows: manyPages(), sources: [...SOURCES] };
+    case "few":
       return {
         rows: [
-          fixtureApp(1, {
+          fixtureApp(5, {
             title: "Release notes, 0.9",
             at: hoursAgo(2),
             project: 0,
             preview: true,
           }),
-          fixtureApp(2, { title: "Bundle size", at: hoursAgo(5), project: 0, preview: true }),
-          fixtureApp(3, { title: "Palette study", at: hoursAgo(6), preview: true }),
-          fixtureApp(4, {
-            title: "Launch checklist",
-            device: MINI,
-            at: hoursAgo(26),
-            project: 1,
-            openable: false,
-          }),
-        ],
-        sources: [...SOURCES],
-      };
-    case "fallback":
-      return {
-        rows: [
-          fixtureApp(5, { title: "Release notes, 0.9", at: hoursAgo(2), project: 0 }),
           fixtureApp(6, { title: "Search ranking", at: hoursAgo(3), project: 1 }),
           fixtureApp(7, { title: "Onboarding copy", at: hoursAgo(26) }),
         ],
@@ -211,11 +270,11 @@ function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
         ],
         sources: [...SOURCES],
       };
-    case "empty":
+    case "none":
       return { rows: [], sources: [{ ...STUDIO_SOURCE, rows: 0 }] };
     case "unconnected":
       // one desktop, no previews and no serve: a page kept here, a page and a link, a link alone,
-      // and neither, across the periods a shelf past yesterday shows
+      // and neither
       return {
         rows: [
           fixtureApp(10, { title: "Release notes, 0.9", at: hoursAgo(2), project: 0 }),
@@ -245,6 +304,59 @@ function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
         sources: [{ ...UNCONNECTED_SOURCE }],
       };
   }
+}
+
+/** A plate's app press reaches nothing. */
+const NO_OPEN = (): void => undefined;
+
+/** The apps the plates hand the shelf's port (PB-1's door is another builder's): the home project past its two
+ * rows, a live one, a public one, a favorite and two opened. Their icons are the fallback squircle: no deal reaches
+ * the plates. */
+function fixtureShelfApps(state: MadeAppsPreviewState): readonly ShelfApp[] {
+  if (state !== "many" && state !== "night" && state !== "few") return [];
+  const app = (
+    index: number,
+    title: string,
+    project: number | undefined,
+    over: Partial<ShelfApp> = {},
+  ): ShelfApp => {
+    const one = project === undefined ? undefined : PROJECTS[project];
+    return {
+      key: `fixture-app-${index}`,
+      title,
+      ...(one !== undefined ? { projectKey: one.key, ink: one.ink } : {}),
+      at: hoursAgo(4 + index),
+      favorite: false,
+      live: false,
+      public: false,
+      open: NO_OPEN,
+      ...over,
+    };
+  };
+  if (state === "few") return [app(1, "Trip Planner", 2, { live: true })];
+  return [
+    app(1, "Trip Planner", 2, { live: true, public: true, favorite: true }),
+    app(2, "Kyoto Map", 2, { openedAt: hoursAgo(0.5) }),
+    app(3, "Yen Budget", 2),
+    app(4, "Mark Lab", 0, { favorite: true }),
+    app(5, "Sound Lab", 0, { openedAt: hoursAgo(3) }),
+    app(6, "Usage", 0, { live: true }),
+    ...[
+      "Habit Garden",
+      "Focus Timer",
+      "Recipes",
+      "Workout",
+      "Reading List",
+      "Photo Wall",
+      "Chords",
+      "Tide Clock",
+      "Plant Water",
+      "Weather",
+      "Sleep Log",
+      "Garden Plan",
+      "Chores",
+    ].map((title, index) => app(20 + index, title, undefined)),
+  ];
 }
 
 /** The plates' client: it answers the feed's two reads and its pings for one state, and every fieldd
@@ -306,21 +418,25 @@ function fixtureStill(app: IndexApp): string {
 /** Design-page adapter for the shipping group. Only the client, the clock and the image transport
  * are replaced. Its form is its host's: a stage at the Apps shelf's width, a container. */
 export function MadeAppsPreview({
-  state = "populated",
+  state = "many",
 }: {
   state?: MadeAppsPreviewState;
 }): ReactElement {
   const client = useMemo(() => madeAppsPreviewClient(state), [state]);
-  return (
+  const apps = useMemo(() => fixtureShelfApps(state), [state]);
+  const shelf = (
     <MadeApps
       key={state}
       client={client}
       now={MADE_APPS_FIXTURE_NOW}
       locale="en-US"
       previewSrc={(app) => (app.preview === undefined ? undefined : fixtureStill(app))}
+      apps={apps}
       {...(state === "unconnected" ? { connect: NO_ACT, openLink: NO_ACT } : {})}
     />
   );
+  // night: the same shelf in the night look (the kit's `.dark`, which every stylesheet answers)
+  return state === "night" ? <div className="dark vf-ds-night">{shelf}</div> : shelf;
 }
 
 // LIVE's adapter, beside the group's own (FL-2; it was the plugin's `/design-system` door): the

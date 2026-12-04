@@ -130,9 +130,10 @@ type CatalogState =
   | { phase: "live"; artifacts: ArtifactView[] }
   | { phase: "error"; message: string };
 
-/** Live, the first group of the Apps shelf (DESIGN.md §8 "Artifacts — the Artifacts shelf's
- * contents"): field-app's own since FL-2, on the window's client as From your agents is. It stands
- * on the pill's sheet, whose Escape, dim and button close it, so it draws no close of its own. Its
+/** Live, on its own island at the Apps shelf's foot since A3 (DESIGN.md §8 "Artifacts — the Artifacts
+ * shelf's contents", as amended 2026-12-03): field-app's own since FL-2, on the window's client as the
+ * islands are. It stands on the Apps sheet, whose Escape, dim and button close it, so it draws no close
+ * of its own. Its
  * header, its region and its words say Live and app, never "artifact", the code's word (MA-D13 (a);
  * §9 "Apps"). */
 export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {

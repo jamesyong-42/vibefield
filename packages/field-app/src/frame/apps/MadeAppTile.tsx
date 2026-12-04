@@ -1,7 +1,14 @@
 import type { IndexApp } from "@vibefield/contracts";
 import { projectInk, StatusDot } from "@vibefield/design-kit";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
-import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   MADE_APP_OPENING_LATE_MS,
   MADE_APP_PREVIEW_RETRY_DELAYS_MS,
@@ -9,6 +16,8 @@ import {
   madeAppHost,
   madeAppInitial,
 } from "./made-apps";
+import { ShelfFavoriteDisc, ShelfGlobe, ShelfSeal } from "./ShelfMarks";
+import { SHELF_WORDS } from "./shelf";
 
 // A MADE TILE (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended 2026-11-05): the
 // Hub's tile form, kept — its 16:10 well (corners 10, the hairline ring) holding the app's preview,
@@ -26,10 +35,16 @@ import {
 // word always whole (the word was cut off behind a long name on every tile that had one). A hosted
 // link with no page: §13's `outward` and the link's host, no dot. Why a tile has no preview is the
 // first line of its menu, and its own day is in its tooltip, since the group is laid out by when.
+// A3 (2026-12-03; DESIGN.md §8 as amended that day): a made row is a PAGE (AP-D1 (a)), so the tile is a CARD in an
+// island's row: the preview at 16:10 with the maker's seal at its bottom left (AP-D4 (a)), the globe at its bottom right
+// when it is public (AP-D9 (a)) and, outside Favorites, a favorite's star on its dark disc at its top right; under it
+// the title, the fact line (the day on a project's row, the project in Favorites and Recent) and where a press goes.
+// Its menu's chip shows under the pointer and the focus, in the star's corner. Keep is the star, renamed (AW-D7 (a)):
+// the menu says Add to Favorites or Remove from Favorites (identifiers stay `keep` until the one rename).
 
 export interface MadeAppTileProps {
   readonly app: IndexApp;
-  /** the fact line, `‹agent› · ‹project›` (`madeAppFacts`) */
+  /** the fact line: the day on a project's row, the project in Favorites and Recent */
   readonly facts: string;
   /** its desktop's name (`madeAppDesktop`) */
   readonly desktop: string;
@@ -42,8 +57,16 @@ export interface MadeAppTileProps {
   readonly day: string | null;
   /** why it has no preview (`madeAppPreviewNote`), for the menu's first line; null with nothing to say */
   readonly previewNote: string | null;
-  /** kept, by the door's row or this window's last mark */
+  /** a favorite (kept, by the door's row or this window's last mark: AW-D7 (a)) */
   readonly kept: boolean;
+  /** the card stands in Favorites or Recent: 140 wide, its title at 13 */
+  readonly small?: boolean;
+  /** a favorite page wears its star outside Favorites, where the island's head already says it */
+  readonly showStar?: boolean;
+  /** the maker's catalog id for its seal (`shelfMakerId`); none: the seal wears `document` */
+  readonly makerId?: string | undefined;
+  /** shared through PB's public door (AP-D9 (a)): the globe sticker */
+  readonly isPublic?: boolean;
   /** an act of the group is under way: the tile's acts wait */
   readonly busy: boolean;
   readonly onOpen: () => void;
@@ -61,6 +84,10 @@ export function MadeAppTile({
   day,
   previewNote,
   kept,
+  small = false,
+  showStar = false,
+  makerId,
+  isPublic = false,
   busy,
   onOpen,
   onKeep,
@@ -82,7 +109,11 @@ export function MadeAppTile({
     act();
   };
   return (
-    <li className="vf-apps-tile" data-muted={muted ? "true" : "false"}>
+    <li
+      className="vf-apps-tile"
+      data-muted={muted ? "true" : "false"}
+      data-size={small ? "small" : "row"}
+    >
       <button
         type="button"
         className="vf-apps-tile__open"
@@ -91,7 +122,11 @@ export function MadeAppTile({
         onClick={onOpen}
         title={day === null ? says : `${says} · ${day}`}
       >
-        <MadeAppWell app={app} imageUrl={imageUrl} />
+        <MadeAppWell app={app} imageUrl={imageUrl}>
+          <ShelfSeal makerId={makerId} />
+          {showStar && kept ? <ShelfFavoriteDisc /> : null}
+          {isPublic ? <ShelfGlobe /> : null}
+        </MadeAppWell>
         <span className="vf-apps-tile__facts">
           <strong>{app.title}</strong>
           <small>{facts}</small>
@@ -124,7 +159,7 @@ export function MadeAppTile({
         <div>
           {previewNote !== null && <p className="vf-apps-menu__note">{previewNote}</p>}
           <button type="button" onClick={shut(onKeep)} disabled={busy}>
-            {kept ? "Stop keeping" : "Keep"}
+            {kept ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
           </button>
           <button type="button" onClick={shut(onVersions)} disabled={busy}>
             Versions
@@ -162,13 +197,16 @@ function attemptUrl(url: string, attempt: number): string {
   return retry.toString();
 }
 
-/** The tile's well: the preview with its two retries, then — or before a preview — the fallback. */
+/** The card's well: the preview with its two retries, then — or before a preview — the fallback; and over it, the
+ * stickers the card hands in (the seal, the star, the globe). */
 export function MadeAppWell({
   app,
   imageUrl,
+  children,
 }: {
   readonly app: IndexApp;
   readonly imageUrl: string | undefined;
+  readonly children?: ReactNode;
 }): ReactElement {
   return (
     <span className="vf-apps-well">
@@ -177,6 +215,7 @@ export function MadeAppWell({
       ) : (
         <MadeAppPreview key={imageUrl} app={app} url={imageUrl} />
       )}
+      {children}
     </span>
   );
 }

@@ -8,6 +8,8 @@ import { Head, useShownShelf } from "../frame/Head";
 import { type HeadArtifacts, type HeadDocTile, HeadView } from "../frame/HeadView";
 import { artifactsDotWords } from "../frame/head-artifacts";
 import type { HeadCanvas, HeadCrumb } from "../frame/head-canvas";
+import { PackageCircle } from "../frame/PackageCircle";
+import { PackageCircleView } from "../frame/PackageCircleView";
 import type { SyncQuestionViewProps } from "../frame/SyncQuestionView";
 import type { ViewKeys } from "../frame/views";
 import { zoomPercent } from "../frame/zoom";
@@ -150,8 +152,9 @@ const DEEP: readonly HeadCrumb[] = [
 /** The states the page's head plates show (§05 "The head", §06 the palette
  * and the fields), plus the two the brief adds: FitPath in a narrow window,
  * and renaming in place. HN-8 adds the package with its standing dot and the
- * sheet on its Artifacts shelf, and the same sheet under a cover, grown from the
- * package circle. */
+ * Apps sheet, and the same sheet under a cover. Since A3 (2026-12-03) the
+ * package is the circle at the head's left in every plate, and the Apps sheet
+ * grows from it on Canvas too, reaching past the pill. */
 export const HEAD_STATES = [
   "top",
   "package-dot",
@@ -185,14 +188,14 @@ export const HEAD_STATE_LABEL: Record<HeadState, string> = {
 const FIXTURE_DOT = artifactsDotWords(["vibe-field"]);
 
 /** What a plate's Apps shelf holds (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
- * amended): Live — the Hub's own fixture adapter, populated, or why it is not there — and From your
- * agents after it, the shipping group over its fixture adapter, drawn whether a Hub is bound or not
- * (MA-4c); null for the plates that do not open it. */
+ * amended 2026-12-03): the islands, the shipping shelf over its fixture adapter, and Live on its own
+ * island at the foot — the Hub's own fixture adapter, populated; null for the plates that do not
+ * open it. */
 function plateArtifacts(state: HeadState): HeadArtifacts | null {
   if (state !== "artifacts" && state !== "covered") return null;
   return {
     live: <LiveAppsPreview state="populated" />,
-    made: <MadeAppsPreview state="populated" />,
+    made: <MadeAppsPreview state="many" />,
   };
 }
 
@@ -227,8 +230,11 @@ export function HeadPlate({
       : artifacts === null
         ? null
         : "artifacts";
+  const dot = state === "package-dot" ? FIXTURE_DOT : null;
   return (
     <div className="vf-ds-head-plate" data-state={state} data-keys={keys}>
+      {/* the package circle at the head's left, in every view since A3 — the shipping view */}
+      <PackageCircleView open={shelf === "artifacts"} dot={dot} />
       <HeadView
         covered={state === "covered"}
         place={{
@@ -238,7 +244,7 @@ export function HeadPlate({
           shelf,
           docs: FIXTURE_TILES,
           currentId: CURRENT?.docId ?? null,
-          packageDot: state === "package-dot" ? FIXTURE_DOT : null,
+          packageDot: dot,
           artifacts,
           question: state === "sync-question" ? FIXTURE_QUESTION : null,
         }}
@@ -265,15 +271,24 @@ export function HeadLive({
   // the shelf the sheet shows, read as the window's owner reads it (FieldView)
   const shelf = useShownShelf(surface, "canvas");
   return (
-    <Head
-      manager={manager}
-      canvas={canvas}
-      view="canvas"
-      keys="mac"
-      surface={surface}
-      shelf={shelf}
-      onSurfaceChange={onSurfaceChange}
-      bindKeys={false}
-    />
+    <>
+      {/* A3: Apps' one door is the circle at the head's left, on Canvas too */}
+      <PackageCircle
+        view="canvas"
+        surface={surface}
+        shelf={shelf}
+        onSurfaceChange={onSurfaceChange}
+      />
+      <Head
+        manager={manager}
+        canvas={canvas}
+        view="canvas"
+        keys="mac"
+        surface={surface}
+        shelf={shelf}
+        onSurfaceChange={onSurfaceChange}
+        bindKeys={false}
+      />
+    </>
   );
 }
