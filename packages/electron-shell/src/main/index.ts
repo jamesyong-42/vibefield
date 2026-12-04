@@ -77,6 +77,7 @@ import { installAppMenu } from "./app-menu";
 import type { AppMenuState } from "./app-menu-model";
 import { PageProxy } from "./app-page-proxy";
 import { installAppProtocol } from "./app-protocol";
+import { appWindowPortsOver, shareBoardOf } from "./app-window-ports";
 import { type AppWindowHost, createAppWindowHost } from "./app-windows";
 import { ArtifactPreviewCapture, isArtifactPreviewSession } from "./artifact-preview-capture";
 import { electronArtifactPreviewNative } from "./artifact-preview-native";
@@ -114,7 +115,7 @@ import {
   toldByFieldd,
   unavailableInstalledApps,
 } from "./installed-apps";
-import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
+import { startInstalledApps } from "./installed-apps/electron";
 import type { AppIconPort } from "./installed-apps/ports";
 import type { InstalledAppSeal } from "./installed-apps/seal";
 import {
@@ -380,9 +381,11 @@ let pluginModuleClient: FielddHandle["client"] | null = null;
 let vitals: VitalsHost | null = null;
 let vitalsFieldd: FielddHandle["client"] | null = null;
 /** IN-2 (2026-12-03) — the apps' windows (`app-windows.ts`): made at the first open, closed at a quit. Their fieldd is
- * the live client, kept as Vitals keeps its own, for the page proxy (DS-9) and the star's Keep door. */
+ * the live client, kept as Vitals keeps its own, for the page proxy (DS-9) and the doors the windows meet (IN-2
+ * wiring, 2026-12-04: Share, the versions, the star, Recent). `appWindowShares` stops the share board they follow. */
 let appWindows: AppWindowHost | null = null;
 let appWindowFieldd: FielddHandle["client"] | null = null;
+let appWindowShares: (() => void) | null = null;
 /** VT-5 — the attached pair's user root, where Vitals' armed captures are kept (main's trace and count, fieldd's
  * profile: one folder, `LAYOUT.VITALS_CAPTURES_DIR`). Set as each attachment is wired. */
 let vitalsUserRoot: string | null = null;
@@ -1452,6 +1455,78 @@ async function main(
   const harnessShellOpens: { opened: string[]; revealed: string[] } | null = isSmokeLike(MODE)
     ? { opened: [], revealed: [] }
     : null;
+  // IN-2 wiring (2026-12-04) — the apps' windows are made by ONE getter: at the first open, or when an installed app's
+  // tile asks for its window first. Every door they meet is asked on main's own connection (app-window-ports.ts); the
+  // installer's door is read at each use, since it starts after the window may.
+  const appWindowAsk = async (method: string, payload: unknown): Promise<unknown> => {
+    const client = appWindowFieldd;
+    if (client === null) throw { kind: "UNAVAILABLE" };
+    return await client.request(method, payload);
+  };
+  const appWindowPorts = appWindowPortsOver({ ask: appWindowAsk, installed: () => installedApps });
+  /** PB-2: the windows' cards and "· Public" follow this desktop's share board, on the live client */
+  const followAppWindowShares = (client: FielddHandle["client"]): void => {
+    appWindowShares?.();
+    let stopped = false;
+    let stop: (() => void) | null = null;
+    appWindowShares = () => {
+      stopped = true;
+      stop?.();
+    };
+    const tell = (payload: unknown): void => {
+      const shares = shareBoardOf(payload);
+      if (shares !== undefined && !stopped) appWindows?.sharesChanged(shares);
+    };
+    void client
+      .subscribe("artifact.share.subscribe", {}, (payload) => tell(payload))
+      .then(
+        (subscription) => {
+          if (stopped) {
+            subscription.unsubscribe();
+            return;
+          }
+          stop = subscription.unsubscribe;
+          tell(subscription.snapshot);
+        },
+        (error: unknown) =>
+          logger.warn(
+            "desktop.app_window.shares_unfollowed",
+            "The apps' windows could not follow the share board; each card asks its own share",
+            { reason: error instanceof Error ? error.name : "unknown" },
+          ),
+      );
+  };
+  const appWindowHost = (): AppWindowHost => {
+    if (appWindows !== null) return appWindows;
+    appWindows = createAppWindowHost({
+      mode: MODE,
+      viteUrl: VITE_URL,
+      preloadPath: APP_WINDOW_PRELOAD_PATH,
+      pageProxy: new PageProxy({
+        ask: () => appWindowAsk("system.shell.pageProxy", {}),
+        logger: logger.child({ component: "app-window.proxy" }),
+      }),
+      openExternal: (url) => shell.openExternal(url),
+      writeClipboard: (text) => clipboard.writeText(text),
+      quit: () => app.quit(),
+      placesFile: join(app.getPath("userData"), "app-windows.json"),
+      // IN-4's way in (openInShim): the doors a window uses today, asked as the local shell
+      reveal: async (target) => {
+        if (target.kind === "page") {
+          await appWindowAsk("artifact.open", { appId: target.appId, reveal: true });
+          return;
+        }
+        const listed = ArtifactListResult.parse(await appWindowAsk("artifact.list", {}));
+        const row = listed.artifacts.find((each) => each.artifactId === target.artifactId);
+        if (row === undefined) throw { kind: "NOT_FOUND" };
+        await appWindowAsk("artifact.reveal", { artifactKey: row.artifactKey });
+      },
+      ports: () => appWindowPorts,
+      logger: logger.child({ component: "app-window" }),
+    });
+    if (appWindowFieldd !== null) followAppWindowShares(appWindowFieldd);
+    return appWindows;
+  };
   // PT-S3 (D2) — and main's simctl calls are COUNTED, by name — never an argument, so never a UDID: the phone rows read
   // them on the live census (`state().simulator.simctl`). Production counts nothing.
   const harnessSimctlCalls: SimctlCallCounts | null = isSmokeLike(MODE) ? simctlCallCounts() : null;
@@ -1548,9 +1623,10 @@ async function main(
       vitalsFieldd = handle.client;
       vitals?.setFieldd(handle.client);
     });
-    // IN-2: the apps' windows follow the live client too
+    // IN-2: the apps' windows follow the live client too, and its share board (IN-2 wiring)
     const stopAppWindowClient = bundle.handles.onHandle((handle) => {
       appWindowFieldd = handle.client;
+      if (appWindows !== null) followAppWindowShares(handle.client);
     });
     const daemonBootFence = new FielddDaemonBootFence();
     const stopDaemonBootFence = bundle.handles.onHandle((handle) => {
@@ -1760,42 +1836,7 @@ async function main(
             harnessShellOpens.opened.push(params.url);
             return;
           }
-          if (appWindows === null) {
-            const ask = async (method: string, payload: unknown): Promise<unknown> => {
-              const client = appWindowFieldd;
-              if (client === null) throw { kind: "UNAVAILABLE" };
-              return await client.request(method, payload);
-            };
-            appWindows = createAppWindowHost({
-              mode: MODE,
-              viteUrl: VITE_URL,
-              preloadPath: APP_WINDOW_PRELOAD_PATH,
-              pageProxy: new PageProxy({
-                ask: () => ask("system.shell.pageProxy", {}),
-                logger: logger.child({ component: "app-window.proxy" }),
-              }),
-              favorite: async (foldKey, on) => {
-                await ask("artifact.mark", { foldKey, kept: on });
-              },
-              openExternal: (url) => shell.openExternal(url),
-              writeClipboard: (text) => clipboard.writeText(text),
-              quit: () => app.quit(),
-              placesFile: join(app.getPath("userData"), "app-windows.json"),
-              // IN-4's way in (openInShim): the doors a window uses today, asked as the local shell
-              reveal: async (target) => {
-                if (target.kind === "page") {
-                  await ask("artifact.open", { appId: target.appId, reveal: true });
-                  return;
-                }
-                const listed = ArtifactListResult.parse(await ask("artifact.list", {}));
-                const row = listed.artifacts.find((each) => each.artifactId === target.artifactId);
-                if (row === undefined) throw { kind: "NOT_FOUND" };
-                await ask("artifact.reveal", { artifactKey: row.artifactKey });
-              },
-              logger: logger.child({ component: "app-window" }),
-            });
-          }
-          await appWindows.open(params);
+          await appWindowHost().open(params);
         },
         captureArtifactPreview: (params, signal) => artifactPreviewCapture.capture(params, signal),
         drawDealtIcon: async (params, signal) => ({
@@ -2015,6 +2056,8 @@ async function main(
         vitals?.setFieldd(null);
         stopAppWindowClient();
         appWindowFieldd = null;
+        appWindowShares?.();
+        appWindowShares = null;
       },
     };
   };
@@ -3778,7 +3821,8 @@ async function main(
     userRoot: root,
     home: homedir(),
     execPath: process.execPath,
-    windows: appWindowsUnbuilt(installedAppsLogger),
+    // IN-2 wiring: the app's window inside its installed app's tile, through the window's one function (`openInShim`)
+    windows: { open: (ref, extra) => appWindowHost().openInShim(ref.target, extra) },
     icons: installedAppIcons,
     seal: installedAppsSeal,
     // AT-D2 (a): this desktop's installed set, told to its own fieldd (the shell-main principal on loopback)
@@ -3795,6 +3839,8 @@ async function main(
         return;
       }
       installedApps = door;
+      // IN-2 wiring: an open window's ⋯ follows its installed copy's state
+      door.onChanged((key, state) => appWindows?.installChanged(key, state));
     })
     .catch((error: unknown) => {
       logger.error("desktop.apps.start_failed", "Install as App could not start", error);

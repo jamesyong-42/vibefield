@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
 import {
   APP_WINDOW,
+  type AppInstallRefusal,
+  type AppInstallState,
   type AppWindowBand,
   type AppWindowFrame,
   type AppWindowShare,
-  appWindowKey,
+  type AppWindowVersions,
+  appTargetKey,
+  type ShareView,
   type ShellOpenAppWindowParams,
 } from "@vibefield/contracts";
 import { APP_ORIGIN } from "./app-origin";
@@ -19,7 +23,7 @@ import type { ShellMode } from "./modes";
  * included (check C6/C7, 2026-12-03: two apps of one desktop shared cookies on one session), and the name spells no
  * id or URL. */
 export function appPartitionOf(target: ShellOpenAppWindowParams["target"]): string {
-  const digest = createHash("sha256").update(appWindowKey(target)).digest("hex").slice(0, 32);
+  const digest = createHash("sha256").update(appTargetKey(target)).digest("hex").slice(0, 32);
   return `${APP_WINDOW.PARTITION_PREFIX}${digest}`;
 }
 
@@ -104,32 +108,106 @@ export interface AppWindowLive {
   band?: AppWindowBand | undefined;
   favorite?: boolean | undefined;
   share: AppWindowShare;
-  install: AppWindowFrame["install"];
-  versions: boolean;
+  install: AppInstallState;
+  versionList?: AppWindowVersions | undefined;
   ask?: { host: string } | undefined;
   refused?: AppWindowFrame["refused"] | undefined;
-  iconUrl?: string | undefined;
+  installRefusal?: AppInstallRefusal | undefined;
+  /** the fetched picture (an app's dealt icon, or a page's preview), as a data URL */
+  picture?: string | undefined;
 }
 
-/** The frame the strip draws: the open's facts and what the window knows now. */
+/** The frame the strip draws: the open's facts and what the window knows now. IN-2 wiring (2026-12-04): an app's
+ * picture is its dealt icon and a page's is its preview (R6); only a published app offers Versions… (a page has
+ * none); the star stands wherever the open said whether it is one. */
 export function frameOf(spec: ShellOpenAppWindowParams, live: AppWindowLive): AppWindowFrame {
+  const kind = spec.target.kind;
   const favorite = live.favorite ?? spec.favorite?.on;
   return {
+    kind,
     title: spec.title,
     desktop: spec.desktop,
     ...(spec.maker !== undefined ? { maker: spec.maker } : {}),
     ...(spec.day !== undefined ? { day: spec.day } : {}),
     ...(spec.ink !== undefined ? { ink: spec.ink } : {}),
-    ...(live.iconUrl !== undefined ? { iconUrl: live.iconUrl } : {}),
-    ...(spec.favorite !== undefined && favorite !== undefined ? { favorite } : {}),
+    ...(live.picture !== undefined
+      ? kind === "app"
+        ? { picture: live.picture }
+        : { preview: live.picture }
+      : {}),
+    ...(favorite !== undefined ? { favorite } : {}),
     page: live.page,
     ...(live.band !== undefined ? { band: live.band } : {}),
     share: live.share,
     install: live.install,
-    versions: live.versions,
+    versions: kind === "app" && spec.published !== undefined,
+    ...(live.versionList !== undefined ? { versionList: live.versionList } : {}),
     ...(live.ask !== undefined ? { ask: live.ask } : {}),
     ...(live.refused !== undefined ? { refused: live.refused } : {}),
+    ...(live.installRefusal !== undefined ? { installRefusal: live.installRefusal } : {}),
   };
+}
+
+/** A share as the door answers it (`ShareView`), as the card draws it: the fields the card needs and nothing of the
+ * target's. */
+export function windowShareOf(view: ShareView): AppWindowShare {
+  return {
+    state: view.state,
+    ...(view.link !== undefined ? { link: view.link } : {}),
+    ...(view.code !== undefined ? { code: view.code } : {}),
+    ...(view.enableUrl !== undefined ? { enableUrl: view.enableUrl } : {}),
+    ...(view.reason !== undefined ? { reason: view.reason } : {}),
+    ...(view.text !== undefined ? { text: view.text } : {}),
+  };
+}
+
+/** The versions' sheet: newest first, at most VERSIONS_SHOWN. */
+export function versionListOf(answer: {
+  current: number;
+  versions: readonly AppWindowVersions["rows"][number][];
+}): AppWindowVersions {
+  const rows = [...answer.versions]
+    .sort((a, b) => b.version - a.version)
+    .slice(0, APP_WINDOW.VERSIONS_SHOWN);
+  return { current: answer.current, rows };
+}
+
+/** A picture's bytes as the strip may draw them: a PNG, JPEG or WebP by its own first bytes (never the header's word
+ * alone), within PICTURE_BYTES, as a `data:` URL; anything else is no picture (the fallback squircle stands). */
+export function pictureDataUrl(bytes: Uint8Array): string | undefined {
+  if (bytes.length === 0 || bytes.length > APP_WINDOW.PICTURE_BYTES) return undefined;
+  const at = (i: number): number => bytes[i] ?? -1;
+  const type =
+    at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47
+      ? "png"
+      : at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff
+        ? "jpeg"
+        : at(0) === 0x52 &&
+            at(1) === 0x49 &&
+            at(2) === 0x46 &&
+            at(3) === 0x46 &&
+            at(8) === 0x57 &&
+            at(9) === 0x45
+          ? "webp"
+          : undefined;
+  if (type === undefined) return undefined;
+  return `data:image/${type};base64,${Buffer.from(bytes).toString("base64")}`;
+}
+
+/** Bytes read from a response, refused past a bound: `add` answers false once the bound is passed. */
+export class BoundedBytes {
+  private readonly chunks: Uint8Array[] = [];
+  private size = 0;
+  constructor(private readonly limit: number) {}
+  add(chunk: Uint8Array): boolean {
+    this.size += chunk.length;
+    if (this.size > this.limit) return false;
+    this.chunks.push(chunk);
+    return true;
+  }
+  bytes(): Uint8Array {
+    return Buffer.concat(this.chunks);
+  }
 }
 
 /** A window's place, as main remembers it per app. */

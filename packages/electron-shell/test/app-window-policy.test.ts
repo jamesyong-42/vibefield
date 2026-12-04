@@ -10,20 +10,24 @@ import {
   APP_WINDOW_ACTS,
   AppWindowAct,
   AppWindowFrame,
-  appWindowKey,
+  appTargetKey,
   ShellOpenAppWindowParams,
 } from "@vibefield/contracts";
 import { describe, expect, it } from "vitest";
 import { AppWindowPreloadBridge } from "../src/app-window/app-window-bridge";
 import {
   appPartitionOf,
+  BoundedBytes,
   bandOf,
   decidePageNavigation,
   frameOf,
   frameViewHeight,
   openingBounds,
+  pictureDataUrl,
   readPlaces,
   stripDocumentUrl,
+  versionListOf,
+  windowShareOf,
   writablePlaces,
 } from "../src/main/app-window-policy";
 
@@ -43,7 +47,7 @@ describe("IN-2 — a partition per app", () => {
     const a: Target = { kind: "page", appId: "a".repeat(64) };
     const b: Target = { kind: "page", appId: "b".repeat(64) };
     const app: Target = { kind: "app", artifactId: "01JF3Q8Z5X7Y9V2K4M6N8P0R2T" };
-    expect([a, app].map(appWindowKey)).toEqual([
+    expect([a, app].map(appTargetKey)).toEqual([
       `page:${"a".repeat(64)}`,
       "app:01JF3Q8Z5X7Y9V2K4M6N8P0R2T",
     ]);
@@ -122,48 +126,112 @@ describe("IN-2 — the strip's view over the page", () => {
 });
 
 describe("IN-2 — the frame the strip draws", () => {
+  const live = {
+    page: "shown" as const,
+    share: { state: "off" as const },
+    install: { state: "available" as const },
+  };
   it("joins the open's facts and what the window knows, in the contract's shape", () => {
     const frame = frameOf(SPEC, {
-      page: "shown",
+      ...live,
       band: { color: "#1d2b5e", ink: "light" },
-      share: { state: "unready" },
-      install: "unavailable",
-      versions: false,
+      picture: "data:image/png;base64,iVBORw0KGgo=",
     });
     expect(AppWindowFrame.parse(frame)).toEqual({
+      kind: "page",
       title: "Trip Planner",
       desktop: "Mac mini",
       maker: "Claude Code",
       day: SPEC.day,
       ink: 3,
+      // a page's picture is its preview, for its card (R6); it never stands as an icon
+      preview: "data:image/png;base64,iVBORw0KGgo=",
       favorite: false,
       page: "shown",
       band: { color: "#1d2b5e", ink: "light" },
-      share: { state: "unready" },
-      install: "unavailable",
+      share: { state: "off" },
+      install: { state: "available" },
       versions: false,
     });
     expect(JSON.stringify(frame)).not.toContain(SPEC.url);
-    // the star the person just pressed is the window's own fact until the next open says Keep's
-    expect(
-      frameOf(SPEC, {
-        page: "shown",
-        favorite: true,
-        share: { state: "unready" },
-        install: "unavailable",
-        versions: false,
-      }).favorite,
-    ).toBe(true);
+    expect(JSON.stringify(frame)).not.toContain(String(SPEC.preview));
+    // the star the person just pressed is the window's own fact until the next open says the home's
+    expect(frameOf(SPEC, { ...live, favorite: true }).favorite).toBe(true);
   });
 
-  it("draws no star for an app that takes none (a live app)", () => {
-    const frame = frameOf(LIVE_SPEC, {
-      page: "opening",
-      share: { state: "unready" },
-      install: "unavailable",
-      versions: false,
+  it("gives an app its dealt picture and Versions… when it is published, and a page neither", () => {
+    const frame = frameOf(LIVE_SPEC, { ...live, picture: "data:image/png;base64,iVBORw0KGgo=" });
+    expect(frame.kind).toBe("app");
+    expect(frame.picture).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(frame).not.toHaveProperty("preview");
+    expect(frame.versions).toBe(true);
+    expect(frame.favorite).toBe(true);
+    const { published: _published, ...unpublished } = LIVE_SPEC;
+    expect(frameOf(unpublished, live).versions).toBe(false);
+    expect(frameOf({ ...SPEC, published: { version: 1, versions: 1 } }, live).versions).toBe(false);
+  });
+
+  it("draws no star where the open does not say whether it is one", () => {
+    const { favorite: _favorite, ...unsaid } = LIVE_SPEC;
+    expect(frameOf(unsaid, live)).not.toHaveProperty("favorite");
+  });
+});
+
+describe("IN-2 wiring — Share, the versions and the picture, as the window keeps them", () => {
+  it("keeps of a ShareView what the card draws, and nothing of its target", () => {
+    expect(
+      windowShareOf({
+        target: { kind: "app", artifactId: "01JF3Q8Z5X7Y9V2K4M6N8P0R2T" },
+        state: "needs-approval",
+        enableUrl: "https://login.tailscale.com/f/funnel",
+        device: "studio",
+      }),
+    ).toEqual({ state: "needs-approval", enableUrl: "https://login.tailscale.com/f/funnel" });
+  });
+
+  it("lists the versions newest first, at most VERSIONS_SHOWN", () => {
+    const row = (version: number) => ({
+      version,
+      digest: "a".repeat(64),
+      files: 1,
+      bytes: 1,
+      publishedAt: version,
+      by: "agent" as const,
     });
-    expect(frame).not.toHaveProperty("favorite");
+    const list = versionListOf({ current: 2, versions: [row(1), row(3), row(2)] });
+    expect(list).toEqual({ current: 2, rows: [row(3), row(2), row(1)] });
+    const many = versionListOf({
+      current: 1,
+      versions: Array.from({ length: APP_WINDOW.VERSIONS_SHOWN + 3 }, (_, i) => row(i + 1)),
+    });
+    expect(many.rows).toHaveLength(APP_WINDOW.VERSIONS_SHOWN);
+    expect(many.rows[0]?.version).toBe(APP_WINDOW.VERSIONS_SHOWN + 3);
+  });
+
+  it("takes a picture by its own first bytes (PNG, JPEG, WebP) within its bound, and nothing else", () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+    const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1]);
+    const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");
+    expect(pictureDataUrl(png)).toBe(
+      `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
+    );
+    expect(pictureDataUrl(jpeg)?.startsWith("data:image/jpeg;base64,")).toBe(true);
+    expect(pictureDataUrl(webp)?.startsWith("data:image/webp;base64,")).toBe(true);
+    expect(pictureDataUrl(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeUndefined();
+    expect(pictureDataUrl(new Uint8Array())).toBeUndefined();
+    const big = new Uint8Array(APP_WINDOW.PICTURE_BYTES + 1);
+    big.set(png);
+    expect(pictureDataUrl(big)).toBeUndefined();
+    const data = pictureDataUrl(png) ?? "";
+    expect(AppWindowFrame.shape.picture.safeParse(data).success).toBe(true);
+  });
+
+  it("refuses the bytes past the bound, so a large answer is never held whole", () => {
+    const bytes = new BoundedBytes(4);
+    expect(bytes.add(Uint8Array.from([1, 2]))).toBe(true);
+    expect(bytes.add(Uint8Array.from([3, 4]))).toBe(true);
+    expect(bytes.add(Uint8Array.from([5]))).toBe(false);
+    expect([...bytes.bytes()]).toEqual([1, 2, 3, 4]);
   });
 });
 
