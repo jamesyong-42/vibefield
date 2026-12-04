@@ -9,6 +9,7 @@ import {
   AppPreferences,
   CONTRACTS_VERSION,
   DESKTOP_APP_ID,
+  DealtIconFace,
   type DesktopShellState,
   DesktopShellState as DesktopShellStateSchema,
   effectiveFaces,
@@ -84,6 +85,11 @@ import { createShellCustody } from "./custody/custody";
 import { createElectronKeystore } from "./custody/keystore-electron";
 import { resolveCustodyLevel } from "./custody/level";
 import { probeResidentPair } from "./custody/resident-probe";
+import {
+  createDealtIconInstaller,
+  type DealtIconInstaller,
+  fielddDealer,
+} from "./dealt-icons/mac-icon";
 import { DealtIconPainter } from "./dealt-icons/painter";
 import { dealtIconsDocumentUrl, openDealtIconSurface } from "./dealt-icons/surface";
 import { createDesktopSound, type DesktopSound } from "./desktop-sound";
@@ -101,6 +107,7 @@ import { FielddLink } from "./fieldd-link";
 import { HandPictures } from "./hand-pictures";
 import { type InstalledApps, unavailableInstalledApps } from "./installed-apps";
 import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
+import type { AppIconPort } from "./installed-apps/ports";
 import {
   registerBrowserDataClear,
   registerBrowserProfiles,
@@ -397,6 +404,18 @@ let primaryWindowOpener: (() => Promise<Electron.BrowserWindow>) | null = null;
 let installedApps: InstalledApps = unavailableInstalledApps(
   process.platform === "darwin" ? "build" : "platform",
 );
+/** AP-2, IN-1, IN-3 (2026-12-04) — the installer's icon source of the moment: the attached user's painter and its
+ * daemon's deal door (`dealt-icons/mac-icon.ts`). Null before an attachment and after its teardown: an app installed
+ * then is written without an icon and re-iconed at its next sync. */
+let dealtIconInstaller: DealtIconInstaller | null = null;
+/** The installer's port (`installed-apps/ports.ts`) over that source. A face that is not a dealt face is no icon. */
+const installedAppIcons: AppIconPort = {
+  dealNow: async (target) => (await dealtIconInstaller?.dealNow(target)) ?? null,
+  macIcon: async (face) => {
+    const dealt = DealtIconFace.safeParse(face);
+    return dealt.success ? ((await dealtIconInstaller?.macIcon(dealt.data)) ?? null) : null;
+  },
+};
 const shellDisposers = new Set<() => void>();
 const getSupervisor = () => supervisor;
 const registry = new WindowRegistry();
@@ -1474,15 +1493,20 @@ async function main(
     });
     // AP-2 (2026-12-03) — the dealt icons' painter: fieldd asks it for pictures (`shell.icons.draw`), and it draws each
     // in a hidden window of its own that loads the app's drawing document, then writes it under this user's root.
-    // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`). The installer's port (IN-3) takes
-    // `createDealtIconInstaller({ painter: dealtIconPainter, deal: fielddDealer(() => bundle.handles.currentHandle
-    // ?.client ?? null, logger), logger })`: its `dealNow(target)` (which deals a page at install, the lead's ruling 1,
-    // R3) and `macIcon(face)`. `createDealtMacIcons(...).writeFor(target, path)` writes the file in one step.
+    // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`). The installer's port (IN-3) is
+    // made over it just below: `dealNow(target)` asks this user's daemon to deal the thing (a page is dealt at install,
+    // never before) and draws its Mac set; `macIcon(face)` answers the file's bytes.
     const dealtIconPainter = new DealtIconPainter({
       dataDir: userRoot,
       open: () => openDealtIconSurface(dealtIconsDocumentUrl(MODE, VITE_URL)),
       logger,
     });
+    const attachedIconInstaller = createDealtIconInstaller({
+      painter: dealtIconPainter,
+      deal: fielddDealer(() => bundle.handles.currentHandle?.client ?? null, logger),
+      logger,
+    });
+    dealtIconInstaller = attachedIconInstaller;
     // P8b-2: keep the plugin protocol's authority pointed at the LIVE client.
     // Read at call time rather than captured, for the same reason the roster
     // reads its attachment at call time — a user switch or a daemon bounce
@@ -1906,6 +1930,7 @@ async function main(
         stopPluginModuleClient();
         pluginModuleClient = null;
         stopVitalsClient();
+        if (dealtIconInstaller === attachedIconInstaller) dealtIconInstaller = null;
         dealtIconPainter.dispose();
         vitalsFieldd = null;
         vitals?.setFieldd(null);
@@ -3655,6 +3680,7 @@ async function main(
     home: homedir(),
     execPath: process.execPath,
     windows: appWindowsUnbuilt(installedAppsLogger),
+    icons: installedAppIcons,
     logger: installedAppsLogger,
   })
     .then((door) => {
