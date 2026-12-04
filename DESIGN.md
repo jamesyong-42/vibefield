@@ -14561,6 +14561,37 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
 - **History is the one named exception.** Inside History the room's library says Artifacts, as rosetta wrote it,
   until rosetta's room takes the host's words (RO-37), by the room rule below.
 
+**Share's words** (track PB, PB-2, 2026-12-03; PB-D5 (a), PB-D6 (a), PB-D7 (b), PB-D8 (a); The App Window's AW-D4 (a)
+and AW-D5; Apps and Pages' AP-D9 (a)). Share is the person's act alone, from the app's card on the Mac or the phone;
+no agent shares. Each word below answers one contract value (`SHARE_STATES`, `PUBLIC_SHARE.REASON_*` in
+`packages/contracts`); the daemon gives the link's text and what the code encodes, and the card draws the code and
+says these words. ‹app› is the app's or page's title and ‹desktop› the field's name for the Mac that serves it. No
+line here says link machinery: never the tailnet's internals, a port, a path's key, or the words artifact, funnel,
+proxy or partition. Tailscale is named where the step is Tailscale's.
+- **The acts.** **Share** opens it and asks nothing more (AW-D4 (a)); **Stop sharing** closes it. A shared link has
+  no end date (PB-D7 (b)): it lives until Stop.
+- **opening** · **Opening the link…** · "The first visit can take about a minute while the link reaches the internet."
+- **on** · **Shared** · the link's text as the daemon gives it, **Copy link**, and the code · "Anyone with this link
+  can open ‹app›. They see the app, never your data." (PB-D6 (a): a visitor is nobody.)
+- **stopped** · **Stopped** · "This link no longer opens ‹app›." Sharing again makes a new link.
+- **needs-https** · **Turn on HTTPS for Tailscale** · "Tailscale needs HTTPS turned on before a link can open outside
+  your devices. ‹app› shares as soon as it is."
+- **needs-approval** · **Allow sharing from ‹desktop›** · "Tailscale asks you once to let ‹desktop› share links."
+  The act **Allow in Tailscale** opens Tailscale's own page (the share's `enableUrl`) when Tailscale gives one, and
+  is absent when it does not. The share waits and opens by itself once it is allowed: no second press.
+- **unavailable**, by its reason:
+  - not-linked · "Sign in to Tailscale on ‹desktop› to share." (nothing is kept)
+  - no-mesh · "‹desktop› isn't connected right now. ‹app› shares as soon as it is."
+  - not-supported · "This version of VibeField on ‹desktop› can't share links. Update VibeField."
+  - control · "Tailscale can't turn on sharing for ‹desktop› right now." with Tailscale's own words under it, as
+    given (the share's `text`), never paraphrased.
+  - no-file · "‹desktop› doesn't keep a copy of this page yet. Open it there once, then share." (nothing is kept)
+  - failed · "The link didn't open. Try again."
+- **asleep** is said by the phone and by another desktop, never by the Mac itself: "‹desktop› is asleep. The link
+  opens ‹app› again when it wakes."
+- **The mark.** A shared app or page wears the globe on its row and its tile (AP-D9 (a)); VoiceOver says it
+  "Shared". A shared app stays open without a star (AT-D2 (a)): being shared is the reason.
+
 **The agents' words** (track AO, ruled 2026-10-27; AO-L8, no machinery on screen). One word per thing,
 in the Setup Assistant, Settings, History and the launcher alike. An **agent** is named by the
 catalog's label (Claude Code, Codex, Grok). **This Mac** is the profile that uses the agents' own

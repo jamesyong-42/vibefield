@@ -43,6 +43,43 @@ describe("the doors page names History's doors as the registry declares them", (
   }
 });
 
+// PB-1 and PB-2 (track PB, 2026-12-03) — the published apps' versions doors and Share's doors, held to the registry the
+// same way; and the agents' five artifacts rows, each named once in the tool door's table.
+const PUBLISH_DOORS = [
+  "artifact.versions",
+  "artifact.version.show",
+  "artifact.version.drop",
+  "artifact.share.open",
+  "artifact.share.close",
+  "artifact.share.state",
+  "artifact.share.subscribe",
+] as const;
+
+describe("the doors page names the published apps' doors as the registry declares them", () => {
+  for (const method of PUBLISH_DOORS) {
+    it(method, () => {
+      const def = METHODS.find((m) => m.method === method);
+      expect(def, `${method} is not in METHODS`).toBeDefined();
+      const row = rowOf(method);
+      expect(row, `api.html has no single catalogue row for ${method}`).toBeDefined();
+      expect(row).toContain(`<code>${def?.scope}</code>`);
+      expect(row).toContain(`<code>${def?.locality}</code>`);
+      expect(row).toContain(def?.idempotent ? "<p>yes</p>" : "<strong>no</strong>");
+    });
+  }
+  for (const tool of [
+    "artifacts_list",
+    "artifact_preview",
+    "artifact_publish",
+    "artifact_update",
+    "artifact_unpublish",
+  ]) {
+    it(`the tool door names ${tool} in the artifacts family`, () => {
+      expect(rowOf(tool)).toContain("<code>artifacts</code>");
+    });
+  }
+});
+
 describe("the doors page describes the spine and the streamed reply on the transcript wire", () => {
   const wire = PAGE.slice(PAGE.indexOf('<section id="spark-transcript">'));
   const section = wire.slice(0, wire.indexOf("</section>"));
