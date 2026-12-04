@@ -1150,12 +1150,17 @@ describe('the ink at work is no gesture (DESIGN.md §6 "At rest", GP-8)', () => 
     expect(atWorkBoardGesture([leaving], 3_016)).toBe(true);
   });
 
-  it("is a gesture while a ring lasts and at a timer's time, and none between rings", () => {
+  it("is no gesture while a ring is out (it lasts as long as the wait does), and one at a timer's time", () => {
     const open = hold(land([row("a", "open", 1)]), [row("a", "open", 1)], 16, 1_000);
     const asked = [row("a", "needs-you", 2)];
-    const first = hold(open, asked, 1_000, 1_100);
-    expect(first.gesture).toBe(true);
-    const between = hold(first, asked, 1_116, 3_300);
+    // a ring is out for 2.2 of every 2.4 s
+    expect(AT_WORK_RING_LIFE_MS / AT_WORK_MOTION.ringMs).toBeGreaterThan(0.9);
+    const first = hold(open, asked, 1_000, 2_000);
+    expect(seatOf(first).ring).not.toBeNull();
+    expect(first.moving).toBe(true);
+    expect(first.gesture).toBe(false);
+    expect(atWorkBoardGesture([first], 2_000)).toBe(false);
+    const between = hold(first, asked, 2_016, 3_300);
     expect(between.moving).toBe(false);
     expect(between.gesture).toBe(false);
     expect(atWorkBoardGesture([between], 3_300)).toBe(false);

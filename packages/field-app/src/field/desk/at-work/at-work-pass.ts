@@ -71,10 +71,10 @@ import { AT_WORK_BINDING, AtWorkUniforms, atWorkShader } from "./at-work-wgsl";
 // hazard asks (a held frame prepares several targets before one submit).
 //
 // SLEEP AND WAKE (DESIGN.md §6 M5). `due` is the marks' own (`atWorkDue`): while one on screen makes a gesture (an
-// arrival, a ring, a dim easing, a live star on its stage) the next frame `AT_WORK_PACE` after the one drawn, so the
-// desk draws about 60 a second whatever the display; while all that moves is the ink at work, `AT_WORK_INK_PACE`
-// after it, about 30 a second (GP-8: every frame of a mark is a whole desk's); at rest the next timed change (the
-// needs-you ring, a chip's end, a bud), else Infinity — a still mark costs no frame. What moves outside a frame (a row, a status, the tokens, a bake, the verdict) is the layer's
+// arrival, a dim easing, a live star on its stage) the next frame `AT_WORK_PACE` after the one drawn, so the desk
+// draws about 60 a second whatever the display; while all that moves is long (the ink at work, a ring out),
+// `AT_WORK_INK_PACE` after it, about 30 a second (GP-8: every frame of a mark is a whole desk's); at rest the next
+// timed change (the needs-you ring, a chip's end, a bud), else Infinity — a still mark costs no frame. What moves outside a frame (a row, a status, the tokens, a bake, the verdict) is the layer's
 // `touch`, the door's `wake`.
 
 /** GP-6c (2026-12-03): the pass's own numbers. */

@@ -107,7 +107,8 @@ export const AT_WORK_LAYER = {
   perSecond: 60,
   /** …the next at this share of the period after the last, so a 120 Hz display draws every second vsync */
   lead: 0.75,
-  /** GP-8 (2026-12-04; DESIGN.md §6 "At rest"): while all that moves is the ink at work, about this many a second… */
+  /** GP-8 (2026-12-04; DESIGN.md §6 "At rest"): while all that moves is long (the ink at work, a ring out), about
+   * this many a second… */
   inkPerSecond: 30,
   /** …the next at this share of ITS period. Three quarters of a thirtieth is exactly a 120 Hz display's third vsync,
    * and the pace would fall between 30 and 40; seven eighths lies between its third and its fourth, and under a 60 Hz
@@ -118,7 +119,8 @@ export const AT_WORK_LAYER = {
 /** GP-6c: how long after a frame a mark making a GESTURE asks for the next, ms: `0.75 × (1000 / 60)`, 12.5. */
 export const AT_WORK_PACE = AT_WORK_LAYER.lead * (1000 / AT_WORK_LAYER.perSecond);
 
-/** GP-8: how long after a frame the ink at work asks for the next, ms: `0.875 × (1000 / 30)`, about 29.17. */
+/** GP-8: how long after a frame the long motions (the ink at work, a ring out) ask for the next, ms:
+ * `0.875 × (1000 / 30)`, about 29.17. */
 export const AT_WORK_INK_PACE = AT_WORK_LAYER.inkLead * (1000 / AT_WORK_LAYER.inkPerSecond);
 
 /** Item 550 (2026-11-18): while anything is in hand every other object's marks dim with the out-of-focus desk, at the
@@ -605,7 +607,7 @@ export function stepAtWorkPlaced(
 
 /** GP-6c, GP-6e (2026-12-04): when the marks on screen next ask the desk for a frame after one drawn at `now` — the
  * next at `AT_WORK_PACE` while one makes a gesture or a dim eases (a live star moves only while a stage draws it,
- * `staged`), at `AT_WORK_INK_PACE` while all that moves is the ink at work (GP-8), else the next timed change (a
+ * `staged`), at `AT_WORK_INK_PACE` while all that moves is long (the ink at work, a ring out: GP-8), else the next timed change (a
  * ring, a chip's end, a bud), else Infinity: a still mark, or none on screen, costs no frame. The pass's `due` and the
  * DOM form's registered wake. PURE but for `memory`. */
 export function atWorkDue(

@@ -9,8 +9,8 @@ import type { AtWorkRow } from "./at-work-rows";
 // stroke per agent, nested out from the object's edge), the seats down its right side (a foil sticker per agent, a
 // spark's own free star first, a paper "+N" past three), the needs-you and failed chips, and the motion; whether the
 // next frame must follow at once (`moving`, and a spark's live star, `stageLive`) or a timer will do (`wakeAt`), and
-// whether what moves is a GESTURE or the ink at work alone (`gesture`: the two are drawn at two paces, DESIGN.md §6
-// "At rest", GP-8). No colour is chosen here: each stroke carries its ink (`at-work-ink.ts`). No ECS, no DOM, no GL.
+// whether what moves is a GESTURE or only the long motions, the ink at work and a waiting ring (`gesture`: the two
+// are drawn at two paces, DESIGN.md §6 "At rest", GP-8). No colour is chosen here: each stroke carries its ink (`at-work-ink.ts`). No ECS, no DOM, no GL.
 //
 // STATE SAYS NOTHING BY COLOUR (DESIGN.md §2.5, §2.6). Colour says whose (the project); the shape and the motion say
 // what. Reading runs the ink wet along the stroke at 95 px/s, acting at 235 px/s and brighter; open is still; needs-you
@@ -471,8 +471,8 @@ export interface AtWorkObjectState {
   readonly marks: AtWorkMarks;
   /** another frame must follow at once */
   readonly moving: boolean;
-  /** GP-8 (2026-12-04): something on it moves besides the ink at work (an arrival, a departure, a pop, a crew's
-   * growing, a change of ink, a shiver, a ring while it lasts): its frames follow at the gesture's pace */
+  /** GP-8 (2026-12-04): something on it moves besides the long motions (an arrival, a departure, a pop, a crew's
+   * growing, a change of ink, a shiver): its frames follow at the gesture's pace */
   readonly gesture: boolean;
   /** with nothing moving, when a timer must wake the layer (the next needs-you ring, a chip's end), or null */
   readonly wakeAt: number | null;
@@ -1012,8 +1012,9 @@ export function atWorkLod(frame: ScreenFrame, was?: AtWorkLod): AtWorkLod {
 }
 
 /** Whether this agent's mark makes a GESTURE at `now` (GP-8, 2026-12-04; DESIGN.md §6 "At rest"): anything that
- * moves but the ink at work. A gesture has a curve and an end, and its frames follow at the gesture's pace. */
-function agentGesture(a: AtWorkAgent, eff: AtWorkState | null, now: number, rm: boolean): boolean {
+ * moves but the long motions (`longMotion`). A gesture has a curve and an end, and its frames follow at the gesture's
+ * pace. */
+function agentGesture(a: AtWorkAgent, now: number, rm: boolean): boolean {
   const M = AT_WORK_MOTION;
   if (!a.present) return a.tOut !== null && !a.done;
   if (rm) return now - a.tIn < M.drawMs / 2;
@@ -1022,20 +1023,23 @@ function agentGesture(a: AtWorkAgent, eff: AtWorkState | null, now: number, rm: 
   const crewing = a.crewWant === 1 ? M.crewGrowMs : M.crewWithdrawMs;
   if (a.tCrew <= now && now - a.tCrew < crewing) return true;
   if (a.row.state === "failed" && a.tFail !== null && now - a.tFail < M.shiverMs) return true;
-  if (a.tInk !== LONG_AGO && now - a.tInk < M.tau.ink * 7) return true;
-  // a ring is drawn while it lasts; between rings a timer wakes the layer (`wakeAt`)
-  return eff === "needs-you" && a.tNeeds !== null && ringInto(a, now) < AT_WORK_RING_LIFE_MS;
+  return a.tInk !== LONG_AGO && now - a.tInk < M.tau.ink * 7;
 }
 
-/** Whether this agent's ink is at work: the wet stretch, its sheen and the foil's band, which move with the marks'
- * clock for as long as the work does (and while they ease to rest after it). Never under reduced motion. */
-function inkAtWork(a: AtWorkAgent, rm: boolean): boolean {
-  return a.present && !rm && (a.speed > 0 || a.wet > 0 || a.sweep > 0);
+/** Whether one of the two LONG motions runs on this agent's mark (GP-8): the ink at work (the wet stretch, its sheen
+ * and the foil's band move with the marks' clock for as long as the work does, and while they ease to rest after it),
+ * or a ring out from a sticker that waits for you (drawn while it lasts, 2.2 of every 2.4 s; between rings a timer
+ * wakes the layer, `wakeAt`). Each lasts as long as its cause, so its frames follow at the slower pace. Never under
+ * reduced motion. */
+function longMotion(a: AtWorkAgent, eff: AtWorkState | null, now: number, rm: boolean): boolean {
+  if (!a.present || rm) return false;
+  if (a.speed > 0 || a.wet > 0 || a.sweep > 0) return true;
+  return eff === "needs-you" && a.tNeeds !== null && ringInto(a, now) < AT_WORK_RING_LIFE_MS;
 }
 
 /** Whether this agent's mark still moves at `now`: the frame after must follow at once. */
 function agentMoving(a: AtWorkAgent, eff: AtWorkState | null, now: number, rm: boolean): boolean {
-  return agentGesture(a, eff, now, rm) || inkAtWork(a, rm);
+  return agentGesture(a, now, rm) || longMotion(a, eff, now, rm);
 }
 
 /** With nothing moving, the next time something starts with no new row: a ring, a chip's end, a bud, a star's
@@ -1241,7 +1245,7 @@ export function stepAtWork(
   }
 
   // 6. whether the next frame must follow, else when a timer wakes the layer
-  const gesture = count !== nShown || kept.some((a) => agentGesture(a, effOf(a), now, rm));
+  const gesture = count !== nShown || kept.some((a) => agentGesture(a, now, rm));
   const moving = gesture || kept.some((a) => agentMoving(a, effOf(a), now, rm));
   const wakeAt = nextWakeOf(kept, effOf, now, rm);
   const ran = prev?.moving && !rm ? dt : 0;
@@ -1369,7 +1373,8 @@ export function atWorkBoardWake(
 
 /** GP-8 (2026-12-04; DESIGN.md §6 "At rest"): whether any of the objects passed asks its next frame at the GESTURE's
  * pace: one makes a gesture, has a spark's live star on its stage, or its timer's time has come (a ring leaving, a
- * chip's end, a bud). False while all that moves is the ink at work, which is drawn at its own, slower pace. PURE. */
+ * chip's end, a bud). False while all that moves is long (the ink at work, a ring out), which is drawn at its own,
+ * slower pace. PURE. */
 export function atWorkBoardGesture(states: Iterable<AtWorkObjectState>, now: number): boolean {
   for (const state of states)
     if (state.gesture || state.marks.stageLive || (state.wakeAt !== null && now >= state.wakeAt))

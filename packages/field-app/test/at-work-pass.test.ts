@@ -31,6 +31,7 @@ import {
   starlightInkOf,
 } from "../src/field/desk/at-work/at-work-ink";
 import {
+  AT_WORK_INK_PACE,
   AT_WORK_PACE,
   type AtWorkPresented,
   atWorkDraws,
@@ -588,14 +589,14 @@ describe("due — the desk's frames for the marks (the brief's rule 1; DESIGN.md
     expect(pass.due?.(5_000)).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it("a needs-you mark at rest asks its next ring's time, and is paced again while the ring is drawn", async () => {
+  it("a needs-you mark at rest asks its next ring's time, and is paced at the long motions' pace while a ring is out (GP-8)", async () => {
     const { pass, fx, frame } = await harness();
     fx.board = boardOf([row("r1", "needs-you")]);
     let now = 1_000;
     pass.prepare(ENCODER, frame({ now }));
-    // the first ring leaves as it asks: paced while it is drawn
-    expect(pass.due?.(now)).toBe(now + AT_WORK_PACE);
-    while ((pass.due?.(now) ?? 0) === now + AT_WORK_PACE && now < 4_000) {
+    // the first ring leaves as it asks: paced while it is drawn, at about 30 a second (it lasts as long as the wait)
+    expect(pass.due?.(now)).toBe(now + AT_WORK_INK_PACE);
+    while ((pass.due?.(now) ?? 0) === now + AT_WORK_INK_PACE && now < 4_000) {
       now += 50;
       pass.prepare(ENCODER, frame({ now }));
     }
@@ -603,7 +604,7 @@ describe("due — the desk's frames for the marks (the brief's rule 1; DESIGN.md
     expect(pass.due?.(now)).toBe(1_000 + AT_WORK_MOTION.ringMs);
     pass.prepare(ENCODER, frame({ now: 1_000 + AT_WORK_MOTION.ringMs }));
     expect(pass.due?.(1_000 + AT_WORK_MOTION.ringMs)).toBe(
-      1_000 + AT_WORK_MOTION.ringMs + AT_WORK_PACE,
+      1_000 + AT_WORK_MOTION.ringMs + AT_WORK_INK_PACE,
     );
   });
 
