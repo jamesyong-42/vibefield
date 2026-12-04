@@ -20,7 +20,8 @@ import { HeadPlate } from "./HeadPreview";
 //             needing you, a spark's live star), drawn by their pass in the desk's own frame: what a moving mark costs
 //             the desk (GP-6e, 2026-12-04). `&marks=` reads that cost apart (GP-6g): `none` is the same desk and
 //             notes with no mark (the desk at rest), `one` the reading note's mark alone (no ring, no live star),
-//             `dom` all three in their DOM form (no desk asked for the pass).
+//             `ring` the note that needs you alone (its ring out), `spark` the spark's own note alone (its ink and
+//             its live star; GP-8), `dom` all three in their DOM form (no desk asked for the pass).
 //   blank     nothing at all: what the lab's own window and its frame count cost, the floor under every other scene.
 //
 // A scene is the catalog's own plate, so it is the product's markup and CSS by the catalog's law; the lab adds only
@@ -31,8 +32,9 @@ import { HeadPlate } from "./HeadPreview";
 export const GPU_LAB_SCENES = ["chat", "chrome", "desk", "blank"] as const;
 export type GpuLabScene = (typeof GPU_LAB_SCENES)[number];
 
-/** The desk scene's marks (GP-6g, 2026-12-04): all three, the reading one alone, none, or all in their DOM form. */
-export const GPU_LAB_MARKS = ["all", "one", "none", "dom"] as const;
+/** The desk scene's marks (GP-6g, GP-8, 2026-12-04): all three, each of the three alone (the reading one, the one
+ * that needs you, the spark's own), none, or all in their DOM form. */
+export const GPU_LAB_MARKS = ["all", "one", "ring", "spark", "none", "dom"] as const;
 export type GpuLabMarks = (typeof GPU_LAB_MARKS)[number];
 
 export interface GpuLabAsk {

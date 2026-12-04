@@ -693,24 +693,36 @@ const LAB_NOTES: readonly LiveNote[] = [
 ];
 const LAB_STATUSES = holding([VELA, "reviewing"]);
 
-/** The reading note's mark alone: the other two notes laid with no row (GP-6g). */
-const LAB_NOTES_ONE: readonly LiveNote[] = LAB_NOTES.map((note, at) =>
-  at === 0 ? note : { ...note, rows: [] },
-);
+/** One note's mark alone, the others laid with no row (GP-6g; GP-8): the note is laid first, where the board's rows
+ * are published from. */
+const labNotesOnly = (only: number): readonly LiveNote[] => {
+  const marked = LAB_NOTES[only];
+  if (marked === undefined) return LAB_NOTES;
+  return [
+    marked,
+    ...LAB_NOTES.filter((_, at) => at !== only).map((note) => ({ ...note, rows: [] })),
+  ];
+};
+const LAB_NOTES_ALONE = {
+  one: labNotesOnly(0),
+  ring: labNotesOnly(1),
+  spark: labNotesOnly(2),
+} as const;
 
 /** GP-6e (2026-12-04): the GPU lab's `desk` scene: the live desk at the window's size, its marks moving. `marks`
- * (GP-6g) reads their cost apart: `none` the same desk and notes with no mark, `one` the reading mark alone, `dom` all
- * three in their DOM form. */
+ * (GP-6g) reads their cost apart: `none` the same desk and notes with no mark, `one` the reading mark alone, `ring`
+ * the mark that needs you alone, `spark` the spark's own alone (GP-8), `dom` all three in their DOM form. */
 export function AtWorkDeskScene({
   dark,
   marks = "all",
 }: {
   dark: boolean;
-  marks?: "all" | "one" | "none" | "dom";
+  marks?: "all" | "one" | "ring" | "spark" | "none" | "dom";
 }): ReactElement {
+  const alone = marks === "one" || marks === "ring" || marks === "spark";
   return (
     <AtWorkLiveDesk
-      notes={marks === "one" ? LAB_NOTES_ONE : LAB_NOTES}
+      notes={alone ? LAB_NOTES_ALONE[marks] : LAB_NOTES}
       statuses={LAB_STATUSES}
       reduced={false}
       dark={dark}

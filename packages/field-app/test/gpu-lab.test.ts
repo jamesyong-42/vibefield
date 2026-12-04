@@ -41,8 +41,8 @@ describe("the GPU pieces' lab reads what a page's address asks of it", () => {
     });
   });
 
-  it("reads the desk's marks apart: none, one moving mark, the DOM form, and all for a word it does not know (GP-6g)", () => {
-    expect(GPU_LAB_MARKS).toEqual(["all", "one", "none", "dom"]);
+  it("reads the desk's marks apart: none, one moving mark, a waiting ring, a spark's own, the DOM form, and all for a word it does not know (GP-6g, GP-8)", () => {
+    expect(GPU_LAB_MARKS).toEqual(["all", "one", "ring", "spark", "none", "dom"]);
     for (const marks of GPU_LAB_MARKS)
       expect(gpuLabAskOf(`?lab=desk&marks=${marks}`)?.marks).toBe(marks);
     expect(gpuLabAskOf("?lab=desk&marks=some")?.marks).toBe("all");
