@@ -16,6 +16,7 @@ import {
   type SparkHatchHandle,
   type Sparklings,
   SparkStage,
+  stageDraws,
 } from "@vibefield/design-kit/spark-face";
 import { act, createElement, createRef, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -295,6 +296,42 @@ describe("the face", () => {
       staged.closest(".vf-spark-stage")?.querySelector("canvas.vf-spark-stage-layer"),
     ).not.toBeNull();
     expect(staged.dataset.drawn).toBe("flat");
+  });
+});
+
+describe("the stage (DESIGN.md §2.10; GP-1, 2026-12-03)", () => {
+  /** How many of a display's frames a stage draws: `count` frames, `hz` a second, each landing `jitter(n)` ms off. */
+  const drawnOf = (hz: number, count: number, jitter: (frame: number) => number = () => 0) => {
+    let last = Number.NEGATIVE_INFINITY;
+    let drawn = 0;
+    for (let frame = 0; frame < count; frame += 1) {
+      const now = (frame * 1000) / hz + jitter(frame);
+      if (!stageDraws(last, now)) continue;
+      last = now;
+      drawn += 1;
+    }
+    return drawn;
+  };
+
+  it("draws 60 times a second on a display at 120: every other frame is passed over", () => {
+    expect(drawnOf(120, 240)).toBe(120);
+  });
+
+  it("draws every frame of a display at 60, a frame that lands early or late included", () => {
+    expect(drawnOf(60, 120, (frame) => (frame % 2 === 0 ? -1.5 : 1.5))).toBe(120);
+    // a display whose own clock runs a little fast never loses a frame to the limit
+    expect(drawnOf(60.5, 600)).toBe(600);
+  });
+
+  it("holds a faster display near 60, never to its own rate", () => {
+    expect(drawnOf(144, 288)).toBe(144);
+    expect(drawnOf(240, 480)).toBe(160);
+  });
+
+  it("draws at once after a rest, and passes over the frame right behind it", () => {
+    expect(stageDraws(Number.NEGATIVE_INFINITY, 0)).toBe(true);
+    expect(stageDraws(1_000, 12_000)).toBe(true);
+    expect(stageDraws(12_000, 12_000 + 1000 / 120)).toBe(false);
   });
 });
 

@@ -1076,6 +1076,16 @@ measures true, and keep the last 256 pictures. The flat star is drawn from the s
 engine first loads (below), a framed face holds its place as its disc in the inset fill
 (`--vf-fill`), and a free face as its box.
 
+*Amended 2026-12-03 (GP-1, what a stage costs):* a stage draws about **60 frames a second**, never the display's 120:
+a face's motion and blink say nothing more at 120, as on the phone (above). What a live layer costs is the frames it
+presents: each one is a frame of the whole window's compositor, whatever the layer's size, and a second layer with a
+context of its own costs again. So a composition's live faces share **one** stage, and the layer is only as large as
+the part of the stage its faces stand in (Chat's: the list's column and the thread head's face beside it), for a
+layer's area is its memory. A live face's ground is read when its own render says it changed and a few times a second
+besides, never on every frame. Measured with `pnpm perf:gpu-pieces` (GP-0), Chat with a thread open, on a 120 Hz
+display: the renderer's and the GPU process's share of a core about halved, and the layer's pixels down by three
+quarters.
+
 *Amended 2026-11-18 (item 550; James's pick `spark-form` free, 10:57:15Z, on *The Fourth Hand*):* **the desk is a stage
 while a spark works on it.** A spark at work on a desk object shows its own star there, free at 34 (the table above;
 its eyes 1.12× there, its points about 27 across), seated first where the agents' stickers sit, floating a little off

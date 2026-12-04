@@ -49,7 +49,7 @@ export {
   SparkFaceRenderer,
   type SparkFaceRendering,
 } from "./SparkFace";
-export { SparkStage, type SparkStageProps } from "./stage";
+export { SparkStage, type SparkStageProps, stageDraws } from "./stage";
 export {
   SPARK_NEEDS_YOU,
   SPARK_STATUSES,

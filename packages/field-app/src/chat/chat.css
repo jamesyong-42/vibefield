@@ -13,14 +13,22 @@
 .vf-chat-panel {
   position: absolute;
   inset: var(--vf-chat-head) 8px var(--vf-chat-reserve) 8px;
+  --vf-chat-list-width: 272px;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: var(--vf-chat-list-width) minmax(0, 1fr);
   overflow: hidden;
   border-radius: 22px;
   background: var(--vf-chrome-solid);
   box-shadow:
     0 0 0 1px var(--vf-hairline),
     var(--vf-shadow-island);
+}
+
+/* The panel's live faces move on ONE layer (DESIGN.md §2.10; GP-1, 2026-12-03), and they stand in one part of the
+   panel: the list's column, and the thread head's face beside it (the head's 24 of padding, the face's 40, and 16 for
+   a hop). The layer is as wide as that part and no wider: a layer's memory is its area. */
+.vf-chat-panel > .vf-spark-stage-layer {
+  inline-size: calc(var(--vf-chat-list-width) + 80px);
 }
 
 /* Opening or unavailable: the words, centred in the panel (empty is the night: `chat-empty.css`, track ES). */

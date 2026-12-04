@@ -133,6 +133,10 @@ export function SparkFace({
       setMoving(false);
     };
   }, [joins, stage, seed, size, framed]);
+  // a live face's ground is its stage's to draw: said when this render read a new one (GP-1, 2026-12-03)
+  useLayoutEffect(() => {
+    if (cut !== null) handle.current?.ground(cut);
+  }, [cut]);
 
   // a still: drawn once and kept, or null where the window has no WebGL2 (the flat star)
   const [picture, setPicture] = useState<string | null | undefined>(undefined);

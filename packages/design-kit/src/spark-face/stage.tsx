@@ -13,6 +13,7 @@ import {
   type SparkBuddy,
   type SparkEngine,
   type Sparklings,
+  type SparkRgb,
   sparkBuddyOptions,
 } from "./engine";
 import type { SparkStatus } from "./statuses";
@@ -25,9 +26,35 @@ import { surfaceBehind } from "./surface";
 // it sits in and dropped while out of sight, and the layer draws only while one of its faces is on
 // screen. The stage is not the scroller: put the scroller inside it, so the layer stays over the
 // stage while the faces scroll under it.
+//
+// WHAT A STAGE COSTS, AND WHAT IT DOES ABOUT IT (GP-1, 2026-12-03; measured with `pnpm perf:gpu-pieces`). The cost
+// of a layer is the frames it presents: each one is a frame the whole window's compositor makes, whatever the layer's
+// size, and a second layer with a context of its own costs again. So a composition's live faces share ONE stage; the
+// stage draws about 60 times a second (`stageDraws`), for a face's motion and blink say nothing more at 120, and
+// half the frames is half the cost; and it reads the page as little as a moving face needs: each face's place every
+// frame it draws (a scroll or a reflow moves it), its ground only when the face's own render says it changed
+// (`ground`) and a few times a second besides, for a ground only a stylesheet moved. A layer's area costs memory, not
+// time: a composition whose faces stand in one part of its stage sizes the layer to that part in its own stylesheet.
 
 /** The most faces one stage moves; a face past them is a still. */
 const STAGE_MAX = 64;
+
+/**
+ * The least time between two frames a stage draws: three quarters of a 60th of a second. A display at 60 lands every
+ * frame past it, whatever its own clock's drift; a display at 120 lands every other one.
+ */
+const FRAME_GAP_MS = 12.5;
+
+/** How long a face's ground stands between reads of the page, where its own render has said nothing new. */
+const GROUND_MS = 250;
+
+/**
+ * Whether a stage draws on the display's frame at `now`, having last drawn at `last`: about 60 times a second
+ * (DESIGN.md §2.10). A faster display's frames between are passed over. PURE.
+ */
+export function stageDraws(last: number, now: number): boolean {
+  return now - last >= FRAME_GAP_MS;
+}
 
 export interface LiveFace {
   readonly seed: number;
@@ -39,6 +66,8 @@ export interface LiveFace {
 export interface LiveFaceHandle {
   /** a new status: the face moves to it by the engine's own springs */
   feel(status: SparkStatus): void;
+  /** the ground behind the face as its own render just read it: its cut ring takes it at the next frame */
+  ground(cut: SparkRgb): void;
   leave(): void;
 }
 
@@ -61,6 +90,8 @@ interface Mover {
   readonly face: LiveFace;
   readonly port: Element;
   visible: boolean;
+  /** when its ground was last read, on the frames' clock */
+  groundAt: number;
 }
 
 /** The nearest ancestor that scrolls or clips, up to the stage: a face is cut where it is. */
@@ -77,6 +108,8 @@ class StageLayer implements SparkStageLayer {
   readonly #seen: IntersectionObserver;
   readonly #sized: ResizeObserver;
   #frame = 0;
+  /** the last frame drawn, on the frames' clock; before the first, long ago */
+  #now = Number.NEGATIVE_INFINITY;
 
   private constructor(
     private readonly engines: Sparklings,
@@ -114,13 +147,25 @@ class StageLayer implements SparkStageLayer {
       new this.engines.Buddy(sparkBuddyOptions(this.engines, face, surfaceBehind(element))),
     );
     buddy.hidden = true;
-    const mover: Mover = { buddy, face, port: scrollportOf(element, this.stage), visible: false };
+    const mover: Mover = {
+      buddy,
+      face,
+      port: scrollportOf(element, this.stage),
+      visible: false,
+      // read when it joined, just above
+      groundAt: this.#now,
+    };
     this.#movers.set(element, mover);
     this.#seen.observe(element);
     return {
       feel: (status) => {
         buddy.rest = status;
         buddy.feel(status);
+        this.#wake();
+      },
+      ground: (cut) => {
+        buddy.cut = cut;
+        mover.groundAt = this.#now;
         this.#wake();
       },
       leave: () => {
@@ -147,6 +192,12 @@ class StageLayer implements SparkStageLayer {
 
   readonly #draw = (now: number): void => {
     this.#frame = 0;
+    if (!stageDraws(this.#now, now)) {
+      // the display's frame, not the stage's: passed over
+      this.#frame = requestAnimationFrame(this.#draw);
+      return;
+    }
+    this.#now = now;
     const origin = this.canvas.getBoundingClientRect();
     let onScreen = 0;
     for (const [element, mover] of this.#movers) {
@@ -168,8 +219,11 @@ class StageLayer implements SparkStageLayer {
         port.right - origin.left,
         port.bottom - origin.top,
       ];
-      // a selected row, a theme that turned: the cut ring takes the ground where the face is now
-      mover.buddy.cut = surfaceBehind(element);
+      // a ground only a stylesheet moved (a hover's fill), which no render says: read again a few times a second
+      if (now - mover.groundAt >= GROUND_MS) {
+        mover.buddy.cut = surfaceBehind(element);
+        mover.groundAt = now;
+      }
     }
     this.engine.render(now / 1000);
     if (onScreen > 0) this.#frame = requestAnimationFrame(this.#draw);
