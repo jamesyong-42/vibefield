@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
-import { linkSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { linkSync, lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type AppTarget,
+  appTargetKey,
   DEALT_ICON,
   type DealtIcon,
   type DealtIconDeal,
@@ -16,61 +18,79 @@ import { createNoopLogger, type Logger } from "@vibefield/logging";
 import type { SettingsDocService } from "../settings-doc";
 import { dealOne, deckReads, type Placed, placedOf } from "./dealer";
 
-// A2 (2026-12-03; AP-D2 (a), AP-D3 (a)) — the dealt icons on this desktop.
+// AP-2 (2026-12-03; AP-D2 (a) and AP-D3 (a) of Apps and Pages; the lead's ruling 1, 2026-12-04) — the dealt icons on
+// this desktop.
 //
-//  - THE DEAL. Each app this desktop holds a copy of is dealt once (`dealer.ts`), the oldest first, over every deal
-//    the person's settings document holds, and the deal is written there (SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT,
-//    keyed by the fold key's sha256), so every Mac and the phone read the same picture for it, for good. Only a
-//    desktop that holds the app deals it; two that hold one app may deal it at once, and the document keeps one of
-//    the two (one register per key), so both end on one deal and draw it. A deal is never taken back: an app that
-//    goes away keeps its place in the deck's rounds, and wears its picture again if it comes back.
-//  - THE PICTURE. Every deal of an app this desktop can show is drawn here, once per picture: Electron main draws
-//    it in a hidden window of its own (`shell.icons.draw`) and writes it under ARTIFACT_DEALT_ICONS_DIR, and this
-//    service hard-links the served sizes into the previews serve's folder (`made-previews/icons/v<ENGINE>/…`), as a
-//    preview is linked: `fs.link` to a dot-temp, then a rename, never a read of the bytes (EL2). One drawing at a
-//    time, asked only while a shell that draws is connected; after a failed one no drawing is asked until DEALT_ICON's
-//    retry has passed or a shell registers (a shell that cannot draw one picture, with no WebGPU say, cannot draw the
-//    next). A picture already on disk is served whether or not any window is open.
-//  - THE ROW. `of(foldKey)` answers what the apps door joins (`IndexApp.icon`): the deal, the maker's glyph (none
-//    today: nothing keeps the publish's icon word), and `servedBy` this desktop once the picture is linked here.
+//  - WHAT IS DEALT. An APP (a row of the `artifact.*` doors) is dealt when its origin desktop first sees it: every app
+//    this desktop's artifact service holds is dealt here, the oldest first, in one write. A PAGE (a row of
+//    `index.apps.*`) is dealt only when it first needs an icon, when it is installed as a Mac app: `dealNow`, which
+//    the `artifact.icon.deal` door calls, and nothing else deals a page. Every deal is written to the person's settings
+//    document (SETTINGS_DOC_SECTIONS.DEALT_ICONS, keyed by the sha256 of the target's key), apps and pages in one
+//    pack, so the dealer keeps both apart (`dealer.ts`) and every Mac and the phone read the same picture, for good.
+//    Two desktops that deal one thing at once each write its key, and the document keeps one of the two (one register
+//    per key). A deal is never taken back: a thing that goes away keeps its place in the deck's rounds, and wears its
+//    picture again if it comes back.
+//  - THE PICTURE. Every app this desktop holds has its picture drawn here: Electron main draws it in a hidden window
+//    of its own (`shell.icons.draw`) and writes it under ARTIFACT_DEALT_ICONS_DIR, once per picture, and this service
+//    hard-links the served sizes into the app's own preview folder (`previews/<artifactId>/icons/v<ENGINE>/…`), which
+//    the app's listener serves beside its thumbnail: `fs.link` to a dot-temp, then a rename, never a read of the bytes
+//    (EL2). One drawing at a time, asked only while a shell that draws is connected; after a failed one no drawing is
+//    asked until DEALT_ICON's retry has passed or a shell registers (a shell that cannot draw one picture, with no
+//    WebGPU say, cannot draw the next). A picture already linked is served whether or not any window is open. Nothing
+//    serves a page's picture: the installer draws its Mac icon file itself (IN-1).
+//  - THE ROW. `of(target)` answers what each door joins: the deal, the maker's glyph (none today: nothing keeps the
+//    publish's icon word), and for an app this desktop serves, `servedBy` this desktop.
 
-/** A dealt app's key in the settings document: the fold key's sha256, 64 lowercase hex (never the fold key: a hosted
- * one is a URL, and the document crosses every desktop). */
-export function dealtIconKey(foldKey: string): string {
-  return createHash("sha256").update(foldKey, "utf8").digest("hex");
+/** A thing's key in the settings document: the sha256 of its target's key (`appTargetKey`), 64 lowercase hex, as Keep
+ * hashes a fold key. */
+export function dealtIconKey(target: AppTarget): string {
+  return createHash("sha256").update(appTargetKey(target), "utf8").digest("hex");
 }
 
-/** One app this desktop can show, as the apps fold answers it. */
+/** One thing this desktop can name, for the dealer. */
 export interface DealSubject {
-  readonly foldKey: string;
+  readonly target: AppTarget;
   /** its project (PJ-4's key), absent with none: its neighbours for the dealer */
   readonly project: string | undefined;
-  /** its own time (`publishedAt ?? capturedAt ?? 0`): undealt apps are dealt oldest first */
+  /** its own time: undealt apps are dealt oldest first */
   readonly at: number;
-  /** this desktop holds a copy of it: only such an app is dealt here */
-  readonly own: boolean;
 }
 
-/** What the apps door reads (index-apps-mesh's `icons`). */
+/** What a door reads: the artifact service's catalog for an app, the apps door for a page. */
 export interface DealtIconReader {
-  of(foldKey: string): DealtIcon | undefined;
+  of(target: AppTarget): DealtIcon | undefined;
   onChanged?(listener: () => void): () => void;
+}
+
+/** Why `dealNow` dealt nothing: this build's deck table does not answer its deck, the deals are at their bound, or
+ * this desktop names no such thing. */
+export class DealtIconRefusal extends Error {
+  constructor(
+    readonly reason: "deck-unreadable" | "full" | "unknown",
+    message: string,
+  ) {
+    super(message);
+    this.name = "DealtIconRefusal";
+  }
 }
 
 export interface DealtIconServiceOptions {
   settings: SettingsDocService;
-  /** `users/<fuid>/`: ARTIFACT_DEALT_ICONS_DIR and ARTIFACT_MADE_PREVIEWS_DIR live here */
+  /** `users/<fuid>/`: ARTIFACT_DEALT_ICONS_DIR and ARTIFACT_PREVIEWS_DIR live here */
   dataDir: string;
-  /** this desktop's id: the `servedBy` of a picture linked here */
+  /** this desktop's id: the `servedBy` of an app whose picture is linked here */
   device: () => string;
-  /** every app this desktop can show (the apps fold, mesh scope) */
-  subjects: () => readonly DealSubject[];
+  /** the apps this desktop holds (its artifact service's own): each is dealt at once and drawn here */
+  apps: () => readonly DealSubject[];
+  /** everything else this desktop can name (the pages its apps door folds, other desktops' apps): dealt only by
+   * `dealNow`, and read for their projects when one is */
+  others?: () => readonly DealSubject[];
   /** the shell's drawing door (`shell.icons.draw`) */
   draw: (params: ShellIconsDrawParams) => Promise<ShellIconsDrawResult>;
   /** a shell that draws is connected now */
   drawAvailable: () => boolean;
-  /** the maker's icon word as a §13 glyph: none for every app until the agent plane keeps it */
-  glyphOf?: (foldKey: string) => string | undefined;
+  /** the maker's icon word as a §13 glyph: none for every thing until the agent plane keeps it */
+  glyphOf?: (target: AppTarget) => string | undefined;
   now?: () => number;
   /** DEALT_ICON.DRAW_RETRY_MS unless a test shortens it */
   retryMs?: number;
@@ -83,23 +103,23 @@ export class DealtIconService implements DealtIconReader {
   readonly #log: Logger;
   readonly #listeners = new Set<() => void>();
   readonly #drawnRoot: string;
-  readonly #servedRoot: string;
+  readonly #previewsRoot: string;
   readonly #onSettings = (event: { section: string }): void => {
-    if (event.section !== "madeAppsDealt") return;
-    this.#deals = this.#opts.settings.dealtAppsNow();
+    if (event.section !== "dealtIcons") return;
+    this.#deals = this.#opts.settings.dealtIconsNow();
     this.#tell();
     this.reconsider();
   };
   #deals = new Map<string, DealtIconDeal>();
-  /** pictures linked into the served folder, by variant */
-  readonly #drawn = new Set<string>();
+  /** apps whose picture stands linked in their preview folder: artifactId → the variant linked */
+  readonly #served = new Map<string, string>();
   /** when the last drawing failed: every drawing waits DRAW_RETRY_MS after it (a shell that cannot draw one picture,
    * with no WebGPU say, cannot draw the next), or until a shell registers */
   #failedAt: number | null = null;
   #drawing = false;
   #scheduled = false;
-  /** passes run one after another, never two at once */
-  #chain: Promise<void> = Promise.resolve();
+  /** passes and deals run one after another, never two at once */
+  #chain: Promise<unknown> = Promise.resolve();
   #retry: ReturnType<typeof setTimeout> | null = null;
   #disposed = false;
   #saidDeck = false;
@@ -109,42 +129,64 @@ export class DealtIconService implements DealtIconReader {
     this.#opts = options;
     this.#now = options.now ?? Date.now;
     this.#log = options.logger ?? createNoopLogger();
-    const engine = `v${DEALT_ICON.ENGINE}`;
-    this.#drawnRoot = join(options.dataDir, ...LAYOUT.ARTIFACT_DEALT_ICONS_DIR, engine);
-    this.#servedRoot = join(
+    this.#drawnRoot = join(
       options.dataDir,
-      ...LAYOUT.ARTIFACT_MADE_PREVIEWS_DIR,
-      DEALT_ICON.DIR,
-      engine,
+      ...LAYOUT.ARTIFACT_DEALT_ICONS_DIR,
+      `v${DEALT_ICON.ENGINE}`,
     );
+    this.#previewsRoot = join(options.dataDir, ...LAYOUT.ARTIFACT_PREVIEWS_DIR);
   }
 
   /** Read the settings document first, then listen to it. */
   static async open(options: DealtIconServiceOptions): Promise<DealtIconService> {
     const service = new DealtIconService(options);
-    service.#deals = await options.settings.dealtApps();
-    service.#scanServed();
+    service.#deals = await options.settings.dealtIcons();
     options.settings.on("changed", service.#onSettings);
     return service;
   }
 
-  /** The row's icon for one app: its deal, its glyph, and this desktop when its picture is served here. */
-  of(foldKey: string): DealtIcon | undefined {
-    const deal = this.#deals.get(dealtIconKey(foldKey));
+  /** A thing's icon on its row: its deal, its glyph, and this desktop for an app whose picture it serves. */
+  of(target: AppTarget): DealtIcon | undefined {
+    const deal = this.#deals.get(dealtIconKey(target));
     if (deal === undefined) return undefined;
-    const face = this.#faceOf(foldKey, deal);
-    return {
-      ...face,
-      ...(this.#isDrawn(dealtIconVariant(face)) ? { servedBy: this.#opts.device() } : {}),
-    };
+    const face = this.#faceOf(target, deal);
+    const served =
+      target.kind === "app" && this.#served.get(target.artifactId) === dealtIconVariant(face);
+    return { ...face, ...(served ? { servedBy: this.#opts.device() } : {}) };
   }
 
-  /** Told whenever a deal arrives (written here or merged from another desktop) or a picture is served here. */
+  /** Told whenever a deal arrives (written here or merged from another desktop) or an app's picture is served here. */
   onChanged(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
     };
+  }
+
+  /** Deal this thing now, if it is not dealt yet, and answer its icon: the one way a page is dealt (the installer's
+   * `artifact.icon.deal`). A thing already dealt keeps its deal and nothing is written. Refused (`DealtIconRefusal`)
+   * when this desktop names no such thing, the deck's table does not read, or the deals are at their bound. */
+  dealNow(target: AppTarget): Promise<DealtIcon> {
+    const run = this.#chain.then(async () => {
+      const already = this.of(target);
+      if (already !== undefined) return already;
+      if (this.#disposed) throw new DealtIconRefusal("unknown", "the dealt icons are closing");
+      if (!deckReads())
+        throw new DealtIconRefusal("deck-unreadable", "the deck's table does not read");
+      const all = [...this.#opts.apps(), ...(this.#opts.others?.() ?? [])];
+      const key = dealtIconKey(target);
+      const subject = all.find((one) => dealtIconKey(one.target) === key);
+      if (subject === undefined)
+        throw new DealtIconRefusal("unknown", "this desktop names no such app or page");
+      const written = await this.#deal([subject], all);
+      if (written.full > 0) throw new DealtIconRefusal("full", "the deals are at their bound");
+      this.reconsider();
+      const icon = this.of(target);
+      if (icon === undefined) throw new DealtIconRefusal("unknown", "the deal did not stand");
+      return icon;
+    });
+    this.#chain = run.catch(() => undefined);
+    return run;
   }
 
   /** The apps, the deals or the shell moved: deal what is owed and draw what is missing, once, soon. */
@@ -164,16 +206,17 @@ export class DealtIconService implements DealtIconReader {
     this.reconsider();
   }
 
-  /** One pass, after any pass already running: what the scheduler runs, and what a test awaits. */
+  /** One pass, after any pass or deal already running: what the scheduler runs, and what a test awaits. */
   settle(): Promise<void> {
-    this.#chain = this.#chain.then(() =>
+    const run = this.#chain.then(() =>
       this.#pass().catch((error: unknown) =>
         this.#log.warn("fieldd.dealt_icons.pass_failed", "A dealt-icon pass failed", {
           error: error instanceof Error ? error.name : String(error),
         }),
       ),
     );
-    return this.#chain;
+    this.#chain = run;
+    return run;
   }
 
   dispose(): void {
@@ -193,25 +236,31 @@ export class DealtIconService implements DealtIconReader {
         this.#saidDeck = true;
         this.#log.warn(
           "fieldd.dealt_icons.deck_unreadable",
-          "The deck's baked table does not answer this build's deck; no app is dealt",
+          "The deck's baked table does not answer this build's deck; nothing is dealt",
         );
       }
       return;
     }
-    const subjects = this.#opts.subjects();
-    await this.#deal(subjects);
-    this.#queueDraws(subjects);
+    const apps = this.#opts.apps();
+    const owed = apps.filter((app) => !this.#deals.has(dealtIconKey(app.target)));
+    if (owed.length > 0) await this.#deal(owed, apps);
+    this.#readServed(apps);
+    this.#queueDraws(apps);
   }
 
-  /** Deal every undealt app this desktop holds, oldest first, in one write. */
-  async #deal(subjects: readonly DealSubject[]): Promise<void> {
-    const owed = subjects
-      .filter((subject) => subject.own && !this.#deals.has(dealtIconKey(subject.foldKey)))
-      .sort((a, b) => a.at - b.at || (a.foldKey < b.foldKey ? -1 : a.foldKey > b.foldKey ? 1 : 0));
-    if (owed.length === 0) return;
-    const projectOf = new Map(
-      subjects.map((subject) => [dealtIconKey(subject.foldKey), subject.project]),
-    );
+  /** Deal `owed`, oldest first, in one write, over every deal the document holds. `known` names the projects of the
+   * deals already made where this desktop can (a deal is keyed by a hash: a thing it cannot name counts in the deck's
+   * rounds and among the last seven dealt, never as a project neighbour). */
+  async #deal(
+    owed: readonly DealSubject[],
+    known: readonly DealSubject[],
+  ): Promise<{ written: number; full: number }> {
+    const sorted = [...owed].sort((a, b) => {
+      const ka = appTargetKey(a.target);
+      const kb = appTargetKey(b.target);
+      return a.at - b.at || (ka < kb ? -1 : ka > kb ? 1 : 0);
+    });
+    const projectOf = new Map(known.map((one) => [dealtIconKey(one.target), one.project]));
     const placed: Placed[] = [...this.#deals.entries()]
       .sort(([ka, a], [kb, b]) => a.at - b.at || (ka < kb ? -1 : ka > kb ? 1 : 0))
       .flatMap(([key, deal]) => {
@@ -220,65 +269,93 @@ export class DealtIconService implements DealtIconReader {
       });
     const at = this.#now();
     const writes: { key: string; deal: DealtIconDeal }[] = [];
-    for (const subject of owed) {
-      const dealt = dealOne({ key: subject.foldKey, project: subject.project }, placed);
+    for (const subject of sorted) {
+      const dealt = dealOne(
+        { key: appTargetKey(subject.target), project: subject.project },
+        placed,
+      );
       const one = placedOf(dealt, subject.project);
       if (one !== undefined) placed.push(one);
-      writes.push({ key: dealtIconKey(subject.foldKey), deal: { ...dealt, at } });
+      writes.push({ key: dealtIconKey(subject.target), deal: { ...dealt, at } });
     }
     const result = await this.#opts.settings.setDealt(writes, "fieldd");
     if (result.full > 0 && !this.#saidFull) {
       this.#saidFull = true;
       this.#log.warn(
         "fieldd.dealt_icons.full",
-        "The deals are at their bound; a new app keeps today's icon",
+        "The deals are at their bound; a new thing keeps today's icon",
         { notDealt: result.full },
       );
     }
-    this.#deals = this.#opts.settings.dealtAppsNow();
+    this.#deals = this.#opts.settings.dealtIconsNow();
     if (result.written > 0) this.#tell();
+    return result;
   }
 
-  /** Draw, one at a time, every picture an app here wears and this desktop does not serve yet. */
-  #queueDraws(subjects: readonly DealSubject[]): void {
-    if (this.#drawing || this.#disposed || !this.#opts.drawAvailable()) return;
-    const retryMs = this.#opts.retryMs ?? DEALT_ICON.DRAW_RETRY_MS;
-    if (this.#failedAt !== null) {
-      const wait = this.#failedAt + retryMs - this.#now();
-      if (wait > 0) {
-        this.#retryIn(wait);
-        return;
+  /** An app whose picture stood linked before this boot (or before its deal changed) counts as served once every
+   * size stands in its folder: read for each app this desktop holds that is not known served yet. */
+  #readServed(apps: readonly DealSubject[]): void {
+    let changed = false;
+    for (const app of apps) {
+      if (app.target.kind !== "app") continue;
+      const deal = this.#deals.get(dealtIconKey(app.target));
+      if (deal === undefined) continue;
+      const variant = dealtIconVariant(this.#faceOf(app.target, deal));
+      const id = app.target.artifactId;
+      if (this.#served.get(id) === variant) continue;
+      if (this.#whole(join(this.#iconsDir(id), variant))) {
+        this.#served.set(id, variant);
+        changed = true;
       }
     }
-    let next: DealtIconFace | undefined;
-    for (const subject of subjects) {
-      const deal = this.#deals.get(dealtIconKey(subject.foldKey));
-      if (deal === undefined) continue;
-      const face = this.#faceOf(subject.foldKey, deal);
-      if (this.#isDrawn(dealtIconVariant(face))) continue;
-      next = face;
-      break;
-    }
-    if (next === undefined) return;
-    const face = next;
-    this.#drawing = true;
-    void this.#drawOne(face).finally(() => {
-      this.#drawing = false;
-      this.reconsider();
-    });
+    if (changed) this.#tell();
   }
 
-  async #drawOne(face: DealtIconFace): Promise<void> {
+  /** Link, or draw and then link, the next app's picture this desktop does not serve yet: one drawing at a time. */
+  #queueDraws(apps: readonly DealSubject[]): void {
+    if (this.#drawing || this.#disposed) return;
+    for (const app of apps) {
+      if (app.target.kind !== "app") continue;
+      const deal = this.#deals.get(dealtIconKey(app.target));
+      if (deal === undefined) continue;
+      const face = this.#faceOf(app.target, deal);
+      const variant = dealtIconVariant(face);
+      const id = app.target.artifactId;
+      if (this.#served.get(id) === variant) continue;
+      // the app's preview folder is its artifact service's to make; until it stands there is nowhere to link
+      if (!this.#isDir(join(this.#previewsRoot, id))) continue;
+      if (this.#whole(join(this.#drawnRoot, variant))) {
+        this.#linkOrLog(id, variant);
+        continue;
+      }
+      if (!this.#opts.drawAvailable() || this.#waiting()) return;
+      this.#drawing = true;
+      void this.#drawOne(face, id).finally(() => {
+        this.#drawing = false;
+        this.reconsider();
+      });
+      return;
+    }
+  }
+
+  /** After a failed drawing, whether the retry is still owed: it schedules the pass that ends the wait. */
+  #waiting(): boolean {
+    if (this.#failedAt === null) return false;
+    const wait = this.#failedAt + (this.#opts.retryMs ?? DEALT_ICON.DRAW_RETRY_MS) - this.#now();
+    if (wait <= 0) return false;
+    this.#retryIn(wait);
+    return true;
+  }
+
+  async #drawOne(face: DealtIconFace, artifactId: string): Promise<void> {
     const variant = dealtIconVariant(face);
     try {
       const answer = await this.#opts.draw({ face, set: "served" });
       if (answer.engine !== DEALT_ICON.ENGINE) {
         throw new Error(`the shell drew engine ${answer.engine}, not ${DEALT_ICON.ENGINE}`);
       }
-      this.#link(variant);
       this.#failedAt = null;
-      this.#drawn.add(variant);
-      this.#tell();
+      this.#linkOrLog(artifactId, variant);
     } catch (error) {
       this.#failedAt = this.#now();
       this.#log.warn("fieldd.dealt_icons.draw_failed", "A dealt icon was not drawn", {
@@ -288,12 +365,25 @@ export class DealtIconService implements DealtIconReader {
     }
   }
 
-  /** Hard-link every served size of one picture from main's folder into the previews serve's, each through a
-   * dot-temp and a rename, so the serve never sees half a picture and nothing reads the bytes. Each link must be the
-   * very file main wrote: a symlink, or a file swapped in meanwhile, is refused (EL7). */
-  #link(variant: string): void {
+  #linkOrLog(artifactId: string, variant: string): void {
+    try {
+      this.#link(artifactId, variant);
+      this.#served.set(artifactId, variant);
+      this.#tell();
+    } catch (error) {
+      this.#log.warn("fieldd.dealt_icons.link_failed", "A dealt icon was not linked", {
+        variant,
+        error: error instanceof Error ? error.message.slice(0, 200) : String(error),
+      });
+    }
+  }
+
+  /** Hard-link every served size of one picture from main's folder into the app's preview folder, each through a
+   * dot-temp and a rename, so its listener never serves half a picture and nothing reads the bytes. Each link must be
+   * the very file main wrote: a symlink, or a file swapped in meanwhile, is refused (EL7). */
+  #link(artifactId: string, variant: string): void {
     const from = join(this.#drawnRoot, variant);
-    const to = join(this.#servedRoot, variant);
+    const to = join(this.#iconsDir(artifactId), variant);
     mkdirSync(to, { recursive: true, mode: 0o700 });
     for (const px of DEALT_ICON.SIZES) {
       const name = `${px}.png`;
@@ -315,34 +405,32 @@ export class DealtIconService implements DealtIconReader {
     }
   }
 
-  /** A picture is served here once every served size stands in the served folder. The folder is read once, at open
-   * (a picture drawn before this boot counts); after that only this service links into it. */
-  #isDrawn(variant: string): boolean {
-    return this.#drawn.has(variant);
+  /** `previews/<artifactId>/icons/v<ENGINE>/`: the folder an app's listener serves its picture from. */
+  #iconsDir(artifactId: string): string {
+    return join(this.#previewsRoot, artifactId, DEALT_ICON.DIR, `v${DEALT_ICON.ENGINE}`);
   }
 
-  #scanServed(): void {
-    let names: string[];
+  /** Every served size stands in `dir` as a regular file. */
+  #whole(dir: string): boolean {
+    return DEALT_ICON.SIZES.every((px) => {
+      try {
+        return lstatSync(join(dir, `${px}.png`)).isFile();
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  #isDir(path: string): boolean {
     try {
-      names = readdirSync(this.#servedRoot);
+      return lstatSync(path).isDirectory();
     } catch {
-      return; // nothing served yet
-    }
-    for (const variant of names) {
-      if (variant.startsWith(".")) continue;
-      const whole = DEALT_ICON.SIZES.every((px) => {
-        try {
-          return lstatSync(join(this.#servedRoot, variant, `${px}.png`)).isFile();
-        } catch {
-          return false;
-        }
-      });
-      if (whole) this.#drawn.add(variant);
+      return false;
     }
   }
 
-  #faceOf(foldKey: string, deal: DealtIconDeal): DealtIconFace {
-    const glyph = DealtIconGlyph.safeParse(this.#opts.glyphOf?.(foldKey));
+  #faceOf(target: AppTarget, deal: DealtIconDeal): DealtIconFace {
+    const glyph = DealtIconGlyph.safeParse(this.#opts.glyphOf?.(target));
     return {
       pattern: deal.pattern,
       palette: deal.palette,

@@ -6,8 +6,10 @@ import {
 } from "@vibefield/contracts";
 import { DECK } from "./deck.generated";
 
-// A2 (2026-12-03; AP-D3 (a), "apart from its neighbours") — the dealer, ported from the design page's own
-// (Apps and Pages, `src/icons.js`, `deal(apps, "apart")`), its arithmetic unchanged: no palette comes round again
+// AP-2 (2026-12-03; AP-D3 (a) of Apps and Pages, "apart from its neighbours") — the dealer, ported from the design
+// page's own (`src/icons.js`, `deal(apps, "apart")`), its arithmetic unchanged (the things with no project are one
+// neighbourhood, as the page's own were: an app's row carries no project, so the apps are kept apart from each
+// other as well as from the last seven dealt). No palette comes round again
 // until every palette has been dealt, nor a pattern until every pattern has; among those left, the pattern and
 // palette that read farthest from the app's project and the last seven dealt anywhere, by DECK (how each of the 196
 // icons reads, baked from the same drawings). The page dealt a whole shelf at once, in order; the product deals one
@@ -106,8 +108,8 @@ export function rng(seed: number): () => number {
   };
 }
 
-/** Deal one app over the deals already made (`placed`, oldest first). `key` seeds the tie-break (the page's app id;
- * here the app's fold key), `project` names its neighbours. */
+/** Deal one thing over the deals already made (`placed`, oldest first). `key` seeds the tie-break (the page's app id;
+ * here the target's key, `appTargetKey`), `project` names its neighbours (absent: every other thing with none). */
 export function dealOne(
   app: { readonly key: string; readonly project: string | undefined },
   placed: readonly Placed[],

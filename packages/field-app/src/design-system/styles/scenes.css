@@ -1693,7 +1693,7 @@
   color: var(--vf-godview-terminal-ink);
 }
 
-/* A2 (2026-12-03) — the dealt icon's deck: one row per pattern, its 28 palettes across, then the glyph row */
+/* AP-2 (2026-12-03) — the dealt icon's deck: one row per pattern, its 28 palettes across, then the glyph row */
 .vf-ds-dealt-deck {
   display: grid;
   gap: 10px;

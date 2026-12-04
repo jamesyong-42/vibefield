@@ -777,16 +777,19 @@ export const MADE_APP_LIMITS = {
   OPENED: 64,
 } as const;
 
-/** A2 (2026-12-03; AP-D2 (a), AP-D3 (a)) — an app's dealt icon: one of the deck's patterns in one of its palettes
- * (dealt-icons.ts), drawn by a Mac and served beside the previews. TS-only: no native reader.
+/** AP-2 (2026-12-03; AP-D2 (a) and AP-D3 (a) of Apps and Pages) — a dealt icon: one of the deck's patterns in one of
+ * its palettes (dealt-icons.ts), drawn by an app's origin Mac and served under the app's own listener. TS-only: no
+ * native reader.
  *  - ENGINE: the drawing's version. It is in every picture's path, so a picture's address never changes its bytes
  *    and a new engine draws every picture again under a new path.
  *  - SIZES: the served squares, in pixels: a reader asks for the smallest one at or above what it shows
  *    (`dealtIconSizeFor`).
  *  - MAC_SIZES: the Mac icon file's drawings (IN-1), on the Mac's own icon grid: Electron main's alone, never served.
- *  - DIR: the folder under the previews serve's root that holds the served pictures.
+ *  - DIR: the folder under an app's preview folder (ARTIFACT_PREVIEW_ROUTE) that holds its served picture.
  *  - DRAW_DEADLINE_MS: how long one drawing (every size of one picture) may take in the shell before it is a failure.
- *  - DRAW_RETRY_MS: how long a picture whose drawing failed waits before this desktop asks for it again. */
+ *  - DRAW_RETRY_MS: after a failed drawing, how long this desktop waits before it asks for any drawing again.
+ *  - STATE_DECK_UNREADABLE: `artifact.icon.deal`'s UNAVAILABLE state (service MADE_APP_OPEN.SERVICE) when this build's
+ *    baked deck table does not answer its deck, so nothing can be dealt. */
 export const DEALT_ICON = {
   ENGINE: 1,
   SIZES: [64, 128, 256, 512],
@@ -794,6 +797,7 @@ export const DEALT_ICON = {
   DIR: "icons",
   DRAW_DEADLINE_MS: 20_000,
   DRAW_RETRY_MS: 10 * 60_000,
+  STATE_DECK_UNREADABLE: "icons-unreadable",
 } as const;
 
 /** MA-1a (MA-L10, honest states) — `artifact.open`'s refusals, INDEX_TICKET's pattern: `UnavailableDetails.service`
@@ -2870,10 +2874,11 @@ export const LAYOUT = {
    * a built folder the files worker copied once and never changes (a `.staging-*` folder beside them while one is
    * copied). fieldd names the folders and opens no file in them (EL2); truffle serves them. */
   ARTIFACT_PUBLISHED_DIR: ["artifacts", "published"],
-  /** A2 (2026-12-03) — where Electron main writes the dealt icons it draws (`shell.icons.draw`):
+  /** AP-2 (2026-12-03) — where Electron main writes the dealt icons it draws (`shell.icons.draw`):
    * `dealt-icons/v<ENGINE>/<variant>/<px>.png` for the served squares, and `.../<variant>/mac/<px>.png` for the Mac
-   * icon file's drawings (IN-1). Main's own folder, never served: fieldd hard-links the served squares into
-   * `made-previews/icons/v<ENGINE>/<variant>/` (`fs.link`, never a read), as it links a preview. */
+   * icon file's drawings (IN-1). Main's own folder, never served: fieldd hard-links an app's served squares into its
+   * preview folder, `previews/<artifactId>/icons/v<ENGINE>/<variant>/` (`fs.link`, never a read), which the app's own
+   * listener serves under ARTIFACT_PREVIEW_ROUTE. */
   ARTIFACT_DEALT_ICONS_DIR: ["artifacts", "dealt-icons"],
   AUDIT_DIR: ["audit"],
   PLUGINS_INSTALLED_DIR: ["plugins", "installed"],

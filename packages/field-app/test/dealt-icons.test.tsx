@@ -1,21 +1,23 @@
 // @vitest-environment happy-dom
 
 /**
- * A2 and IN-1 (2026-12-03; DESIGN.md §8 "The dealt icon") — the dealt icons in the renderer: the vendored Mark Lab and
- * tables held to their headers, what each of the 196 pictures is drawn from (the design page's arithmetic), the pool a
- * glyph stands on, the Mac grid's body and shadow, the drawing document's door, the shipping `DealtAppIcon` and the
- * shelf's well wearing it. The drawing itself needs WebGPU and WebGL2, which this suite has none of: it was seen
- * offscreen in WebKit against the design page's own drawing (the report says where), never here.
+ * AP-2 and IN-1 (2026-12-03; DESIGN.md §8 "The dealt icon") — the dealt icons in the renderer: the vendored Mark Lab
+ * and tables held to their headers, what each of the 196 pictures is drawn from (the design page's arithmetic), the
+ * pool a glyph stands on, the Mac grid's body and shadow, the drawing document's door, and the shipping `DealtAppIcon`
+ * over an app's served picture. The drawing itself needs WebGPU and WebGL2, which this suite has none of: it was seen
+ * offscreen in WebKit against the design page's own drawing, never here.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  ArtifactView,
+  artifactDealtIconUrl,
   DEALT_ICON,
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
-  type IndexApp,
-  type IndexAppsResult,
+  dealtIconSizeFor,
+  IndexAppsResult,
 } from "@vibefield/contracts";
 import { GLYPH_NAMES } from "@vibefield/design-kit/glyphs/svg";
 import { act } from "react";
@@ -36,8 +38,6 @@ import {
 import { installDealtIconDrawHost } from "../src/frame/apps/dealt-icons/host";
 import { PALETTES, PRESETS } from "../src/frame/apps/dealt-icons/lab/mark-lab.js";
 import { leastContrast, POOL, pooled, poolMask } from "../src/frame/apps/dealt-icons/pool";
-import { MadeAppWell } from "../src/frame/apps/MadeAppTile";
-import { madeAppIconUrl } from "../src/frame/apps/made-apps";
 
 const DIR = join(process.cwd(), "src/frame/apps/dealt-icons");
 const TOOL = readFileSync(join(process.cwd(), "../../tooling/dealt-icons/vendor.mjs"), "utf8");
@@ -214,7 +214,7 @@ describe("the drawing document's door", () => {
   });
 });
 
-describe("DealtAppIcon and the shelf's well", () => {
+describe("DealtAppIcon, what an app's tile wears", () => {
   const fallback = <span data-fallback="true">T</span>;
 
   it("stands the fallback with no picture, the picture whole at its box with one, and the fallback again when it fails", () => {
@@ -232,30 +232,29 @@ describe("DealtAppIcon and the shelf's well", () => {
     expect(some.querySelector("[data-fallback]")).not.toBeNull();
   });
 
-  it("the well wears the dealt picture where the fallback stood, and the preview still wins where there is one", () => {
-    const answer = JSON.parse(
-      readFileSync(
-        join(process.cwd(), "../contracts/fixtures/index-apps.dealt-icons.json"),
-        "utf8",
+  it("an app's view derives its served picture under its own listener; a page's row never has one", () => {
+    const view = ArtifactView.parse(
+      JSON.parse(
+        readFileSync(
+          join(process.cwd(), "../contracts/fixtures/artifact-view.dealt-icon.json"),
+          "utf8",
+        ),
       ),
-    ) as IndexAppsResult;
-    const drawn = answer.rows[0] as IndexApp;
-    const url = madeAppIconUrl(drawn, answer.sources, 128);
-    expect(url).toBe("https://studio.tail1234.ts.net:14211/icons/v1/wormhole.saturn-blue/128.png");
-    expect(madeAppIconUrl(answer.rows[1] as IndexApp, answer.sources, 128)).toBeUndefined();
-    const well = mount(<MadeAppWell app={drawn} imageUrl={undefined} iconUrl={url} />);
-    expect(well.querySelector("img.vf-dealt-icon")?.getAttribute("src")).toBe(url);
-    act(() => root?.unmount());
-    const preview = mount(
-      <MadeAppWell
-        app={drawn}
-        imageUrl="https://studio.tail1234.ts.net:14211/p/thumbnail.jpg"
-        iconUrl={url}
-      />,
     );
-    expect(preview.querySelector("img.vf-dealt-icon")).toBeNull();
-    act(() => root?.unmount());
-    const undrawn = mount(<MadeAppWell app={answer.rows[1] as IndexApp} imageUrl={undefined} />);
-    expect(undrawn.querySelector(".vf-apps-icon"), "today's icon").not.toBeNull();
+    const url = artifactDealtIconUrl(view, dealtIconSizeFor(60 * 2));
+    expect(url).toBe(
+      "https://mac.tail1234.ts.net:17180/.vibefield/preview/icons/v1/wormhole.saturn-blue/128.png",
+    );
+    const icon = mount(<DealtAppIcon url={url} size={60} fallback={fallback} />);
+    expect(icon.querySelector("img.vf-dealt-icon")?.getAttribute("src")).toBe(url);
+    const pages = IndexAppsResult.parse(
+      JSON.parse(
+        readFileSync(
+          join(process.cwd(), "../contracts/fixtures/index-apps.dealt-icons.json"),
+          "utf8",
+        ),
+      ),
+    );
+    expect(pages.rows.some((row) => row.icon?.servedBy !== undefined)).toBe(false);
   });
 });

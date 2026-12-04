@@ -1,17 +1,20 @@
 import { z } from "zod";
-import { artifactRootUrlClaim } from "./artifacts";
 import { DEALT_ICON } from "./registries";
 
-// ── A2 — the dealt icons (2026-12-03; the Apps Track: AP-D2 (a) the picture and its glyph, AP-D3 (a) dealt apart from
-// its neighbours) ──
+// ── AP-2 — the dealt icons (2026-12-03; AP-D2 (a) of Apps and Pages, the picture and its glyph; AP-D3 (a), dealt apart
+// from its neighbours) ──
 //
-// Every app is dealt ONE picture: one of the deck's seven patterns in one of its 28 palettes, the Mark Lab's own
-// shader and colours (196 pictures). The deal is the person's, kept once per app in the synced settings document
-// (SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT), so an app wears the same picture on every Mac and on the phone, for good.
-// A Mac draws the picture (Electron main, `shell.icons.draw`) and serves it beside the previews; a reader fetches it
-// by the row's `icon` (`IndexApp.icon`) and the source that serves it. It replaces the preview crop as an APP's icon
-// (MA-D10 (b) stays a PAGE's card). An app whose maker named an icon word also wears that word's glyph on a pool of
-// its own picture; nothing keeps that word yet, so every real app is its picture alone until the agent plane does.
+// A thing is dealt ONE picture: one of the deck's seven patterns in one of its 28 palettes, the Mark Lab's own shader
+// and colours (196 pictures). The deal is the person's, kept once per thing in the synced settings document
+// (SETTINGS_DOC_SECTIONS.DEALT_ICONS, keyed by its `AppTarget`), so it is the same picture on every Mac and on the
+// phone, for good. *Amended 2026-12-04 (the lead's ruling 1, R1 and R3):* an APP (a row of the `artifact.*` doors,
+// `ArtifactView`: a live server, a served folder, a published app) wears its icon on every shelf; it is dealt when its
+// origin desktop first sees it, and that desktop draws the picture (Electron main, `shell.icons.draw`) and serves it
+// under the app's own listener, beside its preview. A PAGE (a row of `index.apps.*`, `IndexApp`) wears its preview as
+// a card and never an icon on a shelf; it is dealt only when it first needs one, when it is installed as a Mac app
+// (`artifact.icon.deal`), and nothing serves its picture. A thing whose maker named an icon word also wears that
+// word's glyph on a pool of its own picture; nothing keeps that word yet, so every real thing is its picture alone
+// until the agent plane does.
 
 /** The deck's patterns, in the deck's order (the order is the dealer's and its baked tables'): the lab's five looks
  * with the loop lifted, then the first drawing's two, Warp (after Wormhole) and Contour (after Equipotential). */
@@ -70,16 +73,18 @@ export const DealtIconGlyph = z
   .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "a glyph's name (DESIGN.md §13)");
 export type DealtIconGlyph = z.infer<typeof DealtIconGlyph>;
 
-/** An app's dealt icon, as the apps door joins it to the row (`IndexApp.icon`).
+/** A thing's dealt icon, on its row: an app's (`ArtifactCatalogEntry.icon`, so `ArtifactView.icon`), set by its origin
+ * desktop; a page's (`IndexApp.icon`), joined at the apps door once the page was dealt.
  *  - pattern, palette: the deal. The same on every Mac and on the phone, for good.
- *  - glyph: the maker's icon word as a §13 glyph (AP-D2 (a)). Absent for every real app until the agent plane keeps
+ *  - glyph: the maker's icon word as a §13 glyph (AP-D2 (a)). Absent for every real thing until the agent plane keeps
  *    the publish's icon word. When present, the served picture already wears it on its pool: a reader draws nothing
  *    more.
- *  - servedBy: the desktop whose previews serve holds this picture drawn at every size of DEALT_ICON.SIZES (today the
- *    answering desktop, since every Mac draws every deal it holds). Absent: dealt, not drawn there yet.
- * A reader draws today's icon (the preview crop, or the fallback squircle, DESIGN.md §2.9's exception) when `icon` is
- * absent, when it names no `servedBy`, or when the source it names carries no `previewsBase`: never a blank. A field
- * this build cannot read costs the field; a pattern or palette it cannot read costs the icon (the door's `.catch`). */
+ *  - servedBy: an APP's alone: its origin desktop, once the picture stands at every size of DEALT_ICON.SIZES under the
+ *    app's own listener (`artifactDealtIconUrl`). Absent: dealt, not drawn yet. A page's never names one: nothing
+ *    serves a page's picture.
+ * An app draws today's icon (the fallback squircle, DESIGN.md §2.9's exception) until its picture is served: never a
+ * blank. A field this build cannot read costs the field; a pattern or palette it cannot read costs the icon (the
+ * row's `.catch`). */
 export const DealtIcon = z
   .object({
     pattern: DealtIconPattern,
@@ -119,41 +124,22 @@ export function dealtIconSizeFor(pixels: number): DealtIconSize {
   return DEALT_ICON.SIZES[DEALT_ICON.SIZES.length - 1] as DealtIconSize;
 }
 
-/** The address of a dealt picture: `${previewsBase}icons/v<ENGINE>/<variant>/<px>.png`, whichever way the listener
- * spelled the root's trailing slash. Derived by every reader and never stored, as `madeAppPreviewUrl` is. The engine
- * is in the path, so the bytes at an address never change and a reader may cache by the address alone.
- * `previewsBase` must already have passed `artifactRootUrlClaim` with its host bound to the serving desktop; a base
- * that fails the claim derives nothing. */
-export function dealtIconUrl(
-  previewsBase: string,
+/** A picture's path under the folder that serves it: `icons/v<ENGINE>/<variant>/<px>.png`. The engine is in the
+ * path, so the bytes at an address never change and a reader may cache by the address alone. Undefined for a size
+ * that is not served. An app's address is `artifactDealtIconUrl` (artifacts.ts). */
+export function dealtIconPath(
   face: Pick<DealtIconFace, "pattern" | "palette" | "glyph">,
   px: DealtIconSize,
 ): string | undefined {
-  if (artifactRootUrlClaim(previewsBase) === null) return undefined;
   if (!(DEALT_ICON.SIZES as readonly number[]).includes(px)) return undefined;
-  const root = previewsBase.endsWith("/") ? previewsBase : `${previewsBase}/`;
-  return `${root}${DEALT_ICON.DIR}/v${DEALT_ICON.ENGINE}/${dealtIconVariant(face)}/${px}.png`;
+  return `${DEALT_ICON.DIR}/v${DEALT_ICON.ENGINE}/${dealtIconVariant(face)}/${px}.png`;
 }
 
-/** A row's picture at `px`, from the sources of the same answer: the source the icon names as `servedBy`, and its
- * `previewsBase`. Undefined (draw today's icon) when the row has no icon, the icon names no server, or that source is
- * absent or carries no base. */
-export function dealtIconImageUrl(
-  row: { icon?: DealtIcon | undefined },
-  sources: readonly { device: string; previewsBase?: string | undefined }[],
-  px: DealtIconSize,
-): string | undefined {
-  const icon = row.icon;
-  if (icon?.servedBy === undefined) return undefined;
-  const base = sources.find((source) => source.device === icon.servedBy)?.previewsBase;
-  return base === undefined ? undefined : dealtIconUrl(base, icon, px);
-}
-
-/** One app's deal as the settings document keeps it (SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT, keyed by the sha256 of
- * the app's fold key): the pattern, the palette, and `at`, the dealer's clock in epoch ms (the order of the "last
- * dealt", never a merge rule). One register per app: two Macs that deal one app at once each write the key, and the
- * document keeps ONE of the two values, the same one on every Mac (Loro's order, never the clock). A value this build
- * cannot read is no deal: the app is dealt again by the next writer that sees it. */
+/** One thing's deal as the settings document keeps it (SETTINGS_DOC_SECTIONS.DEALT_ICONS, keyed by the sha256 of its
+ * `AppTarget`'s key, `appTargetKey`): the pattern, the palette, and `at`, the dealer's clock in epoch ms (the order of
+ * the "last dealt", never a merge rule). One register per thing: two Macs that deal one thing at once each write the
+ * key, and the document keeps ONE of the two values, the same one on every Mac (Loro's order, never the clock). A
+ * value this build cannot read is no deal: the thing is dealt again by the next writer that sees it. */
 export const DealtIconDeal = z
   .object({
     pattern: DealtIconPattern,
@@ -165,7 +151,7 @@ export type DealtIconDeal = z.infer<typeof DealtIconDeal>;
 
 /** `shell.icons.draw` (internal; only fieldd's dealt-icon service dispatches it): draw one picture at every size of
  * one set and write it under LAYOUT.ARTIFACT_DEALT_ICONS_DIR. No bytes ride the call (EL2): the answer says the files
- * are there, and fieldd links the served set where the previews serve serves it.
+ * are there, and fieldd links the served set into the app's own preview folder, where its listener serves it.
  *  - face: what to draw.
  *  - set: `served` (DEALT_ICON.SIZES, the iOS squircle in the picture's own alpha) or `mac` (DEALT_ICON.MAC_SIZES, on
  *    the Mac's own icon grid; IN-1). */

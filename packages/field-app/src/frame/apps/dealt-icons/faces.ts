@@ -17,7 +17,7 @@ import {
 } from "./lab/mark-lab.js";
 import { POOLS } from "./pools.generated";
 
-// A2 (2026-12-03; DESIGN.md §8 "The dealt icon") — what each of the deck's 196 pictures is drawn from, ported from the
+// AP-2 (2026-12-03; DESIGN.md §8 "The dealt icon") — what each of the deck's 196 pictures is drawn from, ported from the
 // design page Apps and Pages (`src/icons.js`), its arithmetic unchanged: the lab's five looks in a palette's tone with
 // the loop lifted, the first drawing's Warp and Contour laid as it laid each tone, and the ink and pool a glyph takes.
 

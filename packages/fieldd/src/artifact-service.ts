@@ -38,6 +38,7 @@ import {
   type ArtifactUnpublishParams,
   type ArtifactUpdateParams,
   ArtifactView,
+  type DealtIcon,
   type DeviceInfo,
   LAYOUT,
   LegacyArtifactPublishParams,
@@ -143,6 +144,12 @@ export interface ArtifactServiceOptions {
    * every allocation, after its wait for the live listeners, beside this
    * service's own intents. Absent: no other holder. */
   otherReservedPorts?: () => ReadonlySet<number>;
+  /** AP-2 (2026-12-04; the lead's ruling 1, R3) — each app's dealt icon (the dealt-icon service's `of`), joined into
+   * this desktop's own catalog entries (`ArtifactCatalogEntry.icon`), and told when one moves. Absent: none. */
+  icons?: {
+    of(target: { kind: "app"; artifactId: string }): DealtIcon | undefined;
+    onChanged?(listener: () => void): () => void;
+  };
 }
 
 interface IntentFileShape {
@@ -287,6 +294,7 @@ export class ArtifactService {
     | undefined;
   readonly #capturePreviewAvailable: () => boolean;
   readonly #otherReservedPorts: () => ReadonlySet<number>;
+  readonly #icons: ArtifactServiceOptions["icons"];
   readonly #registryDir: string;
   readonly #intentPath: string;
   readonly #legacyPath: string;
@@ -311,6 +319,7 @@ export class ArtifactService {
   #bridgeOff: (() => void) | null = null;
   #catalogMeshOff: (() => void) | null = null;
   #catalogDevicesOff: (() => void) | null = null;
+  #iconsOff: (() => void) | null = null;
   #catalogStoreOff: (() => void) | null = null;
   #maintenance: NodeJS.Timeout | null = null;
   #catalogEmitImmediate: NodeJS.Immediate | null = null;
@@ -354,6 +363,7 @@ export class ArtifactService {
     this.#capturePreviewAvailable =
       opts.capturePreviewAvailable ?? (() => opts.capturePreview !== undefined);
     this.#otherReservedPorts = opts.otherReservedPorts ?? (() => new Set<number>());
+    this.#icons = opts.icons;
     this.#registryDir = join(opts.dataDir, ...LAYOUT.REGISTRIES_DIR);
     this.#intentPath = join(this.#registryDir, ARTIFACT_INTENT_FILE);
     this.#legacyPath = join(this.#registryDir, `${STORES.ARTIFACTS}.json`);
@@ -386,6 +396,14 @@ export class ArtifactService {
           this.#scheduleCatalogSync();
         });
       }
+      // AP-2 — an app was dealt, or its picture is served now: its own entry carries the new icon
+      this.#iconsOff =
+        this.#icons?.onChanged?.(() => {
+          if (this.#disposed || this.#catalog === undefined) return;
+          this.#refreshLocalCatalog(this.statuses());
+          this.#emitCatalog();
+          this.#scheduleCatalogSync();
+        }) ?? null;
       await this.#migrateLegacy();
       await this.#reconcile();
       await this.#syncCatalog();
@@ -899,6 +917,8 @@ export class ArtifactService {
     this.#catalogMeshOff = null;
     this.#catalogDevicesOff?.();
     this.#catalogDevicesOff = null;
+    this.#iconsOff?.();
+    this.#iconsOff = null;
     this.#catalogStoreOff?.();
     this.#catalogStoreOff = null;
     if (this.#maintenance !== null) clearTimeout(this.#maintenance);
@@ -1324,6 +1344,7 @@ export class ArtifactService {
           ? prior
           : { state: status.status, at: Math.max(0, Math.trunc(this.#now())) };
       this.#availability.set(status.artifactId, availability);
+      const icon = this.#icons?.of({ kind: "app", artifactId: status.artifactId });
       return ArtifactCatalogEntry.parse({
         artifactId: status.artifactId,
         title: status.title,
@@ -1340,6 +1361,7 @@ export class ArtifactService {
         updatedAt: status.updatedAt,
         ...(status.published !== undefined ? { published: status.published } : {}),
         ...(status.public === true ? { public: true } : {}),
+        ...(icon !== undefined ? { icon } : {}),
       });
     });
     for (const artifactId of this.#availability.keys()) {
@@ -2329,6 +2351,18 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
         }
       : {}),
     ...(entry.public === true ? { public: true as const } : {}),
+    ...(entry.icon !== undefined ? { icon: narrowIcon(entry.icon, entry.originDeviceId) } : {}),
+  };
+}
+
+/** AP-2 — an app's icon as a narrow writer keeps it: the deal, the glyph, and `servedBy` only when it names the
+ * entry's own origin (an app's picture is served by its own listener, nowhere else). */
+function narrowIcon(icon: DealtIcon, origin: string): DealtIcon {
+  return {
+    pattern: icon.pattern,
+    palette: icon.palette,
+    ...(icon.glyph !== undefined ? { glyph: icon.glyph } : {}),
+    ...(icon.servedBy === origin ? { servedBy: origin } : {}),
   };
 }
 

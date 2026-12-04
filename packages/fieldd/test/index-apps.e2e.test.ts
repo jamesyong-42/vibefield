@@ -495,13 +495,10 @@ async function shellOn(desk: Desk): Promise<WsRpc> {
   return shell;
 }
 
-/** What fieldd asked the shell, bar A2's own (2026-12-03): every app a desk can show has its dealt icon drawn by the
- * shell, in the background, whenever one is registered (`shell.icons.draw`; dealt-icons.test.ts holds it). */
 function providerCalls(shell: WsRpc): ShellProviderCallParams[] {
   return shell.notifications
     .filter((note) => note.method === "shell.provider.call")
-    .map((note) => ShellProviderCallParams.parse(note.params))
-    .filter((call) => call.method !== "shell.icons.draw");
+    .map((note) => ShellProviderCallParams.parse(note.params));
 }
 
 /** The other desk's daemon, dialling this desk's tailnet door from its own node (D1): a

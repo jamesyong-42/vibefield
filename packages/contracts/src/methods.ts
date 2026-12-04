@@ -1322,6 +1322,20 @@ export const METHODS: MethodDef[] = [
     locality: "sync",
     subscription: WHOLE_VALUE_STREAM,
   }),
+  // AP-2 (2026-12-04; the lead's ruling 1, R3) — deal this thing now and answer its face
+  // (`ArtifactIconDealParams`, dealt-icon-door.ts): the one door a PAGE is dealt by, which the
+  // installer asks when a page is installed as a Mac app; an app not dealt yet is dealt by it too.
+  // `local`: the desktop the caller is connected to writes the person's settings document, which
+  // carries the deal everywhere, so the D36 wall refuses it to a peer daemon. Idempotent: a thing
+  // already dealt keeps its deal, and a second ask answers it and writes nothing. `apps.use`, as
+  // the other acts on an app: the window's token and the phone's preset hold it.
+  defineMethod({
+    surface: "product",
+    method: "artifact.icon.deal",
+    scope: "apps.use",
+    idempotent: true,
+    locality: "local",
+  }),
 
   // C4 — DeviceService (design-04 D31, P1-lite: roster only; PeerLink/D32 and
   // heartbeats deferred). workspace.read sits in the C3 tailnet preset, so

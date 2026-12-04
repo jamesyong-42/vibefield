@@ -214,7 +214,7 @@ export default defineConfig(({ mode }) => ({
                 // own in every build (DESIGN.md §8 "Vitals"). It mounts field-app's Vitals view and nothing of
                 // the product.
                 vitals: join(import.meta.dirname, "src", "renderer-host", "vitals.html"),
-                // A2 (2026-12-03) — the dealt icons' drawing document: main loads it in a hidden window of its
+                // AP-2 (2026-12-03) — the dealt icons' drawing document: main loads it in a hidden window of its
                 // own and asks it for pictures (DESIGN.md §8 "The dealt icon"). It mounts nothing of the product.
                 "dealt-icons": join(
                   import.meta.dirname,

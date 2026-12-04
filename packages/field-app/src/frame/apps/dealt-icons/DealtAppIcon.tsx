@@ -1,10 +1,11 @@
 import { type ReactElement, useState } from "react";
 import "./dealt-icons.css";
 
-// A2 (2026-12-03; DESIGN.md §8 "The dealt icon") — an app's dealt picture, as its row's `icon` and the source that
-// serves it address it (`dealtIconImageUrl`): the picture already wears its squircle (and its glyph, when its maker
-// named one) in its own pixels, so it is drawn whole at its box, with the theme's strong hairline as its edge. Until a
-// picture is served, and when one does not load, the host's own fallback stands (today's icon): never a blank.
+// AP-2 (2026-12-03; DESIGN.md §8 "The dealt icon") — an APP's dealt picture, at the address its row derives
+// (`artifactDealtIconUrl`: under the app's own listener, once its origin serves it): the picture already wears its
+// squircle (and its glyph, when its maker named one) in its own pixels, so it is drawn whole at its box, with the
+// theme's strong hairline as its edge. Until a picture is served, and when one does not load, the host's own fallback
+// stands (the fallback squircle): never a blank. A page never wears it on a shelf: a page is its preview card.
 
 export interface DealtAppIconProps {
   /** the picture's address, or undefined while the app has none served */

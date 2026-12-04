@@ -1,4 +1,4 @@
-/* A2 (2026-12-03; DESIGN.md §8 "The dealt icon") — the dealt picture: drawn whole at its box (its squircle is in its
+/* AP-2 (2026-12-03; DESIGN.md §8 "The dealt icon") — the dealt picture: drawn whole at its box (its squircle is in its
    own alpha), its edge the theme's strong hairline so a paper picture keeps its edge on a white shelf. */
 .vf-dealt-icon {
   display: block;

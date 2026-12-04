@@ -1,14 +1,26 @@
-// A2 (2026-12-03; AP-D3 (a) "apart from its neighbours", AP-D2 (a) the picture and its glyph) — the dealt icons on
-// one desktop: the dealer (`dealt-icons/dealer.ts`, the design page's own arithmetic), the deals kept in the settings
-// document (`madeApps.dealt`, one register per app), and the service that deals this desktop's apps and has their
-// pictures drawn by the shell and linked where the previews serve serves them. Unit rows over a real
-// SettingsDocService on a temp data dir; the shell is a stand-in that writes the files main would.
+// AP-2 (2026-12-03; AP-D3 (a) of Apps and Pages, "apart from its neighbours"; AP-D2 (a), the picture and its glyph;
+// the lead's ruling 1, 2026-12-04) — the dealt icons on one desktop: the dealer (`dealt-icons/dealer.ts`, the design
+// page's own arithmetic), the deals kept in the settings document (`dealtIcons`, one register per target), and the
+// service that deals this desktop's APPS at once and a PAGE only when asked, and has each app's picture drawn by the
+// shell and linked into the app's own preview folder. Unit rows over a real SettingsDocService on a temp data dir; the
+// shell is a stand-in that writes the files main would, and each app's preview folder is made as its artifact service
+// makes it.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  type AppTarget,
+  appTargetKey,
   DEALT_ICON,
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
@@ -22,7 +34,12 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { dealOne, deckReads, hashStr, type Placed, placedOf, rng } from "../src/dealt-icons/dealer";
 import { DECK } from "../src/dealt-icons/deck.generated";
-import { type DealSubject, DealtIconService, dealtIconKey } from "../src/dealt-icons/service";
+import {
+  type DealSubject,
+  DealtIconRefusal,
+  DealtIconService,
+  dealtIconKey,
+} from "../src/dealt-icons/service";
 import { SettingsDocService } from "../src/settings-doc";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,13 +62,55 @@ function settingsOn(dataDir: string): SettingsDocService {
   return svc;
 }
 
-const subject = (n: number, opts: Partial<DealSubject> = {}): DealSubject => ({
-  foldKey: `native:claude-code:app-${n}`,
-  project: "p-home",
+const artifactId = (n: number): string => `01J${String(n).padStart(23, "0")}`;
+const appTarget = (n: number): AppTarget => ({ kind: "app", artifactId: artifactId(n) });
+const pageTarget = (n: number): AppTarget => ({
+  kind: "page",
+  appId: n.toString(16).padStart(64, "a"),
+});
+
+/** An app this desktop holds. */
+const app = (n: number, opts: Partial<DealSubject> = {}): DealSubject => ({
+  target: appTarget(n),
+  project: undefined,
   at: 1_000 + n,
-  own: true,
   ...opts,
 });
+/** A page this desktop can show. */
+const page = (n: number, opts: Partial<DealSubject> = {}): DealSubject => ({
+  target: pageTarget(n),
+  project: "p-home",
+  at: 2_000 + n,
+  ...opts,
+});
+
+/** The preview folder the artifact service makes for each app it serves. */
+function previewFolders(dataDir: string, apps: readonly DealSubject[]): void {
+  for (const one of apps) {
+    if (one.target.kind !== "app") continue;
+    mkdirSync(join(dataDir, ...LAYOUT.ARTIFACT_PREVIEWS_DIR, one.target.artifactId), {
+      recursive: true,
+    });
+  }
+}
+
+/** Where an app's served picture is linked. */
+const servedDir = (dataDir: string, id: string, face: DealtIconFace): string =>
+  join(
+    dataDir,
+    ...LAYOUT.ARTIFACT_PREVIEWS_DIR,
+    id,
+    DEALT_ICON.DIR,
+    `v${DEALT_ICON.ENGINE}`,
+    dealtIconVariant(face),
+  );
+const drawnDir = (dataDir: string, face: DealtIconFace): string =>
+  join(
+    dataDir,
+    ...LAYOUT.ARTIFACT_DEALT_ICONS_DIR,
+    `v${DEALT_ICON.ENGINE}`,
+    dealtIconVariant(face),
+  );
 
 /** The shell's stand-in: writes every served size of the asked face where main would, and remembers the asks. */
 function shell(dataDir: string, opts: { fail?: (face: DealtIconFace) => boolean } = {}) {
@@ -66,12 +125,7 @@ function shell(dataDir: string, opts: { fail?: (face: DealtIconFace) => boolean 
     draw: async (params: ShellIconsDrawParams) => {
       asked.push(params);
       if (opts.fail?.(params.face) === true) throw new Error("no WebGPU in the drawing window");
-      const dir = join(
-        dataDir,
-        ...LAYOUT.ARTIFACT_DEALT_ICONS_DIR,
-        `v${DEALT_ICON.ENGINE}`,
-        dealtIconVariant(params.face),
-      );
+      const dir = drawnDir(dataDir, params.face);
       mkdirSync(dir, { recursive: true });
       for (const px of DEALT_ICON.SIZES) writeFileSync(join(dir, `${px}.png`), `png ${px}`);
       return { drawn: true as const, files: DEALT_ICON.SIZES.length, engine: DEALT_ICON.ENGINE };
@@ -82,10 +136,11 @@ function shell(dataDir: string, opts: { fail?: (face: DealtIconFace) => boolean 
 async function serviceOn(
   settings: SettingsDocService,
   dataDir: string,
-  subjects: () => readonly DealSubject[],
+  apps: () => readonly DealSubject[],
   stand: ReturnType<typeof shell>,
   extra: {
-    glyphOf?: (foldKey: string) => string | undefined;
+    others?: () => readonly DealSubject[];
+    glyphOf?: (target: AppTarget) => string | undefined;
     now?: () => number;
     retryMs?: number;
   } = {},
@@ -94,7 +149,7 @@ async function serviceOn(
     settings,
     dataDir,
     device: () => "dev-a",
-    subjects,
+    apps,
     draw: stand.draw,
     drawAvailable: stand.available,
     ...extra,
@@ -176,9 +231,14 @@ describe("the dealer — the design page's own arithmetic", () => {
 });
 
 describe("the deals in the settings document", () => {
-  it("are written once per app and never replaced; a value it cannot read is no deal", async () => {
+  it("are written once per thing and never replaced; a value it cannot read is no deal", async () => {
     const settings = settingsOn(tempDataDir());
-    const key = dealtIconKey("native:claude-code:review");
+    const key = dealtIconKey(pageTarget(1));
+    expect(key).toBe(
+      createHash("sha256")
+        .update(appTargetKey(pageTarget(1)))
+        .digest("hex"),
+    );
     const first = await settings.setDealt(
       [{ key, deal: { pattern: "print", palette: "oxblood", at: 1 } }],
       "test",
@@ -189,116 +249,148 @@ describe("the deals in the settings document", () => {
       "test",
     );
     expect(again).toEqual({ written: 0, unchanged: 1, full: 0 });
-    expect(settings.dealtAppsNow().get(key)).toEqual({
+    expect(settings.dealtIconsNow().get(key)).toEqual({
       pattern: "print",
       palette: "oxblood",
       at: 1,
     });
-    const map = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT);
+    const map = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.DEALT_ICONS);
     map.set("f".repeat(64), { pattern: "rings", palette: "prism", at: 3 });
     map.set("not-a-digest", { pattern: "night", palette: "prism", at: 3 });
     settings.hostDoc().commit();
-    expect([...settings.dealtAppsNow().keys()]).toEqual([key]);
+    expect([...settings.dealtIconsNow().keys()]).toEqual([key]);
     const stored = JSON.stringify(settings.hostDoc().toJSON());
-    expect(stored, "never the fold key").not.toContain("review");
+    expect(stored, "never the target itself").not.toContain(appTargetKey(pageTarget(1)));
+  });
+
+  it("an app and a page never share a key", () => {
+    const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    expect(dealtIconKey({ kind: "app", artifactId: id })).not.toBe(
+      dealtIconKey({ kind: "page", appId: "a".repeat(64) }),
+    );
   });
 
   it("past MADE_APP_LIMITS.INTENTS nothing more is written", async () => {
     const settings = settingsOn(tempDataDir());
-    const map = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT);
+    const map = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.DEALT_ICONS);
     for (let n = 0; n < MADE_APP_LIMITS.INTENTS; n += 1) {
       map.set(n.toString(16).padStart(64, "0"), { pattern: "print", palette: "pearl", at: n });
     }
     settings.hostDoc().commit();
     const result = await settings.setDealt(
-      [{ key: dealtIconKey("app:x:y"), deal: { pattern: "night", palette: "prism", at: 1 } }],
+      [{ key: dealtIconKey(appTarget(1)), deal: { pattern: "night", palette: "prism", at: 1 } }],
       "test",
     );
     expect(result).toEqual({ written: 0, unchanged: 0, full: 1 });
   });
 
-  it("two desktops dealing one app at once end on ONE deal, the same on both", async () => {
+  it("two desktops dealing one thing at once end on ONE deal, the same on both", async () => {
     const a = settingsOn(tempDataDir());
     const b = settingsOn(tempDataDir());
-    const key = dealtIconKey("native:claude-code:shared");
+    const key = dealtIconKey(appTarget(5));
     await a.setDealt([{ key, deal: { pattern: "print", palette: "oxblood", at: 1 } }], "a");
     await b.setDealt([{ key, deal: { pattern: "warp", palette: "comet", at: 1 } }], "b");
     const fromA = a.hostDoc().export({ mode: "update" });
     const fromB = b.hostDoc().export({ mode: "update" });
     a.hostDoc().import(fromB);
     b.hostDoc().import(fromA);
-    const onA = a.dealtAppsNow().get(key);
+    const onA = a.dealtIconsNow().get(key);
     expect(onA).toBeDefined();
-    expect(b.dealtAppsNow().get(key)).toEqual(onA);
+    expect(b.dealtIconsNow().get(key)).toEqual(onA);
   });
 });
 
-describe("the service — deal, draw, link, answer", () => {
-  it("deals the apps this desktop holds, oldest first, as the dealer would, and never another desktop's", async () => {
+describe("the service — apps at once, pages when asked", () => {
+  it("deals the apps this desktop holds, oldest first, as the dealer would, and never a page or another's app", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
     stand.setAvailable(false);
-    const apps = [
-      subject(3),
-      subject(1),
-      subject(2, { project: "p-work" }),
-      subject(9, { own: false }),
-    ];
-    const service = await serviceOn(settings, dataDir, () => apps, stand);
+    const apps = [app(3), app(1), app(2)];
+    const others = [page(1), app(9)];
+    const service = await serviceOn(settings, dataDir, () => apps, stand, {
+      others: () => others,
+    });
     await service.settle();
-    const deals = settings.dealtAppsNow();
+    const deals = settings.dealtIconsNow();
     expect(deals.size).toBe(3);
-    expect(deals.has(dealtIconKey(subject(9).foldKey)), "held by another desktop").toBe(false);
+    expect(service.of(pageTarget(1)), "a page is dealt only when asked").toBeUndefined();
+    expect(
+      service.of(appTarget(9)),
+      "another desktop's app is its origin's to deal",
+    ).toBeUndefined();
     // the dealer over the same apps in the same order (1, 2, 3)
     const placed: Placed[] = [];
-    for (const app of [subject(1), subject(2, { project: "p-work" }), subject(3)]) {
-      const dealt = dealOne({ key: app.foldKey, project: app.project }, placed);
-      expect(service.of(app.foldKey), app.foldKey).toEqual(dealt);
-      const one = placedOf(dealt, app.project);
-      if (one !== undefined) placed.push(one);
+    for (const one of [app(1), app(2), app(3)]) {
+      const dealt = dealOne({ key: appTargetKey(one.target), project: undefined }, placed);
+      expect(service.of(one.target), appTargetKey(one.target)).toEqual(dealt);
+      const placedOne = placedOf(dealt, undefined);
+      if (placedOne !== undefined) placed.push(placedOne);
     }
-    expect(service.of(subject(9).foldKey), "not dealt yet: no icon").toBeUndefined();
     expect(stand.asked, "no shell: nothing drawn").toEqual([]);
   });
 
-  it("draws each picture once, links its served sizes beside the previews, and then names this desktop", async () => {
+  it("draws each app's picture once, links its served sizes into the app's preview folder, then names this desktop", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
-    const apps = [subject(1), subject(2)];
+    const apps = [app(1), app(2)];
+    previewFolders(dataDir, apps);
     const service = await serviceOn(settings, dataDir, () => apps, stand);
     const heard: string[] = [];
     service.onChanged(() => heard.push("changed"));
     await settled(service);
     expect(stand.asked).toHaveLength(2);
-    for (const app of apps) {
-      const icon = service.of(app.foldKey);
+    for (const one of apps) {
+      const icon = service.of(one.target);
       expect(icon?.servedBy).toBe("dev-a");
-      const served = join(
-        dataDir,
-        ...LAYOUT.ARTIFACT_MADE_PREVIEWS_DIR,
-        DEALT_ICON.DIR,
-        `v${DEALT_ICON.ENGINE}`,
-        dealtIconVariant(icon as DealtIconFace),
-      );
-      const drawn = join(
-        dataDir,
-        ...LAYOUT.ARTIFACT_DEALT_ICONS_DIR,
-        `v${DEALT_ICON.ENGINE}`,
-        dealtIconVariant(icon as DealtIconFace),
-      );
+      const id = (one.target as { artifactId: string }).artifactId;
       for (const px of DEALT_ICON.SIZES) {
-        expect(statSync(join(served, `${px}.png`)).ino, "a hard link, never a copy").toBe(
-          statSync(join(drawn, `${px}.png`)).ino,
-        );
+        expect(
+          statSync(join(servedDir(dataDir, id, icon as DealtIconFace), `${px}.png`)).ino,
+          "a hard link, never a copy",
+        ).toBe(statSync(join(drawnDir(dataDir, icon as DealtIconFace), `${px}.png`)).ino);
       }
     }
     expect(heard.length).toBeGreaterThanOrEqual(3); // the deals, then each picture
 
-    // a second desktop's boot over the same folder: what is on disk is served without a draw
-    const again = await serviceOn(settings, dataDir, () => apps, shell(dataDir));
-    expect(again.of(subject(1).foldKey)?.servedBy).toBe("dev-a");
+    // the next boot over the same folders: what is linked is served without a draw
+    const fresh = shell(dataDir);
+    const again = await serviceOn(settings, dataDir, () => apps, fresh);
+    await settled(again);
+    expect(again.of(app(1).target)?.servedBy).toBe("dev-a");
+    expect(fresh.asked).toEqual([]);
+  });
+
+  it("links a picture main already drew without a draw, and waits for an app's preview folder before linking", async () => {
+    const dataDir = tempDataDir();
+    const settings = settingsOn(dataDir);
+    const stand = shell(dataDir);
+    const face = { pattern: "night", palette: "neptune" } as const;
+    await settings.setDealt(
+      [
+        { key: dealtIconKey(appTarget(1)), deal: { ...face, at: 1 } },
+        { key: dealtIconKey(appTarget(2)), deal: { ...face, at: 2 } },
+      ],
+      "test",
+    );
+    await stand.draw({ face, set: "served" });
+    stand.asked.length = 0;
+    const apps = [app(1), app(2)];
+    previewFolders(dataDir, [app(1)]);
+    const service = await serviceOn(settings, dataDir, () => apps, stand);
+    await settled(service);
+    expect(stand.asked).toEqual([]);
+    expect(service.of(appTarget(1))?.servedBy).toBe("dev-a");
+    expect(
+      service.of(appTarget(2))?.servedBy,
+      "no preview folder yet: nowhere to link",
+    ).toBeUndefined();
+    expect(existsSync(join(dataDir, ...LAYOUT.ARTIFACT_PREVIEWS_DIR, artifactId(2)))).toBe(false);
+    previewFolders(dataDir, [app(2)]);
+    service.reconsider();
+    await settled(service);
+    expect(service.of(appTarget(2))?.servedBy).toBe("dev-a");
   });
 
   it("a failed drawing leaves today's icon, and no drawing is asked again until the retry, or a shell registers", async () => {
@@ -307,29 +399,31 @@ describe("the service — deal, draw, link, answer", () => {
     let failing = true;
     const stand = shell(dataDir, { fail: () => failing });
     let now = 10_000;
-    const apps = [subject(1), subject(2)];
+    const apps = [app(1), app(2)];
+    previewFolders(dataDir, apps);
     const service = await serviceOn(settings, dataDir, () => apps, stand, {
       now: () => now,
       retryMs: 60_000,
     });
     await settled(service);
     expect(stand.asked, "one failure holds every drawing").toHaveLength(1);
-    expect(service.of(subject(1).foldKey)?.servedBy).toBeUndefined();
+    expect(service.of(app(1).target)?.servedBy).toBeUndefined();
     await settled(service);
     expect(stand.asked, "not asked again inside the retry").toHaveLength(1);
     failing = false;
     now += 60_000;
     await settled(service);
     expect(stand.asked).toHaveLength(3);
-    expect(service.of(subject(1).foldKey)?.servedBy).toBe("dev-a");
-    expect(service.of(subject(2).foldKey)?.servedBy).toBe("dev-a");
+    expect(service.of(app(1).target)?.servedBy).toBe("dev-a");
+    expect(service.of(app(2).target)?.servedBy).toBe("dev-a");
 
     // a shell that registers lifts the wait at once
-    const other = settingsOn(tempDataDir());
     const otherDir = tempDataDir();
+    const other = settingsOn(otherDir);
     let broken = true;
     const second = shell(otherDir, { fail: () => broken });
-    const again = await serviceOn(other, otherDir, () => [subject(3)], second, {
+    previewFolders(otherDir, [app(3)]);
+    const again = await serviceOn(other, otherDir, () => [app(3)], second, {
       now: () => now,
       retryMs: 60_000,
     });
@@ -339,48 +433,98 @@ describe("the service — deal, draw, link, answer", () => {
     again.shellRegistered();
     await settled(again);
     expect(second.asked).toHaveLength(2);
-    expect(again.of(subject(3).foldKey)?.servedBy).toBe("dev-a");
+    expect(again.of(app(3).target)?.servedBy).toBe("dev-a");
   });
 
   it("an app whose maker named a glyph wears it, drawn as a picture of its own; a name that is not one costs it", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
-    const apps = [subject(1), subject(2)];
+    const apps = [app(1), app(2)];
+    previewFolders(dataDir, apps);
     const service = await serviceOn(settings, dataDir, () => apps, stand, {
-      glyphOf: (foldKey) => (foldKey === subject(1).foldKey ? "globe" : "Not A Glyph"),
+      glyphOf: (target) =>
+        target.kind === "app" && target.artifactId === artifactId(1) ? "globe" : "Not A Glyph",
     });
     await settled(service);
-    expect(service.of(subject(1).foldKey)?.glyph).toBe("globe");
-    expect(service.of(subject(2).foldKey)?.glyph).toBeUndefined();
+    expect(service.of(app(1).target)?.glyph).toBe("globe");
+    expect(service.of(app(2).target)?.glyph).toBeUndefined();
     expect(stand.asked.map((ask) => ask.face.glyph ?? null).sort()).toEqual(["globe", null]);
   });
 
-  it("hears a deal merged from another desktop and draws it here", async () => {
+  it("hears a deal merged from another desktop for an app it holds, and draws it here", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const other = settingsOn(tempDataDir());
     const stand = shell(dataDir);
-    const theirs = subject(7, { own: false });
-    const service = await serviceOn(settings, dataDir, () => [theirs], stand);
-    await settled(service);
-    expect(service.of(theirs.foldKey)).toBeUndefined();
+    stand.setAvailable(false);
+    const mine = app(7);
+    previewFolders(dataDir, [mine]);
     await other.setDealt(
-      [
-        {
-          key: dealtIconKey(theirs.foldKey),
-          deal: { pattern: "night", palette: "neptune", at: 5 },
-        },
-      ],
+      [{ key: dealtIconKey(mine.target), deal: { pattern: "night", palette: "neptune", at: 5 } }],
       "other",
     );
     settings.hostDoc().import(other.hostDoc().export({ mode: "update" }));
     settings.hostOwner().merged?.();
+    const service = await serviceOn(settings, dataDir, () => [mine], stand);
     await settled(service);
-    expect(service.of(theirs.foldKey)).toEqual({
+    expect(service.of(mine.target)).toEqual({ pattern: "night", palette: "neptune" });
+    stand.setAvailable(true);
+    service.shellRegistered();
+    await settled(service);
+    expect(service.of(mine.target)).toEqual({
       pattern: "night",
       palette: "neptune",
       servedBy: "dev-a",
     });
+  });
+
+  it("deals a page when asked, apart from its project's neighbours, answers that deal again, and serves nothing of it", async () => {
+    const dataDir = tempDataDir();
+    const settings = settingsOn(dataDir);
+    const stand = shell(dataDir);
+    const apps = [app(1)];
+    previewFolders(dataDir, apps);
+    const pages = [page(1, { project: "p-work" }), page(2, { project: "p-work" }), page(3)];
+    const service = await serviceOn(settings, dataDir, () => apps, stand, {
+      others: () => pages,
+    });
+    await settled(service);
+    const drawnBefore = stand.asked.length;
+    const first = await service.dealNow(pageTarget(1));
+    const second = await service.dealNow(pageTarget(2));
+    expect(first.servedBy).toBeUndefined();
+    expect(second.servedBy).toBeUndefined();
+    // the dealer's own answer for page 2: over the app's deal and page 1's, page 1 its project neighbour
+    const appDeal = service.of(appTarget(1)) as DealtIconFace;
+    const placed = [placedOf(appDeal, undefined), placedOf(first, "p-work")].flatMap((one) =>
+      one === undefined ? [] : [one],
+    );
+    expect(second).toEqual(
+      dealOne({ key: appTargetKey(pageTarget(2)), project: "p-work" }, placed),
+    );
+    const written = settings.dealtIconsNow().size;
+    expect(await service.dealNow(pageTarget(1)), "a dealt page keeps its deal").toEqual(first);
+    expect(settings.dealtIconsNow().size).toBe(written);
+    await settled(service);
+    expect(stand.asked.length, "nothing serves a page's picture").toBe(drawnBefore);
+    expect(service.of(pageTarget(3)), "a page nobody asked for stays undealt").toBeUndefined();
+  });
+
+  it("refuses to deal a thing this desktop cannot name, and deals another desktop's app when asked", async () => {
+    const dataDir = tempDataDir();
+    const settings = settingsOn(dataDir);
+    const stand = shell(dataDir);
+    const service = await serviceOn(settings, dataDir, () => [], stand, {
+      others: () => [app(9)],
+    });
+    const refused = await service.dealNow(pageTarget(4)).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(DealtIconRefusal);
+    expect((refused as DealtIconRefusal).reason).toBe("unknown");
+    expect(settings.dealtIconsNow().size).toBe(0);
+    const theirs = await service.dealNow(appTarget(9));
+    expect(theirs.servedBy, "its origin serves it, never this desktop").toBeUndefined();
+    await settled(service);
+    expect(stand.asked).toEqual([]);
   });
 });

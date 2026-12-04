@@ -64,7 +64,7 @@ export function mainWindowPreferences(
   return keepFramesWhenCovered ? { ...prefs, backgroundThrottling: false } : prefs;
 }
 
-/** A2 (2026-12-03) — the dealt icons' drawing window (`dealt-icons/painter.ts`): the one policy with NO preload (the
+/** AP-2 (2026-12-03) — the dealt icons' drawing window (`dealt-icons/painter.ts`): the one policy with NO preload (the
  * document draws and holds no door), and never throttled, since it is never shown and its work is a drawing main
  * waits on. */
 export function drawingPreferences(): WebPreferences {

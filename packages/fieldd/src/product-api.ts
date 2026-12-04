@@ -579,7 +579,7 @@ export class ProductApi extends EventEmitter {
     return this.shellProvider.provides("shell.webcontents.captureArtifactPreview");
   }
 
-  /** A2 (2026-12-03) — one dealt icon drawn by the shell (`shell.icons.draw`). Internal, like the capture door: only
+  /** AP-2 (2026-12-03) — one dealt icon drawn by the shell (`shell.icons.draw`). Internal, like the capture door: only
    * fieldd's dealt-icon service enters, with an explicit fieldd caller. */
   drawDealtIcon(
     params: import("@vibefield/contracts").ShellIconsDrawParams,

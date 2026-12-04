@@ -1631,11 +1631,11 @@ describe("AppsMesh — its own pings", () => {
   });
 });
 
-// A2 (2026-12-03) — each app's dealt icon is joined at this door from the dealt-icon reader, never taken from a row;
-// the dealer reads the mesh's fold through `dealSubjects` (its project as this door joins it, and whether this
-// desktop holds a copy).
-describe("AppsMesh — the dealt icon (A2)", () => {
-  it("joins each row's icon from the reader, drops one a replicated row carries, and moves the fold when it moves", async () => {
+// AP-2 (2026-12-04; the lead's ruling 1, R3) — a PAGE's dealt icon is joined at this door from the dealt-icon reader,
+// never taken from a row, and only its face: nothing serves a page's picture. The dealer reads the mesh's pages through
+// `pageSubjects` (a target, its project as this door joins it, its time) when it is asked to deal one.
+describe("AppsMesh — a dealt page's icon (AP-2)", () => {
+  it("joins a dealt page's face from the reader, drops one a replicated row carries, and moves the fold when it moves", async () => {
     const a = owner("dev-a");
     const dealt = app("dev-a", "dealt", 300);
     const undealt = app("dev-a", "undealt", 200);
@@ -1643,12 +1643,10 @@ describe("AppsMesh — the dealt icon (A2)", () => {
       icon: { pattern: "night", palette: "prism", servedBy: "dev-a" },
     } as Partial<IndexCatalogApp>);
     a.apps.upsert([dealt, undealt, smuggled]);
-    const icons = new Map<string, { pattern: "warp"; palette: "comet"; servedBy?: string }>([
-      [madeAppFoldKey(dealt), { pattern: "warp", palette: "comet" }],
-    ]);
+    const icons = new Map<string, { pattern: "warp"; palette: "comet"; servedBy?: string }>();
     const listeners = new Set<() => void>();
     const reader: DealtIconReader = {
-      of: (foldKey) => icons.get(foldKey),
+      of: (target) => (target.kind === "page" ? icons.get(target.appId) : undefined),
       onChanged: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -1660,29 +1658,36 @@ describe("AppsMesh — the dealt icon (A2)", () => {
       joinProject: (_device, rootSessionId) =>
         rootSessionId === dealt.sessionId ? { projectKey: "p1:home" as never } : undefined,
     });
-    const page = mesh.list({ scope: "local" }, windowCtx);
-    expect(page.rows.map((row) => row.icon ?? null)).toEqual([
-      { pattern: "warp", palette: "comet" },
+    expect(mesh.list({ scope: "local" }, windowCtx).rows.map((row) => row.icon ?? null)).toEqual([
+      null,
       null,
       null, // a row's own icon is never the door's
     ]);
-    const parsed = IndexAppsResult.parse(page);
-    expect(parsed.rows[0]?.icon).toEqual({ pattern: "warp", palette: "comet" });
 
     let pinged = 0;
     mesh.on("change", () => {
       pinged += 1;
     });
-    icons.set(madeAppFoldKey(dealt), { pattern: "warp", palette: "comet", servedBy: "dev-a" });
+    // dealt at install; a reader that named a server for it is not believed: nothing serves a page's picture
+    icons.set(dealt.appId, { pattern: "warp", palette: "comet", servedBy: "dev-a" });
     for (const listener of listeners) listener();
-    expect(pinged, "a picture served here moves the fold").toBeGreaterThan(0);
-    expect(mesh.list({ scope: "local" }, windowCtx).rows[0]?.icon?.servedBy).toBe("dev-a");
+    expect(pinged, "a deal moves the fold").toBeGreaterThan(0);
+    const page = mesh.list({ scope: "local" }, windowCtx);
+    expect(page.rows.map((row) => row.icon ?? null)).toEqual([
+      { pattern: "warp", palette: "comet" },
+      null,
+      null,
+    ]);
+    expect(IndexAppsResult.parse(page).rows[0]?.icon).toEqual({
+      pattern: "warp",
+      palette: "comet",
+    });
 
-    const subjects = mesh.dealSubjects();
-    expect(subjects.map((s) => [s.foldKey, s.project ?? null, s.own])).toEqual([
-      [madeAppFoldKey(dealt), "p1:home", true],
-      [madeAppFoldKey(undealt), null, true],
-      [madeAppFoldKey(smuggled), null, true],
+    const subjects = mesh.pageSubjects();
+    expect(subjects.map((s) => [s.target, s.project ?? null])).toEqual([
+      [{ kind: "page", appId: dealt.appId }, "p1:home"],
+      [{ kind: "page", appId: undealt.appId }, null],
+      [{ kind: "page", appId: smuggled.appId }, null],
     ]);
   });
 });

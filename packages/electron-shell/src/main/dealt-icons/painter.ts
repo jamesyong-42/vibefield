@@ -12,7 +12,7 @@ import {
 import { createNoopLogger, durableRename, type Logger } from "@vibefield/logging";
 import { isSquarePng } from "./png";
 
-// A2 (2026-12-03) and IN-1 — main's painter of dealt icons (DESIGN.md §8 "The dealt icon"). The picture is drawn by
+// AP-2 (2026-12-03) and IN-1 — main's painter of dealt icons (DESIGN.md §8 "The dealt icon"). The picture is drawn by
 // the lab's own engine, which needs WebGPU, so main draws it in a hidden window of its own that loads the app's
 // drawing document (`dealt-icons.html`, field-app's `dealt-icons/host.ts`): the window answers each size as a PNG,
 // main checks every one is a PNG of exactly its size, and writes them under LAYOUT.ARTIFACT_DEALT_ICONS_DIR, each by a

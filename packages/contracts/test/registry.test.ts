@@ -1112,10 +1112,12 @@ describe("MA-1a — the six made-app doors, declared", () => {
       expect(grants.granted, source).toEqual([]);
       expect(grants.denied, source).toEqual([{ capability: "apps.use", reason: "entry-kind" }]);
     }
-    // the made apps' two acts and the Live apps' open are the scope's doors, and since PB-1 and PB-2 (2026-12-03) a
-    // published app's versions list and Share, the person's press on the Mac or the phone (PB-D8 (a))
+    // the made apps' two acts and the Live apps' open are the scope's doors; since PB-1 and PB-2 (2026-12-03) a
+    // published app's versions list and Share, the person's press on the Mac or the phone (PB-D8 (a)); and since
+    // AP-2 (2026-12-04) the deal of an app's or a page's icon
     const acts = METHODS.filter((m) => m.scope === "apps.use").map((m) => m.method);
     expect(acts.sort()).toEqual([
+      "artifact.icon.deal",
       "artifact.mark",
       "artifact.open",
       "artifact.reveal",

@@ -1,4 +1,4 @@
-// A2 and IN-1 (2026-12-03) — the stand-ins main's dealt-icon tests share: a PNG as a drawing document would answer
+// AP-2 and IN-1 (2026-12-03) — the stand-ins main's dealt-icon tests share: a PNG as a drawing document would answer
 // one, its first pixel read back, a colour per size, and the drawing document's surface.
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { DEALT_ICON, type DealtIconFace } from "@vibefield/contracts";

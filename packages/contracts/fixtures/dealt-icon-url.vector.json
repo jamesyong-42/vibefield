@@ -1,62 +1,111 @@
 {
-  "//": "A2 (2026-12-03) \u2014 where a dealt picture is (`dealtIconUrl`, dealt-icons.ts): the previews serve's root, `icons/v<ENGINE>/`, the variant (`<pattern>.<palette>`, and `.<glyph>` when it wears one) and the size's file. A base that is not a root https URL in AH's port range, or a size that is not served, derives nothing (null). `sizeFor` is `dealtIconSizeFor`: the smallest served size at or above what is shown, else the largest. Every reader derives the same address from these.",
+  "//": "AP-2 (2026-12-04; the lead's ruling 1) — where an APP's dealt picture is (`artifactDealtIconUrl`, artifacts.ts): under the app's own listener, `<url>/.vibefield/preview/icons/v<ENGINE>/<variant>/<px>.png` (the variant is `<pattern>.<palette>`, and `.<glyph>` when it wears one). Nothing (null) when the row has no icon, its icon names no `servedBy` or one that is not the app's origin, the row has no bound root https `url` in AH's port range, or the size is not served. `sizeFor` is `dealtIconSizeFor`: the smallest served size at or above what is shown, else the largest. Every reader derives the same address from these. A page's picture is never served, so it has no address.",
   "engine": 1,
   "sizes": [64, 128, 256, 512],
   "cases": [
     {
-      "previewsBase": "https://studio.tail1234.ts.net:14211/",
-      "face": {
+      "url": "https://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "wormhole",
-        "palette": "saturn-blue"
+        "palette": "saturn-blue",
+        "servedBy": "01J00000000000000000000001"
       },
       "px": 128,
-      "url": "https://studio.tail1234.ts.net:14211/icons/v1/wormhole.saturn-blue/128.png"
+      "expect": "https://mac.tail1234.ts.net:17180/.vibefield/preview/icons/v1/wormhole.saturn-blue/128.png"
     },
     {
-      "previewsBase": "https://studio.tail1234.ts.net:14211",
-      "face": {
+      "url": "https://mac.tail1234.ts.net:17180/",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "contour",
-        "palette": "champagne"
+        "palette": "champagne",
+        "servedBy": "01J00000000000000000000001"
       },
       "px": 64,
-      "url": "https://studio.tail1234.ts.net:14211/icons/v1/contour.champagne/64.png"
+      "expect": "https://mac.tail1234.ts.net:17180/.vibefield/preview/icons/v1/contour.champagne/64.png"
     },
     {
-      "previewsBase": "https://mini.tail1234.ts.net:19999/",
-      "face": {
+      "url": "https://mini.tail1234.ts.net:19999",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "mobius",
         "palette": "golden-rings",
-        "glyph": "globe"
+        "glyph": "globe",
+        "servedBy": "01J00000000000000000000001"
       },
       "px": 512,
-      "url": "https://mini.tail1234.ts.net:19999/icons/v1/mobius.golden-rings.globe/512.png"
+      "expect": "https://mini.tail1234.ts.net:19999/.vibefield/preview/icons/v1/mobius.golden-rings.globe/512.png"
     },
     {
-      "previewsBase": "https://studio.tail1234.ts.net:14211/previews/",
-      "face": {
+      "url": "https://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "night",
         "palette": "prism"
       },
       "px": 128,
-      "url": null
+      "expect": null
     },
     {
-      "previewsBase": "http://studio.tail1234.ts.net:14211/",
-      "face": {
+      "url": "https://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "night",
-        "palette": "prism"
+        "palette": "prism",
+        "servedBy": "01J00000000000000000000002"
       },
       "px": 128,
-      "url": null
+      "expect": null
     },
     {
-      "previewsBase": "https://studio.tail1234.ts.net:14211/",
-      "face": {
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
         "pattern": "night",
-        "palette": "prism"
+        "palette": "prism",
+        "servedBy": "01J00000000000000000000001"
+      },
+      "px": 128,
+      "expect": null
+    },
+    {
+      "url": "https://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "px": 128,
+      "expect": null
+    },
+    {
+      "url": "https://mac.tail1234.ts.net:17180/app/",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
+        "pattern": "night",
+        "palette": "prism",
+        "servedBy": "01J00000000000000000000001"
+      },
+      "px": 128,
+      "expect": null
+    },
+    {
+      "url": "http://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
+        "pattern": "night",
+        "palette": "prism",
+        "servedBy": "01J00000000000000000000001"
+      },
+      "px": 128,
+      "expect": null
+    },
+    {
+      "url": "https://mac.tail1234.ts.net:17180",
+      "originDeviceId": "01J00000000000000000000001",
+      "icon": {
+        "pattern": "night",
+        "palette": "prism",
+        "servedBy": "01J00000000000000000000001"
       },
       "px": 100,
-      "url": null
+      "expect": null
     }
   ],
   "sizeFor": [[1, 64], [64, 64], [65, 128], [180, 256], [256, 256], [257, 512], [2048, 512]]

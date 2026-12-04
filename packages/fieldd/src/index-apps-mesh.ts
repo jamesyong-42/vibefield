@@ -111,7 +111,8 @@ export interface AppsMeshOptions {
   joinProject: (device: string, rootSessionId: string) => AppProjectJoin | undefined;
   /** the merged intent (3h); absent: none */
   intents?: MadeAppIntentReader;
-  /** A2 (2026-12-03) — each app's dealt icon, joined at this door (`IndexApp.icon`); absent: none */
+  /** AP-2 (2026-12-04; the lead's ruling 1, R3) — a dealt page's icon, joined at this door (`IndexApp.icon`): a page
+   * is dealt only when it is installed as a Mac app, so most rows carry none; absent: none */
   icons?: DealtIconReader;
   /** whether a desktop can export a page (RO-32; the daemon's answer since MA-3f). Absent: no desktop can */
   exportReady?: (device: string) => boolean;
@@ -334,7 +335,7 @@ export class AppsMesh extends EventEmitter {
       if (!this.#disposed) this.#changed("local");
     });
     if (offIntents !== undefined) this.#off.push(offIntents);
-    // A2 — a deal arrived or a picture is served here: every scope's rows carry a new icon
+    // AP-2 — a deal arrived: a page's row may carry a new icon
     const offIcons = this.#opts.icons?.onChanged?.(() => {
       if (!this.#disposed) this.#changed("local");
     });
@@ -446,7 +447,7 @@ export class AppsMesh extends EventEmitter {
     const clipped = limit < asked && next !== undefined;
     return {
       rows: items.map((fold) =>
-        this.#rowOf(fold, intentOf(fold), joinOf(fold), this.#opts.icons?.of(fold.foldKey)),
+        this.#rowOf(fold, intentOf(fold), joinOf(fold), this.#pageIcon(fold)),
       ),
       ...(next !== undefined ? { cursor: next } : {}),
       sources: this.#sources(speakers),
@@ -518,22 +519,29 @@ export class AppsMesh extends EventEmitter {
     };
   }
 
-  /** A2 (2026-12-03) — every app this desktop can show (the mesh scope's fold), for the dealer: its fold key, its
-   * project as this door joins it, its time, and whether this desktop holds a copy (only such an app is dealt here).
-   * Before the local library is read, none: an app is never dealt on a half-read library. */
-  dealSubjects(): DealSubject[] {
+  /** AP-2 (2026-12-04) — every page this desktop can show (the mesh scope's fold), for the dealer: its target, its
+   * project as this door joins it, and its time. A page is dealt only on demand (`artifact.icon.deal`); this is what
+   * the door finds it by, and what names the projects of the pages already dealt. Before the local library is read,
+   * none. */
+  pageSubjects(): DealSubject[] {
     if (!this.#opts.local.ready) return [];
-    const self = this.#opts.roster.currentDeviceId();
     const folds = this.#folded("mesh", this.#devicesInScope("mesh", undefined));
     return folds.map((fold) => {
-      const { device, rootSessionId, sessionId } = fold.serving;
+      const { device, rootSessionId, sessionId, appId } = fold.serving;
       return {
-        foldKey: fold.foldKey,
+        target: { kind: "page" as const, appId },
         project: this.#opts.joinProject(device, rootSessionId ?? sessionId)?.projectKey,
         at: fold.at,
-        own: fold.devices.includes(self),
       };
     });
+  }
+
+  /** A page's dealt icon, the face alone: nothing serves a page's picture, so it never names `servedBy`. */
+  #pageIcon(fold: Fold): DealtIcon | undefined {
+    const icon = this.#opts.icons?.of({ kind: "page", appId: fold.serving.appId });
+    if (icon === undefined) return undefined;
+    const { servedBy: _servedBy, ...face } = icon;
+    return face;
   }
 
   /** A peer's replica as the copy holds it, for tests and diagnostics. */

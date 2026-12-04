@@ -13,7 +13,7 @@ import { animate, createEngine, MARK_WGSL, type MarkEngine } from "./lab/mark-la
 import { pooled } from "./pool";
 import { SKETCH_FS, SKETCH_VS } from "./sketch-shader.generated";
 
-// A2 (2026-12-03; DESIGN.md §8 "The dealt icon") — the drawing of one dealt picture, in a browser that has WebGPU and
+// AP-2 (2026-12-03; DESIGN.md §8 "The dealt icon") — the drawing of one dealt picture, in a browser that has WebGPU and
 // WebGL2: the lab's own engine for its five looks (`mark-lab.js`, unchanged), the first drawing's own shader for Warp
 // and Contour (`sketch-shader.generated.ts`, unchanged, its uniforms laid as icons.js laid them), then, for a face
 // that names a glyph, the pool (`pool.ts`) and the glyph (§13's own drawing, `glyphSvg`) on it. Electron main runs it

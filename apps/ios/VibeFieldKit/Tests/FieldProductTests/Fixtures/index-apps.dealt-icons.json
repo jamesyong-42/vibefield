@@ -1,5 +1,5 @@
 {
-  "//": "A2 (2026-12-03) — `index.apps.list` with each app's dealt icon joined at this door (`IndexApp.icon`). The first is dealt and drawn here (`servedBy` names the answering desktop, whose source carries the previews serve's root, so its picture's address is derived from it). The second is dealt and not drawn yet: a reader draws today's icon. The third wears its maker's glyph (AP-D2 (a); no real app carries one until the agent plane keeps the publish's icon word). The fourth is not dealt yet: no `icon`, today's icon.",
+  "//": "AP-2 (2026-12-04; the lead's ruling 1, R3) — the apps door's PAGE rows and their `icon`: a page is dealt only when it is installed as a Mac app (`artifact.icon.deal`), so a row carries `icon` only then, and never `servedBy` (nothing serves a page's picture; a shelf shows a page's preview as its card). Row 1: dealt. Row 2: dealt, with the maker's glyph. Row 3: an icon a reader cannot read (an unknown pattern) costs the icon alone. Row 4: not dealt.",
   "rows": [
     {
       "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:cdc9b5a0f9dddc659b00fa9702977bd55d1ed957ec08b4f0b446e468922d818c",
@@ -37,34 +37,7 @@
       "openable": true,
       "icon": {
         "pattern": "wormhole",
-        "palette": "saturn-blue",
-        "servedBy": "01J9ZK3M5Q8XR2V7N4B6C1D0EF"
-      }
-    },
-    {
-      "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
-      "foldKey": "app:01J9ZK3M5Q8XR2V7N4B6C1D0EF:290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
-      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
-      "appId": "290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
-      "devices": ["01J9ZK3M5Q8XR2V7N4B6C1D0EF"],
-      "presentationId": "cfa7d7deb85b6b32d3841e965a40ac10e5553ce204cae0eeb7380228a610f877",
-      "title": "Release notes, 0.9",
-      "filename": "release-notes.html",
-      "kind": "claude-code",
-      "provider": "claude",
-      "sessionId": "ses-2a7e5d10",
-      "timelineId": "artifact-message-3",
-      "versions": 1,
-      "publishedAt": 1793750400000,
-      "availability": "captured",
-      "byteLen": 6410,
-      "digest": "9d6a2998c069ad28b3e35b30fd5cda314072fdba9c760f10aa36e16f82c4bff2",
-      "projectKey": "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8",
-      "ink": 3,
-      "openable": true,
-      "icon": {
-        "pattern": "contour",
-        "palette": "champagne"
+        "palette": "saturn-blue"
       }
     },
     {
@@ -91,8 +64,33 @@
       "icon": {
         "pattern": "mobius",
         "palette": "golden-rings",
-        "glyph": "globe",
-        "servedBy": "01J9ZK3M5Q8XR2V7N4B6C1D0EF"
+        "glyph": "globe"
+      }
+    },
+    {
+      "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
+      "foldKey": "app:01J9ZK3M5Q8XR2V7N4B6C1D0EF:290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
+      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
+      "appId": "290eb6966da36e27726c603bf735ae22390bcc29f8570acb139fde96a0849b39",
+      "devices": ["01J9ZK3M5Q8XR2V7N4B6C1D0EF"],
+      "presentationId": "cfa7d7deb85b6b32d3841e965a40ac10e5553ce204cae0eeb7380228a610f877",
+      "title": "Release notes, 0.9",
+      "filename": "release-notes.html",
+      "kind": "claude-code",
+      "provider": "claude",
+      "sessionId": "ses-2a7e5d10",
+      "timelineId": "artifact-message-3",
+      "versions": 1,
+      "publishedAt": 1793750400000,
+      "availability": "captured",
+      "byteLen": 6410,
+      "digest": "9d6a2998c069ad28b3e35b30fd5cda314072fdba9c760f10aa36e16f82c4bff2",
+      "projectKey": "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8",
+      "ink": 3,
+      "openable": true,
+      "icon": {
+        "pattern": "spiral",
+        "palette": "champagne"
       }
     },
     {

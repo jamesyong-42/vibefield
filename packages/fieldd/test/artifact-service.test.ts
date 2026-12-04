@@ -18,12 +18,14 @@ import { dirname, join } from "node:path";
 import {
   ARTIFACT_INTENT_FILE,
   ARTIFACT_LIMITS,
+  ARTIFACT_PREVIEW_ROUTE,
   type ArtifactCatalogEntry,
   type ArtifactCatalogSlice,
   type ArtifactSource,
   type ArtifactStatus,
   type ArtifactView,
   CONTRACTS_VERSION,
+  type DealtIcon,
   type DeviceInfo,
   LocalArtifactIntent,
   SHELL_PROVIDER_METHODS,
@@ -289,6 +291,8 @@ function service(
     meshBus?: boolean;
     /** the service's clock (default `Date.now`) */
     now?: () => number;
+    /** AP-2 — the dealt icons' reader */
+    icons?: ConstructorParameters<typeof ArtifactService>[0]["icons"];
   } = {},
 ): ArtifactService {
   const instance = new ArtifactService({
@@ -314,6 +318,7 @@ function service(
     ...(options.capturePreviewAvailable !== undefined
       ? { capturePreviewAvailable: options.capturePreviewAvailable }
       : {}),
+    ...(options.icons !== undefined ? { icons: options.icons } : {}),
   });
   // Drain asynchronous catalog checkpoints before the fixture directory is removed.
   cleanup.push(() => instance.dispose());
@@ -1182,6 +1187,114 @@ describe("ArtifactService (AH-1 unit)", () => {
   });
 });
 
+/** The shell's capture calls alone: since AP-2 (2026-12-04) a published app also has its dealt icon drawn by the shell
+ * (`shell.icons.draw`, dealt-icons.test.ts), in the background, beside its capture. */
+function captureCalls(shell: { notifications: { method: string; params?: unknown }[] }) {
+  return shell.notifications.filter(
+    (notification) =>
+      notification.method === "shell.provider.call" &&
+      (notification.params as { method?: unknown } | undefined)?.method !== "shell.icons.draw",
+  );
+}
+
+describe("ArtifactService (AP-2, 2026-12-04) — an app's dealt icon rides its own catalog entry", () => {
+  it("joins the icon into this desktop's entry and its view, and republishes when the icon moves", async () => {
+    const dataDir = makeDataDir();
+    const bridge = new FakeBridge();
+    const catalog = new FakeCatalog();
+    const icons = new Map<string, DealtIcon>();
+    const listeners = new Set<() => void>();
+    const svc = service(dataDir, bridge, {
+      catalog,
+      icons: {
+        of: (target) => icons.get(target.artifactId),
+        onChanged: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    });
+    await svc.start();
+    await svc.publish(proxy(A));
+    await until(() => catalog.publishes.at(-1)?.artifacts[0]?.artifactId === A);
+    expect(catalog.publishes.at(-1)?.artifacts[0]?.icon).toBeUndefined();
+    icons.set(A, { pattern: "night", palette: "neptune", servedBy: "dev-self" });
+    for (const listener of listeners) listener();
+    await until(() => catalog.publishes.at(-1)?.artifacts[0]?.icon !== undefined);
+    expect(catalog.publishes.at(-1)?.artifacts[0]?.icon).toEqual({
+      pattern: "night",
+      palette: "neptune",
+      servedBy: "dev-self",
+    });
+    expect(svc.artifacts().find((view) => view.artifactId === A)?.icon).toEqual({
+      pattern: "night",
+      palette: "neptune",
+      servedBy: "dev-self",
+    });
+  });
+
+  it("keeps a peer's icon narrow: the deal and glyph, and servedBy only when it names the entry's own origin", () => {
+    const parsed = parseCatalogSlice("dev-peer", {
+      v: 1,
+      artifacts: [
+        catalogEntry("dev-peer", A, {
+          icon: {
+            pattern: "print",
+            palette: "pearl",
+            glyph: "globe",
+            servedBy: "dev-peer",
+            path: "/x",
+          },
+        } as Partial<ArtifactCatalogEntry>),
+        catalogEntry("dev-peer", B, {
+          icon: { pattern: "print", palette: "pearl", servedBy: "dev-other" },
+        }),
+      ],
+    });
+    expect(parsed.ok).toBe(true);
+    const entries = parsed.ok ? parsed.entries : [];
+    expect(entries[0]?.icon).toEqual({
+      pattern: "print",
+      palette: "pearl",
+      glyph: "globe",
+      servedBy: "dev-peer",
+    });
+    expect(entries[1]?.icon).toEqual({ pattern: "print", palette: "pearl" });
+    const unread = parseCatalogSlice("dev-peer", {
+      v: 1,
+      artifacts: [
+        catalogEntry("dev-peer", A, {
+          icon: { pattern: "spiral", palette: "pearl" },
+        } as unknown as Partial<ArtifactCatalogEntry>),
+      ],
+    });
+    expect(unread.ok && unread.entries[0]?.icon, "an unreadable icon costs the icon alone").toBe(
+      undefined,
+    );
+    expect(unread.ok && unread.entries.length).toBe(1);
+  });
+
+  it("an app's picture lives under the route its listener serves the preview folder at", () => {
+    const intent = LocalArtifactIntent.parse({
+      artifactId: A,
+      title: "t",
+      source: { kind: "folder", path: "/tmp/site" },
+      listenPort: 17180,
+      allow: ["*@example.com"],
+      publicTls: true,
+      desired: "published",
+      retiringServeIds: [],
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const route = canonicalArtifactServingConfig(intent, "/data/previews/A").routes[0] as {
+      prefix: string;
+      dir: string;
+    };
+    expect(route).toMatchObject({ prefix: ARTIFACT_PREVIEW_ROUTE, dir: "/data/previews/A" });
+  });
+});
+
 describe("ArtifactService (AH-2 catalog)", () => {
   it("pins the hostile URL and whole-slice cap vectors", () => {
     const vector = JSON.parse(
@@ -1513,15 +1626,8 @@ describe("Artifact Hub over a real daemon", () => {
       title: `localhost:${source.port}`,
       source: { kind: "proxy", port: source.port, scheme: "http" },
     });
-    await until(
-      () =>
-        shell.notifications.filter((notification) => notification.method === "shell.provider.call")
-          .length === 1,
-    );
-    const first = ShellProviderCallParams.parse(
-      shell.notifications.find((notification) => notification.method === "shell.provider.call")
-        ?.params,
-    );
+    await until(() => captureCalls(shell).length === 1);
+    const first = ShellProviderCallParams.parse(captureCalls(shell)[0]?.params);
     expect(first).toMatchObject({
       method: "shell.webcontents.captureArtifactPreview",
       params: {
@@ -1538,15 +1644,8 @@ describe("Artifact Hub over a real daemon", () => {
     await until(() => daemon.artifacts.statuses()[0]?.previewRevision === 1);
 
     const refresh = shell.call("artifact.refreshPreview", { artifactId: A });
-    await until(
-      () =>
-        shell.notifications.filter((notification) => notification.method === "shell.provider.call")
-          .length === 2,
-    );
-    const second = ShellProviderCallParams.parse(
-      shell.notifications.filter((notification) => notification.method === "shell.provider.call")[1]
-        ?.params,
-    );
+    await until(() => captureCalls(shell).length === 2);
+    const second = ShellProviderCallParams.parse(captureCalls(shell)[1]?.params);
     await shell.call("shell.provider.resolve", {
       callId: second.callId,
       outcome: { result: { captured: true, title: "Ignored after refinement" } },
@@ -1592,8 +1691,7 @@ describe("Artifact Hub over a real daemon", () => {
     cleanup.push(() => daemon.stop());
     const shell = await rpcFor(daemon.controlPort, daemon.shellToken);
     await shell.call("shell.provider.register", { methods: [...SHELL_PROVIDER_METHODS] });
-    const captures = () =>
-      shell.notifications.filter((notification) => notification.method === "shell.provider.call");
+    const captures = () => captureCalls(shell);
 
     await shell.call("artifact.publish", {
       artifactId: A,

@@ -1,4 +1,4 @@
-// A2 (2026-12-03) — main's painter of dealt icons: a hidden drawing window (stood in for here by a surface that answers
+// AP-2 (2026-12-03) — main's painter of dealt icons: a hidden drawing window (stood in for here by a surface that answers
 // as the drawing document does), what it writes and where, and what it refuses.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

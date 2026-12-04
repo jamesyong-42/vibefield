@@ -1,4 +1,4 @@
-// A2 (2026-12-03; AP-D2 (a), DESIGN.md §8 "The dealt icon") — the pool a glyph stands on, ported from the design page
+// AP-2 (2026-12-03; AP-D2 (a), DESIGN.md §8 "The dealt icon") — the pool a glyph stands on, ported from the design page
 // Apps and Pages (`tools/glyph-pool.js`, the arithmetic its measure ran over all 196 icons), unchanged: under the
 // glyph the icon's own picture is blurred (three box passes, close to a Gaussian of sigma 0.05 of the side) and
 // veiled (black under a white glyph, white under a dark one), whole out to 0.26 of the side from the centre and gone

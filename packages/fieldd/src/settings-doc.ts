@@ -135,13 +135,14 @@ import { SystemDocFile } from "./system-doc-file";
 // `artifact.open` answers there. Same origin, same discipline. A writer keeps
 // at most MADE_APP_LIMITS.OPENED keys and drops the oldest in the same
 // transaction; a merged document past it is read whole (Recent shows fewer).
-// A2 (2026-12-03; AP-D3 (a)) — THE DEALT ICONS: one root map, `madeApps.dealt`,
-// the fold key's sha256 → the deal (`DealtIconDeal`: pattern, palette, the
-// dealer's clock). A deal is written once and never replaced or deleted here:
-// an app wears its picture for good, and a gone app's deal keeps its place in
-// the deck's rounds. Two desktops that deal one app at once each write its key,
-// and the merge keeps ONE value on every desktop (one register per key, Loro's
-// order). Outside the undo stack, as the kept apps are.
+// AP-2 (2026-12-03; AP-D3 (a) of Apps and Pages; the lead's ruling 1, R3) — THE
+// DEALT ICONS: one root map, `dealtIcons`, the sha256 of a target's key
+// (`appTargetKey`: an app's or a page's) → the deal (`DealtIconDeal`: pattern,
+// palette, the dealer's clock). A deal is written once and never replaced or
+// deleted here: a thing wears its picture for good, and a gone thing's deal
+// keeps its place in the deck's rounds. Two desktops that deal one thing at once
+// each write its key, and the merge keeps ONE value on every desktop (one
+// register per key, Loro's order). Outside the undo stack, as the kept apps are.
 
 export interface SettingsDocConfig {
   dataDir: string;
@@ -197,7 +198,7 @@ export type RefusalAct = "remove" | "append";
 const S = SETTINGS_DOC_SECTIONS;
 const ORIGIN_INSTALL_SET = "no-undo:install-set:";
 const ORIGIN_MADE_APPS = "no-undo:made-apps:";
-/** A2 — the dealt icons commit under it: outside the undo stack, so ⌘Z never takes an app's picture back. */
+/** AP-2 — the dealt icons commit under it: outside the undo stack, so ⌘Z never takes a thing's picture back. */
 const ORIGIN_DEALT_ICONS = "no-undo:dealt-icons:";
 /** MK-2a (S1): an app preference that must never be undone (`APP_PREFERENCES_NEVER_UNDONE`). */
 const ORIGIN_APP_NEVER_UNDONE = "no-undo:app:";
@@ -214,7 +215,7 @@ const MERGED_SECTIONS = [
   "settings",
   "installSet",
   "madeApps",
-  "madeAppsDealt",
+  "dealtIcons",
   S.DEVICES_REFUSED,
   S.DEVICES_PHONES,
 ];
@@ -556,13 +557,13 @@ export class SettingsDocService extends EventEmitter {
     return "written";
   }
 
-  // --- A2: the dealt icons (SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT) ---------
+  // --- AP-2: the dealt icons (SETTINGS_DOC_SECTIONS.DEALT_ICONS) -------------
 
   /** Every deal now, read synchronously: call only once `ready()` has resolved. A key that is not a sha256, or a
-   * value that is not a deal this build reads, is skipped, never fatal (that app is dealt again). */
-  dealtAppsNow(): Map<string, DealtIconDeal> {
+   * value that is not a deal this build reads, is skipped, never fatal (that thing is dealt again). */
+  dealtIconsNow(): Map<string, DealtIconDeal> {
     const out = new Map<string, DealtIconDeal>();
-    const dealt = this.doc.getMap(S.MADE_APPS_DEALT);
+    const dealt = this.doc.getMap(S.DEALT_ICONS);
     for (const key of dealt.keys()) {
       if (!Sha256Hex.safeParse(key).success) continue;
       const deal = DealtIconDeal.safeParse(dealt.get(key));
@@ -571,24 +572,24 @@ export class SettingsDocService extends EventEmitter {
     return out;
   }
 
-  async dealtApps(): Promise<Map<string, DealtIconDeal>> {
+  async dealtIcons(): Promise<Map<string, DealtIconDeal>> {
     await this.ready();
-    return this.dealtAppsNow();
+    return this.dealtIconsNow();
   }
 
-  /** Deal apps, each key a fold key's sha256, in ONE commit: each written once. A key that already holds a deal this
-   * build reads is left as it is (a deal is never replaced). Past MADE_APP_LIMITS.INTENTS keys nothing more is
+  /** Deal things, each key a target key's sha256, in ONE commit: each written once. A key that already holds a deal
+   * this build reads is left as it is (a deal is never replaced). Past MADE_APP_LIMITS.INTENTS keys nothing more is
    * written, and `full` counts what was not. */
   async setDealt(
     deals: readonly { readonly key: string; readonly deal: DealtIconDeal }[],
     by: string,
   ): Promise<{ written: number; unchanged: number; full: number }> {
     await this.ready();
-    const now = this.dealtAppsNow();
-    const map = this.doc.getMap(S.MADE_APPS_DEALT);
+    const now = this.dealtIconsNow();
+    const map = this.doc.getMap(S.DEALT_ICONS);
     const out = { written: 0, unchanged: 0, full: 0 };
     for (const { key, deal } of deals) {
-      if (!Sha256Hex.safeParse(key).success) throw new TypeError("a dealt app's key is a sha256");
+      if (!Sha256Hex.safeParse(key).success) throw new TypeError("a dealt icon's key is a sha256");
       const value = DealtIconDeal.parse(deal);
       if (now.has(key)) {
         out.unchanged += 1;
@@ -605,7 +606,7 @@ export class SettingsDocService extends EventEmitter {
     if (out.written === 0) return out;
     this.doc.commit({ origin: `${ORIGIN_DEALT_ICONS}${by}` });
     await this.persistNow();
-    this.emit("changed", { section: "madeAppsDealt" });
+    this.emit("changed", { section: "dealtIcons" });
     return out;
   }
 

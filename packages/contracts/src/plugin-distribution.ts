@@ -525,8 +525,8 @@ export type PluginsCatalogResult = z.infer<typeof PluginsCatalogResult>;
 //   "devices.phones"              → deviceId → KnownPhone (item 406, Q-PM2)
 //   "madeApps.kept"               → sha256(fold key), 64 hex → the writer's
 //                                   clock: a kept app (MA-3h, 2026-11-13)
-//   "madeApps.dealt"              → sha256(fold key), 64 hex → DealtIconDeal:
-//                                   an app's dealt icon (A2, 2026-12-03)
+//   "dealtIcons"                  → sha256(app:<id> | page:<id>), 64 hex →
+//                                   DealtIconDeal: a dealt icon (AP-2, 2026-12-04)
 // Per-key LWW; op history retained (undo horizon = compaction epochs); every
 // write stamps principal provenance into op metadata. The install-set and the
 // grant decisions inside it are OUTSIDE the undo stack (D29′ law 2 — undo
@@ -577,12 +577,14 @@ export const SETTINGS_DOC_SECTIONS = {
    * deletes it. One register per key, merged in Loro's order and never by the clock. A writer adds at most
    * MADE_APP_LIMITS.INTENTS keys. Outside the undo stack, as the install-set is. */
   MADE_APPS_KEPT: "madeApps.kept",
-  /** A2 (2026-12-03; AP-D3 (a)) — the apps' dealt icons: the sha256 of a fold key (`Sha256Hex`) → `DealtIconDeal`
-   * (dealt-icons.ts): the pattern, the palette and the dealer's clock. One register per app, so two desktops that deal
-   * one app at once end on ONE deal on every desktop (Loro's order). A deal is never deleted when its app goes away: it
-   * keeps its place in the deck's rounds, and the app wears it again if it comes back. Written only by fieldd's dealer
-   * (an app's own desktop deals it), at most MADE_APP_LIMITS.INTENTS keys a writer adds, outside the undo stack. */
-  MADE_APPS_DEALT: "madeApps.dealt",
+  /** AP-2 (2026-12-04; AP-D3 (a) of Apps and Pages; the lead's ruling 1, R3) — the dealt icons of apps and pages in
+   * one pack: the sha256 of a target's key (`appTargetKey`: `app:<artifactId>` or `page:<appId>`; `Sha256Hex`) →
+   * `DealtIconDeal` (dealt-icons.ts): the pattern, the palette and the dealer's clock. One register per thing, so two
+   * desktops that deal one thing at once end on ONE deal on every desktop (Loro's order). A deal is never deleted when
+   * its thing goes away: it keeps its place in the deck's rounds, and the thing wears it again if it comes back.
+   * Written only by fieldd's dealer (an app by its origin desktop, a page by `artifact.icon.deal`), at most
+   * MADE_APP_LIMITS.INTENTS keys a writer adds, outside the undo stack. */
+  DEALT_ICONS: "dealtIcons",
   /** A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any device) — the apps a person opened: the sha256 of
    * a fold key, as `madeApps.kept` keys it → the clock of its last open in epoch ms, the home's, written when
    * `artifact.open` answers there. One register per key, merged in Loro's order. A writer keeps at most

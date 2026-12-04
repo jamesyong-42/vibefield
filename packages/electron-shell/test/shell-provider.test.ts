@@ -468,7 +468,7 @@ describe("RecoveringShellProvider", () => {
     return { method: "shell.provider.resolve", params: { callId, outcome } };
   }
 
-  it("A2: draws a dealt icon through main's painter with fieldd's signal, and refuses a face that is not one", async () => {
+  it("AP-2: draws a dealt icon through main's painter with fieldd's signal, and refuses a face that is not one", async () => {
     const drawDealtIcon = vi.fn(async () => ({ drawn: true as const, files: 4, engine: 1 }));
     const { client, provider } = await fixture({ drawDealtIcon });
     const face = { pattern: "night", palette: "comet" };
@@ -509,7 +509,7 @@ describe("RecoveringShellProvider", () => {
     provider.dispose();
   });
 
-  it("A2: answers a drawing UNAVAILABLE in its own words while main has no painter", async () => {
+  it("AP-2: answers a drawing UNAVAILABLE in its own words while main has no painter", async () => {
     const { client, provider } = await fixture();
     client.emit(
       "shell.provider.call",

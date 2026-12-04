@@ -1,4 +1,4 @@
-// A2 (2026-12-03) — what main reads of a PNG the drawing window handed it: that it is one, and its size. Main never
+// AP-2 (2026-12-03) — what main reads of a PNG the drawing window handed it: that it is one, and its size. Main never
 // decodes the pixels; it holds the bytes to the size its set asks for before a byte is written.
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

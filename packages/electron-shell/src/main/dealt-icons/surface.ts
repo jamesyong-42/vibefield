@@ -3,7 +3,7 @@ import type { ShellMode } from "../modes";
 import { createDealtIconWindow } from "../windows";
 import type { DealtIconSurface } from "./painter";
 
-// A2 (2026-12-03) — the painter's window on the real Electron: the hidden drawing window (`windows.ts`), loaded with
+// AP-2 (2026-12-03) — the painter's window on the real Electron: the hidden drawing window (`windows.ts`), loaded with
 // the drawing document from the app's own origin in a build, or from the dev server in dev.
 
 const DEALT_ICONS_DOCUMENT = "/dealt-icons.html";

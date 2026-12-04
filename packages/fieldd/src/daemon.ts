@@ -52,6 +52,8 @@ import {
   APP_PUBLISH,
   AppPreferenceSetParams,
   ARTIFACT_LIMITS,
+  ArtifactIconDealParams,
+  type ArtifactIconDealResult,
   ArtifactMarkParams,
   type ArtifactMarkResult,
   ArtifactMarkTargetParams,
@@ -83,6 +85,7 @@ import {
   ComposeSparksSayParams,
   type ComposeSparksSayResult,
   createAgentCatalogReaders,
+  DEALT_ICON,
   DEVICE_LIMITS,
   DEVICE_RESTART,
   DeviceGetParams,
@@ -313,7 +316,7 @@ import { keepCrashNote, takeCrashNote } from "./crash-note";
 import type { FielddCustody } from "./custody-handoff";
 import { CustodyMarks } from "./custody-marks";
 import { runStopSteps, type StopStep, stopFailure } from "./daemon-stop";
-import { DealtIconService } from "./dealt-icons/service";
+import { DealtIconRefusal, DealtIconService } from "./dealt-icons/service";
 import { openSwarmReplay } from "./debug/swarm-replay";
 import { DeviceRemoval } from "./device-removal";
 import {
@@ -1485,7 +1488,7 @@ export async function bootstrap(
   // roster and the peer link, built further down; the doors read it through
   // this ref, as `requireMesh` below reads the history's.
   let appsMesh: AppsMesh | null = null;
-  // A2 (2026-12-03) — the dealt icons, opened beside the apps mesh and disposed with it
+  // AP-2 (2026-12-03) — the dealt icons, opened beside the apps mesh and disposed with it
   let dealtIconsRef: DealtIconService | null = null;
   const requireApps = (): AppsMesh => {
     if (appsMesh === null)
@@ -9464,18 +9467,36 @@ export async function bootstrap(
     indexMesh.on("change", (event: { scope: string }) => {
       if (event.scope === "mesh") peerSessionCwds = null;
     });
-    // A2 (2026-12-03) — the dealt icons: every app this desktop holds is dealt once into the settings document, and
-    // every app it can show has its picture drawn by the shell and served beside the previews. The apps fold is what
-    // it deals and draws from (read lazily: the fold is built just below); a move of the fold, of the deals or of
-    // the shell asks it again.
+    // AP-2 (2026-12-03; the lead's ruling 1, 2026-12-04) — the dealt icons: every APP this desktop's artifact service
+    // holds is dealt once into the settings document, and its picture is drawn by the shell and served under the
+    // app's own listener; a PAGE is dealt only by `artifact.icon.deal`. Both lists are read lazily (the artifact
+    // service and the apps fold are built below); a move of either, of the deals or of the shell asks it again.
     const dealtIcons = await DealtIconService.open({
       settings: settingsDoc,
       dataDir: config.dataDir,
       device: () => devices.currentDeviceId(),
-      subjects: () => appsMesh?.dealSubjects() ?? [],
+      apps: () =>
+        (artifactsRef?.statuses() ?? [])
+          .filter((status) => status.status !== "removing")
+          .map((status) => ({
+            target: { kind: "app" as const, artifactId: status.artifactId },
+            project: undefined,
+            at: status.publishedAt,
+          })),
+      others: () => {
+        const self = devices.currentDeviceId();
+        const remoteApps = (artifactsRef?.artifacts() ?? [])
+          .filter((view) => view.originDeviceId !== self)
+          .map((view) => ({
+            target: { kind: "app" as const, artifactId: view.artifactId },
+            project: undefined,
+            at: view.publishedAt,
+          }));
+        return [...remoteApps, ...(appsMesh?.pageSubjects() ?? [])];
+      },
       draw: (params) => api.drawDealtIcon(params),
       drawAvailable: () => api.dealtIconDrawAvailable(),
-      logger: logger.child({ component: "made_apps.dealt_icons" }),
+      logger: logger.child({ component: "dealt_icons" }),
     });
     dealtIconsRef = dealtIcons;
     api.onShellRegistered(() => dealtIcons.shellRegistered());
@@ -9501,7 +9522,6 @@ export async function bootstrap(
       ...historyCadences,
       logger,
     });
-    appsMesh.on("change", () => dealtIcons.reconsider());
 
     // AH-1 — the artifact serving foundation. Constructed HERE (before the supersession
     // closure below references it — a superseding takeover can fire before
@@ -9973,6 +9993,8 @@ export async function bootstrap(
       // MA-3e — ONE reservation set (the plan's L7): AH never allocates a port a
       // made app holds for life, closed ones included, nor the previews serve's
       otherReservedPorts: () => madeAppsRef?.reservedPorts() ?? new Set<number>(),
+      // AP-2 — each own app's dealt icon rides its catalog entry
+      icons: dealtIcons,
     });
     artifactsRef = artifacts;
     // PB-1 — the published apps: the files worker keeps each version (EL2), the artifact service serves the one on
@@ -10057,6 +10079,8 @@ export async function bootstrap(
     });
     // a version shown, published or dropped moves its share's folder; an unpublished app takes its share with it
     publish.onChanged(() => void shares.sync());
+    // AP-2 — an app published, removed or come up: deal what is owed and draw what is missing
+    artifacts.onChanged(() => dealtIcons.reconsider());
 
     // MA-3e — the made-app service (made-app-service.ts, 3b): a made app is
     // served only when a person opens it, at its own origin for life, beside
@@ -10236,7 +10260,7 @@ export async function bootstrap(
         board.dispose(); // DS-3 — its hubs' upstreams close before the manager goes
         indexMesh?.dispose(); // DS-6 — the replicas are written before the links go
         appsMesh?.dispose(); // MA-3e — and the made apps' replicas, the same way
-        dealtIconsRef?.dispose(); // A2 — and the dealt icons beside them
+        dealtIconsRef?.dispose(); // AP-2 — and the dealt icons beside them
         federatedSubs.dispose(); // before peers: a dying link must not trigger recovery
         peers.dispose();
         indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -10337,7 +10361,7 @@ export async function bootstrap(
       indexApps.dispose(); // MA-3e
       indexMesh?.dispose();
       appsMesh?.dispose(); // MA-3e
-      dealtIconsRef?.dispose(); // A2
+      dealtIconsRef?.dispose(); // AP-2
       federatedSubs.dispose();
       peers.dispose();
       indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -10827,6 +10851,45 @@ export async function bootstrap(
       // AP-3 (ruling 1, R4): an app's open is the person's, recorded at the home as a page's is
       recordArtifactOpened(ctx, artifactId);
       return revealed;
+    });
+    // AP-2 (2026-12-04; the lead's ruling 1, R3) — deal this thing now and answer its face: the one door a page is
+    // dealt by (the installer's, when a page is installed as a Mac app), and an app not dealt yet. The desktop the
+    // caller is connected to writes the person's settings document (`local`). A thing it cannot name is NOT_FOUND,
+    // so nothing fills the deals with things that do not exist. Not audited: a deal is the dealer's draw over the
+    // deck, never the person's intent, and it opens and serves nothing.
+    api.register("artifact.icon.deal", async (ctx, params): Promise<ArtifactIconDealResult> => {
+      admitApps(ctx, "artifact.icon.deal", false);
+      const parsed = ArtifactIconDealParams.safeParse(params ?? {});
+      if (!parsed.success)
+        throw new RpcCallError(
+          "PRECONDITION_FAILED",
+          'expected { target: { kind: "app", artifactId } | { kind: "page", appId } }',
+          false,
+        );
+      const icons = dealtIconsRef;
+      if (icons === null)
+        throw new RpcCallError("UNAVAILABLE", "the dealt icons are not up yet", true, {
+          service: MADE_APP_OPEN.SERVICE,
+          state: "starting",
+        });
+      try {
+        return { icon: await icons.dealNow(parsed.data.target) };
+      } catch (error) {
+        if (!(error instanceof DealtIconRefusal)) throw error;
+        if (error.reason === "unknown")
+          throw new RpcCallError("NOT_FOUND", "this desktop knows no such app or page", false);
+        if (error.reason === "full")
+          throw new RpcCallError(
+            "RESOURCE_EXHAUSTED",
+            `at most ${MADE_APP_LIMITS.INTENTS} things can be dealt an icon`,
+            false,
+            { limit: MADE_APP_LIMITS.INTENTS },
+          );
+        throw new RpcCallError("UNAVAILABLE", "icons cannot be dealt on this build", false, {
+          service: MADE_APP_OPEN.SERVICE,
+          state: DEALT_ICON.STATE_DECK_UNREADABLE,
+        });
+      }
     });
     // MA-3h — Keep at the home (the short path, James 2026-11-13): the person's
     // intent, written to this desktop's settings document and carried to every
@@ -11352,7 +11415,7 @@ export async function bootstrap(
               "apps-mesh",
               () => {
                 appsMesh?.dispose();
-                dealtIconsRef?.dispose(); // A2
+                dealtIconsRef?.dispose(); // AP-2
               },
             ],
             // before peers: a dying link must not trigger recovery

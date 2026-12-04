@@ -158,6 +158,8 @@ import {
   SparkRecord,
 } from "../src/compose";
 import { CustodyHandoff, CustodyMarksFrame } from "../src/custody";
+import { ArtifactIconDealParams, ArtifactIconDealResult } from "../src/dealt-icon-door";
+import { DealtIconDeal, ShellIconsDrawParams, ShellIconsDrawResult } from "../src/dealt-icons";
 import {
   DeviceInfo,
   DeviceNameFile,
@@ -637,6 +639,13 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "native-mesh-serve-update-params": NativeMeshServeUpdateParams,
   "native-mesh-serve-update-result": NativeMeshServeUpdateResult,
   "native-mesh-funnel-status": NativeMeshFunnelStatus,
+  // AP-2 (2026-12-04) — the deal door (a page's, or an app's not dealt yet), the deal the settings document keeps,
+  // and main's drawing door
+  "artifact-icon-deal-params": ArtifactIconDealParams,
+  "artifact-icon-deal": ArtifactIconDealResult,
+  "dealt-icon-deal": DealtIconDeal,
+  "shell-icons-draw-params": ShellIconsDrawParams,
+  "shell-icons-draw-result": ShellIconsDrawResult,
   "made-app-registry": MadeAppRegistry,
   "made-app-intent": MadeAppIntentRow,
   // DR-1a — a built app's own `vibefield.app.json` (DR-D3 (a)); its hostile reads, the serve's

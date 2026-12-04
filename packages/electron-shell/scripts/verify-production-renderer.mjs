@@ -58,7 +58,7 @@ for (const absolute of files) {
 const extraDocuments = files
   .map((absolute) => relative(rendererRoot, absolute).split("\\").join("/"))
   // VT-2: vitals.html is the Vitals window's document, a production window of its own (DESIGN.md §8 "Vitals");
-  // A2: dealt-icons.html is the dealt icons' drawing document, main's hidden window (DESIGN.md §8 "The dealt icon")
+  // AP-2: dealt-icons.html is the dealt icons' drawing document, main's hidden window (DESIGN.md §8 "The dealt icon")
   .filter(
     (path) =>
       path.endsWith(".html") &&

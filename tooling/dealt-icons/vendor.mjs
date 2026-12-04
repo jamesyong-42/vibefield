@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Vendors the dealt icons' engine and tables (A2, 2026-12-03; DESIGN.md §8 "The dealt icon"): the Mark Lab's own
+// Vendors the dealt icons' engine and tables (AP-2, 2026-12-03; DESIGN.md §8 "The dealt icon"): the Mark Lab's own
 // shader, renderer core and palettes, unchanged, as the design page Apps and Pages froze them (its `src/lab/`, itself
 // extracted from the lab's page), the first drawing's Warp and Contour shader (its `src/icons.js`), and the two tables
 // baked from those same drawings: how each of the 196 icons reads (`src/deck.js`, the dealer's) and the pool each

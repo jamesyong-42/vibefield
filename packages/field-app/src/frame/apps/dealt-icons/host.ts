@@ -1,7 +1,7 @@
 import { DEALT_ICON, DEALT_ICON_SETS, DealtIconFace } from "@vibefield/contracts";
 import { createDealtIconDrawer, type DealtIconFile } from "./draw";
 
-// A2 (2026-12-03) — the drawing document's one door (`electron-shell/src/renderer-host/dealt-icons.html`): Electron
+// AP-2 (2026-12-03) — the drawing document's one door (`electron-shell/src/renderer-host/dealt-icons.html`): Electron
 // main loads it in a hidden window of its own and asks `globalThis.__vfDealtIcons.draw({face, set})` through
 // `executeJavaScript`. It answers every size of the set as a PNG (base64) and the engine it drew with; main checks
 // each before it writes. The document has no preload and no daemon: it draws, and nothing else.

@@ -78,7 +78,7 @@ export function createHostAuxiliaryWindow(opts: {
   });
 }
 
-/** A2 (2026-12-03) — the dealt icons' drawing window (DESIGN.md §8 "The dealt icon"): never shown, unfocusable, on
+/** AP-2 (2026-12-03) — the dealt icons' drawing window (DESIGN.md §8 "The dealt icon"): never shown, unfocusable, on
  * the app's own session (where the app's origin and its content policy are served), with no preload. It loads the
  * drawing document and nothing else, draws while hidden, and is closed when its drawings are done. */
 export function createDealtIconWindow(): BrowserWindow {

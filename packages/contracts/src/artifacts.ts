@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DealtIcon, type DealtIconSize, dealtIconPath } from "./dealt-icons";
 import { MADE_APP_LIMITS, MADE_APP_OPEN, MESH_CONTROL_LIMITS } from "./registries";
 
 // Artifact Hub wire shapes (AH-1/AH-2; design-02 §3 ArtifactService ·
@@ -242,6 +243,11 @@ export const ArtifactCatalogEntry = z
     published: ArtifactPublishedFacts.optional().catch(undefined),
     /** PB-2 (AP-D9 (a)) — shared through its desktop's public door right now: every shelf wears the globe sticker. */
     public: z.literal(true).optional().catch(undefined),
+    /** AP-2 (2026-12-04; the lead's ruling 1, R3) — the app's dealt icon, as its origin claims it: the deal from the
+     * person's settings document, and `servedBy` the origin itself once the picture stands under the app's own
+     * listener (`artifactDealtIconUrl`). Absent: not dealt yet, or an origin of an older build; a reader draws the
+     * fallback squircle. Unreadable costs the icon alone. */
+    icon: DealtIcon.optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactCatalogEntry = z.infer<typeof ArtifactCatalogEntry>;
@@ -357,6 +363,32 @@ export function artifactRootUrlClaim(
   )
     return null;
   return { raw, hostname, port };
+}
+
+/** The route an app's own listener serves its preview folder under (fieldd's `canonicalArtifactServingConfig`): the
+ * thumbnail, and since AP-2 the app's dealt picture. */
+export const ARTIFACT_PREVIEW_ROUTE = "/.vibefield/preview";
+
+/** AP-2 (2026-12-04) — an APP's dealt picture at `px`: `<its URL>/.vibefield/preview/icons/v<ENGINE>/<variant>/<px>.png`,
+ * under the app's own listener, as its thumbnail is. Derived by every reader and never stored. Undefined (draw the
+ * fallback squircle) when the row carries no icon, its icon is not served by the app's origin, or the row has no
+ * bound URL (a reader trusts `url` only once its desktop bound it to the origin, as `thumbnailUrl`). */
+export function artifactDealtIconUrl(
+  view: {
+    url?: string | undefined;
+    originDeviceId: string;
+    icon?: DealtIcon | undefined;
+  },
+  px: DealtIconSize,
+): string | undefined {
+  const icon = view.icon;
+  if (icon === undefined || icon.servedBy !== view.originDeviceId || view.url === undefined)
+    return undefined;
+  if (artifactRootUrlClaim(view.url) === null) return undefined;
+  const path = dealtIconPath(icon, px);
+  if (path === undefined) return undefined;
+  const root = view.url.endsWith("/") ? view.url.slice(0, -1) : view.url;
+  return `${root}${ARTIFACT_PREVIEW_ROUTE}/${path}`;
 }
 
 /** A root URL that passes `artifactRootUrlClaim`: what `artifact.open` answers, and a source's `previewsBase`. */

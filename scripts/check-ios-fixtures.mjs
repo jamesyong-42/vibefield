@@ -523,8 +523,10 @@ const requiredMirrors = [
       "index-apps.mesh.json",
       // item 588 (2026-11-19): each row's preview state, as the About reads it
       "index-apps.preview-states.json",
-      // A2 (2026-12-03): each row's dealt icon, and where its picture is (the kit derives the same address)
+      // AP-2 (2026-12-04, the lead's ruling 1): a page row's icon (dealt only when installed, never served), an
+      // app's view with its served icon, and where an app's picture is (the kit derives the same address)
       "index-apps.dealt-icons.json",
+      "artifact-view.dealt-icon.json",
       "dealt-icon-url.vector.json",
       "error-data.apps-export-unbuilt.json",
       "error-data.apps-not-kept.json",

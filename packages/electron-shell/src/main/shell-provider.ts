@@ -111,7 +111,7 @@ export interface ShellProviderNative {
     signal: AbortSignal,
     deadlineAt: number,
   ): Promise<ShellSurfacesControlResult>;
-  /** A2 (2026-12-03) — draw one dealt icon in main's hidden drawing window and write it under
+  /** AP-2 (2026-12-03) — draw one dealt icon in main's hidden drawing window and write it under
    * ARTIFACT_DEALT_ICONS_DIR (`dealt-icons/painter.ts`), with fieldd's cancel as its signal. Absent: main draws
    * none, and the call is refused UNAVAILABLE. */
   drawDealtIcon?(params: ShellIconsDrawParams, signal: AbortSignal): Promise<ShellIconsDrawResult>;
@@ -506,7 +506,7 @@ export class RecoveringShellProvider {
       }
       return answer.data;
     }
-    // A2 (2026-12-03) — one dealt icon: its params are the contract's, re-read here; main's painter draws it in its
+    // AP-2 (2026-12-03) — one dealt icon: its params are the contract's, re-read here; main's painter draws it in its
     // hidden window and writes it, and its answer is parsed on the way out. No bytes ride the answer (EL2).
     if (call.method === "shell.icons.draw") {
       const params = ShellIconsDrawParams.safeParse(call.params);
