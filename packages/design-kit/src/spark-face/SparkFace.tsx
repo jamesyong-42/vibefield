@@ -74,6 +74,15 @@ function useSparklings(wanted: boolean): Sparklings | "failed" | null {
 const sameRgb = (a: SparkRgb | null, b: SparkRgb): boolean =>
   a !== null && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
+/**
+ * The ground behind a face: read from what HOLDS its box, never from the box (GP-5c, 2026-12-04). While its face is on
+ * its way the box wears the inset fill (spark-face.css), so read from the box a waiting face's ground was its own
+ * placeholder, and a drawn face's the surface behind it: two grounds for one face, each asking for a still of its
+ * own. With stills drawn at once that settled in a render; with stills that arrive, the two took turns for ever.
+ */
+const groundBehind = (box: HTMLElement | null): SparkRgb =>
+  surfaceBehind(box?.parentElement ?? null);
+
 export interface SparkFaceProps {
   /** its seed (`SparkFace.seed` on the spark's record) */
   seed: number;
@@ -112,7 +121,7 @@ export function SparkFace({
   // the ground behind the face, read where it sits after every render: a selected row, a turned theme
   const [cut, setCut] = useState<SparkRgb | null>(null);
   useLayoutEffect(() => {
-    const ground = surfaceBehind(box.current);
+    const ground = groundBehind(box.current);
     setCut((held) => (sameRgb(held, ground) ? held : ground));
   });
 
@@ -146,7 +155,7 @@ export function SparkFace({
   useLayoutEffect(() => {
     const drawn = canvas.current;
     if (!lives || !drawn || !box.current) return;
-    const ground = surfaceBehind(box.current);
+    const ground = groundBehind(box.current);
     const face = client.mountFace(drawn, {
       seed,
       status: statusNow.current,
@@ -185,19 +194,33 @@ export function SparkFace({
     handle.current.ground(cut);
   }, [cut]);
 
-  // a still: made by the worker and kept, shown at once where it is kept; null where none can be made (the flat star)
+  // a still: made by the worker and kept, shown at once where it is kept; null where none can be made (the flat star).
+  // While the next one is made (a new status, a new ground) the picture shown stands: the same face a moment behind,
+  // never its disc in between. Another face's picture never stands in for it (GP-5c, 2026-12-04).
   const [picture, setPicture] = useState<string | null | undefined>(undefined);
+  /** whose picture is shown: its seed, size and frame */
+  const pictured = useRef<string | null>(null);
   const stills = rendering === "auto" && !lives && stage.phase !== "flat";
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new generation asks again for a still not yet made
   useLayoutEffect(() => {
     if (!stills || cut === null) return;
     const face = { seed, status, size, framed, cut, props };
+    const whose = `${seed}:${size}:${framed ? "framed" : "free"}`;
     const kept = client.kept(face);
-    setPicture(kept);
-    if (kept !== undefined) return;
+    if (kept !== undefined) {
+      pictured.current = whose;
+      setPicture(kept);
+      return;
+    }
+    if (pictured.current !== whose) {
+      pictured.current = null;
+      setPicture(undefined);
+    }
     let current = true;
     client.still(face).then((made) => {
-      if (current) setPicture(made);
+      if (!current) return;
+      pictured.current = whose;
+      setPicture(made);
     });
     return () => {
       current = false;

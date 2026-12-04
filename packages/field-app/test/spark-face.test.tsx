@@ -397,6 +397,65 @@ describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
     expect(css).not.toMatch(/vf-spark-still-canvas|vf-spark-stage-layer/u);
   });
 
+  /** The kit's own rule for a face on its way (spark-face.css), which a test's document does not load: the box wears
+   * the inset fill, here a colour no ground has. */
+  function waitingFill(): () => void {
+    const sheet = document.createElement("style");
+    sheet.textContent =
+      '.vf-spark-face[data-framed="true"][data-drawn="waiting"] { background-color: rgb(200, 100, 50); }';
+    document.head.append(sheet);
+    return () => sheet.remove();
+  }
+  const GROUND = [10 / 255, 20 / 255, 30 / 255];
+  const onGround = (fake: ReturnType<typeof fakeClient>, props: SparkFaceProps): ReactElement =>
+    createElement("div", { style: { backgroundColor: "rgb(10, 20, 30)" } }, on(fake, props));
+
+  it("reads its ground from what is behind it, never from its own box's waiting fill (GP-5c)", async () => {
+    const lift = waitingFill();
+    try {
+      const fake = fakeClient();
+      const drawn = await draw(onGround(fake, { seed: 7, status: "idle", size: 40 }));
+      // on its way: the box wears the fill, and the still it asks for is cut from the ground behind the box
+      expect(drawn.dataset.drawn).toBe("waiting");
+      expect(getComputedStyle(drawn).backgroundColor).toBe("rgb(200, 100, 50)");
+      expect(fake.asked.map((still) => still.face.cut)).toEqual([GROUND]);
+      // and a live face's ground the same
+      const live = fakeClient();
+      await draw(onGround(live, { seed: 7, status: "running", size: 40, live: true }));
+      expect(live.mounts[0]?.face.cut).toEqual(GROUND);
+    } finally {
+      lift();
+    }
+  });
+
+  it("keeps the picture it shows while the next is made, and asks once: a still that arrives starts no round of asks (GP-5c)", async () => {
+    const lift = waitingFill();
+    try {
+      const fake = fakeClient();
+      const props: SparkFaceProps = { seed: 7, status: "idle", size: 40 };
+      const drawn = await draw(onGround(fake, props));
+      expect(fake.asked).toHaveLength(1);
+      // the still arrives: the box sheds its fill, and nothing is asked again (its ground did not move)
+      await act(async () => fake.asked[0]?.answer("blob:idle"));
+      expect(drawn.dataset.drawn).toBe("still");
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:idle");
+      expect(fake.asked).toHaveLength(1);
+      // a new status is a new picture: the one shown stands until it is made, never the disc in between
+      await act(() => root?.render(onGround(fake, { ...props, status: "done" })));
+      expect(fake.asked.map((still) => still.face.status)).toEqual(["idle", "done"]);
+      expect(drawn.dataset.drawn).toBe("still");
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:idle");
+      await act(async () => fake.asked[1]?.answer("blob:done"));
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:done");
+      // another face in the same place is never shown the first one's picture
+      await act(() => root?.render(onGround(fake, { ...props, seed: 8 })));
+      expect(drawn.dataset.drawn).toBe("waiting");
+      expect(drawn.querySelector("img")).toBeNull();
+    } finally {
+      lift();
+    }
+  });
+
   it("says what changes: on screen by its own observer, a new status, a new size; and leaves when it goes", async () => {
     const fake = fakeClient();
     const seen: { callback: (entries: { isIntersecting: boolean }[]) => void; target?: Element }[] =
