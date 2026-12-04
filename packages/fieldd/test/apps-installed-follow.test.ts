@@ -4,8 +4,10 @@
 // the rows and the shell stood in for; the daemon's wiring is apps-installed-follow.e2e.test.ts's.
 import { createHash } from "node:crypto";
 import {
+  type AppInstallTarget,
   type AppTarget,
   appInstallKey,
+  appTargetKey,
   type ShellAppsGoneParams,
   type ShellAppsRetitledParams,
 } from "@vibefield/contracts";
@@ -20,16 +22,17 @@ afterEach(() => {
 });
 
 const SELF = "dev-self";
-const app = (n: number): AppTarget => ({
+const app = (n: number): AppInstallTarget => ({
   kind: "app",
   artifactId: `01J${String(n).padStart(23, "0")}`,
 });
+/** a page: never installed (AP-7b); only a development build from before AP-7b could have keyed one in the set */
 const page = (n: number): AppTarget => ({ kind: "page", appId: n.toString(16).padStart(64, "c") });
 
 interface World {
   /** key → the desktops it is installed on */
   installed: Map<string, Set<string>>;
-  rows: { target: AppTarget; title: string }[];
+  rows: { target: AppInstallTarget; title: string }[];
   told: Array<
     ["shell.apps.retitled", ShellAppsRetitledParams] | ["shell.apps.gone", ShellAppsGoneParams]
   >;
@@ -50,7 +53,7 @@ function world(): World {
 }
 
 function install(w: World, target: AppTarget, device = SELF): void {
-  const key = appInstallKey(target);
+  const key = appTargetKey(target);
   const devices = w.installed.get(key) ?? new Set<string>();
   devices.add(device);
   w.installed.set(key, devices);
@@ -113,10 +116,10 @@ describe("an installed copy follows its thing — gone is strict", () => {
   it("an installed thing whose row vanishes (its desktop asleep, a list not loaded, a row unread) is never gone", async () => {
     const w = world();
     install(w, app(4));
-    install(w, page(5));
+    install(w, app(5));
     w.rows = [
       { target: app(4), title: "Dashboard" },
-      { target: page(5), title: "Checkout review" },
+      { target: app(5), title: "Checkout review" },
     ];
     const follow = follower(w);
     await follow.settle();
@@ -129,7 +132,7 @@ describe("an installed copy follows its thing — gone is strict", () => {
   it("a fresh follower (fieldd just started) with installed keys and no rows tells nothing at all", async () => {
     const w = world();
     install(w, app(6));
-    install(w, page(7));
+    install(w, app(7));
     const follow = follower(w);
     follow.reconsider();
     follow.shellRegistered();
@@ -158,24 +161,21 @@ describe("an installed copy follows its thing — gone is strict", () => {
 });
 
 describe("an installed copy follows its thing — its title", () => {
-  it("tells each installed thing's title once a shell is there, then again only when it moves", async () => {
+  it("tells each installed app's title once a shell is there, then again only when it moves", async () => {
     const w = world();
     install(w, app(1));
-    install(w, page(2));
     w.rows = [
       { target: app(1), title: "Trip Planner" },
-      { target: page(2), title: "Checkout review" },
       { target: app(9), title: "Not installed here" },
     ];
     const follow = follower(w);
     await follow.settle();
     expect(retitles(w)).toEqual([
       ["shell.apps.retitled", { target: app(1), title: "Trip Planner" }],
-      ["shell.apps.retitled", { target: page(2), title: "Checkout review" }],
     ]);
     follow.reconsider();
     await follow.settle();
-    expect(retitles(w), "the same title moves nothing").toHaveLength(2);
+    expect(retitles(w), "the same title moves nothing").toHaveLength(1);
     w.rows = [{ target: app(1), title: "Trip Planner 2" }];
     follow.reconsider();
     await follow.settle();
@@ -183,7 +183,21 @@ describe("an installed copy follows its thing — its title", () => {
       "shell.apps.retitled",
       { target: app(1), title: "Trip Planner 2" },
     ]);
-    expect(retitles(w)).toHaveLength(3);
+    expect(retitles(w)).toHaveLength(2);
+  });
+
+  // AP-7b (2026-12-04): a page is never installed as an app, so nothing is told about one, even where a development
+  // build from before AP-7b keyed one in the set and a row names it
+  it("tells nothing about a page, ever", async () => {
+    const w = world();
+    install(w, page(2));
+    w.rows = [{ target: page(2), title: "Checkout review" } as unknown as World["rows"][number]];
+    const follow = follower(w);
+    await follow.settle();
+    follow.removed(page(2) as unknown as AppInstallTarget);
+    follow.shellRegistered();
+    await follow.settle();
+    expect(w.told).toEqual([]);
   });
 
   it("a new shell (main restarted) hears every installed title again; a removed thing is never retitled", async () => {
@@ -228,7 +242,7 @@ describe("an installed copy follows its thing — its title", () => {
 
 describe("the follower's digest is the installed set's", () => {
   it("keys a thing as `apps.installed` does", () => {
-    for (const target of [app(1), page(2)]) {
+    for (const target of [app(1), app(2)]) {
       expect(createHash("sha256").update(appInstallKey(target), "utf8").digest("hex")).toBe(
         installedDigest(target),
       );

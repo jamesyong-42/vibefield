@@ -448,10 +448,6 @@ export interface MadeAppServiceOptions {
   view: MadeAppViewBuilder;
   /** Slice 3h's merged intent. Absent: nothing kept. */
   intents?: MadeAppIntentReader;
-  /** AT-D2 (a) (IN-3, 2026-12-04): an installed page stays open as a kept one does (its serve is never idle-closed);
-   * the star is the fold's and never reads this. Its changes reach this service through `intents.on`, which the daemon
-   * composes. Absent: nothing is installed. */
-  installedStaysOpen?: (appId: string) => boolean;
   /** The account a serve's `allow` is derived from at every declare. null: no serve can be carried (`not-linked`). */
   linkedLogin: () => string | null;
   /** This desktop's MagicDNS name (the mesh's self identity). A listener's URL is answered only when its host is it. */
@@ -503,7 +499,6 @@ export class MadeAppService {
   readonly #exporter: MadeAppExporter;
   readonly #view: MadeAppViewBuilder;
   readonly #intents: MadeAppIntentReader;
-  readonly #installedStaysOpen: (appId: string) => boolean;
   readonly #linkedLogin: () => string | null;
   readonly #selfDnsName: () => string | undefined;
   readonly #otherReservedPorts: () => ReadonlySet<number>;
@@ -570,7 +565,6 @@ export class MadeAppService {
     this.#exporter = options.exporter;
     this.#view = options.view;
     this.#intents = options.intents ?? NO_MADE_APP_INTENTS;
-    this.#installedStaysOpen = options.installedStaysOpen ?? (() => false);
     this.#linkedLogin = options.linkedLogin;
     this.#selfDnsName = options.selfDnsName;
     this.#otherReservedPorts = options.otherReservedPorts ?? (() => new Set<number>());
@@ -1521,11 +1515,7 @@ export class MadeAppService {
     const row = this.#rows.get(appId);
     if (row === undefined && !this.#rows.speaks()) return undefined;
     const foldKey = madeAppFoldKey(row ?? { device: this.#deviceId, appId });
-    const intent = this.#intents.of(foldKey) ?? {};
-    // AT-D2 (a): installed, it stays open as kept (here, kept means no idle close; the star is never read from it)
-    return intent.kept !== true && this.#installedStaysOpen(appId)
-      ? { ...intent, kept: true }
-      : intent;
+    return this.#intents.of(foldKey) ?? {};
   }
 
   /** Whether the app's declared serve is one the floor refused: its add failed, or its proxy reports an error. */

@@ -1053,26 +1053,6 @@ describe("MadeAppService (MA-3b unit)", () => {
     expect(p.bridge.native.has(serveId ?? "<none>"), "nothing listens on it").toBe(false);
   });
 
-  // AT-D2 (a) (IN-3, 2026-12-04): an installed page stays open as a kept one does; the reader that says so is the
-  // daemon's AppsInstalled, and its changes come through the intent reader's `on`
-  it("never idle-closes an installed page; uninstalled, an overdue serve closes at once", async () => {
-    const p = parts();
-    const row = p.rows.add(appRow(1));
-    const installed = new Set([row.appId]);
-    const svc = made(p, { installedStaysOpen: (appId) => installed.has(appId) });
-    await svc.start();
-    expect(await opened(svc, row.appId)).toEqual(serving(appPort(row)));
-    await svc.settled();
-    expect(p.timers.delays(), "no idle timer for an installed page").toEqual([]);
-    p.clock.now += 3 * MADE_APP_LIMITS.IDLE_CLOSE_MS;
-    expect(appSpecOf(p.bridge, row.appId), "an installed page stays up").toBeDefined();
-    installed.delete(row.appId);
-    p.intents.set(madeAppFoldKey(row), undefined); // the daemon's composed `on` fires for an install's change
-    await svc.settled();
-    expect(appSpecOf(p.bridge, row.appId), "uninstalled and overdue, it closes").toBeUndefined();
-    expect(recordOf(p, row.appId)?.state).toBe("closed");
-  });
-
   // Hide dropped (James, 2026-11-13 01:29:54Z): no app is hidden. A reader whose intent still names `hidden` (an older
   // object) is read for `kept` alone: the app opens, its serve stays, and its capture is linked.
   it("ignores an intent's hidden: the app opens, its serve stays declared and its capture is linked", async () => {

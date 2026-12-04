@@ -1,23 +1,24 @@
 import { createHash } from "node:crypto";
 import {
-  type AppTarget,
+  type AppInstallTarget,
   appInstallKey,
   type ShellAppsGoneParams,
   type ShellAppsRetitledParams,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
 
-// IN-3 (2026-12-04) — an installed copy follows the thing it stands for. This desktop's installed set is the settings
+// IN-3 (2026-12-04) — an installed copy follows the app it stands for. This desktop's installed set is the settings
 // document's (`apps.installed`, `AppsInstalled`); for each thing in it, fieldd tells its LOCAL shell two facts over the
 // shell provider's internal channel, and main's Install as App door acts on them (installed-apps/index.ts):
-//  - THE TITLE (`shell.apps.retitled`): every installed thing a row names (an app's `artifact.list` row, a page's fold)
-//    is told its title once after a shell registers, and again whenever it moves. A thing no row names is told
-//    nothing: its copy is left as it is.
+//  - THE TITLE (`shell.apps.retitled`): every installed app a row names (its `artifact.list` row) is told its title
+//    once after a shell registers, and again whenever it moves. An app no row names is told nothing: its copy is left
+//    as it is.
 //  - GONE (`shell.apps.gone`), STRICT: told only when this desktop REMOVES one of its own apps (`removed`, from the
 //    artifact service's unpublish). Never because a row vanished: a desktop unreachable, asleep or unlinked, a list
 //    not loaded yet, a fresh start, or a row that failed to parse all look the same as a removal from here, and the
-//    replicated catalog carries no tombstone for another desktop's app, so none of them says gone. A page is never
-//    gone: nothing removes one in this build.
+//    replicated catalog carries no tombstone for another desktop's app, so none of them says gone.
+//  - AP-7b (2026-12-04): an app alone. A page is never installed as an app, so nothing is told about one, even where a
+//    development build from before AP-7b keyed one in the set: a row or a removal that names a page is passed over.
 // A fact the shell cannot hear yet (no shell, or a failed call) waits in memory for the next registration; a fieldd
 // that stops first forgets it, and the copy stays (the strict side).
 
@@ -30,8 +31,8 @@ export interface InstalledAppsFollowOptions {
   };
   /** this desktop's id; null before the desktop knows it (nothing is told then) */
   device: () => string | null;
-  /** every thing this desktop can name now and its title: apps (`artifact.list`'s rows) and pages (the apps fold) */
-  rows: () => Iterable<{ readonly target: AppTarget; readonly title: string }>;
+  /** every app this desktop can name now and its title (`artifact.list`'s rows) */
+  rows: () => Iterable<{ readonly target: AppInstallTarget; readonly title: string }>;
   /** the shell's door (`ProductApi.tellInstalledApp`) */
   tell: (
     method: "shell.apps.retitled" | "shell.apps.gone",
@@ -47,7 +48,7 @@ export class InstalledAppsFollow {
   readonly #log: Logger;
   readonly #offInstalled: () => void;
   /** removals owed to the shell, by install key */
-  readonly #owedGone = new Map<string, AppTarget>();
+  readonly #owedGone = new Map<string, AppInstallTarget>();
   /** removals told this process: never retitled after */
   readonly #gone = new Set<string>();
   /** the title each installed thing was last told, by install key; cleared when a shell registers */
@@ -66,8 +67,8 @@ export class InstalledAppsFollow {
   }
 
   /** This desktop removed one of its own things: if it is installed here, its copy goes to the Trash. */
-  removed(target: AppTarget): void {
-    if (this.#disposed) return;
+  removed(target: AppInstallTarget): void {
+    if (this.#disposed || !isApp(target)) return;
     const key = appInstallKey(target);
     if (this.#gone.has(key)) return;
     this.#owedGone.set(key, target);
@@ -140,6 +141,7 @@ export class InstalledAppsFollow {
     }
     for (const row of this.#o.rows()) {
       if (this.#disposed) return;
+      if (!isApp(row.target)) continue;
       const key = appInstallKey(row.target);
       if (this.#gone.has(key) || this.#owedGone.has(key)) continue;
       if (this.#told.get(key) === row.title || !here(key)) continue;
@@ -166,6 +168,11 @@ export class InstalledAppsFollow {
     }
     return digest;
   }
+}
+
+/** AP-7b: what the follower tells about is an app; anything else handed to it (a page) is passed over. */
+function isApp(target: AppInstallTarget): boolean {
+  return (target as { kind: string }).kind === "app";
 }
 
 /** Rows a pass may name before the digest cache starts again: past the fold's and the catalog's own bounds. */

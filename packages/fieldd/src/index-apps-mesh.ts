@@ -507,18 +507,6 @@ export class AppsMesh extends EventEmitter {
     };
   }
 
-  /** IN-3 (2026-12-04) — every page this desktop can show (the mesh scope's fold) and its title as the fold serves it:
-   * what an installed page's copy is named after. Before the local library is read, none (a page not listed is never
-   * gone: it is only not matched). */
-  pageTitles(): { target: { kind: "page"; appId: string }; title: string }[] {
-    if (!this.#opts.local.ready) return [];
-    const folds = this.#folded("mesh", this.#devicesInScope("mesh", undefined));
-    return folds.map((fold) => ({
-      target: { kind: "page" as const, appId: fold.serving.appId },
-      title: fold.serving.title,
-    }));
-  }
-
   /** IN-2 (2026-12-03) — the row a window of one app wears: the fold whose serving desktop and app id are these, as the
    * door would answer it to this desktop's own window (its Keep, its project's ink). Undefined while no copy holds it;
    * the window then wears the facts its open carries alone. */

@@ -2364,8 +2364,8 @@ export async function bootstrap(
     const keptApps = await MadeAppKeptIntents.open(settingsDoc, {
       logger: logger.child({ component: "made_apps.kept" }),
     });
-    // AT-D2 (a) (IN-3, 2026-12-04) — the things installed as Mac apps, per desktop, beside Keep in the same document
-    // and read before the made-app service is built: an installed page's serve stays open, and wears no star.
+    // AT-D2 (a) (IN-3, 2026-12-04) — the apps installed as Mac apps, per desktop, beside Keep in the same document:
+    // what the follower below tells this desktop's shell about (an app alone since AP-7b).
     const appsInstalled = await AppsInstalled.open(settingsDoc, {
       deviceId: () => devicesForAgents?.currentDeviceId() ?? null,
       logger: logger.child({ component: "apps.installed" }),
@@ -3411,7 +3411,8 @@ export async function bootstrap(
       leaseConnection(ctx);
       const parsed = SystemShellAppsInstalledParams.safeParse(params ?? {});
       if (!parsed.success) {
-        throw new RpcCallError("PRECONDITION_FAILED", "expected { targets: AppTarget[] }", false);
+        // AP-7b: a set that names a page (never installed as an app) is refused whole
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { targets: app targets }", false);
       }
       const result: SystemShellAppsInstalledResult = await appsInstalled.set(parsed.data, "shell");
       return result;
@@ -10205,13 +10206,12 @@ export async function bootstrap(
     const installedFollow = new InstalledAppsFollow({
       installed: appsInstalled,
       device: () => devicesForAgents?.currentDeviceId() ?? null,
-      rows: () => [
-        ...artifacts.artifacts().map((view) => ({
+      // apps alone (AP-7b): a page is never installed as an app
+      rows: () =>
+        artifacts.artifacts().map((view) => ({
           target: { kind: "app" as const, artifactId: view.artifactId },
           title: view.title,
         })),
-        ...(appsMesh?.pageTitles() ?? []),
-      ],
       tell: (method, params) => api.tellInstalledApp(method, params),
       tellable: () => api.installedAppsTellable(),
       logger: logger.child({ component: "apps.installed.follow" }),
@@ -10219,7 +10219,6 @@ export async function bootstrap(
     installedFollowRef = installedFollow;
     artifacts.onRemoved((artifactId) => installedFollow.removed({ kind: "app", artifactId }));
     artifacts.onCatalogChanged(() => installedFollow.reconsider());
-    appsMesh?.on("change", () => installedFollow.reconsider());
     api.onShellRegistered(() => installedFollow.shellRegistered());
 
     // MA-3e — the made-app service (made-app-service.ts, 3b): a made app is
@@ -10247,19 +10246,7 @@ export async function bootstrap(
       const service = new MadeAppService({
         dataDir: config.dataDir,
         deviceId: devices.currentDeviceId(),
-        // the serve's intent hears Keep and the installed apps alike (AT-D2 (a)); the fold hears Keep alone
-        intents: {
-          of: (foldKey) => keptApps.of(foldKey),
-          on: (cb) => {
-            const offKept = keptApps.on(cb);
-            const offInstalled = appsInstalled.on(cb);
-            return () => {
-              offKept();
-              offInstalled();
-            };
-          },
-        },
-        installedStaysOpen: (appId) => appsInstalled.pageStaysOpen(appId),
+        intents: keptApps,
         bridge: {
           declare: async (specs) => {
             lastMadeServeSpecs = specs;

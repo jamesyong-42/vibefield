@@ -9,18 +9,21 @@ import { createNoopLogger, type Logger } from "@vibefield/logging";
 import { RpcCallError } from "./native-link";
 import type { SettingsDocService } from "./settings-doc";
 
-// AT-D2 (a) (IN-3, 2026-12-04; "three reasons, one star") — the things installed as Mac apps, per desktop, in the
+// AT-D2 (a) (IN-3, 2026-12-04; "three reasons, one star") — the apps installed as Mac apps, per desktop, in the
 // settings document's root map `apps.installed` (contracts SETTINGS_DOC_SECTIONS.APPS_INSTALLED), which crosses every
-// desktop of the account as Keep does. A key is `<sha256 of the target's install key>:<the installing desktop's id>`:
-// the target itself (an app's or a page's id) is never stored, and each desktop writes its own keys alone, whole
-// (`system.shell.appsInstalled`, the local shell's set after every install and removal), so one Mac's Remove never
-// lifts another Mac's install and a lost call heals at the next.
-//  - The reader made-app-service takes (`pageStaysOpen`): an installed PAGE's serve, on the desktop that serves it,
-//    never closes for a quiet day, as a kept one does. The fold (the star, Favorites) never reads this: an installed
-//    page wears no star unless it is starred. An app (`artifact.*`) has no idle close to stop.
+// desktop of the account as Keep does. A key is `<sha256 of the app's install key>:<the installing desktop's id>`: the
+// app's id is never stored, and each desktop writes its own keys alone, whole (`system.shell.appsInstalled`, the local
+// shell's set after every install and removal), so one Mac's Remove never lifts another Mac's install and a lost call
+// heals at the next.
+//  - What reads it: the follower (apps-installed-follow.ts), which tells this desktop's shell an installed app's moved
+//    title and its removal. The star (Favorites) never reads it.
+//  - AP-7b (2026-12-04): an app alone. A page is never installed as an app: the door refuses a set that names one, and
+//    nothing reads a page's key. (A page's serve stayed open by its install until then; the made-app service reads
+//    nothing here now.) A page key a development build wrote on this desktop is gone at its shell's next whole set; one
+//    another desktop's wrote is read by nobody.
 //  - Its listeners hear only a change of the installed keys (a local write, or a merge that moved them).
 
-/** The digest an installed key starts with: the target's install key's sha256. */
+/** The digest an installed key starts with: the app's install key's sha256. */
 export function installedDigest(target: SystemShellAppsInstalledParams["targets"][number]): string {
   return createHash("sha256").update(appInstallKey(target), "utf8").digest("hex");
 }
@@ -65,12 +68,7 @@ export class AppsInstalled {
     return installed;
   }
 
-  /** Whether a page is installed on any desktop of the account: its serve stays open (made-app-service). */
-  pageStaysOpen(appId: string): boolean {
-    return this.#installed.has(installedDigest({ kind: "page", appId }));
-  }
-
-  /** The desktops a target is installed on. */
+  /** The desktops an app is installed on. */
   devicesOf(target: SystemShellAppsInstalledParams["targets"][number]): ReadonlySet<string> {
     return this.#installed.get(installedDigest(target)) ?? new Set();
   }

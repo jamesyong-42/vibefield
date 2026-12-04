@@ -112,6 +112,12 @@ describe("IN-3 — an installed copy follows its thing, over a real daemon", () 
       title: "Site",
       source: { kind: "proxy", port: await localSite(), scheme: "http" },
     });
+    // AP-7b (2026-12-04): a page is never installed as an app; a set that names one is refused whole
+    await expect(
+      shell.call("system.shell.appsInstalled", {
+        targets: [mine, { kind: "page", appId: "c".repeat(64) }],
+      }),
+    ).rejects.toMatchObject({ rpc: { data: { kind: "PRECONDITION_FAILED" } } });
     await shell.call("system.shell.appsInstalled", { targets: [mine, away] });
     await until(() => told.length >= 1, 10_000, "the title is told");
     expect(told.map((call) => [call.method, call.params])).toEqual([

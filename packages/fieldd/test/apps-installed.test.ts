@@ -1,6 +1,7 @@
 // AT-D2 (a) (IN-3, 2026-12-04) — the things installed as Mac apps, per desktop, over the settings document's root map
 // `apps.installed` (contracts SETTINGS_DOC_SECTIONS.APPS_INSTALLED): `apps-installed.ts`. Each desktop writes its own
-// keys alone, whole; the target is never stored; a page installed on any desktop stays open; Keep's map is untouched.
+// keys alone, whole; the app's id is never stored; Keep's map is untouched. Apps alone (AP-7b, 2026-12-04): a page is
+// never installed as an app.
 // Unit rows over a real SettingsDocService on a temp data dir: no daemon, no mesh.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,9 +39,12 @@ async function installedOn(settings: SettingsDocService, device: string | null =
   return installed;
 }
 
-const PAGE = "a".repeat(64);
-const OTHER_PAGE = "b".repeat(64);
+const ONE = "01JDQ7Z3X8K4M2N6P9R5T1V0WA";
+const TWO = "01JDQ7Z3X8K4M2N6P9R5T1V0WC";
 const APP = "01JDQ7Z3X8K4M2N6P9R5T1V0WB";
+/** whether an app is installed on any desktop of the account */
+const anywhere = (installed: AppsInstalled, artifactId: string): boolean =>
+  installed.devicesOf({ kind: "app", artifactId }).size > 0;
 
 describe("AT-D2 (a) — installed apps over the settings document", () => {
   it("writes this desktop's set whole, keyed by the target's digest and the device, and never the target", async () => {
@@ -50,7 +54,7 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
       await installed.set(
         {
           targets: [
-            { kind: "page", appId: PAGE },
+            { kind: "app", artifactId: ONE },
             { kind: "app", artifactId: APP },
           ],
         },
@@ -63,15 +67,15 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
     >;
     expect(Object.keys(map).sort()).toEqual(
       [
-        `${installedDigest({ kind: "page", appId: PAGE })}:mac-a`,
+        `${installedDigest({ kind: "app", artifactId: ONE })}:mac-a`,
         `${installedDigest({ kind: "app", artifactId: APP })}:mac-a`,
       ].sort(),
     );
     const stored = JSON.stringify(settings.hostDoc().toJSON());
-    expect(stored, "no id is stored").not.toContain(PAGE);
+    expect(stored, "no id is stored").not.toContain(ONE);
     expect(stored).not.toContain(APP);
-    expect(installed.pageStaysOpen(PAGE)).toBe(true);
-    expect(installed.pageStaysOpen(OTHER_PAGE)).toBe(false);
+    expect(anywhere(installed, ONE)).toBe(true);
+    expect(anywhere(installed, TWO)).toBe(false);
     // Keep is another map, and stays empty
     expect(settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_KEPT).size).toBe(0);
     // the same set again writes nothing
@@ -79,7 +83,7 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
       await installed.set(
         {
           targets: [
-            { kind: "page", appId: PAGE },
+            { kind: "app", artifactId: ONE },
             { kind: "app", artifactId: APP },
           ],
         },
@@ -92,35 +96,38 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
     const settings = settingsOn(tempDataDir());
     const macA = await installedOn(settings, "mac-a");
     const macB = await installedOn(settings, "mac-b");
-    await macA.set({ targets: [{ kind: "page", appId: PAGE }] }, "shell");
+    await macA.set({ targets: [{ kind: "app", artifactId: ONE }] }, "shell");
     await macB.set(
       {
         targets: [
-          { kind: "page", appId: PAGE },
-          { kind: "page", appId: OTHER_PAGE },
+          { kind: "app", artifactId: ONE },
+          { kind: "app", artifactId: TWO },
         ],
       },
       "shell",
     );
-    expect([...macA.devicesOf({ kind: "page", appId: PAGE })].sort()).toEqual(["mac-a", "mac-b"]);
+    expect([...macA.devicesOf({ kind: "app", artifactId: ONE })].sort()).toEqual([
+      "mac-a",
+      "mac-b",
+    ]);
     // Mac A removes everything
     expect(await macA.set({ targets: [] }, "shell")).toEqual({ installed: 0, changed: true });
-    expect(macA.pageStaysOpen(PAGE), "still installed on Mac B").toBe(true);
-    expect([...macA.devicesOf({ kind: "page", appId: PAGE })]).toEqual(["mac-b"]);
-    expect(macA.pageStaysOpen(OTHER_PAGE)).toBe(true);
+    expect(anywhere(macA, ONE), "still installed on Mac B").toBe(true);
+    expect([...macA.devicesOf({ kind: "app", artifactId: ONE })]).toEqual(["mac-b"]);
+    expect(anywhere(macA, TWO)).toBe(true);
     await macB.set({ targets: [] }, "shell");
-    expect(macA.pageStaysOpen(PAGE)).toBe(false);
+    expect(anywhere(macA, ONE)).toBe(false);
   });
 
   it("is read at open, and tells its listeners only when the installed keys moved", async () => {
     const dataDir = tempDataDir();
     const first = settingsOn(dataDir);
-    await (await installedOn(first)).set({ targets: [{ kind: "page", appId: PAGE }] }, "shell");
+    await (await installedOn(first)).set({ targets: [{ kind: "app", artifactId: ONE }] }, "shell");
     await first.dispose();
 
     const settings = settingsOn(dataDir);
     const installed = await installedOn(settings);
-    expect(installed.pageStaysOpen(PAGE), "read at open").toBe(true);
+    expect(anywhere(installed, ONE), "read at open").toBe(true);
     let heard = 0;
     installed.on(() => {
       heard += 1;
@@ -131,11 +138,11 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
     settings
       .hostDoc()
       .getMap(SETTINGS_DOC_SECTIONS.APPS_INSTALLED)
-      .set(`${installedDigest({ kind: "page", appId: OTHER_PAGE })}:mac-c`, 3_000);
+      .set(`${installedDigest({ kind: "app", artifactId: TWO })}:mac-c`, 3_000);
     settings.hostDoc().commit();
     settings.hostOwner().merged?.();
     expect(heard).toBe(1);
-    expect(installed.pageStaysOpen(OTHER_PAGE)).toBe(true);
+    expect(anywhere(installed, TWO)).toBe(true);
   });
 
   it("skips a key or a value it cannot read, and refuses to write while the device id is unknown", async () => {
@@ -143,10 +150,10 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
     const map = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.APPS_INSTALLED);
     await settings.ready();
     map.set("not-a-digest:mac-a", 1);
-    map.set(`${installedDigest({ kind: "page", appId: PAGE })}:mac-a`, "soon");
+    map.set(`${installedDigest({ kind: "app", artifactId: ONE })}:mac-a`, "soon");
     settings.hostDoc().commit();
     const installed = await installedOn(settings, null);
-    expect(installed.pageStaysOpen(PAGE)).toBe(false);
+    expect(anywhere(installed, ONE)).toBe(false);
     await expect(installed.set({ targets: [] }, "shell")).rejects.toMatchObject({
       kind: "UNAVAILABLE",
       retryable: true,
@@ -163,10 +170,10 @@ describe("AT-D2 (a) — installed apps over the settings document", () => {
     settings.hostDoc().commit();
     const installed = await installedOn(settings);
     const refused = await installed
-      .set({ targets: [{ kind: "page", appId: PAGE }] }, "shell")
+      .set({ targets: [{ kind: "app", artifactId: ONE }] }, "shell")
       .catch((e) => e);
     expect(refused).toBeInstanceOf(RpcCallError);
     expect(refused).toMatchObject({ kind: "RESOURCE_EXHAUSTED", retryable: false });
-    expect(installed.pageStaysOpen(PAGE)).toBe(false);
+    expect(anywhere(installed, ONE)).toBe(false);
   });
 });
