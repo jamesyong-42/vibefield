@@ -72091,13 +72091,13 @@ eight Opus builders built the slices, a worktree each, joined by cherry-pick.
 the published app, its versions, the five tools, Share and the public door's floor seam" (shared with PB-2, M608) ·
 "PB-1: Publish — an agent's built folder kept as a version, served from VibeField's own copy" · "PB-1: gen — the served
 tool schemas carry `skipped`, as the contracts commit's outputs declare it".
-**The Apps Track (M607…M617).** James ruled the track's five pages by 2026-12-03 (DECISIONS' PB, AP of *Apps and
+**The Apps Track (M607…M618).** James ruled the track's five pages by 2026-12-03 (DECISIONS' PB, AP of *Apps and
 Pages*, AW, IN and AT rows; his word that day on the track's page, "all ruled, check"), then asked, typed 2026-12-03:
 "now let's implement and land everything, some in order, some in parallel, you do the orchestrating and land most
 critical works, and fan out opus subagents to work on other tasks in parallel". The lane: `/Volumes/SamsungRed/lanes/at`,
 seven Opus builders each on a branch of its own cut from `3f0738e0e` (M604), stacked by cherry-pick and re-based onto
 main (`6faba42c4`); the lead's own commits are the wiring between slices built apart and these records. Every entry
-from here to M617 holds two facts: **nothing was seen in the running app, on a phone or over a live tailnet** (the
+from here to M618 holds two facts: **nothing was seen in the running app, on a phone or over a live tailnet** (the
 code is compiled and unit tested, with real daemons in some tests, catalog plates seen offscreen only, and three
 Electron probes that ran one slice's host alone, M614…M616), and **the public door was never opened on a real
 tailnet.** No landing smoke (`pnpm gate:landing`) has been run on the stack. The lane's one proof is the whole
@@ -72235,9 +72235,11 @@ AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
   The Mac shelf wears it (M611), the phone's shelf and frame (M613) and the app's window (M615). A page is dealt only
   through `artifact.icon.deal {target}` (`apps.use`, `local`), the door main's installer calls (IN-1):
   `dealNow(target)` deals and draws the Mac set, `macIcon(face)` answers the `.icns` bytes, which main packs itself.
-- **Behind a port: the glyph.** Nothing keeps the publish's icon word yet (petition RO-41, ROADMAP §7), so every real app
-  wears its picture alone, which is AP-D2 (a)'s own rule for an app with no word; the glyph's drawing is built and
-  tested with fixtures. AP-D1's "changes shape once" is not built: a page an agent publishes becomes a new app.
+- **Behind a port: the glyph.** In these commits nothing reads the publish's icon word, so every real app wears its
+  picture alone, which is AP-D2 (a)'s own rule for an app with no word; the glyph's drawing is built and tested with
+  fixtures. *Corrected 2026-12-04 (the records' third pass):* this said nothing keeps the word yet (petition RO-41);
+  rosetta keeps it since 0.1.13 (a library entry's `publication.icon`, M618), and DECISIONS' AP row says where
+  VibeField's read of it stands. AP-D1's "changes shape once" is not built: a page an agent publishes becomes a new app.
 - **Ran (labels in `reports/icons.md`):** the typechecks of contracts, fieldd, field-app and electron-shell; contracts'
   dealt-icons, fixtures, registry and made-apps; fieldd's dealt-icons, `dealt-icons.e2e` over a real daemon (main's own
   `shell-main` connection asking the door among them), artifact-service, index-apps-mesh and settings-doc files;
@@ -72275,8 +72277,10 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a) of *Apps and Pages*; AW-D7 (a); ruling
   window of its own since IN-2); its menu (a secondary click or the menu key) holds Add to / Remove from Favorites,
   Copy URL, and for an app this Mac published Rename… and Remove. **A page** (a row of `index.apps.*`) is a card of its
   preview with its maker's seal, the globe when public, and the star on its disc when it is a favorite outside
-  Favorites. In these commits an app's row names no project, so every app stands on No project (M617 names the slice
-  that changes it). Live holds only serving by hand: its header and count, one row "Publish a proxy or a folder" with
+  Favorites. In these commits an app's row names no project, so every app stands on No project; since the
+  session-and-project slice (M617) a published app stands on the island of the project its publishing session was
+  made in, its icon before that island's pages, and a Live app, or one published before that field, stays on No
+  project. Live holds only serving by hand: its header and count, one row "Publish a proxy or a folder" with
   Publish…, the step's two cards and forms; its list of serves, their tiles and Refresh preview retired on the Mac.
   Live is ONE region on the page, named by its header: its island is a plain container with no name of its own
   (DESIGN.md §9, corrected 2026-12-04, after the island and the dot had each said "Live").
@@ -72323,8 +72327,9 @@ AP-D7 (a) of *Apps and Pages*.
   again later stands in the later session's pile. Godview finds a pane's pages through its run's native session id
   (the model board's `local.nativeSessionId`, this desktop's runs) and `index.sessions`; one `index.apps.subscribe` per
   window is shared by every pile.
-- **Behind a port:** a session's apps: no app row names its session in these commits (M617 names the slice that
-  changes it). History's foot: the room has no foot slot,
+- **A session's apps:** no app row named its session in these commits; since the session-and-project slice (M617) a
+  pile holds the apps its session published too (a delegated session's at its root's pile), opened as the shelf opens
+  them, and History's pile with them. **Behind a port:** History's foot: the room has no foot slot,
   so the pile is in its head (a rosetta-room host input is owed).
 - **Ran:** contracts' registry (the bounds); fieldd's index-apps-mesh; field-app's session-stack, the Godview deck and
   pane-sticker files, history-host, history-view, css-class-rules, glyphs, ui-system-boundaries and design-system; the
@@ -72334,7 +72339,7 @@ AP-D7 (a) of *Apps and Pages*.
 
 ## AP-3 and AP-4 on the iPhone — the shelf on islands, and the open app's frame (M613)
 
-**(hashes at the land) · 8 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
+**(hashes at the land) · 14 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
 Favorites, Recent, each project; pages wear cards with their maker's seal" · "AP-3: DESIGN.md §8 and §9 — the phone's
 islands, a page's card, its seal and the globe, and Favorites' words" · "AP-4: the frame on the iPhone — the name opens
 the app's card with Share at its head, the star after it, ⋯'s verbs, the page's bands, the fold to a pill" · "AP-4: a
@@ -72343,7 +72348,13 @@ DESIGN.md §8 and §9 — the open app's frame on the iPhone, the app's card, an
 words' table lets the folders' file go — it left with the project folders at A3" · "AP-3, AP-4: the phone reads apps —
 `artifact.subscribe` through the home, apps drawn as icons on the islands and opened in the same frame; the star,
 Recent, Share and the kept store by target" · "AP-3, AP-4: DESIGN.md §8 and §9 — apps on the phone's islands and in its
-frame, and an app's honest states".
+frame, and an app's honest states" · "AP-3, AP-4: an app's live dot from its own row, and Versions for a published app —
+its kept versions asked of its own desktop" · "AP-3, AP-4: DESIGN.md §8 and §9 — an app's live dot from its row, and a
+published app's Versions on the phone" · "AP-3: DESIGN.md §8 — the phone's app icon is said by its name and then its
+marks, a serving app's dot "Serving"" · "AP-3: a serving app's icon says "Serving" — VoiceOver hears an app's name, then
+its serving dot and its globe" · "AP-3: DESIGN.md §8 first — a published app stands on its project's island on the
+phone, and the live dot marks a live server" · "AP-3: a published app stands on its project's island on the phone — the
+row says where it was made, and the live dot marks a live server".
 AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); PB-D8 (a); ruling 1's R5.
 
 - **What a person can do:** pull down for the shelf and find it on islands (Favorites, Recent, each project, No
@@ -72354,20 +72365,28 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   on scroll; an app's page keeps its own storage between opens, apart from every other app's. **The phone reads apps**
   (ruling 1's R5): the home's `artifact.subscribe` (a live server, a served folder, a published app) beside the pages'
   door, apps drawn as icons wearing their dealt picture fetched from under their own listener (else the fallback
-  squircle), on No project (in these commits an app's row names no project), in Favorites and in Recent by every
-  device's `openedAt`; an app whose desktop does not answer is greyed; search matches both. An app opens in the same
+  squircle), in Favorites and in Recent by every device's `openedAt`; a published app on the island of its project
+  when the phone has that project's name (its icon before the island's pages, the island in the project's ink; About
+  names the project), every other app on No project; an app whose desktop does not answer is greyed; search matches
+  both. A live server wears the live dot from its own row (green while it serves, the t4 mark while its desktop does
+  not answer, none otherwise; a served folder or a published app wears none), and VoiceOver says an app's name, then
+  "Serving" for its dot and "Public" for its globe. A published app's ⋯ holds Versions: its kept versions asked of its
+  own desktop through the home, newest first, the one on show marked; read only (showing and dropping a version are
+  `artifact.publish`, which a phone's grant never holds). An app opens in the same
   frame at the address its row holds, held to that origin, or its honest screen says why (offline, starting,
   removing, its source gone, failed, no address). Its star is the mark door's target form, its open is recorded at the
   home for Recent, its card's Share asks by its target, and its kept store is keyed by its target key.
-- **Not yet, and said:** search's strip and the pull's pour still draw pages alone; no app wears the cyan unopened mark
-  (the phone's news is the pages'); the live dot has no source on the phone; Versions and Open on ‹desktop› stand
-  behind a port that answers nothing; the status bar's own ink does not follow the top band. AP-D1's "changes shape
-  once" is not built (a page an agent publishes is a new app).
+- **Not yet, and said:** search's strip and the pull's pour still draw pages alone; no app wears the cyan unopened
+  mark (the phone's news is the pages'); Open on ‹desktop› and a page's Versions stand behind a port that answers
+  nothing; the status bar's own ink does not follow the top band. AP-D1's "changes shape once" is not built (a page an
+  agent publishes is a new app).
 - **Ran (labels in `reports/ios.md`):** the kit built for testing at each commit and alone at the frame's commit;
   FieldHome 921 and FieldProduct 428 passed at the frame's tip; FieldWeb 66 of 67 (its `w2` row fails at the base too);
   at the phone's last tip (`ios-r1-*`) FieldHome 935 and FieldProduct 433 passed, FieldWeb 67 of 68 (`w2`, as at the
   base); the walls, the iOS fixtures check (`artifact-view.valid.json` mirrored into the kit), the agent catalog's
-  literals and the web markers.
+  literals and the web markers. Later, with the rig identity made by FieldWebTests' own script: every bundle, 17 runs
+  and 3,404 tests (`ios-r1-full-2`, `ios-r1-full-3`), 16 bundles green and FieldDesign's SparkStar stills red; at the
+  phone's last tip FieldHome 941, FieldProduct 437 and FieldWeb 68 of 68 (`ios-r1-test-4`).
 - **Not verified:** nothing was seen on a screen, a simulator window or a device. No real home: the apps' door was
   read from a scripted door only, and no app loaded from a real origin through the phone's dials. No real share, no
   real mark, no real dealt picture's fetch and no real kept store (WebKit's removal replaced in the tests). A Release
@@ -72381,8 +72400,15 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   base. The last (`ios-r1-full-1`, at the phone's own tip): 14 of 17 runs green; FieldDesign's SparkStar stills (as at
   the base), FieldWeb's `w2` (as at the base) and FieldProduct's `RosterDialTests` timing row (2 of 8 runs under load;
   25 of 25 alone on the base and on the tip). No whole kit run has been made on the stacked tip.
-- **BEING BUILT (at these records; the lead flips this line at the land):** the phone slice's account of the three suites
-  still red on the kit's whole run (the kit's words, SparkStar's stills and FieldWeb's `w2`), read on the stacked tip.
+- **The kit's account, done (the phone slice's report, its check table):** of the four suites red on the first whole
+  run, two were the phone slice's own and are mended (the faint words' table; the kit's words, whose comments were
+  reworded before their commit), and both are green since. SparkStar's stills are red with the same 58 issues on the
+  unchanged base build too, at every load measured (alone and in whole runs, loads 4.7 to 81.5); their sources and
+  goldens are the base's, and no golden was re-blessed: this Mac's simulator draws them past their bound. FieldWeb's
+  `w2` passes, at the base and at the tip, when the run is handed the rig identity its suite's own script makes
+  (`make-rig-identity.sh`, with `/usr/bin/openssl`; no keychain and no `security` tool); without it it says the
+  identity was not made. One more row, W1 and W3, fails when its suite runs alone, at the base as at the tip, and
+  passes in the whole bundle. *Corrected 2026-12-04 (the records' third pass):* this line was marked BEING BUILT.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
@@ -72477,8 +72503,8 @@ AW-D1…AW-D8 (a) of *The App Window*; ruling 1's R6. The first two commits are 
   partition and proxy, `openInShim` inside a real installed app, and Install and Remove from ⋯ against the real
   installer are typechecked and read, not run; whether main's own connection holds `artifact.publish` for Show and
   Remove is read from the door's scopes, not called. `pnpm build` and its verifiers were not run for the slice;
-  `census:assert --strict` is red until its baseline names the window's new outputs (the preload, the html and the
-  strip's assets; the baseline is updated at the end of the stack, M617). `pnpm dev`'s new watch row has not run
+  `census:assert --strict` was red until its baseline named the window's new outputs; the baseline is written and
+  asserts OK (M617). `pnpm dev`'s new watch row has not run
   live. **Found:** a
   warm-hidden window is still a window, so `window-all-closed` waits up to 10 minutes after the last visible window
   closes; a quit cancelled at the census gate leaves the host quitting, so a later ⌘W destroys rather than hides until
@@ -72556,15 +72582,20 @@ IN-D1 (a), IN-D2 (c) (Electron's own app shim), IN-D3 (a); AT-D2 (a); the lead's
 
 ## The Apps Track — its rulings and seams: an app or a page, one AppTarget, the record's seal, and these records (M617)
 
-**(hashes at the land) · 7 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
+**(hashes at the land) · 12 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
 ruled (PB, AP of Apps and Pages, AW, IN, AT)" (written 2026-12-03 23:40Z) · "AT: one AppTarget — the word for an app or
 a page is declared once, in contracts' app-target.ts" · "AT: the stack's first check, three mends — a test's import, a
 test's cast, and the layout vector's row" · "AT: the stack's imports in order — four files where two slices' import
 lines met" · "AT: gen on the stacked tip — the generated Rust and the layout the hand merges took from one side" · "AT:
 three counting tests name what the track added — the fourth custody label, the app writer's two system tools, the dealt
-icons' document" · "AT mend: the fixtures test imports the installer's shapes once — two slices each added the line"
-(written 2026-12-04 (UTC)) · the `docs:` commits of this ledger, the roadmap, DECISIONS, the doors pages, README and
-`.env.example`.
+icons' document" · "AT mend: the fixtures test imports the installer's shapes once — two slices each added the line" ·
+"PB-1: a published app's row names the session that published it — contracts first, every field tolerant" · "PB-1: a
+published app remembers the session that published it — the tool door names the run's session, the row carries it, the
+door joins its project" · "PB-1 mend: the tool plane's lists and words hold the artifacts room — every agent's five rows,
+and the pages' words still close the sentence" · "PB-1: the Mac shelf and a session's stack read where a published app
+was made — its project's island, its session's pile" · "AT: the census baseline names the track's build outputs — the
+app's window, the dealt icons' document, and the chunks they split" (written 2026-12-04 (UTC)) · the `docs:` commits of
+this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README and `.env.example`.
 
 - **The lead's ruling 1 (2026-12-04 01:01Z; the lead's reading of AP-D1 (a) and James's words of 2026-12-01, not his
   pick):** what shape a thing wears is decided by the door its row comes from. A row of the `artifact.*` doors
@@ -72600,9 +72631,92 @@ icons' document" · "AT mend: the fixtures test imports the installer's shapes o
   updated at the end of the stack); the whole TypeScript suite red in 8 counting tests of 5 projects, every one a
   list counting what the track added on purpose: three mended by the lead ("AT: three counting tests…"), the window's
   text ramp mended since ("IN-2 mend: a held row in ⋯…"), the publish slice's tool-plane rows and dev-runner's census
-  row not mended in the commits these records list. At the eighty-fifth commit: verify's cheap stages each green
+  row not mended in the commits these records then listed (*corrected 2026-12-04, the records' third pass:* both are
+  mended since, "PB-1 mend: the tool plane's lists and words…" and "AT: the census baseline names…"). At the
+  eighty-fifth commit: verify's cheap stages each green
   (preflight, the walls, deps, retired names, the iOS fixtures, the web markers, the icons, `gen:check`) and the
-  stack's check green but for one duplicate import, mended ("AT mend: the fixtures test imports…").
-- **BEING BUILT (at these records; the lead flips this line at the land):** a published app names the session that
-  published it and its project, and the Mac's shelf and a session's stack read them: the app stands on its project's
-  island and in that session's pile (M611 and M612 say what these commits do without it).
+  stack's check green but for one duplicate import, mended ("AT mend: the fixtures test imports…"). At the hundred and
+  second commit ("AT: the census baseline names…"): the whole TypeScript suite green in every project
+  (`lead-final-tests-3`), the typecheck of every project green, and the census baseline written on that tree, asserting
+  OK; on that same tree before it, `pnpm gen` left nothing and `bundle:assert` was green.
+- **The session-and-project slice, done:** a published app's row names the agent session that last published it
+  (`ArtifactPublishedFacts.sessionId`, `rootSessionId`, replicated by its desktop) and the project that session was
+  made in (`projectKey`, `place`, `ink`, joined at the answering door from the root session's cwd, never
+  replicated), each field read tolerantly. `artifact_publish` and `artifact_update` name the calling run's session as
+  History knows it; a later publish from another session moves the app there; a person's publish, or showing an
+  earlier version, moves nothing. The Mac's shelf stands a published app on its project's island and a session's
+  stack holds the apps its session published (M611, M612; "PB-1: the Mac shelf and a session's stack read…"); the
+  phone places it the same way ("AP-3: a published app stands on its project's island on the phone…", M613). An app
+  published before the field, or while History could not name its session, names none and stands on No project
+  until it is published again. Tests: contracts' and fieldd's publish rows and `index-apps.e2e` over a real daemon
+  (the join by the root, none for an app published before the field, no path on any row), the tool plane's whole
+  file (20), field-app's apps-shelf, session-stack and made-apps, the kit's FieldProduct and FieldHome rows. Not seen
+  running. *Corrected 2026-12-04 (the records' third pass):* this line was marked BEING BUILT.
+
+## EL8: rosetta 0.1.13 — the publish's icon word, and the projection schema moves 30 to 31 (M618)
+
+**(hashes at the land) · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13 — the publish's icon
+word, and the projection schema moves 30 to 31". Upstream: v0.1.13 = npm-v0.1.13 = `a9f256ac8`, rosetta PR #71,
+squash-merged on rosetta's main on 2026-12-04 (its parent `6ae620354`).
+The track's petition RO-41, released; one Atlas `except` line rides it, at James's pick (a) of 2026-12-04 ("ice
+published, for atlas question, go with your lean"). The commit's own body is the event's record; what follows is read
+from it and, for the first start, from the source.
+
+- **What VibeField takes from it:** a native Claude Code publish keeps the word its request names for the artifact's
+  browser-tab icon (`icon`, else the older `favicon`; trimmed, lower-cased, at most 40 bytes of ASCII letters, digits,
+  hyphens and spaces), and a library entry answers it as `publication.icon`, the latest named word when a republish
+  names none. The projection schema moves 30 → 31 and Claude Code's normalizer 40 → 41; a schema 30 projection is not
+  migrated but rebuilt from its ledger. The protocol stays 30 (`publication.icon` is optional on the wire). Nothing in
+  this commit reads the new word: DECISIONS' AP row says where that read stands. No Swift file differs between
+  `594be3cb5` and `a9f256ac8`.
+- **What a person sees at the first start on 0.1.13 (read in the source; never run here over a data root 0.1.12 wrote;
+  how long it takes on a real data root is NOT measured).** 0.1.13 opens no schema 30 projection. Which of two paths
+  rebuilds it is decided by the enrollment record:
+  - **A record of stores (format 2): every data root that went through HR's split.** fieldd has written format 2 at its
+    first publish since HR-V2 (`index-record.ts`; a format-1 record is migrated in memory and written as format 2).
+    rosettad itself rebuilds, from each store's own ledger, every store whose projection holds another schema
+    version (`stores/rebuild.rs`, `needed`), on that store's engine thread before the engine opens it, one store at a
+    time (the daemon's one build turn), while the stores already open serve (`serve/daemon.rs`, `rebuild_alone`). The
+    daemon says ready once every engine has handed its parts, ended or begun its rebuild, so fieldd's supervisor reads
+    a daemon that serves and its phase is `ready`: nothing in fieldd says rebuilding. Until a store joins,
+    `/api/status` lists it `rebuilding` (its phase `backfilling`, not canonical), the daemon's phase is the first
+    non-live store's and `canonical_ready` is false, and the lists hold none of that store's sessions (its own
+    sessions route answers an empty page). The new projection replaces the old only once every runtime ledger
+    replayed cleanly; a store whose rebuild fails is listed `failed` with its error, its projection kept as it was,
+    and the others serve; a store that holds sessions with no ledger to give them back is refused before anything is
+    made. Should a format-2 daemon exit on rosetta's mismatch words instead, fieldd publishes `failed` and runs no
+    rebuild (`rosettad-supervisor.ts`, HR-V2's branch).
+  - **No record, an unreadable one, or format 1:** rosettad's serve exits on the mismatch, and fieldd's supervisor runs
+    `rosettad rebuild` over the same data root once, its phase `rebuilding` with the words "the index's projection is
+    schema 30 where this rosettad reads 31: rebuilding it from its ledger (the old one stands until the new one is
+    whole)", then serves; the index doors answer `UNAVAILABLE {service: "index", state: "rebuilding"}` meanwhile. A
+    rebuild that fails is `failed` with rosetta's own words, the old index untouched; a second mismatch right after a
+    rebuild is `failed` too.
+  - **The words a person reads.** On the format-2 path: History's room is open over the stores already served, a
+    rebuilding store's sessions absent until it joins; History's first-reading hold does not stand once a project is
+    listed; History's import sign reads the status as during any reading (what it says while a store rebuilds was not
+    worked through here); Godview's pane launcher lists what the index holds, under it its search readiness's line
+    ("History is being read", or "History is catching up · ‹n› of ‹m› sessions read"). On the format-1 path:
+    History's room has no answer and gives fieldd's words under its own ("The agent index is rebuilding: …");
+    Godview's pane launcher lists no past session and says "History is being read" (a `rebuilding` refusal reads as
+    building); Chat's thread reads it as coming back by itself. Nothing here says a rebuilt data root can be read by
+    0.1.12 again, and nothing was run to find out.
+- **The event (exact text edits and `pnpm install --no-frozen-lockfile`, never `pnpm siblings:pin`):**
+  `siblings.lock.json`'s rosetta revision (`a9f256ac806c794d226a0b10709741ab66a8719a`) and `release.npm` 0.1.13,
+  `release.swift` still 0.1.12; the two override rows in `pnpm-workspace.yaml` with their dated note; two
+  `minimumReleaseAgeExclude` rows for the 0.1.13 packages (published this day, inside pnpm's window of 1,440 minutes;
+  they may go once a day old, in a commit of their own); `PIN_EXPECTATIONS`' two rows; `pnpm-lock.yaml` by the install,
+  +25 −25, fifteen lines the two packages with the registry's integrities and ten not rosetta's: the Electron rows
+  (`electron`, `@electron/get`, `sumchecker`) take back the `(supports-color@7.2.0)` peer suffix they carried at 43.1.1
+  and lost at the EL8 to Electron 45 (M604), no package and no version moving with it; rosettad built from
+  `a9f256ac8` (`cargo build --release --locked --offline -p rosettad`, sha256 `85f3bb5cc105efa1…`).
+- **Ran (the commit's body, each through the lane's gate, in the committed shape):** rosetta's own read-back of the
+  published pair into a clean consumer (`check-packages.mjs --published`); the install (the supply-chain policy check
+  passing all 669 entries) and a frozen offline install after it; `siblings.mjs render --prod --check`;
+  `pnpm check:deps`; R23 `--enforce --require-rosetta` against the rosettad built (10 rows, its one standing warning,
+  acp) and `--literals`; `pnpm preflight` OK (the same warning); biome on `scripts/preflight.mjs`.
+- **Not run at this commit:** the typechecks, `pnpm gen:check`, fieldd's real-binary rows, the bundle and the census,
+  `pnpm verify` as one line, the smokes; they run on the lane's stacked tip, which is what lands. The first start
+  over a data root 0.1.12 wrote, by either path, was not run, and its time was not measured.
+- **BEING BUILT (at these records; the lead flips this line at the land):** the Swift plane's EL8: the lock's
+  `release.swift` and the kit's `let rosettaRelease` move from 0.1.12 to 0.1.13, with its own entry (M619).
