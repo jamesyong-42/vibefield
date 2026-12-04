@@ -427,8 +427,10 @@
   color: var(--vf-state-on-solid);
 }
 
+/* a row that is held (Installing…, Removing…, Installed) is words to be read: t3, as the frame's menu draws a row
+   that waits (frame/menu.css), never t4 (DESIGN.md §2.4) */
 .vf-appwin-menu button:disabled {
-  color: var(--vf-text-faint);
+  color: var(--vf-text-tertiary);
 }
 
 .vf-appwin-menu kbd {

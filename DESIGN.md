@@ -13482,6 +13482,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     state, whole (`AppInstallState`): **Install as App…**; **Installing…** or **Removing…**, held, while it runs;
     **Installed**, held, over **Remove**; and no row at all where installing is not offered (Windows, Linux, a build
     with no app writer). Its refusals are the installer's own sentences (§9 "Install as App"), on the refusal capsule.
+    A held row's words are read (they say what is happening), so they stand in t3, as the frame's menu draws a row
+    that waits (§2.4); the IN-2 rows that stood greyed in t4 are gone with the doors that now answer.
   - **The versions' sheet** (PB-1; *added 2026-12-04, IN-2 wiring*; no ruled mark draws it, so this is the smallest
     honest list). Versions… opens it where the card opens, as the card is drawn (the card's material, shadow and rise),
     320 wide: **Versions** (14/600) over the app's name (12, tertiary), then the kept versions newest first, at most
