@@ -46,6 +46,9 @@ export const AppVersion = z
     bytes: z.number().int().nonnegative(),
     publishedAt: z.number().int().nonnegative(),
     by: Publisher,
+    /** PB-3 — this version's vibefield.app.json declares the app's data (a room or a collection): while it is on show,
+     * the app's private serve carries `/.vibefield/v1`. */
+    data: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type AppVersion = z.infer<typeof AppVersion>;
@@ -226,6 +229,23 @@ export const ArtifactsListOutput = z
   .passthrough();
 export type ArtifactsListOutput = z.infer<typeof ArtifactsListOutput>;
 
+/** PB-3 — what the publish tools tell an agent of the app's data, so it learns `vf.*` where it publishes:
+ *  - declares: the folder's vibefield.app.json declares the app's data (a room in `uses`, or a collection in `rules`);
+ *    a published version that does serves `/.vibefield/v1` at the app's own address.
+ *  - collections: the collections it declares, as the data door will read them.
+ *  - stripped: what the tolerant reader dropped from its declaration, and why.
+ *  - guide: how to use it (the app API's briefing, as Markdown): on every preview, and on a publish whose folder
+ *    declares nothing yet. */
+export const PublishAppData = z
+  .object({
+    declares: z.boolean(),
+    collections: z.array(z.string().max(64)).max(32),
+    stripped: z.array(z.string().max(200)).max(APP_PUBLISH.PROBLEMS).optional(),
+    guide: z.string().max(16_384).optional(),
+  })
+  .passthrough();
+export type PublishAppData = z.infer<typeof PublishAppData>;
+
 export const ArtifactPreviewInput = z.object({ folder: BuiltFolder }).passthrough();
 export type ArtifactPreviewInput = z.infer<typeof ArtifactPreviewInput>;
 
@@ -242,6 +262,8 @@ export const ArtifactPreviewOutput = z
     unscanned: z.array(z.string().max(APP_PUBLISH.PATH_BYTES)).max(APP_PUBLISH.PROBLEMS).optional(),
     /** entries whose name begins with `.` (but `.well-known`): never read and never kept */
     skipped: z.number().int().nonnegative().optional(),
+    /** PB-3 — the app's data, as the folder declares it, with the guide */
+    appData: PublishAppData.optional(),
   })
   .passthrough();
 export type ArtifactPreviewOutput = z.infer<typeof ArtifactPreviewOutput>;
@@ -271,6 +293,8 @@ export const ArtifactPublishOutput = z
     unchanged: z.literal(true).optional(),
     /** entries whose name begins with `.` (but `.well-known`): never read and never kept */
     skipped: z.number().int().nonnegative().optional(),
+    /** PB-3 — the app's data, as the published version declares it (the guide only while it declares nothing) */
+    appData: PublishAppData.optional(),
   })
   .passthrough();
 export type ArtifactPublishOutput = z.infer<typeof ArtifactPublishOutput>;
@@ -412,38 +436,36 @@ export type ShareBoard = z.infer<typeof ShareBoard>;
 
 // ── the one question PB-3's data calls ask: did this request come through the public door? ──
 
-/** The headers the serve engine sets (truffle 0.7.31): `Tailscale-Funnel-Request: ?1` on every request that came
- * through a public serve, and the caller's login on a request through a tailnet serve. Every `Tailscale-*` header a
- * caller sent is stripped before either is set. Lowercase, as Node spells received headers. */
+/** The header the serve engine sets (truffle 0.7.31) on every request that came through a public serve
+ * (`Tailscale-Funnel-Request: ?1`), having stripped every `Tailscale-*` header a caller sent; and the login it stamps
+ * on a request through a tailnet serve. Lowercase, as Node spells received headers. */
 export const DOOR_HEADERS = {
   FUNNEL: "tailscale-funnel-request",
   FUNNEL_VALUE: "?1",
   LOGIN: "tailscale-user-login",
 } as const;
 
-/** A request as `cameThroughPublicDoor` reads it: its headers (Node's `IncomingHttpHeaders` fits) and, when known, the
- * path it was served at before any prefix was stripped. */
+/** A request as `cameThroughPublicDoor` reads it: the door its route names, when the reader has one (the data door's
+ * route secret carries `p` or `g`), its headers (Node's `IncomingHttpHeaders` fits) and, when known, the path it was
+ * served at before any prefix was stripped. */
 export interface DoorRequest {
+  readonly routeDoor?: "private" | "public";
   readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>;
   readonly path?: string;
 }
 
-/** Whether a request came through the public door, and so names NOBODY (PB-L5, PB-D6 (a)). It is true unless the
- * request PROVABLY came through a private door with a login:
- *  - the funnel header is present, whatever its value;
- *  - the login header is missing, empty, or sent more than once (a missing login is nobody, never the owner);
- *  - its path is under PUBLIC_SHARE.PATH_PREFIX.
- * So a same-uid process that dials a loopback port and types headers can only make itself LESS than the owner. This is
- * the belt: the authority is the route a request arrived on, whose secret path only the serve's config holds
- * (PB-L18, as `product-api.ts` reads `/t/<secret>`). */
+/** THE one answer to "did this request come through the public door" (PB-L5, PB-D6 (a)), the data door's
+ * (`app-data-door.ts`, its default `AppDataPublicDoor`) and any later reader's. True when the route says public, when
+ * the engine's public mark is present (whatever its value), or when the path is under PUBLIC_SHARE.PATH_PREFIX. Each
+ * of these only NARROWS a call to a guest; none widens one.
+ *
+ * It does NOT read the login. A call through the private door with no login, an empty one or two, is not a guest: it
+ * is NOBODY, refused by the data service (`REFUSED no-login`), never the owner. *Corrected 2026-12-04 (PB-3's wiring,
+ * the lead's ask 4): this function read a missing login as the public door, which would have made such a call a guest;
+ * the data door had not wired it for that reason. The two now say the same.* The authority stays the route a request
+ * arrived on, whose secret only the serve's config holds (PB-L18). */
 export function cameThroughPublicDoor(request: DoorRequest): boolean {
-  const header = (name: string): readonly string[] => {
-    const value = request.headers[name];
-    if (value === undefined) return [];
-    return typeof value === "string" ? [value] : value;
-  };
-  if (header(DOOR_HEADERS.FUNNEL).length > 0) return true;
-  const login = header(DOOR_HEADERS.LOGIN);
-  if (login.length !== 1 || (login[0] ?? "").trim() === "") return true;
+  if (request.routeDoor === "public") return true;
+  if (request.headers[DOOR_HEADERS.FUNNEL] !== undefined) return true;
   return request.path?.startsWith(PUBLIC_SHARE.PATH_PREFIX) === true;
 }

@@ -3823,6 +3823,39 @@ export const SERVED_TOOLS = [
         "skipped": {
           "type": "integer",
           "minimum": 0
+        },
+        "appData": {
+          "type": "object",
+          "properties": {
+            "declares": {
+              "type": "boolean"
+            },
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxItems": 32
+            },
+            "stripped": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "maxItems": 16
+            },
+            "guide": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "declares",
+            "collections"
+          ],
+          "additionalProperties": true
         }
       },
       "required": [
@@ -3902,6 +3935,39 @@ export const SERVED_TOOLS = [
         "skipped": {
           "type": "integer",
           "minimum": 0
+        },
+        "appData": {
+          "type": "object",
+          "properties": {
+            "declares": {
+              "type": "boolean"
+            },
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxItems": 32
+            },
+            "stripped": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "maxItems": 16
+            },
+            "guide": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "declares",
+            "collections"
+          ],
+          "additionalProperties": true
         }
       },
       "required": [
@@ -3980,6 +4046,39 @@ export const SERVED_TOOLS = [
         "skipped": {
           "type": "integer",
           "minimum": 0
+        },
+        "appData": {
+          "type": "object",
+          "properties": {
+            "declares": {
+              "type": "boolean"
+            },
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxItems": 32
+            },
+            "stripped": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "maxItems": 16
+            },
+            "guide": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "declares",
+            "collections"
+          ],
+          "additionalProperties": true
         }
       },
       "required": [

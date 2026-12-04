@@ -141,6 +141,10 @@ export const ArtifactPublishedFacts = z
     version: z.number().int().positive().safe(),
     versions: z.number().int().positive().safe(),
     by: z.enum(["agent", "person"]),
+    /** PB-3 — the version on show declares the app's data (its vibefield.app.json names a room or a collection), so
+     * its private serve carries the data route (`/.vibefield/v1`). Never the route itself: its secret is per boot and
+     * is never written down. */
+    data: z.literal(true).optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactPublishedFacts = z.infer<typeof ArtifactPublishedFacts>;

@@ -7,7 +7,12 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { Socket } from "node:net";
-import { APP_API, APP_DATA_LIMITS, type ServeAppApi } from "@vibefield/contracts";
+import {
+  APP_API,
+  APP_DATA_LIMITS,
+  cameThroughPublicDoor,
+  type ServeAppApi,
+} from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
 import { VF_LIBRARY_CLASSIC, VF_LIBRARY_MODULE } from "./app-data-library";
 import {
@@ -32,9 +37,10 @@ import {
 // BYTES: a JSON answer of a few KB and the library's text are what cross Node here, as the product door's JSON does;
 // an app's files are the edge's (PB-L17), never this door's.
 
-/** Whether a call came through the public door: PB-2's port (the public door's own function). Until it lands, the
- * route's own word or the edge's public mark (`Tailscale-Funnel-Request`, which truffle sets on a public serve's
- * requests and strips from every tailnet serve's) says so. Either one narrows a call to a guest; neither widens one. */
+/** Whether a call came through the public door. The default is contracts' `cameThroughPublicDoor` (publish.ts), the one
+ * function for it: the route's own word or the edge's public mark (`Tailscale-Funnel-Request`, which truffle sets on a
+ * public serve's requests and strips from every tailnet serve's). Either one narrows a call to a guest; neither widens
+ * one. A private call with no login is nobody, which the service refuses (`no-login`), never a guest. */
 export interface AppDataPublicDoor {
   cameThroughPublicDoor(request: {
     routeDoor: "private" | "public";
@@ -42,10 +48,7 @@ export interface AppDataPublicDoor {
   }): boolean;
 }
 
-export const HEADER_PUBLIC_DOOR: AppDataPublicDoor = {
-  cameThroughPublicDoor: ({ routeDoor, headers }) =>
-    routeDoor === "public" || headers["tailscale-funnel-request"] !== undefined,
-};
+export const HEADER_PUBLIC_DOOR: AppDataPublicDoor = { cameThroughPublicDoor };
 
 export interface AppDataDoorOptions {
   service: AppDataService;

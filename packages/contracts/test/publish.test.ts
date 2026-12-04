@@ -272,24 +272,27 @@ describe("PB-2 — a share's view, its link and its states", () => {
   });
 });
 
-describe("PB-2 — cameThroughPublicDoor: anything not provably private names nobody", () => {
+describe("cameThroughPublicDoor: the route, the engine's public mark or a public path; never the login", () => {
   const login = { "tailscale-user-login": "you@example.com" };
 
-  it("a private door's request with one login is not the public door's", () => {
+  it("a private route's call is not the public door's, with or without a login", () => {
     expect(cameThroughPublicDoor({ headers: login })).toBe(false);
+    expect(cameThroughPublicDoor({ routeDoor: "private", headers: login })).toBe(false);
     expect(cameThroughPublicDoor({ headers: login, path: "/.vibefield/v1/me" })).toBe(false);
+    // a missing, empty or doubled login is NOBODY, refused by the data service: never read here as a guest
+    expect(cameThroughPublicDoor({ routeDoor: "private", headers: {} })).toBe(false);
+    expect(cameThroughPublicDoor({ headers: { "tailscale-user-login": " " } })).toBe(false);
+    expect(cameThroughPublicDoor({ headers: { "tailscale-user-login": ["a@x", "b@x"] } })).toBe(
+      false,
+    );
   });
 
-  it("the funnel header, a missing, empty or doubled login, or a public path all read as the public door", () => {
+  it("the public route, the funnel header whatever its value, or a public path read as the public door", () => {
+    expect(cameThroughPublicDoor({ routeDoor: "public", headers: login })).toBe(true);
     expect(cameThroughPublicDoor({ headers: { ...login, "tailscale-funnel-request": "?1" } })).toBe(
       true,
     );
     expect(cameThroughPublicDoor({ headers: { ...login, "tailscale-funnel-request": "?0" } })).toBe(
-      true,
-    );
-    expect(cameThroughPublicDoor({ headers: {} })).toBe(true);
-    expect(cameThroughPublicDoor({ headers: { "tailscale-user-login": " " } })).toBe(true);
-    expect(cameThroughPublicDoor({ headers: { "tailscale-user-login": ["a@x", "b@x"] } })).toBe(
       true,
     );
     expect(cameThroughPublicDoor({ headers: login, path: `/s/${key}/.vibefield/v1/me` })).toBe(
