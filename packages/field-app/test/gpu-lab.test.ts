@@ -17,8 +17,14 @@ describe("the GPU pieces' lab reads what a page's address asks of it", () => {
 
   it("mounts each scene by its name, by day unless the address says the night", () => {
     for (const scene of GPU_LAB_SCENES) {
-      expect(gpuLabAskOf(`?lab=${scene}`)).toEqual({ scene, chat: "list", dark: false });
+      expect(gpuLabAskOf(`?lab=${scene}`)).toEqual({
+        scene,
+        chat: "list",
+        dark: false,
+        flatFaces: false,
+      });
       expect(gpuLabAskOf(`?lab=${scene}&theme=dark`)?.dark).toBe(true);
+      expect(gpuLabAskOf(`?lab=${scene}&faces=flat`)?.flatFaces).toBe(true);
     }
   });
 

@@ -1,3 +1,4 @@
+import { SparkFaceRenderer } from "@vibefield/design-kit/spark-face";
 import { type ReactElement, useEffect } from "react";
 import { ChatPreview } from "./ChatPreview";
 import { ComposerLinePlate } from "./ComposerLinePreview";
@@ -14,11 +15,14 @@ import { HeadPlate } from "./HeadPreview";
 //             with no thread chosen the night.
 //   chrome    the head and the line over a ground that moves, as a desk under a pan does: what the floating pieces'
 //             material costs each frame.
+//   blank     nothing at all: what the lab's own window and its frame count cost, the floor under every other scene.
 //
 // A scene is the catalog's own plate, so it is the product's markup and CSS by the catalog's law; the lab adds only
-// the window-sized box (`styles/gpu-lab.css`). `&theme=dark` turns the page's theme.
+// the window-sized box (`styles/gpu-lab.css`). `&theme=dark` turns the page's theme. `&faces=flat` draws every face
+// as the flat star (the face's own adapter), so a scene can be read without the star engine: what is left is what
+// everything else on the plate costs.
 
-export const GPU_LAB_SCENES = ["chat", "chrome"] as const;
+export const GPU_LAB_SCENES = ["chat", "chrome", "blank"] as const;
 export type GpuLabScene = (typeof GPU_LAB_SCENES)[number];
 
 export interface GpuLabAsk {
@@ -26,6 +30,8 @@ export interface GpuLabAsk {
   /** Chat's state where the scene is Chat; the list where the address names none it knows */
   readonly chat: ChatState;
   readonly dark: boolean;
+  /** every face the flat star: the scene without the star engine */
+  readonly flatFaces: boolean;
 }
 
 /** What a page's query asks of the lab, or null where it asks for the catalog. PURE. */
@@ -34,7 +40,12 @@ export function gpuLabAskOf(search: string): GpuLabAsk | null {
   const scene = GPU_LAB_SCENES.find((each) => each === query.get("lab"));
   if (scene === undefined) return null;
   const chat = CHAT_STATES.find((each) => each === query.get("state")) ?? "list";
-  return { scene, chat, dark: query.get("theme") === "dark" };
+  return {
+    scene,
+    chat,
+    dark: query.get("theme") === "dark",
+    flatFaces: query.get("faces") === "flat",
+  };
 }
 
 export function GpuLab({ ask }: { ask: GpuLabAsk }): ReactElement {
@@ -44,18 +55,26 @@ export function GpuLab({ ask }: { ask: GpuLabAsk }): ReactElement {
     root.setAttribute("data-theme", ask.dark ? "dark" : "light");
   }, [ask.dark]);
   return (
+    <SparkFaceRenderer renderer={ask.flatFaces ? "flat" : "auto"}>
+      <GpuLabScene ask={ask} />
+    </SparkFaceRenderer>
+  );
+}
+
+function GpuLabScene({ ask }: { ask: GpuLabAsk }): ReactElement {
+  return (
     <div className="vf-ds-gpu-lab" data-scene={ask.scene}>
       {ask.scene === "chat" ? (
         <div className="vf-ds-chat-plate" data-state={ask.chat}>
           <ChatPreview state={ask.chat} />
         </div>
-      ) : (
+      ) : ask.scene === "chrome" ? (
         <>
           <div className="vf-ds-gpu-lab__ground" aria-hidden="true" />
           <HeadPlate state="top" />
           <ComposerLinePlate state="rest" />
         </>
-      )}
+      ) : null}
     </div>
   );
 }

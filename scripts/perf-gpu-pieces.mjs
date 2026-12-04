@@ -20,7 +20,7 @@
 // display's. `--window shown` puts the window on the display, never focused, at the display's own rate: the rows to
 // read for what the GPU process and the compositor do. Say so before a shown run on a Mac someone is using.
 //
-// A scene is `name` or `name?query` (the lab's own: `state=` for Chat's plate, `theme=dark`).
+// A scene is `name` or `name?query` (the lab's own: `state=` for Chat's plate, `theme=dark`, `faces=flat`).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
