@@ -558,6 +558,7 @@ export class AppsMesh extends EventEmitter {
       fold,
       this.#opts.intents?.of(fold.foldKey),
       this.#opts.joinProject(servingDevice, rootSessionId ?? sessionId),
+      this.#pageIcon(fold),
     );
   }
 
