@@ -34,6 +34,7 @@ import {
   APP_PUBLISH,
   type AppVersion,
   type ArtifactPreviewOutput,
+  type ArtifactPublishedFacts,
   type ArtifactPublishOutput,
   type ArtifactStatus,
   type ArtifactsListApp,
@@ -43,6 +44,7 @@ import {
   madeAppServeHeaders,
   PUBLISHED_APP_REGISTRY_FILE,
   PublishedAppRecord,
+  type PublishedAppSession,
   PublishedAppsRegistry,
   type PublishProblem,
   readAppDataDeclaration,
@@ -55,13 +57,17 @@ import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/log
 import { ulid } from "@vibefield/users";
 import { APP_DATA_BRIEFING } from "./app-data-briefing";
 import type { KeptArtifactParams } from "./artifact-service";
+import type { AppProjectJoin } from "./index-apps-mesh";
 import { RpcCallError } from "./native-link";
 import type { KeepVersionArgs, KeepVersionValue } from "./workspace/protocol";
 
-/** Who asks: an agent run, under its Agent Profiles, or the person at a window. */
+/** Who asks: an agent run, under its Agent Profiles, or the person at a window.
+ *  - session: PB-1 (2026-12-04) — the agent's session as History names it, when the tool door could read it; a
+ *    publish that names one moves the app to that session (`PublishedAppRecord.session`). A person's names none. */
 export interface PublishCaller {
   readonly by: "agent" | "person";
   readonly profiles: readonly string[];
+  readonly session?: PublishedAppSession;
 }
 
 /** The files worker's half (workspace supervisor `keepVersion`). */
@@ -185,7 +191,6 @@ function notYours(): RpcCallError {
   );
 }
 
-/** The app's serve headers from its manifest's hosts (DR-D3 (a)); a policy that cannot be composed is the closed one. */
 /** PB-3 — what a folder's vibefield.app.json declares of the app's data (contracts' `readAppDataDeclaration`, the data
  * door's own reader): it declares when `uses` names a room or `rules` a collection. */
 export function appDataOf(manifest: unknown): {
@@ -209,6 +214,33 @@ function withData(version: AppVersion, declares: boolean): AppVersion {
   return declares ? { ...rest, data: true } : rest;
 }
 
+/** PB-1 — the session an app's row names (`ArtifactPublishedFacts.sessionId`, `rootSessionId`), from its record. */
+function publishedSessionFacts(session: PublishedAppSession): {
+  sessionId: string;
+  rootSessionId?: string;
+} {
+  return {
+    sessionId: session.sessionId,
+    ...(session.rootSessionId !== undefined ? { rootSessionId: session.rootSessionId } : {}),
+  };
+}
+
+/** PB-1 (2026-12-04; AP-D5 (a)) — a published app's row with its project joined at the answering door: from the root of
+ * the session that last published it, on the app's own desktop, through the made fold's join (daemon.ts'
+ * `appProjectOf`). A row's own project (a replicated claim) is never read. A row that names no session, or whose
+ * session's project is unknown, joins none: the app stands on No project. */
+export function publishedWithProject(
+  published: ArtifactPublishedFacts,
+  device: string,
+  projectOf: (device: string, rootSessionId: string) => AppProjectJoin | undefined,
+): ArtifactPublishedFacts {
+  const { projectKey: _key, place: _place, ink: _ink, ...facts } = published;
+  const root = facts.rootSessionId ?? facts.sessionId;
+  const project = root === undefined ? undefined : projectOf(device, root);
+  return project === undefined ? facts : { ...facts, ...project };
+}
+
+/** The app's serve headers from its manifest's hosts (DR-D3 (a)); a policy that cannot be composed is the closed one. */
 export function publishedHeaders(network: readonly string[]): ServeHeader[] {
   const manifest = VibefieldAppManifest.safeParse({ network: [...network] });
   const policy = madeAppPolicyFromManifest(manifest.success ? manifest.data : {});
@@ -251,7 +283,13 @@ export class PublishService {
       const statuses = new Map(this.#opts.artifacts.statuses().map((s) => [s.artifactId, s]));
       for (const app of this.#apps.values()) {
         const status = statuses.get(app.artifactId);
-        if (status?.published?.version === app.current && status.title === app.title) continue;
+        if (
+          status?.published?.version === app.current &&
+          status.title === app.title &&
+          status.published.sessionId === app.session?.sessionId &&
+          status.published.rootSessionId === app.session?.rootSessionId
+        )
+          continue;
         try {
           await this.#serve(app);
         } catch (error) {
@@ -332,6 +370,8 @@ export class PublishService {
       if (!kept.ok || kept.digest === undefined) throw folderRefusal(kept.problems);
       const now = this.#now();
       const title = params.name ?? manifest.name ?? app?.title ?? folderName(params.folder);
+      // PB-1 — the session that publishes it now, else the one that last did (a person's publish names none)
+      const session = params.caller.session ?? app?.session;
       const same = app?.versions.find((v) => v.digest === kept.digest);
       let version: number;
       if (app !== undefined && same !== undefined) {
@@ -340,7 +380,14 @@ export class PublishService {
         const versions = app.versions.map((v) =>
           v.version !== version ? v : withData(v, appData.declares),
         );
-        app = { ...app, title, current: version, versions, updatedAt: now };
+        app = {
+          ...app,
+          title,
+          current: version,
+          versions,
+          ...(session !== undefined ? { session } : {}),
+          updatedAt: now,
+        };
       } else {
         version = app?.next ?? 1;
         const entry: AppVersion = {
@@ -362,6 +409,7 @@ export class PublishService {
           artifactId,
           title,
           origin: app?.origin ?? { by: params.caller.by, profiles: [...params.caller.profiles] },
+          ...(session !== undefined ? { session } : {}),
           current: version,
           next: version + 1,
           versions,
@@ -577,6 +625,8 @@ export class PublishService {
         by: shown.by,
         // PB-3 — the version on show declares data: its private serve carries the data route (artifact-service.ts)
         ...(shown.data === true ? { data: true as const } : {}),
+        // PB-1 — the session that last published it: its row stands in that session's project and at its foot
+        ...(app.session !== undefined ? publishedSessionFacts(app.session) : {}),
       },
     });
   }

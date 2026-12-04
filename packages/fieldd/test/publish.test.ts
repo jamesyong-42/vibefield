@@ -22,10 +22,19 @@ import {
   type ServeAppApi,
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { type ArtifactServeBridge, ArtifactService } from "../src/artifact-service";
+import {
+  type ArtifactServeBridge,
+  ArtifactService,
+  parseCatalogSlice,
+} from "../src/artifact-service";
 import type { ObservedServe, ServeSpec, ServeState } from "../src/mesh-client";
 import { RpcCallError } from "../src/native-link";
-import { mayChange, PublishService, problemWords } from "../src/publish-service";
+import {
+  mayChange,
+  PublishService,
+  problemWords,
+  publishedWithProject,
+} from "../src/publish-service";
 import { createArtifactsVerbs } from "../src/tool-plane/rooms/artifacts/verbs";
 import { isRootAbsolute, rootAbsoluteUrls } from "../src/workspace/host/absolute-urls";
 import { keepVersion } from "../src/workspace/host/keep-version";
@@ -529,5 +538,174 @@ describe("PB-3 — a published app carries its data route", () => {
     expect(served).toMatchObject({ key: id, name: "Trips", version: 1 });
     expect(readFileSync(join(served?.folder ?? "", "vibefield.app.json"), "utf8")).toBe(DATA_APP);
     expect(w.artifacts.keptIntent(id)?.listenPort).toBeGreaterThan(0);
+  });
+});
+
+// PB-1 (2026-12-04; AP-D5 (a) a thing stands on its project's island, AP-D7 (a) what a session made stands at
+// its foot) — a published app names the agent session that last published it, as the made fold's rows name a page's;
+// its project is joined at the answering door, never replicated.
+describe("PB-1 — a published app names the session that published it", () => {
+  const sessionA = { sessionId: "ses-a", rootSessionId: "ses-root" };
+  const sessionB = { sessionId: "ses-b" };
+  const facts = (w: ReturnType<typeof world>, id: string) =>
+    w.artifacts.statuses().find((s) => s.artifactId === id)?.published;
+
+  it("an agent's publish names its session; a person's moves nothing; a later one from another session moves it", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({
+      folder: dist,
+      caller: { ...agent(), session: sessionA },
+    });
+    expect(facts(w, id)).toEqual({
+      version: 1,
+      versions: 1,
+      by: "agent",
+      sessionId: "ses-a",
+      rootSessionId: "ses-root",
+    });
+    const file = join(w.dataDir, ...LAYOUT.REGISTRIES_DIR, PUBLISHED_APP_REGISTRY_FILE);
+    expect(JSON.parse(readFileSync(file, "utf8")).apps[0].session).toEqual(sessionA);
+    // the person publishes a later version: it names no session, so the app stays where it stood
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
+    await w.publish.publish({ folder: dist, id, caller: { by: "person", profiles: [] } });
+    expect(facts(w, id)).toMatchObject({ version: 2, by: "person", sessionId: "ses-a" });
+    // an agent whose session History has not read names none either
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v3</p>`);
+    await w.publish.publish({ folder: dist, id, caller: agent() });
+    expect(facts(w, id)).toMatchObject({
+      version: 3,
+      sessionId: "ses-a",
+      rootSessionId: "ses-root",
+    });
+    // a later version from another session moves it there, root and all
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v4</p>`);
+    await w.publish.publish({ folder: dist, id, caller: { ...agent(), session: sessionB } });
+    expect(facts(w, id)?.sessionId).toBe("ses-b");
+    expect(facts(w, id)?.rootSessionId).toBeUndefined();
+    // showing an earlier version keeps the app where its last publish put it
+    await w.publish.show(id, 1);
+    expect(facts(w, id)).toMatchObject({ version: 1, sessionId: "ses-b" });
+  });
+
+  it("an app published before the field, or with a session that cannot be read, names none: No project", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    expect(facts(w, id)).toEqual({ version: 1, versions: 1, by: "agent" });
+    const file = join(w.dataDir, ...LAYOUT.REGISTRIES_DIR, PUBLISHED_APP_REGISTRY_FILE);
+    const before = JSON.parse(readFileSync(file, "utf8"));
+    expect(before.apps[0].session).toBeUndefined();
+    // the same bytes published again from a session name it
+    await w.publish.publish({ folder: dist, id, caller: { ...agent(), session: sessionA } });
+    expect(facts(w, id)?.sessionId).toBe("ses-a");
+    // a record whose session cannot be read loses the session, never the app, and a restart re-points the row
+    const hostile = JSON.parse(readFileSync(file, "utf8"));
+    hostile.apps[0].session = { sessionId: "" };
+    writeFileSync(file, JSON.stringify(hostile));
+    const reread = new PublishService({
+      dataDir: w.dataDir,
+      files: { keep: keepVersion },
+      artifacts: w.artifacts,
+      linked: () => true,
+    });
+    await reread.start();
+    expect(reread.versions(id).current).toBe(1);
+    expect(facts(w, id)).toEqual({ version: 1, versions: 1, by: "agent" });
+  });
+
+  it("the room names the calling run's session, and a lookup that fails loses the session, never the publish", async () => {
+    const w = world();
+    const asked: string[] = [];
+    const room = createArtifactsVerbs({
+      publish: w.publish,
+      sessionOf: async (runtimeRunId) => {
+        asked.push(runtimeRunId);
+        if (runtimeRunId === "run-broken") throw new Error("History is not ready");
+        return runtimeRunId === "run-1" ? sessionA : undefined;
+      },
+    });
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const out = await room.artifact_publish(
+      { runtimeRunId: "run-1", profiles: ["work"] },
+      {
+        folder: dist,
+      },
+    );
+    expect(facts(w, out.id)).toMatchObject({ sessionId: "ses-a", rootSessionId: "ses-root" });
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
+    const updated = await room.artifact_update(
+      { runtimeRunId: "run-broken", profiles: ["work"] },
+      { id: out.id, folder: dist },
+    );
+    expect(updated.version).toBe(2);
+    expect(facts(w, out.id)?.sessionId).toBe("ses-a");
+    // a preview and a list ask nothing of History
+    await room.artifact_preview({ runtimeRunId: "run-2", profiles: [] }, { folder: dist });
+    await room.artifacts_list({ runtimeRunId: "run-2", profiles: [] }, {});
+    expect(asked).toEqual(["run-1", "run-broken"]);
+  });
+
+  it("its desktop replicates the session and never a project; the answering door joins the project from the root", () => {
+    const entry = {
+      artifactId: ID,
+      title: "Trips",
+      kind: "folder",
+      originDeviceId: "dev-a",
+      originBootId: "boot-a",
+      advertisedAvailability: "starting",
+      availabilityAt: 1,
+      publishedAt: 1,
+      updatedAt: 1,
+      published: {
+        version: 1,
+        versions: 1,
+        by: "agent",
+        data: true,
+        sessionId: "ses-a",
+        rootSessionId: "ses-root",
+        // a peer's own word for the project is never kept
+        projectKey: "r:someone-elses",
+        ink: 3,
+      },
+    };
+    const parsed = parseCatalogSlice("dev-a", { v: 1, artifacts: [entry] });
+    expect(parsed.ok && parsed.entries[0]?.published).toEqual({
+      version: 1,
+      versions: 1,
+      by: "agent",
+      sessionId: "ses-a",
+      rootSessionId: "ses-root",
+    });
+    const joined: Array<[string, string]> = [];
+    const projectOf = (device: string, root: string) => {
+      joined.push([device, root]);
+      return root === "ses-root" ? { projectKey: "r:trips", ink: 5 } : undefined;
+    };
+    expect(publishedWithProject(entry.published as never, "dev-a", projectOf)).toEqual({
+      version: 1,
+      versions: 1,
+      by: "agent",
+      data: true,
+      sessionId: "ses-a",
+      rootSessionId: "ses-root",
+      projectKey: "r:trips",
+      ink: 5,
+    });
+    // a session that is its own root joins by itself; an unknown project, or no session, joins none
+    expect(
+      publishedWithProject(
+        { version: 1, versions: 1, by: "agent", sessionId: "ses-b", projectKey: "r:stale" },
+        "dev-b",
+        projectOf,
+      ),
+    ).toEqual({ version: 1, versions: 1, by: "agent", sessionId: "ses-b" });
+    expect(
+      publishedWithProject({ version: 1, versions: 1, by: "person" }, "dev-a", projectOf),
+    ).toEqual({ version: 1, versions: 1, by: "person" });
+    expect(joined).toEqual([
+      ["dev-a", "ses-root"],
+      ["dev-b", "ses-b"],
+    ]);
   });
 });

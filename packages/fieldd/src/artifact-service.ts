@@ -2467,6 +2467,13 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
             version: entry.published.version,
             versions: entry.published.versions,
             by: entry.published.by,
+            // PB-1 — the session that last published it is replicated; its project is every door's own join
+            ...(entry.published.sessionId !== undefined
+              ? { sessionId: entry.published.sessionId }
+              : {}),
+            ...(entry.published.rootSessionId !== undefined
+              ? { rootSessionId: entry.published.rootSessionId }
+              : {}),
           },
         }
       : {}),

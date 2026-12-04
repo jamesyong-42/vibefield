@@ -8,6 +8,7 @@ import type {
   ArtifactUnpublishInput,
   ArtifactUnpublishOutput,
   ArtifactUpdateInput,
+  PublishedAppSession,
 } from "@vibefield/contracts";
 import { RpcCallError } from "../../../native-link";
 import type { PublishCaller, PublishService } from "../../../publish-service";
@@ -25,9 +26,13 @@ export interface ArtifactsCaller {
   readonly profiles: readonly string[];
 }
 
-/** fieldd's own service, as the room needs it (daemon.ts hands the real one; tests a fake). */
+/** fieldd's own service, as the room needs it (daemon.ts hands the real one; tests a fake).
+ *  - sessionOf: PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — the calling run's session as History names it (its id and
+ *    its root), read when it publishes, so the app stands in that session's project and at its foot. Undefined when
+ *    History has not read the session (or is off): the publish goes ahead and names none. */
 export interface ArtifactsDeps {
   readonly publish: Pick<PublishService, "list" | "preview" | "publish" | "unpublish">;
+  readonly sessionOf?: (runtimeRunId: string) => Promise<PublishedAppSession | undefined>;
 }
 
 export interface ArtifactsVerbs {
@@ -80,6 +85,16 @@ const asAgent = (caller: ArtifactsCaller): PublishCaller => ({
 });
 
 export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
+  /** The publishing caller, with its session when History names it: a lookup that fails loses the session, never the
+   * publish. */
+  const publishing = async (caller: ArtifactsCaller): Promise<PublishCaller> => {
+    const session =
+      deps.sessionOf === undefined
+        ? undefined
+        : await deps.sessionOf(caller.runtimeRunId).catch(() => undefined);
+    return { ...asAgent(caller), ...(session !== undefined ? { session } : {}) };
+  };
+
   return {
     async artifacts_list(caller) {
       return { apps: deps.publish.list(asAgent(caller)) };
@@ -94,7 +109,7 @@ export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
       return await deps.publish.publish({
         folder: input.folder,
         ...(input.name !== undefined ? { name: input.name } : {}),
-        caller: asAgent(caller),
+        caller: await publishing(caller),
       });
     },
 
@@ -102,7 +117,7 @@ export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
       return await deps.publish.publish({
         folder: input.folder,
         id: input.id,
-        caller: asAgent(caller),
+        caller: await publishing(caller),
       });
     },
 

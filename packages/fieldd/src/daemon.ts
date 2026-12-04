@@ -463,7 +463,7 @@ import {
 } from "./projects/project-doors";
 import { ProjectGroups } from "./projects/project-groups";
 import { ProjectRecords, projectIntentWriter } from "./projects/project-records";
-import { PublishService } from "./publish-service";
+import { PublishService, publishedWithProject } from "./publish-service";
 import { NO_EGRESS, type RemoteCellRewriter } from "./remote-cell-rewriter";
 import {
   ROSETTAD_UNCONFIGURED,
@@ -2390,15 +2390,15 @@ export async function bootstrap(
       replicate: (docIds) => docSync?.replicate(docIds, { regreet: true }),
       apps: servedAppDataApps({
         // PB-3's wiring — the apps this Mac serves are its published apps (PB-1's registry): the version on show's
-        // folder (whose vibefield.app.json the service reads for `uses` and `rules`) and the app's port for life. The
-        // public door carries no data route in this build (PB-D6 (a): a visitor gets just the app), so no public
-        // origin is named.
+        // folder (whose vibefield.app.json the service reads for `uses` and `rules`) and the app's port for life (absent
+        // before its first serve: then no page's origin is its own). The public door carries no data route in this
+        // build (PB-D6 (a): a visitor gets just the app), so no public origin is named.
         served: {
           app: (artifactId) => {
             const app = publishRef?.servedApp(artifactId);
+            if (app === undefined) return undefined;
             const listenPort = artifactsRef?.keptIntent(artifactId)?.listenPort;
-            if (app === undefined || listenPort === undefined) return undefined;
-            return { ...app, listenPort };
+            return listenPort === undefined ? app : { ...app, listenPort };
           },
         },
         selfDnsName: () => {
@@ -4542,6 +4542,21 @@ export async function bootstrap(
           preview: (folder) => requirePublish().preview(folder),
           publish: (params) => requirePublish().publish(params),
           unpublish: (artifactId, caller) => requirePublish().unpublish(artifactId, caller),
+        },
+        // PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — the publishing run's session as History names it: the run's
+        // native session, History's canonical row for it, and its root as the catalog's threads say it now (absent:
+        // its own root), as the made fold's rows name a page's. History not ready, or not having read the session
+        // yet, names none.
+        sessionOf: async (runtimeRunId) => {
+          const run = agents.list().sessions.find((row) => row.runtimeRunId === runtimeRunId);
+          if (run === undefined) return undefined;
+          const sessionId = (await index.sessionByNativeId(run.sessionId))?.id;
+          if (sessionId === undefined) return undefined;
+          const root = indexCatalog.threads.get(sessionId)?.rootSessionId;
+          return {
+            sessionId,
+            ...(root !== undefined && root !== sessionId ? { rootSessionId: root } : {}),
+          };
         },
       },
       onServed: (caller) => transcriptRecorder.served(caller.runtimeRunId),
@@ -10727,12 +10742,18 @@ export async function bootstrap(
     });
     // AP-3 (2026-12-04; the lead's ruling 1, R4): an app's star and last open are joined at THIS door from the
     // settings document, as `IndexApp`'s are at the fold's door; a row's own (a replicated claim) is never read.
+    // PB-1 (2026-12-04; AP-D5 (a)): a published app's project is joined here too, from the root of the session that
+    // last published it on the app's own desktop (`appProjectOf`, the fold's join), never a row's word. An app no
+    // agent session published, or published before its row named one, joins none: it stands on No project.
     const artifactsWithIntents = (): ArtifactView[] =>
       artifacts.artifacts().map((view) => {
-        const { kept: _kept, openedAt: _openedAt, ...row } = view;
+        const { kept: _kept, openedAt: _openedAt, published, ...row } = view;
         const intent = keptApps.ofArtifact(view.artifactId);
         return {
           ...row,
+          ...(published !== undefined
+            ? { published: publishedWithProject(published, view.originDeviceId, appProjectOf) }
+            : {}),
           ...(intent?.kept === true ? { kept: true as const } : {}),
           ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
         };

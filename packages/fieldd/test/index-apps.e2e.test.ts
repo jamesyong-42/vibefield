@@ -51,18 +51,22 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ArtifactListResult,
   ArtifactOpenResult,
+  type ArtifactView,
   CONTRACTS_VERSION,
   IndexAppsCatalogOpen,
   IndexAppsResult,
   IndexArtifactsResult,
   IndexSessionsResult,
+  LAYOUT,
   MADE_APP_LIMITS,
   MADE_APP_OPEN,
   MADE_APP_REGISTRY_FILE,
   MADE_APP_VIEW,
   madeAppFoldKey,
   type PlaceFacts,
+  PUBLISHED_APP_REGISTRY_FILE,
   type Scope,
   SETTINGS_DOC_SECTIONS,
   SHELL_PROVIDER_METHODS,
@@ -1208,6 +1212,116 @@ describe("MA-3e — the made apps across two real daemons", () => {
       expect(refused.error.data?.kind).toBe("PRECONDITION_FAILED");
       expect(refused.error.data?.details).toEqual({ principal: "peer-fieldd" });
     }
+  }, 120_000);
+
+  // PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — a published app stands in the project of the session that published it,
+  // joined at THIS door from that session's root, as a page's row is; never from the row. The published apps' file and
+  // the kept folders are written as a publish leaves them (an agent's publish needs a run this world has not; the
+  // session on the record is what the tool door wrote, publish.test.ts' room row).
+  it("PB-1: artifact.list joins a published app's project from the root of the session that published it; an app no session published joins none", async () => {
+    const script: DeskScript = {
+      sessions: [sessionRow("a1", "p-app-a", 9_000), sessionRow("a3", "p-other", 8_000)],
+      projects: [
+        { id: "p-app-a", name: "app", root_paths: ["/work/p-app-a"], git_repo: null },
+        { id: "p-other", name: "other", root_paths: ["/work/p-other"], git_repo: null },
+      ],
+      library: { entries: [] },
+    };
+    const preA = await prepareDesk("a", script, B_NAME);
+    const PUBLISHED = [
+      // the session itself; a delegated one, joined by its root; and one published before the field
+      { id: "01ARZ3NDEKTSV4RRFFQ69G5FAV", title: "Trips", session: { sessionId: "a1" } },
+      {
+        id: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        title: "Budget",
+        session: { sessionId: "a3-helper", rootSessionId: "a3" },
+      },
+      { id: "01ARZ3NDEKTSV4RRFFQ69G5FAX", title: "Notes" },
+    ];
+    const digest = "8f3c2a7d9b1e4f6a0c5d8e2b7a9f1c3e5d7b9a1c3e5f7d9b1a3c5e7f9d1b3a5c";
+    for (const app of PUBLISHED) {
+      const folder = join(preA.dataDir, ...LAYOUT.ARTIFACT_PUBLISHED_DIR, app.id, digest);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "index.html"), `<!doctype html><p>${app.title}</p>`);
+    }
+    const registries = join(preA.dataDir, ...LAYOUT.REGISTRIES_DIR);
+    mkdirSync(registries, { recursive: true });
+    writeFileSync(
+      join(registries, PUBLISHED_APP_REGISTRY_FILE),
+      JSON.stringify({
+        v: 1,
+        apps: PUBLISHED.map((app) => ({
+          artifactId: app.id,
+          title: app.title,
+          origin: { by: "agent", profiles: [] },
+          ...(app.session !== undefined ? { session: app.session } : {}),
+          current: 1,
+          next: 2,
+          versions: [{ version: 1, digest, files: 1, bytes: 30, publishedAt: 1_000, by: "agent" }],
+          network: [],
+          createdAt: 1_000,
+          updatedAt: 1_000,
+        })),
+        shares: [],
+      }),
+      { mode: 0o600 },
+    );
+    const A: Desk = { ...preA, daemon: await bootDaemon(preA, sidecar(new Map(), "node-a", [])) };
+    expect(await settle(() => A.daemon.indexApps.ready, 30_000), "A's catalog has spoken").toBe(
+      true,
+    );
+    A.daemon.indexCatalog.setPlaces(
+      new Map([
+        ["p-app-a", [placeFacts("pl_app", "/work/p-app-a")]],
+        ["p-other", [placeFacts("pl_other", "/work/p-other")]],
+      ]),
+    );
+    A.daemon.projects.regroupNow();
+    // the shelf's window reads the `artifact.*` rows under workspace.read
+    const win = await windowOn(A, [...WINDOW_SCOPES, "workspace.read"]);
+    const listing = IndexSessionsResult.parse(
+      await win.call("index.sessions", { scope: "local", limit: 50 }),
+    );
+    const keyOf = (sessionId: string): string | undefined =>
+      listing.rows.find((row) => row.sessionId === sessionId)?.projectKey;
+    const app = keyOf("a1");
+    const other = keyOf("a3");
+    expect(app, "a1's cwd joins the app's project").toBeDefined();
+    expect(other, "a3's cwd joins the other project").toBeDefined();
+
+    // the rows stand once the mesh is up (the artifact catalog's self slice is this desktop's, by its mesh id)
+    await doorOf(A);
+    let rows: ArtifactView[] = [];
+    let last: unknown = null;
+    const listed = await settleAsync(async () => {
+      const answer = await win.attempt("artifact.list", {});
+      last = answer;
+      if (!answer.ok) return false;
+      rows = ArtifactListResult.parse(answer.result).artifacts;
+      return rows.length === 3 && rows.every((row) => row.published !== undefined);
+    }, 20_000);
+    expect(
+      listed,
+      `the three published apps are rows of artifact.list (saw ${JSON.stringify(last)})`,
+    ).toBe(true);
+    const published = (id: string) => rows.find((row) => row.artifactId === id)?.published;
+    expect(published("01ARZ3NDEKTSV4RRFFQ69G5FAV")).toMatchObject({
+      sessionId: "a1",
+      projectKey: app,
+    });
+    expect(published("01ARZ3NDEKTSV4RRFFQ69G5FAV")?.rootSessionId).toBeUndefined();
+    // a delegated session's app joins by its root (the fold's rule: `rootSessionId ?? sessionId`)
+    expect(published("01ARZ3NDEKTSV4RRFFQ69G5FAW")).toMatchObject({
+      sessionId: "a3-helper",
+      rootSessionId: "a3",
+      projectKey: other,
+    });
+    // published before the field: no session, no project, so No project on the shelf
+    const before = published("01ARZ3NDEKTSV4RRFFQ69G5FAX");
+    expect(before?.sessionId).toBeUndefined();
+    expect(before?.projectKey).toBeUndefined();
+    // never a path (EL2's spirit, PJ-4's P1): the place is named by its device and id
+    expect(JSON.stringify(rows)).not.toContain("/work/");
   }, 120_000);
 
   it("index.artifacts carries the publish request's description and dropped files as A's library wrote them (rosetta 0.1.4); an entry that says neither — rosetta's nulls, or both keys left out (a tolerant reader) — carries neither, and a description past the contract's bound costs that fact, never the entry", async () => {
