@@ -72327,10 +72327,11 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   the walls, the iOS fixtures check, the agent catalog's literals and the web markers.
 - **Not verified:** nothing was seen on a screen, a simulator window or a device. No real share and no real kept store
   (WebKit's removal replaced in the tests). A Release build and the app target were not built. A whole kit run on the
-  phone's branch after these commits (`ios-kit-tip-full-1`, exit 65) failed three suites: the faint words' table, which
-  still names `AppsFolderViews.swift`, a file A3 moved (by reading, red on this tree too; mended on the phone's later
-  slice); the kit's words naming no one (comments of that later slice, not on this tree); and SparkStar's 48 light
-  stills past their bound, which was not read further.
+  phone's branch after these commits (`ios-kit-tip-full-1`, 2026-12-04 04:13Z, exit 65; read from its log, since the
+  slice's report was written while it waited) failed four suites: the faint words' table, which still names
+  `AppsFolderViews.swift`, a file A3 moved (by reading, red on this tree too; mended on the phone's later slice); the
+  kit's words naming no one (comments of that later slice, not on this tree); SparkStar's stills, 58 of them past
+  their bound at every size, light and dark, which was not read further; and FieldWeb's `w2` row, as at the base.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 

@@ -2681,7 +2681,9 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   Favorites; the wire keeps `kept` — LANDED M611; DECISIONS MA.
 - The catalog's search field draws white on the night stage (as before the track) — LANDED M611.
 - The kit: its faint words' table (`KitFaintWordsTests`) still names `AppsFolderViews.swift`, which A3 moved, so it reads
-  red on this tree (mended on the phone's later slice); `RosterDialTests`' timing row is flaky under load;
+  red on this tree (mended on the phone's later slice); SparkStar's stills test failed 58 stills past their bound in
+  the whole kit run on the phone's later tree (`ios-kit-tip-full-1`, not read further); `RosterDialTests`' timing row is
+  flaky under load;
   `FieldWebAppHost.swift:153` warns a delegate method nearly matches (before the track); §8's "A folder, open" stands
   as history — LANDED M613.
 - A warm-hidden app window is still a window, so `window-all-closed` waits up to 10 minutes after the last visible
