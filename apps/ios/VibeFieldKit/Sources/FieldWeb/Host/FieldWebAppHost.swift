@@ -3,12 +3,13 @@
   import Network
   import WebKit
 
-  // SP-4c — one made app's page on the phone (SP-4/MA-5): its own ephemeral store whose ONLY proxy is the filtering
-  // front it makes for the page (`WebFront`, item 522), which holds the page's rule at every connection WebKit sends
-  // through it, before any dial, and carries on what it admits by the dials it is handed (whether WebRTC or
-  // WebTransport leave the page around a proxy is item 524's to measure); the app's rule list, the document-start
-  // script in every frame, and every navigation, redirect, response and window put to `WebNavigationPolicy`. It logs
-  // counts, never a URL, a host, a title or content. It decides no certificate: WebKit's own system evaluation does.
+  // SP-4c — one made app's page on the phone (SP-4/MA-5): its own store (kept, one per app, since A4) whose ONLY
+  // proxy is the filtering front it makes for the page (`WebFront`, item 522), which holds the page's rule at every
+  // connection WebKit sends through it, before any dial, and carries on what it admits by the dials it is handed
+  // (whether WebRTC or WebTransport leave the page around a proxy is item 524's to measure); the app's rule list, the
+  // document-start script in every frame, and every navigation, redirect, response and window put to
+  // `WebNavigationPolicy`. It logs counts, never a URL, a host, a title or content. It decides no certificate: WebKit's
+  // own system evaluation does.
   // Item 373: this whole file compiles only in a Debug build or with SP-4d's relay, so a Release archive
   // without the relay carries none of it (`WebShipGate`, the archive check's markers).
 
@@ -222,11 +223,15 @@
       rules: WKContentRuleList, navigation: FieldWebAppNavigation, events: @escaping @MainActor (WebAppEvent) -> Void
     ) {
       webFront = front
-      let store: WKWebsiteDataStore =
-        switch WebAppStore.chosen {
-        case .ephemeral: .nonPersistent()
-        case .perApp: WKWebsiteDataStore(forIdentifier: WebAppStore.identifier(appId: appId))
-        }
+      let store: WKWebsiteDataStore
+      switch WebAppStore.chosen {
+      case .ephemeral:
+        store = .nonPersistent()
+      case .perApp:
+        // A4: its own store, kept between opens, apart from every other app's; written down so it can be removed
+        store = WKWebsiteDataStore(forIdentifier: WebAppStore.identifier(appId: appId))
+        WebAppStores.shared.made(appId: appId)
+      }
       // Failover OFF: a dead front or a dead dial fails the load, never falls back to a direct one, which with the
       // system VPN up would reach the tailnet past the front (probe5 run 1's L3x).
       var proxy = proxy
@@ -257,13 +262,17 @@
       webFront.stop()
     }
 
-    /// Lets the page go: nothing more loads, its front stops with every tunnel, and its store goes with the view.
+    /// Lets the page go: nothing more loads, its front stops with every tunnel, and its store lets go of its caches and
+    /// service workers (A4: a kept store keeps only the page's own storage, `WebAppStore.dropped`).
     public func release() {
       webView.stopLoading()
       webView.navigationDelegate = nil
       webView.uiDelegate = nil
       navigation.events = nil
       webFront.stop()
+      if WebAppStore.chosen == .perApp {
+        webView.configuration.websiteDataStore.removeData(ofTypes: WebAppStore.dropped, modifiedSince: .distantPast) {}
+      }
     }
 
     /// The app's rule list (MA-L7), looked up by its identifier, else compiled.

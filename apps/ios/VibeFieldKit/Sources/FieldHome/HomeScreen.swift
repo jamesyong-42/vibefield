@@ -12,6 +12,7 @@ import FieldSplash
 import FieldWorkspace
 import FieldSwarm
 import FieldTerminal
+import FieldWeb
 import SwiftUI
 import UIKit
 
@@ -1497,6 +1498,7 @@ public struct HomeScreen: View {
     .onChange(of: apps.reading, initial: true) { _, reading in
       appsDoor.land(
         reading, account: appsAccount, blocked: searchOpen || accountMenuOpen || appsDoor.zoomKey != nil, calm: appsCalm)
+      keepAppStores(reading)
     }
     .onChange(of: appsCalm) { _, calm in appsDoor.tryPeek(calm: calm) }
     .task(id: apps.reading.home) { await armAppsPreviews() }
@@ -1604,6 +1606,16 @@ public struct HomeScreen: View {
     let sources = apps.reading.sources
     let door = appsOpenDoor
     Task { @MainActor in await appOpen.open(app, sources: sources, here: Self.appsHere, door: door) }
+  }
+
+  /// A4 — a complete reading of the shelf: the kept store of every app it no longer holds goes (`AppsKeptStores`).
+  /// Under `-vf-mock` the stores are not the phone's to touch.
+  private func keepAppStores(_ reading: AppsFeed.Reading) {
+    #if DEBUG || VF_TESTFLIGHT
+      if mock != nil { return }
+    #endif
+    guard let held = AppsKeptStores.held(reading) else { return }
+    Task { await WebAppStores.shared.keep(only: held) }
   }
 
   /// The person left the open app (✕, the edge): it zooms back into its icon.
@@ -4320,6 +4332,8 @@ public struct HomeScreen: View {
     historyDesktops.signedOut()
     appsDoor.signedOut()
     appsPreviews.signedOut()
+    // A4: every app's kept store goes with the account (`WebAppStores`)
+    Task { await WebAppStores.shared.removeAll() }
     mesh.signOut()
     assembly.projects = .empty
     refold()

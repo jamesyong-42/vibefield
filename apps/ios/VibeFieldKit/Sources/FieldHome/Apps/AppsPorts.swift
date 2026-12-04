@@ -50,3 +50,13 @@ struct AppsDealtPicture: Equatable {
     return AppsDealtPicture(url: url, key: key)
   }
 }
+
+/// A4 — which apps a reading proves the phone still holds, for their kept stores (`WebAppStores`): only a complete
+/// live reading proves it. A walk the phone clipped, a library still reading, a home that does not answer or answered
+/// what this build cannot read proves nothing, and no store goes on it.
+enum AppsKeptStores {
+  static func held(_ reading: AppsFeed.Reading) -> Set<String>? {
+    guard reading.phase == .live, !reading.clipped else { return nil }
+    return Set(reading.apps.map(\.appId))
+  }
+}
