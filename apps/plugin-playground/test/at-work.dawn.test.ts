@@ -344,13 +344,14 @@ describe("the at-work marks' host pass, drawn on Dawn through ICE's still door (
   );
 });
 
-/** One overlay laid over the bare still as the window's compositor lays a premultiplied layer, in 8 bits: c + d(1 − a). */
+/** One overlay laid over the bare still as the window's compositor lays a premultiplied layer, in 8 bits: c + d(1 − a),
+ * saturating at full as a blend does (the ink's light is added with no alpha, so a light over a light paper reaches it). */
 function composite(bare: Uint8Array, overlay: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(bare.length);
   for (let k = 0; k < bare.length; k += 4) {
     const keep = (255 - (overlay[k + 3] ?? 0)) / 255;
     for (let c = 0; c < 3; c += 1)
-      out[k + c] = Math.round((overlay[k + c] ?? 0) + (bare[k + c] ?? 0) * keep);
+      out[k + c] = Math.min(255, Math.round((overlay[k + c] ?? 0) + (bare[k + c] ?? 0) * keep));
     out[k + 3] = 255;
   }
   return out;

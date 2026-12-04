@@ -30,7 +30,8 @@ const JOB = /^(light|dark)-overlay-(shipped|lit)\.json$/u;
 
 const args = process.argv.slice(2);
 const named = args.indexOf("--electron");
-const out = args.find((a, i) => !a.startsWith("--") && i !== named + 1);
+// the folder: the first word that is neither a flag nor the binary `--electron` names
+const out = args.find((a, i) => !a.startsWith("--") && (named < 0 || i !== named + 1));
 if (out === undefined) {
   console.error("usage: at-work-overlay.mjs <the stills' folder> [--electron <binary>]");
   process.exit(2);
