@@ -14,6 +14,7 @@
   struct AppsWebPage: View {
     let url: URL
     let policy: WebNavigationPolicy
+    /// The key of the page's own kept store: its thing's target key (`AppTarget.key`), an app's or a page's (AP-4).
     let appId: String
     /// The app's title, for the link out's ask.
     let title: String

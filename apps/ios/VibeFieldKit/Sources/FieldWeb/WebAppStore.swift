@@ -85,14 +85,19 @@ public final class WebAppStores {
     defaults.set(next.sorted(), forKey: Self.key)
   }
 
-  /// The apps whose stores go: every one the phone made a store for that the shelf no longer holds.
-  public nonisolated static func gone(made: Set<String>, held: Set<String>) -> Set<String> {
-    made.subtracting(held)
+  /// The apps whose stores go: every one the phone made a store for, of the kind a reading speaks for, that the shelf
+  /// no longer holds.
+  public nonisolated static func gone(
+    made: Set<String>, held: Set<String>, among: (String) -> Bool = { _ in true }
+  ) -> Set<String> {
+    made.filter(among).subtracting(held)
   }
 
-  /// A complete reading of the shelf holds these apps: every other app's store goes.
-  public func keep(only held: Set<String>) async {
-    for appId in Self.gone(made: appIds, held: held).sorted() {
+  /// A complete reading of the shelf holds these apps: every other app's store goes, of the kind the reading speaks
+  /// for (`among`). AP-4 (2026-12-04): the kit keys a store by its thing's target key, and each kind's door proves its
+  /// own, so a reading of the pages never costs an app its store, nor the other way.
+  public func keep(only held: Set<String>, among: (String) -> Bool = { _ in true }) async {
+    for appId in Self.gone(made: appIds, held: held, among: among).sorted() {
       do {
         try await remove(WebAppStore.identifier(appId: appId))
         forget(appId)

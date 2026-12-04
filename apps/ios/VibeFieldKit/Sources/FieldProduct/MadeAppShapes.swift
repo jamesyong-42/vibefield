@@ -93,7 +93,8 @@ public enum ArtifactRootURL {
 
 /// A3 (2026-12-03) — an app's dealt icon (`DealtIcon`, contracts `dealt-icons.ts`, AP-D2 (a), AP-D3 (a)): the pattern and
 /// the palette it was dealt, the maker's glyph when it named one, and the desktop that serves the picture drawn. The
-/// phone never deals and never draws the shader: it fetches the picture (`dealtIconUrl`). Every part must be a plain
+/// phone never deals and never draws the shader: it fetches an app's picture (`ArtifactViewRow.dealtIconURL`); a
+/// page's `icon` is read and never drawn on a shelf. Every part must be a plain
 /// path word (`[a-z0-9-]`), since the address is made from them; one that is not costs the deal, never the row.
 public struct DealtIcon: Sendable, Equatable {
   public let pattern: String
@@ -121,11 +122,14 @@ public struct DealtIcon: Sendable, Equatable {
     sizes.first { Double($0) >= pixels } ?? sizes[sizes.count - 1]
   }
 
-  /// `dealtIconUrl`: `<previewsBase>icons/v1/<pattern>.<palette>[.<glyph>]/<px>.png`, never stored.
-  public func url(previewsBase: String, px: Int) -> String {
-    let root = previewsBase.hasSuffix("/") ? previewsBase : "\(previewsBase)/"
+  /// `dealtIconPath`: `icons/v1/<pattern>.<palette>[.<glyph>]/<px>.png`, never stored; nil for a square that is not
+  /// served. AP-3 (2026-12-04): an app's picture stands under its own listener
+  /// (`ArtifactViewRow.dealtIconURL`), and a page's is served nowhere. *(A3's `url(previewsBase:)` went with the
+  /// previews serve's address.)*
+  public func path(px: Int) -> String? {
+    guard Self.sizes.contains(px) else { return nil }
     let face = [pattern, palette, glyph].compactMap { $0 }.joined(separator: ".")
-    return "\(root)icons/v\(Self.engine)/\(face)/\(px).png"
+    return "icons/v\(Self.engine)/\(face)/\(px).png"
   }
 
   /// `[a-z][a-z0-9-]*`, at most 32: a word that can stand in a path.

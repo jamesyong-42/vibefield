@@ -212,7 +212,7 @@ struct AppsQRView: View {
 /// The app's card (AW-D1 (a)): its icon and name, who made it and where, Share at its head, and its project and day at
 /// its foot. Share's state, start and stop are the Mac's (PB-D8 (a)): the card asks, and draws what comes back.
 struct AppsAppCard: View {
-  let app: IndexAppRow
+  let thing: AppsThing
   let agent: String?
   let desktop: String
   let foot: String
@@ -246,7 +246,7 @@ struct AppsAppCard: View {
 
   private var head: some View {
     HStack(spacing: 12) {
-      AppIconView(app: app, side: AppsFrameChrome.cardIcon)
+      AppsThingIcon(thing: thing, side: AppsFrameChrome.cardIcon)
         .overlay(alignment: .bottomTrailing) {
           if share.card.isPublic {
             AppsGlobeSticker(side: AppsCardChrome.globe(icon: AppsFrameChrome.cardIcon))
@@ -256,7 +256,7 @@ struct AppsAppCard: View {
           }
         }
       VStack(alignment: .leading, spacing: 0) {
-        Text(app.title)
+        Text(thing.title)
           .font(ChromeType.sans(AppsFrameChrome.cardName, .semibold))
           .foregroundStyle(ChromePalette.ink)
           .lineLimit(1)

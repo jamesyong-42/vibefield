@@ -74,10 +74,51 @@ enum AppOpen {
 
   /// The honest screen for a reason, with "Open in ‹host›" when the app has a hosted link (as `AppsHonest.of`).
   static func honest(_ why: MadeAppFacts.Why, app: IndexAppRow) -> AppsHonest {
-    var act: AppsHonest.Act?
-    if let host = MadeAppFacts.host(app.hostedUrl), let url = app.hostedUrl {
-      act = AppsHonest.Act(host: host, url: url)
+    AppsHonest(title: why.title, detail: why.detail, act: hostedAct(app))
+  }
+
+  /// "Open in ‹host›", for a page with a hosted link.
+  static func hostedAct(_ app: IndexAppRow) -> AppsHonest.Act? {
+    guard let host = MadeAppFacts.host(app.hostedUrl), let url = app.hostedUrl else { return nil }
+    return AppsHonest.Act(host: host, url: url)
+  }
+
+  // AP-4 (2026-12-04) — an APP's open, from its row alone: the home bound its URL to its origin, and its
+  // availability is the origin's claim fused with its liveness. The words for the states §9 has none for are the
+  // phone's own, chosen to say what is true and promise nothing. ‹to pick: each line›.
+
+  /// What an app's row says of opening it now.
+  enum LiveAnswer: Equatable {
+    case serving(url: URL, policy: WebNavigationPolicy)
+    case refused(MadeAppFacts.Why)
+  }
+
+  /// The desktop an app runs on, as the home names it.
+  static func desktop(of app: ArtifactViewRow) -> String {
+    app.originDeviceName.isEmpty ? "its desktop" : app.originDeviceName
+  }
+
+  static func answer(_ app: ArtifactViewRow) -> LiveAnswer {
+    let desktop = desktop(of: app)
+    if !app.originOnline || app.availability == .offline { return .refused(cantReach(desktop)) }
+    switch app.availability {
+    case .active:
+      break
+    case .starting:
+      return .refused(MadeAppFacts.Why(title: "Starting on \(desktop)", detail: "Open it again in a moment."))
+    case .removing:
+      return .refused(MadeAppFacts.Why(title: "This app is being removed", detail: nil))
+    case .sourceUnavailable:
+      return .refused(MadeAppFacts.Why(title: "\(desktop) can't serve this app right now", detail: nil))
+    case .error:
+      return .refused(MadeAppFacts.Why(title: "\(desktop) couldn't start this app", detail: nil))
+    case .offline, .unknown:
+      return .refused(cantReach(desktop))
     }
-    return AppsHonest(title: why.title, detail: why.detail, act: act)
+    // the only address an app is loaded at: a root claim, the home's binding of it (`ArtifactRootURL.isClaim`)
+    guard app.openable, let raw = app.url, let origin = WebOrigin(claim: raw), let url = URL(string: raw) else {
+      return .refused(cannotRun)
+    }
+    return .serving(url: url, policy: WebNavigationPolicy(origin: origin, reach: []))
   }
 }

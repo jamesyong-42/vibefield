@@ -10,14 +10,14 @@ import UIKit
 // `AppsCardChrome`; the colours are the system's grouped ones and the kit's tokens. Nothing of it has been seen on a
 // device.
 
-/// What the shelf knows of each row beyond the row: who made it, whether it is public, and which rows are apps.
+/// What the shelf knows of each row beyond the row: who made it, and whether it is public. *(A3 also said which rows
+/// are apps; since AP-3 (2026-12-04) the door a row comes from says it, `AppsThing`.)*
 struct AppsShelfFacts: Sendable {
   let catalog: AgentCatalog
-  /// AP-D9 (a): a row anyone with its link can open, as the Mac's share says it (`AppsShareDoor`).
-  let isPublic: @Sendable (IndexAppRow) -> Bool
-  let shapes: AppsShapes
+  /// AP-D9 (a): a thing anyone with its link can open, as the Mac's share says it (`AppsShareDoor`).
+  let isPublic: @Sendable (AppsThing) -> Bool
 
-  static let none = AppsShelfFacts(catalog: .empty, isPublic: { _ in false }, shapes: .madeAppsArePages)
+  static let none = AppsShelfFacts(catalog: .empty, isPublic: { _ in false })
 }
 
 private struct AppsShelfFactsKey: EnvironmentKey {
@@ -314,7 +314,7 @@ struct AppsPageCard: View {
         }
       }
       .overlay(alignment: .bottomTrailing) {
-        if facts.isPublic(page) {
+        if facts.isPublic(.page(page)) {
           let inset = AppsCardChrome.globeInset(width: width)
           AppsGlobeSticker(side: AppsCardChrome.globe(width: width))
             .padding(.trailing, inset)

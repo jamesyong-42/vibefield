@@ -74,6 +74,15 @@ struct WebAppStoreTests {
     #expect(gone == ["a", "c"])
   }
 
+  @Test("AP-4: a reading speaks for its own kind's stores alone; another kind's stay, held or not")
+  func goneAmongOneKind() {
+    let made: Set<String> = ["page:a", "page:b", "app:x", "app:y"]
+    let pages = WebAppStores.gone(made: made, held: ["page:b"], among: { !$0.hasPrefix("app:") })
+    #expect(pages == ["page:a"])
+    let apps = WebAppStores.gone(made: made, held: ["app:y"], among: { $0.hasPrefix("app:") })
+    #expect(apps == ["app:x"])
+  }
+
   @Test("the ledger writes down each app it made a store for, once")
   func ledger() {
     let rig = Rig()

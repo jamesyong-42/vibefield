@@ -24,6 +24,15 @@ struct AppsHonest: Equatable {
   /// Ruled 2026-11-12: kept. Item 273.
   static let cannotRunYet = "This app can't run here yet"
 
+  /// AP-4 — an app's own honest screen: what its row says of opening it, or, when it could open, that this phone
+  /// cannot run it yet (a build without the web host). An app has no hosted link.
+  static func of(app: ArtifactViewRow) -> AppsHonest {
+    guard case .refused(let why) = AppOpen.answer(app) else {
+      return AppsHonest(title: cannotRunYet, detail: nil, act: nil)
+    }
+    return AppsHonest(title: why.title, detail: why.detail, act: nil)
+  }
+
   static func of(_ app: IndexAppRow, sources: [IndexAppsSource], here: String) -> AppsHonest {
     let source = MadeAppFacts.source(of: app, in: sources)
     let desktop = MadeAppFacts.desktop(source, here: here)
@@ -63,6 +72,13 @@ struct AppsAbout: Equatable {
       desktop: "on \(inSentence)",
       at: MadeAppFacts.at(app),
       noPreview: app.preview == nil ? noPreviewLine(app.previewState, desktop: inSentence) : nil)
+  }
+
+  /// AP-4 — About an app: no maker and no project (its row names neither), its desktop and the day it was published.
+  static func of(app: ArtifactViewRow) -> AppsAbout {
+    AppsAbout(
+      title: app.title, madeBy: nil, project: nil, desktop: "on \(AppOpen.desktop(of: app))", at: app.publishedAt,
+      noPreview: nil)
   }
 
   /// A4: the card's foot (The App Window's card): its project and its day, "Kyoto trip · Dec 1, 2026", or its day alone.

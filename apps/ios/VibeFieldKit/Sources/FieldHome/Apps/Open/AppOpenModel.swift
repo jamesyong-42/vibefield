@@ -6,6 +6,9 @@ import Observation
 // MA-5a — one app opening on the phone, over the home's door (MA §5.5, §5.7, §5.8): asked, late, starting,
 // serving or refused, and the warm app. No view: the open screen (5b) draws `phase`. A Release build opens nothing
 // until SP-4d's relay lands (item 373, `WebShipGate`).
+// AP-4 (2026-12-04): an APP opens here too (`open(app:)`), from the address its row holds, with no
+// `artifact.open`: the home bound that URL to the app's origin already. The phases name a thing by its id
+// (`AppsThing.id`), a page's `appKey` or an app's target key.
 
 @MainActor
 @Observable
@@ -91,6 +94,30 @@ final class AppOpenModel {
     }
   }
 
+  /// AP-4 — opens an app from its row: the page loads the address the home bound (`ArtifactView.url`), held to that
+  /// origin as a page's answer is, or the honest screen says why it cannot. True when it serves, so the caller records
+  /// the open at the home.
+  @discardableResult
+  func open(app: ArtifactViewRow) -> Bool {
+    generation += 1
+    let key = AppsThing.app(app).id
+    warm.expire(now: now())
+    guard opensApps else {
+      refuse(key, AppOpen.cannotRun, act: nil)
+      return false
+    }
+    switch AppOpen.answer(app) {
+    case .serving(let url, let policy):
+      kept = (key, url, policy)
+      warm.opened(key)
+      phase = .serving(appKey: key, url: url, policy: policy)
+      return true
+    case .refused(let why):
+      refuse(key, why, act: nil)
+      return false
+    }
+  }
+
   /// The person left the open app (✕, the edge): it stays warm for `AppWarm.keep`.
   func left() {
     generation += 1
@@ -101,13 +128,22 @@ final class AppOpenModel {
   /// MA-5b-1 — the serving page fell (`AppsPageFall`): the honest screen says why, and the app's next open asks its
   /// desktop again instead of reopening the answer it kept. Nothing, unless `app`'s page is the one serving.
   func pageFell(_ app: IndexAppRow, _ fall: AppsPageFall, desktop: String) {
-    guard case .serving(let key, _, _) = phase, key == app.appKey else { return }
+    pageFell(.page(app), fall, desktop: desktop)
+  }
+
+  /// The same for a thing of either kind (AP-4).
+  func pageFell(_ thing: AppsThing, _ fall: AppsPageFall, desktop: String) {
+    guard case .serving(let key, _, _) = phase, key == thing.id else { return }
     generation += 1
     kept = nil
-    refuse(app, fall.why(desktop: desktop))
+    refuse(key, fall.why(desktop: desktop), act: thing.page.flatMap(AppOpen.hostedAct))
   }
 
   private func refuse(_ app: IndexAppRow, _ why: MadeAppFacts.Why) {
     phase = .refused(appKey: app.appKey, honest: AppOpen.honest(why, app: app))
+  }
+
+  private func refuse(_ key: String, _ why: MadeAppFacts.Why, act: AppsHonest.Act?) {
+    phase = .refused(appKey: key, honest: AppsHonest(title: why.title, detail: why.detail, act: act))
   }
 }

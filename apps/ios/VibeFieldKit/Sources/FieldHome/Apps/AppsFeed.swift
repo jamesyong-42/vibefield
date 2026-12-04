@@ -6,6 +6,11 @@ import Observation
 // pings of `index.apps.subscribe`, and the project names of `project.list`. The door has folded already, so a row seen
 // on two pages counts once and nothing else is done to it. The phone calls no `artifact.open` before MA-5.
 // MA-3h (K4, 2026-11-13): its one act is the keep, `artifact.mark` through the home (`mark`).
+// AP-3 (2026-12-04): it reads apps too. `artifact.subscribe` through the home (`workspace.read`, which the
+// phone's grant holds; a whole list per frame, at the stream floor) is the apps' door, as `index.apps.*` is the pages'.
+// The two are read side by side and stand apart: a home that cannot answer one still shows the other. The star takes
+// either kind (`artifact.mark {target, kept}` for an app), and an app the phone opens itself is recorded as opened
+// (`artifact.mark {target, opened: true}`), since no `artifact.open` passes the home for it.
 
 @MainActor
 @Observable
@@ -23,10 +28,27 @@ final class AppsFeed {
     case unavailable
   }
 
+  /// Where the apps' reading stands (`artifact.subscribe`), apart from the pages'.
+  enum LivePhase: Equatable {
+    case waiting
+    case live
+    /// No home answers.
+    case off
+    /// The home does not offer the door to this phone (a build from before it, or a grant without it): no apps, said
+    /// nowhere as an empty shelf.
+    case refused
+    /// The home could not answer.
+    case unavailable
+  }
+
   struct Reading: Equatable {
     var phase: Phase = .waiting
     var home: String?
+    /// The pages (`index.apps.*`, every row a page: AP-D1 of Apps and Pages).
     var apps: [IndexAppRow] = []
+    /// The apps (`artifact.subscribe`), the home's newest whole list.
+    var live: [ArtifactViewRow] = []
+    var livePhase: LivePhase = .waiting
     var sources: [IndexAppsSource] = []
     var clipped = false
     /// Project names by key.
@@ -50,6 +72,7 @@ final class AppsFeed {
 
   @ObservationIgnored private var door: (any ChatDoor)?
   @ObservationIgnored private var watch: (any ChatWatch)?
+  @ObservationIgnored private var liveWatch: (any ChatWatch)?
   @ObservationIgnored private var attached = false
   /// The newest door: a watch opened for an older one is let go.
   @ObservationIgnored private var epoch = 0
@@ -65,6 +88,8 @@ final class AppsFeed {
     attached = true
     watch?.cancel()
     watch = nil
+    liveWatch?.cancel()
+    liveWatch = nil
     self.door = door
     epoch += 1
     readings += 1
@@ -75,10 +100,12 @@ final class AppsFeed {
       next.home = home
     }
     next.phase = door == nil ? .off : next.apps.isEmpty ? .waiting : next.phase
+    next.livePhase = door == nil ? .off : next.live.isEmpty ? .waiting : next.livePhase
     publish(next)
     guard let door else { return }
     // the pings are asked before the first page, so a change after that page was read pings
     watchPings(door, epoch: epoch)
+    watchLive(door, epoch: epoch)
     read()
   }
 
@@ -102,14 +129,37 @@ final class AppsFeed {
   /// moves its fold, whose ping reads the shelf again, so the Kept group fills from the door's next page and nothing is
   /// written here. Nil when the home took it; otherwise what to say.
   func mark(_ app: IndexAppRow, kept: Bool) async -> String? {
-    guard let door else { return AppsKeepWords.failed(nil, kept: kept, title: app.title) }
-    let params: JSONValue = .object(["foldKey": .string(app.foldKey), "kept": .bool(kept)])
+    await mark(.page(app), kept: kept)
+  }
+
+  /// AP-3 — the star on a thing of either kind. A page keeps the door's first form, `{foldKey,
+  /// kept}`, which every home answers; an app is named by its target, `{target: {kind: "app", artifactId}, kept}`, the
+  /// door's second form, and the home sends the whole list again with the app's `kept` moved.
+  func mark(_ thing: AppsThing, kept: Bool) async -> String? {
+    guard let door else { return AppsKeepWords.failed(nil, kept: kept, title: thing.title, shape: thing.shape) }
+    let params: JSONValue
+    switch thing {
+    case .page(let page): params = .object(["foldKey": .string(page.foldKey), "kept": .bool(kept)])
+    case .app: params = .object(["target": thing.target.json, "kept": .bool(kept)])
+    }
     do {
       _ = try await door.call("artifact.mark", params: params)
       return nil
     } catch {
-      return AppsKeepWords.failed(error, kept: kept, title: app.title)
+      return AppsKeepWords.failed(error, kept: kept, title: thing.title, shape: thing.shape)
     }
+  }
+
+  /// AP-3 — the phone opened an app itself, from its row's address: the home records the open
+  /// (`artifact.mark {target, opened: true}`, contracts' `appOpenedMark`), so Recent holds it on every device. Sent
+  /// once; a home that does not take it costs Recent that open and nothing else, and the phone's own ledger still holds
+  /// it. A page needs nothing: its `artifact.open` is recorded at the home.
+  func opened(_ app: ArtifactViewRow) async {
+    guard let door else { return }
+    let params: JSONValue = .object([
+      "target": AppTarget.app(artifactId: app.artifactId).json, "opened": .bool(true),
+    ])
+    _ = try? await door.call("artifact.mark", params: params)
   }
 
   private func answer(_ rows: [IndexAppRow], words: String) {
@@ -121,6 +171,50 @@ final class AppsFeed {
 
   private func publish(_ next: Reading) {
     if next != reading { reading = next }
+  }
+
+  /// AP-3 — the apps, whole lists as the home sends them. A frame this build cannot read leaves the last list standing;
+  /// a door that refuses this phone says so (`refused`), and one that fails is `unavailable` until the next attach.
+  private func watchLive(_ door: any ChatDoor, epoch: Int) {
+    Task { @MainActor [weak self] in
+      let frame: @MainActor (JSONValue) -> Void = { [weak self] value in
+        guard let self, epoch == self.epoch, let list = try? ArtifactViewList(json: value) else { return }
+        var next = self.reading
+        next.live = Self.newestFirst(list.rows)
+        next.livePhase = .live
+        self.publish(next)
+      }
+      do {
+        let watch = try await door.watch("artifact.subscribe", params: .object([:]), onFrame: frame)
+        guard let self, epoch == self.epoch else {
+          watch.cancel()
+          return
+        }
+        self.liveWatch = watch
+      } catch {
+        guard let self, epoch == self.epoch else { return }
+        var next = self.reading
+        next.livePhase = Self.refuses(error) ? .refused : .unavailable
+        self.publish(next)
+      }
+    }
+  }
+
+  /// A door that does not offer `artifact.subscribe` to this phone: one it does not know, or a grant without its
+  /// scope. Anything else is a door that could not answer.
+  nonisolated static func refuses(_ error: any Error) -> Bool {
+    guard let refusal = error as? FieldProductError else { return false }
+    return refusal.code == -32601 || ["NOT_FOUND", "METHOD_NOT_FOUND", "FORBIDDEN_SCOPE", "UNAUTHORIZED"].contains(
+      refusal.kind)
+  }
+
+  /// The apps newest first by when they were published, the home's order breaking a tie.
+  nonisolated static func newestFirst(_ rows: [ArtifactViewRow]) -> [ArtifactViewRow] {
+    var seen = Set<String>()
+    return rows.filter { seen.insert($0.artifactId).inserted }.enumerated().sorted { first, second in
+      let (a, b) = (first.element.publishedAt, second.element.publishedAt)
+      return a != b ? a > b : first.offset < second.offset
+    }.map(\.element)
   }
 
   /// Each ping reads the shelf again (the door's rows are always empty). The stream's opening frame counts as one: a

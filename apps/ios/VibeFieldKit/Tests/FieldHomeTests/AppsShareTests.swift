@@ -53,7 +53,7 @@ struct AppsShareTests {
     return .object(fields)
   }
 
-  private static let target = AppsShareTarget(appId: "app-1", device: "mini")
+  private static let target = AppsShareTarget(target: .page(appId: "app-1"), device: "mini")
 
   // MARK: - The Mac's answer
 
@@ -75,8 +75,22 @@ struct AppsShareTests {
     #expect(params["target"]?["kind"]?.stringValue == "page")
     #expect(params["target"]?["appId"]?.stringValue == "app-1")
     #expect(params["device"]?.stringValue == "mini")
-    let home = AppsShareTarget(appId: "app-1", device: nil).params
+    let home = AppsShareTarget(target: .page(appId: "app-1"), device: nil).params
     #expect(home["device"] == nil)
+  }
+
+  @Test("AP-4: an app is shared by its target, on its origin, which is always named")
+  func appTargetParams() throws {
+    let app = try ArtifactViewRow(json: AppsLive.row("live-1", origin: "mini"))
+    let params = AppsShareTarget.of(.app(app), sources: []).params
+    #expect(params["target"]?["kind"]?.stringValue == "app")
+    #expect(params["target"]?["artifactId"]?.stringValue == "live-1")
+    #expect(params["target"]?["appId"] == nil)
+    #expect(params["device"]?.stringValue == "mini")
+    let page = try IndexAppRow(json: AppsWire.row("page-1"))
+    let home = AppsShareTarget.of(.page(page), sources: [try IndexAppsSource(json: AppsWire.source())]).params
+    #expect(home["target"]?["kind"]?.stringValue == "page")
+    #expect(home["device"] == nil, "a page on the home itself names no device")
   }
 
   // MARK: - The door

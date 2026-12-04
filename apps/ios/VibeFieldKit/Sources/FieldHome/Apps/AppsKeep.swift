@@ -23,8 +23,11 @@ enum AppsTileAct: Hashable {
 
   /// §8's order: Open, Add to Favorites (or Remove from Favorites), About this app. Versions joins when its view is
   /// drawn.
-  static func of(_ app: IndexAppRow) -> [AppsTileAct] {
-    [.open, app.kept ? .stopKeeping : .keep, .about]
+  static func of(_ app: IndexAppRow) -> [AppsTileAct] { of(kept: app.kept) }
+
+  /// AP-3: the same for a thing of either kind.
+  static func of(kept: Bool) -> [AppsTileAct] {
+    [.open, kept ? .stopKeeping : .keep, .about]
   }
 }
 
@@ -42,12 +45,14 @@ enum AppsFavoriteWords {
 /// in Favorites' words since AW-D7 (a). Its fourth and fifth lines are the phone's. Its first and third are the desk's,
 /// said here too for the same two refusals: the lean, picked 2026-11-15.
 enum AppsKeepWords {
-  static func failed(_ error: (any Error)?, kept: Bool, title: String) -> String {
+  static func failed(_ error: (any Error)?, kept: Bool, title: String, shape: AppsShape = .page) -> String {
     let refusal = error as? FieldProductError
     // a home from before 3h, which has no intent to write (MA-3e's `intent-unbuilt`): the card's first line
     if refusal?.kind == "UNAVAILABLE", refusal?.details?["service"]?.stringValue == MadeAppRefusal.service {
       return "Favorites aren't ready yet."
     }
+    // AP-3 (2026-12-04): an app's star is the door's second form, which a home from before it cannot read
+    if shape == .app, refusal?.kind == "INVALID_PARAMS" { return "Favorites aren't ready yet." }
     // a removal that failed: the card's fifth line
     guard kept else { return "Couldn't remove \(title) from Favorites." }
     // past MADE_APP_LIMITS.INTENTS, which no retry changes until one is removed: the card's third line

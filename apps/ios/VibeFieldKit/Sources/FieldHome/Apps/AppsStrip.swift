@@ -17,7 +17,7 @@ struct AppsStripContent: Equatable {
   static func of(reading: AppsFeed.Reading, opened: [String], here: String) -> AppsStripContent? {
     guard !reading.apps.isEmpty else { return nil }
     let shelf = AppsShelf(
-      reading: .init(apps: reading.apps, sources: reading.sources, clipped: reading.clipped),
+      reading: .init(pages: reading.apps, sources: reading.sources, clipped: reading.clipped),
       projects: reading.projects, opened: opened, here: here)
     // A3: the strip keeps its four (an open heading them, the newest after); the shelf's Recent is AP-D8 (a)'s now
     return AppsStripContent(
@@ -71,26 +71,21 @@ extension AppsSearchGroup {
   }
 }
 
-/// An app's icon: its dealt picture when the Mac serves it (A3, AP-D2 (a)), else the crop of its preview, else §2.9's
-/// fallback squircle, its project's ink and its title's initial. No glyph is drawn here (§13): a dealt picture carries
-/// its maker's glyph in its own pixels.
+/// A page's icon, where a page still wears one (search's strip, the pull's pour, the frame): the crop of its preview,
+/// else §2.9's fallback squircle, its project's ink and its title's initial. AP-3 (2026-12-04): a page
+/// never wears a dealt picture, and on the shelf it wears its card; an app's icon is `AppsAppIcon`. *(A3 drew a
+/// page's dealt picture here, over the previews serve.)*
 struct AppIconView: View {
   let app: IndexAppRow
   let side: CGFloat
 
   @Environment(\.colorScheme) private var scheme
-  @Environment(\.displayScale) private var scale
   @Environment(\.appsIconSource) private var source
   /// Decoded once per icon: a preview's bytes arriving redraws every icon reading the store.
   @State private var image: UIImage?
-  @State private var dealt: UIImage?
 
   private var digest: String? { app.preview?.digest }
   private var held: Data? { digest.flatMap { source?.previews.images[$0] } }
-  private var picture: AppsDealtPicture? {
-    source.flatMap { AppsDealtPicture.of(app, sources: $0.sources, pixels: Double(side * scale)) }
-  }
-  private var heldPicture: Data? { picture.flatMap { source?.previews.images[$0.key] } }
 
   var body: some View {
     let paint = AppIcon.paint(ink: app.ink.map { Int($0) }, dark: scheme == .dark)
@@ -112,22 +107,11 @@ struct AppIconView: View {
             .overlay { shape.strokeBorder(ChromePalette.separator, lineWidth: AppIcon.hairline) }
         }
       }
-      .overlay {
-        // the dealt picture is already cut to the squircle in its pixels: drawn whole, never clipped again
-        if let dealt {
-          Image(uiImage: dealt)
-            .resizable()
-            .frame(width: side, height: side)
-            .overlay { shape.strokeBorder(ChromePalette.separator, lineWidth: AppIcon.hairline) }
-        }
-      }
       // under a finger (item 419): dark over the squircle alone, whatever it holds
       .overlay { AppsPressDim(outline: shape) }
       .frame(width: side, height: side)
       .task(id: "\(digest ?? "")|\(source == nil ? 0 : 1)") { await want() }
-      .task(id: picture?.key ?? "") { await wantPicture() }
       .onChange(of: held, initial: true) { _, bytes in image = bytes.flatMap(UIImage.init(data:)) }
-      .onChange(of: heldPicture, initial: true) { _, bytes in dealt = bytes.flatMap(UIImage.init(data:)) }
       .accessibilityHidden(true)
   }
 
@@ -136,12 +120,7 @@ struct AppIconView: View {
     await source.previews.want(digest: digest, url: url)
   }
 
-  private func wantPicture() async {
-    guard let source, let picture else { return }
-    await source.previews.want(digest: picture.key, url: picture.url)
-  }
-
-  private static func ground(_ ground: AppIcon.Ground) -> Color {
+  static func ground(_ ground: AppIcon.Ground) -> Color {
     switch ground {
     case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)
     case .darkTile: ChromePalette.appFallbackTile
@@ -149,7 +128,7 @@ struct AppIconView: View {
     }
   }
 
-  private static func letter(_ letter: AppIcon.Letter) -> Color {
+  static func letter(_ letter: AppIcon.Letter) -> Color {
     switch letter {
     case .white: .white
     case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)

@@ -9,11 +9,15 @@ import Foundation
 // icons and its pages as one row you swipe, and last the things with no project. *(Until A3: Recent, Kept, the
 // projects as folders, then the apps with no project, MA-D9 A. AP-D5 (a) puts each project on an island of its own,
 // so the folders went.)* A favorite is today's keep (AW-D7 (a)): the door's `kept`.
+// AP-3 (2026-12-04): the islands hold both doors' rows, apps (`artifact.subscribe`) as icons and pages
+// (`index.apps.*`) as cards. An app's row carries no project (`ArtifactView` names none), so every app stands on the
+// last island, No project, as on the Mac: placing it under a project would be a guess.
 
 struct AppsShelf: Equatable {
-  /// What the door answered, every page walked.
+  /// What the doors answered: every page walked, and the home's newest list of apps.
   struct Reading: Equatable {
-    let apps: [IndexAppRow]
+    let pages: [IndexAppRow]
+    var apps: [ArtifactViewRow] = []
     let sources: [IndexAppsSource]
     let clipped: Bool
   }
@@ -32,7 +36,7 @@ struct AppsShelf: Equatable {
 
     let kind: Kind
     let title: String
-    let apps: [IndexAppRow]
+    let apps: [ArtifactViewRow]
     let pages: [IndexAppRow]
 
     var id: String {
@@ -69,7 +73,7 @@ struct AppsShelf: Equatable {
     var folds: Bool { apps.count > AppsShelf.foldedApps }
 
     /// The apps it shows: two rows at most while folded, every one once opened.
-    func shown(open: Bool) -> [IndexAppRow] {
+    func shown(open: Bool) -> [ArtifactViewRow] {
       open ? apps : Array(apps.prefix(AppsShelf.foldedApps))
     }
 
@@ -100,69 +104,73 @@ struct AppsShelf: Equatable {
   let favorites: Island?
   /// What this account opened last, newest first, favorites left out (AP-D8 (a)); nil when nothing was opened.
   let recent: Island?
-  /// Each project, its newest row first.
+  /// Each project, its newest page first.
   let projects: [Island]
-  /// Apps and pages with no project, or a project this phone has no name for: the last island.
+  /// Every app, and the pages with no project or a project this phone has no name for: the last island.
   let noProject: Island?
   /// §9's foot.
   let foot: String
   /// "‹desktop› is still reading its history", one per desktop, never an empty shelf.
   let readingLines: [String]
   let clipped: Bool
-  /// The `appKey`s of apps whose desktop is away: listed and greyed, never dropped (DS-L8).
+  /// The ids (`AppsThing.id`) of things whose desktop is away: listed and greyed, never dropped (DS-L8).
   let away: Set<String>
-  /// The newest rows, once each: what the shelf holds.
-  let rows: [IndexAppRow]
+  /// Every thing the shelf holds, once each: the apps newest first, then the pages newest first.
+  let things: [AppsThing]
 
   /// Every island, in the shelf's order.
   var islands: [Island] { [favorites, recent].compactMap { $0 } + projects + [noProject].compactMap { $0 } }
 
+  var isEmpty: Bool { things.isEmpty }
+
   /// - Parameters:
   ///   - projects: project names by key, from `project.list`.
-  ///   - opened: fold keys this account opened last, newest first (`AppsRecentSource`).
+  ///   - opened: the `openKey`s this account opened last, newest first (`AppsRecentSource`).
   ///   - here: the word for the answering desktop when the roster names none.
-  ///   - shapes: which rows are apps (`AppsShapes`).
-  init(
-    reading: Reading, projects: [String: String], opened: [String], here: String, shapes: AppsShapes = .madeAppsArePages
-  ) {
+  init(reading: Reading, projects: [String: String], opened: [String], here: String) {
     var seen = Set<String>()
-    let newest = Self.newestFirst(reading.apps.filter { seen.insert($0.appKey).inserted })
+    let pages = Self.newestFirst(reading.pages.filter { seen.insert($0.appKey).inserted })
+    let apps = AppsFeed.newestFirst(reading.apps)
     let sources = reading.sources
-    let shape = shapes.of
-    rows = newest
+    things = apps.map(AppsThing.app) + pages.map(AppsThing.page)
 
-    func island(_ kind: Island.Kind, _ title: String, _ rows: [IndexAppRow]) -> Island? {
-      let made = Island(
-        kind: kind, title: title, apps: rows.filter { shape($0) == .app }, pages: rows.filter { shape($0) == .page })
+    func island(_ kind: Island.Kind, _ title: String, apps: [ArtifactViewRow], pages: [IndexAppRow]) -> Island? {
+      let made = Island(kind: kind, title: title, apps: apps, pages: pages)
       return made.isEmpty ? nil : made
     }
 
     var byProject: [String: [IndexAppRow]] = [:]
     var projectOrder: [String] = []
     var loose: [IndexAppRow] = []
-    for row in newest {
-      guard let key = row.projectKey, projects[key] != nil else {
-        loose.append(row)
+    for page in pages {
+      guard let key = page.projectKey, projects[key] != nil else {
+        loose.append(page)
         continue
       }
       if byProject[key] == nil { projectOrder.append(key) }
-      byProject[key, default: []].append(row)
+      byProject[key, default: []].append(page)
     }
 
-    let kept = newest.filter(\.kept)
-    favorites = island(.favorites, Self.favoritesHead, kept)
-    recent = Self.recent(newest: newest, opened: opened, shape: shape)
+    favorites = island(.favorites, Self.favoritesHead, apps: apps.filter(\.kept), pages: pages.filter(\.kept))
+    recent = Self.recent(things: things, opened: opened)
     self.projects = projectOrder.compactMap { key in
       let rows = byProject[key] ?? []
-      return island(.project(key: key, ink: rows.compactMap(\.ink).first), projects[key] ?? "", rows)
+      return island(.project(key: key, ink: rows.compactMap(\.ink).first), projects[key] ?? "", apps: [], pages: rows)
     }
-    noProject = island(.noProject, Self.noProjectHead, loose)
-    foot = Self.foot(rows: newest, sources: sources, here: here, shape: shape)
+    noProject = island(.noProject, Self.noProjectHead, apps: apps, pages: loose)
+    foot = Self.foot(apps: apps, pages: pages, sources: sources, here: here)
     readingLines = sources.filter { $0.libraryReady == false || MadeAppFacts.selfUnread($0) }.map {
       "\(MadeAppFacts.desktop($0, here: here)) is still reading its history"
     }
     clipped = reading.clipped
-    away = Set(newest.filter { MadeAppFacts.away(MadeAppFacts.source(of: $0, in: sources)) }.map(\.appKey))
+    away = Set(
+      pages.filter { MadeAppFacts.away(MadeAppFacts.source(of: $0, in: sources)) }.map(\.appKey)
+        + apps.filter(Self.away).map { AppsThing.app($0).id })
+  }
+
+  /// An app whose desktop does not answer: greyed and listed, as a page of an asleep desktop is (DS-L8).
+  static func away(_ app: ArtifactViewRow) -> Bool {
+    !app.originOnline || app.availability == .offline
   }
 
   /// The last island's head. Ruled 2026-11-12: kept. Item 273.
@@ -185,21 +193,20 @@ struct AppsShelf: Equatable {
   }
 
   /// The shelf's own field: titles that hold the words. Blank words list nothing, and the shelf stands as it was.
-  static func matching(_ words: String, in apps: [IndexAppRow]) -> [IndexAppRow] {
+  static func matching(_ words: String, in things: [AppsThing]) -> [AppsThing] {
     let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !words.isEmpty else { return [] }
-    return apps.filter { $0.title.localizedCaseInsensitiveContains(words) }
+    return things.filter { $0.title.localizedCaseInsensitiveContains(words) }
   }
 
   /// The field's answer as an island with no head: the apps that match, then the pages.
-  static func matched(_ rows: [IndexAppRow], shapes: AppsShapes = .madeAppsArePages) -> Island {
-    Island(
-      kind: .matched, title: "", apps: rows.filter { shapes.of($0) == .app },
-      pages: rows.filter { shapes.of($0) == .page })
+  static func matched(_ things: [AppsThing]) -> Island {
+    Island(kind: .matched, title: "", apps: things.compactMap(\.app), pages: things.compactMap(\.page))
   }
 
   /// Search's strip and the pull's pour (MA-D7, §8): four icons, an app opened on this phone heading them and the
-  /// newest after. *(The shelf's Recent was this until A3, AP-D8 (a).)*
+  /// newest after. *(The shelf's Recent was this until A3, AP-D8 (a).)* AP-3 (2026-12-04): still the pages' alone,
+  /// each drawn as its preview's crop; the strip taking apps and pages in their own shapes is owed.
   static func strip(_ apps: [IndexAppRow], opened: [String]) -> [IndexAppRow] {
     var seen = Set<String>()
     let newest = newestFirst(apps.filter { seen.insert($0.appKey).inserted })
@@ -219,51 +226,50 @@ struct AppsShelf: Equatable {
     }.map(\.element)
   }
 
-  /// AP-D8 (a): what was opened last, newest first, favorites left out. Nothing opened is no Recent: a thing an agent
-  /// just made waits on its project's island, which rises to the top as the newest.
-  private static func recent(
-    newest: [IndexAppRow], opened: [String], shape: (IndexAppRow) -> AppsShape
-  ) -> Island? {
-    var byFold: [String: IndexAppRow] = [:]
-    for row in newest where byFold[row.foldKey] == nil { byFold[row.foldKey] = row }
+  /// AP-D8 (a): what was opened last, newest first, favorites left out, apps and pages alike. Nothing
+  /// opened is no Recent: a thing an agent just made waits on its project's island, which rises to the top as the
+  /// newest.
+  private static func recent(things: [AppsThing], opened: [String]) -> Island? {
+    var byKey: [String: AppsThing] = [:]
+    for thing in things where byKey[thing.openKey] == nil { byKey[thing.openKey] = thing }
     var shown = Set<String>()
-    let rows = opened.compactMap { byFold[$0] }.filter { !$0.kept && shown.insert($0.appKey).inserted }
-    let apps = Array(rows.filter { shape($0) == .app }.prefix(recentApps))
-    let pages = Array(rows.filter { shape($0) == .page }.prefix(recentPages))
+    let rows = opened.compactMap { byKey[$0] }.filter { !$0.kept && shown.insert($0.id).inserted }
+    let apps = Array(rows.compactMap(\.app).prefix(recentApps))
+    let pages = Array(rows.compactMap(\.page).prefix(recentPages))
     let island = Island(kind: .recent, title: recentHead, apps: apps, pages: pages)
     return island.isEmpty ? nil : island
   }
 
-  /// §9: "142 apps on 2 desktops · mini is asleep — 23 of its apps wait for it". The counts are the fold's rows this
-  /// phone holds: a source's `rows` counts its desktop's rows before the fold, so a sum would count a shared app twice.
+  /// §9: "142 apps on 2 desktops · mini is asleep — 23 of its apps wait for it". The counts are the rows this phone
+  /// holds: a source's `rows` counts its desktop's rows before the fold, so a sum would count a shared page twice.
   /// A3: pages are counted as pages ("3 apps and 12 pages on 2 desktops"); a shelf of one shape names that one alone.
+  /// AP-3: the desktops are every one a page's source or an app's origin names.
   private static func foot(
-    rows: [IndexAppRow], sources: [IndexAppsSource], here: String, shape: (IndexAppRow) -> AppsShape
+    apps: [ArtifactViewRow], pages: [IndexAppRow], sources: [IndexAppsSource], here: String
   ) -> String {
-    var parts = ["\(things(rows, shape: shape, fallback: "app")) on \(counted(sources.count, "desktop"))"]
+    let desktops = Set(sources.map(\.device)).union(apps.map(\.originDeviceId))
+    var parts = ["\(things(apps: apps.count, pages: pages.count)) on \(counted(desktops.count, "desktop"))"]
     for source in sources where source.state == .asleep {
-      let waiting = rows.filter { $0.device == source.device }
-      guard !waiting.isEmpty else { continue }
+      let waitingPages = pages.filter { $0.device == source.device }.count
+      let waitingApps = apps.filter { $0.originDeviceId == source.device }.count
+      guard waitingPages + waitingApps > 0 else { continue }
       let desktop = MadeAppFacts.desktop(source, here: here)
-      let verb = waiting.count == 1 ? "waits" : "wait"
-      parts.append("\(desktop) is asleep — \(things(waiting, shape: shape, fallback: "app", of: true)) \(verb) for it")
+      let verb = waitingPages + waitingApps == 1 ? "waits" : "wait"
+      let of = things(apps: waitingApps, pages: waitingPages, of: true)
+      parts.append("\(desktop) is asleep — \(of) \(verb) for it")
     }
     return parts.joined(separator: " · ")
   }
 
   /// "3 apps and 12 pages", "12 pages", or "0 apps" for none; with `of`, "23 of its apps" and "2 of its apps and pages".
-  private static func things(
-    _ rows: [IndexAppRow], shape: (IndexAppRow) -> AppsShape, fallback: String, of: Bool = false
-  ) -> String {
-    let apps = rows.filter { shape($0) == .app }.count
-    let pages = rows.count - apps
+  private static func things(apps: Int, pages: Int, of: Bool = false) -> String {
     if of {
       let noun = apps > 0 && pages > 0 ? "apps and pages" : pages > 0 ? "pages" : "apps"
-      return "\(rows.count) of its \(noun)"
+      return "\(apps + pages) of its \(noun)"
     }
     if apps > 0, pages > 0 { return "\(counted(apps, "app")) and \(counted(pages, "page"))" }
     if pages > 0 { return counted(pages, "page") }
-    return counted(apps, fallback)
+    return counted(apps, "app")
   }
 
   static func counted(_ count: Int, _ noun: String) -> String {

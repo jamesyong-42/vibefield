@@ -8,6 +8,7 @@ import Testing
 /// A3 (2026-12-03; AP-D2 (a), AP-D4 (a), AP-D8 (a), AP-D9 (a)) — what the islands read beyond the shelf's grouping: an
 /// app's dealt picture and where it is fetched from, Recent's record, the public mark, a page's maker, the words under a
 /// card, and where a row of cards fades. How any of it looks is for a device: nothing here was seen on a screen.
+/// AP-3 (2026-12-04): the picture is an app's (an `artifact.*` row's), and Recent and the globe read either.
 ///
 /// No key path and no `try` inside an #expect/#require argument: hoisted into a `let` first (T10f's kit trap).
 @Suite("A3 — the islands' facts: the dealt picture, Recent's record, the globe, the seal, the card's words, the fade")
@@ -17,15 +18,6 @@ struct AppsIslandTests {
     guard case .object(var fields) = AppsWire.row(name) else { throw CancellationError() }
     for (key, value) in extra { fields[key] = value }
     return try IndexAppRow(json: .object(fields))
-  }
-
-  private static func source(_ device: String, base: String?) throws -> IndexAppsSource {
-    var fields: [String: JSONValue] = [
-      "device": .string(device), "name": .string(device), "self": .bool(true), "state": .string("live"),
-      "rows": .int(1),
-    ]
-    if let base { fields["previewsBase"] = .string(base) }
-    return try IndexAppsSource(json: .object(fields))
   }
 
   // MARK: - The dealt picture (A2's `icon`)
@@ -55,46 +47,48 @@ struct AppsIslandTests {
     #expect(noGlyph?.glyph == nil, "a glyph that is not a word is dropped")
   }
 
-  @Test("the picture's address: the serving desktop's previews root, icons/v1/<pattern>.<palette>[.<glyph>]/<px>.png")
+  @Test("AP-3: an app's picture stands under its own listener, <url>/.vibefield/preview/icons/v1/<face>/<px>.png")
   func pictureAddress() throws {
     let icon: JSONValue = .object([
       "pattern": .string("print"), "palette": .string("prism"), "servedBy": .string("desk"),
     ])
-    let row = try Self.row("trip", extra: ["icon": icon])
-    let sources = [try Self.source("desk", base: "https://studio.tail-sample.ts.net:10443/")]
-    let picture = try #require(AppsDealtPicture.of(row, sources: sources, pixels: 180))
-    #expect(picture.url == "https://studio.tail-sample.ts.net:10443/icons/v1/print.prism/256.png")
+    let app = try ArtifactViewRow(json: AppsLive.row("trip", icon: icon))
+    let picture = try #require(AppsDealtPicture.of(app, pixels: 180))
+    #expect(picture.url == "https://desk.tail1234.ts.net:17180/.vibefield/preview/icons/v1/print.prism/256.png")
     let key = picture.key
     let hex = key.allSatisfy { $0.isHexDigit }
     #expect(key.count == 64 && hex)
-    let glyphed = try Self.row(
-      "trip",
-      extra: [
-        "icon": .object([
+    let glyphed = try ArtifactViewRow(
+      json: AppsLive.row(
+        "trip", url: "https://desk.tail1234.ts.net:17180/",
+        icon: .object([
           "pattern": .string("print"), "palette": .string("prism"), "glyph": .string("plane"),
           "servedBy": .string("desk"),
-        ])
-      ])
-    let small = try #require(AppsDealtPicture.of(glyphed, sources: sources, pixels: 60))
-    #expect(small.url == "https://studio.tail-sample.ts.net:10443/icons/v1/print.prism.plane/64.png")
+        ])))
+    let small = try #require(AppsDealtPicture.of(glyphed, pixels: 60))
+    #expect(small.url == "https://desk.tail1234.ts.net:17180/.vibefield/preview/icons/v1/print.prism.plane/64.png")
   }
 
-  @Test("no picture until it is served: not dealt, dealt and not drawn, or its desktop names no serve")
+  @Test("no picture until it is served: not dealt, not drawn, drawn by another device, or no bound URL")
   func noPictureYet() throws {
-    let sources = [try Self.source("desk", base: "https://studio.tail-sample.ts.net:10443/")]
-    let plain = try Self.row("a")
-    #expect(AppsDealtPicture.of(plain, sources: sources, pixels: 180) == nil)
-    let undrawn = try Self.row("b", extra: ["icon": .object(["pattern": .string("night"), "palette": .string("prism")])])
-    #expect(AppsDealtPicture.of(undrawn, sources: sources, pixels: 180) == nil)
-    let elsewhere = try Self.row(
-      "c",
-      extra: ["icon": .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("mini")])])
-    #expect(AppsDealtPicture.of(elsewhere, sources: sources, pixels: 180) == nil)
-    let noBase = [try Self.source("desk", base: nil)]
-    let served = try Self.row(
-      "d",
-      extra: ["icon": .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("desk")])])
-    #expect(AppsDealtPicture.of(served, sources: noBase, pixels: 180) == nil)
+    let plain = try ArtifactViewRow(json: AppsLive.row("a"))
+    #expect(AppsDealtPicture.of(plain, pixels: 180) == nil)
+    let undrawn = try ArtifactViewRow(
+      json: AppsLive.row("b", icon: .object(["pattern": .string("night"), "palette": .string("prism")])))
+    #expect(AppsDealtPicture.of(undrawn, pixels: 180) == nil)
+    let elsewhere = try ArtifactViewRow(
+      json: AppsLive.row(
+        "c", icon: .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("mini")])))
+    #expect(AppsDealtPicture.of(elsewhere, pixels: 180) == nil)
+    let unbound = try ArtifactViewRow(
+      json: AppsLive.row(
+        "d", url: nil,
+        icon: .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("desk")])))
+    #expect(AppsDealtPicture.of(unbound, pixels: 180) == nil)
+    // a page's icon is read and never drawn: a page has no picture address
+    let page = try Self.row(
+      "e", extra: ["icon": .object(["pattern": .string("night"), "palette": .string("prism")])])
+    #expect(page.icon != nil)
   }
 
   @Test("the served square is the smallest of 64, 128, 256 and 512 that holds the pixels, else 512")
@@ -108,29 +102,34 @@ struct AppsIslandTests {
 
   // MARK: - Recent's record (the home's `openedAt`)
 
-  @Test("Recent reads the home's record, newest first, when any row carries one; else this phone's own ledger")
+  @Test("Recent reads the home's record, pages' and apps' alike, newest first; else this phone's own ledger")
   func recentRecord() throws {
-    let rows = [
-      try Self.row("a", extra: ["openedAt": .int(300)]),
-      try Self.row("b"),
-      try Self.row("c", extra: ["openedAt": .int(900)]),
+    let things: [AppsThing] = [
+      .page(try Self.row("a", extra: ["openedAt": .int(300)])),
+      .page(try Self.row("b")),
+      .app(try ArtifactViewRow(json: AppsLive.row("live", openedAt: 600))),
+      .page(try Self.row("c", extra: ["openedAt": .int(900)])),
     ]
-    let recorded = AppsRecentSource.opened(phone: ["app:b"], rows: rows)
-    #expect(recorded == ["app:c", "app:a"])
-    let older = [try Self.row("a"), try Self.row("b")]
-    let phone = AppsRecentSource.opened(phone: ["app:b"], rows: older)
-    #expect(phone == ["app:b"])
+    let recorded = AppsRecentSource.opened(phone: ["app:b"], things: things)
+    #expect(recorded == ["app:c", "app:live", "app:a"])
+    let older: [AppsThing] = [.page(try Self.row("a")), .app(try ArtifactViewRow(json: AppsLive.row("live")))]
+    let phone = AppsRecentSource.opened(phone: ["app:live", "app:b"], things: older)
+    #expect(phone == ["app:live", "app:b"])
   }
 
   // MARK: - The globe (PB-2's `public`)
 
-  @Test("a row the home marks public wears the globe; every other row, and every row of an older home, does not")
+  @Test("a thing the home marks public wears the globe, app or page; every other, and an older home's, does not")
   func publicMark() throws {
-    let shared = try Self.row("a", extra: ["public": .bool(true)])
-    let plain = try Self.row("b")
+    let shared = AppsThing.page(try Self.row("a", extra: ["public": .bool(true)]))
+    let plain = AppsThing.page(try Self.row("b"))
+    let sharedApp = AppsThing.app(try ArtifactViewRow(json: AppsLive.row("c", isPublic: true)))
     #expect(AppsReach.doorSays(shared))
+    #expect(AppsReach.doorSays(sharedApp))
     #expect(AppsReach.doorSays(plain) == false)
     #expect(AppsReach.none(shared) == false)
+    let fixture = AppsReach.fixture(["app:c"])
+    #expect(fixture(sharedApp) && !fixture(shared))
   }
 
   // MARK: - The seal (AP-D4 (a))

@@ -128,7 +128,7 @@ struct AppsShelfStandingTests {
 
   @Test("the shelf's words match titles in any case, and no words are no list")
   func shelfWords() throws {
-    let apps = try Self.rows(["Notes", "Budget"])
+    let apps = try Self.rows(["Notes", "Budget"]).map(AppsThing.page)
     let matched = AppsShelf.matching("NOT", in: apps).map(\.title)
     #expect(matched == ["Notes"])
     let blank = AppsShelf.matching("   ", in: apps)

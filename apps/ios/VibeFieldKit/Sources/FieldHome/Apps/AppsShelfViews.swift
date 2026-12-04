@@ -72,12 +72,14 @@ struct AppsIconLift: Shape {
   }
 }
 
-/// One app on the shelf: its icon with §8's marks, its name under it, and the long press.
+/// One app on the shelf: its icon with §8's marks, its name under it, and the long press. AP-3 (2026-12-04):
+/// an app is a row of the `artifact.*` doors, and wears its dealt picture (`AppsAppIcon`); a page wears a card.
 struct AppsTile: View {
-  let app: IndexAppRow
+  let app: ArtifactViewRow
   let side: CGFloat
   let away: Bool
-  let unopened: Bool
+  /// §8's cyan mark. No app wears it yet: the phone's news is the pages' (`AppsCues.read`).
+  var unopened = false
   let zoom: Namespace.ID
   /// The key its icon carries for the zoom: the app's own when this is the icon asked (`AppsZoomSource`).
   let source: String
@@ -103,7 +105,7 @@ struct AppsTile: View {
     // the system lifts the icon, as it lifts a Home Screen icon, and leaves the name where it is
     .contentShape(.contextMenuPreview, AppsIconLift(side: side))
     .contextMenu {
-      ForEach(AppsTileAct.of(app), id: \.self) { act in
+      ForEach(AppsTileAct.of(kept: app.kept), id: \.self) { act in
         Button(act.word) { perform(act) }
       }
     }
@@ -122,13 +124,13 @@ struct AppsTile: View {
   @Environment(\.appsShelfFacts) private var facts
 
   private var icon: some View {
-    AppIconView(app: app, side: side)
+    AppsAppIcon(app: app, side: side)
       .overlay(alignment: .topTrailing) {
         if unopened { AppsUnopenedMark() }
       }
       .overlay(alignment: .bottomTrailing) {
         // AP-D9 (a): the globe sticker at the picture's bottom right, standing out past its corner
-        if facts.isPublic(app) {
+        if facts.isPublic(.app(app)) {
           AppsGlobeSticker(side: AppsCardChrome.globe(icon: side))
             .offset(x: AppsCardChrome.globeOut(icon: side), y: AppsCardChrome.globeOut(icon: side))
         }
@@ -160,12 +162,12 @@ struct AppsShelfView: View {
   let door: AppsDoorModel
   let here: String
   let zoom: Namespace.ID
-  /// What this account opened last, newest first (`AppsRecentSource`).
+  /// What this account opened last, newest first, by `AppsThing.openKey` (`AppsRecentSource`).
   let opened: [String]
-  let onOpen: (IndexAppRow) -> Void
+  let onOpen: (AppsThing) -> Void
   /// Adds a favorite or removes one through the home; what to say when the home did not take it (MA-3h, K4).
-  let onKeep: @MainActor (IndexAppRow, Bool) async -> String?
-  let onAbout: (IndexAppRow) -> Void
+  let onKeep: @MainActor (AppsThing, Bool) async -> String?
+  let onAbout: (AppsThing) -> Void
 
   @Environment(\.appsShelfFacts) private var facts
   @State private var words = ""
@@ -184,8 +186,8 @@ struct AppsShelfView: View {
 
   private var shelf: AppsShelf {
     AppsShelf(
-      reading: .init(apps: reading.apps, sources: reading.sources, clipped: reading.clipped),
-      projects: reading.projects, opened: opened, here: here, shapes: facts.shapes)
+      reading: .init(pages: reading.apps, apps: reading.live, sources: reading.sources, clipped: reading.clipped),
+      projects: reading.projects, opened: opened, here: here)
   }
 
   private var tileColumns: [GridItem] {
@@ -205,9 +207,9 @@ struct AppsShelfView: View {
             .padding(.horizontal, AppsIsland.insetSide)
         }
         if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          let found = AppsShelf.matched(AppsShelf.matching(words, in: shelf.rows), shapes: facts.shapes)
+          let found = AppsShelf.matched(AppsShelf.matching(words, in: shelf.things))
           if !found.isEmpty { island(found, shelf: shelf) }
-        } else if reading.apps.isEmpty {
+        } else if shelf.isEmpty {
           emptyWords(shelf: shelf)
         } else {
           ForEach(shelf.readingLines, id: \.self) { line in
@@ -260,12 +262,12 @@ struct AppsShelfView: View {
       if !island.apps.isEmpty {
         LazyVGrid(columns: tileColumns, spacing: AppsShelfChrome.rowGap) {
           ForEach(island.shown(open: isOpen)) { app in
+            let thing = AppsThing.app(app)
             AppsTile(
-              app: app, side: AppsShelfChrome.icon, away: shelf.away.contains(app.appKey),
-              unopened: door.cues.unopened.contains(app.foldKey), zoom: zoom,
-              source: AppsZoomSource.id(appKey: app.appKey, at: island.place, asked: asked),
-              onOpen: { open(app, at: island.place) }, onKeep: { keep(app, kept: $0) },
-              onAbout: { onAbout(app) })
+              app: app, side: AppsShelfChrome.icon, away: shelf.away.contains(thing.id), zoom: zoom,
+              source: AppsZoomSource.id(appKey: thing.id, at: island.place, asked: asked),
+              onOpen: { open(thing, at: island.place) }, onKeep: { keep(thing, kept: $0) },
+              onAbout: { onAbout(thing) })
           }
         }
       }
@@ -278,8 +280,8 @@ struct AppsShelfView: View {
               meta: AppsCardWords.meta(page, on: island.kind, projects: reading.projects, now: Date()),
               starred: page.kept && island.kind != .favorites, away: shelf.away.contains(page.appKey), zoom: zoom,
               source: AppsZoomSource.id(appKey: page.appKey, at: island.place, asked: asked),
-              onOpen: { open(page, at: island.place) }, onKeep: { keep(page, kept: $0) },
-              onAbout: { onAbout(page) })
+              onOpen: { open(.page(page), at: island.place) }, onKeep: { keep(.page(page), kept: $0) },
+              onAbout: { onAbout(.page(page)) })
           }
         }
         .padding(.top, island.apps.isEmpty ? 0 : AppsIsland.rowTop)
@@ -299,16 +301,16 @@ struct AppsShelfView: View {
 
   /// An app is opened from the icon or card at `place`. That one takes the app's key first, so the screen zooms out
   /// of it and comes back into it, and not into the same app's standing on another island.
-  private func open(_ app: IndexAppRow, at place: AppsPlace) {
+  private func open(_ thing: AppsThing, at place: AppsPlace) {
     searching = false
-    asked = AppsZoomAsk(place: place, appKey: app.appKey)
-    onOpen(app)
+    asked = AppsZoomAsk(place: place, appKey: thing.id)
+    onOpen(thing)
   }
 
   /// One mark, once; its words stand until the next.
-  private func keep(_ app: IndexAppRow, kept: Bool) {
+  private func keep(_ thing: AppsThing, kept: Bool) {
     keepWords = nil
-    Task { keepWords = await onKeep(app, kept) }
+    Task { keepWords = await onKeep(thing, kept) }
   }
 
   private func foot(_ shelf: AppsShelf) -> some View {
@@ -512,7 +514,8 @@ struct AppsCard: ViewModifier {
 /// A4 (2026-12-03): the row is the frame as ruled (`AppsFrame.swift`): the name opens the app's card, the star stands
 /// after it, ⋯ holds the verbs, the bands take the page's colours, and a scroll down folds the row to a pill.
 struct AppsAppScreen: View {
-  let app: IndexAppRow
+  /// AP-4 (2026-12-04): the frame holds a thing of either kind, an app or a page.
+  let thing: AppsThing
   let honest: AppsHonest
   let about: AppsAbout
   let desktop: String
@@ -553,8 +556,8 @@ struct AppsAppScreen: View {
   private static let gap: CGFloat = 14
 
   private var isPage: Bool { face?.isPage == true && page != nil }
-  private var starOn: Bool { pressed ?? app.kept }
-  private var isPublic: Bool { app.isPublic || (card?.card.isPublic ?? false) }
+  private var starOn: Bool { pressed ?? thing.kept }
+  private var isPublic: Bool { thing.isPublic || (card?.card.isPublic ?? false) }
   /// AW-D3 (a): the bands while the page stands, else the paper.
   private var topBand: Color { band(colors.topBand) }
   private var bottomBand: Color { band(colors.bottomBand) }
@@ -593,7 +596,7 @@ struct AppsAppScreen: View {
     }
     .ignoresSafeArea(.container, edges: .bottom)
     .animation(reduceMotion ? nil : AppBar.motion, value: folded)
-    .onChange(of: app.kept) { _, kept in
+    .onChange(of: thing.kept) { _, kept in
       if pressed == kept { pressed = nil }
     }
     .sheet(isPresented: $showsAbout) {
@@ -601,7 +604,7 @@ struct AppsAppScreen: View {
         .presentationDetents([.medium])
     }
     .sheet(item: $card) { share in
-      AppsAppCard(app: app, agent: agent, desktop: desktop, foot: foot, share: share)
+      AppsAppCard(thing: thing, agent: agent, desktop: desktop, foot: foot, share: share)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -612,10 +615,10 @@ struct AppsAppScreen: View {
     switch face ?? .honest(honest) {
     case .icon, .page:
       // `.page` with no page: a build without the web host, which never serves.
-      AppIconView(app: app, side: AppIcon.honestSide)
+      AppsThingIcon(thing: thing, side: AppIcon.honestSide)
     case .opening(let words):
       VStack(spacing: Self.gap) {
-        AppIconView(app: app, side: AppIcon.honestSide)
+        AppsThingIcon(thing: thing, side: AppIcon.honestSide)
         Text(words)
           .font(ChromeType.sans(Self.detailSize))
           .foregroundStyle(ChromePalette.inkSecondary)
@@ -628,7 +631,7 @@ struct AppsAppScreen: View {
 
   private func honestState(_ honest: AppsHonest) -> some View {
     VStack(spacing: Self.gap) {
-      AppIconView(app: app, side: AppIcon.honestSide)
+      AppsThingIcon(thing: thing, side: AppIcon.honestSide)
       Text(honest.title)
         .font(ChromeType.sans(Self.titleSize, .semibold))
         .foregroundStyle(ChromePalette.ink)
@@ -714,9 +717,9 @@ struct AppsAppScreen: View {
     HStack(spacing: 0) {
       Button(action: openCard) {
         HStack(spacing: 8) {
-          AppIconView(app: app, side: AppsGlassRow.capsuleIcon)
+          AppsThingIcon(thing: thing, side: AppsGlassRow.capsuleIcon)
           VStack(alignment: .leading, spacing: 1) {
-            Text(app.title)
+            Text(thing.title)
               .font(ChromeType.sans(AppsGlassRow.nameSize, .semibold))
               .foregroundStyle(ChromePalette.ink)
               .lineLimit(1)
@@ -744,7 +747,7 @@ struct AppsAppScreen: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .accessibilityLabel("\(app.title): its card")
+      .accessibilityLabel("\(thing.title): its card")
       .disabled(makeShare == nil)
 
       if onStar != nil {
@@ -762,7 +765,7 @@ struct AppsAppScreen: View {
     Button {
       onUnfold?()
     } label: {
-      Text(app.title)
+      Text(thing.title)
         .font(ChromeType.sans(AppsFrameChrome.pillName, .semibold))
         .foregroundStyle(ChromePalette.ink)
         .lineLimit(1)
@@ -771,7 +774,7 @@ struct AppsAppScreen: View {
         .liquidGlassCapsule(interactive: false)
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(app.title)
+    .accessibilityLabel(thing.title)
   }
 
   private var verbs: [AppsFrameVerb] {

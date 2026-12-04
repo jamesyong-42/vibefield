@@ -77,10 +77,10 @@ struct AppsKeepTests {
   private static func kept(_ feed: AppsFeed) -> [String] {
     let reading = feed.reading
     let shelf = AppsShelf(
-      reading: .init(apps: reading.apps, sources: reading.sources, clipped: reading.clipped),
+      reading: .init(pages: reading.apps, apps: reading.live, sources: reading.sources, clipped: reading.clipped),
       projects: reading.projects, opened: [], here: "This desktop")
     guard let favorites = shelf.favorites else { return [] }
-    return (favorites.apps + favorites.pages).map(\.title)
+    return favorites.apps.map(\.title) + favorites.pages.map(\.title)
   }
 
   private func live() async throws -> (Home, AppsFeed, IndexAppRow) {

@@ -12,9 +12,11 @@ import SwiftUI
 // reports its colours and its scroll here.
 // Not yet, said: "Opening on ‹desktop›…" held over the page until its first paint; ⋯'s Versions and Open on ‹desktop›
 // wait for their doors (`AppsFrameDoors`).
+// AP-4 (2026-12-04): the frame holds a thing of either kind. An app opens here as a page does, from
+// the address its row holds (`AppOpenModel.open(app:)`), and keeps its own store, keyed by its target as a page's is.
 
 struct AppsOpenScreen: View {
-  let app: IndexAppRow
+  let thing: AppsThing
   let phase: AppOpenModel.Phase
   /// The row's own honest screen, as it stood before 5b.
   let honest: AppsHonest
@@ -37,10 +39,10 @@ struct AppsOpenScreen: View {
   @State private var fold = AppsRowFold()
 
   var body: some View {
-    let face = AppsOpenFace.of(phase, appKey: app.appKey, row: honest, opens: opens)
+    let face = AppsOpenFace.of(phase, appKey: thing.id, row: honest, opens: opens)
     let reload: (() -> Void)? = face.isPage ? { reloads += 1 } : nil
     AppsAppScreen(
-      app: app, honest: face.honest ?? honest, about: about, desktop: desktop, onClose: onClose, face: face,
+      thing: thing, honest: face.honest ?? honest, about: about, desktop: desktop, onClose: onClose, face: face,
       page: page(face), onReload: reload, onStar: onStar, makeShare: makeShare, agent: agent, foot: foot,
       colors: colors, folded: face.isPage && fold.folded, onUnfold: { fold.unfold() })
   }
@@ -50,7 +52,8 @@ struct AppsOpenScreen: View {
       guard case .page(let url, let policy) = face else { return nil }
       return AnyView(
         AppsWebPage(
-          url: url, policy: policy, appId: app.appId, title: app.title, mesh: mesh, reloads: reloads, onFall: onFall,
+          url: url, policy: policy, appId: thing.target.key, title: thing.title, mesh: mesh, reloads: reloads,
+          onFall: onFall,
           onColors: { colors = $0 }, onScroll: { fold.scrolled(to: $0) }
         )
         .id(url))

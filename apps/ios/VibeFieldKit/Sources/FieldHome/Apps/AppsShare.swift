@@ -75,22 +75,28 @@ protocol AppsShareDoor: AnyObject {
   func close(_ target: AppsShareTarget) async -> AppsShareCard
 }
 
-/// What is shared: on the phone every row is a made app, so a page, by its `appId`, on the Mac that holds it.
+/// What is shared: a thing of either kind, by its `AppTarget`, on the Mac that holds it. *(A4 shared
+/// pages alone, by `appId`, when the phone read no apps.)*
 struct AppsShareTarget: Equatable, Sendable {
-  let appId: String
+  let target: AppTarget
   /// The desktop that holds it; nil when it is the home itself (the home forwards the call whole otherwise).
   let device: String?
 
-  static func of(_ app: IndexAppRow, sources: [IndexAppsSource]) -> AppsShareTarget {
-    let isSelf = MadeAppFacts.source(of: app, in: sources)?.isSelf ?? false
-    return AppsShareTarget(appId: app.appId, device: isSelf ? nil : app.device)
+  /// A page on the desktop that serves it, or an app on its origin. An app's origin is always named: the phone does not
+  /// know which desktop its home is by id, and the home serves a call routed to itself as its own.
+  static func of(_ thing: AppsThing, sources: [IndexAppsSource]) -> AppsShareTarget {
+    switch thing {
+    case .page(let page):
+      let isSelf = MadeAppFacts.source(of: page, in: sources)?.isSelf ?? false
+      return AppsShareTarget(target: thing.target, device: isSelf ? nil : page.device)
+    case .app(let app):
+      return AppsShareTarget(target: thing.target, device: app.originDeviceId)
+    }
   }
 
-  /// PB-2's params: `{target: {kind: "page", appId}, device?}`.
+  /// PB-2's params: `{target, device?}`, the target `{kind: "app", artifactId}` or `{kind: "page", appId}`.
   var params: JSONValue {
-    var fields: [String: JSONValue] = [
-      "target": .object(["kind": .string("page"), "appId": .string(appId)])
-    ]
+    var fields: [String: JSONValue] = ["target": target.json]
     if let device { fields["device"] = .string(device) }
     return .object(fields)
   }
