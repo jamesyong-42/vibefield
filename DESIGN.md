@@ -13119,6 +13119,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   title and its maker's seal, and never an icon on a shelf; it is dealt a picture only when it is installed as a Mac
   app, for its Mac icon file. MA-D10 (b)'s preview crop is no longer anybody's icon on a shelf (DECISIONS' MA row
   takes the note). Nothing on a screen draws the picture yet; the shelves (AP-3) and the window's card do.
+  *Amended 2026-12-04 (the person's ruling of that day: an app and a page are two different things, declared at
+  their publish; AP-7a):* only an APP wears a dealt icon. A PAGE wears its card and nothing else: it is never dealt a
+  picture, never wears a glyph and is never installed as a Mac app, so the sentence "it is dealt a picture only when it
+  is installed as a Mac app" no longer holds. An app is dealt AT ITS PUBLISH: a published app when it is published, a
+  live server or a served folder (made by hand in the Hub, the lead's default: they are apps) when it is made.
   - **The deck: 7 patterns × 28 palettes, 196 pictures.** The Mark Lab's five looks — Möbius, Night, Equipotential,
     Print, Wormhole — with the loop lifted (its ink at nothing, no plates, no edge light or glint), each in a palette
     laid in the look's own tone and drawn at the lab's still (0 s); and the first drawing's Warp (after Wormhole,
@@ -13130,7 +13135,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     Apps and dealt pages are one pack. An app is dealt ONCE, when its origin desktop first sees it; a page when it is
     installed. The deal is kept in the person's settings document, so it is the same on every Mac and on the phone,
     for good; a gone thing keeps its place in the rounds and wears its picture again if it returns. Two desktops
-    dealing one thing at once end on one deal.
+    dealing one thing at once end on one deal. *Amended 2026-12-04 (the person's ruling; AP-7a):* apps alone are the
+    pack. An app is dealt at its publish (an app made before then is dealt the first time its desktop starts after it);
+    no page is dealt. A page's deal an older build wrote stays in the document, answers no door, and still counts once
+    in the rounds (a deal's key cannot be told from another desktop's app's); nothing removes it.
   - **The picture.** A square that wears the iOS squircle (exponent 5) in its own alpha, drawn whole at its box with
     the theme's strong hairline as its edge (`drop-shadow(0 0 0.5px var(--vf-hairline-strong))`; the page drew 30%
     black, and the shelf's tokens carry that job). Served at 64, 128, 256 and 512; each size is drawn at twice its
@@ -13149,12 +13157,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     PAGE's word names its glyph when §13 holds a glyph of exactly that name, its spaces as hyphens ("type text" is
     `type-text`); any other word, or none, leaves the picture alone, never a broken mark, and no word is mapped to
     another glyph's name. A published APP's publish names no word yet, so an app is still its picture alone.
+    *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon, an app gets its icon at its publish;
+    AP-7a):* the glyph is an APP's. Its word is the one the app's own publish names, kept on the app's record; the rule
+    from word to glyph is the one above (§13's names exactly, spaces as hyphens; any other word, or none, the picture
+    alone). A page wears no glyph, and VibeField reads nothing of rosetta's `publication.icon` any more. The correction
+    just above, about a page's word, is overturned.
   - **The Mac icon file** (IN-1): the same picture on the Mac's grid, the body 824 of 1024 centred on whole pixels,
     with the lab's macOS shadow (0.35, dropped 0.028 of the half side, gone across 0.93–1.07 of the body's squircle),
     at 16, 32, 64, 128, 256, 512 and 1024.
   - **Until it is served** an app wears the fallback squircle (§2.9's one exception), never a blank.
   - **Where it lives in code:** the deal, fieldd's `dealt-icons/` (`dealtIcons` in the settings document, keyed by
-    the target; a page's through `artifact.icon.deal`); the
+    the target; an app's at its publish through `dealApp`, and through `artifact.icon.deal`, which refuses a page since
+    2026-12-04); the
     drawing, field-app's `frame/apps/dealt-icons/` (`draw.ts`, the lab vendored in `lab/`), loaded by main's hidden
     window from `dealt-icons.html` (`electron-shell/src/main/dealt-icons/`); the view, `DealtAppIcon`; the catalog's
     deck, Chrome's "The dealt icon".
