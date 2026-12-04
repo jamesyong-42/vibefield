@@ -196,12 +196,13 @@ function threeUp(width, height, pictures) {
 /** The renderer and its shader as one script for the page: the workspace's own esbuild (electron-shell's). With
  * `engineHash`, (b)'s variant: face-shader.ts as loaded with its h11 line swapped for the engine's, once, or the
  * bundle throws. */
-async function bundleRenderer({ engineHash }) {
+export async function bundleRenderer({ engineHash }) {
   const esbuild = createRequire(join(REPO, "packages/electron-shell/package.json"))("esbuild");
   const swapHash = {
     name: "engine-hash",
     setup(build) {
-      build.onLoad({ filter: /face-shader\.ts$/u }, (args) => {
+      // esbuild reads the filter as a Go regular expression: no JavaScript flags
+      build.onLoad({ filter: /face-shader\.ts$/ }, (args) => {
         const text = readFileSync(args.path, "utf8");
         const found = text.split(SHIPPED_HASH).length - 1;
         if (found !== 1)
