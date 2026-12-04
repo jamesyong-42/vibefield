@@ -553,6 +553,21 @@ export class AppsMesh extends EventEmitter {
     return row === undefined ? undefined : madeAppFoldKey({ ...row, device });
   }
 
+  /** AP-3 (2026-12-04; the lead's ruling 1, R4) — the fold key of a PAGE named by its `appId` alone (a mark's target):
+   * on `device` when one is named, else this desktop's own copy first, then each replica's. Undefined when none holds
+   * it. */
+  foldKeyOfPage(appId: string, device?: string): string | undefined {
+    if (device !== undefined) return this.foldKeyOf(device, appId);
+    const self = this.#opts.roster.currentDeviceId();
+    const own = this.foldKeyOf(self, appId);
+    if (own !== undefined) return own;
+    for (const peer of this.#peers.keys()) {
+      const found = this.foldKeyOf(peer, appId);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
   // ── the fold ──
 
   /** DS-L8 — no local answer before the first walk: the library is still being read, said in the apps' words. */

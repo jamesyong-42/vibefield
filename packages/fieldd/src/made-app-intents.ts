@@ -23,10 +23,20 @@ import type { SettingsDocService } from "./settings-doc";
 // `artifact.open` answers there (`opened`) and index-apps-mesh joins onto the row (`of(...).openedAt`). The mesh's
 // listeners (`onChanged`) hear a move of either map; made-app-service's (`on`) only the kept map's, as an open decides
 // no serve.
+// AP-3 (2026-12-04; the lead's ruling 1, R4): an APP (a row of the `artifact.*` doors) has a star and a last open too,
+// kept in the same two maps under its own key (`artifactIntentKey`), so Favorites and Recent hold both kinds and one
+// bound counts both. The artifact door joins them onto `ArtifactView` (`ofArtifact`); `onChanged` tells it a move.
 
 /** A kept app's key in the settings document: the fold key's sha256, 64 lowercase hex. */
 export function madeAppKeptKey(foldKey: string): string {
   return createHash("sha256").update(foldKey, "utf8").digest("hex");
+}
+
+/** AP-3 (2026-12-04; the lead's ruling 1, R4) — an APP's key in the same two maps: the sha256 of
+ * `artifact:<artifactId>`. A fold key never begins so (`MadeAppFoldKey`: native, hosted or app), so an app and a page
+ * never share a key, and one bound counts both. */
+export function artifactIntentKey(artifactId: string): string {
+  return madeAppKeptKey(`artifact:${artifactId}`);
 }
 
 /** A keep past MADE_APP_LIMITS.INTENTS: nothing is written, and nothing a retry changes until one is stopped. */
@@ -77,7 +87,42 @@ export class MadeAppKeptIntents {
 
   /** The merged intent for one fold key: kept, and its last open (A3), or none. */
   of(foldKey: string): { kept?: true; openedAt?: number } | undefined {
-    const key = madeAppKeptKey(foldKey);
+    return this.#ofKey(madeAppKeptKey(foldKey));
+  }
+
+  /** AP-3 — the merged intent for one app (a row of the `artifact.*` doors), or none. */
+  ofArtifact(artifactId: string): { kept?: true; openedAt?: number } | undefined {
+    return this.#ofKey(artifactIntentKey(artifactId));
+  }
+
+  /** AP-3 — the person opened an app (the home revealed it, or a door that opened it said so). */
+  async openedArtifact(artifactId: string, by: string): Promise<void> {
+    await this.#settings.setOpened(artifactIntentKey(artifactId), this.#now(), by);
+    this.#refresh();
+  }
+
+  /** AP-3 — whether starring an app would be refused by the bound (one bound for pages and apps). */
+  fullArtifact(artifactId: string, kept: boolean): boolean {
+    if (!kept || this.#kept.has(artifactIntentKey(artifactId))) return false;
+    return this.#kept.size >= MADE_APP_LIMITS.INTENTS;
+  }
+
+  /** AP-3 — star an app, or take its star off, in this desktop's replica: whether it is starred once the write is made,
+   * and its last open. */
+  async markArtifact(
+    artifactId: string,
+    kept: boolean,
+    by: string,
+  ): Promise<{ kept: boolean; openedAt?: number }> {
+    const key = artifactIntentKey(artifactId);
+    const written = await this.#settings.setKept(key, kept, this.#now(), by);
+    if (written === "full") throw madeAppKeptFull();
+    this.#refresh();
+    const openedAt = this.#opened.get(key);
+    return { kept, ...(openedAt !== undefined ? { openedAt } : {}) };
+  }
+
+  #ofKey(key: string): { kept?: true; openedAt?: number } | undefined {
     const kept = this.#kept.has(key);
     const openedAt = this.#opened.get(key);
     if (!kept && openedAt === undefined) return undefined;

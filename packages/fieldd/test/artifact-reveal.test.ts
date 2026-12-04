@@ -242,3 +242,53 @@ describe("FL-2a — artifact.reveal, the window opening a Live app", () => {
     expect(openLinks(world.shell)).toEqual([]);
   });
 });
+
+describe("AP-3 — an app's star and last open at its row (the lead's ruling 1, R4)", () => {
+  it("records a reveal as the app's open, joins it and the star onto the row, and marks by target", async () => {
+    const world = await boot();
+    await publish(world, await localSite());
+    const row = await openable(world);
+    expect(row.kept, "no star before a mark").toBeUndefined();
+    expect(row.openedAt, "never opened").toBeUndefined();
+
+    const opening = world.window.call("artifact.reveal", { artifactKey: row.artifactKey });
+    await until(() => openLinks(world.shell).length === 1, 10_000, "the shell is asked");
+    await world.shell.call("shell.provider.resolve", {
+      callId: openLinks(world.shell)[0]?.callId,
+      outcome: { result: { opened: true } },
+    });
+    await opening;
+    const opened = await rowOf(
+      world,
+      (one) => one.artifactId === ARTIFACT_ID && one.openedAt !== undefined,
+    );
+    expect(opened.openedAt).toBeGreaterThan(0);
+
+    const target = { kind: "app", artifactId: ARTIFACT_ID };
+    const starred = await world.window.call("artifact.mark", { target, kept: true });
+    expect(starred).toMatchObject({ target, kept: true, openedAt: opened.openedAt });
+    const kept = await rowOf(world, (one) => one.artifactId === ARTIFACT_ID && one.kept === true);
+    expect(kept.kept).toBe(true);
+    await world.window.call("artifact.mark", { target, kept: false });
+    await rowOf(world, (one) => one.artifactId === ARTIFACT_ID && one.kept === undefined);
+    // a door that opened the app itself says so: the open moves
+    const later = await world.window.call("artifact.mark", { target, opened: true });
+    expect((later as { openedAt?: number }).openedAt).toBeGreaterThanOrEqual(opened.openedAt ?? 0);
+  });
+
+  it("refuses a target mark that names neither a star nor an open, and a page no fold holds", async () => {
+    const world = await boot();
+    const target = { kind: "app", artifactId: ARTIFACT_ID };
+    expect((await world.window.callErr("artifact.mark", { target })).data?.kind).toBe(
+      "PRECONDITION_FAILED",
+    );
+    expect(
+      (
+        await world.window.callErr("artifact.mark", {
+          target: { kind: "page", appId: "ab".repeat(32) },
+          kept: true,
+        })
+      ).data?.kind,
+    ).toBe("NOT_FOUND");
+  });
+});

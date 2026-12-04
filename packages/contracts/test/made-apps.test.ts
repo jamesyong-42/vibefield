@@ -26,6 +26,9 @@ import {
   ArtifactId,
   ArtifactMarkParams,
   ArtifactMarkResult,
+  ArtifactMarkTarget,
+  ArtifactMarkTargetParams,
+  ArtifactMarkTargetResult,
   ArtifactOpenResult,
   ArtifactStatus,
   ArtifactView,
@@ -667,5 +670,60 @@ describe("a made app never rides the live artifacts' view (H2)", () => {
     const view = fixture("artifact-view.valid") as object;
     expect(parses(ArtifactView, view)).toBe(true);
     expect(parses(ArtifactView, { ...view, kind: "made" })).toBe(false);
+  });
+});
+
+describe("AP-3 — a mark by target, and an app's star and last open on its row (the lead's ruling 1, R4)", () => {
+  const artifactId = "01J9ZZZZZZZZZZZZZZZZZZZZZZ";
+  const appId = "ab".repeat(32);
+
+  it("names an app by its artifactId or a page by its appId (a device optional), never anything else", () => {
+    expect(parses(ArtifactMarkTarget, { kind: "app", artifactId })).toBe(true);
+    expect(parses(ArtifactMarkTarget, { kind: "page", appId })).toBe(true);
+    expect(parses(ArtifactMarkTarget, { kind: "page", appId, device: "dev-a" })).toBe(true);
+    expect(parses(ArtifactMarkTarget, { kind: "app", appId })).toBe(false);
+    expect(parses(ArtifactMarkTarget, { kind: "page", artifactId })).toBe(false);
+    expect(parses(ArtifactMarkTarget, { kind: "folder", artifactId })).toBe(false);
+  });
+
+  it("takes a star, an open, or both, and refuses a mark that names neither; the first form stands as it was", () => {
+    const target = { kind: "app", artifactId };
+    expect(parses(ArtifactMarkTargetParams, { target, kept: true })).toBe(true);
+    expect(parses(ArtifactMarkTargetParams, { target, opened: true })).toBe(true);
+    expect(parses(ArtifactMarkTargetParams, { target, kept: false, opened: true })).toBe(true);
+    expect(parses(ArtifactMarkTargetParams, { target })).toBe(false);
+    expect(parses(ArtifactMarkTargetParams, { target, opened: false })).toBe(false);
+    expect(parses(ArtifactMarkParams, { foldKey: "app:dev-a:x", kept: true })).toBe(true);
+    expect(parses(ArtifactMarkTargetResult, { target, kept: true, openedAt: 5 })).toBe(true);
+    expect(
+      parses(ArtifactMarkResult, { target, kept: true }),
+      "the first form's answer is its own",
+    ).toBe(false);
+  });
+
+  it("reads an app row's star and last open tolerantly: a bad one costs the fact, never the row", () => {
+    const view = {
+      artifactId,
+      title: "Site",
+      kind: "proxy",
+      originDeviceId: "dev-a",
+      originBootId: "boot-1",
+      advertisedAvailability: "active",
+      availabilityAt: 1,
+      publishedAt: 1,
+      updatedAt: 1,
+      artifactKey: `dev-a:${artifactId}`,
+      originDeviceName: "studio",
+      originOnline: true,
+      openable: true,
+      availability: "active",
+      editable: true,
+    };
+    expect(ArtifactView.parse({ ...view, kept: true, openedAt: 9 })).toMatchObject({
+      kept: true,
+      openedAt: 9,
+    });
+    const bad = ArtifactView.parse({ ...view, kept: "yes", openedAt: -1 });
+    expect([bad.kept, bad.openedAt]).toEqual([undefined, undefined]);
   });
 });

@@ -269,6 +269,14 @@ export const ArtifactView = ArtifactCatalogEntry.omit({ url: true })
     availability: ArtifactAvailability,
     editable: z.boolean(),
     error: z.string().max(ARTIFACT_LIMITS.ERROR_CHARS).optional(),
+    /** AP-3 (2026-12-04; the lead's ruling 1, R4): the person's star (Favorites, Keep renamed), joined at THIS door
+     * from the settings document as `IndexApp.kept` is, never a fact a replicated row carries. Absent: not a
+     * favorite. */
+    kept: z.literal(true).optional().catch(undefined),
+    /** AP-3 (ruling 1, R4; AP-D8 (a) of Apps and Pages): the person's last open of this app on any device, epoch ms,
+     * the home's clock, joined at the door as `IndexApp.openedAt` is. Absent: never opened (or only before this
+     * build). */
+    openedAt: z.number().int().nonnegative().optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactView = z.infer<typeof ArtifactView>;
@@ -585,7 +593,9 @@ export type MadeAppOpenRefusal = z.infer<typeof MadeAppOpenRefusal>;
  * asleep misses nothing because nothing is sent to it. Set semantics: `true` sets a flag, `false` clears it, and an
  * absent flag is left as it is; at least one is named. Hidden wins over kept: a hidden app is never served.
  * *Corrected 2026-11-13 (James, 01:29:54Z: Hide dropped; it was never his pick):* a mark names `kept`. `hidden` is
- * retired: a mark naming it alone is refused, and beside `kept` it is ignored. Nothing hides an app. */
+ * retired: a mark naming it alone is refused, and beside `kept` it is ignored. Nothing hides an app.
+ * *AP-3 (2026-12-04; the lead's ruling 1, R4):* the door takes a second form, by target (`ArtifactMarkTargetParams`),
+ * for an APP's star and for either kind's open; this first form stays a page's, by its fold key. */
 export const ArtifactMarkParams = z
   .object({
     foldKey: MadeAppFoldKey,
@@ -598,6 +608,44 @@ export const ArtifactMarkParams = z
     message: "artifact.mark requires kept",
   });
 export type ArtifactMarkParams = z.infer<typeof ArtifactMarkParams>;
+
+/** AP-3 (2026-12-04; the lead's ruling 1, R1/R2): the thing a mark names, an APP (a row of the `artifact.*` doors, by its
+ * `artifactId`) or a PAGE (a row of `index.apps.*`, by its `appId`). It is `AppTarget`'s shape (pb1's union, exported
+ * from contracts under that neutral name once pb1's contracts are under this one; `ShareTarget` is its alias); until
+ * then the mark door names it here. A page named by `appId` alone is found in the home's fold; `device` (optional)
+ * says which desktop's copy when two hold it. */
+export const ArtifactMarkTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
+  z
+    .object({ kind: z.literal("page"), appId: MadeAppId, device: z.string().min(1).optional() })
+    .passthrough(),
+]);
+export type ArtifactMarkTarget = z.infer<typeof ArtifactMarkTarget>;
+
+/** AP-3 — `artifact.mark`'s second form, by target: the star on an app or a page (`kept`), and the record of an open a
+ * door made without the home's own open (`opened: true`: the Mac's window opening a thing itself, say). At least one is
+ * named. The first form (`foldKey`) keeps working for a page. */
+export const ArtifactMarkTargetParams = z
+  .object({
+    target: ArtifactMarkTarget,
+    kept: z.boolean().optional(),
+    opened: z.literal(true).optional(),
+  })
+  .passthrough()
+  .refine((value) => value.kept !== undefined || value.opened === true, {
+    message: "artifact.mark by target requires kept or opened",
+  });
+export type ArtifactMarkTargetParams = z.infer<typeof ArtifactMarkTargetParams>;
+
+/** What `artifact.mark` by target answers: the thing's intent at the home once the write is made. */
+export const ArtifactMarkTargetResult = z
+  .object({
+    target: ArtifactMarkTarget,
+    kept: z.boolean(),
+    openedAt: z.number().int().nonnegative().optional(),
+  })
+  .passthrough();
+export type ArtifactMarkTargetResult = z.infer<typeof ArtifactMarkTargetResult>;
 
 /** What `artifact.mark` answers: the app's intent at the home once the write is made, both flags said. */
 export const ArtifactMarkResult = z

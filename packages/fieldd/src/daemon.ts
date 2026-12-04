@@ -54,6 +54,8 @@ import {
   ARTIFACT_LIMITS,
   ArtifactMarkParams,
   type ArtifactMarkResult,
+  ArtifactMarkTargetParams,
+  type ArtifactMarkTargetResult,
   ArtifactOpenParams,
   ArtifactOpenResult,
   ArtifactPublishParams,
@@ -66,6 +68,7 @@ import {
   ArtifactVersionDropParams,
   ArtifactVersionShowParams,
   ArtifactVersionsParams,
+  type ArtifactView,
   appVersionOfBuildId,
   artifactRootUrlClaim,
   bulkIdOf,
@@ -362,7 +365,12 @@ import {
   systemDocId,
 } from "./library-doc";
 import { LinkService, otherUserLinks } from "./link-service";
-import { MadeAppKeptIntents, madeAppKeptFull, madeAppKeptKey } from "./made-app-intents";
+import {
+  artifactIntentKey,
+  MadeAppKeptIntents,
+  madeAppKeptFull,
+  madeAppKeptKey,
+} from "./made-app-intents";
 import {
   type MadeAppExporter,
   MadeAppService,
@@ -10548,14 +10556,34 @@ export async function bootstrap(
         { onError: streamFrameFailed("artifact.share.subscribe") },
       );
     });
-    api.register("artifact.list", () => ({ artifacts: artifacts.artifacts() }));
+    // AP-3 (2026-12-04; the lead's ruling 1, R4): an app's star and last open are joined at THIS door from the
+    // settings document, as `IndexApp`'s are at the fold's door; a row's own (a replicated claim) is never read.
+    const artifactsWithIntents = (): ArtifactView[] =>
+      artifacts.artifacts().map((view) => {
+        const { kept: _kept, openedAt: _openedAt, ...row } = view;
+        const intent = keptApps.ofArtifact(view.artifactId);
+        return {
+          ...row,
+          ...(intent?.kept === true ? { kept: true as const } : {}),
+          ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
+        };
+      });
+    api.register("artifact.list", () => ({ artifacts: artifactsWithIntents() }));
     // SP-1 — whole lists (`ArtifactView[]`), the newest standing, at the
-    // stream floor: the wire the kit and Live read is unchanged.
+    // stream floor: the wire the kit and Live read is unchanged. AP-3: a move
+    // of the person's stars or opens sends the list again.
     api.registerSubscription("artifact.subscribe", (_ctx, _params, emit) =>
       wholeValueDoor(
         {
-          read: () => artifacts.artifacts(),
-          onChange: (listener) => artifacts.onCatalogChanged(() => listener()),
+          read: artifactsWithIntents,
+          onChange: (listener) => {
+            const catalog = artifacts.onCatalogChanged(() => listener());
+            const intents = keptApps.onChanged(() => listener());
+            return () => {
+              catalog();
+              intents();
+            };
+          },
         },
         emit,
         { onError: streamFrameFailed("artifact.subscribe") },
@@ -10635,6 +10663,80 @@ export async function bootstrap(
     // the home's to record, never the origin's, so it is recorded once. The
     // write never holds the answer back, and a failed one is logged, never
     // the open's failure.
+    // AP-3 (2026-12-04; the lead's ruling 1, R4): an APP's open, recorded as a page's is, under the app's own key
+    const recordArtifactOpened = (ctx: CallerContext, artifactId: string): void => {
+      if (ctx.principal.kind === "peer-fieldd") return;
+      void keptApps
+        .openedArtifact(artifactId, ctx.clientKind === "shell-main" ? "shell" : "apps")
+        .catch((error: unknown) =>
+          logger.warn("fieldd.artifacts.opened_write_failed", "An app's open was not recorded", {
+            error: error instanceof Error ? error.name : String(error),
+          }),
+        );
+    };
+    // AP-3 — `artifact.mark` by target: an app's star, or a page's by its appId (found in the fold, then marked as the
+    // first form marks it), and an open a door made itself (`opened`). The audit's target is the key's sha256, as the
+    // first form's is, under the same action.
+    const markTarget = async (
+      ctx: CallerContext,
+      params: unknown,
+    ): Promise<ArtifactMarkTargetResult> => {
+      const parsed = ArtifactMarkTargetParams.safeParse(params);
+      if (!parsed.success)
+        throw new RpcCallError(
+          "PRECONDITION_FAILED",
+          'expected { target: { kind: "app", artifactId } | { kind: "page", appId, device? }, kept?: boolean, opened?: true }',
+          false,
+        );
+      const { target, kept, opened } = parsed.data;
+      const by = ctx.clientKind === "shell-main" ? "shell" : "apps";
+      if (target.kind === "app") {
+        if (kept !== undefined && keptApps.fullArtifact(target.artifactId, kept))
+          throw madeAppKeptFull();
+        if (opened === true) await keptApps.openedArtifact(target.artifactId, by);
+        if (kept === undefined) {
+          const intent = keptApps.ofArtifact(target.artifactId);
+          return {
+            target,
+            kept: intent?.kept === true,
+            ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
+          };
+        }
+        const answer = await audit.required(
+          ctx,
+          {
+            action: "artifact.made.mark",
+            target: { kind: "artifact", id: artifactIntentKey(target.artifactId) },
+            attrs: { kept },
+          },
+          () => keptApps.markArtifact(target.artifactId, kept, by),
+          () => ({ outcome: "succeeded", attrs: { kept } }),
+        );
+        return { target, ...answer };
+      }
+      const foldKey = appsMesh?.foldKeyOfPage(target.appId, target.device);
+      if (foldKey === undefined)
+        throw new RpcCallError("NOT_FOUND", "no page with that id is in the fold", false);
+      if (kept !== undefined && keptApps.full(foldKey, kept)) throw madeAppKeptFull();
+      if (opened === true) await keptApps.opened(foldKey, by);
+      if (kept !== undefined)
+        await audit.required(
+          ctx,
+          {
+            action: "artifact.made.mark",
+            target: { kind: "made-app", id: madeAppKeptKey(foldKey) },
+            attrs: { kept },
+          },
+          () => keptApps.mark(foldKey, kept, by),
+          () => ({ outcome: "succeeded", attrs: { kept } }),
+        );
+      const intent = keptApps.of(foldKey);
+      return {
+        target,
+        kept: intent?.kept === true,
+        ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
+      };
+    };
     const recordOpened = (ctx: CallerContext, device: string, appId: string): void => {
       if (ctx.principal.kind === "peer-fieldd") return;
       const foldKey = appsMesh?.foldKeyOf(device, appId);
@@ -10713,7 +10815,7 @@ export async function bootstrap(
       const { artifactId, url } = row;
       if (url === undefined)
         throw new RpcCallError("PRECONDITION_FAILED", "that app has no URL to open", false);
-      return await audit.required(
+      const revealed = await audit.required(
         ctx,
         { action: "artifact.live.reveal", target: { kind: "artifact", id: artifactId } },
         async (): Promise<ArtifactRevealResult> => {
@@ -10722,6 +10824,9 @@ export async function bootstrap(
         },
         () => ({ outcome: "succeeded" }),
       );
+      // AP-3 (ruling 1, R4): an app's open is the person's, recorded at the home as a page's is
+      recordArtifactOpened(ctx, artifactId);
+      return revealed;
     });
     // MA-3h — Keep at the home (the short path, James 2026-11-13): the person's
     // intent, written to this desktop's settings document and carried to every
@@ -10736,25 +10841,35 @@ export async function bootstrap(
     //    writes nothing; a refusal with no effect writes no audit record.
     //  - `hidden` is retired (Hide dropped 2026-11-13): accepted beside `kept`,
     //    and ignored.
-    api.register("artifact.mark", async (ctx, params): Promise<ArtifactMarkResult> => {
-      admitApps(ctx, "artifact.mark", false);
-      const parsed = ArtifactMarkParams.safeParse(params ?? {});
-      if (!parsed.success)
-        throw new RpcCallError("PRECONDITION_FAILED", "expected { foldKey, kept: boolean }", false);
-      const foldKey = parsed.data.foldKey;
-      const kept = parsed.data.kept === true;
-      if (keptApps.full(foldKey, kept)) throw madeAppKeptFull();
-      return await audit.required(
-        ctx,
-        {
-          action: "artifact.made.mark",
-          target: { kind: "made-app", id: madeAppKeptKey(foldKey) },
-          attrs: { kept },
-        },
-        () => keptApps.mark(foldKey, kept, ctx.clientKind === "shell-main" ? "shell" : "apps"),
-        () => ({ outcome: "succeeded", attrs: { kept } }),
-      );
-    });
+    api.register(
+      "artifact.mark",
+      async (ctx, params): Promise<ArtifactMarkResult | ArtifactMarkTargetResult> => {
+        admitApps(ctx, "artifact.mark", false);
+        // AP-3 (2026-12-04; the lead's ruling 1, R4): the second form, by target
+        if (typeof params === "object" && params !== null && "target" in params)
+          return await markTarget(ctx, params);
+        const parsed = ArtifactMarkParams.safeParse(params ?? {});
+        if (!parsed.success)
+          throw new RpcCallError(
+            "PRECONDITION_FAILED",
+            "expected { foldKey, kept: boolean }",
+            false,
+          );
+        const foldKey = parsed.data.foldKey;
+        const kept = parsed.data.kept === true;
+        if (keptApps.full(foldKey, kept)) throw madeAppKeptFull();
+        return await audit.required(
+          ctx,
+          {
+            action: "artifact.made.mark",
+            target: { kind: "made-app", id: madeAppKeptKey(foldKey) },
+            attrs: { kept },
+          },
+          () => keptApps.mark(foldKey, kept, ctx.clientKind === "shell-main" ? "shell" : "apps"),
+          () => ({ outcome: "succeeded", attrs: { kept } }),
+        );
+      },
+    );
     // The home's say over a routed open (C16, "validate or strip"): the
     // origin's URL reaches the window only when it passes AH §6's root rule
     // (`artifactRootUrlClaim`) AND its host is the origin's MagicDNS name as

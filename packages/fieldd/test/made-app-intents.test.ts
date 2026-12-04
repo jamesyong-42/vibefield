@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MADE_APP_LIMITS, SETTINGS_DOC_SECTIONS } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { MadeAppKeptIntents, madeAppKeptKey } from "../src/made-app-intents";
+import { artifactIntentKey, MadeAppKeptIntents, madeAppKeptKey } from "../src/made-app-intents";
 import { RpcCallError } from "../src/native-link";
 import { SettingsDocService } from "../src/settings-doc";
 
@@ -183,5 +183,52 @@ describe("A3 — the opened apps over the settings document (AP-D8 (a), Recent i
     expect(reader.of(HOSTED)).toEqual({ openedAt: 5_000 });
     await reader.opened(NATIVE, "test");
     expect(heard, "the same clock again: nothing moved").toHaveLength(2);
+  });
+});
+
+describe("AP-3 — an app's star and last open (the lead's ruling 1, R4)", () => {
+  const ARTIFACT = "01J9ZZZZZZZZZZZZZZZZZZZZZZ";
+
+  it("keeps an app under the digest of `artifact:<id>`, a key no fold key shares, in the same two maps", async () => {
+    const settings = settingsOn(tempDataDir());
+    let clock = 4_000;
+    const intents = await intentsOn(settings, () => clock);
+    expect(artifactIntentKey(ARTIFACT)).toBe(
+      createHash("sha256").update(`artifact:${ARTIFACT}`, "utf8").digest("hex"),
+    );
+    expect(await intents.markArtifact(ARTIFACT, true, "test")).toEqual({ kept: true });
+    expect(intents.ofArtifact(ARTIFACT)).toEqual({ kept: true });
+    expect(
+      settings
+        .hostDoc()
+        .getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_KEPT)
+        .get(artifactIntentKey(ARTIFACT)),
+      "the same kept map, the app's own key",
+    ).toBe(4_000);
+    clock = 5_000;
+    await intents.openedArtifact(ARTIFACT, "test");
+    expect(intents.ofArtifact(ARTIFACT)).toEqual({ kept: true, openedAt: 5_000 });
+    expect(await intents.markArtifact(ARTIFACT, false, "test")).toEqual({
+      kept: false,
+      openedAt: 5_000,
+    });
+    expect(intents.ofArtifact(ARTIFACT)).toEqual({ openedAt: 5_000 });
+    // a page's intent is untouched by an app's
+    expect(intents.of(NATIVE)).toBeUndefined();
+  });
+
+  it("counts apps and pages under one bound: a new star past MADE_APP_LIMITS.INTENTS is refused for either", async () => {
+    const settings = settingsOn(tempDataDir());
+    const intents = await intentsOn(settings);
+    const kept = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_KEPT);
+    for (let index = 0; index < MADE_APP_LIMITS.INTENTS; index += 1)
+      kept.set(madeAppKeptKey(`native:k:${index}`), 1);
+    settings.hostDoc().commit();
+    settings.hostOwner().merged?.();
+    expect(intents.fullArtifact(ARTIFACT, true)).toBe(true);
+    expect(intents.fullArtifact(ARTIFACT, false), "taking a star off is never refused").toBe(false);
+    const refused = await intents.markArtifact(ARTIFACT, true, "test").catch((error) => error);
+    expect(refused).toBeInstanceOf(RpcCallError);
+    expect(intents.ofArtifact(ARTIFACT)).toBeUndefined();
   });
 });

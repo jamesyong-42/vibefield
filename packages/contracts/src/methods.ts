@@ -1239,7 +1239,10 @@ export const METHODS: MethodDef[] = [
   // leaves the same intent. `apps.use`, as `artifact.open`. Declared with no
   // handler (L9); MA-3e registers one that answers UNAVAILABLE
   // `{service:"apps", state:"intent-unbuilt"}` (MADE_APP_OPEN), not
-  // retryable, until slice 3h writes the intent.
+  // retryable, until slice 3h writes the intent. AP-3 (2026-12-04; the
+  // lead's ruling 1, R4): a second form names an `AppTarget`-shaped target
+  // (`ArtifactMarkTargetParams`): an app's star, and an open either kind
+  // had through a door other than the home's own.
   defineMethod({
     surface: "product",
     method: "artifact.mark",
