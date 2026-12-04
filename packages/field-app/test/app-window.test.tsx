@@ -219,6 +219,25 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
     expect(rows).toEqual(["Reload⌘R", "Open in Browser"]);
   });
 
+  // AP-7b (2026-12-04): a page is never installed as an app, so its ⋯ never offers it, whatever its state says
+  it("has no Install row for a page, ever", () => {
+    for (const install of [
+      { state: "unavailable", reason: "page" },
+      { state: "available" },
+      { state: "installed", name: "Trip Planner" },
+    ] as const) {
+      render({ ...APP_WINDOW_FIXTURE, kind: "page", versions: false, install }, [], "menu");
+      const rows = [...host.querySelectorAll(".vf-appwin-menu button")].map(
+        (row) => row.textContent,
+      );
+      expect(rows, install.state).toEqual(["Reload⌘R", "Open in Browser"]);
+    }
+    expect(installRows({ state: "available" }, "page")).toEqual([]);
+    expect(installRows({ state: "available" }, "app")).toEqual([
+      { label: "Install as App…", act: "install" },
+    ]);
+  });
+
   it("says an installed app's state, with Remove, and holds the row while it runs", () => {
     const acts = render(appWindowFixture("menu-installed").frame, [], "menu");
     const rows = [...host.querySelectorAll(".vf-appwin-menu button")] as HTMLButtonElement[];
@@ -228,8 +247,8 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
     ]);
     press(rows.at(-1) ?? null);
     expect(acts).toEqual([{ act: "remove" }]);
-    expect(installRows({ state: "installing" })).toEqual([{ label: "Installing…" }]);
-    expect(installRows({ state: "removing" })).toEqual([{ label: "Removing…" }]);
+    expect(installRows({ state: "installing" }, "app")).toEqual([{ label: "Installing…" }]);
+    expect(installRows({ state: "removing" }, "app")).toEqual([{ label: "Removing…" }]);
   });
 
   it("opens the versions' sheet from ⋯, marks the one on show, shows another, and removes one at a second press", () => {

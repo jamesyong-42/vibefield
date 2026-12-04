@@ -145,10 +145,13 @@ export const MENU_WORDS = {
   remove: "Remove",
 } as const;
 
-/** ⋯'s Install as App rows, by the installer's state: none when it is not offered on this system or in this build. */
+/** ⋯'s Install as App rows, by the installer's state: none when it is not offered on this system or in this build, and
+ * none for a page, whatever its state says (AP-7b, 2026-12-04: a page is never installed as an app). */
 export function installRows(
   install: AppInstallState,
+  kind: "app" | "page",
 ): { label: string; act?: "install" | "remove" }[] {
+  if (kind === "page") return [];
   switch (install.state) {
     case "available":
       return [{ label: MENU_WORDS.install, act: "install" }];

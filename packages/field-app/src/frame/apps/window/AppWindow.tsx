@@ -303,7 +303,7 @@ function Menu({
     close();
     act(a);
   };
-  const install = installRows(frame.install);
+  const install = installRows(frame.install, frame.kind);
   return (
     <div className="vf-appwin-menu" role="menu" aria-label="More">
       <button type="button" role="menuitem" onClick={press({ act: "reload" })}>

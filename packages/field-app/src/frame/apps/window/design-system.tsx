@@ -106,7 +106,14 @@ export function appWindowFixture(state: AppWindowPreviewState): {
     case "page-card": {
       const { picture: _picture, ...page } = base;
       return {
-        frame: { ...page, kind: "page", preview: FIXTURE_PREVIEW, versions: false },
+        // a page is never installed as an app (AP-7b): the installer says so for it
+        frame: {
+          ...page,
+          kind: "page",
+          preview: FIXTURE_PREVIEW,
+          versions: false,
+          install: { state: "unavailable", reason: "page" },
+        },
         overlay: "card",
       };
     }
