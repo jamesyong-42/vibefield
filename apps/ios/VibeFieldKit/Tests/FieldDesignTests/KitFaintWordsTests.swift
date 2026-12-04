@@ -22,6 +22,9 @@ struct KitFaintWordsTests {
   ///
   /// Item 516 (2026-11-17) — HistoryLedgerView reads one t3 fewer: `noDesktop` retired with its line "no desktop
   /// has been read", one of the file's own t3s (never an `inkFaint`), so the census's 42 and 19 stand.
+  ///
+  /// AP-3 (2026-12-04) — `FieldHome/Apps/AppsFolderViews.swift` and its one t4 left the table: the shelf's project
+  /// folders went with AP-D5 (a) of Apps and Pages (each project on its own island), and the file with them.
   static let inks: [String: String] = [
     "FieldDesign/ChromeList.swift": "t3 t3 t3 t3 t3",
     "FieldHistory/HistoryFiguresView.swift": "t3 t3 t3 t3 t3 t3 t3",
@@ -34,7 +37,6 @@ struct KitFaintWordsTests {
     "FieldHistory/HistorySessionView.swift":
       "t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t3 t4 t3 t4 t3 t4 t4 t3 t3 t3 t4 t3",
     "FieldHistory/HistoryToolDetailView.swift": "t3 t3 t3 t3 t4 t3 t3 t3",
-    "FieldHome/Apps/AppsFolderViews.swift": "t4",
     "FieldHome/PhoneSearchSheet.swift": "t3 t3 t3 t4 t3 t3 t3 t3",
     "FieldHome/WayInView.swift": "t3 t3 t3 t4 t4",
     "FieldSettings/AboutPage.swift": "t3 t3 t3 t3 t3",
