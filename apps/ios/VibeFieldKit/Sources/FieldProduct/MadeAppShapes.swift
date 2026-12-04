@@ -91,11 +91,24 @@ public enum ArtifactRootURL {
   }
 }
 
+/// `MadeAppHostedUrl` (artifacts.ts): an https link with a host and no credentials, printable ASCII with no white
+/// space, at most `ARTIFACT_LIMITS.URL_CHARS`. History's hosted link is one, and since PB-8 a URL page's `link`.
+/// AP-7d (2026-12-04).
+public enum MadeAppHostedURL {
+  public static func isLink(_ raw: String) -> Bool {
+    guard raw.utf16.count <= ArtifactRootURL.maxChars, raw.hasPrefix("https://"), raw.count > "https://".count,
+      raw.unicodeScalars.allSatisfy({ (0x21...0x7E).contains($0.value) }),
+      let url = URLComponents(string: raw), url.scheme == "https", let host = url.host, !host.isEmpty
+    else { return false }
+    return url.user == nil && url.password == nil
+  }
+}
+
 /// A3 (2026-12-03) — an app's dealt icon (`DealtIcon`, contracts `dealt-icons.ts`, AP-D2 (a), AP-D3 (a)): the pattern and
 /// the palette it was dealt, the maker's glyph when it named one, and the desktop that serves the picture drawn. The
-/// phone never deals and never draws the shader: it fetches an app's picture (`ArtifactViewRow.dealtIconURL`); a
-/// page's `icon` is read and never drawn on a shelf. Every part must be a plain
-/// path word (`[a-z0-9-]`), since the address is made from them; one that is not costs the deal, never the row.
+/// phone never deals and never draws the shader: it fetches an app's picture (`ArtifactViewRow.dealtIconURL`). Every
+/// part must be a plain path word (`[a-z0-9-]`), since the address is made from them; one that is not costs the deal,
+/// never the row. *AP-7d (2026-12-04): an APP's alone. A page is never dealt, so no page row is read with one.*
 public struct DealtIcon: Sendable, Equatable {
   public let pattern: String
   public let palette: String
@@ -177,8 +190,11 @@ public struct IndexAppRow: Sendable, Equatable, Identifiable {
   public let kept: Bool
   public let hidden: Bool
   public let openable: Bool
-  /// A3: its dealt icon (A2's `icon`); nil until it is dealt, or one this build cannot read.
-  public let icon: DealtIcon?
+  /// PB-8 (2026-12-04): which kind of page it is, by History's default (every row of this door is a page): `file`, its
+  /// own bytes kept, which its desktop serves; `url`, a URL page with only its hosted link, opened in Safari. Nil:
+  /// neither (it cannot open here), a word this build has not heard, or a home from before the field. *(AP-7d: its
+  /// `icon` went, since a page is never dealt; an older home's `icon` rides unread.)*
+  public let pageSource: PageSource?
   /// A3: shared right now through the public door (PB-2's `public: true`, AP-D9 (a)).
   public let isPublic: Bool
   /// A3: when the person last opened it from any of their devices, epoch ms, as the home records it (AP-D8 (a)'s
@@ -216,7 +232,7 @@ public struct IndexAppRow: Sendable, Equatable, Identifiable {
     kept = object.bool("kept") == true
     hidden = object.bool("hidden") == true
     openable = object.bool("openable") == true
-    icon = DealtIcon(json: object.value("icon"))
+    pageSource = object.string("pageSource").flatMap(PageSource.init(rawValue:))
     isPublic = object.bool("public") == true
     openedAt = object.int("openedAt").flatMap { $0 >= 0 ? $0 : nil }
     for known in ["rootSessionId", "byteLen", "digest", "nativeId", "description", "place"] {
@@ -224,6 +240,12 @@ public struct IndexAppRow: Sendable, Equatable, Identifiable {
     }
     unknownFields = object.unknownFields
   }
+}
+
+/// PB-8's `PageSource`: a page served from its own kept bytes (`file`) or a URL page (`url`).
+public enum PageSource: String, Sendable, Equatable, CaseIterable {
+  case file
+  case url
 }
 
 /// `IndexAppsSource` — a desktop's standing in an apps answer: `IndexCatalogSource` and two facts of its own.

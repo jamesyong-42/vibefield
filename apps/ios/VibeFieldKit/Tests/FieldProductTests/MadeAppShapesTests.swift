@@ -119,6 +119,34 @@ struct MadeAppShapesTests {
     #expect(row.unknownFields.isEmpty)
   }
 
+  @Test("PB-8: a row says which kind of page it is, its own bytes or a URL page; a word not heard is none")
+  func pageSource() throws {
+    for (word, read) in [("file", PageSource.file), ("url", PageSource.url)] {
+      let page = try IndexAppsResult(json: try Self.page(row: ["pageSource": .string(word)]))
+      let row = try #require(page.rows.first)
+      #expect(row.pageSource == read)
+      #expect(row.unknownFields.isEmpty)
+    }
+    let valid = try IndexAppsResult(json: try Fixture.json("index-apps.valid"))
+    let first = try #require(valid.rows.first)
+    #expect(first.pageSource == nil, "a home from before the field says none")
+    for odd: JSONValue in [.string("later"), .int(1)] {
+      let page = try IndexAppsResult(json: try Self.page(row: ["pageSource": odd]))
+      let row = try #require(page.rows.first)
+      #expect(row.pageSource == nil)
+    }
+  }
+
+  @Test("AP-7d: a page row carries no icon; an older home's `icon` rides unread, never the row")
+  func noPageIcon() throws {
+    let icon: JSONValue = .object(["pattern": .string("night"), "palette": .string("prism")])
+    let page = try IndexAppsResult(json: try Self.page(row: ["icon": icon]))
+    let row = try #require(page.rows.first)
+    #expect(row.title == "Checkout design review")
+    let unknown = row.unknownFields
+    #expect(unknown == ["icon"])
+  }
+
   @Test("the apps refusals read; another service's does not")
   func refusals() throws {
     let unbuilt = MadeAppRefusal(details: try Fixture.json("error-data.apps-export-unbuilt")["details"])

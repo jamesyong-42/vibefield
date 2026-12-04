@@ -42,6 +42,38 @@ enum AppsLive {
   }
 
   static func list(_ rows: [JSONValue]) -> JSONValue { .array(rows) }
+
+  /// AP-7d — a page's target id for a test id: 64 lowercase hex, one per id (its desktop derives the real one).
+  static func pageId(_ id: String) -> String {
+    let hex = id.utf8.map { String(format: "%02x", $0) }.joined()
+    return String((hex + String(repeating: "0", count: 64)).prefix(64))
+  }
+
+  /// AP-7d — the published facts of a thing its publish declared a page.
+  static func pagePublished(
+    _ id: String, by: String = "agent", projectKey: String? = nil, ink: Int64? = nil, pageId: String? = nil
+  ) -> JSONValue {
+    var fields: [String: JSONValue] = [
+      "version": .int(1), "versions": .int(1), "by": .string(by), "kind": .string("page"),
+      "pageId": .string(pageId ?? Self.pageId(id)),
+    ]
+    if let projectKey { fields["projectKey"] = .string(projectKey) }
+    if let ink { fields["ink"] = .int(ink) }
+    return .object(fields)
+  }
+
+  /// AP-7d — a URL page its publish declared: a `link` row with its link and no URL.
+  static func link(
+    _ id: String, link: String = "https://example.com/post", at: Int64 = 100, origin: String = "desk",
+    online: Bool = true, kept: Bool = false, openedAt: Int64? = nil, projectKey: String? = nil
+  ) -> JSONValue {
+    let made = row(
+      id, at: at, origin: origin, kept: kept, online: online, openedAt: openedAt, url: nil, kind: "link",
+      published: pagePublished(id, projectKey: projectKey))
+    guard case .object(var fields) = made else { return made }
+    fields["link"] = .string(link)
+    return .object(fields)
+  }
 }
 
 /// AP-3, AP-4 (2026-12-04) — the phone reads apps: `artifact.subscribe` through its

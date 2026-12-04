@@ -7,6 +7,10 @@ import Foundation
 // Read tolerantly: a row this build cannot read costs that row, never the list, and a field it does not know is kept
 // as unknown. The fields the shelf slice and the icons slice join onto the row (`kept`, `openedAt`, `icon`) and PB-2's
 // `public` are read when present; a home from before them answers none, and the phone says nothing it was not told.
+// AP-7d (2026-12-04; AP-D1 of Apps and Pages as decided that day: an app and a page are two kinds, declared at
+// publish): a row's publish says which it is (`published.kind`), and the door no longer does. A row declared a page
+// (and every `link` row, a URL page) is a page: it is read with no dealt icon, whatever comes, since a page is never
+// dealt.
 
 /// `ArtifactAvailability`: the origin's claim fused with its liveness, as the home binds it. A word not heard is
 /// `unknown`, drawn as not open.
@@ -31,7 +35,8 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
   /// `<originDeviceId>:<artifactId>`: the row's key across desktops. Opaque.
   public let artifactKey: String
   public let title: String
-  /// `proxy` (a live server) or `folder` (a served folder). An open grammar: a word not heard is kept as it came.
+  /// `proxy` (a live server), `folder` (a served folder) or, since PB-8, `link` (a URL page VibeField serves nothing
+  /// of). An open grammar: a word not heard is kept as it came.
   public let kind: String
   public let originDeviceId: String
   public let originDeviceName: String
@@ -46,8 +51,12 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
   public let error: String?
   public let publishedAt: Int64
   public let updatedAt: Int64
-  /// Its dealt icon (`ArtifactCatalogEntry.icon`, A2): dealt by its origin when it first saw it.
+  /// Its dealt icon (`ArtifactCatalogEntry.icon`, A2): dealt by its origin at its publish. An app's alone: a row
+  /// declared a page reads none (AP-7d).
   public let icon: DealtIcon?
+  /// PB-8 — a URL page's own https address (`link`, `MadeAppHostedUrl`'s grammar), on a `link` row alone: opened in
+  /// Safari, never in the frame. A link this build cannot read is none, and the row then cannot be opened.
+  public let link: String?
   /// A favorite: the star is Keep renamed (AW-D7 (a)), joined at the home's door.
   public let kept: Bool
   /// When the person last opened it on any device, epoch ms, the home's clock.
@@ -60,6 +69,13 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
   public let unknownFields: [String]
 
   public var id: String { artifactKey }
+
+  /// `ArtifactView.kind` of a URL page (PB-8).
+  public static let linkKind = "link"
+
+  /// AP-7d — whether its publish declared it a page (`published.kind: "page"`), or it is a URL page (`kind: "link"`,
+  /// which is a page and only that). Everything else on the apps' door is an app.
+  public var declaresPage: Bool { kind == Self.linkKind || published?.kind == .page }
 
   public init(json: JSONValue) throws {
     var object = try WireObject(shape: "ArtifactView", value: json)
@@ -79,11 +95,15 @@ public struct ArtifactViewRow: Sendable, Equatable, Identifiable {
     error = object.string("error")
     publishedAt = object.int("publishedAt") ?? 0
     updatedAt = object.int("updatedAt") ?? publishedAt
-    icon = DealtIcon(json: object.value("icon"))
+    let dealt = DealtIcon(json: object.value("icon"))
     kept = object.bool("kept") == true
     openedAt = object.int("openedAt").flatMap { $0 >= 0 ? $0 : nil }
     isPublic = object.bool("public") == true
     published = ArtifactPublishedFacts(json: object.value("published"))
+    // a link on any other row is read past and never used: only a `link` row is a URL page
+    let link = object.string("link").flatMap { MadeAppHostedURL.isLink($0) ? $0 : nil }
+    self.link = kind == Self.linkKind ? link : nil
+    icon = kind == Self.linkKind || published?.kind == .page ? nil : dealt
     for known in ["originBootId", "advertisedAvailability", "availabilityAt", "name"] {
       _ = object.value(known)
     }
@@ -129,9 +149,19 @@ public struct ArtifactViewList: Sendable, Equatable {
   }
 }
 
+/// PB-8's `PublishedKind` (2026-12-04): what a thing is, as its publish declared it. A row with none is an app
+/// (everything published before the field was one), and so is a word this build has not heard (the contracts'
+/// `.catch(undefined)`).
+public enum PublishedKind: String, Sendable, Equatable, CaseIterable {
+  case app
+  case page
+}
+
 /// PB-1's `ArtifactPublishedFacts`: read whole or not at all, so a fact this build cannot read costs the fact and never
 /// the row (the contracts' `.catch(undefined)`). AP-3 (2026-12-04): where it was made, five more fields each read on
 /// its own the same way — absent, the wrong type or a value outside its grammar is absent, never the facts.
+/// AP-7d (2026-12-04): PB-8's three, each read on its own the same way: the declared kind, a page's target id and an
+/// app's icon word.
 public struct ArtifactPublishedFacts: Sendable, Equatable {
   /// The version on show.
   public let version: Int64
@@ -139,6 +169,14 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
   public let versions: Int64
   /// Who published the one on show: an agent or the person. An open grammar, kept as it came.
   public let by: String
+  /// What its publish declared it (PB-8): absent, or a word not heard, is an app.
+  public let kind: PublishedKind
+  /// A page's target id (PB-8's `pageId`, 64 lowercase hex): what its star, Recent and Share name,
+  /// `{kind: "page", appId: pageId}`. Its desktop derives it; the phone never does. Read on a page alone.
+  public let pageId: String?
+  /// The icon word an app's publish named (PB-8's `iconWord`, `AppIconWord`'s grammar). The phone draws nothing from
+  /// it: an app's served picture already wears its glyph. Read on an app alone.
+  public let iconWord: String?
   /// History's id of the agent session that last published it, and its root when it was delegated (`PublishedSessionId`:
   /// 1 to 256 characters). Replicated with the row.
   public let sessionId: String?
@@ -160,6 +198,10 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
     self.version = version
     self.versions = versions
     self.by = by
+    let declared = json?["kind"]?.stringValue.flatMap(PublishedKind.init(rawValue:)) ?? .app
+    kind = declared
+    pageId = declared == .page ? json?["pageId"]?.stringValue.flatMap { Self.isPageId($0) ? $0 : nil } : nil
+    iconWord = declared == .app ? json?["iconWord"]?.stringValue.flatMap { Self.isIconWord($0) ? $0 : nil } : nil
     sessionId = Self.bounded(json?["sessionId"]?.stringValue)
     rootSessionId = Self.bounded(json?["rootSessionId"]?.stringValue)
     let project = Self.bounded(json?["projectKey"]?.stringValue).flatMap { key in
@@ -177,6 +219,21 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
 
   /// `PublishedSessionId`'s and `ProjectKey`'s bound.
   static let maxChars = 256
+  /// `DEALT_ICON.WORD_CHARS`: an icon word at its longest.
+  static let iconWordChars = 40
+
+  /// `MadeAppId`'s grammar, which a page's target id wears: 64 lowercase hex.
+  static func isPageId(_ text: String) -> Bool {
+    text.utf8.count == 64 && text.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
+  }
+
+  /// `AppIconWord`: 1 to 40 of lower-case ASCII letters, digits, hyphens and inner spaces.
+  static func isIconWord(_ text: String) -> Bool {
+    let bytes = Array(text.utf8)
+    guard let first = bytes.first, let last = bytes.last, bytes.count <= iconWordChars else { return false }
+    let edge: (UInt8) -> Bool = { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x2D }
+    return edge(first) && edge(last) && bytes.allSatisfy { edge($0) || $0 == 0x20 }
+  }
 
   private static func bounded(_ text: String?) -> String? {
     guard let text, !text.isEmpty, text.count <= maxChars else { return nil }

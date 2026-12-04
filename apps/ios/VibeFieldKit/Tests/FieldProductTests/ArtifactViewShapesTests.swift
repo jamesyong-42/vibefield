@@ -244,4 +244,110 @@ struct ArtifactViewShapesTests {
     #expect(bounded.projectKey == "r:p")
     #expect(bounded.ink == nil, "a negative ink is none")
   }
+
+  // MARK: - AP-7d (2026-12-04): the declared kind, a page's target id, an app's icon word, a URL page's link
+
+  private static let pageId = String(repeating: "ab", count: 32)
+
+  /// `artifact-view.valid` with fields of the test's own.
+  private static func view(_ extra: [String: JSONValue?]) throws -> ArtifactViewRow {
+    let json = try Fixture.json("artifact-view.valid")
+    var fields = try #require(json.objectValue)
+    for (key, value) in extra { fields[key] = value }
+    return try ArtifactViewRow(json: .object(fields))
+  }
+
+  @Test("AP-7d: a row its publish declared a page is a page: its target id is read, and it is read with no dealt icon")
+  func declaredPage() throws {
+    let icon: JSONValue = .object([
+      "pattern": .string("mobius"), "palette": .string("prism"), "servedBy": .string("01J00000000000000000000001"),
+    ])
+    let page = try Self.view([
+      "published": .object([
+        "version": .int(2), "versions": .int(2), "by": .string("agent"), "kind": .string("page"),
+        "pageId": .string(Self.pageId), "iconWord": .string("chart"),
+      ]),
+      "icon": icon,
+    ])
+    let facts = try #require(page.published)
+    #expect(facts.kind == .page && facts.pageId == Self.pageId)
+    #expect(facts.iconWord == nil, "an icon word is an app's")
+    #expect(page.declaresPage)
+    #expect(page.icon == nil, "a page is never dealt, whatever comes")
+    #expect(page.dealtIconURL(px: 256) == nil)
+    let unknown = page.unknownFields
+    #expect(unknown.isEmpty)
+  }
+
+  @Test("AP-7d: an app's publish names its icon word; no kind, or a kind not heard, is an app")
+  func declaredApp() throws {
+    let base: [String: JSONValue] = ["version": .int(1), "versions": .int(1), "by": .string("agent")]
+    let absent = try #require(ArtifactPublishedFacts(json: .object(base)))
+    #expect(absent.kind == .app && absent.pageId == nil && absent.iconWord == nil)
+    var named = base
+    named["kind"] = .string("app")
+    named["iconWord"] = .string("type text")
+    named["pageId"] = .string(Self.pageId)
+    let app = try #require(ArtifactPublishedFacts(json: .object(named)))
+    #expect(app.kind == .app && app.iconWord == "type text")
+    #expect(app.pageId == nil, "a target id is a page's")
+    var later = base
+    later["kind"] = .string("someday")
+    let unheard = try #require(ArtifactPublishedFacts(json: .object(later)))
+    #expect(unheard.kind == .app)
+    let row = try Self.view(["published": .object(named)])
+    #expect(!row.declaresPage)
+  }
+
+  @Test("AP-7d: a target id or an icon word outside its grammar is none, never the facts")
+  func pageIdAndWordGrammar() throws {
+    let base: [String: JSONValue] = ["version": .int(1), "versions": .int(1), "by": .string("agent")]
+    for bad in ["short", String(repeating: "AB", count: 32), String(repeating: "g", count: 64)] {
+      var fields = base
+      fields["kind"] = .string("page")
+      fields["pageId"] = .string(bad)
+      let facts = try #require(ArtifactPublishedFacts(json: .object(fields)))
+      #expect(facts.kind == .page && facts.pageId == nil, "\(bad)")
+    }
+    for bad in ["Bad Word", " lead", "trail ", "", String(repeating: "a", count: 41), "dot.ted"] {
+      var fields = base
+      fields["iconWord"] = .string(bad)
+      let facts = try #require(ArtifactPublishedFacts(json: .object(fields)))
+      #expect(facts.iconWord == nil, "\(bad)")
+    }
+    var good = base
+    good["iconWord"] = .string(String(repeating: "a", count: 40))
+    let longest = try #require(ArtifactPublishedFacts(json: .object(good)))
+    #expect(longest.iconWord?.count == 40)
+  }
+
+  @Test("AP-7d: a `link` row is a URL page: its link is read, it has no URL and no icon, and it is a page")
+  func linkRow() throws {
+    let row = try Self.view([
+      "kind": .string("link"), "link": .string("https://example.com/post?id=1"), "url": nil, "previewRevision": nil,
+      "published": .object(["version": .int(1), "versions": .int(1), "by": .string("agent")]),
+      "icon": .object(["pattern": .string("night"), "palette": .string("prism")]),
+    ])
+    #expect(row.kind == "link" && row.link == "https://example.com/post?id=1")
+    #expect(row.url == nil && row.icon == nil)
+    #expect(row.declaresPage, "a link row is a page, whatever its facts say")
+    let unknown = row.unknownFields
+    #expect(unknown.isEmpty)
+  }
+
+  @Test("AP-7d: a link outside its grammar is none; a link on a row that is not a link row is read past and never used")
+  func linkGrammar() throws {
+    for bad in [
+      "http://example.com/", "javascript:alert(1)", "https://user:pw@example.com/", "https://", "https://a b.com/",
+      "https://example.com/\u{e9}", "https://user@example.com/",
+    ] {
+      let row = try Self.view(["kind": .string("link"), "link": .string(bad)])
+      #expect(row.link == nil, "\(bad)")
+      #expect(row.declaresPage)
+    }
+    let folder = try Self.view(["link": .string("https://example.com/")])
+    #expect(folder.link == nil && !folder.declaresPage)
+    let unknown = folder.unknownFields
+    #expect(unknown.isEmpty, "a link is a known word on any row")
+  }
 }

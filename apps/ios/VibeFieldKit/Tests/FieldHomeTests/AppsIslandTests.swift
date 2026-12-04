@@ -20,28 +20,24 @@ struct AppsIslandTests {
     return try IndexAppRow(json: .object(fields))
   }
 
-  // MARK: - The dealt picture (A2's `icon`)
+  // MARK: - The dealt picture (A2's `icon`), an app's alone
+  // AP-7d (2026-12-04): a page row carries no icon, so the two rows that read one off a page went (a page is never
+  // dealt); the reader's own row for it is FieldProductTests' `noPageIcon`.
 
-  @Test("a row's icon is read: its pattern, palette, glyph and the desktop that serves it")
-  func iconRead() throws {
-    let icon: JSONValue = .object([
-      "pattern": .string("mobius"), "palette": .string("saturn-blue"), "glyph": .string("plane"),
-      "servedBy": .string("desk"),
-    ])
-    let row = try Self.row("trip", extra: ["icon": icon])
-    let read = try #require(row.icon)
-    #expect(read.pattern == "mobius" && read.palette == "saturn-blue")
-    #expect(read.glyph == "plane" && read.servedBy == "desk")
-    let unknown = row.unknownFields
-    #expect(unknown.isEmpty, "icon, public and openedAt are known words")
-  }
-
-  @Test("an icon this build cannot read costs the icon, never the row: a word that cannot stand in a path is none")
+  @Test("an app's icon this build cannot read costs the icon, never the row: a word that cannot stand in a path is none")
   func iconUnreadable() throws {
     let bad: JSONValue = .object(["pattern": .string("../x"), "palette": .string("prism")])
-    let row = try Self.row("trip", extra: ["icon": bad])
-    #expect(row.icon == nil)
-    #expect(row.title == "trip")
+    let app = try ArtifactViewRow(json: AppsLive.row("trip", icon: bad))
+    #expect(app.icon == nil)
+    #expect(app.title == "trip")
+    let read = try #require(
+      DealtIcon(
+        json: .object([
+          "pattern": .string("mobius"), "palette": .string("saturn-blue"), "glyph": .string("plane"),
+          "servedBy": .string("desk"),
+        ])))
+    #expect(read.pattern == "mobius" && read.palette == "saturn-blue")
+    #expect(read.glyph == "plane" && read.servedBy == "desk")
     let noGlyph = DealtIcon(
       json: .object(["pattern": .string("night"), "palette": .string("prism"), "glyph": .string("Bad")]))
     #expect(noGlyph?.glyph == nil, "a glyph that is not a word is dropped")
@@ -85,10 +81,12 @@ struct AppsIslandTests {
         "d", url: nil,
         icon: .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("desk")])))
     #expect(AppsDealtPicture.of(unbound, pixels: 180) == nil)
-    // a page's icon is read and never drawn: a page has no picture address
-    let page = try Self.row(
-      "e", extra: ["icon": .object(["pattern": .string("night"), "palette": .string("prism")])])
-    #expect(page.icon != nil)
+    // AP-7d: a row its publish declared a page is read with no icon, so it has no picture, whatever comes
+    let declared = try ArtifactViewRow(
+      json: AppsLive.row(
+        "e", icon: .object(["pattern": .string("night"), "palette": .string("prism"), "servedBy": .string("desk")]),
+        published: AppsLive.pagePublished("e")))
+    #expect(AppsDealtPicture.of(declared, pixels: 180) == nil)
   }
 
   @Test("the served square is the smallest of 64, 128, 256 and 512 that holds the pixels, else 512")
