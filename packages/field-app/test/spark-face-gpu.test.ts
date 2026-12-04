@@ -185,15 +185,25 @@ const TRIG_REACH: Readonly<Record<string, readonly ["bounded" | "clock", string]
   "uTime * 4.2": ["clock", "the pulse ring"],
 };
 
+/** sparks.js's h11 body (:207): `fract(sin(n * 91.345 + 47.853) * 43758.5453)`. */
+function engineHash(): string {
+  const found =
+    /float h11\(float n\)\{ return (fract\(sin\(n \* 91\.345 \+ 47\.853\) \* 43758\.5453\)); \}/u.exec(
+      glsl("FS"),
+    );
+  expect(found, "sparks.js's h11").not.toBeNull();
+  return found?.[1] ?? "";
+}
+
+/** The shipped h11 line: the engine's with its sine reduced (GP-5a2) and its argument one fma (GP-5a3). */
+const shippedHash = (): string =>
+  `fn h11(n: f32) -> f32 { return ${engineHash()
+    .replace("sin(", "sinPrecise(")
+    .replace("n * 91.345 + 47.853", "fma(n, 91.345, 47.853)")}; }`;
+
 describe("GP-5a2 — the hash's sine is reduced precisely, so every device draws the golden's face", () => {
   it("h11 is the engine's line with only its sin reduced by π/2 in three float32 parts through fma", () => {
-    const engineHash =
-      /float h11\(float n\)\{ return (fract\(sin\(n \* 91\.345 \+ 47\.853\) \* 43758\.5453\)); \}/u.exec(
-        glsl("FS"),
-      );
-    expect(engineHash, "sparks.js's h11").not.toBeNull();
-    const reduced = (engineHash?.[1] ?? "").replace("sin(", "sinPrecise(");
-    expect(WGSL).toContain(`fn h11(n: f32) -> f32 { return ${reduced}; }`);
+    expect(WGSL).toContain(shippedHash());
     const constant = (name: string): number => {
       const found = new RegExp(`const ${name}: f32 = (-?[\\d.]+(?:e-?\\d+)?);`, "u").exec(WGSL);
       expect(found, name).not.toBeNull();
@@ -225,5 +235,13 @@ describe("GP-5a2 — the hash's sine is reduced precisely, so every device draws
       const factor = /^\s*\*\s*(\d+(?:\.\d*)?)/u.exec(after);
       expect(Number(factor?.[1] ?? 0), `${fn}(${arg})`).toBeLessThan(100);
     }
+  });
+});
+
+describe("GP-5a3 — the hash's argument is one fma, so every compiler rounds it once", () => {
+  it("h11's argument n·91.345 + 47.853 is written as fma(n, 91.345, 47.853), and nowhere as a sum", () => {
+    expect(engineHash()).toContain("sin(n * 91.345 + 47.853)");
+    expect(WGSL_CODE).toContain("fract(sinPrecise(fma(n, 91.345, 47.853)) * 43758.5453)");
+    expect(WGSL_CODE).not.toContain("n * 91.345 + 47.853");
   });
 });

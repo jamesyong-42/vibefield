@@ -19,8 +19,9 @@
 // - the fragment shader takes a derivative inside the frosted style's branch, as the GLSL does: the uniformity
 //   diagnostic is off for it (GLSL ES checks nothing there, and the derivative is the same instruction).
 //
-// One difference is chosen, not forced (GP-5a2, 2026-12-03): the hash h11's sine is reduced precisely (sinPrecise,
-// beside h11), so every device draws the face the stills golden holds. Every other line is the engine's.
+// One difference is chosen, not forced (GP-5a2 and GP-5a3, 2026-12-03): the hash h11's sine is reduced precisely
+// (sinPrecise, beside h11) and its argument is one fma, so every device draws the face the stills golden holds. Every
+// other line is the engine's.
 
 /** The face's WGSL: `vs` and `fs`, bind group 0 = uData, the target's slot, uPal, uDeep (`face-renderer.ts`). */
 export const SPARK_FACE_WGSL = /* wgsl */ `
@@ -80,7 +81,10 @@ fn sinPrecise(x: f32) -> f32 {
 // so after ×43758.5453 the hash differs from device to device: the glint's tip, the glow's noise, the points' wiggle
 // and the props move. The stills golden was drawn where that sine is all but exact; reduced here, every device draws
 // the golden's face.
-fn h11(n: f32) -> f32 { return fract(sinPrecise(n * 91.345 + 47.853) * 43758.5453); }
+// Its argument is one fma (GP-5a3, 2026-12-03): the stills golden's host and the Metal compilers here fuse
+// n·91.345 + 47.853 into one rounding, and a compiler that kept two would land one float32 step away, which at 10⁴ is
+// a different hash; written as fma it is rounded once on every device.
+fn h11(n: f32) -> f32 { return fract(sinPrecise(fma(n, 91.345, 47.853)) * 43758.5453); }
 // :208–209
 fn vn(p: vec2f) -> f32 { let i = floor(p); var f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h11(i.x + i.y * 57.), h11(i.x + 1. + i.y * 57.), f.x), mix(h11(i.x + (i.y + 1.) * 57.), h11(i.x + 1. + (i.y + 1.) * 57.), f.x), f.y); }
