@@ -72855,3 +72855,71 @@ name one revision.
 - **Not run at this commit:** the kit's whole run (the last was at the phone slice's "Serving" commit: 17 bundles,
   3,404 tests, M613 says its reds); no simulator launch, no device. The kit's record is the test Mac's, ordered
   with the land's verify.
+
+## GP-8 — the at-work marks' long motions ask about 30 frames a second: the ink at work and a waiting ring (M620)
+
+**2026-12-04 · on local main: `8eae9ad7b` and `352f8f9ed` (the two paces), `29d95d99e` and `572cb6ff4` (a ring out),
+`46fc8a720` (the lab's two arms), `dcd4534de` and `7875d1788` (the ink's own easing) and these records, a
+fast-forward of `6de23a5d801d` (M619). The push is VF-PM's.**
+James, 2026-12-04, in the lane's session, after M606's measurement that one mark at work held about 28% of a core
+(DECISIONS GP-D5): he asked to be walked through the open items, then "how ink animation works? why does it cost
+CPU?", "can we move most computation to gpu instead?", and on the lead's recommendation (ICE keeps a picture of the
+resting desk; the ink at 30 a second until that ships) typed **"ok, do your recommandation now"**. This is the second
+half; the first is GP-9, in build (below).
+
+- **What changed** (DESIGN.md §6 "At work on the mat", At rest, amended first). The marks' model says which motion is
+  which. A GESTURE has a curve and an end: an arrival, a departure, a pop, a sticker's lift or its settling back, a
+  seat's move, a crew's growing or withdrawing, a change of ink, a shiver; with a dim easing with the hand and a
+  spark's live star it asks the desk's next frame 12.5 ms after the last, about 60 a second, as before. A LONG motion
+  lasts as long as its cause: the ink at work (the wet stretch, its sheen, the foil's band, and their easing from one
+  work to the next and to rest) and a ring out from a sticker that waits for you. While only those move the marks ask
+  the next frame seven eighths of a thirtieth of a second after the last (`AT_WORK_INK_PACE`, about 29.17 ms): about
+  30 a second on a 60 Hz and on a 120 Hz display alike (three quarters of a thirtieth is exactly a 120 Hz display's
+  third vsync and would fall between 30 and 40).
+- **Two things the first cut missed, each found by a measurement.**
+  - *The ring.* James's word named the ink. Read at source after the first paired run showed nothing for the lab's
+    three-mark desk: a ring is out for 2,237 of every 2,400 ms, for as long as an agent waits for the person, which
+    may be hours. So a waiting mark held the desk at about 60 whole frames a second 93% of the time. A ring grows 10
+    px a second; it is paced with the ink. The lead's extension of his word, said to him the same hour.
+  - *The ink's own easing.* The landing gates' canvas smoke drew a reading row 57 times in a second, 0.7 s after its
+    turn from open: the model held a mark "not settled" a gesture, and after any turn the ink's glow, wet, speed and
+    sweep ease for about 1.9 s. A busy agent's row turns every few seconds, so its mark would have kept the gesture's
+    pace most of the time; the lab, which reads a mark twelve seconds after it arrived, could not see it. The seat's
+    short eases (the ask, the lift, the quiet, its place) are the gesture now; the ink's are the ink's.
+- **Measured** on the display (1440×900 at 2×, 120 Hz), paired, five rounds a scene, the base arm main at 60 a
+  second, read twelve seconds after the mount:
+  - one plain agent's reading mark (`perf/ab-ink30-2-shown`): the main thread 68.3 to 49.6 ms a second, the renderer
+    12.3% to 9.7% of a core, the GPU process 14.1% to 9.0%. The GPU process's row is clear of the null arm in this
+    run and the renderer's in the run before (`ab-ink30-1-shown`: 13.4% to 9.1%); the main thread's lies just inside
+    it in both, at the same size. Above the same run's
+    blank window (14.9 ms, 3.5%, 1.9%): the main thread −39%, the renderer −32%, the GPU process −43%. About two
+    fifths less, not the half the lead had guessed: the loop still steps on every display frame, and a frame that is
+    not drawn is not free.
+  - a waiting ring alone (`perf/ab-ink30-3-shown`): the main thread 71.4 to 44.1 ms a second and the GPU process 14.5%
+    to 8.3% (both clear), the renderer 12.2% to 8.7%.
+  - a spark's own mark alone, its live star on its stage: NOT moved (76 ms, 13.1%, 17.3% in both arms). A spark's
+    star is live for as long as its spark works, and keeps the gesture's pace and the desk's frames with it. Left so
+    on purpose: the kept copy (GP-9) is meant to make those frames cheap without touching the star's motion.
+  - in the product's own window (the canvas smoke's rows, `logs/at-work-look-3.log`): a reading row 30 draws and 30
+    submits in a second (57 before the ink's easing was classed); a ring row 160 draws in 5 s (283 at M606).
+- **Not looked at by eye:** an acting mark at 30 (its wet stretch moves about 8 px a frame). The owner's to look at;
+  the pace is one number.
+- **Ran at the landed code tip `7875d1788`:** `pnpm verify` whole (`logs/verify-10.log`: exit 0 in 360 s; the one before
+  it at `46fc8a720`, `verify-9.log`, exit 0 too). The landing gates (`pnpm gate:landing`): the whole list at
+  `46fc8a720` (`logs/gate-6`, 19:48–20:18Z), 16 ok (`still`, `smoke`, `smoke:canvas:no-gpu`, `smoke:canvas:no-webgpu`,
+  `smoke:kind-faults`, `smoke:plugin-restart`, `smoke:plugin`, `smoke:godview`, `smoke:godview:no-record`,
+  `smoke:chat-night`, `smoke:first-run`, `smoke:terminal-door`, `smoke:terminal-direct`, `smoke:bundled`,
+  `smoke:market`, `smoke:capture-webrtc`); `smoke:pages` BLIND (no engine source set, as before); `smoke:studio` RED
+  at "Studio's native show notification timed out after 45000ms", as on main's own code the night before (M606);
+  `smoke:canvas` RED at MORE, NOTE and DROP (main's own, ROADMAP §6) and at the lane's own new row (the reading row
+  at 57 draws), which is what found the ink's easing. Then the three canvas smokes again at `7875d1788`
+  (`logs/gate-7`, 20:30–20:45Z): the two GPU-less ok; `smoke:canvas` RED at MORE and HN-3 only (main's own), every
+  AT WORK row green, the reading row at 30 draws and 30 submits in its second. The other sixteen gates were not run
+  again after the model's last commit; it touches the marks' model and one of its tests.
+- **GP-9, in build, not landed: ICE's kept copy of the resting desk (petition I63-d).** Built in the lane's ICE
+  clone on `gp/rest-copy` (`63b7354`, `5b9a4d2`, `48e08eb`, from the 0.24.0 release commit) by the builder of I63:
+  while only a host's pass is due and nothing of the desk's own picture changed, a frame lays the kept copy with one
+  full-screen draw, then the hosts and the marks; no build, no kind's prepare; byte for byte the whole frame (Dawn,
+  and 116 of the oracle's 135 stills). ICE's own checks green at its tip. On Dawn a frame from the copy cost 0.14 to
+  0.17 ms of JS and 0.07 ms of GPU against 0.28 and 0.46 for a whole frame on a light desk. Its read in a window against
+  0.24.0 was running as this was written; that read, the release ask and the EL8 follow.

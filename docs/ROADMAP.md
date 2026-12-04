@@ -2070,9 +2070,14 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   colour read in the built stylesheet's spellings: the marks and the cards' press had stood without their colours
   in every build), GP-7 (GitHub's `verify`: the catalog's test rows mount one section each; fieldd's race), and the
   lab's `desk` scene.
-- **Next, by what M606 measured:** a mark at work is now the window's dearest GPU piece (about 28% of a core above
-  the floor for one agent reading on one object; §9). Its mend is upstream: ICE's kept copy of the resting desk
-  (I63-d), and a loop that does not step on display frames where nothing is due.
+- Landed 12-04 (M620): GP-8, the marks' long motions at about 30 a second (the ink at work and a waiting ring;
+  a gesture and a spark's live star keep 60): about two fifths less for a plain agent's mark and for a waiting
+  ring, nothing for a spark's own mark.
+- **In build, by James's word of 12-04 (GP-D5):** GP-9, ICE's kept copy of the resting desk (petition I63-d). Built
+  in the lane's ICE clone (`gp/rest-copy`), ICE's own checks green; next its read in a window against 0.24.0, then
+  the release ask to VF-PM, the EL8, and the read again on main. It is what makes a spark's own mark cheap too.
+  After it, if the window still says so: a loop that does not step on display frames where nothing is due (core's
+  sleep tail; proposed by the builder, not built).
 - After it: the marks in ICE's copy and hand targets; the night's and the hatch's engine (`star-spark.js`) and the
   desk's at-work star onto the WebGPU engine; the phone's Metal port takes the precise hash.
 
@@ -2855,7 +2860,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | HR — one road for agent history | LANDED 2026-11-30 (HR-D1…D31 ruled 11-26, none open: at the lean, in James's own words (HR-D8 neither option put to him, HR-D10 not the lean) and on the page (HR-D28 (b)); HR-Q1…Q34 at the leans): HR-V0…V5, V5b, V7, V8 and the three EL8s, M587…M601 (`94f2c25e3f` … `1d3766ea66`); HR-V6 designed and held (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed under `draft/` at the land); DESIGN.md §8/§9; DECISIONS HR | HR-V6 at James's word that the phone runs HR-V7's build · the ceiling's follow-ups · rosetta's Atlas check · the corners in §9 |
 | SG — the session mark | LANDED 2026-12-01 (SG-D1 A, SG-D2 (a), SG-D3 (a), ruled on the page *The Session Mark*): SG-1…SG-5, M602 | DESIGN.md §13 "The session family", "The session act"; DECISIONS SG | the empty pane launcher's resume from the host (puppeteer-views, then its EL8) · the phone's video play disc (§6) |
 | DV — where agents live | LANDED 2026-12-01 (DV-D1…DV-D4 A, ruled on the page *Where Agents Live*): DV-1…DV-6, M603 | DESIGN.md §8 "The Devices map — the frame's third popup", "By machine", "The phone's corner"; DECISIONS DV | the two-desktop run · *The Device Mark*'s forms through the `machine` seam · the column's pills past the room · the phone's sheet map (§6) |
-| GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605); GP-5, GP-6, GP-7 landed 12-04 (M606) | DESIGN.md §2.10, §8; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | what a mark at work costs (GP-D5: ICE's I63-d) · the night's and the hatch's engine |
+| GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605); GP-5, GP-6, GP-7 landed 12-04 (M606); GP-8 landed 12-04 (M620) | DESIGN.md §2.10, §6, §8; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | GP-9, ICE's kept copy (I63-d): measure, release, EL8 · the night's and the hatch's engine |
 | LG — the liquid glass | BUILT; LG-1 landed 12-03 (M605) | DESIGN.md §5 "The liquid glass"; DECISIONS LG | James's eye on it in the app; the tint and the settle's snap |
 | AT — the Apps Track (PB, AP of *Apps and Pages*, AW, IN) | ACTIVE; ruled 12-03, built 12-04: PB-1…PB-3, AP-2, AP-3, AP-4, AP-6, DS-9, IN-1…IN-4 and the late wiring (the phone reads apps, publish meets data, the window meets its doors, the copy follows its thing, the record sealed, a published app's session and project) (M607…M617); rosetta 0.1.13's EL8 (M618, M619) and the glyph's read for a page (M610); PB-4…PB-7 DEFERRED | DESIGN.md §8/§9 (the shelf, the dealt icon, a session's stack, the app's window, the phone's Apps, Share's and Install as App's words); DECISIONS PB, AP, AW, IN, AT and the lead's rulings 1 and 2 | glyphs for the words makers name ("chart", "calendar": a design question) and an icon word on a published app → the Keep → Favorites rename → PB-3's public route → a tombstone for another desktop's removal |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
@@ -2999,12 +3004,11 @@ D-1 and D-10, he ruled A the same morning (DECISIONS' compact row). What stays o
 18. **Faces without WebGPU (GP-5b, M606).** The star on WebGPU keeps no WebGL2 path for faces: a window without
    WebGPU shows the flat star, as a window without WebGL2 did. Built so. Lean: keep it, as the desk already needs
    WebGPU.
-19. **What a mark at work may cost (GP-6, M606; DECISIONS GP-D5).** One agent reading on one desk object holds about
-   28% of a core above the floor on this Mac (the renderer 12, the GPU process 16) for as long as it reads: a moving
-   mark redraws the whole desk about 60 times a second. The old overlay held about 19%; the still DOM form a built
-   app showed until GP-6f held nothing. Lean, in order: ICE keeps a copy of the resting desk so a moving mark is a
-   blit and the marks (I63-d, upstream); until it ships, the ink moves at 30 a second (DESIGN.md §6 first), about
-   half the cost; and the loop stops stepping on display frames where nothing is due.
+19. **The marks at 30 a second, by eye (GP-8, M620; DECISIONS GP-D5, ruled).** The ink at work and a waiting ring
+   now ask about 30 frames a second. Two things are yours to look at: an ACTING mark (its wet stretch moves about
+   8 px a frame at 30) and the ring. Lean: keep both; either goes back to 60 by one line. And a spark's own mark
+   still holds the desk at 60 while its star is live, which is for as long as its spark works: the kept copy (GP-9)
+   is meant to make that cheap; if it does not, the lean is the desk's star at 30 too.
 20. **The cards' print and the marks' motion in a built app (GP-6f, M606).** A built app now shows what a development
    run always showed: the hand's cards on their printed stock with a lamp on the one picked up, and the at-work marks
    moving. Both had been off in every build by one reader's bug. Lean: look at a packaged build once; nothing to rule
