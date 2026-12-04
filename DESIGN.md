@@ -13450,13 +13450,18 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         A **URL page** is a page with no file VibeField keeps, only its link: a row of the apps' door of kind `link`,
         or a History row whose `pageSource` is `url`. It never opens in the frame: a tap opens its link in Safari
         itself, and the home records the open, so Recent holds it. It is never greyed while its desktop sleeps, since
-        the site does not need it, and it wears no globe, since it is never shared (VibeField holds no file of it). Its
-        card has no preview. In the preview's place it is the smallest honest card: the inset fill
-        (`ChromePalette.fill`) holding §13's `link`, 22 (18 on a small card), in the secondary ink, 6 over the site's
-        host (its link's, lower case) at 13/600 (11/600), one line cut at its end, both centred and 12 in from the
-        sides; the seal at its bottom left as on any card. `link` joins the phone's picks for it. Its long press is a
-        card's: Open, Add to Favorites, About this app; About says no preview line. The Mac's card for a URL page (its
-        shelf's, AP-7c) is the authority on how it looks: where the two differ, this line follows the Mac's.
+        the site does not need it. Its card has no preview. In the preview's place it is the smallest honest card: the
+        inset fill (`ChromePalette.fill`) holding §13's `link`, 22 (18 on a small card), in the secondary ink, and 6
+        under it (4) the site's host (its link's, lower case) at 13/500 (11/500), one line ending in an ellipsis, both
+        centred and held 16 in from the sides (12); the seal, a favorite's star and the globe stand on it as on any
+        card (it is never shared, VibeField holding no file of it, so the globe never comes). `link` joins the phone's
+        picks for it. Its long press is a card's: Open, Add to Favorites, About this app; About says no preview line.
+        It is never named a link or a URL on screen: one whose link the phone cannot read says "This page can't open
+        here". VoiceOver hears the card as a link. The Mac's card for a URL page (§8 "Artifacts — the Artifacts
+        shelf's contents", AP-7c, a draft) is the authority on how it looks: where the two differ, this line follows
+        the Mac's. The phone's card keeps its one line under the title (its day, or its project), with no third line.
+        A published page with no still yet stands on the fill as a History card with no preview does on the phone
+        (the Mac's well wears the fallback squircle there).
         *(Owed, as before: search's strip, the pull's pour and the drop draw History's pages as their preview's crop in
         a squircle, the page's own picture and never a dealt icon, and take no published page.)*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
