@@ -51,6 +51,10 @@
           "count": 1,
           "bytes": [36381]
         },
+        "dist/preload/app-window.cjs": {
+          "count": 1,
+          "bytes": [56874]
+        },
         "dist/preload/index.cjs": {
           "count": 1,
           "bytes": [1242884]
@@ -58,6 +62,10 @@
         "dist/preload/vitals.cjs": {
           "count": 1,
           "bytes": [56454]
+        },
+        "dist/renderer/app-window.html": {
+          "count": 1,
+          "bytes": [3473]
         },
         "dist/renderer/assets/AgentsWizardPane-[hash].css": {
           "count": 1,
@@ -127,6 +135,14 @@
           "count": 1,
           "bytes": [426488]
         },
+        "dist/renderer/assets/MadeAppTile-[hash].css": {
+          "count": 1,
+          "bytes": [6908]
+        },
+        "dist/renderer/assets/MadeAppTile-[hash].js": {
+          "count": 1,
+          "bytes": [4508]
+        },
         "dist/renderer/assets/ProfilesWizardPane-[hash].css": {
           "count": 1,
           "bytes": [4379]
@@ -162,6 +178,14 @@
         "dist/renderer/assets/agents-words-[hash].js": {
           "count": 1,
           "bytes": [712]
+        },
+        "dist/renderer/assets/app-window-[hash].css": {
+          "count": 1,
+          "bytes": [9980]
+        },
+        "dist/renderer/assets/app-window-[hash].js": {
+          "count": 1,
+          "bytes": [12779]
         },
         "dist/renderer/assets/attachment-file-source-[hash].js": {
           "count": 1,
@@ -207,6 +231,10 @@
           "count": 1,
           "bytes": [13420]
         },
+        "dist/renderer/assets/dealt-icons-[hash].js": {
+          "count": 1,
+          "bytes": [153680]
+        },
         "dist/renderer/assets/desk-[hash].js": {
           "count": 2,
           "bytes": [7576, 111]
@@ -238,6 +266,10 @@
         "dist/renderer/assets/dist-[hash].js": {
           "count": 1,
           "bytes": [37]
+        },
+        "dist/renderer/assets/feeds-[hash].js": {
+          "count": 1,
+          "bytes": [3120]
         },
         "dist/renderer/assets/field-worker-[hash].js": {
           "count": 1,
@@ -294,6 +326,10 @@
         "dist/renderer/assets/history-words-[hash].js": {
           "count": 1,
           "bytes": [1665]
+        },
+        "dist/renderer/assets/host-[hash].js": {
+          "count": 1,
+          "bytes": [350]
         },
         "dist/renderer/assets/jsx-runtime-[hash].js": {
           "count": 1,
@@ -402,6 +438,14 @@
         "dist/renderer/assets/rolldown-runtime-[hash].js": {
           "count": 1,
           "bytes": [751]
+        },
+        "dist/renderer/assets/shelf-[hash].js": {
+          "count": 1,
+          "bytes": [13206]
+        },
+        "dist/renderer/assets/sign-in-qr-[hash].js": {
+          "count": 1,
+          "bytes": [11125]
         },
         "dist/renderer/assets/singleton-loro-crdt.js": {
           "count": 1,
@@ -515,6 +559,14 @@
           "count": 1,
           "bytes": [25776]
         },
+        "dist/renderer/assets/tokens-[hash].css": {
+          "count": 1,
+          "bytes": [15517]
+        },
+        "dist/renderer/assets/transcript-items-[hash].js": {
+          "count": 1,
+          "bytes": [5003]
+        },
         "dist/renderer/assets/update-flow-[hash].css": {
           "count": 1,
           "bytes": [52032]
@@ -575,6 +627,10 @@
           "count": 1,
           "bytes": [1331778]
         },
+        "dist/renderer/dealt-icons.html": {
+          "count": 1,
+          "bytes": [1993]
+        },
         "dist/renderer/index.html": {
           "count": 1,
           "bytes": [4854]
@@ -586,11 +642,14 @@
         "dist/testing/smoke.cjs": {
           "count": 1,
           "bytes": [3580756],
-          "neverShip": ["testing-tree", "smoke-or-spike-entry"]
+          "neverShip": [
+            "testing-tree",
+            "smoke-or-spike-entry"
+          ]
         }
       },
-      "bytes": 32016955,
-      "installedBytes": 32342016
+      "bytes": 32315471,
+      "installedBytes": 32669696
     },
     "packages/fieldd": {
       "name": "@vibefield/fieldd",
@@ -670,8 +729,8 @@
     }
   },
   "totals": {
-    "files": 163,
-    "bytes": 62916561,
-    "installedBytes": 63275008
+    "files": 177,
+    "bytes": 63215077,
+    "installedBytes": 63602688
   }
 }
