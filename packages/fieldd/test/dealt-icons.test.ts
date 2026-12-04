@@ -25,6 +25,7 @@ import {
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
   type DealtIconFace,
+  dealtIconGlyphOf,
   dealtIconVariant,
   LAYOUT,
   MADE_APP_LIMITS,
@@ -509,6 +510,43 @@ describe("the service — apps at once, pages when asked", () => {
     await settled(service);
     expect(stand.asked.length, "nothing serves a page's picture").toBe(drawnBefore);
     expect(service.of(pageTarget(3)), "a page nobody asked for stays undealt").toBeUndefined();
+  });
+
+  // AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13) — the daemon's glyph for a page: its maker's icon word, read at every
+  // answer through `dealtIconGlyphOf`, so a word §13 holds is the glyph and any other word leaves the picture alone
+  it("deals a page with its maker's word as its glyph when §13 holds it, and as its picture alone for any other word", async () => {
+    const dataDir = tempDataDir();
+    const settings = settingsOn(dataDir);
+    const stand = shell(dataDir);
+    const appIdOf = (n: number): string => n.toString(16).padStart(64, "a");
+    const words = new Map<string, string>([
+      [appIdOf(1), "code"],
+      [appIdOf(2), "chart"],
+      [appIdOf(3), "type text"],
+    ]);
+    const service = await serviceOn(settings, dataDir, () => [], stand, {
+      others: () => [page(1), page(2), page(3), page(4)],
+      glyphOf: (target) =>
+        target.kind === "page" ? dealtIconGlyphOf(words.get(target.appId)) : undefined,
+    });
+    const coded = await service.dealNow(pageTarget(1));
+    const charted = await service.dealNow(pageTarget(2));
+    const typed = await service.dealNow(pageTarget(3));
+    const unsaid = await service.dealNow(pageTarget(4));
+    expect(coded.glyph, "a word §13 holds is the glyph").toBe("code");
+    expect(charted.glyph, "a word §13 does not hold names none").toBeUndefined();
+    expect(typed.glyph, "a space is the name's hyphen").toBe("type-text");
+    expect(unsaid.glyph, "no word, no glyph").toBeUndefined();
+    expect(dealtIconVariant(charted), "the picture alone: no glyph in its variant").toBe(
+      `${charted.pattern}.${charted.palette}`,
+    );
+    // the glyph is read at every answer, never kept in the deal: a word that moves moves it, the deal stays
+    words.set(appIdOf(2), "globe");
+    expect(service.of(pageTarget(2))).toEqual({ ...charted, glyph: "globe" });
+    words.delete(appIdOf(1));
+    expect(service.of(pageTarget(1))).toEqual({ pattern: coded.pattern, palette: coded.palette });
+    await settled(service);
+    expect(stand.asked, "nothing serves a page's picture").toEqual([]);
   });
 
   it("refuses to deal a thing this desktop cannot name, and deals another desktop's app when asked", async () => {

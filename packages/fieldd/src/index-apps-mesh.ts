@@ -294,6 +294,8 @@ export class AppsMesh extends EventEmitter {
   #version = 0;
   /** the sorted fold per {scope, who may serve}, for one version */
   #folds = new Map<string, { version: number; rows: Fold[] }>();
+  /** AP-2 (2026-12-04): each page's icon word as the mesh fold serves it, for one version */
+  #iconWords: { version: number; byApp: Map<string, string> } | null = null;
   /** the pings' chains: one epoch per daemon and scope, a revision per change */
   readonly #changesEpoch = randomUUID();
   #changesRevision = { local: 0, mesh: 0 };
@@ -546,6 +548,24 @@ export class AppsMesh extends EventEmitter {
       target: { kind: "page" as const, appId: fold.serving.appId },
       title: fold.serving.title,
     }));
+  }
+
+  /** AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13) — a page's icon word as the mesh fold serves it (its serving row's
+   * `iconWord`, which rosetta answers as the latest word its artifact named): what its dealt icon's glyph is read from
+   * (`dealtIconGlyphOf`). None for a page no desktop's library names a word for, and before the local library is
+   * read. Read once per version of the fold, so a door that joins every page's icon reads the fold once. */
+  pageIconWord(appId: string): string | undefined {
+    if (!this.#opts.local.ready) return undefined;
+    if (this.#iconWords?.version !== this.#version) {
+      const byApp = new Map<string, string>();
+      for (const fold of this.#folded("mesh", this.#devicesInScope("mesh", undefined))) {
+        const word = fold.serving.iconWord;
+        if (word !== undefined && !byApp.has(fold.serving.appId))
+          byApp.set(fold.serving.appId, word);
+      }
+      this.#iconWords = { version: this.#version, byApp };
+    }
+    return this.#iconWords.byApp.get(appId);
   }
 
   /** A page's dealt icon, the face alone: nothing serves a page's picture, so it never names `servedBy`. */

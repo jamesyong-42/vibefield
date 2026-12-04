@@ -38,8 +38,9 @@ import { dealOne, deckReads, type Placed, placedOf } from "./dealer";
 //    asked until DEALT_ICON's retry has passed or a shell registers (a shell that cannot draw one picture, with no
 //    WebGPU say, cannot draw the next). A picture already linked is served whether or not any window is open. Nothing
 //    serves a page's picture: the installer draws its Mac icon file itself (IN-1).
-//  - THE ROW. `of(target)` answers what each door joins: the deal, the maker's glyph (none today: nothing keeps the
-//    publish's icon word), and for an app this desktop serves, `servedBy` this desktop.
+//  - THE ROW. `of(target)` answers what each door joins: the deal, the maker's glyph (`glyphOf`, read at every answer
+//    and never kept in the deal: since 2026-12-04 a page's icon word, rosetta 0.1.13's, when §13 holds a glyph of
+//    that name; an app's publish names no word), and for an app this desktop serves, `servedBy` this desktop.
 
 /** A thing's key in the settings document: the sha256 of its target's key (`appTargetKey`), 64 lowercase hex, as Keep
  * hashes a fold key. */
@@ -89,7 +90,8 @@ export interface DealtIconServiceOptions {
   draw: (params: ShellIconsDrawParams) => Promise<ShellIconsDrawResult>;
   /** a shell that draws is connected now */
   drawAvailable: () => boolean;
-  /** the maker's icon word as a §13 glyph: none for every thing until the agent plane keeps it */
+  /** the maker's icon word as a §13 glyph (`dealtIconGlyphOf`): the daemon answers a page's from the apps fold, and
+   * none for an app; absent, no thing wears one */
   glyphOf?: (target: AppTarget) => string | undefined;
   now?: () => number;
   /** DEALT_ICON.DRAW_RETRY_MS unless a test shortens it */

@@ -1690,4 +1690,48 @@ describe("AppsMesh — a dealt page's icon (AP-2)", () => {
       [{ kind: "page", appId: smuggled.appId }, null],
     ]);
   });
+
+  // AP-2 (2026-12-04; rosetta 0.1.13) — the maker's icon word, which the daemon's dealt icons name a page's glyph from
+  it("reads a page's icon word as the mesh fold serves it: a peer's row's too, the serving copy's for a page two desktops hold, and again once a row moves", async () => {
+    const a = owner("dev-a");
+    const b = owner("dev-b");
+    const coded = app("dev-a", "coded", 300, { iconWord: "code" });
+    const plain = app("dev-a", "plain", 200);
+    const older = app("dev-a", "shared", 100, { nativeId: "review", iconWord: "pen" });
+    a.apps.upsert([coded, plain, older]);
+    const globe = app("dev-b", "globe", 250, { iconWord: "globe" });
+    const newer = app("dev-b", "shared", 400, { nativeId: "review", iconWord: "star" });
+    b.apps.upsert([globe, newer]);
+    const w = world("dev-a", [a, b], [{ deviceId: "dev-b", online: true }]);
+    const { mesh } = appsMesh(w, a);
+    const settled = await settle(() => mesh.replica("dev-b")?.length === 2);
+    expect(settled, "B's two pages replicated").toBe(true);
+
+    expect(mesh.pageIconWord(coded.appId)).toBe("code");
+    expect(mesh.pageIconWord(plain.appId), "a page whose publish named none").toBeUndefined();
+    expect(mesh.pageIconWord(globe.appId), "a peer's row carries its word").toBe("globe");
+    expect(mesh.pageIconWord(newer.appId), "the copy that serves the page names its word").toBe(
+      "star",
+    );
+    expect(
+      mesh.pageIconWord(older.appId),
+      "a copy that does not serve is no page of its own",
+    ).toBeUndefined();
+    // every page the dealer can name is read by the same target
+    const pageIds = mesh
+      .pageSubjects()
+      .map((subject) => (subject.target.kind === "page" ? subject.target.appId : ""));
+    expect(pageIds.map((appId) => [appId, mesh.pageIconWord(appId) ?? null])).toEqual([
+      [newer.appId, "star"],
+      [coded.appId, "code"],
+      [globe.appId, "globe"],
+      [plain.appId, null],
+    ]);
+
+    a.apps.upsert([{ ...coded, iconWord: "folder" }]);
+    expect(mesh.pageIconWord(coded.appId), "a moved row is read again").toBe("folder");
+    const { iconWord: _word, ...unsaid } = coded;
+    a.apps.upsert([unsaid]);
+    expect(mesh.pageIconWord(coded.appId), "and a word taken away is none").toBeUndefined();
+  });
 });

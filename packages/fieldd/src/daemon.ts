@@ -102,6 +102,7 @@ import {
   type DocOpenResult,
   DocRenameParams,
   DocSetSyncIntentParams,
+  dealtIconGlyphOf,
   HISTORY_KEPT_MOMENT,
   IdempotencyKey,
   INDEX_MESH,
@@ -9605,6 +9606,10 @@ export async function bootstrap(
           }));
         return [...remoteApps, ...(appsMesh?.pageSubjects() ?? [])];
       },
+      // AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13) — the maker's glyph: a page's is its icon word as the apps fold
+      // serves it, when §13 holds a glyph of that name; an app's publish names no word, so an app wears none
+      glyphOf: (target) =>
+        target.kind === "page" ? dealtIconGlyphOf(appsMesh?.pageIconWord(target.appId)) : undefined,
       draw: (params) => api.drawDealtIcon(params),
       drawAvailable: () => api.dealtIconDrawAvailable(),
       logger: logger.child({ component: "dealt_icons" }),

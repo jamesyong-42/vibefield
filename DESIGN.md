@@ -13132,7 +13132,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     (Print's ink on paper) where the picture under it is light, whichever needs less veil. Its edge is the page's
     drop shadows: a white glyph `0 0 0.6px` black at 70% and `0 0.5px 1px` black at 35%, a dark one `0 0 0.6px` white
     at 70%, in px of an icon 60 wide. Nothing keeps the publish's icon word yet (the agent plane's petition), so
-    every app is its picture alone until it does.
+    every app is its picture alone until it does. *Corrected 2026-12-04 (rosetta 0.1.13 keeps the word, RO-41):* a
+    PAGE's word names its glyph when §13 holds a glyph of exactly that name, its spaces as hyphens ("type text" is
+    `type-text`); any other word, or none, leaves the picture alone, never a broken mark, and no word is mapped to
+    another glyph's name. A published APP's publish names no word yet, so an app is still its picture alone.
   - **The Mac icon file** (IN-1): the same picture on the Mac's grid, the body 824 of 1024 centred on whole pixels,
     with the lab's macOS shadow (0.35, dropped 0.028 of the half side, gone across 0.93–1.07 of the body's squircle),
     at 16, 32, 64, 128, 256, 512 and 1024.
