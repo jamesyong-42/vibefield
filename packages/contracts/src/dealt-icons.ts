@@ -13,8 +13,9 @@ import { DEALT_ICON } from "./registries";
 // under the app's own listener, beside its preview. A PAGE (a row of `index.apps.*`, `IndexApp`) wears its preview as
 // a card and never an icon on a shelf; it is dealt only when it first needs one, when it is installed as a Mac app
 // (`artifact.icon.deal`), and nothing serves its picture. A thing whose maker named an icon word also wears that
-// word's glyph on a pool of its own picture; nothing keeps that word yet, so every real thing is its picture alone
-// until the agent plane does.
+// word's glyph on a pool of its own picture. *Amended 2026-12-04 (rosetta 0.1.13, RO-41):* rosetta keeps the publish's
+// icon word, so a PAGE whose word names a §13 glyph wears it (`dealtIconGlyphOf`); a published APP's publish names no
+// word, so an app is its picture alone.
 
 /** The deck's patterns, in the deck's order (the order is the dealer's and its baked tables'): the lab's five looks
  * with the loop lifted, then the first drawing's two, Warp (after Wormhole) and Contour (after Equipotential). */
@@ -73,11 +74,103 @@ export const DealtIconGlyph = z
   .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "a glyph's name (DESIGN.md §13)");
 export type DealtIconGlyph = z.infer<typeof DealtIconGlyph>;
 
+/** AP-2 (2026-12-04) — DESIGN.md §13's glyphs by name, in the design kit's order: what a dealt icon's glyph may name.
+ * The kit's `GLYPH_NAMES` is the authority (field-app's dealt-icon test holds this list equal to it), so a glyph the
+ * kit adds reds that test until it is named here too. */
+export const DEALT_ICON_GLYPHS = [
+  "plus",
+  "close",
+  "check",
+  "search",
+  "pencil",
+  "undo",
+  "reset",
+  "outward",
+  "link",
+  "return",
+  "backspace",
+  "ellipsis",
+  "start",
+  "resume",
+  "jump",
+  "duplicate",
+  "tape",
+  "lift",
+  "trash",
+  "pen",
+  "eraser",
+  "today",
+  "strike",
+  "underline",
+  "clear-marks",
+  "highlighter",
+  "minimize",
+  "maximize",
+  "restore",
+  "chevron",
+  "arrow",
+  "gear",
+  "person",
+  "sliders",
+  "canvas",
+  "agents",
+  "profiles",
+  "plugin",
+  "mesh",
+  "terminal",
+  "pulse",
+  "code",
+  "sun",
+  "moon",
+  "clipboard",
+  "package",
+  "capture",
+  "session",
+  "history",
+  "sidepanel",
+  "bug",
+  "globe",
+  "folder",
+  "keyboard",
+  "mic",
+  "scantext",
+  "snippets",
+  "prompt",
+  "sound",
+  "type-text",
+  "type-image",
+  "type-ref",
+  "message",
+  "key",
+  "question",
+  "exclaim",
+  "flame",
+  "missing",
+  "importing",
+  "document",
+  "layers",
+  "sparkle",
+  "star",
+] as const;
+
+const GLYPH_BY_NAME: ReadonlySet<string> = new Set(DEALT_ICON_GLYPHS);
+
+/** AP-2 (2026-12-04; AP-D2 (a), the picture and its glyph) — the glyph a maker's icon word names
+ * (`MadeAppIconWord`, rosetta 0.1.13): the word lower-cased, its runs of spaces each one `-` ("type text" is
+ * `type-text`), when §13 holds a glyph of exactly that name (`DEALT_ICON_GLYPHS`). Any other word names none, and the
+ * icon is its picture alone: nothing maps one word to another glyph ("chart", "calendar" and "map" name none today). */
+export function dealtIconGlyphOf(word: string | undefined): DealtIconGlyph | undefined {
+  if (word === undefined) return undefined;
+  const name = word.trim().toLowerCase().split(/ +/).join("-");
+  return GLYPH_BY_NAME.has(name) ? name : undefined;
+}
+
 /** A thing's dealt icon, on its row: an app's (`ArtifactCatalogEntry.icon`, so `ArtifactView.icon`), set by its origin
  * desktop; a page's (`IndexApp.icon`), joined at the apps door once the page was dealt.
  *  - pattern, palette: the deal. The same on every Mac and on the phone, for good.
- *  - glyph: the maker's icon word as a §13 glyph (AP-D2 (a)). Absent for every real thing until the agent plane keeps
- *    the publish's icon word. When present, the served picture already wears it on its pool: a reader draws nothing
+ *  - glyph: the maker's icon word as a §13 glyph (AP-D2 (a); `dealtIconGlyphOf`). *Amended 2026-12-04 (rosetta
+ *    0.1.13):* a page's, from its row's `iconWord`; absent for a word §13 does not hold, and for every app (its
+ *    publish names no word). When present, the served picture already wears it on its pool: a reader draws nothing
  *    more.
  *  - servedBy: an APP's alone: its origin desktop, once the picture stands at every size of DEALT_ICON.SIZES under the
  *    app's own listener (`artifactDealtIconUrl`). Absent: dealt, not drawn yet. A page's never names one: nothing

@@ -1,0 +1,40 @@
+{
+  "//": "rosetta's library page (the body of GET /api/artifacts) at rosetta 0.1.13 (protocol still 30, projection schema 31; RO-41), transcribed VERBATIM (the `//` note apart) from the pinned release's committed golden crates/protocol/tests/golden/wire.json, key `artifact_page`, at revision a9f256ac806c794d226a0b10709741ab66a8719a (siblings.lock.json), sha256 04880cd4905dcf3c43439888c9d197bee8afba91907a95342c54fd2fd4b25589. It is the protocol-30 golden (index-artifacts-response.rosetta-30.json) with one key more: `publication.icon`, the publish's icon word as rosetta keeps it. fieldd reads it onto the apps row as `iconWord` (AP-2, 2026-12-04), and the apps door's dealt icon names it as its glyph when DESIGN.md §13 holds a glyph of that name; this one (\"chart\") names none.",
+  "canonical_ready": true,
+  "entries": [
+    {
+      "agent": "claude-code",
+      "asset": {
+        "byte_len": 15,
+        "digest": "b021628460d2357f190d4ac60ede1802a460d7b3c4c3273f75524ada4a737b6e",
+        "media_type": "text/html; charset=utf-8",
+        "url": "/api/assets/b021628460d2357f190d4ac60ede1802a460d7b3c4c3273f75524ada4a737b6e.html"
+      },
+      "availability": "captured",
+      "captured_at": 3700000,
+      "presentations": 2,
+      "project_id": "p1",
+      "project_name": "Rosetta",
+      "publication": {
+        "artifact_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "description": "Two checkout flows to compare",
+        "dropped_files": 2,
+        "filename": "checkout.html",
+        "icon": "chart",
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "native_id": "review",
+        "path": "/tmp/checkout.html",
+        "published_at": 3608000,
+        "session_id": "s1",
+        "source_offset": 4096,
+        "timeline_id": "artifact-message-1",
+        "title": "Checkout design review",
+        "url": "https://claude.ai/code/artifact/review",
+        "version": "2"
+      },
+      "recovered_from": "/archive/checkout.html",
+      "session_title": "Review checkout"
+    }
+  ],
+  "next_cursor": "opaque"
+}

@@ -637,6 +637,8 @@ describe("MADE_APP_LIMITS and MADE_APP_OPEN are pinned (a move is a deliberate e
       IDLE_CLOSE_MS: 24 * 60 * 60_000,
       OPEN_WAIT_MS: 4_000,
       DESCRIPTION_CHARS: 512,
+      // AP-2 (2026-12-04): rosetta 0.1.13's own bound on the publish's icon word
+      ICON_WORD_CHARS: 40,
       REACH_HOSTS: 16,
       INTENTS: 4096,
       NATIVE_ID_CHARS: 256,

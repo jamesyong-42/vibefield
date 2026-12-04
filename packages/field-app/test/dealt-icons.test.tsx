@@ -14,8 +14,10 @@ import {
   ArtifactView,
   artifactDealtIconUrl,
   DEALT_ICON,
+  DEALT_ICON_GLYPHS,
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
+  dealtIconGlyphOf,
   dealtIconSizeFor,
   IndexAppsResult,
 } from "@vibefield/contracts";
@@ -197,6 +199,16 @@ describe("the glyph is §13's own drawing, heavier", () => {
       expect(svg).toContain("#123456");
       if (svg.includes("stroke-width")) expect(svg).toContain('stroke-width="2.2"');
     }
+  });
+
+  // AP-2 (2026-12-04, rosetta 0.1.13) — a dealt icon names a glyph from its maker's icon word only when the contracts'
+  // list holds the name, and that list is the kit's: so every glyph a face names is one this drawing holds
+  it("the contracts' glyph list is the kit's, name for name and in its order", () => {
+    expect([...DEALT_ICON_GLYPHS]).toEqual([...GLYPH_NAMES]);
+    expect(dealtIconGlyphOf("code")).toBe("code");
+    expect(dealtIconGlyphOf("chart"), "a word the kit holds no glyph for names none").toBe(
+      undefined,
+    );
   });
 });
 

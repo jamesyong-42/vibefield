@@ -760,6 +760,9 @@ export const MADE_APP_LIMITS = {
   IDLE_CLOSE_MS: 24 * 60 * 60_000,
   OPEN_WAIT_MS: 4_000,
   DESCRIPTION_CHARS: 512,
+  /** AP-2 (2026-12-04; rosetta 0.1.13, RO-41): the publish's icon word at its longest, rosetta's own bound
+   * (`HTML_ICON_MAX_BYTES`). The word is ASCII alone, so its bytes and its characters are one count. */
+  ICON_WORD_CHARS: 40,
   REACH_HOSTS: 16,
   INTENTS: 4096,
   NATIVE_ID_CHARS: 256,
