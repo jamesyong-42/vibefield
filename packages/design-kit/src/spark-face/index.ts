@@ -17,6 +17,7 @@ export {
   sparkFaceScale,
 } from "./engine";
 export { type FlatStarShape, flatStar } from "./flat-star";
+export { stageDraws } from "./gpu/frame-limit";
 export {
   SparkHatch,
   type SparkHatchHandle,
@@ -49,7 +50,7 @@ export {
   SparkFaceRenderer,
   type SparkFaceRendering,
 } from "./SparkFace";
-export { SparkStage, type SparkStageProps, stageDraws } from "./stage";
+export { SparkStage, type SparkStageProps } from "./stage";
 export {
   SPARK_NEEDS_YOU,
   SPARK_STATUSES,

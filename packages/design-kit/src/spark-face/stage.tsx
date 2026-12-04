@@ -16,6 +16,7 @@ import {
   type SparkRgb,
   sparkBuddyOptions,
 } from "./engine";
+import { stageDraws } from "./gpu/frame-limit";
 import type { SparkStatus } from "./statuses";
 import { surfaceBehind } from "./surface";
 
@@ -39,22 +40,8 @@ import { surfaceBehind } from "./surface";
 /** The most faces one stage moves; a face past them is a still. */
 const STAGE_MAX = 64;
 
-/**
- * The least time between two frames a stage draws: three quarters of a 60th of a second. A display at 60 lands every
- * frame past it, whatever its own clock's drift; a display at 120 lands every other one.
- */
-const FRAME_GAP_MS = 12.5;
-
 /** How long a face's ground stands between reads of the page, where its own render has said nothing new. */
 const GROUND_MS = 250;
-
-/**
- * Whether a stage draws on the display's frame at `now`, having last drawn at `last`: about 60 times a second
- * (DESIGN.md §2.10). A faster display's frames between are passed over. PURE.
- */
-export function stageDraws(last: number, now: number): boolean {
-  return now - last >= FRAME_GAP_MS;
-}
 
 export interface LiveFace {
   readonly seed: number;

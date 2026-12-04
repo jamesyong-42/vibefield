@@ -60,6 +60,11 @@ function roomOf(face: StillFace): number | null {
   return face.framed || face.room === undefined || face.room === FREE_FACE_ROOM ? null : face.room;
 }
 
+/** A still's box in CSS px: its size framed; free, its size times its room (FREE_FACE_ROOM unless said). */
+export function stillBox(face: StillFace): number {
+  return face.framed ? face.size : face.size * (roomOf(face) ?? FREE_FACE_ROOM);
+}
+
 export function stillKey(face: StillFace, pixelRatio: number): string {
   const cut = face.cut.map((channel) => Math.round(channel * 255)).join(",");
   const parts: (string | number)[] = [
@@ -89,7 +94,7 @@ export function drawStill(engines: Sparklings, face: StillFace): string | null {
   }
   const still = stillCanvas(engines);
   if (!still) return null;
-  const box = face.framed ? face.size : face.size * (roomOf(face) ?? FREE_FACE_ROOM);
+  const box = stillBox(face);
   still.element.style.setProperty("--vf-spark-still-box", `${box}px`);
   still.engine.resize();
   still.engine.clear();

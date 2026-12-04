@@ -131,19 +131,27 @@ function holdReducedMotion(engine: Sparklings): void {
   const query =
     typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   if (!query) return;
-  const motions = { ...engine.MOTION };
-  const still = (): object => ({});
-  const apply = (): void => {
-    for (const [name, motion] of Object.entries(motions))
-      engine.MOTION[name] = query.matches ? still : motion;
-  };
+  const reduce = motionSwitch(engine);
+  const apply = (): void => reduce(query.matches);
   apply();
   query.addEventListener("change", apply);
 }
 
+/** The engine's motions as it deals them, and the switch that sets every one aside (reduced motion: each is still)
+ * or gives each back. The page's engine turns it by the preference (above); the faces' worker, which has no
+ * preference to read, by the page's word (GP-5b, 2026-12-03). */
+export function motionSwitch(engine: Pick<Sparklings, "MOTION">): (reduced: boolean) => void {
+  const motions = { ...engine.MOTION };
+  const still = (): object => ({});
+  return (reduced) => {
+    for (const [name, motion] of Object.entries(motions))
+      engine.MOTION[name] = reduced ? still : motion;
+  };
+}
+
 /** A buddy's options for a face: the glow, mouthless, its DNA, at rest in its status. */
 export function sparkBuddyOptions(
-  engine: Sparklings,
+  engine: Pick<Sparklings, "agentDNA">,
   face: { readonly seed: number; readonly status: string; readonly framed: boolean },
   cut: SparkRgb,
 ): SparkBuddyOptions {
