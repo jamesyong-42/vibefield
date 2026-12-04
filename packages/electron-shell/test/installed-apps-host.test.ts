@@ -2,22 +2,30 @@
 // its record names, whose running code is what it signed, whose host file and seal are its own; the app's menu bar; its
 // window closing ends it; an open of an installed app goes to its tile. Electron's shim, server and window are stand-ins
 // here; a probe on a copy of Electron 45.6.0 ran the real ones once (2026-12-04), outside this suite.
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { APP_INSTALL, type AppInstallRef, appInstallKey } from "@vibefield/contracts";
+import {
+  APP_INSTALL,
+  APP_INSTALL_PAGE_STATE,
+  type AppInstallRef,
+  appInstallKey,
+} from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppMenuItem } from "../src/main/app-menu-model";
 import { codeRequirementOf } from "../src/main/installed-apps/bundle";
 import { InstalledAppHost } from "../src/main/installed-apps/host";
 import { composeInstalledApps } from "../src/main/installed-apps/index";
-import { AppWriter } from "../src/main/installed-apps/writer";
+import { AppWriter, type HostFacts } from "../src/main/installed-apps/writer";
 import {
+  contentHash,
   FakeServer,
   FakeShim,
   FakeWindow,
   fakeSigner,
   keyOf,
   OTHER_APP_ID,
+  PAGE_ID,
+  pageRefOf,
   type Rig,
   refOf,
   rig,
@@ -30,14 +38,21 @@ afterEach(() => {
   rigs = [];
 });
 
-async function setup(options: { windowFails?: boolean; serverThrows?: boolean } = {}) {
-  const r = rig();
-  rigs.push(r);
+async function setup(
+  options: {
+    windowFails?: boolean;
+    serverThrows?: boolean;
+    rig?: Rig;
+    host?: Partial<HostFacts>;
+  } = {},
+) {
+  const r = options.rig ?? rig();
+  if (options.rig === undefined) rigs.push(r);
   const signer = fakeSigner();
   const writer = new AppWriter({
     folder: r.folder,
     recordFile: r.recordFile,
-    host: r.host,
+    host: { ...r.host, ...options.host },
     signer,
     trash: (path) => r.trash(path),
     about: "a",
@@ -319,5 +334,84 @@ describe("IN-4: the window in its app", () => {
     gate.release?.();
     await until(() => expect(told.at(-1)).toHaveLength(2));
     door.dispose();
+  });
+});
+
+// AP-7b (2026-12-04; an app and a page are two kinds, declared at publish) — Install as App is for an app alone. Every
+// door answers a page in its own words and acts on nothing; an entry of the record that names a page (only a
+// development build from before AP-7b could have written one) is not an entry, and its bundle is left alone.
+describe("AP-7b: a page is never installed as an app", () => {
+  it("every door answers a page in its own words: not offered, refused `not-an-app`, nothing written or opened", async () => {
+    const s = await setup();
+    const told: unknown[][] = [];
+    const door = composeInstalledApps({
+      writer: s.writer,
+      host: s.host,
+      staysOpen: { installedAre: async (targets) => void told.push([...targets]) },
+      setTimer: () => () => undefined,
+    });
+    const page = pageRefOf("Trip Planner") as unknown as AppInstallRef;
+    expect(door.state(page)).toEqual(APP_INSTALL_PAGE_STATE);
+    expect(await door.installApp(page)).toEqual({
+      ok: false,
+      refusal: "not-an-app",
+      state: APP_INSTALL_PAGE_STATE,
+    });
+    expect(await door.removeApp(page)).toEqual({
+      ok: false,
+      refusal: "not-an-app",
+      state: APP_INSTALL_PAGE_STATE,
+    });
+    expect(await door.openInstalled(page)).toBe(false);
+    door.appChanged(page);
+    await s.writer.settled();
+    expect(s.signer.signed, "nothing written or signed").toEqual([]);
+    expect(existsSync(s.r.folder) ? readdirSync(s.r.folder) : []).toEqual([]);
+    expect(s.launched).toEqual([]);
+    await until(() => expect(told.length).toBeGreaterThan(0));
+    expect(told.flat(), "fieldd is never told a page").toEqual([]);
+    door.dispose();
+  });
+
+  it("an entry of the record that names a page is not an entry: not installed, never repaired, its bundle left, its app refused", async () => {
+    const s0 = await setup();
+    await s0.writer.install(refOf("Trip Planner"));
+    const place = join(s0.r.folder, "Trip Planner.app");
+    // what a development build from before AP-7b wrote for a page: the entry and the bundle's host file name the page
+    const hostFile = join(place, "Contents", "Resources", APP_INSTALL.HOST_FILE);
+    const named = JSON.parse(readFileSync(hostFile, "utf8"));
+    writeFileSync(hostFile, JSON.stringify({ ...named, app: { kind: "page", appId: PAGE_ID } }));
+    const record = JSON.parse(readFileSync(s0.r.recordFile, "utf8"));
+    const [entry] = record.apps;
+    record.apps = [
+      {
+        ...entry,
+        key: `page:${PAGE_ID}`,
+        target: { kind: "page", appId: PAGE_ID },
+        cdhash: contentHash(place),
+        hostFileDigest: "0".repeat(64),
+      },
+    ];
+    writeFileSync(s0.r.recordFile, JSON.stringify(record));
+    const before = contentHash(place);
+    // a main whose loader moved would repair every entry it holds
+    const s = await setup({ rig: s0.r, host: { loaderDigest: "c".repeat(64) } });
+    s.host.start();
+    expect(s.writer.records()).toEqual([]);
+    expect(s.writer.state(`page:${PAGE_ID}`)).toEqual({ state: "available" });
+    await s.writer.repairAll();
+    expect(contentHash(place), "never repaired").toBe(before);
+    expect(existsSync(place), "left where it is").toBe(true);
+    const shim = new FakeShim(place, () => true);
+    s.server.connect(shim);
+    await until(() => expect(shim.quits).toBe(1));
+    expect(s.windows).toEqual([]);
+    expect(s.menus).toEqual([]);
+    // nor is it a leftover of an app: an app of the same title finds its name taken, and the page's bundle stays
+    expect(await s.writer.install(refOf("Trip Planner", OTHER_APP_ID))).toMatchObject({
+      ok: false,
+      refusal: "name-taken",
+    });
+    expect(contentHash(place)).toBe(before);
   });
 });

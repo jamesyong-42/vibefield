@@ -7,6 +7,9 @@ import { APP_INSTALL, InstalledAppRecord, InstalledAppsRecord } from "@vibefield
 // It is the ONE answer to "is this app VibeField's": IN-4 gives a window only to a connecting app this record names, by
 // the code hash it holds, and the writer touches nothing in the apps folder it does not name. A tolerant reader: an
 // entry this build cannot read is dropped (the caller logs how many), and its bundle is left on disk as it is.
+// AP-7b (2026-12-04): an entry that names a page is one of them. A page is never installed as an app; only a development
+// build from before AP-7b could have written one, so it is not migrated: not installed, never repaired, never opened,
+// and its bundle (whose host file names the page, so it is no leftover of any app) stays where it is.
 
 export interface RecordRead {
   apps: InstalledAppRecord[];

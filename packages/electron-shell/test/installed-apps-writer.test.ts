@@ -416,11 +416,11 @@ describe("Install as App: the app writer", () => {
     expect(await writer.recordAt(join(r.folder, "Other.app"))).toBeUndefined();
   });
 
-  it("installs an app as it installs a page, under an id of its own", async () => {
+  it("installs a second app of the same title under an id of its own", async () => {
     const { r, writer } = setup();
-    const page = refOf("Trip Planner");
+    const first = refOf("Trip Planner");
     const app = appRefOf("Trip Planner");
-    await writer.install(page);
+    await writer.install(first);
     expect(await writer.install(app)).toEqual({
       ok: true,
       state: { state: "installed", name: "Trip Planner 2" },
@@ -441,18 +441,24 @@ describe("Install as App: the app writer", () => {
     const { r } = setup();
     // a record that already holds APPS_MAX apps, each a bundle of its own in the folder
     const apps = [];
+    // Crockford's base 32, an artifact id's alphabet: each n a ULID of its own
+    const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    const ulid = (n: number): string => {
+      const tail = [3, 2, 1, 0].map((d) => CROCKFORD[Math.floor(n / 32 ** d) % 32]).join("");
+      return `01JDQ7Z3X8K4M2N6P9R5T1${tail}`;
+    };
     for (let n = 0; n < APP_INSTALL.APPS_MAX; n += 1) {
-      const hex = n.toString(16).padStart(64, "0");
+      const id = ulid(n);
       const path = join(r.folder, `App ${n}.app`);
       mkdirSync(join(path, "Contents", "Resources"), { recursive: true });
       writeFileSync(join(path, "Contents", "Resources", APP_INSTALL.HOST_FILE), "{}\n");
       apps.push({
-        key: `page:${hex}`,
-        target: { kind: "page", appId: hex },
+        key: `app:${id}`,
+        target: { kind: "app", artifactId: id },
         title: `App ${n}`,
         name: `App ${n}`,
         path: realpathSync(path),
-        bundleId: bundleIdOf(`page:${hex}`, false),
+        bundleId: bundleIdOf(`app:${id}`, false),
         cdhash: "0".repeat(40),
         hostFileDigest: "0".repeat(64),
         loaderDigest: r.host.loaderDigest,
@@ -481,7 +487,7 @@ describe("Install as App: the app writer", () => {
     expect(existsSync(join(r.folder, "One More.app"))).toBe(false);
   });
 
-  it("deals a page when it is installed, and draws its tile from that face (ruling 1, R3)", async () => {
+  it("deals an app that carries no face when it is installed, by its kind and its id alone", async () => {
     const dealt: unknown[] = [];
     const drawn: unknown[] = [];
     const { writer } = setup({
@@ -498,10 +504,10 @@ describe("Install as App: the app writer", () => {
     });
     await writer.install({
       ...refOf("Trip Planner"),
-      target: { kind: "page", appId: APP_ID, device: "x" },
+      target: { kind: "app", artifactId: APP_ID, device: "x" },
     });
-    // the deal is asked by the kind and the id alone
-    expect(dealt).toEqual([{ kind: "page", appId: APP_ID }]);
+    // the deal is asked by the kind and the id alone, and for an app alone (AP-7b: a page is never dealt)
+    expect(dealt).toEqual([{ kind: "app", artifactId: APP_ID }]);
     expect(drawn).toEqual([FACE]);
   });
 

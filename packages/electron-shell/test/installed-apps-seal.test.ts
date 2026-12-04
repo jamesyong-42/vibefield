@@ -211,8 +211,8 @@ describe("IN-4, ruling 2: the installed apps' record is sealed", () => {
         writeFileSync(join(place, "Contents", "MacOS", "vibefield-app"), "the forger's program");
         entry.cdhash = contentHash(place);
       } else {
-        // the entry made to name another page
-        entry.target = { kind: "page", appId: OTHER_APP_ID };
+        // the entry made to name another app
+        entry.target = { kind: "app", artifactId: OTHER_APP_ID };
         entry.key = keyOf(OTHER_APP_ID);
       }
       rewrite(r, [entry]);

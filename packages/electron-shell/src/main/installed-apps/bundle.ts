@@ -142,12 +142,10 @@ export function hostFileOf(spec: HostFileSpec): string {
   })}\n`;
 }
 
-/** The fields of a target that name the thing, its kind and its id (ruling 1): what the host file holds (a window's
- * passthrough fields never reach the app's bundle). */
+/** The fields of a target that name the app, its kind and its id: what the host file holds (a window's passthrough
+ * fields never reach the app's bundle). An app alone (AP-7b). */
 export function targetOf(target: AppTarget): AppTarget {
-  return target.kind === "app"
-    ? { kind: "app", artifactId: target.artifactId }
-    : { kind: "page", appId: target.appId };
+  return { kind: "app", artifactId: target.artifactId };
 }
 
 export function sha256Hex(bytes: string | Uint8Array): string {

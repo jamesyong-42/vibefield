@@ -574,6 +574,31 @@ describe("RecoveringShellProvider", () => {
       ),
     );
     expect(appGone).toHaveBeenCalledTimes(1);
+    // AP-7b (2026-12-04): a page is never installed as an app, so a fact about one is refused
+    const page = { kind: "page", appId: "c".repeat(64) };
+    client.emit(
+      "shell.provider.call",
+      call("shell-appseeeeeeeeeeee", "shell.apps.retitled", { target: page, title: "Trip" }),
+    );
+    client.emit(
+      "shell.provider.call",
+      call("shell-appsffffffffffff", "shell.apps.gone", { target: page }),
+    );
+    for (const id of ["shell-appseeeeeeeeeeee", "shell-appsffffffffffff"]) {
+      await vi.waitFor(() =>
+        expect(client.requests).toContainEqual(
+          resolved(id, {
+            error: {
+              kind: "PRECONDITION_FAILED",
+              message: "the desktop operation failed",
+              retryable: false,
+            },
+          }),
+        ),
+      );
+    }
+    expect(appRetitled).toHaveBeenCalledTimes(1);
+    expect(appGone).toHaveBeenCalledTimes(1);
     provider.dispose();
   });
 

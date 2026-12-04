@@ -123,9 +123,10 @@ export interface ShellProviderNative {
    * ARTIFACT_DEALT_ICONS_DIR (`dealt-icons/painter.ts`), with fieldd's cancel as its signal. Absent: main draws
    * none, and the call is refused UNAVAILABLE. */
   drawDealtIcon?(params: ShellIconsDrawParams, signal: AbortSignal): Promise<ShellIconsDrawResult>;
-  /** IN-3 (2026-12-04) — fieldd says a thing this desktop installed has a new title, or was removed: Install as App's
+  /** IN-3 (2026-12-04) — fieldd says an app this desktop installed has a new title, or was removed: Install as App's
    * door brings its installed copy up to date, or puts it in the Trash (`installed-apps/index.ts`, `toldByFieldd`).
-   * Absent: main installs nothing, and the call is refused UNAVAILABLE. */
+   * Absent: main installs nothing, and the call is refused UNAVAILABLE. A fact about a page is refused
+   * PRECONDITION_FAILED by its params (AP-7b: a page is never installed as an app). */
   appRetitled?(params: ShellAppsRetitledParams): Promise<ShellAppsToldResult>;
   appGone?(params: ShellAppsGoneParams): Promise<ShellAppsToldResult>;
 }

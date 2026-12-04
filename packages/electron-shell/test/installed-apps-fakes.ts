@@ -27,24 +27,35 @@ import type { AppShim, AppShimServer, AppWindow } from "../src/main/installed-ap
 import type { CodeSigner } from "../src/main/installed-apps/signer";
 import type { HostFacts } from "../src/main/installed-apps/writer";
 
-export const APP_ID = "a".repeat(64);
-export const OTHER_APP_ID = "b".repeat(64);
+/** Two apps' artifact ids (`artifact.*`'s rows; AH's ULIDs). Install as App takes an app alone (AP-7b). */
+export const APP_ID = "01JDQ7Z3X8K4M2N6P9R5T1V0WA";
+export const OTHER_APP_ID = "01JDQ7Z3X8K4M2N6P9R5T1V0WB";
 
-/** A page (`index.apps.*`'s row, a made app) with this title, by its app id. */
-export function refOf(title: string, appId = APP_ID): AppInstallRef {
-  return { target: { kind: "page", appId }, title };
+/** An app (`artifact.*`'s row) with this title, by its artifact id. */
+export function refOf(title: string, artifactId = APP_ID): AppInstallRef {
+  return { target: { kind: "app", artifactId }, title };
 }
 
 export const ARTIFACT_ID = "01HZ0000000000000000000000";
 
-/** An app (`artifact.*`'s row) with this title, by its artifact id. */
+/** An app by another id (the rows that once set an app beside a page). */
 export function appRefOf(title: string, artifactId = ARTIFACT_ID): AppInstallRef {
-  return { target: { kind: "app", artifactId }, title };
+  return refOf(title, artifactId);
 }
 
-/** The install key of the page `refOf` names (its title never moves it). */
-export function keyOf(appId = APP_ID): string {
-  return appInstallKey(refOf("x", appId).target);
+/** A PAGE (`index.apps.*`'s row) with this title: what no door of the installer takes (AP-7b). Not an
+ * `AppInstallRef`, so a row hands it on as a door's raw input. */
+export const PAGE_ID = "a".repeat(64);
+export function pageRefOf(
+  title: string,
+  appId = PAGE_ID,
+): { target: { kind: "page"; appId: string }; title: string } {
+  return { target: { kind: "page", appId }, title };
+}
+
+/** The install key of the app `refOf` names (its title never moves it). */
+export function keyOf(artifactId = APP_ID): string {
+  return appInstallKey(refOf("x", artifactId).target);
 }
 
 function filesOf(root: string): string[] {

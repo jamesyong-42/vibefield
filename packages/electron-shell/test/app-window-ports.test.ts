@@ -133,6 +133,22 @@ describe("IN-2 wiring — the window's ports", () => {
     expect(door.calls).toEqual(["state app", "install", "remove", "openInstalled"]);
   });
 
+  // AP-7b (2026-12-04): a page is never installed as an app, so the window never asks the installer about one
+  it("answers a page itself, never asking the installer: not offered, refused, never opened in a tile", async () => {
+    const door = installed({ state: "available" });
+    const ports = appWindowPortsOver({ ask: async () => ({}), installed: () => door });
+    const page = { target: PAGE, title: "Trip" };
+    expect(ports.installState(page)).toEqual({ state: "unavailable", reason: "page" });
+    expect(await ports.installApp(page)).toEqual({
+      ok: false,
+      refusal: "not-an-app",
+      state: { state: "unavailable", reason: "page" },
+    });
+    expect(await ports.removeApp(page)).toMatchObject({ ok: false, refusal: "not-an-app" });
+    expect(await ports.openInstalled(page)).toBe(false);
+    expect(door.calls, "the installer is never asked about a page").toEqual([]);
+  });
+
   it("refuses an answer the door's schema cannot read", async () => {
     const { ask } = harness({ "artifact.share.state": { state: 7 } });
     const ports = appWindowPortsOver({ ask, installed: () => installed({ state: "available" }) });

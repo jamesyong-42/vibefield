@@ -573,8 +573,8 @@ export class AppWriter {
     });
   }
 
-  /** The app's Mac icon (ruling 1, R3): the face its row carries (an app's), else the face builder icons deals now (a
-   * page is dealt only when it is installed), drawn as a Mac icon file. */
+  /** The app's Mac icon: the face its row carries, else the face the deal answers for the app now (an app alone: a page
+   * is never installed, and never dealt, AP-7b), drawn as a Mac icon file. */
   async #iconOf(ref: AppInstallRef): Promise<Uint8Array | null> {
     try {
       const face = faceCarriedBy(ref) ?? (await this.#icons.dealNow(targetOf(ref.target)));

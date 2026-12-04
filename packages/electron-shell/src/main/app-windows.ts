@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
+  APP_INSTALL_PAGE_STATE,
   APP_WINDOW,
-  type AppInstallRef,
   type AppInstallResult,
   type AppInstallState,
   type AppTarget,
@@ -71,14 +71,29 @@ import { assertSecurePreferences, webPreferences } from "./window-policy";
 // open's record (AP-3's mark door by target) — and the thing's own picture (an app's dealt icon, AP-2; a page's
 // preview), fetched through the thing's own partition, bounded, and handed to the strip as bytes.
 
+/** A window's thing as the installer's ports take it: an app or a page, and its title. The installer takes an app
+ * alone (AP-7b, 2026-12-04: a page is never installed as an app); its ports answer a page themselves. */
+export interface AppWindowThing {
+  target: AppTarget;
+  title: string;
+}
+
+/** What the installer's ports answer for a page's install or removal, asked anyway (AP-7b). */
+export const PAGE_INSTALL_REFUSED: AppInstallResult = {
+  ok: false,
+  refusal: "not-an-app",
+  state: APP_INSTALL_PAGE_STATE,
+};
+
 /** Where the parts other slices own meet the window. `APP_WINDOW_PORTS_NOT_YET` is each one's honest "not yet". */
 export interface AppWindowPorts {
-  /** IN-4: an installed app's own tile takes the open first; true when it did. */
-  openInstalled(ref: AppInstallRef): Promise<boolean>;
-  /** IN-3: Install as App's state for this thing, and its two acts. */
-  installState(ref: AppInstallRef): AppInstallState;
-  installApp(ref: AppInstallRef): Promise<AppInstallResult>;
-  removeApp(ref: AppInstallRef): Promise<AppInstallResult>;
+  /** IN-4: an installed app's own tile takes the open first; true when it did. False for a page, always. */
+  openInstalled(thing: AppWindowThing): Promise<boolean>;
+  /** IN-3: Install as App's state for this thing, and its two acts. A page's state is `unavailable` with `page`, and
+   * its acts are refused `not-an-app`, the installer never asked (AP-7b). */
+  installState(thing: AppWindowThing): AppInstallState;
+  installApp(thing: AppWindowThing): Promise<AppInstallResult>;
+  removeApp(thing: AppWindowThing): Promise<AppInstallResult>;
   /** PB-2: Share's state and its two acts, at the desktop that serves the thing. */
   shareState(target: AppTarget, device: string): Promise<AppWindowShare>;
   shareOpen(target: AppTarget, device: string): Promise<AppWindowShare>;
@@ -98,17 +113,18 @@ export interface AppWindowPorts {
 /** Every port's "not yet": nothing installed (this build installs nothing), no share door, no versions, no star. */
 export const APP_WINDOW_PORTS_NOT_YET: AppWindowPorts = {
   openInstalled: async () => false,
-  installState: () => ({ state: "unavailable", reason: "build" }),
-  installApp: async () => ({
-    ok: false,
-    refusal: "unavailable",
-    state: { state: "unavailable", reason: "build" },
-  }),
-  removeApp: async () => ({
-    ok: false,
-    refusal: "unavailable",
-    state: { state: "unavailable", reason: "build" },
-  }),
+  installState: (thing) =>
+    thing.target.kind === "page"
+      ? APP_INSTALL_PAGE_STATE
+      : { state: "unavailable", reason: "build" },
+  installApp: async (thing) =>
+    thing.target.kind === "page"
+      ? PAGE_INSTALL_REFUSED
+      : { ok: false, refusal: "unavailable", state: { state: "unavailable", reason: "build" } },
+  removeApp: async (thing) =>
+    thing.target.kind === "page"
+      ? PAGE_INSTALL_REFUSED
+      : { ok: false, refusal: "unavailable", state: { state: "unavailable", reason: "build" } },
   shareState: async () => ({ state: "unready" }),
   shareOpen: async () => ({ state: "unready" }),
   shareClose: async () => ({ state: "unready" }),
@@ -229,8 +245,8 @@ interface OpenWindow {
   pictureFrom: string | null;
 }
 
-/** The thing as the installer names it. */
-const refOf = (spec: ShellOpenAppWindowParams): AppInstallRef => ({
+/** The thing as the installer's ports name it (an app or a page: the ports answer a page themselves). */
+const refOf = (spec: ShellOpenAppWindowParams): AppWindowThing => ({
   target: spec.target,
   title: spec.title,
 });
@@ -632,6 +648,16 @@ export function createAppWindowHost(opts: AppWindowHostOptions): AppWindowHost {
         return;
       case "install":
       case "remove": {
+        // AP-7b: a page's ⋯ offers neither; a press that names one anyway changes nothing
+        if (w.spec.target.kind === "page") {
+          log.warn(
+            "desktop.app_window.page_install_refused",
+            "A page is never installed as an app",
+          );
+          w.live.install = APP_INSTALL_PAGE_STATE;
+          send(w);
+          return;
+        }
         const ref = refOf(w.spec);
         const verb = a.act;
         w.live.install = { state: verb === "install" ? "installing" : "removing" };
@@ -647,7 +673,7 @@ export function createAppWindowHost(opts: AppWindowHostOptions): AppWindowHost {
           }),
         );
         w.live.install = result.state;
-        if (!result.ok && result.refusal !== "unavailable") {
+        if (!result.ok && result.refusal !== "unavailable" && result.refusal !== "not-an-app") {
           w.live.installRefusal = result.refusal;
           refuse(w, verb);
           return;

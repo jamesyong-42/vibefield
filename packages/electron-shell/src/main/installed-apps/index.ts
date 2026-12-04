@@ -1,9 +1,11 @@
 import {
+  APP_INSTALL_PAGE_STATE,
   AppInstallRef,
   type AppInstallRef as AppInstallRefType,
   type AppInstallResult,
   type AppInstallState,
   appInstallKey,
+  isPageTarget,
   type ShellAppsGoneParams,
   type ShellAppsRetitledParams,
   type ShellAppsToldResult,
@@ -18,6 +20,11 @@ import type { AppWriter } from "./writer";
 // its preload) asks it: `state` decides the rows (Install as App…, or Installed and Remove), `installApp` and
 // `removeApp` are the two presses, and the window's one open door asks `openInstalled` first, so an installed app
 // opens in its own tile. Contracts: `app-install.ts`. Nothing here is a wire of its own; every input is parsed.
+// AP-7b (2026-12-04; an app and a page are two kinds: a page is never installed as an app): every door takes an app
+// alone. A page handed to one is answered in the installer's own types and nothing else happens: `state` says
+// `unavailable` with `page` (⋯ shows no Install row), `installApp` and `removeApp` are refused `not-an-app`,
+// `openInstalled` is false, and `appChanged` does nothing. fieldd tells nothing about a page (its two facts' params
+// take an app alone).
 
 export interface InstalledApps {
   state(ref: AppInstallRefType): AppInstallState;
@@ -34,9 +41,11 @@ export interface InstalledApps {
   dispose(): void;
 }
 
-/** AT-D2 (a): an installed page stays open (its serve never closes for a quiet day), without a star. Where the open
- * state of apps is kept is fieldd's; main tells its own fieldd this desktop's WHOLE installed set after its record is
- * read and after every install or removal (`system.shell.appsInstalled`), so a lost call heals at the next. */
+/** Main tells its own fieldd this desktop's WHOLE installed set after its record is read and after every install or
+ * removal (`system.shell.appsInstalled`), so a lost call heals at the next; fieldd follows each installed app's title
+ * and removal from it (`shell.apps.retitled`, `shell.apps.gone`). Its name is AT-D2 (a)'s, which it was built for: an
+ * installed page's serve stayed open by it until AP-7b (2026-12-04), when a page stopped being installed; an app's serve
+ * has no idle close, so nothing stays open by it now. */
 export interface AppStaysOpenPort {
   installedAre(targets: readonly AppTarget[]): Promise<void>;
 }
@@ -98,7 +107,7 @@ export function staysOpenNowhere(logger: Logger = createNoopLogger()): AppStaysO
       said = true;
       logger.info(
         "desktop.apps.stays_open_unbuilt",
-        "No fieldd to tell: an installed page closes after a quiet day as any page does",
+        "No fieldd to tell: an installed app's title and removal are not followed",
       );
     },
   };
@@ -110,13 +119,26 @@ const MALFORMED: AppInstallResult = {
   state: { state: "available" },
 };
 
+/** AP-7b: what an install or a removal of a page answers. */
+const PAGE_REFUSED: AppInstallResult = {
+  ok: false,
+  refusal: "not-an-app",
+  state: APP_INSTALL_PAGE_STATE,
+};
+
+/** A door's raw input that names a page (any `AppTarget` page), never an app. */
+const namesPage = (raw: unknown): boolean =>
+  typeof raw === "object" && raw !== null && isPageTarget((raw as { target?: unknown }).target);
+
 /** Not on this system, or not in this build: every app says why, and nothing is written. */
 export function unavailableInstalledApps(reason: "platform" | "build"): InstalledApps {
   const state: AppInstallState = { state: "unavailable", reason };
   return {
-    state: () => state,
-    installApp: async () => ({ ok: false, refusal: "unavailable", state }),
-    removeApp: async () => ({ ok: false, refusal: "unavailable", state }),
+    state: (raw) => (namesPage(raw) ? APP_INSTALL_PAGE_STATE : state),
+    installApp: async (raw) =>
+      namesPage(raw) ? PAGE_REFUSED : { ok: false, refusal: "unavailable", state },
+    removeApp: async (raw) =>
+      namesPage(raw) ? PAGE_REFUSED : { ok: false, refusal: "unavailable", state },
     openInstalled: async () => false,
     appChanged: () => undefined,
     appRemoved: async () => undefined,
@@ -188,10 +210,12 @@ export function composeInstalledApps<S extends AppShim>(
   }, options.repairDelayMs ?? REPAIR_DELAY_MS);
   return {
     state(raw) {
+      if (namesPage(raw)) return APP_INSTALL_PAGE_STATE;
       const ref = AppInstallRef.safeParse(raw);
       return ref.success ? writer.state(appInstallKey(ref.data.target)) : { state: "available" };
     },
     async installApp(raw) {
+      if (namesPage(raw)) return PAGE_REFUSED;
       const ref = AppInstallRef.safeParse(raw);
       if (!ref.success) return MALFORMED;
       const result = await writer.install(ref.data);
@@ -202,6 +226,7 @@ export function composeInstalledApps<S extends AppShim>(
       return result;
     },
     async removeApp(raw) {
+      if (namesPage(raw)) return PAGE_REFUSED;
       const ref = AppInstallRef.safeParse(raw);
       if (!ref.success) return MALFORMED;
       host.quit(appInstallKey(ref.data.target));

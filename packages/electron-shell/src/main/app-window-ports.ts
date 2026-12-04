@@ -1,4 +1,5 @@
 import {
+  APP_INSTALL_PAGE_STATE,
   type AppInstallRef,
   type AppTarget,
   type ArtifactMarkTarget,
@@ -10,12 +11,19 @@ import {
   ShareView,
 } from "@vibefield/contracts";
 import { windowShareOf } from "./app-window-policy";
-import type { AppWindowBoardShare, AppWindowPorts } from "./app-windows";
+import {
+  type AppWindowBoardShare,
+  type AppWindowPorts,
+  type AppWindowThing,
+  PAGE_INSTALL_REFUSED,
+} from "./app-windows";
 import type { InstalledApps } from "./installed-apps";
 
 // IN-2 wiring (2026-12-04) — the app's window's ports on the doors the other slices made, apart from Electron so the
 // mapping is tested without it:
-//  - Install as App (IN-3/IN-4): main's own door, `InstalledApps` (read at each use: it starts after the window may);
+//  - Install as App (IN-3/IN-4): main's own door, `InstalledApps` (read at each use: it starts after the window may),
+//    asked about an app alone: a page is never installed as an app (AP-7b, 2026-12-04), so a page's state and its acts
+//    are answered here and the installer never hears of it;
 //  - Share (PB-2): fieldd's `artifact.share.state` / `.open` / `.close {target, device}`, and the board
 //    `artifact.share.subscribe` this desktop's windows follow (`shareBoardOf`);
 //  - the versions (PB-1): `artifact.versions {artifactId, device}`, `artifact.version.show` / `.drop` (this desktop's);
@@ -24,6 +32,11 @@ import type { InstalledApps } from "./installed-apps";
 // Every fieldd call is main's own connection (the shell-main principal on loopback): `ask`. A page's target carries
 // its desktop to the mark door (`ArtifactMarkTarget`'s `device`), so a page two desktops hold is the one this window
 // shows.
+
+/** The installer's ref for a window's thing: an app's, or none for a page (AP-7b). */
+export function installRefOf(thing: AppWindowThing): AppInstallRef | null {
+  return thing.target.kind === "app" ? { target: thing.target, title: thing.title } : null;
+}
 
 /** One request on main's own fieldd connection. */
 export type AppWindowAsk = (method: string, params: unknown) => Promise<unknown>;
@@ -41,10 +54,22 @@ export function appWindowPortsOver(opts: {
   const share = async (method: string, target: AppTarget, device: string) =>
     windowShareOf(ShareView.parse(await ask(method, { target, device })));
   return {
-    openInstalled: (ref: AppInstallRef) => opts.installed().openInstalled(ref),
-    installState: (ref) => opts.installed().state(ref),
-    installApp: (ref) => opts.installed().installApp(ref),
-    removeApp: (ref) => opts.installed().removeApp(ref),
+    openInstalled: async (thing) => {
+      const ref = installRefOf(thing);
+      return ref === null ? false : opts.installed().openInstalled(ref);
+    },
+    installState: (thing) => {
+      const ref = installRefOf(thing);
+      return ref === null ? APP_INSTALL_PAGE_STATE : opts.installed().state(ref);
+    },
+    installApp: async (thing) => {
+      const ref = installRefOf(thing);
+      return ref === null ? PAGE_INSTALL_REFUSED : opts.installed().installApp(ref);
+    },
+    removeApp: async (thing) => {
+      const ref = installRefOf(thing);
+      return ref === null ? PAGE_INSTALL_REFUSED : opts.installed().removeApp(ref);
+    },
     shareState: (target, device) => share("artifact.share.state", target, device),
     shareOpen: (target, device) => share("artifact.share.open", target, device),
     shareClose: (target, device) => share("artifact.share.close", target, device),

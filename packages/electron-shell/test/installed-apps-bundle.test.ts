@@ -155,15 +155,15 @@ describe("an installed app's host file", () => {
     hostPath: "/Applications/VibeField.app",
     server: APP_INSTALL.SERVER_NAME,
   };
-  const page = { kind: "page" as const, appId: "a".repeat(64) };
+  const app = { kind: "app" as const, artifactId: "01JDQ7Z3X8K4M2N6P9R5T1V0WA" };
 
   it("is the contract's shape, the same bytes for the same thing and host", () => {
-    const text = hostFileOf({ ...host, target: page });
+    const text = hostFileOf({ ...host, target: app });
     expect(InstalledAppHostFile.parse(JSON.parse(text))).toMatchObject({
       host: { bundleId: DESKTOP_APP_ID },
-      app: page,
+      app,
     });
-    expect(hostFileOf({ ...host, target: { ...page } })).toBe(text);
+    expect(hostFileOf({ ...host, target: { ...app } })).toBe(text);
   });
 
   it("names a thing by its kind and its id alone, never a field the window passes along", () => {
