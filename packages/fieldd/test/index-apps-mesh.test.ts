@@ -29,6 +29,7 @@ import {
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { CatalogTable, createRowsPump } from "../src/catalog-rows";
+import type { DealtIconReader } from "../src/dealt-icons/service";
 import {
   type AppProjectJoin,
   type AppsLocalSource,
@@ -402,6 +403,7 @@ function appsMesh(
     dir?: string;
     local?: LocalApps;
     intents?: MadeAppIntentReader;
+    icons?: DealtIconReader;
     joinProject?: (device: string, rootSessionId: string) => AppProjectJoin | undefined;
     exportReady?: (device: string) => boolean;
     now?: () => number;
@@ -422,6 +424,7 @@ function appsMesh(
       return opts.joinProject?.(device, rootSessionId);
     },
     ...(opts.intents !== undefined ? { intents: opts.intents } : {}),
+    ...(opts.icons !== undefined ? { icons: opts.icons } : {}),
     ...(opts.exportReady !== undefined ? { exportReady: opts.exportReady } : {}),
     ...(opts.now !== undefined ? { now: opts.now } : {}),
     staleAfterMs: opts.staleAfterMs ?? 5_000,
@@ -1585,5 +1588,61 @@ describe("AppsMesh — its own pings", () => {
         .filter((table) => table !== "projects" && table !== "sessions"),
       "the history door is never asked for apps",
     ).toEqual([]);
+  });
+});
+
+// A2 (2026-12-03) — each app's dealt icon is joined at this door from the dealt-icon reader, never taken from a row;
+// the dealer reads the mesh's fold through `dealSubjects` (its project as this door joins it, and whether this
+// desktop holds a copy).
+describe("AppsMesh — the dealt icon (A2)", () => {
+  it("joins each row's icon from the reader, drops one a replicated row carries, and moves the fold when it moves", async () => {
+    const a = owner("dev-a");
+    const dealt = app("dev-a", "dealt", 300);
+    const undealt = app("dev-a", "undealt", 200);
+    const smuggled = app("dev-a", "smuggled", 100, {
+      icon: { pattern: "night", palette: "prism", servedBy: "dev-a" },
+    } as Partial<IndexCatalogApp>);
+    a.apps.upsert([dealt, undealt, smuggled]);
+    const icons = new Map<string, { pattern: "warp"; palette: "comet"; servedBy?: string }>([
+      [madeAppFoldKey(dealt), { pattern: "warp", palette: "comet" }],
+    ]);
+    const listeners = new Set<() => void>();
+    const reader: DealtIconReader = {
+      of: (foldKey) => icons.get(foldKey),
+      onChanged: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const w = world("dev-a", [a], []);
+    const { mesh } = appsMesh(w, a, {
+      icons: reader,
+      joinProject: (_device, rootSessionId) =>
+        rootSessionId === dealt.sessionId ? { projectKey: "p1:home" as never } : undefined,
+    });
+    const page = mesh.list({ scope: "local" }, windowCtx);
+    expect(page.rows.map((row) => row.icon ?? null)).toEqual([
+      { pattern: "warp", palette: "comet" },
+      null,
+      null, // a row's own icon is never the door's
+    ]);
+    const parsed = IndexAppsResult.parse(page);
+    expect(parsed.rows[0]?.icon).toEqual({ pattern: "warp", palette: "comet" });
+
+    let pinged = 0;
+    mesh.on("change", () => {
+      pinged += 1;
+    });
+    icons.set(madeAppFoldKey(dealt), { pattern: "warp", palette: "comet", servedBy: "dev-a" });
+    for (const listener of listeners) listener();
+    expect(pinged, "a picture served here moves the fold").toBeGreaterThan(0);
+    expect(mesh.list({ scope: "local" }, windowCtx).rows[0]?.icon?.servedBy).toBe("dev-a");
+
+    const subjects = mesh.dealSubjects();
+    expect(subjects.map((s) => [s.foldKey, s.project ?? null, s.own])).toEqual([
+      [madeAppFoldKey(dealt), "p1:home", true],
+      [madeAppFoldKey(undealt), null, true],
+      [madeAppFoldKey(smuggled), null, true],
+    ]);
   });
 });

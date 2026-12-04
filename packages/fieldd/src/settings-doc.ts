@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   APP_PREFERENCES_NEVER_UNDONE,
   DEVICE_LIMITS,
+  DealtIconDeal,
   InstallSetEntry,
   KnownPhone,
   LAYOUT,
@@ -134,6 +135,13 @@ import { SystemDocFile } from "./system-doc-file";
 // `artifact.open` answers there. Same origin, same discipline. A writer keeps
 // at most MADE_APP_LIMITS.OPENED keys and drops the oldest in the same
 // transaction; a merged document past it is read whole (Recent shows fewer).
+// A2 (2026-12-03; AP-D3 (a)) — THE DEALT ICONS: one root map, `madeApps.dealt`,
+// the fold key's sha256 → the deal (`DealtIconDeal`: pattern, palette, the
+// dealer's clock). A deal is written once and never replaced or deleted here:
+// an app wears its picture for good, and a gone app's deal keeps its place in
+// the deck's rounds. Two desktops that deal one app at once each write its key,
+// and the merge keeps ONE value on every desktop (one register per key, Loro's
+// order). Outside the undo stack, as the kept apps are.
 
 export interface SettingsDocConfig {
   dataDir: string;
@@ -189,6 +197,8 @@ export type RefusalAct = "remove" | "append";
 const S = SETTINGS_DOC_SECTIONS;
 const ORIGIN_INSTALL_SET = "no-undo:install-set:";
 const ORIGIN_MADE_APPS = "no-undo:made-apps:";
+/** A2 — the dealt icons commit under it: outside the undo stack, so ⌘Z never takes an app's picture back. */
+const ORIGIN_DEALT_ICONS = "no-undo:dealt-icons:";
 /** MK-2a (S1): an app preference that must never be undone (`APP_PREFERENCES_NEVER_UNDONE`). */
 const ORIGIN_APP_NEVER_UNDONE = "no-undo:app:";
 /** Item 406 — both device sections commit under it: outside the undo stack (law 2). */
@@ -204,6 +214,7 @@ const MERGED_SECTIONS = [
   "settings",
   "installSet",
   "madeApps",
+  "madeAppsDealt",
   S.DEVICES_REFUSED,
   S.DEVICES_PHONES,
 ];
@@ -543,6 +554,59 @@ export class SettingsDocService extends EventEmitter {
     await this.persistNow();
     this.emit("changed", { section: "madeApps" });
     return "written";
+  }
+
+  // --- A2: the dealt icons (SETTINGS_DOC_SECTIONS.MADE_APPS_DEALT) ---------
+
+  /** Every deal now, read synchronously: call only once `ready()` has resolved. A key that is not a sha256, or a
+   * value that is not a deal this build reads, is skipped, never fatal (that app is dealt again). */
+  dealtAppsNow(): Map<string, DealtIconDeal> {
+    const out = new Map<string, DealtIconDeal>();
+    const dealt = this.doc.getMap(S.MADE_APPS_DEALT);
+    for (const key of dealt.keys()) {
+      if (!Sha256Hex.safeParse(key).success) continue;
+      const deal = DealtIconDeal.safeParse(dealt.get(key));
+      if (deal.success) out.set(key, deal.data);
+    }
+    return out;
+  }
+
+  async dealtApps(): Promise<Map<string, DealtIconDeal>> {
+    await this.ready();
+    return this.dealtAppsNow();
+  }
+
+  /** Deal apps, each key a fold key's sha256, in ONE commit: each written once. A key that already holds a deal this
+   * build reads is left as it is (a deal is never replaced). Past MADE_APP_LIMITS.INTENTS keys nothing more is
+   * written, and `full` counts what was not. */
+  async setDealt(
+    deals: readonly { readonly key: string; readonly deal: DealtIconDeal }[],
+    by: string,
+  ): Promise<{ written: number; unchanged: number; full: number }> {
+    await this.ready();
+    const now = this.dealtAppsNow();
+    const map = this.doc.getMap(S.MADE_APPS_DEALT);
+    const out = { written: 0, unchanged: 0, full: 0 };
+    for (const { key, deal } of deals) {
+      if (!Sha256Hex.safeParse(key).success) throw new TypeError("a dealt app's key is a sha256");
+      const value = DealtIconDeal.parse(deal);
+      if (now.has(key)) {
+        out.unchanged += 1;
+        continue;
+      }
+      if (now.size >= MADE_APP_LIMITS.INTENTS) {
+        out.full += 1;
+        continue;
+      }
+      map.set(key, { pattern: value.pattern, palette: value.palette, at: value.at } as never);
+      now.set(key, value);
+      out.written += 1;
+    }
+    if (out.written === 0) return out;
+    this.doc.commit({ origin: `${ORIGIN_DEALT_ICONS}${by}` });
+    await this.persistNow();
+    this.emit("changed", { section: "madeAppsDealt" });
+    return out;
   }
 
   // --- spine preferences (D29′ extension a — same discipline, app section) ---

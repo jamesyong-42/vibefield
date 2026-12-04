@@ -304,6 +304,7 @@ import { keepCrashNote, takeCrashNote } from "./crash-note";
 import type { FielddCustody } from "./custody-handoff";
 import { CustodyMarks } from "./custody-marks";
 import { runStopSteps, type StopStep, stopFailure } from "./daemon-stop";
+import { DealtIconService } from "./dealt-icons/service";
 import { openSwarmReplay } from "./debug/swarm-replay";
 import { DeviceRemoval } from "./device-removal";
 import {
@@ -1467,6 +1468,8 @@ export async function bootstrap(
   // roster and the peer link, built further down; the doors read it through
   // this ref, as `requireMesh` below reads the history's.
   let appsMesh: AppsMesh | null = null;
+  // A2 (2026-12-03) — the dealt icons, opened beside the apps mesh and disposed with it
+  let dealtIconsRef: DealtIconService | null = null;
   const requireApps = (): AppsMesh => {
     if (appsMesh === null)
       throw new RpcCallError("UNAVAILABLE", "the made apps are not up yet", true, {
@@ -9421,6 +9424,21 @@ export async function bootstrap(
     indexMesh.on("change", (event: { scope: string }) => {
       if (event.scope === "mesh") peerSessionCwds = null;
     });
+    // A2 (2026-12-03) — the dealt icons: every app this desktop holds is dealt once into the settings document, and
+    // every app it can show has its picture drawn by the shell and served beside the previews. The apps fold is what
+    // it deals and draws from (read lazily: the fold is built just below); a move of the fold, of the deals or of
+    // the shell asks it again.
+    const dealtIcons = await DealtIconService.open({
+      settings: settingsDoc,
+      dataDir: config.dataDir,
+      device: () => devices.currentDeviceId(),
+      subjects: () => appsMesh?.dealSubjects() ?? [],
+      draw: (params) => api.drawDealtIcon(params),
+      drawAvailable: () => api.dealtIconDrawAvailable(),
+      logger: logger.child({ component: "made_apps.dealt_icons" }),
+    });
+    dealtIconsRef = dealtIcons;
+    api.onShellRegistered(() => dealtIcons.reconsider());
     appsMesh = new AppsMesh({
       local: indexApps,
       roster: devices,
@@ -9429,9 +9447,11 @@ export async function bootstrap(
       dir: join(config.dataDir, ...LAYOUT.MESH_APPS_DIR),
       joinProject: appProjectOf,
       intents: keptApps,
+      icons: dealtIcons,
       ...historyCadences,
       logger,
     });
+    appsMesh.on("change", () => dealtIcons.reconsider());
 
     // AH-1 — the artifact serving foundation. Constructed HERE (before the supersession
     // closure below references it — a superseding takeover can fire before
@@ -10079,6 +10099,7 @@ export async function bootstrap(
         board.dispose(); // DS-3 — its hubs' upstreams close before the manager goes
         indexMesh?.dispose(); // DS-6 — the replicas are written before the links go
         appsMesh?.dispose(); // MA-3e — and the made apps' replicas, the same way
+        dealtIconsRef?.dispose(); // A2 — and the dealt icons beside them
         federatedSubs.dispose(); // before peers: a dying link must not trigger recovery
         peers.dispose();
         indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -10172,6 +10193,7 @@ export async function bootstrap(
       indexApps.dispose(); // MA-3e
       indexMesh?.dispose();
       appsMesh?.dispose(); // MA-3e
+      dealtIconsRef?.dispose(); // A2
       federatedSubs.dispose();
       peers.dispose();
       indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -10975,7 +10997,13 @@ export async function bootstrap(
             // DS-6 — the replicas are written before the links go
             ["index-mesh", () => indexMesh?.dispose()],
             // MA-3e — and the made apps' replicas, the same way
-            ["apps-mesh", () => appsMesh?.dispose()],
+            [
+              "apps-mesh",
+              () => {
+                appsMesh?.dispose();
+                dealtIconsRef?.dispose(); // A2
+              },
+            ],
             // before peers: a dying link must not trigger recovery
             ["federated-subs", () => federatedSubs.dispose()],
             ["peers", () => peers.dispose()],

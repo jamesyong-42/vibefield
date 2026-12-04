@@ -1,0 +1,245 @@
+{
+  "//": "A2 (2026-12-03) — the design page's own dealer (Apps and Pages, src/icons.js, ICONS.deal(apps, \"apart\")), run over these 40 apps in shelf order with its own lab and baked DECK. fieldd's dealer, dealing them one at a time, must deal each the same.",
+  "apps": [
+    {
+      "key": "native:claude-code:app-00",
+      "project": "p-home",
+      "pattern": "mobius",
+      "palette": "ultramarine"
+    },
+    {
+      "key": "native:claude-code:app-01",
+      "project": "p-work",
+      "pattern": "contour",
+      "palette": "champagne"
+    },
+    {
+      "key": "native:claude-code:app-02",
+      "project": "p-trips",
+      "pattern": "equipotential",
+      "palette": "crimson-supernova"
+    },
+    {
+      "key": "native:claude-code:app-03",
+      "project": "p-study",
+      "pattern": "night",
+      "palette": "emerald-ripple"
+    },
+    {
+      "key": "native:claude-code:app-04",
+      "project": "p-garden",
+      "pattern": "print",
+      "palette": "plasma-arc"
+    },
+    {
+      "key": "native:claude-code:app-05",
+      "project": null,
+      "pattern": "warp",
+      "palette": "fiery-warm"
+    },
+    {
+      "key": "native:claude-code:app-06",
+      "project": "p-home",
+      "pattern": "wormhole",
+      "palette": "golden-rings"
+    },
+    {
+      "key": "native:claude-code:app-07",
+      "project": "p-work",
+      "pattern": "equipotential",
+      "palette": "obsidian"
+    },
+    {
+      "key": "native:claude-code:app-08",
+      "project": "p-trips",
+      "pattern": "contour",
+      "palette": "lacquer"
+    },
+    {
+      "key": "native:claude-code:app-09",
+      "project": "p-study",
+      "pattern": "mobius",
+      "palette": "prism"
+    },
+    {
+      "key": "native:claude-code:app-10",
+      "project": "p-garden",
+      "pattern": "night",
+      "palette": "enamel"
+    },
+    {
+      "key": "native:claude-code:app-11",
+      "project": null,
+      "pattern": "print",
+      "palette": "pearl"
+    },
+    {
+      "key": "native:claude-code:app-12",
+      "project": "p-home",
+      "pattern": "warp",
+      "palette": "ocean-teal"
+    },
+    {
+      "key": "native:claude-code:app-13",
+      "project": "p-work",
+      "pattern": "wormhole",
+      "palette": "rouge"
+    },
+    {
+      "key": "native:claude-code:app-14",
+      "project": "p-trips",
+      "pattern": "contour",
+      "palette": "nebula-flow"
+    },
+    {
+      "key": "native:claude-code:app-15",
+      "project": "p-study",
+      "pattern": "equipotential",
+      "palette": "orphic"
+    },
+    {
+      "key": "native:claude-code:app-16",
+      "project": "p-garden",
+      "pattern": "mobius",
+      "palette": "saturn-blue"
+    },
+    {
+      "key": "native:claude-code:app-17",
+      "project": null,
+      "pattern": "night",
+      "palette": "neon-tunnel"
+    },
+    {
+      "key": "native:claude-code:app-18",
+      "project": "p-home",
+      "pattern": "print",
+      "palette": "accretion"
+    },
+    {
+      "key": "native:claude-code:app-19",
+      "project": "p-work",
+      "pattern": "warp",
+      "palette": "oxblood"
+    },
+    {
+      "key": "native:claude-code:app-20",
+      "project": "p-trips",
+      "pattern": "wormhole",
+      "palette": "cosmic-vortex"
+    },
+    {
+      "key": "native:claude-code:app-21",
+      "project": "p-study",
+      "pattern": "mobius",
+      "palette": "velvet"
+    },
+    {
+      "key": "native:claude-code:app-22",
+      "project": "p-garden",
+      "pattern": "contour",
+      "palette": "comet"
+    },
+    {
+      "key": "native:claude-code:app-23",
+      "project": null,
+      "pattern": "equipotential",
+      "palette": "solar-flare"
+    },
+    {
+      "key": "native:claude-code:app-24",
+      "project": "p-home",
+      "pattern": "night",
+      "palette": "afterglow"
+    },
+    {
+      "key": "native:claude-code:app-25",
+      "project": "p-work",
+      "pattern": "print",
+      "palette": "malachite"
+    },
+    {
+      "key": "native:claude-code:app-26",
+      "project": "p-trips",
+      "pattern": "wormhole",
+      "palette": "neptune"
+    },
+    {
+      "key": "native:claude-code:app-27",
+      "project": "p-study",
+      "pattern": "warp",
+      "palette": "redshift"
+    },
+    {
+      "key": "native:claude-code:app-28",
+      "project": "p-garden",
+      "pattern": "contour",
+      "palette": "lacquer"
+    },
+    {
+      "key": "native:claude-code:app-29",
+      "project": null,
+      "pattern": "equipotential",
+      "palette": "obsidian"
+    },
+    {
+      "key": "native:claude-code:app-30",
+      "project": "p-home",
+      "pattern": "mobius",
+      "palette": "prism"
+    },
+    {
+      "key": "native:claude-code:app-31",
+      "project": "p-work",
+      "pattern": "night",
+      "palette": "emerald-ripple"
+    },
+    {
+      "key": "native:claude-code:app-32",
+      "project": "p-trips",
+      "pattern": "print",
+      "palette": "golden-rings"
+    },
+    {
+      "key": "native:claude-code:app-33",
+      "project": "p-study",
+      "pattern": "wormhole",
+      "palette": "neon-tunnel"
+    },
+    {
+      "key": "native:claude-code:app-34",
+      "project": "p-garden",
+      "pattern": "warp",
+      "palette": "ocean-teal"
+    },
+    {
+      "key": "native:claude-code:app-35",
+      "project": null,
+      "pattern": "contour",
+      "palette": "nebula-flow"
+    },
+    {
+      "key": "native:claude-code:app-36",
+      "project": "p-home",
+      "pattern": "equipotential",
+      "palette": "saturn-blue"
+    },
+    {
+      "key": "native:claude-code:app-37",
+      "project": "p-work",
+      "pattern": "night",
+      "palette": "afterglow"
+    },
+    {
+      "key": "native:claude-code:app-38",
+      "project": "p-trips",
+      "pattern": "mobius",
+      "palette": "velvet"
+    },
+    {
+      "key": "native:claude-code:app-39",
+      "project": "p-study",
+      "pattern": "print",
+      "palette": "accretion"
+    }
+  ]
+}

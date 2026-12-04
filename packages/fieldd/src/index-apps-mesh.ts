@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   artifactRootUrlClaim,
   type CallerContext,
+  type DealtIcon,
   type DeviceInfo,
   INDEX_MESH,
   type IndexApp,
@@ -21,6 +22,7 @@ import {
 } from "@vibefield/contracts";
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
 import { type CatalogTable, RowsCopy } from "./catalog-rows";
+import type { DealSubject, DealtIconReader } from "./dealt-icons/service";
 import { canonicalTailnetDnsName } from "./device-service";
 import {
   compareKeys,
@@ -109,6 +111,8 @@ export interface AppsMeshOptions {
   joinProject: (device: string, rootSessionId: string) => AppProjectJoin | undefined;
   /** the merged intent (3h); absent: none */
   intents?: MadeAppIntentReader;
+  /** A2 (2026-12-03) — each app's dealt icon, joined at this door (`IndexApp.icon`); absent: none */
+  icons?: DealtIconReader;
   /** whether a desktop can export a page (RO-32; the daemon's answer since MA-3f). Absent: no desktop can */
   exportReady?: (device: string) => boolean;
   logger?: Logger;
@@ -324,6 +328,11 @@ export class AppsMesh extends EventEmitter {
       if (!this.#disposed) this.#changed("local");
     });
     if (offIntents !== undefined) this.#off.push(offIntents);
+    // A2 — a deal arrived or a picture is served here: every scope's rows carry a new icon
+    const offIcons = this.#opts.icons?.onChanged?.(() => {
+      if (!this.#disposed) this.#changed("local");
+    });
+    if (offIcons !== undefined) this.#off.push(offIcons);
     this.#opts.roster.on("changed", this.#onRoster);
     this.#reconcile();
     const tick = Math.max(250, Math.min(10_000, Math.floor(this.#staleAfterMs / 2)));
@@ -425,7 +434,9 @@ export class AppsMesh extends EventEmitter {
     // (`index.timeline`'s `boundedBelow` rule); a page that ends where it was asked to is paged by its cursor
     const clipped = limit < asked && next !== undefined;
     return {
-      rows: items.map((fold) => this.#rowOf(fold, intentOf(fold), joinOf(fold))),
+      rows: items.map((fold) =>
+        this.#rowOf(fold, intentOf(fold), joinOf(fold), this.#opts.icons?.of(fold.foldKey)),
+      ),
       ...(next !== undefined ? { cursor: next } : {}),
       sources: this.#sources(speakers),
       ...(clipped ? { clipped: true } : {}),
@@ -494,6 +505,24 @@ export class AppsMesh extends EventEmitter {
         if (timer !== null) clearTimeout(timer);
       },
     };
+  }
+
+  /** A2 (2026-12-03) — every app this desktop can show (the mesh scope's fold), for the dealer: its fold key, its
+   * project as this door joins it, its time, and whether this desktop holds a copy (only such an app is dealt here).
+   * Before the local library is read, none: an app is never dealt on a half-read library. */
+  dealSubjects(): DealSubject[] {
+    if (!this.#opts.local.ready) return [];
+    const self = this.#opts.roster.currentDeviceId();
+    const folds = this.#folded("mesh", this.#devicesInScope("mesh", undefined));
+    return folds.map((fold) => {
+      const { device, rootSessionId, sessionId } = fold.serving;
+      return {
+        foldKey: fold.foldKey,
+        project: this.#opts.joinProject(device, rootSessionId ?? sessionId)?.projectKey,
+        at: fold.at,
+        own: fold.devices.includes(self),
+      };
+    });
   }
 
   /** A peer's replica as the copy holds it, for tests and diagnostics. */
@@ -598,6 +627,7 @@ export class AppsMesh extends EventEmitter {
     fold: Fold,
     intent: { kept?: true; openedAt?: number } | undefined,
     join: AppProjectJoin | undefined,
+    icon: DealtIcon | undefined,
   ): IndexApp {
     const {
       projectId: _projectId,
@@ -615,6 +645,7 @@ export class AppsMesh extends EventEmitter {
       foldKey: _foldKey,
       devices: _devices,
       openable: _openable,
+      icon: _icon,
       ...columns
     } = fold.serving;
     return {
@@ -629,6 +660,7 @@ export class AppsMesh extends EventEmitter {
       ...(intent?.kept === true ? { kept: true as const } : {}),
       ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
       openable: fold.serving.availability === "captured" && this.#exportReady(fold.serving.device),
+      ...(icon !== undefined ? { icon } : {}),
     };
   }
 

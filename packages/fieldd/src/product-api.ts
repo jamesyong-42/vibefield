@@ -579,6 +579,20 @@ export class ProductApi extends EventEmitter {
     return this.shellProvider.provides("shell.webcontents.captureArtifactPreview");
   }
 
+  /** A2 (2026-12-03) — one dealt icon drawn by the shell (`shell.icons.draw`). Internal, like the capture door: only
+   * fieldd's dealt-icon service enters, with an explicit fieldd caller. */
+  drawDealtIcon(
+    params: import("@vibefield/contracts").ShellIconsDrawParams,
+  ): Promise<import("@vibefield/contracts").ShellIconsDrawResult> {
+    return this.shellProvider.callInternal("shell.icons.draw", params) as Promise<
+      import("@vibefield/contracts").ShellIconsDrawResult
+    >;
+  }
+
+  dealtIconDrawAvailable(): boolean {
+    return this.shellProvider.provides("shell.icons.draw");
+  }
+
   /** Item 588 (2026-11-19): told when a shell newly registers, so a capture owed while none could draw is drawn.
    * Internal, like the capture door; answers its own stop. */
   onShellRegistered(listener: () => void): () => void {
