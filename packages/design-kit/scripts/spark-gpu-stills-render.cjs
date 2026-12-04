@@ -4,7 +4,7 @@
 // - the vendored engine's WebGL2 (`Engine`, `{ max: 1, preserve: true }`, the page's pixel ratio set to the job's
 //   scale), fed the exact rows through a stand-in buddy;
 // - the kit's shipped WebGPU renderer (`src/spark-face/gpu/face-renderer.ts`, bundled by the driver);
-// - the same renderer with only h11's sine the engine's (the driver's second bundle, check (b)'s variant).
+// - the same renderer with only h11's line the engine's (the driver's second bundle, check (b)'s variant).
 // All three read back premultiplied RGBA, 8 bits a channel, top row first. The WebGPU sides draw each case alone (one
 // face, one target, one frame); for the stills the shipped renderer also draws every case in ONE frame, each on a
 // target of its own through its per-target slots.
@@ -57,7 +57,7 @@ async function installRig({ scale, cut }) {
   const errors = [];
   device.addEventListener("uncapturederror", (event) => errors.push(event.error.message));
   const FORMAT = "rgba8unorm";
-  // the shipped renderer, and (b)'s variant (h11 with the engine's own sin), on the same device
+  // the shipped renderer, and (b)'s variant (h11 the engine's own line), on the same device
   const shipped = await window.SparkFaceGpu.createSparkFaceGpu(device, FORMAT, PALETTES);
   const variant = await window.SparkFaceGpuEngineHash.createSparkFaceGpu(device, FORMAT, PALETTES);
 

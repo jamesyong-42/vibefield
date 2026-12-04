@@ -245,3 +245,18 @@ describe("GP-5a3 — the hash's argument is one fma, so every compiler rounds it
     expect(WGSL_CODE).not.toContain("n * 91.345 + 47.853");
   });
 });
+
+describe("GP-5a3 — the parity rig's variant is the engine's whole h11 line", () => {
+  it("swaps the shipped h11 (found once) for sparks.js's own line, its sine and its argument's sum both", () => {
+    const rig = readFileSync(join(KIT, "scripts/spark-gpu-stills-check.mjs"), "utf8");
+    const line = (name: string): string => {
+      const found = new RegExp(`const ${name} =\\s*"([^"]+)";`, "u").exec(rig);
+      expect(found, name).not.toBeNull();
+      return found?.[1] ?? "";
+    };
+    expect(line("SHIPPED_HASH")).toBe(shippedHash());
+    expect(WGSL_CODE.split(line("SHIPPED_HASH"))).toHaveLength(2);
+    // this host's WebGL2 engine rounds the argument twice: the variant is the engine's line, sum and sine
+    expect(line("ENGINE_HASH")).toBe(`fn h11(n: f32) -> f32 { return ${engineHash()}; }`);
+  });
+});

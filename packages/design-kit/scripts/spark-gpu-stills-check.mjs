@@ -7,11 +7,12 @@
 //     (IOS-12e, 2026-11-06). At least 99.5% of a still's pixels within 6/255 on every channel, a mean |Δ| of at most
 //     1/255, every pixel past 32/255 counted. Since GP-5a2 the shader reduces the hash's sine precisely, so (a) no
 //     longer rests on how this host's GPU rounds that sine: it depends on no fact of the host.
-// (b) EVERYTHING ELSE IS THE ENGINE'S. The same shader with ONLY h11's sine swapped back for the engine's own sin is
-//     drawn beside this host's own WebGL2 engine, in the same window and from the same rows: worst channel |Δ| at
-//     most 1/255. h11's argument stays one fma in both (GP-5a3): that is what this host's compiler makes of the
-//     engine's n·91.345 + 47.853. The variant is made here, at bundle time, by one exact replacement that throws unless its text is
-//     found once; it is never shipped and never exported. (b) depends on this host's engine and nothing else.
+// (b) EVERYTHING ELSE IS THE ENGINE'S. The same shader with ONLY h11's line swapped back for the engine's own (its
+//     sine, and its argument as the engine's sum: this host's WebGL2 engine rounds n·91.345 + 47.853 twice, where
+//     the shipped one fma rounds it once, GP-5a3) is drawn beside this host's own WebGL2 engine, in the same window
+//     and from the same rows: worst channel |Δ| at most 1/255. The variant is made here, at bundle time, by one exact
+//     replacement that throws unless the shipped line is found once; it is never shipped and never exported. (b)
+//     depends on this host's engine and nothing else.
 // The stills are drawn a third way to catch a slot bug: every case as one face on a target of its own in ONE frame,
 // through the shipped renderer's per-target slots, each byte-equal to the case drawn alone.
 //
@@ -60,12 +61,12 @@ const ENGINE_CUT = [1, 1, 1];
 const WORST_PICTURES = { stills: 5, live: 3 };
 /** (b)'s bound: the variant against this host's engine, the largest channel |Δ| of 255. */
 const FAITHFUL_MAX = 1;
-/** The shipped h11 line, and the same line with the engine's own sin (sparks.js :207; the argument one fma in both,
- * GP-5a3): (b)'s variant swaps the first for the second. */
+/** The shipped h11 line (GP-5a2's reduced sine, GP-5a3's one fma), and the engine's own (sparks.js :207 in WGSL):
+ * (b)'s variant swaps the first for the second. */
 const SHIPPED_HASH =
   "fn h11(n: f32) -> f32 { return fract(sinPrecise(fma(n, 91.345, 47.853)) * 43758.5453); }";
 const ENGINE_HASH =
-  "fn h11(n: f32) -> f32 { return fract(sin(fma(n, 91.345, 47.853)) * 43758.5453); }";
+  "fn h11(n: f32) -> f32 { return fract(sin(n * 91.345 + 47.853) * 43758.5453); }";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -195,8 +196,8 @@ function threeUp(width, height, pictures) {
 }
 
 /** The renderer and its shader as one script for the page: the workspace's own esbuild (electron-shell's). With
- * `engineHash`, (b)'s variant: face-shader.ts as loaded with its h11 line's sine swapped for the engine's, once, or
- * the bundle throws. */
+ * `engineHash`, (b)'s variant: face-shader.ts as loaded with its h11 line swapped for the engine's, once, or the
+ * bundle throws. */
 export async function bundleRenderer({ engineHash }) {
   const esbuild = createRequire(join(REPO, "packages/electron-shell/package.json"))("esbuild");
   const swapHash = {
@@ -401,8 +402,8 @@ async function check({ out, live }) {
   };
   const report = {
     "//": live
-      ? "GP-5a2/GP-5a3 (b): the rows golden's moving cases. `faithful`: the shader with only h11's sine the engine's, against this host's vendored engine (WebGL2) drawn in the same window, inside when its largest channel |Δ| is at most 1. `shipped`: the shipped shader against the same engine, a reading. Premultiplied, 8 bits a channel."
-      : "GP-5a2/GP-5a3: the rows golden's stills. `golden` (a, the verdict): the shipped shader against the engine's PNGs, within the phone's port's bound. `faithful` (b): the shader with only h11's sine the engine's, against this host's engine drawn in the same window, inside when its largest channel |Δ| is at most 1. `engine`: this host's engine against the PNGs. `slot`: the one-frame per-target draw against the case drawn alone.",
+      ? "GP-5a2/GP-5a3 (b): the rows golden's moving cases. `faithful`: the shader with only h11's line the engine's, against this host's vendored engine (WebGL2) drawn in the same window, inside when its largest channel |Δ| is at most 1. `shipped`: the shipped shader against the same engine, a reading. Premultiplied, 8 bits a channel."
+      : "GP-5a2/GP-5a3: the rows golden's stills. `golden` (a, the verdict): the shipped shader against the engine's PNGs, within the phone's port's bound. `faithful` (b): the shader with only h11's line the engine's, against this host's engine drawn in the same window, inside when its largest channel |Δ| is at most 1. `engine`: this host's engine against the PNGs. `slot`: the one-frame per-target draw against the case drawn alone.",
     bound: { golden: SPARK_GPU_BOUND, faithful: { max: FAITHFUL_MAX } },
     host: {
       electron: drawn.electron,
