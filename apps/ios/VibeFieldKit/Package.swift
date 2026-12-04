@@ -54,7 +54,9 @@ let ghostteaDependency: Package.Dependency =
 // (Corrected 2026-11-30, the EL8 to rosetta 0.1.12's Swift plane: from 2026-11-14 to that day the row named 0.1.6
 // while rosettad and the npm rows moved on to 0.1.7 … 0.1.12, none of 0.1.7 to 0.1.11 changing a Swift path: the
 // split, DECISIONS RD. 0.1.12 changes the Swift client, and the three name one revision again.)
-let rosettaRelease: Version? = "0.1.12"
+// (2026-12-04, the EL8 to rosetta 0.1.13's Swift plane: 0.1.13 changes no Swift path over 0.1.12, so the kit reads
+// nothing new; the row moves so that rosettad, the npm rows and the kit name one revision, v0.1.13 = a9f256ac8.)
+let rosettaRelease: Version? = "0.1.13"
 let rosettaDependency: Package.Dependency =
   if let release = rosettaRelease {
     .package(url: "https://github.com/vibefield/rosetta.git", exact: release)

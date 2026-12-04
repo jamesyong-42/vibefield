@@ -259,7 +259,8 @@ const PIN_EXPECTATIONS = [
   // 0.1.12 since 2026-11-30 (v0.1.12 = 594be3cb, rosetta PR #68: stores of sources with filters, the split, turns,
   // the conversation view, ranged media), its rosettad built from the same revision.
   // 0.1.13 since 2026-12-04 (v0.1.13 = a9f256ac, rosetta PR #71: the publish's icon word, projection schema 31), its
-  // rosettad built from the same revision. The kit's row below moves in its own EL8, the commit after.
+  // rosettad built from the same revision. The kit's row below moved in its own EL8 the same day (0.1.13 changes no
+  // Swift path; the three name one revision).
   {
     file: "pnpm-workspace.yaml",
     re: /"@vibefield\/rosetta-protocol":\s*0\.1\.13\s*$/m,
@@ -278,8 +279,8 @@ const PIN_EXPECTATIONS = [
   // since its own EL8 the same day, and the split of 2026-11-14 ends.)
   {
     file: "apps/ios/VibeFieldKit/Package.swift",
-    re: /^let rosettaRelease: Version\? = "0\.1\.12"$/m,
-    label: 'let rosettaRelease: Version? = "0.1.12"',
+    re: /^let rosettaRelease: Version\? = "0\.1\.13"$/m,
+    label: 'let rosettaRelease: Version? = "0.1.13"',
     overlay: "rosetta",
   },
   // RD-5's exit for mille's npm plane (the EL8 to 0.3.6, 2026-11-17): the two rows are exact, published

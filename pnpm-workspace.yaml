@@ -414,7 +414,8 @@ overrides:
   # publication and answered on the library entry as `icon: string | null`, the artifact's latest named word.
   # Projection schema 30 → 31 and Claude Code's normalizer 40 → 41: a schema 30 projection fails closed and is
   # rebuilt from its ledger at the first start (fieldd's rosettad supervisor runs the rebuild; a record of stores
-  # rebuilds each store itself). Protocol 30 does not move, and nothing of the Swift client moves.
+  # rebuilds each store itself). Protocol 30 does not move, and nothing of the Swift client moves; the kit's
+  # `rosettaRelease` is 0.1.13 since its own EL8 the same day, so the three planes name one revision.
   "@vibefield/rosetta-protocol": 0.1.13
   "@vibefield/rosetta-room": 0.1.13
   # puppeteer — EXACT registry pins since 2026-10-26 (RD-5's exit for its npm
