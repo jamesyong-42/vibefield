@@ -7,6 +7,7 @@ import {
   APP_INSTALL,
   APP_PREFERENCE_KEYS,
   AppPreferences,
+  ArtifactListResult,
   CONTRACTS_VERSION,
   DESKTOP_APP_ID,
   DealtIconFace,
@@ -74,7 +75,9 @@ import { aboutPanelOptions } from "./about-panel";
 import { applyDevelopmentDockIcon } from "./app-branding";
 import { installAppMenu } from "./app-menu";
 import type { AppMenuState } from "./app-menu-model";
+import { PageProxy } from "./app-page-proxy";
 import { installAppProtocol } from "./app-protocol";
+import { type AppWindowHost, createAppWindowHost } from "./app-windows";
 import { ArtifactPreviewCapture, isArtifactPreviewSession } from "./artifact-preview-capture";
 import { electronArtifactPreviewNative } from "./artifact-preview-native";
 import { runAuditedSupportExport } from "./audited-support-export";
@@ -337,6 +340,8 @@ const VITE_URL = process.env["VITE_DEV_SERVER_URL"] ?? "http://localhost:5173";
 const PRELOAD_PATH = join(__dirname, "..", "preload", "index.cjs");
 /** VT-2 — the Vitals window's own preload, the narrowest in the app (`vitals/vitals-preload.ts`). */
 const VITALS_PRELOAD_PATH = join(__dirname, "..", "preload", "vitals.cjs");
+/** IN-2 — an app's window's strip preload, as narrow as Vitals' (`app-window/app-window-preload.ts`). */
+const APP_WINDOW_PRELOAD_PATH = join(__dirname, "..", "preload", "app-window.cjs");
 const DESKTOP_BOOT_ID = `desktop-${randomBytes(8).toString("hex")}`;
 /** AL-5 (AL-D8) — fieldd relaunched this app after an unplanned exit that left sessions: the menu bar alone (macOS). */
 const BACKGROUND_RELAUNCH =
@@ -372,6 +377,10 @@ let pluginModuleClient: FielddHandle["client"] | null = null;
  * (`vitals.ts`). `vitalsFieldd` is the live client, kept here so a host installed after the pair still hears it. */
 let vitals: VitalsHost | null = null;
 let vitalsFieldd: FielddHandle["client"] | null = null;
+/** IN-2 (2026-12-03) — the apps' windows (`app-windows.ts`): made at the first open, closed at a quit. Their fieldd is
+ * the live client, kept as Vitals keeps its own, for the page proxy (DS-9) and the star's Keep door. */
+let appWindows: AppWindowHost | null = null;
+let appWindowFieldd: FielddHandle["client"] | null = null;
 /** VT-5 — the attached pair's user root, where Vitals' armed captures are kept (main's trace and count, fieldd's
  * profile: one folder, `LAYOUT.VITALS_CAPTURES_DIR`). Set as each attachment is wired. */
 let vitalsUserRoot: string | null = null;
@@ -857,6 +866,8 @@ async function main(
     RENDERER_POLICY_MODE,
     (contents) => {
       if (registry.ownsHost(contents)) return;
+      // IN-2: an app window's strip is its host's own, made with the one web-preferences policy
+      if (appWindows?.owns(contents) === true) return;
       logger.warn(
         "desktop.security.unregistered_webcontents",
         "A WebContents was created outside the window factory and received the backstop policy",
@@ -865,7 +876,9 @@ async function main(
     },
     (contents) =>
       isArtifactPreviewSession(contents.session) ||
-      isGuardedBrowserSurfaceSession(contents.session),
+      isGuardedBrowserSurfaceSession(contents.session) ||
+      // IN-2: an app's page, on its own partition, guarded by its window (app-windows.ts)
+      appWindows?.isAppSession(contents.session) === true,
   );
   app.on("child-process-gone", (_event, details) => {
     logger.warn("desktop.process.child_gone", "An Electron child process exited", {
@@ -1525,6 +1538,10 @@ async function main(
       vitalsFieldd = handle.client;
       vitals?.setFieldd(handle.client);
     });
+    // IN-2: the apps' windows follow the live client too
+    const stopAppWindowClient = bundle.handles.onHandle((handle) => {
+      appWindowFieldd = handle.client;
+    });
     const daemonBootFence = new FielddDaemonBootFence();
     const stopDaemonBootFence = bundle.handles.onHandle((handle) => {
       const transition = daemonBootFence.observe(handle);
@@ -1725,6 +1742,50 @@ async function main(
           if (!file.ok) throw { kind: file.kind };
           if (harnessShellOpens === null) return shell.openExternal(file.url);
           harnessShellOpens.opened.push(file.url);
+        },
+        // IN-2 (2026-12-03): an app in a window of its own, made at the first open (app-windows.ts). A harness records
+        // the app's URL and opens no window, as every open of a run does
+        openAppWindow: async (params) => {
+          if (harnessShellOpens !== null) {
+            harnessShellOpens.opened.push(params.url);
+            return;
+          }
+          if (appWindows === null) {
+            const ask = async (method: string, payload: unknown): Promise<unknown> => {
+              const client = appWindowFieldd;
+              if (client === null) throw { kind: "UNAVAILABLE" };
+              return await client.request(method, payload);
+            };
+            appWindows = createAppWindowHost({
+              mode: MODE,
+              viteUrl: VITE_URL,
+              preloadPath: APP_WINDOW_PRELOAD_PATH,
+              pageProxy: new PageProxy({
+                ask: () => ask("system.shell.pageProxy", {}),
+                logger: logger.child({ component: "app-window.proxy" }),
+              }),
+              favorite: async (foldKey, on) => {
+                await ask("artifact.mark", { foldKey, kept: on });
+              },
+              openExternal: (url) => shell.openExternal(url),
+              writeClipboard: (text) => clipboard.writeText(text),
+              quit: () => app.quit(),
+              placesFile: join(app.getPath("userData"), "app-windows.json"),
+              // IN-4's way in (openInShim): the doors a window uses today, asked as the local shell
+              reveal: async (target) => {
+                if (target.kind === "page") {
+                  await ask("artifact.open", { appId: target.appId, reveal: true });
+                  return;
+                }
+                const listed = ArtifactListResult.parse(await ask("artifact.list", {}));
+                const row = listed.artifacts.find((each) => each.artifactId === target.artifactId);
+                if (row === undefined) throw { kind: "NOT_FOUND" };
+                await ask("artifact.reveal", { artifactKey: row.artifactKey });
+              },
+              logger: logger.child({ component: "app-window" }),
+            });
+          }
+          await appWindows.open(params);
         },
         captureArtifactPreview: (params, signal) => artifactPreviewCapture.capture(params, signal),
         drawDealtIcon: async (params, signal) => ({
@@ -1938,6 +1999,8 @@ async function main(
         dealtIconPainter.dispose();
         vitalsFieldd = null;
         vitals?.setFieldd(null);
+        stopAppWindowClient();
+        appWindowFieldd = null;
       },
     };
   };
@@ -3663,6 +3726,8 @@ async function main(
     controller.update({ showTray: true, inBackground: true });
     app.dock?.hide();
     vitals?.closeWindow();
+    // IN-2: quitting closes the apps' windows, warm or not, as it closes the desk's
+    appWindows?.closeAll();
     registry.primary()?.close();
     return true;
   };
@@ -3935,6 +4000,8 @@ if (!hasInstanceLock) {
       onQuitRequested: () => {
         // VT-2: the Vitals window goes first, so the quit never waits on a window that holds nothing
         vitals?.closeWindow();
+        // IN-2: and the apps' windows, warm or not: a quit closes them (an app's page holds nothing of VibeField's)
+        appWindows?.closeAll();
         registry.beginShutdown();
         trayController?.update({ quitting: true });
         redrawUpdateMenu?.();

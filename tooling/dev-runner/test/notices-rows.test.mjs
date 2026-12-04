@@ -110,7 +110,8 @@ test("item 178: dropping any one row of any of the three tables reads red, namin
   // ten notices rows, the ten stage rows that carry or embed them, eight sidecars (CP-4a2a, 2026-11-05: the flow
   // host's bundle, flows-host.cjs, joins each table; RV #1, item 203: the agents' forwarder, agent-forwarder.cjs)
   // VT-2 (2026-11-24): the Vitals window's preload, preload/vitals.cjs, is an eleventh notices row and stage row.
-  assert.equal(dropped.length, 11 + 11 + 8, `rows dropped one at a time: ${dropped.length}`);
+  // IN-2 (2026-12-03): an app's window's strip preload, preload/app-window.cjs, a twelfth of each.
+  assert.equal(dropped.length, 12 + 12 + 8, `rows dropped one at a time: ${dropped.length}`);
 });
 
 test("item 178: each sidecar declares ONE source for its notices, and only JavaScript can be a bundle", () => {

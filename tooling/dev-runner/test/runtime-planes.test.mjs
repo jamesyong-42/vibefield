@@ -16,6 +16,7 @@ async function fixture(t) {
     preloadOutput: join(root, "preload.cjs"),
     studioPreloadOutput: join(root, "studio.cjs"),
     vitalsPreloadOutput: join(root, "vitals.cjs"),
+    appWindowPreloadOutput: join(root, "app-window.cjs"),
     fielddOutput: join(root, "bin.cjs"),
     serviceHarnessOutput: join(root, "service-harness.mjs"),
     fielddWasm: join(root, "loro_wasm_bg.wasm"),
@@ -67,6 +68,7 @@ test("a rebuilt sound worker restarts the shell and never the pair (SD-2)", asyn
     paths.preloadOutput,
     paths.studioPreloadOutput,
     paths.vitalsPreloadOutput,
+    paths.appWindowPreloadOutput,
   ]) {
     await writeFile(file, "shell");
   }

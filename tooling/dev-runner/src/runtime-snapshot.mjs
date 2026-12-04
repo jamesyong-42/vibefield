@@ -60,6 +60,8 @@ export async function stageRuntimeSnapshot({
       copyFile(paths.studioPreloadOutput, join(layout.appRoot, "preload", "studio.cjs")),
       // VT-2 — the Vitals window's preload rides beside the product's
       copyFile(paths.vitalsPreloadOutput, join(layout.appRoot, "preload", "vitals.cjs")),
+      // IN-2 — an app's window's strip preload rides beside it
+      copyFile(paths.appWindowPreloadOutput, join(layout.appRoot, "preload", "app-window.cjs")),
       copyFile(paths.fielddOutput, layout.fielddOutput),
       copyFile(paths.serviceHarnessOutput, join(temporary, "fieldd", "service-harness.mjs")),
       copyFile(paths.fielddWasm, join(temporary, "fieldd", "loro_wasm_bg.wasm")),

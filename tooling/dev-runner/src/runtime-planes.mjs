@@ -16,6 +16,8 @@ export function shellPlaneInputs(paths) {
     paths.studioPreloadOutput,
     // VT-2 — the Vitals window's preload is the shell's: a rebuilt one restarts Electron alone
     paths.vitalsPreloadOutput,
+    // IN-2 — and an app's window's strip preload, the same way
+    paths.appWindowPreloadOutput,
   ];
 }
 

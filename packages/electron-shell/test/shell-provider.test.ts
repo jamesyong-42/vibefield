@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   PAGES_OUTPUT_EXHAUSTED_MESSAGE,
   SHELL_PROVIDER_METHODS,
@@ -91,6 +92,7 @@ function call(
     | "shell.openExternal"
     | "shell.openLink"
     | "shell.openMadeApp"
+    | "shell.openAppWindow"
     | "shell.revealPath"
     | "shell.webcontents.captureArtifactPreview"
     | "shell.renderer.requestReplacement"
@@ -127,6 +129,7 @@ async function fixture(
     openExternal: vi.fn(async () => undefined),
     revealPath: vi.fn(),
     openMadeApp: vi.fn(async () => undefined),
+    openAppWindow: vi.fn(async () => undefined),
     captureArtifactPreview: vi.fn(async () => ({ captured: true as const })),
     requestRendererReplacement: vi.fn(() => ({ requested: true })),
     enumerateSurfaceSources: vi.fn(async () => ({ sources: [] })),
@@ -171,6 +174,7 @@ describe("RecoveringShellProvider", () => {
         openExternal: vi.fn(async () => undefined),
         revealPath: vi.fn(),
         openMadeApp: vi.fn(async () => undefined),
+        openAppWindow: vi.fn(async () => undefined),
         captureArtifactPreview: vi.fn(async () => ({ captured: true as const })),
         requestRendererReplacement: vi.fn(() => ({ requested: true })),
         enumerateSurfaceSources: vi.fn(async () => ({ sources: [] })),
@@ -253,6 +257,60 @@ describe("RecoveringShellProvider", () => {
     }
     expect(native.openExternal).toHaveBeenCalledTimes(1);
     expect(native.revealPath).not.toHaveBeenCalled();
+    provider.dispose();
+  });
+
+  it("IN-2: opens an app's window with the params the contract names, and refuses a URL that is not an app's root", async () => {
+    const openAppWindow = vi.fn(async (_params: unknown) => undefined);
+    const { client, provider } = await fixture({ openAppWindow });
+    const params = JSON.parse(
+      readFileSync(
+        join(
+          dirname(fileURLToPath(import.meta.url)),
+          "..",
+          "..",
+          "contracts",
+          "fixtures",
+          "shell-open-app-window-params.valid.json",
+        ),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    client.emit(
+      "shell.provider.call",
+      call("shell-appwindowxxxxxxx", "shell.openAppWindow", params),
+    );
+    await vi.waitFor(() => expect(openAppWindow).toHaveBeenCalledWith(params));
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual({
+        method: "shell.provider.resolve",
+        params: { callId: "shell-appwindowxxxxxxx", outcome: { result: { opened: true } } },
+      }),
+    );
+    for (const [index, url] of [
+      "https://mac-mini.tail-sample.ts.net:14821/page",
+      "http://mac-mini.tail-sample.ts.net:14821/",
+      "https://user:pass@mac-mini.tail-sample.ts.net:14821/",
+    ].entries()) {
+      const callId = `shell-appwinrefused${index}xx`;
+      client.emit("shell.provider.call", call(callId, "shell.openAppWindow", { ...params, url }));
+      await vi.waitFor(() =>
+        expect(client.requests).toContainEqual({
+          method: "shell.provider.resolve",
+          params: {
+            callId,
+            outcome: {
+              error: {
+                kind: "PRECONDITION_FAILED",
+                message: "the desktop operation failed",
+                retryable: false,
+              },
+            },
+          },
+        }),
+      );
+    }
+    expect(openAppWindow).toHaveBeenCalledTimes(1);
     provider.dispose();
   });
 
@@ -1229,6 +1287,7 @@ describe("RecoveringShellProvider", () => {
       openExternal: vi.fn(async () => undefined),
       revealPath: vi.fn(),
       openMadeApp: vi.fn(async () => undefined),
+      openAppWindow: vi.fn(async () => undefined),
       captureArtifactPreview: vi.fn(async () => ({ captured: true as const })),
       requestRendererReplacement: vi.fn(() => ({ requested: true })),
       enumerateSurfaceSources: vi.fn(async () => ({ sources: [] })),

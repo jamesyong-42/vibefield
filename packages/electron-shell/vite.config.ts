@@ -110,6 +110,7 @@ export default defineConfig(({ mode }) => ({
             "index.html",
             "vitals.html",
             "dealt-icons.html",
+            "app-window.html",
             "studio-product.html",
             "studio.html",
             "design-system.html",
@@ -222,6 +223,9 @@ export default defineConfig(({ mode }) => ({
                   "renderer-host",
                   "dealt-icons.html",
                 ),
+                // IN-2 (2026-12-03) — the app's window's strip, a third production entry: field-app's strip over its
+                // own narrow preload, and nothing of the product. The app's page is a view of its own under it.
+                "app-window": join(import.meta.dirname, "src", "renderer-host", "app-window.html"),
                 // §11.6 — one entry per host singleton, so each has an address the
                 // import map can name (see src/vite/host-singletons.ts).
                 ...singletonInputs(),

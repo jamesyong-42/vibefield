@@ -124,11 +124,13 @@ for (const e of [...entries, ...preloads, ...styles]) walk(e);
 const shellFiles = {};
 // SD-2: main/sound-worker.cjs, the sound renders' thread main starts from beside its own bundle
 // VT-2: preload/vitals.cjs, the Vitals window's own preload
+// IN-2: preload/app-window.cjs, an app's window's strip preload
 for (const rel of [
   "main/index.cjs",
   "main/sound-worker.cjs",
   "preload/index.cjs",
   "preload/vitals.cjs",
+  "preload/app-window.cjs",
   "testing/smoke.cjs",
 ]) {
   try {
@@ -348,6 +350,7 @@ if (args.includes("--assert")) {
     "main/sound-worker.cjs",
     "preload/index.cjs",
     "preload/vitals.cjs",
+    "preload/app-window.cjs",
   ]) {
     if (!shellFiles[rel]) {
       problems.push(`${rel}: shell bundle missing under ${distDir} (stale report path?)`);

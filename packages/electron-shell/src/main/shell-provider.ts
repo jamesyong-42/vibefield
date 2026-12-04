@@ -15,6 +15,8 @@ import {
   ShellIconsDrawParams,
   type ShellIconsDrawResult,
   ShellIconsDrawResult as ShellIconsDrawResultSchema,
+  ShellOpenAppWindowParams,
+  ShellOpenAppWindowResult,
   ShellOpenExternalParams,
   ShellOpenExternalResult,
   ShellOpenLinkParams,
@@ -84,6 +86,9 @@ export interface ShellProviderNative {
    * file itself from the app and its page's digest (made-app-local.ts) and refuses, as `{kind}`,
    * one that is not there or is not what it derived; it is never handed a path. */
   openMadeApp(params: ShellOpenMadeAppParams): Promise<void>;
+  /** IN-2 (2026-12-03) — open an app in a window of its own, or bring its open window forward (app-windows.ts). fieldd
+   * validated the URL; main loads it on the app's own partition, through the page proxy. */
+  openAppWindow(params: ShellOpenAppWindowParams): Promise<void>;
   captureArtifactPreview(
     params: ShellWebContentsCaptureArtifactPreviewParams,
     signal: AbortSignal,
@@ -439,6 +444,15 @@ export class RecoveringShellProvider {
       if (!params.success) throw { kind: "PRECONDITION_FAILED" };
       await this.native.openMadeApp({ appId: params.data.appId, digest: params.data.digest });
       return ShellOpenMadeAppResult.parse({ opened: true });
+    }
+    // IN-2 (2026-12-03) — an app in a window of its own: where fieldd handed the browser an app's URL
+    // (`shell.openLink`), it asks for the app's window. Main re-checks the shape it owns (a root HTTPS URL, the app's
+    // ref) and answers once the window is made or brought forward, before its page has loaded.
+    if (call.method === "shell.openAppWindow") {
+      const params = ShellOpenAppWindowParams.safeParse(call.params);
+      if (!params.success) throw { kind: "PRECONDITION_FAILED" };
+      await this.native.openAppWindow(params.data);
+      return ShellOpenAppWindowResult.parse({ opened: true });
     }
     // MA-3c: a made app's `allowHosts` rides the parsed params to the capture unchanged, and its
     // `digest` is validated on the way out. A hidden window still refuses; fieldd runs an owed

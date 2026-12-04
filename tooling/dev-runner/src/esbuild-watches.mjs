@@ -67,6 +67,15 @@ export function esbuildDefinitions(paths) {
       external: ["electron"],
     },
     {
+      // IN-2 — an app's window's strip preload, beside the product's (main loads it from `../preload/app-window.cjs`)
+      name: "electron-app-window-preload",
+      entry: paths.appWindowPreloadEntry,
+      outfile: paths.appWindowPreloadOutput,
+      cwd: dirname(dirname(dirname(paths.appWindowPreloadEntry))),
+      format: "cjs",
+      external: ["electron"],
+    },
+    {
       name: "fieldd",
       entry: paths.fielddEntry,
       outfile: paths.fielddOutput,

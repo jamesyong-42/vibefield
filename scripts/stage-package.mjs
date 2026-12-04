@@ -220,6 +220,12 @@ const PLAN = [
     kind: "file",
   },
   {
+    // IN-2 — an app's window's strip preload, beside the product's (main loads it from app.asar/shell/preload/)
+    stage: "app/shell/preload/app-window.cjs",
+    from: "packages/electron-shell/dist/preload/app-window.cjs",
+    kind: "file",
+  },
+  {
     stage: "app/shell/renderer/index.html",
     from: "packages/electron-shell/dist/renderer/index.html",
     kind: "file",
@@ -228,6 +234,12 @@ const PLAN = [
     // VT-2 — the Vitals window's document, the second the app serves from its own origin
     stage: "app/shell/renderer/vitals.html",
     from: "packages/electron-shell/dist/renderer/vitals.html",
+    kind: "file",
+  },
+  {
+    // IN-2 — an app's window's strip, the third document the app serves from its own origin
+    stage: "app/shell/renderer/app-window.html",
+    from: "packages/electron-shell/dist/renderer/app-window.html",
     kind: "file",
   },
   {

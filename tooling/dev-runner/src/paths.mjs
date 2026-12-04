@@ -100,6 +100,16 @@ export const workspacePaths = Object.freeze({
     "vitals-preload.ts",
   ),
   vitalsPreloadOutput: join(devBuildRoot, "electron-shell", "preload", "vitals.cjs"),
+  // IN-2 — an app's window's strip preload (a production window; dev builds it beside the others)
+  appWindowPreloadEntry: join(
+    repoRoot,
+    "packages",
+    "electron-shell",
+    "src",
+    "app-window",
+    "app-window-preload.ts",
+  ),
+  appWindowPreloadOutput: join(devBuildRoot, "electron-shell", "preload", "app-window.cjs"),
   fielddEntry: join(repoRoot, "packages", "fieldd", "src", "bin.ts"),
   fielddOutput: join(repoRoot, "packages", "fieldd", "dist", "bin.cjs"),
   serviceHarnessEntry: join(repoRoot, "packages", "fieldd", "src", "service-worker-harness.mjs"),

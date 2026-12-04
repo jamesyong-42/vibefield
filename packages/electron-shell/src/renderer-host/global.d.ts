@@ -92,6 +92,13 @@ declare global {
     /** VT-2 — the Vitals window's one door (its preload, `vitals/vitals-preload.ts`): a stream to read, (VT-5) the
      * captures' door, and (VT-4b) an incident's id to open. Present in that window alone. */
     vibefieldVitals: VitalsDoor;
+    /** IN-2 — the app's window's strip door (its preload, `app-window/app-window-preload.ts`): the frame to hear and a
+     * press to say, unread (the strip's document reads each with contracts' schemas). Present in that window's strip
+     * alone. */
+    vibefieldAppWindow: {
+      subscribe(listener: (frame: unknown) => void): () => void;
+      act(act: unknown): void;
+    };
     vibefieldStudioAppearance: ProductAppearanceRendererApi;
     vibefield: {
       readonly platform: ShellPlatform;

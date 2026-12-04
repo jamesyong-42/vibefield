@@ -59,12 +59,14 @@ const extraDocuments = files
   .map((absolute) => relative(rendererRoot, absolute).split("\\").join("/"))
   // VT-2: vitals.html is the Vitals window's document, a production window of its own (DESIGN.md §8 "Vitals");
   // AP-2: dealt-icons.html is the dealt icons' drawing document, main's hidden window (DESIGN.md §8 "The dealt icon")
+  // IN-2: app-window.html is an app's window's strip (DESIGN.md §8 "The app's window")
   .filter(
     (path) =>
       path.endsWith(".html") &&
       path !== "index.html" &&
       path !== "vitals.html" &&
-      path !== "dealt-icons.html",
+      path !== "dealt-icons.html" &&
+      path !== "app-window.html",
   );
 for (const path of extraDocuments) leaks.push(`${path} is an unexpected production document`);
 
