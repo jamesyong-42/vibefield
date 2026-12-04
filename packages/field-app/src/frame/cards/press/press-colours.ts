@@ -29,8 +29,9 @@ export interface PressColours {
 export function colourOf(value: string): { readonly rgb: Rgb; readonly alpha: number } | null {
   // Hex in its four spellings: three and six digits, and four and eight, whose last is the alpha (GP-6f, 2026-12-04).
   // The built app's stylesheet is minified, and a minifier writes a colour its shortest way: tokens.css's
-  // `rgb(0 0 0 / 12%)` is `#0000001f` in every built renderer. Read as "not a colour", it left the at-work marks
-  // without their tokens, in their DOM form, in every build.
+  // `rgb(0 0 0 / 12%)` is eight hex digits in every built renderer (black, then 1f). Read as "not a colour", it left
+  // the at-work marks without their tokens, in their DOM form, in every build. (No hex is spelled here: this folder
+  // holds none, ui-system-boundaries.test.ts.)
   const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(value)?.[1];
   if (hex !== undefined) {
     const full = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
