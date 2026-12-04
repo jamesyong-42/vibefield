@@ -1,0 +1,393 @@
+// PB-1 (track PB; PB-D2 (a) a built folder kept as a version, PB-D3 (a) an agent publishes and never shares) — publish,
+// from the folder's check to the serve. The files worker's module runs in this process over real folders under the
+// OS temp (its own root per test), the artifact service over a scripted serve bridge, and the tool room over the
+// real publish service. The live floor, a real files worker process and a real listener are NOT here.
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { APP_PUBLISH, LAYOUT, PUBLISHED_APP_REGISTRY_FILE } from "@vibefield/contracts";
+import { afterEach, describe, expect, it } from "vitest";
+import { type ArtifactServeBridge, ArtifactService } from "../src/artifact-service";
+import type { ObservedServe, ServeSpec, ServeState } from "../src/mesh-client";
+import { RpcCallError } from "../src/native-link";
+import { mayChange, PublishService, problemWords } from "../src/publish-service";
+import { createArtifactsVerbs } from "../src/tool-plane/rooms/artifacts/verbs";
+import { isRootAbsolute, rootAbsoluteUrls } from "../src/workspace/host/absolute-urls";
+import { keepVersion } from "../src/workspace/host/keep-version";
+
+let cleanup: Array<() => void> = [];
+afterEach(() => {
+  for (const fn of cleanup.reverse()) fn();
+  cleanup = [];
+});
+
+function tempRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), "vf-pb1-"));
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+function write(root: string, files: Record<string, string>): string {
+  for (const [path, text] of Object.entries(files)) {
+    const full = join(root, ...path.split("/"));
+    mkdirSync(join(full, ".."), { recursive: true });
+    writeFileSync(full, text);
+  }
+  return root;
+}
+
+const INDEX = '<!doctype html><script type="module" src="./assets/app.js"></script><p>Trips</p>';
+const ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+const LOGIN = "you@example.com";
+
+describe("PB-1 — root-absolute URLs in a page and a stylesheet", () => {
+  it("names each with its line, in a page's attributes, its srcset and its style", () => {
+    const page = [
+      "<!doctype html>",
+      '<link rel="stylesheet" href="/assets/app.css">',
+      '<img srcset="./a.png 1x, /b.png 2x">',
+      "<style>body { background: url(/bg.png) }</style>",
+      '<a href="https://elsewhere.example/x">out</a> <a href=//cdn.example/y>cdn</a>',
+      "<!-- <script src='/commented.js'></script> -->",
+      "<script src=./ok.js></script>",
+    ].join("\n");
+    expect(rootAbsoluteUrls(page, true, 16)).toEqual([
+      { line: 2, url: "/assets/app.css" },
+      { line: 3, url: "/b.png" },
+      { line: 4, url: "/bg.png" },
+    ]);
+  });
+
+  it("reads a stylesheet's url() and @import, never its comments", () => {
+    const css =
+      '@import "/base.css";\n/* url(/no.png) */\n.a { background: url("./ok.png") }\n.b{src:url(/font.woff2)}';
+    expect(rootAbsoluteUrls(css, false, 16)).toEqual([
+      { line: 1, url: "/base.css" },
+      { line: 4, url: "/font.woff2" },
+    ]);
+  });
+
+  it("a URL is root-absolute with one slash, never two or a backslash after it", () => {
+    expect(isRootAbsolute("/x")).toBe(true);
+    expect(isRootAbsolute(" /x ")).toBe(true);
+    expect(isRootAbsolute("//host/x")).toBe(false);
+    expect(isRootAbsolute("/\\host")).toBe(false);
+    expect(isRootAbsolute("./x")).toBe(false);
+    expect(isRootAbsolute("#top")).toBe(false);
+  });
+});
+
+describe("PB-1 — the files worker keeps a version", () => {
+  it("checks, copies once under its digest, and finds the same bytes again", async () => {
+    const root = tempRoot();
+    const store = join(root, "published");
+    mkdirSync(store);
+    const source = write(join(root, "dist"), {
+      "index.html": INDEX,
+      "assets/app.js": "console.log('trips')",
+      "vibefield.app.json": JSON.stringify({ name: "Trip Planner" }),
+      ".env": "SECRET=1",
+      ".git/HEAD": "ref",
+    });
+    const kept = await keepVersion({ source, root: store, artifactId: ID });
+    expect(kept.ok).toBe(true);
+    expect(kept.problems).toEqual([]);
+    expect(kept.files).toBe(3);
+    expect(kept.skipped).toBe(2);
+    expect(kept.manifest).toEqual({ name: "Trip Planner" });
+    expect(kept.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(kept.folder).toBe(join(realpathSync(store), ID, kept.digest ?? ""));
+    expect(readFileSync(join(kept.folder ?? "", "assets", "app.js"), "utf8")).toBe(
+      "console.log('trips')",
+    );
+    // a dot-named entry is never kept
+    expect(existsSync(join(kept.folder ?? "", ".env"))).toBe(false);
+    const again = await keepVersion({ source, root: store, artifactId: ID });
+    expect(again.digest).toBe(kept.digest);
+    expect(again.existed).toBe(true);
+    // no staging folder is left behind
+    expect(readdirSync(join(store, ID))).toEqual([kept.digest]);
+  });
+
+  it("answers each problem as data, keeps nothing, and a dry run copies nothing", async () => {
+    const root = tempRoot();
+    const store = join(root, "published");
+    mkdirSync(store);
+    const source = write(join(root, "dist"), {
+      "page.html": '<script src="/assets/app.js"></script>',
+      "assets/app.css": ".a{background:url(/bg.png)}",
+    });
+    symlinkSync("/etc/hosts", join(source, "hosts"));
+    const checked = await keepVersion({ source, root: store, artifactId: ID });
+    expect(checked.ok).toBe(false);
+    expect(checked.problems).toEqual(
+      expect.arrayContaining([
+        { problem: APP_PUBLISH.PROBLEM_LINK, file: "hosts" },
+        { problem: APP_PUBLISH.PROBLEM_NO_INDEX, file: "index.html" },
+        {
+          problem: APP_PUBLISH.PROBLEM_ABSOLUTE_URL,
+          file: "page.html",
+          line: 1,
+          url: "/assets/app.js",
+        },
+        {
+          problem: APP_PUBLISH.PROBLEM_ABSOLUTE_URL,
+          file: "assets/app.css",
+          line: 1,
+          url: "/bg.png",
+        },
+      ]),
+    );
+    expect(existsSync(join(store, ID))).toBe(false);
+    const good = write(join(root, "good"), { "index.html": INDEX });
+    const dry = await keepVersion({ source: good, root: store, artifactId: ID, dryRun: true });
+    expect(dry.ok).toBe(true);
+    expect(dry.digest).toBeUndefined();
+    expect(existsSync(join(store, ID))).toBe(false);
+  });
+
+  it("refuses a path that is not a folder, and a folder that holds or sits in the store", async () => {
+    const root = tempRoot();
+    const store = join(root, "published");
+    mkdirSync(store);
+    const missing = await keepVersion({ source: join(root, "nope"), root: store, artifactId: ID });
+    expect(missing.problems).toEqual([{ problem: APP_PUBLISH.PROBLEM_NO_FOLDER }]);
+    await expect(keepVersion({ source: root, root: store, artifactId: ID })).rejects.toMatchObject({
+      code: "invalid",
+    });
+    await expect(
+      keepVersion({ source: "relative/dist", root: store, artifactId: ID }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+});
+
+class Bridge implements ArtifactServeBridge {
+  desired: ServeSpec[] = [];
+  native = new Map<string, ServeState>();
+  async declare(specs: ServeSpec[]): Promise<void> {
+    this.desired = specs;
+    for (const spec of specs) {
+      const id = spec.serveId ?? spec.name;
+      if (!this.native.has(id))
+        this.native.set(id, {
+          ...spec,
+          status: "active",
+          url: `https://studio.example.ts.net:${spec.listenPort}`,
+        });
+    }
+  }
+  async remove(serveId: string): Promise<{ removed: boolean }> {
+    this.native.delete(serveId);
+    return { removed: true };
+  }
+  states(): ServeState[] {
+    return this.desired.map(
+      (spec) => this.native.get(spec.serveId ?? spec.name) ?? { ...spec, status: "pending" },
+    );
+  }
+  async observed(): Promise<ObservedServe[]> {
+    return [];
+  }
+  on(): () => void {
+    return () => undefined;
+  }
+}
+
+function world(options: { linked?: boolean } = {}) {
+  const root = tempRoot();
+  const dataDir = join(root, "data");
+  mkdirSync(dataDir);
+  const bridge = new Bridge();
+  const artifacts = new ArtifactService({
+    dataDir,
+    bridge,
+    linkedLogin: () => (options.linked === false ? null : LOGIN),
+    maintenanceMs: false,
+    probe: async () => true,
+    ensurePreviewDir: () => undefined,
+    removePreviewDir: () => undefined,
+  });
+  cleanup.push(() => void artifacts.dispose());
+  let minted = 0;
+  const publish = new PublishService({
+    dataDir,
+    files: { keep: keepVersion },
+    artifacts,
+    linked: () => options.linked !== false,
+    mintId: () => `01ARZ3NDEKTSV4RRFFQ69G5FA${"VWXYZ"[minted++] ?? "Z"}`,
+  });
+  const store = join(dataDir, ...LAYOUT.ARTIFACT_PUBLISHED_DIR);
+  return { root, dataDir, bridge, artifacts, publish, store };
+}
+
+const agent = (profiles: string[] = ["work"]) => ({ by: "agent" as const, profiles });
+
+describe("PB-1 — publish keeps a version and serves it", () => {
+  it("the app still opens after its project folder is gone (the slice's Then)", async () => {
+    const w = world();
+    const project = write(join(w.root, "trip", "dist"), {
+      "index.html": INDEX,
+      "vibefield.app.json": JSON.stringify({ name: "Trip Planner", network: ["api.example.com"] }),
+    });
+    const out = await w.publish.publish({ folder: project, caller: agent() });
+    expect(out).toMatchObject({ id: ID, name: "Trip Planner", version: 1 });
+    rmSync(join(w.root, "trip"), { recursive: true, force: true });
+    const spec = w.bridge.desired.find((s) => s.name === `artifact:${ID}`);
+    expect(spec?.target.kind).toBe("dir");
+    const served = spec?.target.kind === "dir" ? spec.target.path : "";
+    expect(served.startsWith(realpathSync(w.store))).toBe(true);
+    expect(readFileSync(join(served, "index.html"), "utf8")).toBe(INDEX);
+    // the app's policy rides its serve: the manifest's host is in its CSP, and the referrer stays home
+    const csp = spec?.headers?.find((h) => h.name === "Content-Security-Policy")?.value ?? "";
+    expect(csp).toContain("https://api.example.com");
+    expect(spec?.headers).toEqual(
+      expect.arrayContaining([{ name: "Referrer-Policy", value: "no-referrer" }]),
+    );
+    // the shelves read the published facts; the serve's audience is the linked login
+    expect(spec?.allow).toEqual([LOGIN]);
+    const status = w.artifacts.statuses().find((s) => s.artifactId === ID);
+    expect(status?.published).toEqual({ version: 1, versions: 1, by: "agent" });
+    // the record is this desktop's private file
+    const file = join(w.dataDir, ...LAYOUT.REGISTRIES_DIR, PUBLISHED_APP_REGISTRY_FILE);
+    expect(JSON.parse(readFileSync(file, "utf8")).apps).toHaveLength(1);
+  });
+
+  it("adds a version by the manifest's id, finds the same bytes unchanged, shows and drops versions", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const first = await w.publish.publish({ folder: dist, caller: agent() });
+    writeFileSync(join(dist, "vibefield.app.json"), JSON.stringify({ id: first.id }));
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
+    const second = await w.publish.publish({ folder: dist, caller: agent() });
+    expect(second).toMatchObject({ id: first.id, version: 2 });
+    expect(second.unchanged).toBeUndefined();
+    const same = await w.publish.publish({ folder: dist, caller: agent() });
+    expect(same).toMatchObject({ version: 2, unchanged: true });
+    expect(w.publish.versions(first.id).versions.map((v) => v.version)).toEqual([2, 1]);
+    await expect(w.publish.drop(first.id, 2)).rejects.toMatchObject({
+      kind: "PRECONDITION_FAILED",
+    });
+    const shown = await w.publish.show(first.id, 1);
+    expect(shown.published).toEqual({ version: 1, versions: 2, by: "agent" });
+    expect(await w.publish.drop(first.id, 2)).toEqual({ dropped: true });
+    expect(w.publish.versions(first.id)).toMatchObject({ current: 1, versions: [{ version: 1 }] });
+    expect(readdirSync(join(w.store, first.id))).toHaveLength(1);
+  });
+
+  it("keeps at most VERSIONS_KEPT versions, dropping the oldest", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    for (let n = 2; n <= APP_PUBLISH.VERSIONS_KEPT + 1; n += 1) {
+      writeFileSync(join(dist, "index.html"), `${INDEX}<p>${n}</p>`);
+      await w.publish.publish({ folder: dist, id, caller: agent() });
+    }
+    const versions = w.publish.versions(id).versions.map((v) => v.version);
+    expect(versions).toHaveLength(APP_PUBLISH.VERSIONS_KEPT);
+    expect(versions.at(-1)).toBe(2);
+    expect(readdirSync(join(w.store, id))).toHaveLength(APP_PUBLISH.VERSIONS_KEPT);
+  });
+
+  it("an agent changes only an app published under a profile it holds", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent(["work"]) });
+    await expect(
+      w.publish.publish({ folder: dist, id, caller: agent(["home"]) }),
+    ).rejects.toMatchObject({
+      details: { fact: "forbidden" },
+    });
+    await expect(w.publish.unpublish(id, agent(["home"]))).rejects.toBeInstanceOf(RpcCallError);
+    expect(w.publish.list(agent(["home"]))[0]?.yours).toBe(false);
+    expect(w.publish.list(agent(["work"]))[0]?.yours).toBe(true);
+    const record = { origin: { by: "person", profiles: [] } } as unknown as Parameters<
+      typeof mayChange
+    >[0];
+    expect(mayChange(record, agent([]))).toBe(false);
+    expect(mayChange(record, { by: "person", profiles: [] })).toBe(true);
+    expect(await w.publish.unpublish(id, agent(["work"]))).toEqual({ removed: true });
+    expect(existsSync(join(w.store, id))).toBe(false);
+  });
+
+  it("refuses a folder with problems in words an agent can act on, and an unlinked desktop honestly", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), {
+      "index.html": '<script src="/assets/app.js"></script>',
+    });
+    const refused = await w.publish
+      .publish({ folder: dist, caller: agent() })
+      .catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(RpcCallError);
+    expect((refused as RpcCallError).message).toContain("index.html line 1 loads /assets/app.js");
+    expect((refused as RpcCallError).message).toContain("base: './'");
+    expect((refused as RpcCallError).details).toMatchObject({ fact: "bad-input" });
+    expect(problemWords({ problem: APP_PUBLISH.PROBLEM_TOO_MANY_FILES })).toContain("5000");
+    const unlinked = world({ linked: false });
+    await expect(unlinked.publish.publish({ folder: dist, caller: agent() })).rejects.toMatchObject(
+      {
+        kind: "UNAVAILABLE",
+        details: { service: APP_PUBLISH.SERVICE, state: APP_PUBLISH.STATE_NOT_LINKED },
+      },
+    );
+  });
+
+  it("the Live doors leave a published app's source alone", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    await expect(
+      w.artifacts.update({ artifactId: id, source: { kind: "folder", path: dist } }),
+    ).rejects.toMatchObject({ details: { problem: "published" } });
+    await expect(
+      w.artifacts.publish({ artifactId: id, title: "x", source: { kind: "folder", path: dist } }),
+    ).rejects.toMatchObject({ details: { problem: "published" } });
+  });
+
+  it("a restart re-points an app whose serve the record outran", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    await w.artifacts.unpublish(id);
+    const again = new PublishService({
+      dataDir: w.dataDir,
+      files: { keep: keepVersion },
+      artifacts: w.artifacts,
+      linked: () => true,
+    });
+    await again.start();
+    expect(w.artifacts.statuses().find((s) => s.artifactId === id)?.published?.version).toBe(1);
+  });
+});
+
+describe("PB-1 — the artifacts room", () => {
+  it("publishes as an agent under its profiles, lists, previews, and unpublishes", async () => {
+    const w = world();
+    const room = createArtifactsVerbs({ publish: w.publish });
+    const caller = { runtimeRunId: "run-1", profiles: ["work"] };
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const preview = await room.artifact_preview(caller, { folder: dist });
+    expect(preview).toMatchObject({ ready: true, files: 1, problems: [] });
+    // the input's extra keys are never read: there is no way to share through it
+    const out = await room.artifact_publish(caller, { folder: dist, share: true } as never);
+    expect(out.version).toBe(1);
+    expect(w.artifacts.statuses()[0]?.public).toBeUndefined();
+    const listed = await room.artifacts_list(caller, {});
+    expect(listed.apps).toEqual([expect.objectContaining({ id: out.id, yours: true, version: 1 })]);
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
+    expect((await room.artifact_update(caller, { id: out.id, folder: dist })).version).toBe(2);
+    expect(await room.artifact_unpublish(caller, { id: out.id })).toEqual({ removed: true });
+    await expect(room.artifact_unpublish(caller, { id: out.id })).rejects.toMatchObject({
+      kind: "NOT_FOUND",
+    });
+  });
+});

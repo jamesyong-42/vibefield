@@ -49,6 +49,7 @@ import {
   AgentsUsageParams,
   APP_PREFERENCE_KEYS,
   APP_PREFERENCE_SET_EXPECTED,
+  APP_PUBLISH,
   AppPreferenceSetParams,
   ARTIFACT_LIMITS,
   ArtifactMarkParams,
@@ -62,6 +63,9 @@ import {
   type ArtifactRevealResult,
   ArtifactUnpublishParams,
   ArtifactUpdateParams,
+  ArtifactVersionDropParams,
+  ArtifactVersionShowParams,
+  ArtifactVersionsParams,
   appVersionOfBuildId,
   artifactRootUrlClaim,
   bulkIdOf,
@@ -436,6 +440,7 @@ import {
 } from "./projects/project-doors";
 import { ProjectGroups } from "./projects/project-groups";
 import { ProjectRecords, projectIntentWriter } from "./projects/project-records";
+import { PublishService } from "./publish-service";
 import { NO_EGRESS, type RemoteCellRewriter } from "./remote-cell-rewriter";
 import {
   ROSETTAD_UNCONFIGURED,
@@ -2500,6 +2505,17 @@ export async function bootstrap(
     // -- health aggregation: native deltas + link liveness, one stream out --
     let latestHealth: NativeHealth | null = null;
     let artifactsRef: ArtifactService | null = null;
+    // PB-1 — the published apps (publish-service.ts), built with the artifact service in the boot below; the tool
+    // plane's artifacts room is built before it and asks through this ref, answering `starting` until then
+    let publishRef: PublishService | null = null;
+    const requirePublish = (): PublishService => {
+      if (publishRef === null)
+        throw new RpcCallError("UNAVAILABLE", "publishing is starting", true, {
+          service: APP_PUBLISH.SERVICE,
+          state: APP_PUBLISH.STATE_NOT_STARTED,
+        });
+      return publishRef;
+    };
     let detachArtifactHealth: (() => void) | null = null;
     const healthListeners = new Set<(h: FielddHealth) => void>();
     // WP12 L2b — set by the consented stop below, the moment before the floor is asked to go
@@ -4421,6 +4437,15 @@ export async function bootstrap(
         label: runLabel,
         appendAct: (spark, runtimeRunId, act) =>
           transcriptRecorder.act(spark, runtimeRunId, act.what, act.text),
+      },
+      // PB-1 — the artifacts room: this desktop's published apps, through the ref (built later in the boot)
+      artifacts: {
+        publish: {
+          list: (caller) => requirePublish().list(caller),
+          preview: (folder) => requirePublish().preview(folder),
+          publish: (params) => requirePublish().publish(params),
+          unpublish: (artifactId, caller) => requirePublish().unpublish(artifactId, caller),
+        },
       },
       onServed: (caller) => transcriptRecorder.served(caller.runtimeRunId),
       audit,
@@ -9921,6 +9946,16 @@ export async function bootstrap(
       otherReservedPorts: () => madeAppsRef?.reservedPorts() ?? new Set<number>(),
     });
     artifactsRef = artifacts;
+    // PB-1 — the published apps: the files worker keeps each version (EL2), the artifact service serves the one on
+    // show. Started after the artifact service, so its first pass reads the serves AH already holds.
+    const publish = new PublishService({
+      dataDir: config.dataDir,
+      files: { keep: (args) => workspace.supervisor.request("keepVersion", args) },
+      artifacts,
+      linked: () => linkedLogin() !== null,
+      logger,
+    });
+    publishRef = publish;
 
     // MA-3e — the made-app service (made-app-service.ts, 3b): a made app is
     // served only when a person opens it, at its own origin for life, beside
@@ -10167,6 +10202,8 @@ export async function bootstrap(
       madeAppsRef = buildMadeApps();
       await artifacts.start();
       await madeAppsRef.start();
+      // PB-1 — re-point any published app whose serve is not on its version (a crash between the record and the serve)
+      await publish.start();
       if (fatalReason || native.superseded || native.closed)
         throw new Error(fatalReason ?? "native link closed during service initialization");
     } catch (e) {
@@ -10287,7 +10324,12 @@ export async function bootstrap(
       return await audit.required(
         ctx,
         { action: "artifact.unpublish", target: { kind: "artifact", id: targetId } },
-        () => artifacts.unpublish(parsed.data),
+        async () => {
+          const result = await artifacts.unpublish(parsed.data);
+          // PB-1 — a published app unpublished from a window takes its record and kept versions with it
+          if (result.removed && publish.has(targetId)) await publish.forget(targetId);
+          return result;
+        },
         (result) => ({
           outcome: result.removed ? "succeeded" : "cancelled",
           ...(!result.removed ? { reasonCode: "ARTIFACT_NOT_FOUND" } : {}),
@@ -10311,6 +10353,50 @@ export async function bootstrap(
         (result) => ({
           outcome: result.captured ? "succeeded" : "cancelled",
           ...(!result.captured ? { reasonCode: "PREVIEW_NOT_CAPTURED" } : {}),
+        }),
+      );
+    });
+    // PB-1 (track PB; PB-D2 (a)) — a published app's versions. The list is the window's and the phone's read
+    // (`apps.use`, federate: a `device` carries it to the app's desktop, which answers it); making a version current
+    // and dropping one are the window's acts on this desktop (`artifact.publish`, local), each audited with the
+    // version, never a path.
+    api.register("artifact.versions", (ctx, params) => {
+      admitApps(ctx, "artifact.versions", true);
+      const parsed = ArtifactVersionsParams.safeParse(params ?? {});
+      if (!parsed.success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { artifactId, device? }", false);
+      return publish.versions(parsed.data.artifactId);
+    });
+    api.register("artifact.version.show", async (ctx, params) => {
+      const parsed = ArtifactVersionShowParams.safeParse(params ?? {});
+      if (!parsed.success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { artifactId, version }", false);
+      return await audit.required(
+        ctx,
+        {
+          action: "artifact.version.show",
+          target: { kind: "artifact", id: parsed.data.artifactId },
+          attrs: { version: parsed.data.version },
+        },
+        () => publish.show(parsed.data.artifactId, parsed.data.version),
+        (status) => ({ outcome: "succeeded", attrs: { status: status.status } }),
+      );
+    });
+    api.register("artifact.version.drop", async (ctx, params) => {
+      const parsed = ArtifactVersionDropParams.safeParse(params ?? {});
+      if (!parsed.success)
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { artifactId, version }", false);
+      return await audit.required(
+        ctx,
+        {
+          action: "artifact.version.drop",
+          target: { kind: "artifact", id: parsed.data.artifactId },
+          attrs: { version: parsed.data.version },
+        },
+        () => publish.drop(parsed.data.artifactId, parsed.data.version),
+        (result) => ({
+          outcome: result.dropped ? "succeeded" : "cancelled",
+          ...(!result.dropped ? { reasonCode: "VERSION_NOT_FOUND" } : {}),
         }),
       );
     });

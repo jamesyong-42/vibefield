@@ -365,6 +365,51 @@ export function readMadeViewRoots(raw: unknown): MadeViewRoots | null {
     : null;
 }
 
+// PB-1 (track PB; PB-D2 (a), 2026-11-26) — a published app's VERSION: the built folder an agent named, checked and,
+// unless only previewed, copied once into the app's folder under the published root by the files worker
+// (host/keep-version.ts). fieldd names the folder and the root, and is answered facts, problems and the manifest's
+// small JSON, never a file's bytes (EL2, DR-L4).
+
+/** One problem with a built folder: `problem` is an APP_PUBLISH.PROBLEM_* word; `file` is below the folder. */
+export type PublishFolderProblem = {
+  problem: string;
+  file?: string;
+  line?: number;
+  url?: string;
+};
+
+export interface KeepVersionArgs {
+  /** the built folder: an absolute path the agent named */
+  source: string;
+  /** the published root (LAYOUT.ARTIFACT_PUBLISHED_DIR under the user root), which fieldd makes */
+  root: string;
+  /** the app the version is kept for: its folder is `<root>/<artifactId>` */
+  artifactId: string;
+  /** check only (a preview, or publish's first look): read, copy nothing */
+  dryRun?: boolean;
+}
+
+export interface KeepVersionValue {
+  /** the folder can be published as it is (and, unless a dry run, it was kept) */
+  ok: boolean;
+  /** at most APP_PUBLISH.PROBLEMS */
+  problems: PublishFolderProblem[];
+  files: number;
+  bytes: number;
+  /** dot-named entries not read and not copied */
+  skipped: number;
+  /** `.html` and `.css` files too large to read for URLs */
+  unscanned: string[];
+  /** `vibefield.app.json` at the folder's root, parsed, when it is there and readable */
+  manifest?: unknown;
+  /** the version's digest (blake3), once kept */
+  digest?: string;
+  /** the kept folder, `<root>/<artifactId>/<digest>` */
+  folder?: string;
+  /** a folder of that digest was already kept: nothing new was written */
+  existed?: boolean;
+}
+
 export interface WorkerOps {
   resolve: { args: { rootPath: string; segments: string[]; file?: boolean }; value: string };
   registerTicket: { args: AttachRegistration; value: { port: number } };
@@ -378,6 +423,7 @@ export interface WorkerOps {
   placeFacts: { args: PlaceFactsArgs; value: PlaceFactsValue };
   stats: { args: Record<string, never>; value: StatsValue };
   buildMadeView: { args: BuildMadeViewArgs; value: BuildMadeViewValue };
+  keepVersion: { args: KeepVersionArgs; value: KeepVersionValue };
 }
 
 export type WorkerOp = keyof WorkerOps;
@@ -395,6 +441,7 @@ export const WORKER_OPS: readonly WorkerOp[] = [
   "revokeClient",
   "retainRoots",
   "buildMadeView",
+  "keepVersion",
 ];
 
 export type ToWorker =

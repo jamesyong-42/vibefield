@@ -21,6 +21,14 @@ import { RpcCallError } from "../native-link";
 import { type DoorCaller, type DoorLanes, type DoorNative, DoorService, isSettled } from "./door";
 import type { McpCallResult, McpServerOptions, McpTool } from "./mcp";
 import {
+  type ArtifactsDeps,
+  type ArtifactsVerbName,
+  type ArtifactsVerbs,
+  createArtifactsVerbs,
+  isArtifactsVerb,
+  runArtifacts,
+} from "./rooms/artifacts/verbs";
+import {
   type ComposeVerbs,
   createComposeVerbs,
   isComposeVerb,
@@ -130,6 +138,8 @@ export interface ToolPlaneServiceOptions {
   readonly desk?: DeskDeps;
   /** EY-2's pages room (the 29 browser rows); absent, its rows answer `unavailable`. */
   readonly pages?: PagesDeps;
+  /** PB-1's artifacts room (MT-2's five); absent, its rows answer `unavailable`. */
+  readonly artifacts?: ArtifactsDeps;
   readonly audit: ToolPlaneAudit;
   /** TH-1 (TH-Q1 (ii), James) — a call a spark's own run made to this door, answered or refused: its transcript marks
    * the run's MCP tool row ours, whose own line says what it did. Told before the room runs. */
@@ -327,6 +337,7 @@ export class ToolPlaneService {
   readonly #you: YouVerbs | undefined;
   readonly #desk: DeskVerbs | undefined;
   readonly #pages: PagesVerbs | undefined;
+  readonly #artifacts: ArtifactsVerbs | undefined;
   readonly #logger: Logger;
 
   constructor(private readonly opts: ToolPlaneServiceOptions) {
@@ -334,6 +345,7 @@ export class ToolPlaneService {
     this.#verbs = createComposeVerbs(opts.verbs);
     this.#talk = opts.talk ? createTalkVerbs(opts.talk) : undefined;
     this.#you = opts.you ? createYouVerbs(opts.you) : undefined;
+    this.#artifacts = opts.artifacts ? createArtifactsVerbs(opts.artifacts) : undefined;
     const pages = opts.pages ? createPagesVerbs(opts.pages) : undefined;
     this.#pages = pages;
     // canvas_remove of a run's page (2026-11-24): a run's own browser pane taken off the desk closes its page in the
@@ -498,6 +510,7 @@ export class ToolPlaneService {
       if (isYouVerb(name)) return this.#runYou(caller, name, parsed.data);
       if (isDeskVerb(name)) return this.#runDesk(caller, name, parsed.data);
       if (isPagesVerb(name)) return this.#runPages(caller, name, parsed.data);
+      if (isArtifactsVerb(name)) return this.#runArtifacts(caller, name, parsed.data);
       throw new RpcCallError("UNAVAILABLE", `${name} has no room in this daemon`, false);
     };
     try {
@@ -516,6 +529,8 @@ export class ToolPlaneService {
             ...(isDeskVerb(name) && typeof args.tool === "string" ? { tool: args.tool } : {}),
             // EY-2 (2b, 2026-11-19): which page, never what was read on it or typed into it
             ...(isPagesVerb(name) && typeof args.page === "string" ? { page: args.page } : {}),
+            // PB-1: which app, never the folder's path or its files
+            ...(isArtifactsVerb(name) && typeof args.id === "string" ? { app: args.id } : {}),
             // CP-L6: a spark's call is the person's, by proxy (CP-D2, CO-D7), and the line says so
             ...(caller.kind === "spark" ? { onBehalf: "you" } : {}),
           },
@@ -589,6 +604,22 @@ export class ToolPlaneService {
       return this.#pages.call(
         name,
         { runtimeRunId: caller.runtimeRunId, rows: listFor(caller).map((tool) => tool.name) },
+        input,
+      );
+    throw new RpcCallError("PRECONDITION_FAILED", `${name} is not this session's`, false, {
+      fact: "forbidden",
+    });
+  }
+
+  /** PB-1 — an artifacts row's call: a spark's or a settled plain run's, under its own Agent Profiles. */
+  #runArtifacts(caller: DoorCaller, name: ArtifactsVerbName, input: unknown): Promise<unknown> {
+    if (this.#artifacts === undefined)
+      throw new RpcCallError("UNAVAILABLE", "the artifacts room is not running", true);
+    if (caller.kind === "spark" || (caller.kind === "run" && isSettled(caller)))
+      return runArtifacts(
+        this.#artifacts,
+        name,
+        { runtimeRunId: caller.runtimeRunId, profiles: caller.profiles },
         input,
       );
     throw new RpcCallError("PRECONDITION_FAILED", `${name} is not this session's`, false, {

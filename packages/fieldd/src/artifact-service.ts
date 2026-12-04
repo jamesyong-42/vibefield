@@ -29,6 +29,7 @@ import {
   ARTIFACT_TECHNICAL_NAME_PREFIX,
   ArtifactCatalogEntry,
   type ArtifactCatalogSlice,
+  type ArtifactPublishedFacts,
   type ArtifactPublishParams,
   ArtifactPublishV2Params,
   ArtifactRefreshPreviewResult,
@@ -42,6 +43,8 @@ import {
   LegacyArtifactPublishParams,
   LocalArtifactIntent,
   MESH_CONTROL_LIMITS,
+  type ServeHeader,
+  ServeHeaders,
   ShellArtifactPreviewUrl,
   type ShellWebContentsCaptureArtifactPreviewParams,
   type ShellWebContentsCaptureArtifactPreviewResult,
@@ -174,6 +177,21 @@ export interface CanonicalServingConfigV1 {
   tls: true;
   allow: string[];
   routes: Array<Record<string, unknown>>;
+  /** PB-1 — a published app's serve headers; absent on every other artifact, so its serve id is as before */
+  headers?: Array<{ name: string; value: string }>;
+}
+
+/** PB-1 (track PB; PB-D2 (a), 2026-11-26) — what `publishKept` takes: a published app's VERSION, a folder VibeField
+ * keeps (publish-service.ts), served as a folder artifact under the app's policy headers. */
+export interface KeptArtifactParams {
+  artifactId: string;
+  title: string;
+  /** the kept version's folder: absolute, under LAYOUT.ARTIFACT_PUBLISHED_DIR */
+  folder: string;
+  fallback?: "/index.html";
+  /** the app's policy (`madeAppServeHeaders`), read again by `ServeHeaders` */
+  headers: readonly ServeHeader[];
+  published: ArtifactPublishedFacts;
 }
 
 const PORT_DOMAIN = "artifact-port-v1\0";
@@ -235,6 +253,10 @@ export function canonicalArtifactServingConfig(
     // Exact longest-prefix order is part of the digest even though Truffle's
     // matcher is order-independent.
     routes: [previewRoute, sourceRoute],
+    // PB-1 — only a published app names headers, so every other serve's id is unchanged
+    ...(intent.headers !== undefined && intent.headers.length > 0
+      ? { headers: intent.headers.map(({ name, value }) => ({ name, value })) }
+      : {}),
   };
 }
 
@@ -379,6 +401,8 @@ export class ArtifactService {
     const published = this.#enqueue(async () => {
       const normalized = await this.#normalizePublish(params);
       const existing = this.#entries.get(normalized.artifactId);
+      if (existing?.published !== undefined && existing.desired === "published")
+        throw publishedAppRefusal(normalized.artifactId);
       if (existing === undefined && this.#entries.size >= ARTIFACT_LIMITS.LOCAL_OBJECTS) {
         throw new RpcCallError(
           "RESOURCE_EXHAUSTED",
@@ -440,6 +464,9 @@ export class ArtifactService {
       if (current.desired === "absent") {
         throw new RpcCallError("CONFLICT", "artifact removal is already in progress", true);
       }
+      // PB-1 — a published app's source is the version it shows: a version is changed by its own doors
+      if (current.published !== undefined && params.source !== undefined)
+        throw publishedAppRefusal(params.artifactId);
       const source =
         params.source === undefined ? current.source : normalizeSource(params.source, true);
       const allow = params.allow === undefined ? current.allow : canonicalAllow(params.allow);
@@ -485,6 +512,128 @@ export class ArtifactService {
       await this.#reconcile();
       return { removed: true };
     }, true);
+  }
+
+  /** PB-1 — publish, or re-point, a published app at one of its kept versions (`KeptArtifactParams`): a folder artifact
+   * whose source is VibeField's own copy, served under the app's policy headers, defaulted to the linked login's
+   * audience as every publish is. Its port is the app's for life; a new folder retires the old serve id and declares
+   * the new one (remove-before-add, as every source change here). Facts alone (a version dropped) change no serve id.
+   * The Live doors refuse to change such an app's source (`publishedAppRefusal`). */
+  publishKept(params: KeptArtifactParams): Promise<ArtifactStatus> {
+    const kept = this.#enqueue(async () => {
+      const headers = ServeHeaders.safeParse([...params.headers]);
+      if (!headers.success)
+        throw new RpcCallError(
+          "PRECONDITION_FAILED",
+          "a published app's headers are unreadable",
+          false,
+        );
+      const existing = this.#entries.get(params.artifactId);
+      if (existing === undefined && this.#entries.size >= ARTIFACT_LIMITS.LOCAL_OBJECTS) {
+        throw new RpcCallError(
+          "RESOURCE_EXHAUSTED",
+          `at most ${ARTIFACT_LIMITS.LOCAL_OBJECTS} local artifacts may exist`,
+          false,
+          { resource: "artifacts", limit: ARTIFACT_LIMITS.LOCAL_OBJECTS },
+        );
+      }
+      if (existing !== undefined && existing.published === undefined)
+        throw new RpcCallError(
+          "CONFLICT",
+          "that id names a Live app, which a published version never replaces",
+          false,
+          { artifactId: params.artifactId },
+        );
+      const source = normalizeSource(
+        {
+          kind: "folder",
+          path: params.folder,
+          ...(params.fallback !== undefined ? { spaFallback: params.fallback } : {}),
+        },
+        true,
+      );
+      const allow =
+        existing !== undefined && existing.desired === "published"
+          ? existing.allow
+          : this.#defaultAllow();
+      const now = this.#now();
+      const listenPort = existing?.listenPort ?? (await this.#allocatePort(params.artifactId));
+      let next: LocalArtifactIntent;
+      try {
+        next = LocalArtifactIntent.parse({
+          artifactId: params.artifactId,
+          title: params.title,
+          source,
+          listenPort,
+          allow,
+          publicTls: true,
+          desired: "published",
+          retiringServeIds: existing?.retiringServeIds ?? [],
+          ...(existing?.lastPublishedUrl !== undefined
+            ? { lastPublishedUrl: existing.lastPublishedUrl }
+            : {}),
+          ...(existing?.previewRevision !== undefined
+            ? { previewRevision: existing.previewRevision }
+            : {}),
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+          headers: headers.data,
+          published: params.published,
+          ...(existing?.public === true ? { public: true } : {}),
+        });
+        if (existing !== undefined) this.#retireChangedConfig(existing, next);
+        const entries = new Map(this.#entries);
+        entries.set(next.artifactId, next);
+        this.#commit(entries);
+      } finally {
+        this.#claimedPorts.delete(listenPort);
+      }
+      const moved =
+        existing === undefined ||
+        existing.source.kind !== "folder" ||
+        existing.source.path !== source.path;
+      if (moved) {
+        this.#probes.set(next.artifactId, "pending");
+        await this.#probeOne(next);
+      }
+      await this.#reconcile();
+      this.#emit();
+      return this.#statusFor(this.#entries.get(next.artifactId) ?? next);
+    }, true);
+    if (this.#capturePreview !== undefined && this.#capturePreviewAvailable()) {
+      void kept.then(
+        (status) => this.#scheduleInitialPreview(status.artifactId),
+        () => undefined,
+      );
+    }
+    return kept;
+  }
+
+  /** PB-2 (AP-D9 (a)) — mark an app shared, or not: a fact on its rows, never its serve (the public door is its own
+   * serve). Unknown or absent apps change nothing and answer false. */
+  setPublic(artifactId: string, shared: boolean): Promise<boolean> {
+    return this.#enqueue(async () => {
+      const current = this.#entries.get(artifactId);
+      if (current === undefined || current.desired === "absent") return false;
+      if ((current.public === true) === shared) return true;
+      const { public: _was, ...rest } = current;
+      const next = LocalArtifactIntent.parse({
+        ...rest,
+        ...(shared ? { public: true } : {}),
+        updatedAt: this.#now(),
+      });
+      const entries = new Map(this.#entries);
+      entries.set(artifactId, next);
+      this.#commit(entries);
+      this.#emit();
+      return true;
+    }, true);
+  }
+
+  /** PB-1 — a published app's intent as this desktop holds it (its kept folder, its facts), or undefined. */
+  keptIntent(artifactId: string): LocalArtifactIntent | undefined {
+    const entry = this.#entries.get(artifactId);
+    return entry?.published !== undefined && entry.desired === "published" ? entry : undefined;
   }
 
   refreshPreview(artifactId: string): Promise<ArtifactRefreshPreviewResult> {
@@ -911,6 +1060,9 @@ export class ArtifactService {
       previewDir: this.#previewDir(intent.artifactId),
       allow: intent.allow,
       tls: true,
+      ...(intent.headers !== undefined && intent.headers.length > 0
+        ? { headers: intent.headers.map(({ name, value }) => ({ name, value })) }
+        : {}),
     };
   }
 
@@ -1122,6 +1274,8 @@ export class ArtifactService {
       publishedAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       ...(entry.legacyName !== undefined ? { name: entry.legacyName } : {}),
+      ...(entry.published !== undefined ? { published: entry.published } : {}),
+      ...(entry.public === true ? { public: true } : {}),
     });
   }
 
@@ -1184,6 +1338,8 @@ export class ArtifactService {
         availabilityAt: availability.at,
         publishedAt: status.publishedAt,
         updatedAt: status.updatedAt,
+        ...(status.published !== undefined ? { published: status.published } : {}),
+        ...(status.public === true ? { public: true } : {}),
       });
     });
     for (const artifactId of this.#availability.keys()) {
@@ -2162,6 +2318,17 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
     availabilityAt: entry.availabilityAt,
     publishedAt: entry.publishedAt,
     updatedAt: entry.updatedAt,
+    // PB-1, PB-2 — a published app's facts and its public mark, each read already by the tolerant schema
+    ...(entry.published !== undefined
+      ? {
+          published: {
+            version: entry.published.version,
+            versions: entry.published.versions,
+            by: entry.published.by,
+          },
+        }
+      : {}),
+    ...(entry.public === true ? { public: true as const } : {}),
   };
 }
 
@@ -2280,6 +2447,16 @@ function safeServeError(error: string | undefined): string {
   if (/cert|tls/i.test(error ?? "")) return "tailnet HTTPS listener could not start";
   if (/bind|address.*use|port/i.test(error ?? "")) return "artifact listener port is unavailable";
   return "artifact listener could not start";
+}
+
+/** PB-1 — a published app's version is changed by publish and the versions doors, never by the Live doors. */
+function publishedAppRefusal(artifactId: string): RpcCallError {
+  return new RpcCallError(
+    "PRECONDITION_FAILED",
+    "this is a published app: its source is the version it shows, changed by publishing or by its versions",
+    false,
+    { artifactId, problem: "published" },
+  );
 }
 
 function artifactNotFound(artifactId: string): RpcCallError {
