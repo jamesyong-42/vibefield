@@ -53,7 +53,8 @@ import { DeskPreview, type PreviewDesk } from "./DeskPreview";
 // the marks in the desk's own frame, moving, with reduced motion and both lights — and the one plate of a selection,
 // ICE's own brackets, which the pass keeps clear. The names and the chips are the product's words (`atWorkNamesOf`,
 // `atWorkChipOf`). A spark's status is Chat's (DESIGN.md §2.10), so each fixture says what Chat's list holds of its
-// sparks at each moment, and the model, the layer and the words read it there, as the mount reads Chat's list.
+// sparks at each moment, and the model, the layer and the words read it there, as the mount reads Chat's list. The
+// GPU lab's desk scene is the same live desk at the window's size (`AtWorkDeskScene`).
 // A LIVE PAGE AT WORK (item 550b, 2026-11-24): an agent's browser pane wears the mark round its own silhouette, head
 // included (the pane kind's `frame`), so two plates stand a pane's frame in for the note's, named as the bar names the
 // kind, reading and acting; the page itself is the desk's to draw, so the plate lays only its mat, as every plate does.
@@ -653,5 +654,39 @@ export function AtWorkLivePlate({ dark }: { dark: boolean }): ReactElement {
         <span className="vf-ds-board-caption">{`${state} · ${form === "pass" ? "the pass" : "DOM form"}`}</span>
       </div>
     </div>
+  );
+}
+
+/** GP-6e (2026-12-04): the GPU lab's desk — three notes across the window, one an agent reads on, one whose agent needs
+ * you, and one a spark works on, its live star on the desk's stage. */
+const LAB_NOTES: readonly LiveNote[] = [
+  {
+    key: "lab-reading",
+    at: { x: 120, y: 140, w: 260, h: 180 },
+    rows: [row("run-a", agentAt(0), "reading")],
+  },
+  {
+    key: "lab-needs-you",
+    at: { x: 500, y: 220, w: 260, h: 180 },
+    rows: [row("run-b", agentAt(1), "needs-you", { project: { name: "garden", seq: 7 } })],
+  },
+  {
+    key: "lab-spark",
+    at: { x: 880, y: 140, w: 260, h: 180 },
+    rows: [row("run-s", agentAt(0), "reading", { spark: VELA })],
+  },
+];
+const LAB_STATUSES = holding([VELA, "reviewing"]);
+
+/** GP-6e (2026-12-04): the GPU lab's `desk` scene: the live desk at the window's size, its marks moving. */
+export function AtWorkDeskScene({ dark }: { dark: boolean }): ReactElement {
+  return (
+    <AtWorkLiveDesk
+      notes={LAB_NOTES}
+      statuses={LAB_STATUSES}
+      reduced={false}
+      dark={dark}
+      label="At work on a desk"
+    />
   );
 }

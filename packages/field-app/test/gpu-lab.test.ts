@@ -28,6 +28,17 @@ describe("the GPU pieces' lab reads what a page's address asks of it", () => {
     }
   });
 
+  it("asks for the desk scene — the at-work marks on the catalog's own desk — by day and by night (GP-6e)", () => {
+    expect(GPU_LAB_SCENES).toContain("desk");
+    expect(gpuLabAskOf("?lab=desk")?.scene).toBe("desk");
+    expect(gpuLabAskOf("?lab=desk&theme=dark")).toEqual({
+      scene: "desk",
+      chat: "list",
+      dark: true,
+      flatFaces: false,
+    });
+  });
+
   it("gives Chat any of its plates' states, and the list for a state it does not know", () => {
     for (const state of CHAT_STATES)
       expect(gpuLabAskOf(`?lab=chat&state=${state}`)?.chat).toBe(state);

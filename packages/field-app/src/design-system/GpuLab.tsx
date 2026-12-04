@@ -1,5 +1,6 @@
 import { SparkFaceRenderer } from "@vibefield/design-kit/spark-face";
 import { type ReactElement, useEffect } from "react";
+import { AtWorkDeskScene } from "./AtWorkPreview";
 import { ChatPreview } from "./ChatPreview";
 import { ComposerLinePlate } from "./ComposerLinePreview";
 import { CHAT_STATES, type ChatState } from "./chat-fixtures";
@@ -15,6 +16,9 @@ import { HeadPlate } from "./HeadPreview";
 //             with no thread chosen the night.
 //   chrome    the head and the line over a ground that moves, as a desk under a pan does: what the floating pieces'
 //             material costs each frame.
+//   desk      the catalog's fixture desk at the window's size with at-work marks on three notes (one reading, one
+//             needing you, a spark's live star), drawn by their pass in the desk's own frame: what a moving mark costs
+//             the desk (GP-6e, 2026-12-04).
 //   blank     nothing at all: what the lab's own window and its frame count cost, the floor under every other scene.
 //
 // A scene is the catalog's own plate, so it is the product's markup and CSS by the catalog's law; the lab adds only
@@ -22,7 +26,7 @@ import { HeadPlate } from "./HeadPreview";
 // as the flat star (the face's own adapter), so a scene can be read without the star engine: what is left is what
 // everything else on the plate costs.
 
-export const GPU_LAB_SCENES = ["chat", "chrome", "blank"] as const;
+export const GPU_LAB_SCENES = ["chat", "chrome", "desk", "blank"] as const;
 export type GpuLabScene = (typeof GPU_LAB_SCENES)[number];
 
 export interface GpuLabAsk {
@@ -74,6 +78,8 @@ function GpuLabScene({ ask }: { ask: GpuLabAsk }): ReactElement {
           <HeadPlate state="top" />
           <ComposerLinePlate state="rest" />
         </>
+      ) : ask.scene === "desk" ? (
+        <AtWorkDeskScene dark={ask.dark} />
       ) : null}
     </div>
   );
