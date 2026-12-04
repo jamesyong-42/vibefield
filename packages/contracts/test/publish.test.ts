@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { IndexApp, IndexAppsResult, indexAppPageSource } from "../src/agent-index";
+import { AGENT_CATALOG_READERS } from "../src/agent-catalog";
+import {
+  AgentProviderId as AgentProviderIdFromIndex,
+  IndexApp,
+  IndexAppsResult,
+  indexAppPageSource,
+} from "../src/agent-index";
+import { AgentProviderId } from "../src/agent-provider";
 import { AppTarget } from "../src/app-target";
 import {
   ArtifactCatalogEntry,
@@ -23,6 +30,7 @@ import {
   ServeConfig,
 } from "../src/mgmt";
 import {
+  AppVersion,
   ArtifactPublishInput,
   ArtifactPublishOutput,
   ArtifactsListApp,
@@ -654,6 +662,7 @@ describe("PB-8 — the fixtures, and the tolerant reader over each new field", (
       version: 1,
       versions: 1,
       by: "agent",
+      provider: "claude",
       kind: "page",
       pageId: pageIdOf(PAGE_IDS.kept),
       sessionId: "01JF0000000000000000000SES",
@@ -781,5 +790,84 @@ describe("PB-8 — the fixtures, and the tolerant reader over each new field", (
         expect(out.url, name).toBeUndefined();
       } else expect(out.link, name).toBeUndefined();
     }
+  });
+});
+
+// PB-8b (2026-12-04; AP-D4 (a): a page says what made it, with a seal) — a published thing names its maker in the
+// vocabulary a History page already speaks (`provider`, the catalog's id), so one seal reads both rows.
+describe("PB-8b — a published page names its maker", () => {
+  const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
+  const fixture = (name: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
+  const VIEWS = [
+    "artifact-view.published-page",
+    "artifact-view.link-page",
+    "artifact-view.published-app",
+  ];
+
+  it("every published golden an agent published names the agent, and the catalog knows it as a History page's provider", () => {
+    for (const name of VIEWS) {
+      const view = ArtifactView.parse(fixture(name));
+      expect(view.published?.by, name).toBe("agent");
+      expect(view.published?.provider, name).toBeDefined();
+      // the seal's first question of a History row, asked of this one: the catalog names this id
+      expect(AGENT_CATALOG_READERS.entry(view.published?.provider ?? ""), name).toBeDefined();
+    }
+    for (const name of ["artifact-catalog.published-page", "artifact-catalog.link-page"]) {
+      const entry = ArtifactCatalogSlice.parse(fixture(name)).artifacts[0];
+      expect(entry?.published?.provider, name).toBe(
+        ArtifactView.parse(fixture(VIEWS[name.endsWith("link-page") ? 1 : 0] ?? "")).published
+          ?.provider,
+      );
+    }
+    // the same word a History page carries for its maker
+    const history = IndexAppsResult.parse(fixture("index-apps.page-source")).rows[0];
+    expect(ArtifactView.parse(fixture(VIEWS[0] ?? "")).published?.provider).toBe(history?.provider);
+  });
+
+  it("an unreadable maker costs the field, never the row; a person's publish names none", () => {
+    for (const name of VIEWS) {
+      const raw = fixture(name);
+      for (const provider of ["", "-leading", "has space", "x".repeat(129), 7, null]) {
+        const read = ArtifactView.parse({
+          ...raw,
+          published: { ...(raw.published as object), provider },
+        });
+        expect(read.published?.provider, `${name} ${String(provider)}`).toBeUndefined();
+        expect(read.published?.version, name).toBeGreaterThan(0);
+      }
+    }
+    const { provider: _maker, ...person } = (fixture(VIEWS[0] ?? "").published ?? {}) as Record<
+      string,
+      unknown
+    >;
+    expect(ArtifactPublishedFacts.parse({ ...person, by: "person" }).provider).toBeUndefined();
+  });
+
+  it("the records keep it per version and per URL page, tolerantly; its grammar is the one History's rows use", () => {
+    const version = {
+      version: 1,
+      digest: "d".repeat(64),
+      files: 1,
+      bytes: 10,
+      publishedAt: 1,
+      by: "agent",
+    };
+    expect(AppVersion.parse({ ...version, provider: "codex" }).provider).toBe("codex");
+    expect(AppVersion.parse({ ...version, provider: "no way" }).provider).toBeUndefined();
+    const link = {
+      artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+      title: "example.com",
+      url: "https://example.com/post",
+      version: 1,
+      by: "agent",
+      origin: { by: "agent", profiles: [] },
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    expect(PublishedLinkPage.parse({ ...link, provider: "codex" }).provider).toBe("codex");
+    expect(PublishedLinkPage.parse({ ...link, provider: 1 }).provider).toBeUndefined();
+    // one grammar: agent-index re-exports the leaf's schema, never a copy
+    expect(AgentProviderIdFromIndex).toBe(AgentProviderId);
   });
 });

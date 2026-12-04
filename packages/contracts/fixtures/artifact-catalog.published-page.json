@@ -1,5 +1,5 @@
 {
-  "//": "PB-8 — a desktop's slice holding a page it keeps and serves, as `field.artifacts.v1` replicates it: the declared kind and the target id ride it; its project never does (each answering door joins it from the session).",
+  "//": "PB-8 — a desktop's slice holding a page it keeps and serves, as `field.artifacts.v1` replicates it: the declared kind and the target id ride it; its project never does (each answering door joins it from the session). PB-8b: the maker (`published.provider`) rides it, as the session does.",
   "v": 1,
   "artifacts": [
     {
@@ -17,6 +17,7 @@
         "version": 1,
         "versions": 1,
         "by": "agent",
+        "provider": "claude",
         "kind": "page",
         "pageId": "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6",
         "sessionId": "01JF0000000000000000000SES",

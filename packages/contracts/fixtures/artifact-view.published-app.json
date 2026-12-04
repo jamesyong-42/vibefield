@@ -1,5 +1,5 @@
 {
-  "//": "PB-8 — a published APP: `published.kind` `app` (absent reads the same: everything published before PB-8 is an app, and fieldd's writer leaves it absent today), the icon word its publish named (`iconWord`, `AppIconWord`'s rule), and the icon it was dealt at that publish, whose `glyph` is the word when DESIGN.md §13 holds a glyph of that name. `servedBy` names the desktop whose listener serves its picture.",
+  "//": "PB-8 — a published APP: `published.kind` `app` (absent reads the same: everything published before PB-8 is an app, and fieldd's writer leaves it absent today), the icon word its publish named (`iconWord`, `AppIconWord`'s rule), and the icon it was dealt at that publish, whose `glyph` is the word when DESIGN.md §13 holds a glyph of that name. `servedBy` names the desktop whose listener serves its picture. PB-8b (2026-12-04; AP-D4 (a)): `published.provider` names the agent that published the version on show, recorded at the publish in the catalog's vocabulary (a History page's `provider`), so one seal reads both rows; present only when an agent published it.",
   "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB3",
   "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FB3",
   "title": "Trip Planner",
@@ -20,6 +20,7 @@
     "version": 3,
     "versions": 3,
     "by": "agent",
+    "provider": "claude",
     "kind": "app",
     "iconWord": "globe",
     "sessionId": "01JF0000000000000000000SES",

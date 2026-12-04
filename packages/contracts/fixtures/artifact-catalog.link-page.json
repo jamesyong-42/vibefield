@@ -1,5 +1,5 @@
 {
-  "//": "PB-8 — a desktop's slice holding a URL page: an entry of kind `link` with its `link` and no `url`. A reader drops a `link` entry that carries a `url`, or no `link` it can read; another entry of the slice stands.",
+  "//": "PB-8 — a desktop's slice holding a URL page: an entry of kind `link` with its `link` and no `url`. A reader drops a `link` entry that carries a `url`, or no `link` it can read; another entry of the slice stands. PB-8b: the maker (`published.provider`) rides it, as the session does.",
   "v": 1,
   "artifacts": [
     {
@@ -16,6 +16,7 @@
         "version": 2,
         "versions": 1,
         "by": "agent",
+        "provider": "claude",
         "kind": "page",
         "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
         "sessionId": "01JF0000000000000000000SES",

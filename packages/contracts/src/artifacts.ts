@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentProviderId } from "./agent-provider";
 import { AppIconWord, DealtIcon, type DealtIconSize, dealtIconPath } from "./dealt-icons";
 import { PlaceRef, ProjectKey } from "./project-places";
 import { MADE_APP_LIMITS, MADE_APP_OPEN, MESH_CONTROL_LIMITS } from "./registries";
@@ -173,6 +174,12 @@ export const ArtifactPublishedFacts = z
     /** PB-8 — the icon word an app's publish named (`PublishedIconWord`): its dealt icon's glyph when §13 holds one of
      * that name. Present on an app alone; absent when its publish named none. */
     iconWord: PublishedIconWord.optional().catch(undefined),
+    /** PB-8b (2026-12-04; AP-D4 (a): a page says what made it, with a seal) — the agent that published the version on
+     * show, as puppeteer names it: the catalog's id, the vocabulary of a History page's `IndexCatalogApp.provider`, so
+     * ONE seal reads both rows (a catalog row's `provider` first). Recorded at the publish from the calling run, never
+     * joined later. Present only when an agent published that version (`by: "agent"`); a person's publish names none.
+     * Either kind carries it; nothing reads it for an app today. Unreadable costs the field, never the row. */
+    provider: AgentProviderId.optional().catch(undefined),
     /** PB-3 — the version on show declares the app's data (its vibefield.app.json names a room or a collection), so
      * its private serve carries the data route (`/.vibefield/v1`). Never the route itself: its secret is per boot and
      * is never written down. */

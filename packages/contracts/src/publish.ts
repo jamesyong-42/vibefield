@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentProviderId } from "./agent-provider";
 import { AppTarget } from "./app-target";
 import {
   ARTIFACT_LIMITS,
@@ -63,6 +64,9 @@ export const AppVersion = z
     bytes: z.number().int().nonnegative(),
     publishedAt: z.number().int().nonnegative(),
     by: Publisher,
+    /** PB-8b (2026-12-04) — the agent that published this version, as puppeteer names it (`AgentProviderId`): the
+     * calling run's at the publish. Absent: a person published it, or it was kept before PB-8b. */
+    provider: AgentProviderId.optional().catch(undefined),
     /** PB-3 — this version's vibefield.app.json declares the app's data (a room or a collection): while it is on show,
      * the app's private serve carries `/.vibefield/v1`. */
     data: z.literal(true).optional().catch(undefined),
@@ -181,6 +185,8 @@ export const PublishedLinkPage = z
     version: AppVersionNumber,
     /** who published the URL on show */
     by: Publisher,
+    /** PB-8b — the agent that published the URL on show (`AppVersion.provider`'s rule) */
+    provider: AgentProviderId.optional().catch(undefined),
     origin: z
       .object({ by: Publisher, profiles: z.array(z.string().min(1).max(128)).max(16) })
       .passthrough(),

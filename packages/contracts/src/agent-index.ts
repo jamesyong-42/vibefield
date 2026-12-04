@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentProviderId } from "./agent-provider";
 import {
   ArtifactRootUrl,
   Blake3Hex,
@@ -63,14 +64,9 @@ export const AgentKind = z
   .regex(/^[a-z][a-z0-9-]*$/);
 export type AgentKind = z.infer<typeof AgentKind>;
 
-/** puppeteer's provider id (`AgentProviderIdSchema`, mirrored: the same
- * grammar, so a value that passes here passes there). Open. */
-export const AgentProviderId = z
-  .string()
-  .min(1)
-  .max(128)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
-export type AgentProviderId = z.infer<typeof AgentProviderId>;
+/** puppeteer's provider id: declared in agent-provider.ts since PB-8b (2026-12-04), a leaf artifacts.ts can import,
+ * and re-exported here. */
+export { AgentProviderId };
 
 /** puppeteer's profile id grammar (`AgentProfileIdSchema`, mirrored). */
 export const AgentProfileId = z
