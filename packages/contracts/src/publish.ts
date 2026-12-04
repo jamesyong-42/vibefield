@@ -282,13 +282,20 @@ export type ArtifactUnpublishOutput = z.infer<typeof ArtifactUnpublishOutput>;
 
 // ── PB-2 Share ──
 
-/** What a share opens: a published app (`artifactId`), or a page an agent made (`appId`, track MA) whose file
- * VibeField holds. A page that lives only as a link elsewhere has no door of ours. */
-export const ShareTarget = z.discriminatedUnion("kind", [
+/** A thing of either kind, the track's one word for it (the lead's ruling 1, 2026-12-04, R1 and R2): an APP is a row
+ * of the `artifact.*` doors (`artifactId`: a live server, a served folder, a published app); a PAGE is a row of
+ * `index.apps.*` (`appId`, track MA: an agent's artifact). Every door and port that names "the thing" (Share, the mark,
+ * the window, Install as App, the deal) takes this. */
+export const AppTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
   z.object({ kind: z.literal("page"), appId: MadeAppId }).passthrough(),
 ]);
-export type ShareTarget = z.infer<typeof ShareTarget>;
+export type AppTarget = z.infer<typeof AppTarget>;
+
+/** What a share opens: an `AppTarget`. A page shares only when VibeField holds its file; a page that lives only as a
+ * link elsewhere has no door of ours. Kept as an alias, the name PB-2 first drew. */
+export const ShareTarget = AppTarget;
+export type ShareTarget = AppTarget;
 
 /** `artifact.share.open`, `.close` and `.state`. `device` routes the call to the desktop that holds the app
  * (`federate`); absent, it is this desktop's. Open asks nothing more (AW-D4 (a)) and has no closing time (PB-D7 (b)). */

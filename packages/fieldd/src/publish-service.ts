@@ -472,6 +472,19 @@ export class PublishService {
     };
   }
 
+  /** PB-3's port (builder data's `ServedApps.app`, app-data-plane.ts): a published app as its data door reads it, the
+   * manifest's id as its key, its name, the version on show and that version's kept folder (whose `vibefield.app.json`
+   * the data door reads). The daemon's adapter adds the listener's port (`ArtifactService.keptIntent`) and, while it is
+   * shared, the public origin (`ShareService.publicOrigin`). Undefined for an app this desktop does not publish. */
+  servedApp(
+    artifactId: string,
+  ): { key: string; name: string; version: number; folder: string } | undefined {
+    const app = this.#apps.get(artifactId);
+    const shown = this.served(artifactId);
+    if (app === undefined || shown === undefined) return undefined;
+    return { key: artifactId, name: app.title, version: app.current, folder: shown.folder };
+  }
+
   /** Whether this desktop publishes the app. */
   has(artifactId: string): boolean {
     return this.#apps.has(artifactId);

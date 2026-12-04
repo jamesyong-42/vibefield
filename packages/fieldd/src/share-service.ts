@@ -275,6 +275,15 @@ export class ShareService {
     return { door: this.#doorView(shares), shares };
   }
 
+  /** PB-3's port: the origin a visitor reaches a shared app at (`https://<this Mac's MagicDNS name>`), while its share
+   * is routed (opening or on); otherwise undefined. Never the key: the origin is the door's, the path is the share's. */
+  publicOrigin(target: ShareTarget): string | undefined {
+    const view = this.view(target);
+    if (view.state !== "on" && view.state !== "opening") return undefined;
+    const host = this.#opts.door.host();
+    return host === undefined ? undefined : `https://${host}`;
+  }
+
   /** Whether an app's or a page's share stands (the rows' public mark). */
   isShared(target: ShareTarget): boolean {
     const id = shareTargetKey(target);

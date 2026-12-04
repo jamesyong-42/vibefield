@@ -184,6 +184,9 @@ describe("PB-2 — one public door, a secret path per share", () => {
     // the first reach ends: on
     f.tick(PUBLIC_SHARE.OPENING_MS);
     expect(f.shares.view(app(A))).toMatchObject({ state: "on", link });
+    // PB-3's port: the origin while it is routed, none for an app not shared
+    expect(f.shares.publicOrigin(app(A))).toBe(`https://${HOST}`);
+    expect(f.shares.publicOrigin(app(B))).toBeUndefined();
     // a second press keeps the key
     expect((await f.shares.open(app(A))).link).toBe(link);
     expect(store.records).toHaveLength(1);

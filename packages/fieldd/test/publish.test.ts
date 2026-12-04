@@ -284,6 +284,21 @@ describe("PB-1 — publish keeps a version and serves it", () => {
     expect(readdirSync(join(w.store, first.id))).toHaveLength(1);
   });
 
+  it("answers PB-3's port with the version on show's folder, and nothing for an app it does not publish", async () => {
+    const w = world();
+    const dist = write(join(w.root, "dist"), {
+      "index.html": INDEX,
+      "vibefield.app.json": JSON.stringify({ name: "Trip Planner" }),
+    });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    const served = w.publish.servedApp(id);
+    expect(served).toMatchObject({ key: id, name: "Trip Planner", version: 1 });
+    expect(readFileSync(join(served?.folder ?? "", "vibefield.app.json"), "utf8")).toContain(
+      "Trip Planner",
+    );
+    expect(w.publish.servedApp("01ARZ3NDEKTSV4RRFFQ69G5FAZ")).toBeUndefined();
+  });
+
   it("keeps at most VERSIONS_KEPT versions, dropping the oldest", async () => {
     const w = world();
     const dist = write(join(w.root, "dist"), { "index.html": INDEX });

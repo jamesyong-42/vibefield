@@ -14,6 +14,7 @@ import {
   ServeConfig,
 } from "../src/mgmt";
 import {
+  AppTarget,
   ArtifactPublishInput,
   ArtifactVersionsResult,
   cameThroughPublicDoor,
@@ -22,6 +23,7 @@ import {
   readPublishManifest,
   SHARE_STATES,
   ShareBoard,
+  ShareTarget,
   ShareView,
 } from "../src/publish";
 import { APP_PUBLISH, PUBLIC_SHARE, TAILNET_SCOPES } from "../src/registries";
@@ -30,6 +32,20 @@ import { TOOL_SCHEMAS, TOOLS, toolRow } from "../src/tools";
 const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const key = "k4fh2q7xwmrb5d3nyc6ta2pz4e";
 const digest = "8f3c2a7d9b1e4f6a0c5d8e2b7a9f1c3e5d7b9a1c3e5f7d9b1a3c5e7f9d1b3a5c";
+
+describe("AppTarget — the one word for a thing of either kind (the lead's ruling 1)", () => {
+  it("reads an app by its artifactId and a page by its appId, and ShareTarget is the same schema", () => {
+    expect(AppTarget.parse({ kind: "app", artifactId: id })).toEqual({
+      kind: "app",
+      artifactId: id,
+    });
+    const page = { kind: "page", appId: "a".repeat(64) };
+    expect(AppTarget.parse(page)).toEqual(page);
+    expect(AppTarget.safeParse({ kind: "app", appId: "a".repeat(64) }).success).toBe(false);
+    expect(AppTarget.safeParse({ kind: "page", artifactId: id }).success).toBe(false);
+    expect(ShareTarget).toBe(AppTarget);
+  });
+});
 
 describe("PB-1 — the manifest, as publish reads it", () => {
   it("reads id, name and fallback beside today's network, and passes every other field", () => {
