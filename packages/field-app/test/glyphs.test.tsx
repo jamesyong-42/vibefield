@@ -373,9 +373,6 @@ describe("the glyph set", () => {
     // desktop's sessions orbiting its circle are the map's geometry, placed by its layout (`devices/map-layout.ts`) —
     // one file, two <svg>; its marks stay the OS marks and FieldGlyph. The phone's mark joins the OS marks beside the
     // others in their construction (`PhoneMark`), until The Device Mark is ruled — os-marks.tsx's second.
-    // A3 (DESIGN.md §13 "The star of Favorites is not a name in the set either", 2026-12-03): the App Window's star,
-    // one filled path, drawn on the Apps shelf's Favorites head and a favorite page's disc — one file, one <svg>,
-    // until the set takes a star.
     const allow = new Map<string, number>([
       // TS-D4 (DESIGN.md §13): Tailscale's logomark, a vendor mark kept exact
       ["account/tailscale-mark.tsx", 1],
@@ -383,7 +380,6 @@ describe("the glyph set", () => {
       ["field/desk/bar/KindGlyph.tsx", 1],
       ["field/desk/peers/PeersView.tsx", 1],
       ["frame/HistoryImportSign.tsx", 2],
-      ["frame/apps/FavoriteStar.tsx", 1],
       ["devices/DevicesView.tsx", 2],
       ["godview/os-marks.tsx", 2],
       ["godview/profiles-column/BandsCircle.tsx", 1],

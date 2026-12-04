@@ -16384,7 +16384,10 @@ So the `kindle` that `thinking-roled-agents.md` §17 named is not added.)*
 *(2026-12-03, IN-2: **`star`** joins the set, the 73rd: Favorites, which is Keep renamed (AW-D6 (a), AW-D7 (a)), the app
 window's star after its name at 16 and the card's at 15. An Instrument glyph: a five-point star whose points are the
 design page's. Off it is the outline; on, its HOST fills it in the same ink (`fill: currentColor` on the host's rule),
-so the glyph carries no state. It is not among the phone's picks: the iPhone draws its own star.)*
+so the glyph carries no state. It is not among the phone's picks: the iPhone draws its own star.
+*2026-12-04, IN-2 wiring:* the Apps shelf's star of Favorites (Favorites' head, a favorite page's disc), which A3 drew as
+an exception outside the set until the set took a star, is now this glyph, filled by its host (`FavoriteStar`); the
+exception's paragraph is retired.)*
 
 **Chosen 2026-09-24 (James, from the Field Glyphs page; `tooling/glyphs/picks.json` is the record).**
 Every functional icon the chrome draws — the line's create and the views track, the head's name
@@ -16410,12 +16413,6 @@ turns to −11° and rises 1.5, in 180ms on the pop curve; reduced motion (M6), 
 is the only paper on the glass, and the one exception to this section's law: a small component of
 the bar (`PaperCard`), not a name in the set, in the card's inks and not `currentColor`, drawn
 nowhere else, and it carries no state.
-
-**The star of Favorites is not a name in the set either** (*added 2026-12-03, track AP, A3*): The App Window's own
-star (AW-D6 (a)), its one path filled in `currentColor` (`FavoriteStar`), drawn on the Apps shelf's Favorites head and
-on a favorite page's disc (§8 "Artifacts — the Artifacts shelf's contents", as amended that day). It marks a place and
-carries no state; the window's star button, which is on or off, is the window's to draw. When the set takes a star,
-this one becomes it.
 
 **Sizes** are the host's, by CSS: 12 (captions) · 13–16 (row controls; the pill's package at 15) ·
 18 (the Settings rail, the line's snapshot, the package circle and its sheet's row, the Me menu) ·

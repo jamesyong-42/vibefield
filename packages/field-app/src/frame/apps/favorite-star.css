@@ -1,0 +1,9 @@
+/* the star of Favorites: §13's `star`, filled in the ink it stands in (its stroke a little finer than the set's, as the
+   shelf's own star was drawn) */
+.vf-favorite-star path {
+  fill: currentColor;
+}
+
+.vf-favorite-star g {
+  stroke-width: 1.2;
+}
