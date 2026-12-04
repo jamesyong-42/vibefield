@@ -5,7 +5,10 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-04, on `b1029e767`, after M605: tracks GP's and LG's lines alone (GP's block in §2, their
+> Last rewritten: 2026-12-04, on (hashes at the land), after M617: track AT's lines alone (§1's live program and a
+> dated mark on its heads, the AT block in §2, its lines in §5, §6 and §7, its row in §8), made from the Apps Track's
+> own ledger entries (M607…M617), its slices' commits and their builders' reports. Nothing else was read again. The
+> rewrite before it: 2026-12-04, on `b1029e767`, after M605: tracks GP's and LG's lines alone (GP's block in §2, their
 > lines in §6 and §9, their rows in §8), made from M605's own ledger entry. Nothing else was read again. The rewrite
 > before it: 2026-12-03, on `986456e27`, after M604: the Electron pin alone (§7's new row and its three lines
 > in §6), made from M604's own ledger entry. The rewrite before it: 2026-11-30, on
@@ -66,6 +69,8 @@
   block in §2, and those with no track are in the Fixer's block. Next: the following landings on that head (§3).
   *Corrected 2026-11-18: this line still read the heads of the morning of 2026-11-17 (main = origin/main
   `63c128fd7`, M340) after main moved to `8064bbdec` that day; it was not rewritten at that push.*
+  *Marked 2026-12-04, at the Apps Track's records: these heads were not read again. Main's tip at the Apps Track's
+  land, and the ledger's last entry there (M617), are the land's: (hashes at the land).*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -75,7 +80,9 @@
   landed 2026-11-18)**, **MK (the plugin market, ruled 11-11 and 11-12; landed on James's word but for MK-7: MK-1 in
   M303 on 11-14, the rest in M308 on 11-15, and its follow-ups in M309, M314, M315, M317, M323, M324 and M326)**,
   **HR (one road for agent history, ruled 11-26; landed 2026-11-30 as one train with rosetta 0.1.12 and
-  puppeteer 0.4.17, M587…M601)**,
+  puppeteer 0.4.17, M587…M601)**, **AT (the Apps Track: publish, share and an app's data; apps as icons and pages as
+  cards on one shelf; the app's own window; Install as App; ruled 12-03, built 12-04, M607…M617, its wiring slices
+  still running)**,
   the release rails, the EL8 watch, the fixer, upstream.
   The first-beta blockers are §3 item 7. Everything valid but unscheduled is §4.
 
@@ -2066,6 +2073,30 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - After it: the marks in ICE's copy and hand targets; the night's and the hatch's engine (`star-spark.js`) and the
   desk's at-work star onto the WebGPU engine; the phone's Metal port takes the precise hash.
 
+**AT — the Apps Track (Publish and Share, Apps and Pages, The App Window, Install as App)** · lane `/Volumes/SamsungRed/lanes/at` · law DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", "The dealt icon", "What a session made, in the pane's other corner", "The app's window", "The phone's Apps", §9 "The shelf's islands", "Share's words", "The app's window", "Install as App"; DECISIONS PB, AP of *Apps and Pages*, AW, IN, AT and the lead's rulings 1 and 2
+- Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built 2026-12-04 by seven builders in parallel,
+  stacked onto main `6faba42c4`; landed as M607…M617 (hashes at the land). Nothing of it was seen running, on a phone
+  or over a live tailnet, and the public door was never opened on a real tailnet.
+- **Built:** PB-1 publish (an agent's built folder kept as a version, its versions doors), PB-2 Share (one public door
+  per Mac, Share's four doors), PB-3 the data service and `vf.js` (behind one port), AP-2 the dealt icon and IN-1 the
+  Mac icon file, AP-3 the Mac's shelf on islands (apps as icons, pages as cards, Favorites and Recent for both, Live
+  holding only serving by hand), AP-6 a session's stack, AP-3 and AP-4 on the iPhone (pages on islands, the open app's
+  frame, a kept store per app), DS-9 the page proxy, IN-2 the app's window, IN-3 and IN-4 the app writer and the shim
+  host, and an installed page staying open (AT-D2 (a)). The word for an app or a page is one `AppTarget` in contracts.
+- **Still running when these lines were written (wiring slices; the lead amends M615…M617 as they land):** the window
+  meeting the installer (`openInShim` in place of `appWindowsUnbuilt`), Share, Versions and the dealt icon in the
+  window's card (`APP_WINDOW_PORTS_NOT_YET`); publish meeting data (`ServedApps` filled and the published serve
+  carrying `appApi`, with the stranded-serve mend: the route's per-boot secret moves the serve id at every boot); the
+  installed copy following its app (`appRemoved` from an unpublish); the record's seal (ruling 2); the phone reading
+  apps (`artifact.subscribe` through its home, ruling 1's R5).
+- **Next after them:** RO-41's release (rosetta 0.1.13, in preparation) and VibeField's EL8 to it, then the publish's
+  icon word read onto the row and handed to the deal as the glyph's word (AP-D2 (a)); the one Keep → Favorites rename
+  of identifiers and Keep's refusal words (the wire keeps `kept`); a page's preview on the window's card (R6); PB-3's
+  public route (a deliberate widening of `PublicServeRoute`). **DEFERRED:** PB-4…PB-7 (an agent as an app's AI,
+  invites, code behind an app, the cloud), their marks picked ahead.
+- **Open, for a landing smoke on a linked Mac:** whether E3 admits this Mac's own node (if not, this Mac's own apps say
+  "Can't reach" in their window, and Open in Browser stays in ⋯).
+
 ## 3 Next — queued, in order
 
 1. `nightly-20261028` and round 3 (prod-builder), after a green verify on origin's head.
@@ -2246,6 +2277,16 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 
 ## 5 Owed by James — live surfaces only
 
+- **The Apps Track's live proofs** (§2's AT block; nothing of the track was seen running): a public link working on
+  his tailnet with Funnel turned on (PB-2's "Then": a phone with no Tailscale scans the code and opens the app; the
+  public door was never opened on a real tailnet); a Developer ID trial of an installed app (a packaged, signed and
+  notarized VibeField hosting an app it installed, Install as App's open point C3); a linked Mac opening one of its own
+  apps in its window (whether E3 admits its own node); his eye on the shelf, the app's window and the phone's frame in
+  the running app, by day and by night.
+- **Left on his Mac by Install as App's checks, each his to move aside:** the trial app in
+  `~/Applications/VibeField Trial Apps` (left until his word at checks C6 and C7, 2026-12-03), and one preferences file
+  macOS wrote for the IN-4 probe's host, `~/Library/Preferences/dev.vibefield.trial.shimprobe.plist` (149 bytes); the
+  probe's own apps ran, so LaunchServices may list them.
 - **HR's live proofs** (§2's HR block, "Owed by James"): a real Claude Code at a rewind, a compaction and a `/clear`
   and Codex live (the hermetic run waits for his sign-in in its own home); the restart figures and the thread's frame
   rate on his own history; a recorded video in the packaged app and on the phone; the app with one profile and
@@ -2612,6 +2653,45 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   (`ArtifactPreviewCaptureError: artifact did not return a capturable page` on every leg); it was green at M604's
   landing run with the Mac idle. Not attributed further (M605's gates).
 
+**The Apps Track (AT), as each slice's report names what it found and left (2026-12-04; LANDED M607…M617)**
+- A published app's serve and a per-boot value: the data route's secret is per fieldd boot, so a serve carrying it is a
+  new serve at each boot; the Hub retires only the serve ids it recorded and the floor outlives fieldd, so the previous
+  boot's `artifact-<id>-*` serve would stay on the app's port and the next add fail `CONFLICT`. Mend it in the change
+  that hooks the route (persist the last id and retire it at boot, or sweep the ids that are not current) — LANDED
+  M607, M609.
+- A new version re-points a published app's private serve by remove-before-add, so its open private connections drop
+  at a version change (truffle's `serve.update` could carry private serves later); the copy rides the files worker's
+  20 s bound, so a very large folder on a slow disk can time out — LANDED M607.
+- `agent-session.test.ts` with eight other fieldd files printed nothing for 20 minutes under a load of 226 and was
+  ended; it passed alone after, so whether anything of the track played a part is not known — LANDED M607.
+- `subscription-admission.ts`'s header comment still says 36 closed keys and 316 holders; the table and its test say
+  37 and 324 — LANDED M608; DECISIONS item 476.
+- `fieldd/src/artifact-service.ts` imports `renameSync` and never uses it; `settings-doc.ts`'s unused `cfg` in its constructor (both
+  before the track) — LANDED M607, M610.
+- LAYOUT's `ARTIFACT_MADE_PREVIEWS_DIR` note says the previews serve carries made apps' previews alone, which is true
+  again since ruling 1 (no dealt icon goes there): read it at the next pass — LANDED M610.
+- Two Macs dealing one page at once: each answers the face it wrote and Loro keeps one, so an installer on the losing
+  Mac may write its icon file with the face that did not stand (untested, the window is the seconds before the
+  merge) — LANDED M610.
+- `artifact.subscribe` re-sends the whole app list whenever any star or open moves, a page's open included (one
+  listener set for both kinds); a per-kind listener would cut it — LANDED M611.
+- Two stars: the Mac shelf's `FavoriteStar.tsx` (one filled path, allow-listed in `glyphs.test.tsx`, a §13 note) stands
+  beside the kit's `star` glyph (IN-2); its body becomes the glyph and its note and row drop — LANDED M611, M615.
+- Keep's identifiers (`MadeAppKeptIntents` now holds apps too) and Keep's refusal words wait for the one rename to
+  Favorites; the wire keeps `kept` — LANDED M611; DECISIONS MA.
+- The catalog's search field draws white on the night stage (as before the track) — LANDED M611.
+- The kit: its faint words' table (`KitFaintWordsTests`) still names `AppsFolderViews.swift`, which A3 moved, so it reads
+  red on this tree (mended on the phone's later slice); `RosterDialTests`' timing row is flaky under load;
+  `FieldWebAppHost.swift:153` warns a delegate method nearly matches (before the track); §8's "A folder, open" stands
+  as history — LANDED M613.
+- A warm-hidden app window is still a window, so `window-all-closed` waits up to 10 minutes after the last visible
+  window closes, delaying the updater's silent apply and the away notice; a quit cancelled at the census gate leaves the
+  window host quitting, so a later ⌘W destroys rather than hides until the next launch — LANDED M615.
+- `census:assert --strict` is red until its baseline names the window's three new outputs (the preload, the html and
+  the strip's assets); `pnpm build`'s verifiers expect them and were not run — LANDED M615.
+- A development build's installed app, opened while dev VibeField is not running, starts bare Electron's default app;
+  `installed-apps-codesign.test.ts` skips in a tree whose Electron package carries no binary — LANDED M616.
+
 ## 7 Upstream and pins
 
 | Plane | Pin (the manifests) | Note |
@@ -2620,7 +2700,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 | ghosttea | 0.16.3 on cargo (`=0.16.3`), npm and Swift. The desktop renderer keeps its canvas across session switches and reuses recent routed attachments. Swift uses Truffle 0.7.29, with control protocol 1.20 and libghostty-vt 1.0 (Ghostty `0fa3d577`). | the EL8 of 11-23 (0.16.2 on 11-22, 0.16.1 on 11-21, 0.16.0's: 11-18; 0.15.0's: 11-12; 0.14.0's: 11-02, LANDED "EL8 — Ghostty 1.4"); no checkout needed; `../ghosttea-0.11.2` is only the overlay's coordinate |
 | ICE | `@vibecook/ice` 0.24.0 exact (overrides row; the lock's `79fe36ca`, the release commit, and tag v0.24.0 on the merge `d43480ed`) · strata 0.13.0 via ICE · `loro-crdt` ^1.13.8, one resolution | the EL8 of 12-04 (0.23.0's and 0.22.0's: 11-26; 0.21.0's: 11-25) |
 | puppeteer | `@vibefield/puppeteer-*` 0.4.17 exact (the lock's `2dd6bdd0`, v0.4.17, the release #139; the views patch carried, renamed to 0.4.17, its text unchanged) | the EL8 of 11-29 (`4a31633602`, landed 2026-11-30 with track HR, M587…M601): 0.4.16 (`6e80d32e`, the release #132), never pinned here, rides with it: `session:forked` and a forked Claude session's id at the host, a fresh Kimi or Antigravity run's id provisional until it binds, a Claude `/clear` made while no host listened replayed at the next attach, a thread inside a managed Codex TUI followed, a managed profile's run owning its root; and 0.4.17's own (#138): a Codex app-server is ready once its socket accepts. After the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.15": a long paste Claude Code wraps is confirmed, and a reply stopped with Esc ends its turn), after the EL8 of 11-25 (LANDED "EL8: puppeteer 0.4.14": a briefed Grok run's MCP servers stay on the session its native viewer joins), after the EL8 of 11-24 (LANDED "EL8: puppeteer 0.4.13": 0.4.12, never pinned here, rides with it: a pane's context ring and running time, a session's usage carried by its host, the Grok adapter's session title; and 0.4.13's own: the spend view names a row by its title, a resumed Codex thread keeps its name), after the EL8 of 11-23 (LANDED "EL8: puppeteer 0.4.11": a session's own title names its row), after the EL8 of the same day (LANDED "EL8: puppeteer 0.4.10": the runtime's identity monitor, a sign-in's plan read again as it ages), after the EL8 of 11-22 (LANDED "EL8: puppeteer 0.4.9": the Codex adapter names the model switch), after the EL8 of 11-21 (LANDED "EL8: puppeteer 0.4.8"), after the EL8 of 11-20 (LANDED "EL8: puppeteer 0.4.7": 0.4.5 and 0.4.6, never pinned here, ride with it), the EL8 of 2026-11-18 (M436, `9c9d0181b`; LANDED "EL8: puppeteer 0.4.4": 0.4.3, never pinned here, rides with it), the EL8 of 2026-11-17 (M356, `787552155`; LANDED "EL8: puppeteer 0.4.2": 0.4.1, never pinned here, rides with it) and the EL8 of 11-10 (LANDED "EL8 — puppeteer 0.4.0"; RD-5a-2 `a04850e29` took it exact at 0.2.3); `../puppeteer` is the overlay's coordinate · *Corrected 2026-11-18: this row still said 0.4.0 after M356 moved the pin to 0.4.2 on 2026-11-17.* |
-| rosetta | `@vibefield/rosetta-protocol` / `-room` 0.1.12 exact · the kit's `RosettaClient` 0.1.12 exact (`let rosettaRelease`; the split of 2026-11-14 ENDED: the three name one revision again) · rosettad built from `../rosetta-pin` at `594be3cb5` (protocol and store schema 30) · MIT | the EL8s of 11-29, landed 2026-11-30 with track HR (M587…M601): the npm plane and rosettad (`9ba2fb8d44`; v0.1.12 = npm-v0.1.12 = `594be3cb5`, rosetta PR #68): an enrollment record of format 2 names stores of sources with filters, one engine per store, with the store routes; the split at the first start on a format-2 record over a single-store data root is ONE WAY (no older rosettad or VibeField reads that data root after); a session read and followed by turns; the conversation view (`@vibefield/rosetta-room/conversation`); a member read by byte ranges; Claude Code's normalizer 39 → 40, Codex's 22 → 23. Then the Swift plane (`a54a7ed966`): turns, ranged members and a video fed to AVFoundation from those reads. The two 0.1.12 release-age rows went at 2026-12-01T02:48Z, after their day, in a commit of their own (`c7af21fc8d`, landed with the train). The Atlas check was waived for 0.1.12 by James (DECISIONS HR, HR-Q21) and is owed as the first follow-up on rosetta's main. After the EL8 of 11-24 (M556 `1359a8956`; LANDED "EL8: rosetta 0.1.11": the worktree ledger's two host doors, wrapped diff lines, an agent consented after the first import read as an import), after 0.1.10 at `83865a707` on 11-23 (`4968b7f26`: resumable ingestion and bounded shutdown) and the EL8 of 11-23 (M538; LANDED "EL8: rosetta 0.1.9, and IM-1": the room's `importSign`, `/api/status`'s `storage` and `memory`), after the EL8 of 11-21 (M495 `6383c825e`; LANDED "EL8 — rosetta 0.1.8": Antigravity 1.4.12's writer read) and EL8 11-14 (`ed67b0c5b`, M301; 0.1.6 at `31abf8792` → `ea26b0464`, M296, 11-13; 0.1.5 at `68b80fb95`, M230, 11-08); npm and the daemon archives released (v0.1.9), Swift at v0.1.6; adopting the archives remains RD-D7; the Swift row is PAID on vf-m2 by item 257 (M233 `b3a5930b2`); its exact-tree witness stays the old mini's · *Corrected 2026-11-23: this row still said 0.1.7 after M495 moved the pin to 0.1.8 on 2026-11-21.* · *Corrected 2026-11-24: this row still said 0.1.9 at `c5eaded1d` after `4968b7f26` moved the pin to 0.1.10 on 2026-11-23; "npm and the daemon archives released (v0.1.9)" in it is v0.1.11 now.* · *2026-11-30: its "Swift at v0.1.6" is v0.1.12 now (the Swift plane's EL8, `a54a7ed966`).* |
+| rosetta | `@vibefield/rosetta-protocol` / `-room` 0.1.12 exact · the kit's `RosettaClient` 0.1.12 exact (`let rosettaRelease`; the split of 2026-11-14 ENDED: the three name one revision again) · rosettad built from `../rosetta-pin` at `594be3cb5` (protocol and store schema 30) · MIT | the EL8s of 11-29, landed 2026-11-30 with track HR (M587…M601): the npm plane and rosettad (`9ba2fb8d44`; v0.1.12 = npm-v0.1.12 = `594be3cb5`, rosetta PR #68): an enrollment record of format 2 names stores of sources with filters, one engine per store, with the store routes; the split at the first start on a format-2 record over a single-store data root is ONE WAY (no older rosettad or VibeField reads that data root after); a session read and followed by turns; the conversation view (`@vibefield/rosetta-room/conversation`); a member read by byte ranges; Claude Code's normalizer 39 → 40, Codex's 22 → 23. Then the Swift plane (`a54a7ed966`): turns, ranged members and a video fed to AVFoundation from those reads. The two 0.1.12 release-age rows went at 2026-12-01T02:48Z, after their day, in a commit of their own (`c7af21fc8d`, landed with the train). The Atlas check was waived for 0.1.12 by James (DECISIONS HR, HR-Q21) and is owed as the first follow-up on rosetta's main. After the EL8 of 11-24 (M556 `1359a8956`; LANDED "EL8: rosetta 0.1.11": the worktree ledger's two host doors, wrapped diff lines, an agent consented after the first import read as an import), after 0.1.10 at `83865a707` on 11-23 (`4968b7f26`: resumable ingestion and bounded shutdown) and the EL8 of 11-23 (M538; LANDED "EL8: rosetta 0.1.9, and IM-1": the room's `importSign`, `/api/status`'s `storage` and `memory`), after the EL8 of 11-21 (M495 `6383c825e`; LANDED "EL8 — rosetta 0.1.8": Antigravity 1.4.12's writer read) and EL8 11-14 (`ed67b0c5b`, M301; 0.1.6 at `31abf8792` → `ea26b0464`, M296, 11-13; 0.1.5 at `68b80fb95`, M230, 11-08); npm and the daemon archives released (v0.1.9), Swift at v0.1.6; adopting the archives remains RD-D7; the Swift row is PAID on vf-m2 by item 257 (M233 `b3a5930b2`); its exact-tree witness stays the old mini's · *Corrected 2026-11-23: this row still said 0.1.7 after M495 moved the pin to 0.1.8 on 2026-11-21.* · *Corrected 2026-11-24: this row still said 0.1.9 at `c5eaded1d` after `4968b7f26` moved the pin to 0.1.10 on 2026-11-23; "npm and the daemon archives released (v0.1.9)" in it is v0.1.11 now.* · *2026-11-30: its "Swift at v0.1.6" is v0.1.12 now (the Swift plane's EL8, `a54a7ed966`).* · **Next (track AT, 2026-12-04):** RO-41, the publish's icon word, waits on rosetta 0.1.13 (in preparation to carry it) and VibeField's EL8 to it: the two npm rows and rosettad move (the Swift client mirrors no library entry, so `let rosettaRelease` need not), the projection schema goes 30 → 31 and Claude Code's normalizer 40 → 41 (the protocol stays 30), so every user root takes one `rosettad rebuild`, which fieldd's supervisor already runs on the mismatch; then `index-apps.ts` reads `icon` onto the row and the deal takes it as the glyph's word (AP-D2 (a)). |
 | mille | `@vibecook/mille` and `mille-ui` 0.3.6 exact (the overrides rows; the lock's `85c35e7d`, tag v0.3.6) | the EL8 of 2026-11-17 (M359, `0d1e63b07`; LANDED "EL8 — mille 0.3.6"): RD-5's exit for mille's npm plane, and FS-1b's sibling window closed; `../mille-pin` is the overlay's coordinate · *Corrected 2026-11-18: this row still said `link:../mille-pin` at `c8160d5` and no release past v0.3.4 after M359 moved mille to npm 0.3.6 on 2026-11-17.* |
 | agent-browser | 0.41.0, tag `1453dd37` — RECORDED, not installed (contracts' `pages-record.ts`, EY-0); the install is EY-1's (ask 2 A) | upstream #2445 (`53384771`, merged 2026-11-15), the fix for the event gate behind K1's Path 1 red, was in no release at the 2026-11-17 read (latest 0.43.0); the move off 0.41.0 is a later EL8, to the first release that carries it · *Corrected 2026-11-25: this row said "RECORDED, not installed" after EY-1 1a's EL8 installed 0.41.0 (2026-11-24). 0.41.0 is installed and pinned (`apps/desktop/package.json` and the lock, preflight's pin tie through `scripts/pages-pin.mjs`, wall R33), and its release binary is never started: the engine main starts is the pin's build from source (`pages-record.ts` `sourceBuild`). A packaged app carries no engine yet (1b-ii), so a package has no pages.* |
 | rustc | 1.99.1 (`rust-toolchain.toml`) | EL8 |
@@ -2651,7 +2731,13 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
   filed: RO-8 (retire/forget a runtime), RO-11 (`/ws/meta`'s removal event and resumable stamp,
   DS-6's follower's ask; DS-7 landed without it, the follower still diffs snapshots), RO-17…RO-23, and RO-10's
   follow-ups. RO-4's remainder is adopting the released daemon archives (RD-D7). RO-31 (a copy port in rosetta's room;
-  History's Copy waits on it, HN-5).
+  History's Copy waits on it, HN-5). **RO-41** (track AT, drafted 2026-12-03, not filed): rosetta keeps the publish's
+  icon word (`icon`, else `favicon`, trimmed and lower-cased, at most 40 bytes, a republish naming none keeping the
+  latest that did), evidenced in rosetta's own census (`groundtruth/claude-code`: `icon` observed 4, `favicon` 46). Its
+  patch is one commit on a local clone at the pin (`6b627a4`, parent `594be3c`; rosetta's workspace tests 2,880
+  passed, clippy clean); filing and the release (0.1.13, in preparation) are VF-PM's. Found there, rosetta's own: its
+  CI command `cargo test --all-features` writes four untracked `bindings/` folders into the tree; the committed
+  `clients/ts/generated/ReloadedStore.ts` is behind its Rust comment; its `CLAUDE.md` still says "Projection schema 13".
 - Upstream, read on GitHub 2026-11-23 23:47Z: main is `c5eaded1d`, "Release 0.1.9 (#61)", tagged `v0.1.9` and
   `npm-v0.1.9` and pinned here the same day (M538). 0.1.9 carries #60 (`f2809e3`): the room's R11 `importSign`,
   which History's circle draws (IM-1), and `/api/status`'s `storage` and `memory`. 0.1.8 (#58 and #42, the
@@ -2728,6 +2814,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | DV — where agents live | LANDED 2026-12-01 (DV-D1…DV-D4 A, ruled on the page *Where Agents Live*): DV-1…DV-6, M603 | DESIGN.md §8 "The Devices map — the frame's third popup", "By machine", "The phone's corner"; DECISIONS DV | the two-desktop run · *The Device Mark*'s forms through the `machine` seam · the column's pills past the room · the phone's sheet map (§6) |
 | GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605); GP-5, GP-6, GP-7 landed 12-04 (M606) | DESIGN.md §2.10, §8; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | what a mark at work costs (GP-D5: ICE's I63-d) · the night's and the hatch's engine |
 | LG — the liquid glass | BUILT; LG-1 landed 12-03 (M605) | DESIGN.md §5 "The liquid glass"; DECISIONS LG | James's eye on it in the app; the tint and the settle's snap |
+| AT — the Apps Track (PB, AP of *Apps and Pages*, AW, IN) | ACTIVE; ruled 12-03, built 12-04: PB-1…PB-3, AP-2, AP-3, AP-4, AP-6, DS-9, IN-1…IN-4 (M607…M617); its wiring slices still running; PB-4…PB-7 DEFERRED | DESIGN.md §8/§9 (the shelf, the dealt icon, a session's stack, the app's window, the phone's Apps, Share's and Install as App's words); DECISIONS PB, AP, AW, IN, AT and the lead's rulings 1 and 2 | the wiring slices (§2's AT block) → RO-41 on rosetta 0.1.13 and its EL8 → the Keep → Favorites rename |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |
