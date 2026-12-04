@@ -5,7 +5,7 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-04, on (hashes at the land), after M619: track AT's lines alone and its EL8 to rosetta
+> Last rewritten: 2026-12-04, on `2541bff7e`, after M619: track AT's lines alone and its EL8 to rosetta
 > 0.1.13 (§1's live program and a dated mark on its heads, the AT block in §2, its lines in §5, §6 and §7 with
 > rosetta's row, its row in §8, its question in §9), made from the Apps Track's own ledger entries (M607…M619), its
 > slices' commits, the EL8's body and their builders' reports, read again after its last slices joined. Nothing else
@@ -72,7 +72,8 @@
   *Corrected 2026-11-18: this line still read the heads of the morning of 2026-11-17 (main = origin/main
   `63c128fd7`, M340) after main moved to `8064bbdec` that day; it was not rewritten at that push.*
   *Marked 2026-12-04, at the Apps Track's records: these heads were not read again. Main's tip at the Apps Track's
-  land, and the ledger's last entry there (M619, the Swift plane's EL8), are the land's: (hashes at the land).*
+  land, and the ledger's last entry there (M619, the Swift plane's EL8), are the land's: the commit after
+  `2541bff7e`, which writes the records' hashes.*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -2079,8 +2080,8 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built 2026-12-04 by seven builders in parallel,
   stacked on main `6faba42c4` and re-based onto `43661303e` (M606's land) before its own, with the lead's wiring
   where slices met; landed as M607 on, at the land's tip
-  (hashes at the land). Nothing of it was seen running, on a phone or over a live tailnet; the public door was never
-  opened on a real tailnet. On the re-based tip, on this Mac: every stage of `pnpm verify` green, each alone; the
+  (the commit after `2541bff7e`). Nothing of it was seen running, on a phone or over a live tailnet; the public
+  door was never opened on a real tailnet. On the re-based tip, on this Mac: every stage of `pnpm verify` green, each alone; the
   landing gates with the screen locked, sixteen of nineteen green, `smoke:pages` blind (no engine source build
   named), `smoke:studio` red on its window's show, and `smoke:canvas` red on two rows that main itself is red on
   in the same state; the two are owed a re-run awake (LANDED M617). The proof is the test Mac's whole

@@ -72087,7 +72087,8 @@ eight Opus builders built the slices, a worktree each, joined by cherry-pick.
 
 ## PB-1 — Publish: an agent's built folder kept as a version, served from VibeField's own copy for life (M607)
 
-**(hashes at the land) · 3 commits, written 2026-12-04 (UTC), by subject, oldest first:** "PB-1, PB-2: contracts first —
+**`7be0bcb97`, `deed5f3f7`, `c833f2bd7`
+· 3 commits, written 2026-12-04 (UTC), by subject, oldest first:** "PB-1, PB-2: contracts first —
 the published app, its versions, the five tools, Share and the public door's floor seam" (shared with PB-2, M608) ·
 "PB-1: Publish — an agent's built folder kept as a version, served from VibeField's own copy" · "PB-1: gen — the served
 tool schemas carry `skipped`, as the contracts commit's outputs declare it".
@@ -72104,7 +72105,8 @@ tailnet.** No landing smoke (`pnpm gate:landing`) has been run on the stack. *Co
 last pass):* the landing gates ran on this Mac at the stack's hundred and fourteenth commit, fifteen of nineteen
 green, one blind and three red on a locked screen, owed a re-run awake; M617 says each. No person watched them, so
 the first of the two facts stands as written. The lane's one proof is the whole
-`pnpm verify` on the test Mac at the landing tip, ordered by the PM: (hashes at the land). What single stages said
+`pnpm verify` on the test Mac at the landing tip, ordered by the PM: the commit after `2541bff7e`, which writes these
+hashes and cannot name itself. What single stages said
 before it, all on this Mac and none of them the proof, is in M617.
 
 - **What a person can do (through an agent; no screen draws it in this slice):** ask an agent to publish a BUILT folder.
@@ -72134,7 +72136,8 @@ before it, all on this Mac and none of them the proof, is in M617.
 
 ## PB-2 — Share: one press opens a secret path on the Mac's one public door, until Stop (M608)
 
-**(hashes at the land) · 6 commits, written 2026-12-04 (UTC), by subject:** "PB-2: the floor's public door — one Funnel
+**`e363b6ab0`, `db3200403`, `cd1f67616`, `cfd1a269f`, `9d66f0990`, `d5783e59b`
+· 6 commits, written 2026-12-04 (UTC), by subject:** "PB-2: the floor's public door — one Funnel
 serve whose routes are keys onto kept folders, changed in place" · "PB-2: Share — the person's press opens a secret path
 on the Mac's one public door, until Stop" · "PB-1, PB-2: Share's words in DESIGN.md §9, and the doors page names the
 published apps' doors and tools" · "PB-2: the boot never waits on the public door's first pass" · "PB-1, PB-2:
@@ -72167,7 +72170,8 @@ shape — the whole tree's lint had two errors, both here" (with M607's contract
 
 ## PB-3 — remember and know who: an app's data service, its door and the library a page loads from its own address (M609)
 
-**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "PB-3: the app API's contract — one wire
+**`0fc41b15e`, `8ee5ab586`, `80400c048`, `efcbe8d74`, `eaff51a37`, `550dd2b6e`, `b182f4927`
+· 7 commits, written 2026-12-04 (UTC), by subject:** "PB-3: the app API's contract — one wire
 between a page's library and the data service, and the route a published app's serve carries" · "PB-3: the floor mounts
 a published app's `/.vibefield/v1` onto fieldd's app door" · "PB-3: remember and know who — an app's data service, its
 door, and the library a page loads from its own address" · "PB-3: fieldd builds the app data plane — mounted with the
@@ -72216,7 +72220,9 @@ declares data carries the app door's private route — a row sent through it is 
 
 ## AP-2 and IN-1 — the dealt icon: every app dealt one of 196 pictures by its own desktop, a page dealt only at install, and the Mac icon file (M610)
 
-**(hashes at the land) · 12 commits, written 2026-12-04 (UTC), by subject:** "AP-2: the dealt icon's contracts — the
+**`ac4b1bc10`, `0797b3186`, `50845b297`, `784f5c2d6`, `405d893a1`, `1bab189ba`, `bd5ebf326`, `7ee4c306a`, `2e398188f`,
+`a18d0a641`, `156388cf8`, `370545795`
+· 12 commits, written 2026-12-04 (UTC), by subject:** "AP-2: the dealt icon's contracts — the
 row's icon, the picture's address, the deal the settings document keeps" · "AP-2: the deal — each app dealt once into
 the settings document, drawn by the shell and served beside the previews" · "AP-2: the dealt picture — drawn by the
 lab's own engine in main's hidden window, served beside the previews, worn by the shelf" · "IN-1: the icon set — an
@@ -72283,7 +72289,9 @@ AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
 
 ## AP-3 — the Apps shelf on the Mac: one sheet from the package circle in every view, islands of apps and pages (M611)
 
-**(hashes at the land) · 12 commits, written 2026-12-04 (UTC), by subject:** "AP-3: Recent's record — the home keeps the
+**`6b522140d`, `bd9e5d119`, `ea1e51a87`, `92adfd6bb`, `cb5ae5400`, `1d67b59c0`, `61b23de1f`, `0fb4f9567`, `bdb390506`,
+`314d7ce90`, `9a4be477a`, `54c30fe18`
+· 12 commits, written 2026-12-04 (UTC), by subject:** "AP-3: Recent's record — the home keeps the
 person's last open of each app, and the fold row carries it" · "AP-3: the Apps shelf's islands, drawn in DESIGN.md first
 — the circle in every view, the islands, the card and its stickers" · "AP-3: the Apps shelf on the Mac — one sheet from
 the package circle in every view, islands of apps and pages" · "AP-3: an app's star and last open — the mark door takes
@@ -72341,7 +72349,8 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a) of *Apps and Pages*; AW-D7 (a); ruling
 
 ## AP-6 — a session's stack: what a session made, a pile of stickers on Godview's pane and in History (M612)
 
-**(hashes at the land) · 5 commits, written 2026-12-04 (UTC), by subject:** "AP-6: a session's stack, drawn in DESIGN.md
+**`574213b4b`, `3ca7f1d73`, `1a1bd4bdf`, `99ea8fb65`, `58e45b722`
+· 5 commits, written 2026-12-04 (UTC), by subject:** "AP-6: a session's stack, drawn in DESIGN.md
 first — what a session made, a pile in its pane's other corner" · "AP-6: the fold narrows to a session —
 index.apps.list takes sessionIds, a subagent's page by its root" · "AP-6: a session's stack on Godview's pane and in
 History — one press from a session to what it made" · "AP-6 mend: a sticker lands with the tool stickers' fade as well as
@@ -72369,7 +72378,9 @@ AP-D7 (a) of *Apps and Pages*.
 
 ## AP-3 and AP-4 on the iPhone — the shelf on islands, and the open app's frame (M613)
 
-**(hashes at the land) · 14 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
+**`93bda055b`, `f3fd77a4b`, `6ea4ee2d5`, `612997a90`, `1f7222ff4`, `fe3e171fc`, `cc359985e`, `05bc9f858`, `1bb23a8fa`,
+`6688c55d3`, `1228b9f5c`, `7f12b3483`, `7524de0cd`, `698e6b3ff`
+· 14 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
 Favorites, Recent, each project; pages wear cards with their maker's seal" · "AP-3: DESIGN.md §8 and §9 — the phone's
 islands, a page's card, its seal and the globe, and Favorites' words" · "AP-4: the frame on the iPhone — the name opens
 the app's card with Share at its head, the star after it, ⋯'s verbs, the page's bands, the fold to a pill" · "AP-4: a
@@ -72442,7 +72453,8 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
-**(hashes at the land) · 2 commits, written 2026-12-04 (UTC), by subject:** "DS-9: the page proxy's door — fieldd hands
+**`3ae5b3a20`, `05d4c644f`
+· 2 commits, written 2026-12-04 (UTC), by subject:** "DS-9: the page proxy's door — fieldd hands
 the local shell E3's address and credential" · "DS-9: main sets the page proxy on an app's own partition and answers its
 challenge alone".
 AT-D1 (b): the page proxy before the Mac's window. No pin moved: truffle-core 0.7.31, the pin, ships RFC 026's E3.
@@ -72465,7 +72477,8 @@ AT-D1 (b): the page proxy before the Mac's window. No pin moved: truffle-core 0.
 
 ## IN-2 — the app's window: every open on the Mac is a window of its own, VibeField's strip over the page (M615)
 
-**(hashes at the land) · 9 commits, written 2026-12-04 (UTC), by subject:** "IN-2: one door for every open — fieldd asks
+**`84df17eb6`, `1560a7457`, `5ad995504`, `7714cae24`, `8faad624e`, `3ae90db1d`, `ab5742c39`, `f50e9a6b5`, `f1a45a979`
+· 9 commits, written 2026-12-04 (UTC), by subject:** "IN-2: one door for every open — fieldd asks
 its shell for the app's own window (shell.openAppWindow), never the browser" · "IN-2: the strip — DESIGN.md's app window,
 the star glyph, and field-app's strip with its catalog plate" · "IN-2: main makes the window — the page on its own
 partition through the page proxy, VibeField's strip over it" · "IN-2 mend: the window's row carries the page's dealt
@@ -72542,7 +72555,8 @@ AW-D1…AW-D8 (a) of *The App Window*; ruling 1's R6. The first two commits are 
 
 ## IN-3 and IN-4 — Install as App: a small Mac app of its own, and VibeField's window in its tile (M616)
 
-**(hashes at the land) · 10 commits, written 2026-12-04 (UTC), by subject:** "IN-3: the app writer — Install as App
+**`5571dd311`, `b490a376b`, `49866d6ac`, `d5758f378`, `b730d45e0`, `0f43888b2`, `f7ba5677e`, `b790e606c`, `9de327d33`,
+`7b2b66863` · 10 commits, written 2026-12-04 (UTC), by subject:** "IN-3: the app writer — Install as App
 writes a small Mac app of its own, Electron's loader signed ad hoc" · "IN-4: the window in its app — VibeField answers its
 installed apps and gives each its window, its tile and its menu bar" · "IN-3: the app writer's bound is tested — an
 install past APP_INSTALL.APPS_MAX is refused `full` and writes nothing" · "IN-3: install takes an AppTarget — an app or a
@@ -72612,7 +72626,9 @@ IN-D1 (a), IN-D2 (c) (Electron's own app shim), IN-D3 (a); AT-D2 (a); the lead's
 
 ## The Apps Track — its rulings and seams: an app or a page, one AppTarget, the record's seal, and these records (M617)
 
-**(hashes at the land) · 13 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
+**`83eaf8861`, `7edc4755a`, `a9e667676`, `8e364c153`, `e69f59c7b`, `dddcaa411`, `ce0e0f1c8`, `4077e7341`, `b60c81698`,
+`25561b2aa`, `ee2f32177`, `4050f38bc`, `ba6460076`
+· 13 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
 ruled (PB, AP of Apps and Pages, AW, IN, AT)" (written 2026-12-03 23:40Z) · "AT: one AppTarget — the word for an app or
 a page is declared once, in contracts' app-target.ts" · "AT: the stack's first check, three mends — a test's import, a
 test's cast, and the layout vector's row" · "AT: the stack's imports in order — four files where two slices' import
@@ -72734,7 +72750,7 @@ this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README an
 
 ## EL8: rosetta 0.1.13 — the publish's icon word, and the projection schema moves 30 to 31 (M618)
 
-**(hashes at the land) · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13 — the publish's icon
+**`209c419f5` · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13 — the publish's icon
 word, and the projection schema moves 30 to 31". Upstream: v0.1.13 = npm-v0.1.13 = `a9f256ac8`, rosetta PR #71,
 squash-merged on rosetta's main on 2026-12-04 (its parent `6ae620354`).
 The track's petition RO-41, released; one Atlas `except` line rides it, at James's pick (a) of 2026-12-04 ("ice
@@ -72815,7 +72831,7 @@ from it and, for the first start, from the source.
 
 ## EL8: rosetta 0.1.13, the Swift plane — the kit names the revision rosettad and the npm rows name (M619)
 
-**(hashes at the land) · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13, the Swift plane —
+**`598f6d290` · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13, the Swift plane —
 the kit names the revision rosettad and the npm rows name; no Swift path moved".
 The kit's half of the EL8 above (M618), in its own commit as at 0.1.12 (M597). No Swift file differs between
 `594be3cb5` and `a9f256ac8`, so the kit reads nothing new: the move is so that rosettad, the npm rows and the kit
