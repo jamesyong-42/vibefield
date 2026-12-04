@@ -24,13 +24,18 @@ export interface PressColours {
   readonly lights: ReadonlyMap<string, string>;
 }
 
-/** A colour as tokens.css spells one — `#rgb`, `#rrggbb`, `rgb(r g b)` or `rgb(r g b / a%)` — or null. PURE. */
+/** A colour as a stylesheet holds one — tokens.css's own spellings (`#rgb`, `#rrggbb`, `rgb(r g b)`,
+ * `rgb(r g b / a%)`) and the built stylesheet's (`#rgba`, `#rrggbbaa`) — or null. PURE. */
 export function colourOf(value: string): { readonly rgb: Rgb; readonly alpha: number } | null {
-  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value)?.[1];
+  // Hex in its four spellings: three and six digits, and four and eight, whose last is the alpha (GP-6f, 2026-12-04).
+  // The built app's stylesheet is minified, and a minifier writes a colour its shortest way: tokens.css's
+  // `rgb(0 0 0 / 12%)` is `#0000001f` in every built renderer. Read as "not a colour", it left the at-work marks
+  // without their tokens, in their DOM form, in every build.
+  const hex = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(value)?.[1];
   if (hex !== undefined) {
-    const full = hex.length === 3 ? [...hex].map((digit) => digit + digit).join("") : hex;
+    const full = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
     const at = (from: number): number => Number.parseInt(full.slice(from, from + 2), 16);
-    return { rgb: [at(0), at(2), at(4)], alpha: 1 };
+    return { rgb: [at(0), at(2), at(4)], alpha: full.length === 8 ? at(6) / 255 : 1 };
   }
   const fn = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*(?:\/\s*([\d.]+)%)?\s*\)$/.exec(value);
   if (fn === null) return null;

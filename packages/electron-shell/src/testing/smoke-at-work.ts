@@ -298,7 +298,9 @@ export function judgeDom(dom: DomSeen, a: AtWorkSeen, b: AtWorkSeen, marked: num
   return problems;
 }
 
-/** The GPU-less modes: hidden with the desk, drawing nothing, the pass never asked, no stage, nothing of it visible. */
+/** The GPU-less modes: hidden with the desk, drawing nothing, no stage, nothing of it visible. The pass is not asked,
+ * or it is asked of a desk that has no device and its door answers `ended` at once (ICE's own answer for a desk that
+ * failed: GP-6f, 2026-12-04, read in both GPU-less smokes); any other state means a pass stood where nothing draws. */
 export function judgeGpuLess(took: boolean | null, seen: AtWorkSeen, visible: number): string[] {
   const problems: string[] = [];
   if (took !== true) problems.push(`the fixture was not taken (${JSON.stringify(took)})`);
@@ -306,10 +308,8 @@ export function judgeGpuLess(took: boolean | null, seen: AtWorkSeen, visible: nu
     problems.push(`the layer's verdict was ${JSON.stringify(seen.record?.hidden)}, not "desk"`);
   if (seen.draws !== 0)
     problems.push(`the layer drew ${seen.draws} time(s) on a desk that does not draw`);
-  if (seen.record !== null && seen.record.pass !== "unasked")
-    problems.push(
-      `the desk was asked for the marks' pass (${seen.record.pass}) where it does not draw`,
-    );
+  if (seen.record !== null && seen.record.pass !== "unasked" && seen.record.pass !== "ended")
+    problems.push(`the marks' pass stood ${seen.record.pass} on a desk that does not draw`);
   if (seen.stageContexts !== 0) problems.push(`${seen.stageContexts} stage context(s)`);
   if (visible > 0) problems.push(`${visible} visible .vf-atwork element(s) beside the card`);
   return problems;
