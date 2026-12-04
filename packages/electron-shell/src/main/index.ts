@@ -84,6 +84,8 @@ import { createShellCustody } from "./custody/custody";
 import { createElectronKeystore } from "./custody/keystore-electron";
 import { resolveCustodyLevel } from "./custody/level";
 import { probeResidentPair } from "./custody/resident-probe";
+import { DealtIconPainter } from "./dealt-icons/painter";
+import { dealtIconsDocumentUrl, openDealtIconSurface } from "./dealt-icons/surface";
 import { createDesktopSound, type DesktopSound } from "./desktop-sound";
 import { desktopDevelopmentExtension } from "./development-extension";
 import { installLocalDiagnosticsPort } from "./diagnostics-port";
@@ -1470,6 +1472,15 @@ async function main(
           { reason, captures },
         ),
     });
+    // A2 (2026-12-03) — the dealt icons' painter: fieldd asks it for pictures (`shell.icons.draw`), and it draws each
+    // in a hidden window of its own that loads the app's drawing document, then writes it under this user's root.
+    // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`, `createDealtMacIcons`), for the
+    // app writer (IN-3) to ask.
+    const dealtIconPainter = new DealtIconPainter({
+      dataDir: userRoot,
+      open: () => openDealtIconSurface(dealtIconsDocumentUrl(MODE, VITE_URL)),
+      logger,
+    });
     // P8b-2: keep the plugin protocol's authority pointed at the LIVE client.
     // Read at call time rather than captured, for the same reason the roster
     // reads its attachment at call time — a user switch or a daemon bounce
@@ -1686,6 +1697,10 @@ async function main(
           harnessShellOpens.opened.push(file.url);
         },
         captureArtifactPreview: (params, signal) => artifactPreviewCapture.capture(params, signal),
+        drawDealtIcon: async (params, signal) => ({
+          drawn: true,
+          ...(await dealtIconPainter.draw(params.face, params.set, signal)),
+        }),
         requestRendererReplacement: ({ rendererParticipant }) => ({
           requested: windowRendererBoundary?.requestReplacement(rendererParticipant) === true,
         }),
@@ -1889,6 +1904,7 @@ async function main(
         stopPluginModuleClient();
         pluginModuleClient = null;
         stopVitalsClient();
+        dealtIconPainter.dispose();
         vitalsFieldd = null;
         vitals?.setFieldd(null);
       },

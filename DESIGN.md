@@ -913,6 +913,8 @@ and per-room deals (D-i13, AR5-D3; the History room's own 333° wheel and puppet
   3.3–4.3:1 against white. By night the ink on `#232326` falls inside the night's 5.6–9.7:1, because
   `#232326` lies between `#1C1C1E` and `#2C2C2E` (inferred from the measured range, not measured).
   An app with no project takes the theme's fill (`--vf-fill`) with its initial in the primary ink.
+  *Amended 2026-12-03 (track AT's A2; AP-D2 (a), AP-D3 (a)):* an APP's icon is its dealt picture now (§8 "The dealt
+  icon"); this fallback stands only until that picture is served, and a PAGE keeps its preview as its card.
 - **Where it lives in code:** the design kit's `projectInk(ink)` answers the CSS colour,
   `oklch(var(--vf-project-ink-l) var(--vf-project-ink-c) <hue>)`, so it follows the theme on its
   own; `projectInkHue(ink)` the hue, and `projectInkHex(ink, theme)` the sRGB hex for a surface
@@ -13053,6 +13055,46 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - **Reduced motion:** no falling star and no flight. The face is born on the sky, as the engine births it (§2.10),
       and once it is made, the row's face fades in. *Corrected 2026-11-07 (IOS-12f's f6c; James's Q4 (a), 14:32:49Z):
       this said "the face fades in on the sky".*
+- **The dealt icon** (track AT's A2 and IN-1, 2026-12-03; AP-D2 (a) the picture and its glyph and AP-D3 (a) dealt
+  apart from its neighbours, ruled on the page *Apps and Pages*; IN-D1 (a)). An app's icon is a picture
+  dealt to it, never a crop of its page: the preview stays a page's card (MA-D10 (b) for pages; DECISIONS' MA row
+  takes the note). Nothing on a screen draws it yet but the Mac shelf's well (below); the shelves themselves are A3's.
+  - **The deck: 7 patterns × 28 palettes, 196 pictures.** The Mark Lab's five looks — Möbius, Night, Equipotential,
+    Print, Wormhole — with the loop lifted (its ink at nothing, no plates, no edge light or glint), each in a palette
+    laid in the look's own tone and drawn at the lab's still (0 s); and the first drawing's Warp (after Wormhole,
+    dark) and Contour (after Equipotential; paper, light or dark by palette), coloured from the same 28 palettes. The
+    shader sources and the palettes are the lab's, unchanged (`tooling/dealt-icons/vendor.mjs` pins each by sha256).
+  - **The deal** (AP-D3 (a)): no palette comes round again until all 28 are dealt, nor a pattern until all seven;
+    among those left, the pair that reads farthest (the deck's baked colours in a 3 × 3 grid, what is drawn, the
+    palette) from the app's project and the last seven dealt anywhere. Dealt ONCE per app by the desktop that holds
+    it, and kept in the person's settings document, so it is the same on every Mac and on the phone, for good; a gone
+    app keeps its place in the rounds and wears its picture again if it returns. Two desktops dealing one app at once
+    end on one deal.
+  - **The picture.** A square that wears the iOS squircle (exponent 5) in its own alpha, drawn whole at its box with
+    the theme's strong hairline as its edge (`drop-shadow(0 0 0.5px var(--vf-hairline-strong))`; the page drew 30%
+    black, and the shelf's tokens carry that job). Served at 64, 128, 256 and 512; each size is drawn at twice its
+    pixels and shrunk once. A Mac draws it (Electron main, in a hidden window of its own) and serves it beside the
+    previews; the phone and the shelves fetch it by the row.
+  - **The glyph** (AP-D2 (a)): an app whose maker named an icon word wears its glyph, one of §13's, at 52% of the side
+    from 24% in, its strokes 2.2 of its 24 units, on a pool of its own picture: under the glyph the picture is blurred
+    (sigma 0.05 of the side) and veiled — black under a white glyph, white under a dark one — whole to 0.26 of the side
+    from the centre and gone by 0.44, the veil the least (in steps of 0.02) that gives every pixel under the glyph 3:1
+    (the measure the page ran on all 196: 140 need none, the most is 0.36). The ink is white, or the palette's dark
+    (Print's ink on paper) where the picture under it is light, whichever needs less veil. Its edge is the page's
+    drop shadows: a white glyph `0 0 0.6px` black at 70% and `0 0.5px 1px` black at 35%, a dark one `0 0 0.6px` white
+    at 70%, in px of an icon 60 wide. Nothing keeps the publish's icon word yet (the agent plane's petition), so
+    every app is its picture alone until it does.
+  - **The Mac icon file** (IN-1): the same picture on the Mac's grid, the body 824 of 1024 centred on whole pixels,
+    with the lab's macOS shadow (0.35, dropped 0.028 of the half side, gone across 0.93–1.07 of the body's squircle),
+    at 16, 32, 64, 128, 256, 512 and 1024.
+  - **Until it is served** the app wears today's icon — its preview crop on the phone, the fallback squircle (§2.9's
+    one exception) — never a blank.
+  - **On the Mac's shelf** (A2, until A3): a made tile's well holds the dealt picture at 60 where the fallback squircle
+    stood; a tile with a preview keeps its preview.
+  - **Where it lives in code:** the deal, fieldd's `dealt-icons/` (`madeApps.dealt` in the settings document); the
+    drawing, field-app's `frame/apps/dealt-icons/` (`draw.ts`, the lab vendored in `lab/`), loaded by main's hidden
+    window from `dealt-icons.html` (`electron-shell/src/main/dealt-icons/`); the view, `DealtAppIcon`; the catalog's
+    deck, Chrome's "The dealt icon".
 - **The phone's Apps** (track MA, ruled 2026-11-05 from the design page *Apps in a Pocket*: MA-D7…D9 and MA-D11…D13
   A, MA-D10 B, James; MA-D1…D6 carried A under his "all ruled"; the laws MA-L1…L10). Nothing is drawn yet: MA-6
   draws the door, the cues and the shelf, and MA-5 the open app on SP-4's web view. Until MA-5 a hosted app opens its

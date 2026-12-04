@@ -2,6 +2,8 @@ import {
   AGENT_CATALOG_READERS,
   ArtifactMarkResult,
   ArtifactOpenResult,
+  type DealtIconSize,
+  dealtIconImageUrl,
   type IndexApp,
   IndexAppsParams,
   IndexAppsResult,
@@ -228,6 +230,17 @@ export function madeAppImageUrl(
   if (app.preview === undefined) return undefined;
   const base = madeAppSourceOf(app, sources)?.previewsBase;
   return base === undefined ? undefined : madeAppPreviewUrl(base, app.preview);
+}
+
+/** A2 (2026-12-03) — the app's dealt picture at `px` (`dealtIconImageUrl`): the source its row's icon names as
+ * serving it, and that source's previews serve. Undefined while the app is not dealt, its picture is not drawn there
+ * yet, or that desktop has no previews serve: the tile then wears today's icon. */
+export function madeAppIconUrl(
+  app: IndexApp,
+  sources: readonly IndexAppsSource[],
+  px: DealtIconSize,
+): string | undefined {
+  return dealtIconImageUrl(app, sources, px);
 }
 
 /** A desktop's name as the field names it, and this desktop's own word when the roster names none.

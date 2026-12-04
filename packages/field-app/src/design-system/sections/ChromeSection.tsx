@@ -2,6 +2,7 @@ import { resolveTheme, type ThemePreference } from "@vibefield/contracts";
 import { SegmentedControl } from "@vibefield/design-kit/primitives";
 import { type ReactElement, useState } from "react";
 import { MeMenuView } from "../../account/MeMenu";
+import { DealtIconDeck } from "../../frame/apps/dealt-icons/design-system";
 import { ComposerLineView } from "../../frame/ComposerLine";
 import { type FrameSurface, sheetShelf } from "../../frame/frame-surface";
 import { SNAPSHOT_NO_DOOR } from "../../frame/line-model";
@@ -338,6 +339,22 @@ export function ChromeSection({
           at the left end of their title bar, 30 × 24 in the deck's ink, as search stands at the
           right, its tooltip saying how many — "Apps — 2 sources unavailable". It grows the Apps
           sheet, which the head's plates draw: the islands, then Live on its own island.
+        </p>
+      </Specimen>
+
+      <Specimen
+        title="The dealt icon — every pattern in every palette, and a glyph on its pool"
+        source="frame/apps/dealt-icons · DESIGN.md §8"
+        bleed
+      >
+        <DealtIconDeck />
+        <p className="vf-ds-stage-caption">
+          Each app is dealt one picture of the 196, apart from its neighbours, once and for good:
+          the Mark Lab's five looks with the loop lifted and the first drawing's Warp and Contour,
+          each in the lab's 28 palettes, drawn here by the drawing main runs in its hidden window.
+          An app whose maker named an icon word wears its glyph on a pool of its own picture, veiled
+          just enough for 3:1; until the agent plane keeps that word, every app is its picture
+          alone.
         </p>
       </Specimen>
 

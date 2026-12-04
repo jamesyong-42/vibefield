@@ -24,6 +24,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./appearance": "./src/appearance/index.ts",
+    "./dealt-icons": "./src/frame/apps/dealt-icons/host.ts",
     "./design-system": "./src/design-system/mount.tsx",
     "./design-system/studio-controller": "./src/design-system/studio-controller.ts",
     "./desk-faces": "./src/field/desk/desk-faces.ts",

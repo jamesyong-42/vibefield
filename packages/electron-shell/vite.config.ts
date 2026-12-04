@@ -106,7 +106,14 @@ export default defineConfig(({ mode }) => ({
     entries:
       mode === "live-surfaces-lab"
         ? ["spike-live-surfaces-lab.html"]
-        : ["index.html", "vitals.html", "studio-product.html", "studio.html", "design-system.html"],
+        : [
+            "index.html",
+            "vitals.html",
+            "dealt-icons.html",
+            "studio-product.html",
+            "studio.html",
+            "design-system.html",
+          ],
     // Linked ICE stays entirely in Vite's source graph. Prebundling only its
     // desk entries duplicates their shared core beside the raw index/react
     // entries and registers components such as PrefabId twice on first load.
@@ -207,6 +214,14 @@ export default defineConfig(({ mode }) => ({
                 // own in every build (DESIGN.md §8 "Vitals"). It mounts field-app's Vitals view and nothing of
                 // the product.
                 vitals: join(import.meta.dirname, "src", "renderer-host", "vitals.html"),
+                // A2 (2026-12-03) — the dealt icons' drawing document: main loads it in a hidden window of its
+                // own and asks it for pictures (DESIGN.md §8 "The dealt icon"). It mounts nothing of the product.
+                "dealt-icons": join(
+                  import.meta.dirname,
+                  "src",
+                  "renderer-host",
+                  "dealt-icons.html",
+                ),
                 // §11.6 — one entry per host singleton, so each has an address the
                 // import map can name (see src/vite/host-singletons.ts).
                 ...singletonInputs(),

@@ -96,7 +96,8 @@ function call(
     | "shell.renderer.requestReplacement"
     | "shell.surfaces.simulatorDevices"
     | "shell.surfaces.mint"
-    | "shell.surfaces.control",
+    | "shell.surfaces.control"
+    | "shell.icons.draw",
   params: unknown,
 ) {
   return {
@@ -466,6 +467,70 @@ describe("RecoveringShellProvider", () => {
   function resolved(callId: string, outcome: unknown) {
     return { method: "shell.provider.resolve", params: { callId, outcome } };
   }
+
+  it("A2: draws a dealt icon through main's painter with fieldd's signal, and refuses a face that is not one", async () => {
+    const drawDealtIcon = vi.fn(async () => ({ drawn: true as const, files: 4, engine: 1 }));
+    const { client, provider } = await fixture({ drawDealtIcon });
+    const face = { pattern: "night", palette: "comet" };
+    client.emit(
+      "shell.provider.call",
+      call("shell-iconsaaaaaaaaaaa", "shell.icons.draw", { face, set: "served" }),
+    );
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual(
+        resolved("shell-iconsaaaaaaaaaaa", { result: { drawn: true, files: 4, engine: 1 } }),
+      ),
+    );
+    const [params, signal] = (drawDealtIcon.mock.calls[0] ?? []) as unknown as [
+      unknown,
+      AbortSignal,
+    ];
+    expect(params).toEqual({ face, set: "served" });
+    expect(signal.aborted).toBe(false);
+    client.emit(
+      "shell.provider.call",
+      call("shell-iconsbbbbbbbbbbb", "shell.icons.draw", {
+        face: { pattern: "rings", palette: "comet" },
+        set: "served",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual(
+        resolved("shell-iconsbbbbbbbbbbb", {
+          error: {
+            kind: "PRECONDITION_FAILED",
+            message: "the desktop operation failed",
+            retryable: false,
+          },
+        }),
+      ),
+    );
+    expect(drawDealtIcon).toHaveBeenCalledTimes(1);
+    provider.dispose();
+  });
+
+  it("A2: answers a drawing UNAVAILABLE in its own words while main has no painter", async () => {
+    const { client, provider } = await fixture();
+    client.emit(
+      "shell.provider.call",
+      call("shell-iconsccccccccccc", "shell.icons.draw", {
+        face: { pattern: "night", palette: "comet" },
+        set: "mac",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual(
+        resolved("shell-iconsccccccccccc", {
+          error: {
+            kind: "UNAVAILABLE",
+            message: "drawing an icon is unavailable",
+            retryable: true,
+          },
+        }),
+      ),
+    );
+    provider.dispose();
+  });
 
   it("EY-1: parses an agent's call on a page through the contract and hands it to the broker with fieldd's signal and deadline", async () => {
     const controlSurface = vi.fn<ControlSurface>(async () => ({ status: "refused", fact: "held" }));

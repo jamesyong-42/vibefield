@@ -12,6 +12,9 @@ import {
   ShellDialogPickFolderResult,
   ShellDialogSaveFileParams,
   ShellDialogSaveFileResult,
+  ShellIconsDrawParams,
+  type ShellIconsDrawResult,
+  ShellIconsDrawResult as ShellIconsDrawResultSchema,
   ShellOpenExternalParams,
   ShellOpenExternalResult,
   ShellOpenLinkParams,
@@ -108,6 +111,10 @@ export interface ShellProviderNative {
     signal: AbortSignal,
     deadlineAt: number,
   ): Promise<ShellSurfacesControlResult>;
+  /** A2 (2026-12-03) — draw one dealt icon in main's hidden drawing window and write it under
+   * ARTIFACT_DEALT_ICONS_DIR (`dealt-icons/painter.ts`), with fieldd's cancel as its signal. Absent: main draws
+   * none, and the call is refused UNAVAILABLE. */
+  drawDealtIcon?(params: ShellIconsDrawParams, signal: AbortSignal): Promise<ShellIconsDrawResult>;
 }
 
 interface ActiveCall {
@@ -203,9 +210,11 @@ function safeProviderError(
             ? "the exact renderer generation is unavailable"
             : method === "shell.webcontents.captureArtifactPreview"
               ? "preview capture is unavailable"
-              : method.startsWith("shell.surfaces.")
-                ? "the live-surface authority is unavailable"
-                : "the primary window is unavailable"
+              : method === "shell.icons.draw"
+                ? "drawing an icon is unavailable"
+                : method.startsWith("shell.surfaces.")
+                  ? "the live-surface authority is unavailable"
+                  : "the primary window is unavailable"
           : kind === "RESOURCE_EXHAUSTED"
             ? exhaustedMessage(method, details)
             : kind === "NOT_FOUND" && method === "shell.openMadeApp"
@@ -496,6 +505,14 @@ export class RecoveringShellProvider {
         throw { kind: "INTERNAL" };
       }
       return answer.data;
+    }
+    // A2 (2026-12-03) — one dealt icon: its params are the contract's, re-read here; main's painter draws it in its
+    // hidden window and writes it, and its answer is parsed on the way out. No bytes ride the answer (EL2).
+    if (call.method === "shell.icons.draw") {
+      const params = ShellIconsDrawParams.safeParse(call.params);
+      if (!params.success) throw { kind: "PRECONDITION_FAILED" };
+      if (this.native.drawDealtIcon === undefined) throw { kind: "UNAVAILABLE" };
+      return ShellIconsDrawResultSchema.parse(await this.native.drawDealtIcon(params.data, signal));
     }
     // GT-7 — Settings → Terminal's Import file…: one FILE, and main hands back
     // only its path; fieldd reads it (bounded, UTF-8). Each verb is locked to

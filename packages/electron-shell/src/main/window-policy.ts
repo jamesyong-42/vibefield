@@ -64,6 +64,13 @@ export function mainWindowPreferences(
   return keepFramesWhenCovered ? { ...prefs, backgroundThrottling: false } : prefs;
 }
 
+/** A2 (2026-12-03) — the dealt icons' drawing window (`dealt-icons/painter.ts`): the one policy with NO preload (the
+ * document draws and holds no door), and never throttled, since it is never shown and its work is a drawing main
+ * waits on. */
+export function drawingPreferences(): WebPreferences {
+  return { ...SECURITY_PREFERENCES, backgroundThrottling: false };
+}
+
 /** The factory's last word before `new BrowserWindow` (ESP §13.1: "call-site
  * overrides cannot weaken it"). A presentation option is welcome; a relaxed
  * security field throws where it is written rather than shipping a quietly

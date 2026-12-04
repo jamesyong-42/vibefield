@@ -2,7 +2,12 @@ import { BrowserWindow, screen } from "electron";
 import { APP_ENTRY_URL } from "./app-protocol";
 import { keepsFramesWhenCovered, type ShellMode } from "./modes";
 import { HEAD_LIGHTS, hasInsetLights } from "./window-lights";
-import { assertSecurePreferences, mainWindowPreferences, webPreferences } from "./window-policy";
+import {
+  assertSecurePreferences,
+  drawingPreferences,
+  mainWindowPreferences,
+  webPreferences,
+} from "./window-policy";
 
 // Runtime window construction (ESR §5.2.2–5.2.3): ALL BrowserWindow creation
 // flows through here with the one web-preferences policy. The registry lives in
@@ -70,6 +75,23 @@ export function createHostAuxiliaryWindow(opts: {
       ...webPreferences(opts.preloadPath),
       partition: opts.partition,
     }),
+  });
+}
+
+/** A2 (2026-12-03) — the dealt icons' drawing window (DESIGN.md §8 "The dealt icon"): never shown, unfocusable, on
+ * the app's own session (where the app's origin and its content policy are served), with no preload. It loads the
+ * drawing document and nothing else, draws while hidden, and is closed when its drawings are done. */
+export function createDealtIconWindow(): BrowserWindow {
+  return new BrowserWindow({
+    show: false,
+    frame: false,
+    focusable: false,
+    resizable: false,
+    skipTaskbar: true,
+    width: 64,
+    height: 64,
+    paintWhenInitiallyHidden: true,
+    webPreferences: assertSecurePreferences(drawingPreferences()),
   });
 }
 
