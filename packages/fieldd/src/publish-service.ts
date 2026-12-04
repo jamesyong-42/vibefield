@@ -41,9 +41,9 @@ import {
   type ArtifactStatus,
   type ArtifactsListApp,
   type ArtifactVersionsResult,
+  appIconWord,
   type DealtIcon,
   LAYOUT,
-  madeAppIconWord,
   madeAppPolicyFromManifest,
   madeAppServeHeaders,
   type PagePublishOutput,
@@ -104,8 +104,8 @@ export interface PublishServiceOptions {
   mintId?: () => string;
   /** test seam: the registry's write */
   writeFile?: (path: string, body: string) => void;
-  /** PB-8 (2026-12-04; AP-7a's port) — deal an APP's icon now and answer its face (`DealtIconService.dealNow` for an app
-   * target on main; the deal slice's `dealApp(artifactId)` once it is stacked). Called after the serve is declared, for
+  /** PB-8 (2026-12-04; AP-7a's port) — deal an APP's icon now and answer its face (the deal's
+   * `DealtIconService.dealApp(artifactId)`). Called after the serve is declared, for
    * an app alone; a refusal costs the answer its face, never the publish. Absent: no face is answered. */
   dealApp?: (artifactId: string) => Promise<DealtIcon>;
 }
@@ -621,7 +621,7 @@ export class PublishService {
     const session = params.caller.session ?? app?.session;
     // PB-8 — an app's icon word: the one this publish names, else the last one (a page has none)
     const iconWord =
-      params.kind === "app" ? (madeAppIconWord(params.icon) ?? app?.iconWord) : undefined;
+      params.kind === "app" ? (appIconWord(params.icon) ?? app?.iconWord) : undefined;
     const same = app?.versions.find((v) => v.digest === kept.digest);
     let version: number;
     if (app !== undefined && same !== undefined) {

@@ -10125,13 +10125,12 @@ export async function bootstrap(
       files: { keep: (args) => workspace.supervisor.request("keepVersion", args) },
       artifacts,
       linked: () => linkedLogin() !== null,
-      // PB-8 (2026-12-04) — an app is dealt at its publish: the dealt icons' one deal for a thing this desktop holds
-      // (AP-7a's `dealApp` replaces this call once stacked)
+      // PB-8, AP-7a (2026-12-04) — an app is dealt at its publish: the deal's own function for it
       dealApp: (artifactId) => {
         const icons = dealtIconsRef;
         return icons === null
           ? Promise.reject(new Error("the dealt icons are not open"))
-          : icons.dealNow({ kind: "app", artifactId });
+          : icons.dealApp(artifactId);
       },
       logger,
     });

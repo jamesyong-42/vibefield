@@ -333,7 +333,7 @@ export const ArtifactPreviewOutput = z
   .passthrough();
 export type ArtifactPreviewOutput = z.infer<typeof ArtifactPreviewOutput>;
 
-/** PB-8 — an app's icon word as an agent gives it: any short text, read by rosetta's rule (`madeAppIconWord`): trimmed,
+/** PB-8 — an app's icon word as an agent gives it: any short text, read by the deal's rule (`appIconWord`, dealt-icons.ts): trimmed,
  * lower-cased, ASCII letters, digits, hyphens and inner spaces, at most 40. Anything else is no word, never a refusal. */
 const IconWordInput = z.string().max(256);
 

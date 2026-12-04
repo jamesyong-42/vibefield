@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DealtIcon, type DealtIconSize, dealtIconPath } from "./dealt-icons";
+import { AppIconWord, DealtIcon, type DealtIconSize, dealtIconPath } from "./dealt-icons";
 import { PlaceRef, ProjectKey } from "./project-places";
 import { MADE_APP_LIMITS, MADE_APP_OPEN, MESH_CONTROL_LIMITS } from "./registries";
 
@@ -145,14 +145,9 @@ export const PUBLISHED_KINDS = ["app", "page"] as const;
 export const PublishedKind = z.enum(PUBLISHED_KINDS);
 export type PublishedKind = z.infer<typeof PublishedKind>;
 
-/** PB-8 — an app's icon word as its publish named it: rosetta's rule (`madeAppIconWord`, agent-index.ts, which reads a
- * raw word into this grammar): lower case ASCII letters, digits, hyphens and inner spaces, at most
- * MADE_APP_LIMITS.ICON_WORD_CHARS. Spelled here because agent-index.ts imports this file. */
-export const PublishedIconWord = z
-  .string()
-  .min(1)
-  .max(MADE_APP_LIMITS.ICON_WORD_CHARS)
-  .regex(/^[a-z0-9-](?:[a-z0-9 -]*[a-z0-9-])?$/, "an icon word, as rosetta keeps it");
+/** PB-8 — an app's icon word as its publish named it and its row carries it: the deal's own grammar (`AppIconWord`,
+ * dealt-icons.ts, which `appIconWord` reads a raw word into), so the row, the record and the deal name one rule. */
+export const PublishedIconWord = AppIconWord;
 
 /** PB-8 — a published page's target id (`AppTarget`'s `{kind: "page", appId}`): 64 lowercase hex, `MadeAppId`'s
  * grammar, which fieldd derives from the page's artifact id (`publishedPageId`, publish-service.ts). Spelled here
