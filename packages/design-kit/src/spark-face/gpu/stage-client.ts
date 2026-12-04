@@ -172,10 +172,6 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
       return;
     }
     lastLoss = at;
-    env.log(
-      "renderer.spark_face.lost",
-      `The spark faces' GPU device was lost (${why}); they move to a new one`,
-    );
     // every still not yet answered is asked of the next worker
     queued = [...asked.keys()];
     set({ phase: "waiting", generation: snapshot.generation + 1 });
@@ -365,7 +361,8 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
 
 // ---------------------------------------------------------------- the window's one client
 
-/** Where the faces say why they are flat or moved: the host's log, set once (`setSparkFaceLog`). */
+/** Where the faces say, once, why they are the flat star (no WebGPU; the worker or its pipeline refused; the device
+ * lost twice within ten seconds): the host's log, set once (`setSparkFaceLog`). */
 export type SparkFaceLog = (event: string, message: string) => void;
 
 let faceLog: SparkFaceLog | null = null;

@@ -17,7 +17,7 @@ import type { StillFace } from "../../design-kit/src/spark-face/stills";
 // window however many faces, made on the first face that needs it; a face's canvas handed over and its words passed
 // on; at most 64 live; stills asked in one task sent in one message, kept by their key, a kept one answered without
 // the worker and the oldest revoked past 256; never a blank (refused → flat), and a lost device a new generation on a
-// new worker, twice in ten seconds flat, each said once in the log.
+// new worker, twice in ten seconds flat. The log has one line, once: why the faces are flat.
 
 class FakeWorker implements SparkStageWorker {
   readonly sent: { message: StageToWorker; transfer: Transferable[] }[] = [];
@@ -306,7 +306,8 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     first?.say({ type: "lost", why: "the GPU process went away" });
     expect(first?.terminated).toBe(true);
     expect(c.stage.state()).toEqual({ phase: "waiting", generation: 1 });
-    expect(c.logs).toEqual(["renderer.spark_face.lost"]);
+    // a loss the faces come back from is not a line: the log says only why they are flat
+    expect(c.logs).toEqual([]);
     // the old handle is nothing now; the old worker's answers are not heard
     face?.show();
     first?.say({ type: "still", id: 2, picture: picture() });
@@ -338,7 +339,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     close.stage.mountFace(canvas(), FACE);
     close.workers[1]?.say({ type: "lost", why: "two" });
     expect(close.stage.state().phase).toBe("flat");
-    expect(close.logs).toEqual(["renderer.spark_face.lost", "renderer.spark_face.flat"]);
+    expect(close.logs).toEqual(["renderer.spark_face.flat"]);
     expect(close.stage.mountFace(canvas(), FACE)).toBeNull();
     expect(close.workers).toHaveLength(2);
   });

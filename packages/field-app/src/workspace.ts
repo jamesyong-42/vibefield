@@ -18,8 +18,9 @@ export { prepareFieldPlugins } from "./field-engine";
 // the splash bundle does not pull the terminal worker/runtime into first paint.
 export { configureTerminalPool } from "./terminal/pool";
 
-// GP-5b (2026-12-03): the spark faces say here, once, why they are the flat star or that their GPU device was made
-// again (DESIGN.md §2.10). The faces render behind this chunk, so the door is set before the first one asks.
+// GP-5b (2026-12-03): the spark faces say here, once, why they are the flat star — no WebGPU, the worker or its pipeline
+// refused, the device lost twice within ten seconds (DESIGN.md §2.10). The faces render behind this chunk, so the door
+// is set before the first one asks.
 setSparkFaceLog((event, message) =>
   getRendererLogger().child({ component: "spark-face" }).warn(event, message),
 );
