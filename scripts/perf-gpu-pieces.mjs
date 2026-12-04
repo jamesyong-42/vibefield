@@ -119,9 +119,16 @@ function launch(arm, scene, round) {
     env: { ...env, VF_GPU_PIECES_JOB: job },
     encoding: "utf8",
   });
-  const raw = existsSync(result)
+  const read = existsSync(result)
     ? JSON.parse(readFileSync(result, "utf8"))
     : { error: "no result" };
+  // a page that threw, or whose scene is gone, draws nothing: its figures are the floor's, never the scene's
+  const raw =
+    read.error === undefined && (read.mounted === false || (read.errors?.length ?? 0) > 0)
+      ? {
+          error: `the page ${read.mounted === false ? "lost its scene" : "logged an error"}: ${read.errors?.[0] ?? "nothing in its console"}`,
+        }
+      : read;
   const line = { scene, round, arm, load: at, exit: ran.status };
   if (raw.error !== undefined) {
     console.log(`  ${scene} round ${round} ${arm}: NO ANSWER (${raw.error})`);

@@ -7,7 +7,11 @@
 // the span's end) }. The answer, at `result`:
 // { electron, chrome, window, seconds, before, after (CDP `Performance.getMetrics`, seconds), cpu: { renderer, gpu }
 // (% of a core over the span, from `app.getAppMetrics`), frameIntervals (ms, the page's own animation frames),
-// canvases: [{ width, height, cssWidth, cssHeight, shown, name }] }.
+// canvases: [{ width, height, cssWidth, cssHeight, shown, name }], mounted, errors }.
+//
+// A page that threw is no measurement (GP-5c, 2026-12-04: a change that blanked the scene read as the lab's floor):
+// the answer carries `errors`, the page's uncaught errors and error-level console lines, and `mounted`, whether the
+// scene stands in the page at the span's end; the runner refuses a launch with either wrong.
 //
 // What reading costs, said once: the page's frames are counted by an animation-frame callback of the lab's own, so a
 // scene that would ask for no frame is asked for one each frame here, in both arms alike.
@@ -69,7 +73,11 @@ function readPage() {
     };
   });
   // the first interval is the wait for the first frame, not a frame's own
-  return { frameIntervals: lab.intervals.slice(1), canvases };
+  return {
+    frameIntervals: lab.intervals.slice(1),
+    canvases,
+    mounted: document.querySelector(".vf-ds-gpu-lab") !== null,
+  };
 }
 
 const metricsOf = (answered) =>
@@ -97,6 +105,11 @@ app.whenReady().then(async () => {
     webPreferences: { offscreen, backgroundThrottling: false },
   });
   const contents = window.webContents;
+  const errors = [];
+  contents.on("console-message", (event) => {
+    if (event.level === "error" && errors.length < 5)
+      errors.push(String(event.message).slice(0, 300));
+  });
   if (offscreen) contents.setFrameRate(job.fps);
   await window.loadFile(job.page, { search: job.search });
   if (!offscreen) window.showInactive();
@@ -129,6 +142,7 @@ app.whenReady().then(async () => {
       gpu: ((cpuAfter.gpu - cpuBefore.gpu) / seconds) * 100,
     },
     ...page,
+    errors,
   });
   app.exit(0);
 });
