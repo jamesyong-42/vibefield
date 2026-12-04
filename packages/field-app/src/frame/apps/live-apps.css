@@ -13,8 +13,7 @@
 }
 
 .vf-artifact-panel button:focus-visible,
-.vf-artifact-panel input:focus-visible,
-.vf-artifact-panel summary:focus-visible {
+.vf-artifact-panel input:focus-visible {
   outline: 2px solid var(--vf-select);
   outline-offset: 2px;
 }
@@ -42,87 +41,8 @@
   font-size: 11px;
 }
 
-.vf-artifact-add {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: var(--vf-fill);
-  color: inherit;
-  transition:
-    transform 160ms ease,
-    background 180ms ease;
-}
-
-.vf-artifact-add:hover {
-  background: var(--vf-fill-hover);
-}
-.vf-artifact-add:active {
-  transform: scale(0.95);
-}
-.vf-artifact-add:disabled {
-  opacity: 0.35;
-}
-.vf-artifact-add svg {
-  width: 18px;
-}
-
-.vf-artifact-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.vf-artifact-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 30px;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--vf-hairline);
-  border-radius: 18px;
-  background: var(--vf-chrome-surface-soft);
-  transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    background 180ms ease;
-}
-
-.vf-artifact-row:hover {
-  border-color: var(--vf-hairline-strong);
-  background: var(--vf-chrome-surface-hover);
-}
-.vf-artifact-row__open {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-
-.vf-artifact-row__open:not(:disabled) {
-  cursor: pointer;
-}
-.vf-artifact-row__open:not(:disabled):active {
-  transform: scale(0.99);
-}
-.vf-artifact-row__open:disabled {
-  cursor: default;
-}
-
-/* An artifact is a page or an app, not a board: its preview and its placeholder stand on the plain
-   ground (the kit's PlaceholderFace, DESIGN.md §2.1) — the CSS-fallback dots left at DK-17. */
-.vf-artifact-preview,
+/* Live's placeholder stands on the plain ground (the kit's PlaceholderFace, DESIGN.md §2.1) — the
+   CSS-fallback dots left at DK-17. AP-3 (2026-12-04): the serves' previews retired with their list. */
 .vf-artifact-placeholder {
   position: relative;
   overflow: hidden;
@@ -130,15 +50,6 @@
   background-color: var(--vf-canvas-bg);
 }
 
-.vf-artifact-preview {
-  width: 7rem;
-  aspect-ratio: 16 / 10;
-}
-
-.vf-artifact-row[data-muted="true"] .vf-artifact-preview {
-  opacity: 0.55;
-}
-.vf-artifact-preview > span,
 .vf-artifact-placeholder > span {
   position: absolute;
   inset: 22% 18%;
@@ -147,129 +58,13 @@
   background: rgb(128 128 128 / 8%);
   box-shadow: 9px 7px 0 rgb(128 128 128 / 7%);
 }
-.vf-artifact-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.vf-artifact-row__facts {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.vf-artifact-row__facts strong {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vf-artifact-row__facts small {
-  max-width: 100%;
-  overflow: hidden;
-  margin-top: 3px;
-  color: var(--vf-text-tertiary);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vf-artifact-status {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 7px;
-  color: var(--vf-text-secondary);
-  font-size: 10px;
-  text-transform: capitalize;
-}
-.vf-artifact-menu {
-  position: relative;
-  align-self: start;
-}
-.vf-artifact-menu summary {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 999px;
-  color: rgb(128 128 128 / 70%);
-  cursor: pointer;
-  font-size: 11px;
-  list-style: none;
-}
-.vf-artifact-menu summary::-webkit-details-marker {
-  display: none;
-}
-.vf-artifact-menu summary:hover {
-  background: var(--vf-fill);
-  color: inherit;
-}
-.vf-artifact-menu > div {
-  position: absolute;
-  z-index: 3;
-  top: 34px;
-  right: 0;
-  display: flex;
-  width: 144px;
-  flex-direction: column;
-  padding: 5px;
-  border: 1px solid rgb(0 0 0 / 8%);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 96%);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 16%);
-  backdrop-filter: blur(20px);
-}
-.dark .vf-artifact-menu > div {
-  border-color: rgb(255 255 255 / 10%);
-  background: rgb(44 44 46 / 96%);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 45%);
-}
-.vf-artifact-menu button {
-  padding: 7px 9px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font-size: 11px;
-  text-align: left;
-}
-.vf-artifact-menu button:hover:not(:disabled) {
-  background: var(--vf-fill);
-}
-.vf-artifact-menu button:disabled {
-  opacity: 0.35;
-}
-.vf-artifact-menu .vf-artifact-danger {
-  color: var(--vf-red);
-}
-
-.vf-artifact-rename {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 6px;
-  padding: 4px 2px 0;
-}
-.vf-artifact-rename input {
-  min-width: 0;
-  flex: 1;
-}
-.vf-artifact-rename button {
-  border: 0;
-  border-radius: 8px;
-  background: var(--vf-fill);
-  color: inherit;
-  font-size: 11px;
-}
-
 .vf-artifact-inline-error {
   margin: -0.25rem 0 1rem;
 }
 
 /* An empty Live is one row (MA-D16, 2026-11-24; §8 "Artifacts — the Artifacts shelf's contents", as
-   amended that day): its line in the secondary ink and Publish… at the row's end, 32 high. */
+   amended that day): its line in the secondary ink and Publish… at the row's end, 32 high. Since AP-3
+   (2026-12-04) every Live is this row: its serves are icons on the islands above. */
 .vf-artifact-empty-row {
   display: flex;
   min-height: 32px;
@@ -491,8 +286,7 @@
 .dark .vf-artifact-field > span {
   color: rgb(245 245 247 / 55%);
 }
-.vf-artifact-field .vf-ui-field,
-.vf-artifact-rename .vf-ui-field {
+.vf-artifact-field .vf-ui-field {
   height: 42px;
   border-radius: 13px;
   font-size: 13px;
@@ -533,56 +327,12 @@
   margin-top: 3px;
 }
 
-/* Publish… — the Add act as a tile, in words (FR-3: every create but Canvas's
-   carries its noun), wearing VibeField's New field face: the fill inside a
-   dashed strong hairline, 12/500 in secondary ink at its centre (VibeField
-   DESIGN.md §8 "Artifacts — the Artifacts shelf's contents"). It stands only
-   where the catalog is tiles; the list keeps the header's round plus. */
-.vf-artifact-publish {
-  display: none;
-}
-
-.vf-artifact-publish > button {
-  display: grid;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  place-items: center;
-  padding: 0;
-  border: 1px dashed var(--vf-hairline-strong);
-  border-radius: 10px;
-  color: var(--vf-text-secondary);
-  background: var(--vf-fill);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 180ms ease;
-}
-
-.vf-artifact-publish > button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.vf-artifact-publish > button:hover:not(:disabled) {
-  background: var(--vf-fill-hover);
-}
-
-/* HN-8 — THE TILE FORM (PL-D3, "Tiles, like your fields"; VibeField DESIGN.md
-   §8 "Artifacts — the Artifacts shelf's contents"). The Hub's host is the
-   pill's sheet, on its Artifacts shelf: 504 wide inside the sheet's 544, a
-   container. There the catalog is laid out as the fields' tiles are — three
-   across, 16 between rows and 14 between columns — each tile the preview
-   (16:10, corners 10, the hairline ring, the strong one under the pointer as
-   the row's border was), the name (12/500 in primary ink), where it runs (the
-   fact line) and its state (the status dot and word), the overflow on a chip
-   over the preview — and the tiles move as the fields' do. Publish… is the
-   first tile and stands for the round plus; its step, "Publish", takes the
-   shelf in place, its two choices two cards side by side. The sheet is the
-   padding, so the panel takes none, and its header keeps the Hub's words at
-   the sheet's size. From 320 wide, so a narrow window's shelf is tiles too;
-   a host that is no container keeps the list above. The 152 column's narrow
-   form retired with the edges' drawer (HN-8). */
+/* HN-8 — THE SHEET'S FORM (PL-D3; VibeField DESIGN.md §8 "Artifacts — the Artifacts shelf's contents").
+   The Hub's host is the Apps sheet, on Live's island: a container. There the panel takes no padding
+   (the island is the padding), its header keeps the Hub's words at the island's size, and the
+   "Publish" step's two choices are two cards side by side. From 320 wide; a host that is no
+   container keeps the list form's sizes above. AP-3 (2026-12-04): the tile form's tiles, their chip
+   menu and Publish… as a tile retired with the list of serves (each serve is an icon on the islands). */
 @container (min-width: 320px) {
   .vf-artifact-panel {
     min-height: 0;
@@ -599,125 +349,6 @@
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
-  }
-
-  .vf-artifact-add {
-    display: none;
-  }
-
-  .vf-artifact-list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 14px;
-  }
-
-  .vf-artifact-publish {
-    display: block;
-    transition: transform 200ms ease;
-  }
-
-  .vf-artifact-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    transition: transform 200ms ease;
-  }
-
-  .vf-artifact-row:hover {
-    background: none;
-  }
-
-  /* The tiles move as the fields' do (§7; §8 "Artifacts", HN-8 ruling 12): 1.03 under the
-     pointer, 0.95 pressed, over 200ms `ease`. A scaled tile is a stacking context of its own,
-     which a later neighbour would paint over, so the tile under the pointer stands above its
-     neighbours, and the one holding the focus (its menu open) above that: its menu stays on top
-     while the pointer crosses the tiles under it. */
-  .vf-artifact-row:hover,
-  .vf-artifact-publish:hover {
-    z-index: 1;
-    transform: scale(1.03);
-  }
-
-  .vf-artifact-row:focus-within,
-  .vf-artifact-publish:focus-within {
-    z-index: 2;
-  }
-
-  /* Pressed is the tile's own face; its chip, its menu and its rename press as themselves. */
-  .vf-artifact-row:has(> .vf-artifact-row__open:not(:disabled):active),
-  .vf-artifact-publish:active {
-    transform: scale(0.95);
-  }
-
-  .vf-artifact-row__open {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  /* the tile presses (above), so its face never presses a second time inside it */
-  .vf-artifact-row__open:not(:disabled):active {
-    transform: none;
-  }
-
-  .vf-artifact-preview {
-    width: 100%;
-    box-shadow: 0 0 0 1px var(--vf-hairline);
-    transition: box-shadow 180ms ease;
-  }
-
-  .vf-artifact-row:hover .vf-artifact-preview {
-    box-shadow: 0 0 0 1px var(--vf-hairline-strong);
-  }
-
-  .vf-artifact-row__facts {
-    padding: 0 2px;
-  }
-
-  .vf-artifact-row__facts strong {
-    color: var(--vf-text-primary);
-    font-weight: 500;
-    line-height: 1.2;
-  }
-
-  /* The overflow on a chip over the preview, as the narrow form put it, its menu hanging under it
-     from the tile's right — from the tile's left in the first column, Publish… being the first
-     tile — so it never leaves the shelf (§8 "Artifacts", HN-8 ruling 13). The chip and its menu
-     are both placed on the tile, so the menu can hang from either of its edges; the details
-     between them keeps its place in the tile's flow, with no height of its own. */
-  .vf-artifact-menu {
-    position: static;
-  }
-
-  .vf-artifact-menu summary {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 26px;
-    height: 26px;
-    background: var(--vf-chrome-solid);
-    box-shadow: 0 0 0 1px var(--vf-hairline);
-  }
-
-  .vf-artifact-menu > div {
-    top: 40px;
-    right: 6px;
-  }
-
-  .vf-artifact-row:nth-child(3n + 1) .vf-artifact-menu > div {
-    right: auto;
-    left: 6px;
-  }
-
-  .vf-artifact-rename {
-    flex-wrap: wrap;
-    padding: 6px 0 0;
-  }
-
-  .vf-artifact-rename input {
-    flex-basis: 100%;
   }
 
   .vf-artifact-quiet {
@@ -782,13 +413,5 @@
   .vf-artifact-panel *::after {
     scroll-behavior: auto;
     transition-duration: 90ms;
-  }
-
-  /* M6: the tiles hold still — no rise under the pointer, no press (§8 "Artifacts"). */
-  .vf-artifact-row:hover,
-  .vf-artifact-row:has(> .vf-artifact-row__open:not(:disabled):active),
-  .vf-artifact-publish:hover,
-  .vf-artifact-publish:active {
-    transform: none;
   }
 }

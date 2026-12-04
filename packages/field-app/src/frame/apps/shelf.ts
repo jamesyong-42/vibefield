@@ -49,6 +49,12 @@ export interface ShelfApp {
   readonly picture?: string;
   /** what its star names (ruling 1, R4): with one, its menu offers Add to Favorites; without, no menu */
   readonly target?: AppTarget;
+  /** AP-3: it has an address to copy (its menu's Copy URL) */
+  readonly copyable?: boolean;
+  /** AP-3: this desktop published it, so its menu offers Rename… and Remove */
+  readonly editable?: boolean;
+  /** AP-3: its desktop is away or unknown: its icon stands dimmed, as the Hub's row did */
+  readonly muted?: boolean;
   /** what a press does; a promise that rejects is said in the shelf's words */
   readonly open: () => unknown;
 }
@@ -67,6 +73,9 @@ export function shelfAppOf(view: ArtifactView, open: () => unknown, picture?: st
     ...(view.openedAt !== undefined ? { openedAt: view.openedAt } : {}),
     favorite: view.kept === true,
     live: view.kind === "proxy" && view.availability === "active",
+    copyable: view.url !== undefined,
+    editable: view.editable,
+    muted: view.availability === "offline" || view.availability === "unknown",
     public: (view as Readonly<Record<string, unknown>>)["public"] === true,
     target: { kind: "app", artifactId: view.artifactId },
     open,
@@ -102,6 +111,14 @@ export const SHELF_WORDS = {
   addFavorite: "Add to Favorites",
   /** an app's menu, opened by a secondary click or the keyboard's menu key */
   appMenu: "App actions",
+  /** its rows past the star (the Hub's words, AP-3) */
+  copyUrl: "Copy URL",
+  rename: "Rename…",
+  renameField: "Name",
+  save: "Save",
+  cancel: "Cancel",
+  remove: "Remove",
+  confirmRemove: "Confirm remove",
   removeFavorite: "Remove from Favorites",
   public: "Public",
   favorite: "Favorite",
@@ -166,6 +183,12 @@ export async function markShelfFavorite(
   const answer = ArtifactMarkTargetResult.safeParse(raw);
   return answer.success ? answer.data.kept : favorite;
 }
+
+/** AP-3 — how long an app's armed Remove waits for its second press, and how long Copy URL says how the copy went:
+ * the Hub's five seconds and a copy's button's two (§8 "Make a card"). A name is at most the Hub's 128. */
+export const SHELF_REMOVE_CONFIRM_MS = 5_000;
+export const SHELF_COPY_SAID_MS = 2_000;
+export const SHELF_TITLE_MAX = 128;
 
 /** "Show all ‹n› apps" (§9). */
 export function shelfShowAll(total: number): string {

@@ -2436,6 +2436,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   restart of the daemons an open shelf stays open, the tiles stand and the window's client replays a
   fresh catalog; an act in that gap says so in the panel's inline error. A panel that throws is held
   to its own group, as the dashed unavailable face (§2.3), and From your agents stands under it.
+  *Retired in part 2026-12-04 (AP-3; the lead's ruling 1, R1 and R4; §8 "Artifacts — the Artifacts shelf's
+  contents", as amended that day):* every serve is an icon on the shelf's islands, so **the tile form above retires**
+  — the tiles, their chip menu, Publish… as the first tile and the round plus — and with it the list of serves and
+  their preview's retries. Live's island holds only what serving by hand needs: its header ("Live" and its quiet
+  count), **one row**, "Publish a proxy or a folder" with **Publish…** at its end, in every catalog as it was in an
+  empty one (MA-D16), the "Publish" step with its two cards and its forms, and its honest states. The serves' acts
+  are their icons' menu: open is the icon's press, Copy URL, Rename… and Remove are its rows (Remove's second press
+  confirms, within 5 s, as here), and **Refresh preview retires on the Mac**: no face on the shelf shows a serve's
+  preview, and an app wears its dealt icon (AP-2).
   *(From HN-8 until FL-2, with no plugin bound, the shelf said why in one of four states: off, can't
   run, opening, and not starting after 10 s. Until HN-8 no Hub meant no notch — a door to nothing
   would lie — and an open drawer folded with it.)* The narrow form retires with the 152 column it
@@ -2566,7 +2575,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     newest first by its newest thing, then **No project** for what has none, then **Live** at the foot (a live
     serve has no project). An island with nothing in it is not drawn. *Amended 2026-12-04 (AP-3):* an app's row
     carries no project (neither a live serve nor PB-1's publish names one), so **every app stands on No project**,
-    as a page with no project does; Live at the foot keeps the Hub for publishing and removing them.
+    as a page with no project does (a favorite also in Favorites, an opened one also in Recent); Live at the foot
+    keeps only the Hub's controls for serving by hand (below).
   - **An island** is a card of its own on the sheet's grouped ground (`--vf-shelf-ground`: `#F2F2F7` at 94% by
     day, `#0C0C0E` at 94% by night): `#FFFFFF` by day and `#1C1C1E` by night (`--vf-shelf-island`, iOS's grouped
     colours), corners 24, padded 14 16 16, 12 between islands, its edge a 0.5 ring (`--vf-shelf-island-ring`: black
@@ -2591,8 +2601,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     (`artifact.reveal`; The App Window's own window replaces it, IN-2); an app with nothing to open says why
     in the shelf's alert and asks nothing (§9). **An app's menu** opens on a secondary click or the keyboard's
     menu key: the frame's solid menu (`menu.css`), 176 wide at least, 6 under the icon and centred on it, held to
-    the island's edge in the first and the sixth column. It holds one row, Add to Favorites or Remove from
-    Favorites; Esc, a press outside or the row closes it and gives the focus back to the icon.
+    the island's edge in the first and the sixth column. Its rows, in this order: **Add to Favorites** or **Remove
+    from Favorites**; **Copy URL** when the app has an address (a card dealt from the row, which says "Copied" for
+    2 s, §8 "Make a card"); and for an app this desktop published, **Rename…** (the menu turns into the name's field,
+    Cancel and Save under it) and **Remove** in `--vf-red` (its first press arms it, "Confirm remove", for 5 s; the
+    second removes). The Hub's acts moved here when its list retired (§8 "Artifacts", retired in part this day). A
+    row lights under the pointer as under the keys; the arrows move between the rows; Esc, a press outside or a row's
+    act closes it and gives the focus back to the icon. An app whose desktop is away stands **dimmed**, its icon at
+    0.55, as the Hub's row did.
   - **The card** is the page's preview at 16:10, corners 14 (11 on a card under 200), on the canvas ground with
     the hairline ring, and under it, 8 below (6 small), its title at 15/19 600 on a project's row and 13/16 in
     Favorites and Recent, two lines at most, its fact line at 12 (11 small) in the tertiary ink (the day on a
@@ -2621,7 +2637,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     (`ArtifactView.openedAt`, `.kept`); the home records an app's open when it reveals it, or when a door that
     opened it itself says so (`artifact.mark {target, opened}`).
   - **Live** keeps the Hub whole on its island: its header, its tiles, Publish… and its acts. *Amended 2026-12-04
-    (AP-3):* its serves wear icons on No project above; the Hub stays where they are published, copied and removed.
+    (AP-3; the lead's ruling 1):* its serves are icons on No project above, and their acts their icons' menu, so Live
+    holds **only the Hub's controls for serving by hand**: its header ("Live", "‹n› shared"), one row "Publish a
+    proxy or a folder" with Publish… in every catalog, the "Publish" step's two cards and forms, and its honest
+    states. It is no second listing.
   - **Search** ("Search apps and pages") narrows every island but Live to what matches, by the door's own `q`.
   - **The sheet** is the circle's in every view (§8 "The head", as amended this day): 544 × 600 from x 96, its
     ground the shelf's grouped grey, the islands 16 from its sides. The made group's own head, its periods and
@@ -14631,7 +14650,9 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   islands say "Nothing from your agents yet" over "What your agents make and publish appears here." (Live, below
   them, says its own); a search that finds nothing, "Nothing matches “‹q›”"; a reading that failed, "Your agents'
   pages can't be read right now", with **Try again**. *Added 2026-12-04 (AP-3; the lead's ruling 1, R4):* an app's
-  menu is named "App actions". An app with nothing to open says "‹title› is on ‹desktop›, which isn't reachable
+  menu is named "App actions"; past the star its rows keep the Hub's words, **Copy URL** ("Copied", "Couldn't
+  copy"), **Rename…** (its field named "Name", with **Cancel** and **Save**) and **Remove** ("Confirm remove"), and
+  their failures the Hub's sentences ("That app no longer exists.", "Could not rename this app. Try again."). An app with nothing to open says "‹title› is on ‹desktop›, which isn't reachable
   right now." when its desktop is away, "‹title› is still starting. Try again in a moment." while it starts, and
   else "‹title› can't be opened right now."; an open that failed, "Couldn't open ‹title›. Try again.", or "This
   window can't open apps yet." when the window may not. A star refused says it in Favorites' words: "Favorites

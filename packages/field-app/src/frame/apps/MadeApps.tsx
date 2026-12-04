@@ -9,6 +9,10 @@ import {
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { thisDeviceWord } from "../../account/link";
+import type { DealFrom } from "../cards/cards-store";
+import { copyWords, sheetOrigin } from "../cards/copy-door";
+import { ARTIFACTS } from "../head-artifacts";
+import { liveAppErrorWords } from "./live-app-words";
 import { MadeAppTile } from "./MadeAppTile";
 import {
   MADE_APP_OPEN_RETRY_DELAYS_MS,
@@ -437,6 +441,38 @@ export function MadeApps({
     }
   };
 
+  // AP-3 — the acts the Hub's rows held, now an icon's menu (the Hub's words for a failure,
+  // `liveAppErrorWords`): its address copied as a card dealt from the row, and for an app this desktop
+  // published its rename and its removal
+  const viewOf = (app: ShelfApp): ArtifactView | undefined =>
+    catalog?.find((view) => `app:${view.artifactKey}` === app.key);
+  const copyApp = async (app: ShelfApp, from: DealFrom | null): Promise<boolean> => {
+    const url = viewOf(app)?.url;
+    if (url === undefined) return false;
+    setError(null);
+    return (await copyWords(url, sheetOrigin(ARTIFACTS), from)).ok;
+  };
+  const changeApp = async (
+    app: ShelfApp,
+    method: "artifact.update" | "artifact.unpublish",
+    params: Record<string, unknown>,
+    action: string,
+  ) => {
+    const target = app.target;
+    if (target?.kind !== "app" || !begin(app.key)) return;
+    setError(null);
+    try {
+      await client.request(method, { artifactId: target.artifactId, ...params });
+    } catch (failure) {
+      if (mounted.current) setError(liveAppErrorWords(failure, action));
+    } finally {
+      finish(app.key);
+    }
+  };
+  const renameApp = (app: ShelfApp, title: string) =>
+    changeApp(app, "artifact.update", { title }, "rename this app");
+  const removeApp = (app: ShelfApp) => changeApp(app, "artifact.unpublish", {}, "remove this app");
+
   const showVersions = async (app: IndexApp) => {
     setError(null);
     setNotice(null);
@@ -558,6 +594,9 @@ export function MadeApps({
   const islands = shelfIslands({ pages: apps, apps: shownApps, projects, favoriteOf });
   const appActs = {
     onFavorite: (app: ShelfApp, favorite: boolean) => void favoriteApp(app, favorite),
+    onCopy: copyApp,
+    onRename: (app: ShelfApp, title: string) => void renameApp(app, title),
+    onRemove: (app: ShelfApp) => void removeApp(app),
     busy: (app: ShelfApp) => busy.has(app.key),
   };
   const nothing = feed.phase === "live" && islands.length === 0 && reading.length === 0;

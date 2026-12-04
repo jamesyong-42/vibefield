@@ -140,7 +140,6 @@ describe("the switch, the veil and the explorer's tiles wear it — and the dots
     for (const [file, selector] of [
       ["../design-kit/src/primitives.css", ".vf-ui-placeholder-face"],
       ["src/frame/apps/live-apps.css", ".vf-artifact-placeholder"],
-      ["src/frame/apps/live-apps.css", ".vf-artifact-preview"],
     ] as const) {
       const rule = block(read(file), selector);
       expect(rule, selector).toContain("background-color: var(--vf-canvas-bg);");

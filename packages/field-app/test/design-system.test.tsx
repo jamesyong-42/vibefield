@@ -1256,13 +1256,16 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(container?.textContent).toContain("VibeField docs");
+    // AP-3: a catalog with serves is the same one row (its serves are icons on the islands), its
+    // count in the header
+    expect(container?.querySelector(".vf-artifact-header span")?.textContent).toMatch(/ shared$/u);
+    expect(container?.textContent).not.toContain("VibeField docs");
     // HN-8: the Hub's plate gives it the Apps shelf's width, on Live's own island (A3), a container
-    // its tile form answers — the plugin's own panel, Publish… first in its catalog
+    // the island's form answers — the panel, its one row with Publish…
     const shelf = container?.querySelector(".vf-ds-shelf-stage");
     expect(shelf?.firstElementChild?.matches('.vf-shelf-island[data-island="live"]')).toBe(true);
     expect(shelf?.firstElementChild?.firstElementChild?.className).toBe("vf-artifact-panel");
-    expect(shelf?.querySelector(".vf-artifact-list > li")?.className).toBe("vf-artifact-publish");
+    expect(shelf?.querySelector(".vf-artifact-empty-row button")?.textContent).toBe("Publish…");
   });
 
   it("exposes representative component-state controls — Onboarding: thirteen frames, each on the shipping glass over the field's still", async () => {

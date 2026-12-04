@@ -44,6 +44,8 @@ import {
   shelfRowFade,
   shelfShowAll,
 } from "../src/frame/apps/shelf";
+import { cardsStore } from "../src/frame/cards/cards-store";
+import { type FieldHost, setHost } from "../src/host";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -481,7 +483,7 @@ describe("<MadeApps> — the islands, the cards and the icons (A3)", () => {
     });
     const menu = container?.querySelector<HTMLElement>(".vf-shelf-app__menu");
     expect(menu?.getAttribute("role")).toBe("menu");
-    expect(menu?.textContent).toBe(SHELF_WORDS.addFavorite);
+    expect(menu?.querySelector('[role="menuitem"]')?.textContent).toBe(SHELF_WORDS.addFavorite);
     await act(async () => {
       menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
@@ -506,6 +508,130 @@ describe("<MadeApps> — the islands, the cards and the icons (A3)", () => {
     // a newer list is the truth from then on: here it says the star is gone
     await remount([], [{ ...one }]);
     expect(island("favorites")).toBeUndefined();
+  });
+
+  /** Open an app's menu, as a secondary click does, and answer its rows' names. */
+  const menuOf = async (title: string): Promise<string[]> => {
+    const opener = [
+      ...(container?.querySelectorAll<HTMLButtonElement>(".vf-shelf-app__open") ?? []),
+    ].find((one) => one.querySelector(".vf-shelf-app__name")?.textContent === title);
+    await act(async () => {
+      opener?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    return [...(container?.querySelectorAll('.vf-shelf-app__menu [role="menuitem"]') ?? [])].map(
+      (row) => row.textContent ?? "",
+    );
+  };
+  const menuRow = (name: string): HTMLButtonElement | undefined =>
+    [
+      ...(container?.querySelectorAll<HTMLButtonElement>('.vf-shelf-app__menu [role="menuitem"]') ??
+        []),
+    ].find((row) => row.textContent === name);
+
+  it("AP-3: holds the Hub's acts in an app's menu — Copy URL, and Rename… and Remove for an app this desktop published", async () => {
+    await mount(
+      [],
+      [view(1, { title: "Mine" }), view(2, { title: "Theirs", editable: false, url: undefined })],
+    );
+    expect(await menuOf("Mine")).toEqual([
+      SHELF_WORDS.addFavorite,
+      SHELF_WORDS.copyUrl,
+      SHELF_WORDS.rename,
+      SHELF_WORDS.remove,
+    ]);
+    // the arrows move between the rows, from the first
+    const menu = container?.querySelector<HTMLElement>(".vf-shelf-app__menu");
+    expect(document.activeElement?.textContent).toBe(SHELF_WORDS.addFavorite);
+    await act(async () => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(document.activeElement?.textContent).toBe(SHELF_WORDS.copyUrl);
+    await act(async () => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    });
+    expect(document.activeElement?.textContent, "and wrap").toBe(SHELF_WORDS.remove);
+    await act(async () => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    // another desktop's app with no address: the star alone
+    expect(await menuOf("Theirs")).toEqual([SHELF_WORDS.addFavorite]);
+  });
+
+  it("AP-3: renames an app from its menu's field, and removes one on a second press, each once at its desktop", async () => {
+    answers["artifact.update"] = () => ({});
+    answers["artifact.unpublish"] = () => ({ removed: true });
+    const one = view(1, { title: "Mine" });
+    await mount([], [one]);
+    await menuOf("Mine");
+    await act(async () => menuRow(SHELF_WORDS.rename)?.click());
+    const field = container?.querySelector<HTMLInputElement>(".vf-shelf-app__rename input");
+    expect(field?.value).toBe("Mine");
+    expect(document.activeElement).toBe(field);
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(field, "Trip Planner");
+      field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      container
+        ?.querySelector(".vf-shelf-app__rename")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    await settle();
+    expect(container?.querySelector(".vf-shelf-app__menu"), "the menu closes").toBeNull();
+    await menuOf("Mine");
+    await act(async () => menuRow(SHELF_WORDS.remove)?.click());
+    expect(menuRow(SHELF_WORDS.confirmRemove), "a first press arms it").toBeDefined();
+    await act(async () => menuRow(SHELF_WORDS.confirmRemove)?.click());
+    await settle();
+    expect(asked).toEqual([
+      { method: "artifact.update", params: { artifactId: one.artifactId, title: "Trip Planner" } },
+      { method: "artifact.unpublish", params: { artifactId: one.artifactId } },
+    ]);
+  });
+
+  it("AP-3: says a failed removal in the Hub's words", async () => {
+    answers["artifact.unpublish"] = () => {
+      throw { kind: "NOT_FOUND" };
+    };
+    await mount([], [view(1, { title: "Mine" })]);
+    await menuOf("Mine");
+    await act(async () => menuRow(SHELF_WORDS.remove)?.click());
+    await act(async () => menuRow(SHELF_WORDS.confirmRemove)?.click());
+    await settle();
+    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
+      "That app no longer exists.",
+    );
+  });
+
+  it("AP-3: copies an app's address through the window's copy door — a card dealt, the row says Copied, the page's clipboard untouched (item 111)", async () => {
+    const copyText = vi.fn(async (_text: string) => undefined);
+    setHost({ logger: {}, diagnostics: { copyText } } as unknown as FieldHost);
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      const one = view(1, { title: "Mine" });
+      await mount([], [one]);
+      await menuOf("Mine");
+      await act(async () => {
+        menuRow(SHELF_WORDS.copyUrl)?.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(copyText).toHaveBeenCalledWith(one.url);
+      expect(writeText).not.toHaveBeenCalled();
+      const dealt = cardsStore.snapshot().cards.filter((card) => card.origin.place === "Apps");
+      expect(dealt.length, "a card, from the Apps shelf").toBeGreaterThan(0);
+      expect(menuRow("Copied")).toBeDefined();
+    } finally {
+      setHost(null as unknown as FieldHost);
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("AP-3: dims an app whose desktop is away", async () => {
+    await mount([], [view(1, { availability: "offline", originOnline: false, openable: false })]);
+    expect(container?.querySelector(".vf-shelf-app")?.hasAttribute("data-muted")).toBe(true);
   });
 
   it("says a refused star in Favorites' words", async () => {

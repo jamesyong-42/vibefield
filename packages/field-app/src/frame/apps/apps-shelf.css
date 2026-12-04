@@ -175,6 +175,35 @@
   transform: none;
 }
 
+/* Its rows are the frame's (menu.css), lit under the pointer as a row the keys stand on is; Remove in the red; a row
+   that waits on an act in flight in the tertiary ink. */
+.vf-shelf-app__menu .vf-menu-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--vf-foreground) 8%, transparent);
+}
+
+.vf-shelf-app__menu .vf-menu-row[data-tone="danger"] {
+  color: var(--vf-red);
+}
+
+.vf-shelf-app__menu .vf-menu-row:disabled {
+  color: var(--vf-text-tertiary);
+  cursor: default;
+}
+
+/* Rename… turns the menu into its field, Cancel and Save under it at the field's right. */
+.vf-shelf-app__rename {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+
+.vf-shelf-app__rename-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 .vf-shelf-app__open {
   display: flex;
   min-width: 0;
@@ -395,4 +424,9 @@
   .vf-shelf-star {
     transition: none;
   }
+}
+
+/* An app whose desktop is away stands dimmed, as the Hub's row did (0.55). */
+.vf-shelf-app[data-muted] .vf-shelf-app__icon {
+  opacity: 0.55;
 }

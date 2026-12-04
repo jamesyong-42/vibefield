@@ -6,8 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveApps } from "../src/frame/apps/LiveApps";
 import type { MadeAppsClient } from "../src/frame/apps/made-apps";
-import { cardsStore } from "../src/frame/cards/cards-store";
-import { type FieldHost, setHost } from "../src/host";
 import { SurfaceErrorBoundary } from "../src/hud/PluginSurfaceSlot";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -120,7 +118,7 @@ describe("LiveApps", () => {
       method === "artifact.publish" ? gate.promise : Promise.resolve({}),
     );
     await mount(client([], request));
-    act(() => button("Add app").click());
+    act(() => button("Publish…").click());
     act(() => button("Proxy").click());
     act(() => button("HTTPS").click());
     const port = container?.querySelector<HTMLInputElement>('input[type="number"]');
@@ -154,7 +152,7 @@ describe("LiveApps", () => {
       });
     });
     await mount(client([], request));
-    act(() => button("Add app").click());
+    act(() => button("Publish…").click());
     await act(async () => button("Folder").click());
     expect(request).toHaveBeenCalledWith("shell.dialog.pickFolder", {
       purpose: "artifact.publish",
@@ -183,14 +181,18 @@ describe("LiveApps", () => {
     );
   });
 
-  it("puts Publish… first in the catalog, in words, and turns the panel in place to its step, Publish — Proxy and Folder, its two cards (HN-8, PL-D3; ruling 11)", async () => {
+  it("AP-3: says a catalog with serves in the same ONE ROW — its serves are icons on the islands — and Publish… turns the panel in place to its step, Publish — Proxy and Folder, its two cards (HN-8, PL-D3; ruling 11)", async () => {
     await mount(client([ARTIFACT]));
-    const tiles = [...(container?.querySelectorAll(".vf-artifact-list > li") ?? [])];
-    expect(tiles.map((tile) => tile.className)).toEqual(["vf-artifact-publish", "vf-artifact-row"]);
-    const publish = tiles[0]?.querySelector("button");
-    expect(publish?.textContent).toBe("Publish…");
-    act(() => publish?.click());
-    expect(container?.querySelector(".vf-artifact-list")).toBeNull();
+    expect(container?.querySelector(".vf-artifact-list"), "no second listing").toBeNull();
+    expect(container?.textContent).not.toContain(ARTIFACT.title);
+    const row = container?.querySelector(".vf-artifact-empty-row");
+    expect(row?.querySelector("span")?.textContent).toBe("Publish a proxy or a folder");
+    const buttons = [...(container?.querySelectorAll("button") ?? [])];
+    expect(
+      buttons.map((found) => found.textContent),
+      "one Publish…, no round plus",
+    ).toEqual(["Publish…"]);
+    act(() => buttons[0]?.click());
     // the act's one name: the step is headed "Publish", never "Add app"
     const heading = (): Element | null | undefined =>
       container?.querySelector(".vf-artifact-flow-heading");
@@ -199,7 +201,7 @@ describe("LiveApps", () => {
       "Choose what this computer should share.",
     );
     expect(container?.textContent).not.toContain("Add app");
-    // its two choices stand together, the pair the tile form lays side by side as cards
+    // its two choices stand together, the pair the island lays side by side as cards
     expect(
       [...(container?.querySelectorAll(".vf-artifact-choices > .vf-artifact-choice") ?? [])].map(
         (choice) => choice.querySelector("strong")?.textContent,
@@ -207,12 +209,8 @@ describe("LiveApps", () => {
     ).toEqual(["Proxy", "Folder"]);
     expect(button("Proxy")).not.toBeNull();
     expect(button("Folder")).not.toBeNull();
-    // the round plus it stands for in the tile form is the same act, the list's: it keeps its own
-    // name and opens the same step
     act(() => button("Back").click());
-    act(() => button("Add app").click());
-    expect(heading()?.querySelector("strong")?.textContent).toBe("Publish");
-    expect(button("Proxy")).not.toBeNull();
+    expect(container?.querySelector(".vf-artifact-empty-row")).not.toBeNull();
   });
 
   it("says an empty catalog in ONE ROW, in the act's name — Publish a proxy or a folder — with one Publish…, which opens the step (HN-8, ruling 11; MA-D16)", async () => {
@@ -225,8 +223,6 @@ describe("LiveApps", () => {
     expect(quiet?.querySelector("span")?.textContent).toBe("Publish a proxy or a folder");
     const buttons = [...(quiet?.querySelectorAll("button") ?? [])];
     expect(buttons.map((found) => found.textContent)).toEqual(["Publish…"]);
-    // the empty catalog draws no Publish… tile beside it: one Publish… on screen
-    expect(container?.querySelector(".vf-artifact-publish")).toBeNull();
     act(() => buttons[0]?.click());
     expect(container?.querySelector(".vf-artifact-flow-heading strong")?.textContent).toBe(
       "Publish",
@@ -238,61 +234,6 @@ describe("LiveApps", () => {
     await mount(client([ARTIFACT]));
     expect(container?.textContent).not.toContain("Close panel");
     expect(container?.querySelector(".vf-artifact-close")).toBeNull();
-  });
-
-  it("opens the row by its key and renders provider loss honestly", async () => {
-    const request = vi
-      .fn()
-      .mockResolvedValueOnce({ opened: true })
-      .mockRejectedValueOnce({ kind: "UNAVAILABLE" });
-    await mount(client([ARTIFACT], request));
-    await act(async () => button("Open Vite prototype").click());
-    expect(request).toHaveBeenCalledWith("artifact.reveal", {
-      artifactKey: ARTIFACT.artifactKey,
-    });
-    await act(async () => button("Open Vite prototype").click());
-    expect(container?.textContent).toContain(
-      "Desktop services are unavailable. Try again in a moment.",
-    );
-  });
-
-  it("refreshes only through ArtifactService and bounds transient thumbnail retries", async () => {
-    vi.useFakeTimers();
-    const artifact = {
-      ...ARTIFACT,
-      previewRevision: 1,
-      thumbnailUrl: "https://studio-mac.example.ts.net:12000/.vibefield/preview/thumbnail.jpg?v=1",
-    };
-    const request = vi.fn(async () => ({
-      artifactId: ARTIFACT.artifactId,
-      captured: true,
-      previewRevision: 2,
-    }));
-    await mount(client([artifact], request));
-
-    const image = container?.querySelector<HTMLImageElement>(".vf-artifact-preview img");
-    expect(image?.src).toBe(artifact.thumbnailUrl);
-    expect(image?.referrerPolicy).toBe("no-referrer");
-    act(() => image?.dispatchEvent(new Event("error")));
-    expect(container?.querySelector(".vf-artifact-preview img")).toBeNull();
-
-    await act(async () => vi.advanceTimersByTime(500));
-    const firstRetry = container?.querySelector<HTMLImageElement>(".vf-artifact-preview img");
-    expect(new URL(firstRetry?.src ?? "").searchParams.get("vf-preview-attempt")).toBe("1");
-    act(() => firstRetry?.dispatchEvent(new Event("error")));
-
-    await act(async () => vi.advanceTimersByTime(1_500));
-    const secondRetry = container?.querySelector<HTMLImageElement>(".vf-artifact-preview img");
-    expect(new URL(secondRetry?.src ?? "").searchParams.get("vf-preview-attempt")).toBe("2");
-    act(() => secondRetry?.dispatchEvent(new Event("error")));
-    expect(container?.querySelector(".vf-artifact-preview img")).toBeNull();
-    await act(async () => vi.advanceTimersByTime(10_000));
-    expect(container?.querySelector(".vf-artifact-preview img")).toBeNull();
-
-    await act(async () => button("Refresh preview").click());
-    expect(request).toHaveBeenCalledWith("artifact.refreshPreview", {
-      artifactId: ARTIFACT.artifactId,
-    });
   });
 });
 
@@ -315,41 +256,6 @@ describe("FL-2: the panel is the window's", () => {
     });
     expect(container.textContent).toContain("Live apps unavailable");
   });
-
-  afterEach(() => {
-    setHost(null as unknown as FieldHost);
-    Reflect.deleteProperty(navigator, "clipboard");
-  });
-
-  it("opens a row by asking its desktop, `artifact.reveal` by the row's key: the window holds no shell.open", async () => {
-    const request = vi.fn(async () => ({ opened: true }));
-    await mount(client([ARTIFACT], request));
-    await act(async () => {
-      button(`Open ${ARTIFACT.title}`).click();
-      await Promise.resolve();
-    });
-    expect(request).toHaveBeenCalledWith("artifact.reveal", {
-      artifactKey: ARTIFACT.artifactKey,
-    });
-    expect(request).not.toHaveBeenCalledWith("shell.openExternal", expect.anything());
-  });
-
-  it("copies a URL through the window's copy door: a card dealt, the row says Copied, the page's clipboard untouched (item 111)", async () => {
-    const copyText = vi.fn(async (_text: string) => undefined);
-    setHost({ logger: {}, diagnostics: { copyText } } as unknown as FieldHost);
-    const writeText = vi.fn(async (_text: string) => undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    await mount(client([ARTIFACT]));
-    await act(async () => {
-      button("Copy URL").click();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    expect(copyText).toHaveBeenCalledWith(ARTIFACT.url);
-    expect(writeText).not.toHaveBeenCalled();
-    const dealt = cardsStore.snapshot().cards.filter((card) => card.origin.place === "Apps");
-    expect(dealt, "one card, from the Apps shelf").toHaveLength(1);
-    expect(button("Copied").textContent).toBe("Copied");
-  });
 });
 
 describe('LiveApps says Live, in Apps\' words (MA-4c; MA-D13 (a); DESIGN.md §8 "Artifacts — the Artifacts shelf\'s contents" as amended, §9 "Apps")', () => {
@@ -370,14 +276,11 @@ describe('LiveApps says Live, in Apps\' words (MA-4c; MA-D13 (a); DESIGN.md §8 
     };
   }
 
-  it("heads its tiles Live — its header, its region and its list — and keeps its quiet count as it stands", async () => {
+  it("heads its island Live — its header and its region — and keeps its quiet count as it stands", async () => {
     await mount(client([ARTIFACT]));
     const panel = container?.querySelector("section.vf-artifact-panel");
     expect(panel?.querySelector(".vf-artifact-header h2")?.textContent).toBe("Live");
     expect(panel?.getAttribute("aria-label")).toBe("Live");
-    expect(container?.querySelector(".vf-artifact-list")?.getAttribute("aria-label")).toBe(
-      "Live apps",
-    );
     // ‹for James›: the header's quiet count, kept as it stands until he words it
     expect(container?.querySelector(".vf-artifact-header span")?.textContent).toBe("1 shared");
   });
@@ -405,27 +308,13 @@ describe('LiveApps says Live, in Apps\' words (MA-4c; MA-D13 (a); DESIGN.md §8 
     });
   });
 
-  it("says an act's failure in Apps' words: an app gone, an open that failed, the limit", async () => {
-    const request = vi
-      .fn()
-      .mockRejectedValueOnce({ kind: "NOT_FOUND" })
-      .mockRejectedValueOnce({ kind: "INTERNAL" });
-    await mount(client([ARTIFACT], request));
-    await act(async () => button("Open Vite prototype").click());
-    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
-      "That app no longer exists.",
-    );
-    await act(async () => button("Open Vite prototype").click());
-    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
-      "Could not open this app. Try again.",
-    );
-    // the limit, as a publish meets it
+  it("says a publish's failure in Apps' words: the limit (an act on a serve says its own on the shelf, AP-3)", async () => {
     const limited = vi.fn(async (method: string) => {
       if (method === "artifact.publish") throw { kind: "RESOURCE_EXHAUSTED" };
       return {};
     });
-    await remount(client([], limited));
-    act(() => button("Add app").click());
+    await mount(client([], limited));
+    act(() => button("Publish…").click());
     act(() => button("Proxy").click());
     const port = container?.querySelector<HTMLInputElement>('input[type="number"]');
     expect(port, "the proxy step's port").not.toBeNull();
@@ -500,7 +389,7 @@ describe('LiveApps says Live, in Apps\' words (MA-4c; MA-D13 (a); DESIGN.md §8 
     });
     expect(asks, "the catalog was asked again").toBe(2);
     expect(container?.textContent).not.toContain("Live apps unavailable");
-    expect(button("Open Vite prototype")).toBeDefined();
+    expect(container?.querySelector(".vf-artifact-header span")?.textContent).toBe("1 shared");
   });
 
   it('never says "artifact" — the code\'s word — in anything it draws or names, in any state (MA-D13 (a); L17)', async () => {
@@ -516,7 +405,7 @@ describe('LiveApps says Live, in Apps\' words (MA-4c; MA-D13 (a); DESIGN.md §8 
       openable: false,
       editable: false,
     };
-    // the tiles, each menu and its owner's acts (in the document whether open or not)
+    // a catalog with serves (each an icon on the islands since AP-3; the island says its row)
     await mount(client([ARTIFACT, away]));
     said.push(...screenWords());
     // the Publish step, and its proxy step

@@ -1,18 +1,13 @@
-import {
-  ArtifactRefreshPreviewResult,
-  type ArtifactView,
-  ArtifactView as ArtifactViewSchema,
-} from "@vibefield/contracts";
+import { type ArtifactView, ArtifactView as ArtifactViewSchema } from "@vibefield/contracts";
 import {
   EmptyState,
   InlineNotice,
   PlaceholderFace,
-  StatusDot,
   UiButton,
   uiFieldClass,
 } from "@vibefield/design-kit";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
-import { holdFeed, refusedForRoom } from "@vibefield/fieldd-client";
+import { holdFeed } from "@vibefield/fieldd-client";
 import {
   type FormEvent,
   type ReactElement,
@@ -22,15 +17,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { CopyButton } from "../cards/CopyButton";
-import type { DealFrom } from "../cards/cards-store";
-import { copyWords, sheetOrigin } from "../cards/copy-door";
-import { ARTIFACTS } from "../head-artifacts";
+import { liveAppErrorWords as friendlyError, LOAD_LIVE_APPS } from "./live-app-words";
 import type { MadeAppsClient } from "./made-apps";
 import "./live-apps.css";
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const THUMBNAIL_RETRY_DELAYS_MS = [500, 1_500] as const;
 
 export function createUlid(now = Date.now()): string {
   let time = BigInt(now);
@@ -61,64 +52,6 @@ export function parseArtifactSnapshot(value: unknown): ArtifactView[] | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** The catalog's read, as an act's failure names it. */
-const LOAD_LIVE_APPS = "load live apps";
-
-function friendlyError(error: unknown, action: string): string {
-  const kind =
-    typeof error === "object" && error !== null && "kind" in error
-      ? String((error as { kind: unknown }).kind)
-      : "";
-  const details =
-    typeof error === "object" && error !== null && "details" in error
-      ? (error as { details?: unknown }).details
-      : undefined;
-  const detailCode =
-    typeof details === "object" &&
-    details !== null &&
-    "code" in details &&
-    typeof (details as { code?: unknown }).code === "string"
-      ? (details as { code: string }).code
-      : "";
-  if (detailCode === "STATIC_ROOT_INVALID") {
-    return "That folder cannot be served. Choose another folder.";
-  }
-  if (kind === "UNAVAILABLE") return "Desktop services are unavailable. Try again in a moment.";
-  if (kind === "UNAUTHORIZED" || kind === "FORBIDDEN_SCOPE")
-    return `VibeField does not have permission to ${action}.`;
-  if (kind === "CONFLICT") return "That operation is already in progress. Try again shortly.";
-  // The limit is the apps' own. A feed fieldd refused for room wears the same
-  // kind and is no app limit (item 476): it falls through to the act's own line.
-  if (kind === "RESOURCE_EXHAUSTED" && !refusedForRoom(error))
-    return "The app limit has been reached.";
-  if (kind === "NOT_FOUND") {
-    return action === LOAD_LIVE_APPS
-      ? "Live apps are unavailable in this build."
-      : "That app no longer exists.";
-  }
-  return `Could not ${action}. Try again.`;
-}
-
-function statusTone(
-  status: ArtifactView["availability"],
-): "attention" | "error" | "healthy" | "muted" {
-  if (status === "active") return "healthy";
-  if (status === "source-unavailable") return "attention";
-  if (status === "error") return "error";
-  return "muted";
-}
-
-function statusLabel(status: ArtifactView["availability"]): string {
-  return status.replaceAll("-", " ");
-}
-
-function thumbnailAttemptUrl(url: string, attempt: number): string {
-  if (attempt === 0) return url;
-  const retry = new URL(url);
-  retry.searchParams.set("vf-preview-attempt", String(attempt));
-  return retry.toString();
-}
-
 type Screen =
   | { kind: "catalog" }
   | { kind: "choose" }
@@ -135,7 +68,11 @@ type CatalogState =
  * islands are. It stands on the Apps sheet, whose Escape, dim and button close it, so it draws no close
  * of its own. Its
  * header, its region and its words say Live and app, never "artifact", the code's word (MA-D13 (a);
- * §9 "Apps"). */
+ * §9 "Apps").
+ * AP-3 (2026-12-04; the lead's ruling 1): every serve is an icon on the shelf's islands, its acts (open,
+ * Favorites, Copy URL, Rename…, Remove) its icon's menu, so Live holds only what serving by hand needs: its
+ * head and count, one row with Publish…, the Publish step's two cards and forms, and its honest states.
+ * Its list of serves, their tiles and their preview retries retired here. */
 export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
   const [catalog, setCatalog] = useState<CatalogState>({ phase: "loading" });
   const [subscriptionEpoch, setSubscriptionEpoch] = useState(0);
@@ -143,8 +80,6 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ artifactId: string; title: string } | null>(null);
 
   // subscriptionEpoch is the explicit user-triggered retry signal: Try again lets the feed go and
   // holds it anew, which asks again. Item 473 (2026-11-18) — the catalog is the window's shared
@@ -167,12 +102,6 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
     });
   }, [client, subscriptionEpoch]);
 
-  useEffect(() => {
-    if (confirmRemove === null) return;
-    const timer = window.setTimeout(() => setConfirmRemove(null), 5_000);
-    return () => window.clearTimeout(timer);
-  }, [confirmRemove]);
-
   const artifacts = catalog.phase === "live" ? catalog.artifacts : [];
   const count = artifacts.length;
 
@@ -191,16 +120,13 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
 
   const returnToCatalog = useCallback(() => {
     setMutationError(null);
-    setConfirmRemove(null);
     setScreen({ kind: "catalog" });
   }, []);
 
-  // The Add act, under its one name (HN-8, ruling 11): the Publish… tile in the tile form, the
-  // empty catalog's Publish… and the list form's round plus all change the panel in place to its
-  // step, "Publish", and the two choices.
+  // The Add act, under its one name (HN-8, ruling 11): the row's Publish… changes the panel in
+  // place to its step, "Publish", and the two choices.
   const beginAdd = useCallback(() => {
     setMutationError(null);
-    setConfirmRemove(null);
     setScreen({ kind: "choose" });
   }, []);
 
@@ -224,106 +150,6 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
       }
     },
     [beginPending, client, finishPending],
-  );
-
-  const openArtifact = useCallback(
-    async (artifact: ArtifactView) => {
-      if (!artifact.openable || artifact.url === undefined) return;
-      const operation = `open:${artifact.artifactKey}`;
-      if (!beginPending(operation)) return;
-      setMutationError(null);
-      try {
-        await client.request("artifact.reveal", { artifactKey: artifact.artifactKey });
-      } catch (error) {
-        setMutationError(friendlyError(error, "open this app"));
-      } finally {
-        finishPending(operation);
-      }
-    },
-    [beginPending, client, finishPending],
-  );
-
-  // A copy like any other (DESIGN.md §8 "Make a card"; item 111): the words through the window's
-  // door, a card dealt into the hand under the sheet, and the row says how it went.
-  const copyUrl = useCallback(
-    async (artifact: ArtifactView, from: DealFrom | null): Promise<boolean> => {
-      if (artifact.url === undefined) return false;
-      setMutationError(null);
-      setConfirmRemove(null);
-      const copied = await copyWords(artifact.url, sheetOrigin(ARTIFACTS), from);
-      return copied.ok;
-    },
-    [],
-  );
-
-  const removeArtifact = useCallback(
-    async (artifact: ArtifactView) => {
-      if (!artifact.editable) return;
-      if (confirmRemove !== artifact.artifactKey) {
-        setConfirmRemove(artifact.artifactKey);
-        return;
-      }
-      const operation = `remove:${artifact.artifactKey}`;
-      if (!beginPending(operation)) return;
-      setMutationError(null);
-      try {
-        await client.request("artifact.unpublish", { artifactId: artifact.artifactId });
-        setConfirmRemove(null);
-      } catch (error) {
-        setMutationError(friendlyError(error, "remove this app"));
-      } finally {
-        finishPending(operation);
-      }
-    },
-    [beginPending, client, confirmRemove, finishPending],
-  );
-
-  const refreshPreview = useCallback(
-    async (artifact: ArtifactView) => {
-      if (!artifact.editable) return;
-      const operation = `preview:${artifact.artifactKey}`;
-      if (!beginPending(operation)) return;
-      setMutationError(null);
-      try {
-        const raw = await client.request("artifact.refreshPreview", {
-          artifactId: artifact.artifactId,
-        });
-        const result = ArtifactRefreshPreviewResult.safeParse(raw);
-        if (!result.success) {
-          setMutationError("The preview service returned an unreadable result.");
-        } else if (!result.data.captured) {
-          setMutationError(result.data.reason);
-        }
-      } catch (error) {
-        setMutationError(friendlyError(error, "refresh this preview"));
-      } finally {
-        finishPending(operation);
-      }
-    },
-    [beginPending, client, finishPending],
-  );
-
-  const renameArtifact = useCallback(
-    async (event: FormEvent, artifact: ArtifactView) => {
-      event.preventDefault();
-      const title = renaming?.title.trim() ?? "";
-      if (title.length === 0 || title === artifact.title) {
-        setRenaming(null);
-        return;
-      }
-      const operation = `rename:${artifact.artifactKey}`;
-      if (!beginPending(operation)) return;
-      setMutationError(null);
-      try {
-        await client.request("artifact.update", { artifactId: artifact.artifactId, title });
-        setRenaming(null);
-      } catch (error) {
-        setMutationError(friendlyError(error, "rename this app"));
-      } finally {
-        finishPending(operation);
-      }
-    },
-    [beginPending, client, finishPending, renaming],
   );
 
   const chooseFolder = useCallback(async () => {
@@ -408,70 +234,18 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
         </QuietState>
       );
     }
-    if (artifacts.length === 0) {
-      // The empty catalog draws no Publish… tile, so its one button is the act, in the act's name:
-      // one Publish… on screen (VibeField DESIGN.md §8 "Artifacts"). MA-D16 (2026-11-24): it is ONE
-      // ROW, its line and Publish… at its end. The quiet state it was (its art, the heading "No apps
-      // yet" and a primary button) filled the open sheet above the person's own apps, and the
-      // heading was false while those stood below.
-      return (
-        <div className="vf-artifact-empty-row">
-          <span>Publish a proxy or a folder</span>
-          <UiButton className="vf-artifact-button" disabled={pending !== null} onClick={beginAdd}>
-            Publish…
-          </UiButton>
-        </div>
-      );
-    }
+    // The catalog is ONE ROW, its line and Publish… at its end, however many serves stand: each is an
+    // icon on the shelf's islands above (AP-3), so the island lists none. MA-D16 (2026-11-24) made the
+    // empty catalog this row; AP-3 (2026-12-04) makes every catalog it.
     return (
-      <ul className="vf-artifact-list" aria-label="Live apps">
-        {/* Publish… — the Add act as the first tile, in words, where the shelf lays the catalog
-            out as tiles (PL-D3); the list form keeps the header's round plus, and its stylesheet
-            shows one of the two. */}
-        <li className="vf-artifact-publish">
-          <button type="button" disabled={pending !== null} onClick={beginAdd}>
-            Publish…
-          </button>
-        </li>
-        {artifacts.map((artifact) => (
-          <ArtifactRow
-            key={artifact.artifactKey}
-            artifact={artifact}
-            busy={pending !== null}
-            confirmRemove={confirmRemove === artifact.artifactKey}
-            renaming={renaming?.artifactId === artifact.artifactId ? renaming.title : null}
-            onOpen={() => void openArtifact(artifact)}
-            onCopy={(from) => copyUrl(artifact, from)}
-            onBeginRename={() => {
-              setConfirmRemove(null);
-              setRenaming({ artifactId: artifact.artifactId, title: artifact.title });
-            }}
-            onRenameChange={(title) => setRenaming({ artifactId: artifact.artifactId, title })}
-            onRename={(event) => void renameArtifact(event, artifact)}
-            onCancelRename={() => setRenaming(null)}
-            onRefresh={() => void refreshPreview(artifact)}
-            onRemove={() => void removeArtifact(artifact)}
-          />
-        ))}
-      </ul>
+      <div className="vf-artifact-empty-row">
+        <span>Publish a proxy or a folder</span>
+        <UiButton className="vf-artifact-button" disabled={pending !== null} onClick={beginAdd}>
+          Publish…
+        </UiButton>
+      </div>
     );
-  }, [
-    artifacts,
-    beginAdd,
-    catalog,
-    chooseFolder,
-    confirmRemove,
-    copyUrl,
-    openArtifact,
-    pending,
-    publish,
-    refreshPreview,
-    removeArtifact,
-    renameArtifact,
-    renaming,
-    returnToCatalog,
-    screen,
-  ]);
+  }, [beginAdd, catalog, chooseFolder, pending, publish, returnToCatalog, screen]);
 
   return (
     <section className="vf-artifact-panel" aria-label="Live">
@@ -480,18 +254,6 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
           <h2>Live</h2>
           <span>{catalog.phase === "live" ? `${count} shared` : "Shared in your tailnet"}</span>
         </div>
-        {screen.kind === "catalog" && (
-          <button
-            type="button"
-            className="vf-artifact-add"
-            disabled={pending !== null}
-            aria-label="Add app"
-            title="Add app"
-            onClick={beginAdd}
-          >
-            <FieldGlyph name="plus" size={18} />
-          </button>
-        )}
       </header>
 
       {mutationError !== null && (
@@ -705,155 +467,6 @@ function FolderForm({
         {pending ? "Publishing…" : "Publish folder"}
       </UiButton>
     </form>
-  );
-}
-
-function ArtifactRow({
-  artifact,
-  busy,
-  confirmRemove,
-  renaming,
-  onOpen,
-  onCopy,
-  onBeginRename,
-  onRenameChange,
-  onRename,
-  onCancelRename,
-  onRefresh,
-  onRemove,
-}: {
-  artifact: ArtifactView;
-  busy: boolean;
-  confirmRemove: boolean;
-  renaming: string | null;
-  onOpen: () => void;
-  onCopy: (from: DealFrom | null) => Promise<boolean>;
-  onBeginRename: () => void;
-  onRenameChange: (title: string) => void;
-  onRename: (event: FormEvent) => void;
-  onCancelRename: () => void;
-  onRefresh: () => void;
-  onRemove: () => void;
-}): ReactElement {
-  return (
-    <li
-      className="vf-artifact-row"
-      data-muted={artifact.availability === "offline" || artifact.availability === "unknown"}
-    >
-      <button
-        type="button"
-        className="vf-artifact-row__open"
-        disabled={!artifact.openable || busy}
-        onClick={onOpen}
-        title={
-          artifact.openable
-            ? `Open ${artifact.title}`
-            : `${artifact.title} is not currently openable`
-        }
-      >
-        <span className="vf-artifact-preview">
-          <ArtifactThumbnail
-            key={artifact.thumbnailUrl ?? "placeholder"}
-            url={artifact.thumbnailUrl}
-          />
-        </span>
-        <span className="vf-artifact-row__facts">
-          <strong>{artifact.title}</strong>
-          <small>
-            {artifact.originDeviceName} · {artifact.kind}
-          </small>
-          <span className="vf-artifact-status">
-            <StatusDot tone={statusTone(artifact.availability)} />
-            {statusLabel(artifact.availability)}
-          </span>
-        </span>
-      </button>
-      <details className="vf-artifact-menu">
-        <summary aria-label={`Actions for ${artifact.title}`} title="App actions">
-          •••
-        </summary>
-        <div>
-          {artifact.url === undefined || busy ? (
-            <button type="button" disabled>
-              Copy URL
-            </button>
-          ) : (
-            <CopyButton label="Copy URL" className="" copy={onCopy} />
-          )}
-          {artifact.editable && (
-            <button type="button" onClick={onRefresh} disabled={busy}>
-              Refresh preview
-            </button>
-          )}
-          {artifact.editable && (
-            <button type="button" onClick={onBeginRename} disabled={busy}>
-              Rename
-            </button>
-          )}
-          {artifact.editable && (
-            <button type="button" className="vf-artifact-danger" onClick={onRemove} disabled={busy}>
-              {confirmRemove ? "Confirm remove" : "Remove"}
-            </button>
-          )}
-        </div>
-      </details>
-      {renaming !== null && (
-        <form className="vf-artifact-rename" onSubmit={onRename}>
-          <input
-            className={uiFieldClass}
-            autoFocus
-            value={renaming}
-            maxLength={128}
-            onChange={(event) => onRenameChange(event.target.value)}
-          />
-          <button type="submit" disabled={busy || renaming.trim().length === 0}>
-            Save
-          </button>
-          <button type="button" onClick={onCancelRename}>
-            Cancel
-          </button>
-        </form>
-      )}
-    </li>
-  );
-}
-
-/** A newly published tailnet listener can lose its first image race even
- * though the atomic preview file is already committed. Retry that transport
- * read twice with a distinct cache key; capture remains add-time/gesture-only
- * and a persistent failure settles on the bundled placeholder. */
-function ArtifactThumbnail({ url }: { url: string | undefined }): ReactElement {
-  const [attempt, setAttempt] = useState(0);
-  const [waiting, setWaiting] = useState(false);
-  const [exhausted, setExhausted] = useState(false);
-
-  useEffect(() => {
-    if (!waiting) return;
-    const delay = THUMBNAIL_RETRY_DELAYS_MS[attempt];
-    if (delay === undefined) return;
-    const timer = window.setTimeout(() => {
-      setAttempt((value) => value + 1);
-      setWaiting(false);
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [attempt, waiting]);
-
-  if (url === undefined || waiting || exhausted) return <span aria-hidden="true" />;
-  const src = thumbnailAttemptUrl(url, attempt);
-  return (
-    <img
-      key={src}
-      src={src}
-      alt=""
-      referrerPolicy="no-referrer"
-      onError={() => {
-        if (attempt >= THUMBNAIL_RETRY_DELAYS_MS.length) {
-          setExhausted(true);
-        } else {
-          setWaiting(true);
-        }
-      }}
-    />
   );
 }
 

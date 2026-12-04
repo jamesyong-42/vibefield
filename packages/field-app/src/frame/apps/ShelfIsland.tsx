@@ -1,4 +1,4 @@
-import { projectInk } from "@vibefield/design-kit";
+import { projectInk, UiButton, uiFieldClass } from "@vibefield/design-kit";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import {
   type CSSProperties,
@@ -11,6 +11,9 @@ import {
   useState,
 } from "react";
 import { ProjectMark } from "../../godview/work-column/WorkMarks";
+import type { DealFrom } from "../cards/cards-store";
+import { COPY_BUTTON_WORDS } from "../cards/cards-words";
+import { dealFromElement } from "../cards/copy-door";
 import { DealtAppIcon } from "./dealt-icons/DealtAppIcon";
 import { FavoriteStar } from "./FavoriteStar";
 import { MadeAppFallbackIcon } from "./MadeAppTile";
@@ -19,6 +22,9 @@ import { ShelfGlobe } from "./ShelfMarks";
 import {
   SHELF,
   SHELF_APP_ICON,
+  SHELF_COPY_SAID_MS,
+  SHELF_REMOVE_CONFIRM_MS,
+  SHELF_TITLE_MAX,
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
@@ -51,6 +57,12 @@ function IslandGlyph({ island }: { readonly island: ShelfIslandModel }): ReactEl
  * off. */
 export interface ShelfAppActs {
   readonly onFavorite?: (app: ShelfApp, favorite: boolean) => void;
+  /** AP-3: copy its address, dealt from the row's box; true once the clipboard took it */
+  readonly onCopy?: (app: ShelfApp, from: DealFrom | null) => Promise<boolean>;
+  /** AP-3: rename an app this desktop published */
+  readonly onRename?: (app: ShelfApp, title: string) => void;
+  /** AP-3: remove an app this desktop published (confirmed in the menu first) */
+  readonly onRemove?: (app: ShelfApp) => void;
   /** an act on this app is in flight: its menu waits */
   readonly busy?: (app: ShelfApp) => boolean;
 }
@@ -176,9 +188,10 @@ export function ShelfRow({
 
 /** An app on the shelf (AP-D1 (a)): its icon at 60 — the dealt picture (A2), and until the deal reaches it §2.9's
  * fallback squircle — its live dot while it serves, the globe when it is public (AP-D9 (a)), and its name under it,
- * two lines at most. A press opens it. AP-3 (ruling 1, R4): an app the shelf can star opens its menu on a secondary
- * click or the keyboard's menu key, under its icon — Add to Favorites, or Remove from Favorites — and Esc, a press
- * outside or a choice closes it. */
+ * two lines at most; dimmed while its desktop is away. A press opens it. AP-3 (ruling 1, R4; 2026-12-04): its menu
+ * opens on a secondary click or the keyboard's menu key, under its icon — Add to / Remove from Favorites, Copy URL,
+ * and for an app this desktop published Rename… and Remove (a second press confirms, within 5 s). The arrows move
+ * between its rows; Esc, a press outside or a row's act closes it and gives the focus back to the icon. */
 export function ShelfAppIcon({
   app,
   more = false,
@@ -189,40 +202,79 @@ export function ShelfAppIcon({
   readonly more?: boolean;
   readonly acts?: ShelfAppActs;
 }): ReactElement {
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<"closed" | "rows" | "rename">("closed");
+  const [armed, setArmed] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const [name, setName] = useState(app.title);
   const root = useRef<HTMLLIElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const item = useRef<HTMLButtonElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const busy = acts.busy?.(app) === true;
   const stars = app.target !== undefined && acts.onFavorite !== undefined;
+  const copies = app.copyable === true && acts.onCopy !== undefined;
+  const renames = app.editable === true && acts.onRename !== undefined;
+  const removes = app.editable === true && acts.onRemove !== undefined;
+  const hasMenu = stars || copies || renames || removes;
+  const open = menu !== "closed";
   useEffect(() => {
-    if (!menu) return;
-    item.current?.focus({ preventScroll: true });
+    if (menu === "closed") return;
+    rows.current
+      ?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled), input')
+      ?.focus({ preventScroll: true });
     const outside = (event: PointerEvent): void => {
       if (event.target instanceof Node && root.current?.contains(event.target) === true) return;
-      setMenu(false);
+      setMenu("closed");
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
   }, [menu]);
+  // a Remove armed and not pressed again stands down, as the Hub's did
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), SHELF_REMOVE_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+  // Copy URL says how the copy went for two seconds, as a copy's button does (§8 "Make a card")
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = window.setTimeout(() => setCopied(null), SHELF_COPY_SAID_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const close = (): void => {
-    setMenu(false);
+    setMenu("closed");
+    setArmed(false);
     opener.current?.focus({ preventScroll: true });
   };
+  const step = (by: 1 | -1): void => {
+    const items = [
+      ...(rows.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []),
+    ];
+    if (items.length === 0) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    items[(at + by + items.length) % items.length]?.focus({ preventScroll: true });
+  };
   return (
-    <li ref={root} className="vf-shelf-app" {...(more ? { "data-more": "" } : {})}>
+    <li
+      ref={root}
+      className="vf-shelf-app"
+      {...(more ? { "data-more": "" } : {})}
+      {...(app.muted === true ? { "data-muted": "" } : {})}
+    >
       <button
         ref={opener}
         type="button"
         className="vf-shelf-app__open"
         title={`Open ${app.title}`}
-        {...(stars ? { "aria-haspopup": "menu" as const, "aria-expanded": menu } : {})}
-        {...(menu ? { "aria-controls": menuId } : {})}
+        {...(hasMenu ? { "aria-haspopup": "menu" as const, "aria-expanded": open } : {})}
+        {...(open ? { "aria-controls": menuId } : {})}
         onClick={() => void app.open()}
         onContextMenu={(event) => {
-          if (!stars) return;
+          if (!hasMenu) return;
           event.preventDefault();
-          setMenu(true);
+          setArmed(false);
+          setName(app.title);
+          setMenu("rows");
         }}
       >
         <span className="vf-shelf-app__icon">
@@ -243,34 +295,125 @@ export function ShelfAppIcon({
         </span>
         <span className="vf-shelf-app__name">{app.title}</span>
       </button>
-      {menu && stars ? (
+      {open && hasMenu ? (
         <div
+          ref={rows}
           id={menuId}
           className="vf-menu vf-shelf-app__menu"
           role="menu"
           aria-label={SHELF_WORDS.appMenu}
           onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            close();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              close();
+              return;
+            }
+            if (menu !== "rows") return;
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              step(event.key === "ArrowDown" ? 1 : -1);
+            }
           }}
         >
-          <button
-            ref={item}
-            type="button"
-            role="menuitem"
-            className="vf-menu-row"
-            disabled={acts.busy?.(app) === true}
-            onClick={() => {
-              close();
-              acts.onFavorite?.(app, !app.favorite);
-            }}
-          >
-            <span className="vf-menu-label">
-              {app.favorite ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
-            </span>
-          </button>
+          {menu === "rename" ? (
+            <form
+              className="vf-shelf-app__rename"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const title = name.trim();
+                close();
+                if (title !== "" && title !== app.title) acts.onRename?.(app, title);
+              }}
+            >
+              <input
+                className={uiFieldClass}
+                aria-label={SHELF_WORDS.renameField}
+                value={name}
+                maxLength={SHELF_TITLE_MAX}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <div className="vf-shelf-app__rename-acts">
+                <UiButton onClick={close}>{SHELF_WORDS.cancel}</UiButton>
+                <UiButton type="submit" variant="primary" disabled={name.trim() === ""}>
+                  {SHELF_WORDS.save}
+                </UiButton>
+              </div>
+            </form>
+          ) : (
+            <>
+              {stars ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="vf-menu-row"
+                  disabled={busy}
+                  onClick={() => {
+                    close();
+                    acts.onFavorite?.(app, !app.favorite);
+                  }}
+                >
+                  <span className="vf-menu-label">
+                    {app.favorite ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
+                  </span>
+                </button>
+              ) : null}
+              {copies ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="vf-menu-row"
+                  onClick={(event) => {
+                    const from = dealFromElement(event.currentTarget);
+                    void acts.onCopy?.(app, from).then(setCopied);
+                  }}
+                >
+                  <span className="vf-menu-label">
+                    {copied === null
+                      ? SHELF_WORDS.copyUrl
+                      : copied
+                        ? COPY_BUTTON_WORDS.copied
+                        : COPY_BUTTON_WORDS.refused}
+                  </span>
+                </button>
+              ) : null}
+              {renames ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="vf-menu-row"
+                  disabled={busy}
+                  onClick={() => {
+                    setArmed(false);
+                    setMenu("rename");
+                  }}
+                >
+                  <span className="vf-menu-label">{SHELF_WORDS.rename}</span>
+                </button>
+              ) : null}
+              {removes ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="vf-menu-row"
+                  data-tone="danger"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!armed) {
+                      setArmed(true);
+                      return;
+                    }
+                    close();
+                    acts.onRemove?.(app);
+                  }}
+                >
+                  <span className="vf-menu-label">
+                    {armed ? SHELF_WORDS.confirmRemove : SHELF_WORDS.remove}
+                  </span>
+                </button>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
     </li>
