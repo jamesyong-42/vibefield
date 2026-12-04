@@ -259,14 +259,13 @@ describe("DealtAppIcon, what an app's tile wears", () => {
     );
     const icon = mount(<DealtAppIcon url={url} size={60} fallback={fallback} />);
     expect(icon.querySelector("img.vf-dealt-icon")?.getAttribute("src")).toBe(url);
+    // AP-7a (2026-12-04): a page row declares no icon at all, and wears its card
     const pages = IndexAppsResult.parse(
       JSON.parse(
-        readFileSync(
-          join(process.cwd(), "../contracts/fixtures/index-apps.dealt-icons.json"),
-          "utf8",
-        ),
+        readFileSync(join(process.cwd(), "../contracts/fixtures/index-apps.valid.json"), "utf8"),
       ),
     );
-    expect(pages.rows.some((row) => row.icon?.servedBy !== undefined)).toBe(false);
+    expect(pages.rows.length).toBeGreaterThan(0);
+    expect(pages.rows.every((row) => !("icon" in row))).toBe(true);
   });
 });

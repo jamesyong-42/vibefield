@@ -4,7 +4,8 @@
 // service that deals this desktop's APPS at once and a PAGE only when asked, and has each app's picture drawn by the
 // shell and linked into the app's own preview folder. Unit rows over a real SettingsDocService on a temp data dir; the
 // shell is a stand-in that writes the files main would, and each app's preview folder is made as its artifact service
-// makes it.
+// makes it. *Amended 2026-12-04 (the person's ruling of that day; AP-7a):* apps alone. A page is refused and never
+// dealt, an app is dealt at its publish (`dealApp`), and its glyph is its own publish's word (`iconWordOf`).
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -25,7 +26,6 @@ import {
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
   type DealtIconFace,
-  dealtIconGlyphOf,
   dealtIconVariant,
   LAYOUT,
   MADE_APP_LIMITS,
@@ -36,6 +36,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { dealOne, deckReads, hashStr, type Placed, placedOf, rng } from "../src/dealt-icons/dealer";
 import { DECK } from "../src/dealt-icons/deck.generated";
 import {
+  type AppDealTarget,
   type DealSubject,
   DealtIconRefusal,
   DealtIconService,
@@ -64,7 +65,8 @@ function settingsOn(dataDir: string): SettingsDocService {
 }
 
 const artifactId = (n: number): string => `01J${String(n).padStart(23, "0")}`;
-const appTarget = (n: number): AppTarget => ({ kind: "app", artifactId: artifactId(n) });
+const appTarget = (n: number): AppDealTarget => ({ kind: "app", artifactId: artifactId(n) });
+/** A page, which is never dealt (AP-7a): named only to be refused. */
 const pageTarget = (n: number): AppTarget => ({
   kind: "page",
   appId: n.toString(16).padStart(64, "a"),
@@ -77,14 +79,6 @@ const app = (n: number, opts: Partial<DealSubject> = {}): DealSubject => ({
   at: 1_000 + n,
   ...opts,
 });
-/** A page this desktop can show. */
-const page = (n: number, opts: Partial<DealSubject> = {}): DealSubject => ({
-  target: pageTarget(n),
-  project: "p-home",
-  at: 2_000 + n,
-  ...opts,
-});
-
 /** The preview folder the artifact service makes for each app it serves. */
 function previewFolders(dataDir: string, apps: readonly DealSubject[]): void {
   for (const one of apps) {
@@ -141,7 +135,7 @@ async function serviceOn(
   stand: ReturnType<typeof shell>,
   extra: {
     others?: () => readonly DealSubject[];
-    glyphOf?: (target: AppTarget) => string | undefined;
+    iconWordOf?: (artifactId: string) => string | undefined;
     now?: () => number;
     retryMs?: number;
   } = {},
@@ -234,10 +228,10 @@ describe("the dealer — the design page's own arithmetic", () => {
 describe("the deals in the settings document", () => {
   it("are written once per thing and never replaced; a value it cannot read is no deal", async () => {
     const settings = settingsOn(tempDataDir());
-    const key = dealtIconKey(pageTarget(1));
+    const key = dealtIconKey(appTarget(1));
     expect(key).toBe(
       createHash("sha256")
-        .update(appTargetKey(pageTarget(1)))
+        .update(appTargetKey(appTarget(1)))
         .digest("hex"),
     );
     const first = await settings.setDealt(
@@ -261,10 +255,10 @@ describe("the deals in the settings document", () => {
     settings.hostDoc().commit();
     expect([...settings.dealtIconsNow().keys()]).toEqual([key]);
     const stored = JSON.stringify(settings.hostDoc().toJSON());
-    expect(stored, "never the target itself").not.toContain(appTargetKey(pageTarget(1)));
+    expect(stored, "never the target itself").not.toContain(appTargetKey(appTarget(1)));
   });
 
-  it("an app and a page never share a key", () => {
+  it("an app and a page never share a key (so a page's key an older build wrote never answers an app)", () => {
     const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     expect(dealtIconKey({ kind: "app", artifactId: id })).not.toBe(
       dealtIconKey({ kind: "page", appId: "a".repeat(64) }),
@@ -301,21 +295,21 @@ describe("the deals in the settings document", () => {
   });
 });
 
-describe("the service — apps at once, pages when asked", () => {
-  it("deals the apps this desktop holds, oldest first, as the dealer would, and never a page or another's app", async () => {
+describe("the service — apps alone, each at its publish", () => {
+  it("deals the apps this desktop holds, oldest first, as the dealer would, and never another's app", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
     stand.setAvailable(false);
     const apps = [app(3), app(1), app(2)];
-    const others = [page(1), app(9)];
+    const others = [app(9)];
     const service = await serviceOn(settings, dataDir, () => apps, stand, {
       others: () => others,
     });
     await service.settle();
     const deals = settings.dealtIconsNow();
     expect(deals.size).toBe(3);
-    expect(service.of(pageTarget(1)), "a page is dealt only when asked").toBeUndefined();
+    expect(service.of(pageTarget(1)), "a page is never dealt").toBeUndefined();
     expect(
       service.of(appTarget(9)),
       "another desktop's app is its origin's to deal",
@@ -437,20 +431,48 @@ describe("the service — apps at once, pages when asked", () => {
     expect(again.of(app(3).target)?.servedBy).toBe("dev-a");
   });
 
-  it("an app whose maker named a glyph wears it, drawn as a picture of its own; a name that is not one costs it", async () => {
+  // AP-7a (2026-12-04) — an app's glyph is the icon word its own publish gave (`iconWordOf`, the port PB-8 fills),
+  // through AP-2's rule: a §13 name is the glyph, any other word the picture alone
+  it("an app whose publish named a §13 word wears its glyph, drawn as a picture of its own; any other word is the picture alone", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
-    const apps = [app(1), app(2)];
+    const apps = [app(1), app(2), app(3), app(4)];
     previewFolders(dataDir, apps);
+    const words = new Map<string, string>([
+      [artifactId(1), "globe"],
+      [artifactId(2), "chart"],
+      [artifactId(3), "Type Text"],
+    ]);
     const service = await serviceOn(settings, dataDir, () => apps, stand, {
-      glyphOf: (target) =>
-        target.kind === "app" && target.artifactId === artifactId(1) ? "globe" : "Not A Glyph",
+      iconWordOf: (id) => words.get(id),
     });
     await settled(service);
     expect(service.of(app(1).target)?.glyph).toBe("globe");
-    expect(service.of(app(2).target)?.glyph).toBeUndefined();
-    expect(stand.asked.map((ask) => ask.face.glyph ?? null).sort()).toEqual(["globe", null]);
+    expect(service.of(app(2).target)?.glyph, "a word §13 does not hold names none").toBeUndefined();
+    expect(service.of(app(3).target)?.glyph, "a space is the name's hyphen").toBe("type-text");
+    expect(service.of(app(4).target)?.glyph, "no word, no glyph").toBeUndefined();
+    // (sorted as strings: "null" between the two names)
+    expect(stand.asked.map((ask) => ask.face.glyph ?? null).sort()).toEqual([
+      "globe",
+      null,
+      null,
+      "type-text",
+    ]);
+    // read at every answer, never kept in the deal: a word that moves moves the glyph and draws the picture again
+    const before = service.of(app(2).target) as DealtIconFace;
+    words.set(artifactId(2), "folder");
+    const after = await service.dealApp(artifactId(2));
+    expect(after).toMatchObject({
+      pattern: before.pattern,
+      palette: before.palette,
+      glyph: "folder",
+    });
+    await settled(service);
+    expect(service.of(app(2).target)?.servedBy, "the new picture is drawn and linked").toBe(
+      "dev-a",
+    );
+    expect(stand.asked.at(-1)?.face.glyph).toBe("folder");
   });
 
   it("hears a deal merged from another desktop for an app it holds, and draws it here", async () => {
@@ -480,83 +502,74 @@ describe("the service — apps at once, pages when asked", () => {
     });
   });
 
-  it("deals a page when asked, apart from its project's neighbours, answers that deal again, and serves nothing of it", async () => {
+  // AP-7a (2026-12-04; the person's ruling of that day: the app gets its icon during its publish) — the one function a
+  // publish calls
+  it("dealApp deals the app at its publish and answers its face; again it keeps the deal and writes nothing", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
-    const apps = [app(1)];
-    previewFolders(dataDir, apps);
-    const pages = [page(1, { project: "p-work" }), page(2, { project: "p-work" }), page(3)];
-    const service = await serviceOn(settings, dataDir, () => apps, stand, {
-      others: () => pages,
-    });
+    stand.setAvailable(false);
+    const apps: DealSubject[] = [app(1)];
+    const service = await serviceOn(settings, dataDir, () => apps, stand);
     await settled(service);
-    const drawnBefore = stand.asked.length;
-    const first = await service.dealNow(pageTarget(1));
-    const second = await service.dealNow(pageTarget(2));
-    expect(first.servedBy).toBeUndefined();
-    expect(second.servedBy).toBeUndefined();
-    // the dealer's own answer for page 2: over the app's deal and page 1's, page 1 its project neighbour
-    const appDeal = service.of(appTarget(1)) as DealtIconFace;
-    const placed = [placedOf(appDeal, undefined), placedOf(first, "p-work")].flatMap((one) =>
-      one === undefined ? [] : [one],
+    // a publish: the artifact service holds the new app, then the publish asks for its face
+    apps.push(app(2));
+    const heard: string[] = [];
+    service.onChanged(() => heard.push("changed"));
+    const face = await service.dealApp(artifactId(2));
+    const placed = [placedOf(service.of(appTarget(1)) as DealtIconFace, undefined)].flatMap(
+      (one) => (one === undefined ? [] : [one]),
     );
-    expect(second).toEqual(
-      dealOne({ key: appTargetKey(pageTarget(2)), project: "p-work" }, placed),
-    );
+    expect(face).toEqual(dealOne({ key: appTargetKey(appTarget(2)), project: undefined }, placed));
+    expect(face.servedBy, "not drawn yet: no shell").toBeUndefined();
+    expect(heard.length, "the doors are told").toBeGreaterThan(0);
     const written = settings.dealtIconsNow().size;
-    expect(await service.dealNow(pageTarget(1)), "a dealt page keeps its deal").toEqual(first);
+    expect(await service.dealApp(artifactId(2)), "a dealt app keeps its deal").toEqual(face);
     expect(settings.dealtIconsNow().size).toBe(written);
-    await settled(service);
-    expect(stand.asked.length, "nothing serves a page's picture").toBe(drawnBefore);
-    expect(service.of(pageTarget(3)), "a page nobody asked for stays undealt").toBeUndefined();
+    // before the artifact service holds it, a publish's ask is refused, and nothing is written
+    const early = await service.dealApp(artifactId(5)).catch((error: unknown) => error);
+    expect(early).toBeInstanceOf(DealtIconRefusal);
+    expect((early as DealtIconRefusal).reason).toBe("unknown");
+    expect(settings.dealtIconsNow().size).toBe(written);
   });
 
-  // AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13) — the daemon's glyph for a page: its maker's icon word, read at every
-  // answer through `dealtIconGlyphOf`, so a word §13 holds is the glyph and any other word leaves the picture alone
-  it("deals a page with its maker's word as its glyph when §13 holds it, and as its picture alone for any other word", async () => {
+  it("refuses a page in its own word, reading and writing nothing; a page's key an older build wrote answers nothing and stays", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
-    const appIdOf = (n: number): string => n.toString(16).padStart(64, "a");
-    const words = new Map<string, string>([
-      [appIdOf(1), "code"],
-      [appIdOf(2), "chart"],
-      [appIdOf(3), "type text"],
-    ]);
-    const service = await serviceOn(settings, dataDir, () => [], stand, {
-      others: () => [page(1), page(2), page(3), page(4)],
-      glyphOf: (target) =>
-        target.kind === "page" ? dealtIconGlyphOf(words.get(target.appId)) : undefined,
-    });
-    const coded = await service.dealNow(pageTarget(1));
-    const charted = await service.dealNow(pageTarget(2));
-    const typed = await service.dealNow(pageTarget(3));
-    const unsaid = await service.dealNow(pageTarget(4));
-    expect(coded.glyph, "a word §13 holds is the glyph").toBe("code");
-    expect(charted.glyph, "a word §13 does not hold names none").toBeUndefined();
-    expect(typed.glyph, "a space is the name's hyphen").toBe("type-text");
-    expect(unsaid.glyph, "no word, no glyph").toBeUndefined();
-    expect(dealtIconVariant(charted), "the picture alone: no glyph in its variant").toBe(
-      `${charted.pattern}.${charted.palette}`,
+    stand.setAvailable(false);
+    // an older build dealt a page at its install: its key stands in the document
+    const oldPageKey = dealtIconKey(pageTarget(1));
+    await settings.setDealt(
+      [{ key: oldPageKey, deal: { pattern: "night", palette: "prism", at: 1 } }],
+      "older",
     );
-    // the glyph is read at every answer, never kept in the deal: a word that moves moves it, the deal stays
-    words.set(appIdOf(2), "globe");
-    expect(service.of(pageTarget(2))).toEqual({ ...charted, glyph: "globe" });
-    words.delete(appIdOf(1));
-    expect(service.of(pageTarget(1))).toEqual({ pattern: coded.pattern, palette: coded.palette });
+    const service = await serviceOn(settings, dataDir, () => [app(1)], stand);
     await settled(service);
-    expect(stand.asked, "nothing serves a page's picture").toEqual([]);
+    const refused = await service.dealNow(pageTarget(1)).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(DealtIconRefusal);
+    expect((refused as DealtIconRefusal).reason).toBe("page");
+    const unnamed = await service.dealNow(pageTarget(2)).catch((error: unknown) => error);
+    expect((unnamed as DealtIconRefusal).reason, "any page, named or not").toBe("page");
+    expect(service.of(pageTarget(1)), "the old page key answers no door").toBeUndefined();
+    expect(settings.dealtIconsNow().get(oldPageKey), "and nothing removes it").toEqual({
+      pattern: "night",
+      palette: "prism",
+      at: 1,
+    });
+    expect(settings.dealtIconsNow().size, "the app's deal beside it, and nothing for a page").toBe(
+      2,
+    );
   });
 
-  it("refuses to deal a thing this desktop cannot name, and deals another desktop's app when asked", async () => {
+  it("refuses to deal an app this desktop cannot name, and deals another desktop's app when asked", async () => {
     const dataDir = tempDataDir();
     const settings = settingsOn(dataDir);
     const stand = shell(dataDir);
     const service = await serviceOn(settings, dataDir, () => [], stand, {
       others: () => [app(9)],
     });
-    const refused = await service.dealNow(pageTarget(4)).catch((error: unknown) => error);
+    const refused = await service.dealNow(appTarget(4)).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(DealtIconRefusal);
     expect((refused as DealtIconRefusal).reason).toBe("unknown");
     expect(settings.dealtIconsNow().size).toBe(0);

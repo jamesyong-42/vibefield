@@ -523,9 +523,9 @@ const requiredMirrors = [
       "index-apps.mesh.json",
       // item 588 (2026-11-19): each row's preview state, as the About reads it
       "index-apps.preview-states.json",
-      // AP-2 (2026-12-04, the lead's ruling 1): a page row's icon (dealt only when installed, never served), an
-      // app's view with its served icon, and where an app's picture is (the kit derives the same address)
-      "index-apps.dealt-icons.json",
+      // AP-2 (2026-12-04, the lead's ruling 1): an app's view with its served icon, and where an app's picture is
+      // (the kit derives the same address). AP-7a (the same day, the person's ruling: a page gets no icon) took out
+      // `index-apps.dealt-icons.json`, a page row's icon, with its contracts origin
       "artifact-view.dealt-icon.json",
       "dealt-icon-url.vector.json",
       "error-data.apps-export-unbuilt.json",

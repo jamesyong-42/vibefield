@@ -1350,7 +1350,9 @@ export const METHODS: MethodDef[] = [
   // `local`: the desktop the caller is connected to writes the person's settings document, which
   // carries the deal everywhere, so the D36 wall refuses it to a peer daemon. Idempotent: a thing
   // already dealt keeps its deal, and a second ask answers it and writes nothing. `apps.use`, as
-  // the other acts on an app: the window's token and the phone's preset hold it.
+  // the other acts on an app: the window's token and the phone's preset hold it. *Amended
+  // 2026-12-04 (the person's ruling: a page gets no icon; AP-7a):* it deals an APP only and
+  // refuses a page (PRECONDITION_FAILED `ArtifactIconDealPageRefusal`); no page is dealt.
   defineMethod({
     surface: "product",
     method: "artifact.icon.deal",

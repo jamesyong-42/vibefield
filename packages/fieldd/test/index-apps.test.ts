@@ -474,7 +474,7 @@ describe("IndexApps — the walk (MA-3a, L13)", () => {
     expect(apps.table.get(id("plain"))?.droppedFiles, "unknown stays absent").toBeUndefined();
   });
 
-  it("AP-2: reads rosetta 0.1.13's icon word by rosetta's own rule onto iconWord; null, a missing key and a word the rule would not keep are no word, and never cost the row", async () => {
+  it("AP-7a: reads nothing of rosetta 0.1.13's icon word: no row carries it, and a word of any shape never costs the row", async () => {
     const said = (name: string, at: number, icon: unknown): ArtifactEntry => {
       const entry = app(name, at);
       return { ...entry, publication: { ...entry.publication, icon } } as ArtifactEntry;
@@ -482,29 +482,19 @@ describe("IndexApps — the walk (MA-3a, L13)", () => {
     const { apps, catalog } = appsOver(
       library([
         said("chart", 90, "chart"),
-        said("spaced", 80, "  Map Pin "),
         said("nulled", 70, null),
-        said("refused", 60, "map pin!"),
         said("mistyped", 50, 7),
-        said("long", 40, "x".repeat(MADE_APP_LIMITS.ICON_WORD_CHARS + 5)),
         // `app` writes no `icon` key at all
         app("keyless", 10),
       ]),
     );
     catalog.land();
     await advance(0);
-    const word = (name: string) => apps.table.get(id(name))?.iconWord ?? null;
-    expect(word("chart")).toBe("chart");
-    expect(word("spaced"), "trimmed and lower-cased, as rosetta keeps it").toBe("map pin");
-    expect(word("nulled"), "rosetta's null").toBeNull();
-    expect(word("refused"), "a character outside the rule").toBeNull();
-    expect(word("mistyped"), "not a string").toBeNull();
-    expect(word("long"), "clipped at rosetta's bound").toBe(
-      "x".repeat(MADE_APP_LIMITS.ICON_WORD_CHARS),
-    );
-    expect(word("keyless"), "a library before 0.1.13 leaves the key out").toBeNull();
-    for (const name of ["chart", "spaced", "nulled", "refused", "mistyped", "long", "keyless"]) {
-      expect(apps.table.has(id(name)), `${name}: the row stands`).toBe(true);
+    for (const name of ["chart", "nulled", "mistyped", "keyless"]) {
+      const row = apps.table.get(id(name));
+      expect(row, `${name}: the row stands`).toBeDefined();
+      expect(row, `${name}: no word`).not.toHaveProperty("iconWord");
+      expect(row, `${name}: no icon`).not.toHaveProperty("icon");
     }
   });
 

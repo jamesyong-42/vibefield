@@ -30,8 +30,8 @@
 //     0.1.4) as the library wrote them; rosetta's nulls, and an entry that leaves both keys out
 //     (a tolerant reader), carry neither; a description past the contract's bound costs that
 //     fact, never the entry;
-//   · AP-2 (2026-12-04, rosetta 0.1.13): a page's icon word rides its apps row by rosetta's rule, and the deal door
-//     (`artifact.icon.deal`) names it as the page's glyph when DESIGN.md §13 holds a glyph of that name;
+//   · AP-7a (2026-12-04, the person's ruling of that day: a page gets no icon): the deal door refuses a page in its own
+//     word and writes nothing, and no page row carries an icon or rosetta's icon word;
 //   · MA-D16 (2026-11-24): a desk with NO linked login answers its own window's `reveal` by a
 //     file: the app's local view is built and the desk's shell is asked `shell.openMadeApp` with
 //     the app and its page's digest, never a path or a URL; the answer is `local`; nothing is
@@ -53,11 +53,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  ArtifactIconDealResult,
+  ArtifactIconDealPageRefusal,
   ArtifactListResult,
   ArtifactOpenResult,
   type ArtifactView,
   CONTRACTS_VERSION,
+  DEALT_ICON,
   IndexAppsCatalogOpen,
   IndexAppsResult,
   IndexArtifactsResult,
@@ -1391,7 +1392,7 @@ describe("MA-3e — the made apps across two real daemons", () => {
     }
   }, 120_000);
 
-  it("AP-2 (rosetta 0.1.13): a page's icon word rides its apps row, and the deal door names it as the page's glyph when §13 holds it; any other word, or none, deals the picture alone", async () => {
+  it("AP-7a: a page is never dealt — the deal door refuses it in its own word, writes nothing, and no row carries an icon or rosetta's icon word", async () => {
     /** a presentation whose publish named an icon word, as a 0.1.13 library answers it */
     const worded = (name: string, publishedAt: number, icon: string | null): ArtifactEntry => {
       const entry = appEntry(name, "a1", publishedAt);
@@ -1401,12 +1402,7 @@ describe("MA-3e — the made apps across two real daemons", () => {
       sessions: [sessionRow("a1", "p-app-a", 9_000)],
       projects: [{ id: "p-app-a", name: "app", root_paths: ["/work/p-app-a"], git_repo: null }],
       library: {
-        entries: [
-          worded("coded", 5_000, "Code"),
-          worded("charted", 4_800, "chart"),
-          worded("nulled", 4_500, null),
-          appEntry("older", "a1", 4_000),
-        ],
+        entries: [worded("coded", 5_000, "code"), worded("nulled", 4_500, null)],
       },
     };
     const preA = await prepareDesk("a", script, B_NAME);
@@ -1418,40 +1414,25 @@ describe("MA-3e — the made apps across two real daemons", () => {
     const listed = async () =>
       IndexAppsResult.parse(await win.call("index.apps.list", { scope: "local" })).rows;
     const before = await listed();
-    expect(
-      before.map((row) => [row.appId, row.iconWord ?? null]),
-      "each row carries its word by rosetta's rule, and only a word",
-    ).toEqual([
-      [appIdOf("coded"), "code"],
-      [appIdOf("charted"), "chart"],
-      [appIdOf("nulled"), null],
-      [appIdOf("older"), null],
-    ]);
-    expect(
-      before.every((row) => row.icon === undefined),
-      "no page is dealt before it is installed",
-    ).toBe(true);
-
-    const deal = async (name: string) =>
-      ArtifactIconDealResult.parse(
-        await win.call("artifact.icon.deal", { target: { kind: "page", appId: appIdOf(name) } }),
-      ).icon;
-    const coded = await deal("coded");
-    const charted = await deal("charted");
-    const nulled = await deal("nulled");
-    expect(coded.glyph, "a word §13 holds is the page's glyph").toBe("code");
-    expect(charted.glyph, "a word §13 does not hold leaves the picture alone").toBeUndefined();
-    expect(nulled.glyph, "no word, no glyph").toBeUndefined();
-    for (const icon of [coded, charted, nulled]) {
-      expect(icon.servedBy, "nothing serves a page's picture").toBeUndefined();
+    expect(before.map((row) => row.appId)).toEqual([appIdOf("coded"), appIdOf("nulled")]);
+    for (const row of before) {
+      expect(row, `${row.title}: no word read`).not.toHaveProperty("iconWord");
+      expect(row, `${row.title}: no icon`).not.toHaveProperty("icon");
     }
 
+    const refused = await win.callErr("artifact.icon.deal", {
+      target: { kind: "page", appId: appIdOf("coded") },
+    });
+    expect(refused.data?.kind).toBe("PRECONDITION_FAILED");
+    expect(refused.data?.retryable).toBe(false);
+    expect(ArtifactIconDealPageRefusal.parse(refused.data?.details)).toMatchObject({
+      service: MADE_APP_OPEN.SERVICE,
+      reason: DEALT_ICON.REASON_PAGE,
+    });
+    const deals = A.daemon.settingsDoc.hostDoc().getMap(SETTINGS_DOC_SECTIONS.DEALT_ICONS);
+    expect(deals.keys(), "no page key is written").toEqual([]);
     const after = await listed();
-    expect(
-      after.map((row) => row.icon?.glyph ?? null),
-      "the door joins each dealt page's face, its glyph read from its word",
-    ).toEqual(["code", null, null, null]);
-    expect(after[0]?.icon).toEqual(coded);
+    for (const row of after) expect(row, `${row.title}: still no icon`).not.toHaveProperty("icon");
   }, 120_000);
 });
 

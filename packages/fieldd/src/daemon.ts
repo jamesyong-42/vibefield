@@ -53,6 +53,7 @@ import {
   APP_WINDOW,
   AppPreferenceSetParams,
   ARTIFACT_LIMITS,
+  type ArtifactIconDealPageRefusal,
   ArtifactIconDealParams,
   type ArtifactIconDealResult,
   ArtifactMarkParams,
@@ -102,7 +103,6 @@ import {
   type DocOpenResult,
   DocRenameParams,
   DocSetSyncIntentParams,
-  dealtIconGlyphOf,
   HISTORY_KEPT_MOMENT,
   IdempotencyKey,
   INDEX_MESH,
@@ -9581,8 +9581,9 @@ export async function bootstrap(
     });
     // AP-2 (2026-12-03; the lead's ruling 1, 2026-12-04) — the dealt icons: every APP this desktop's artifact service
     // holds is dealt once into the settings document, and its picture is drawn by the shell and served under the
-    // app's own listener; a PAGE is dealt only by `artifact.icon.deal`. Both lists are read lazily (the artifact
-    // service and the apps fold are built below); a move of either, of the deals or of the shell asks it again.
+    // app's own listener. Its lists are read lazily (the artifact service is built below); a move of it, of the deals
+    // or of the shell asks it again. *Amended 2026-12-04 (the person's ruling of that day; AP-7a):* apps alone. No
+    // page is dealt (`artifact.icon.deal` refuses one), and a publish deals its app at once through `dealApp`.
     const dealtIcons = await DealtIconService.open({
       settings: settingsDoc,
       dataDir: config.dataDir,
@@ -9604,12 +9605,10 @@ export async function bootstrap(
             project: undefined,
             at: view.publishedAt,
           }));
-        return [...remoteApps, ...(appsMesh?.pageSubjects() ?? [])];
+        return remoteApps;
       },
-      // AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13) — the maker's glyph: a page's is its icon word as the apps fold
-      // serves it, when §13 holds a glyph of that name; an app's publish names no word, so an app wears none
-      glyphOf: (target) =>
-        target.kind === "page" ? dealtIconGlyphOf(appsMesh?.pageIconWord(target.appId)) : undefined,
+      // AP-7a — `iconWordOf`, the icon word an app's own publish gave, is PB-8's to wire here (its record's word);
+      // until then no app wears a glyph
       draw: (params) => api.drawDealtIcon(params),
       drawAvailable: () => api.dealtIconDrawAvailable(),
       logger: logger.child({ component: "dealt_icons" }),
@@ -9624,7 +9623,6 @@ export async function bootstrap(
       dir: join(config.dataDir, ...LAYOUT.MESH_APPS_DIR),
       joinProject: appProjectOf,
       intents: keptApps,
-      icons: dealtIcons,
       // PB-2 (AP-D9 (a)) — a page this desktop shares says so on its own row
       shared: {
         of: (device, appId) =>
@@ -11102,16 +11100,26 @@ export async function bootstrap(
     // dealt by (the installer's, when a page is installed as a Mac app), and an app not dealt yet. The desktop the
     // caller is connected to writes the person's settings document (`local`). A thing it cannot name is NOT_FOUND,
     // so nothing fills the deals with things that do not exist. Not audited: a deal is the dealer's draw over the
-    // deck, never the person's intent, and it opens and serves nothing.
+    // deck, never the person's intent, and it opens and serves nothing. *Amended 2026-12-04 (the person's ruling of
+    // that day: a page gets no icon; AP-7a):* an APP only. A page target is refused in its own word
+    // (`ArtifactIconDealPageRefusal`, PRECONDITION_FAILED, never retryable) before anything is read or written.
     api.register("artifact.icon.deal", async (ctx, params): Promise<ArtifactIconDealResult> => {
       admitApps(ctx, "artifact.icon.deal", false);
       const parsed = ArtifactIconDealParams.safeParse(params ?? {});
       if (!parsed.success)
         throw new RpcCallError(
           "PRECONDITION_FAILED",
-          'expected { target: { kind: "app", artifactId } | { kind: "page", appId } }',
+          'expected { target: { kind: "app", artifactId } }',
           false,
         );
+      const pageRefused = (): RpcCallError => {
+        const refusal: ArtifactIconDealPageRefusal = {
+          service: MADE_APP_OPEN.SERVICE,
+          reason: DEALT_ICON.REASON_PAGE,
+        };
+        return new RpcCallError("PRECONDITION_FAILED", "a page wears no icon", false, refusal);
+      };
+      if (parsed.data.target.kind === "page") throw pageRefused();
       const icons = dealtIconsRef;
       if (icons === null)
         throw new RpcCallError("UNAVAILABLE", "the dealt icons are not up yet", true, {
@@ -11122,8 +11130,9 @@ export async function bootstrap(
         return { icon: await icons.dealNow(parsed.data.target) };
       } catch (error) {
         if (!(error instanceof DealtIconRefusal)) throw error;
+        if (error.reason === "page") throw pageRefused();
         if (error.reason === "unknown")
-          throw new RpcCallError("NOT_FOUND", "this desktop knows no such app or page", false);
+          throw new RpcCallError("NOT_FOUND", "this desktop knows no such app", false);
         if (error.reason === "full")
           throw new RpcCallError(
             "RESOURCE_EXHAUSTED",

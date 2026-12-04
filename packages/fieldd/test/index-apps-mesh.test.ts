@@ -29,7 +29,6 @@ import {
 } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { CatalogTable, createRowsPump } from "../src/catalog-rows";
-import type { DealtIconReader } from "../src/dealt-icons/service";
 import {
   type AppProjectJoin,
   type AppsLocalSource,
@@ -403,7 +402,6 @@ function appsMesh(
     dir?: string;
     local?: LocalApps;
     intents?: MadeAppIntentReader;
-    icons?: DealtIconReader;
     shared?: { of(device: string, appId: string): boolean; onChanged?(l: () => void): () => void };
     joinProject?: (device: string, rootSessionId: string) => AppProjectJoin | undefined;
     exportReady?: (device: string) => boolean;
@@ -425,7 +423,6 @@ function appsMesh(
       return opts.joinProject?.(device, rootSessionId);
     },
     ...(opts.intents !== undefined ? { intents: opts.intents } : {}),
-    ...(opts.icons !== undefined ? { icons: opts.icons } : {}),
     ...(opts.shared !== undefined ? { shared: opts.shared } : {}),
     ...(opts.exportReady !== undefined ? { exportReady: opts.exportReady } : {}),
     ...(opts.now !== undefined ? { now: opts.now } : {}),
@@ -1631,107 +1628,38 @@ describe("AppsMesh — its own pings", () => {
   });
 });
 
-// AP-2 (2026-12-04; the lead's ruling 1, R3) — a PAGE's dealt icon is joined at this door from the dealt-icon reader,
-// never taken from a row, and only its face: nothing serves a page's picture. The dealer reads the mesh's pages through
-// `pageSubjects` (a target, its project as this door joins it, its time) when it is asked to deal one.
-describe("AppsMesh — a dealt page's icon (AP-2)", () => {
-  it("joins a dealt page's face from the reader, drops one a replicated row carries, and moves the fold when it moves", async () => {
-    const a = owner("dev-a");
-    const dealt = app("dev-a", "dealt", 300);
-    const undealt = app("dev-a", "undealt", 200);
-    const smuggled = app("dev-a", "smuggled", 100, {
-      icon: { pattern: "night", palette: "prism", servedBy: "dev-a" },
-    } as Partial<IndexCatalogApp>);
-    a.apps.upsert([dealt, undealt, smuggled]);
-    const icons = new Map<string, { pattern: "warp"; palette: "comet"; servedBy?: string }>();
-    const listeners = new Set<() => void>();
-    const reader: DealtIconReader = {
-      of: (target) => (target.kind === "page" ? icons.get(target.appId) : undefined),
-      onChanged: (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    };
-    const w = world("dev-a", [a], []);
-    const { mesh } = appsMesh(w, a, {
-      icons: reader,
-      joinProject: (_device, rootSessionId) =>
-        rootSessionId === dealt.sessionId ? { projectKey: "p1:home" as never } : undefined,
-    });
-    expect(mesh.list({ scope: "local" }, windowCtx).rows.map((row) => row.icon ?? null)).toEqual([
-      null,
-      null,
-      null, // a row's own icon is never the door's
-    ]);
-
-    let pinged = 0;
-    mesh.on("change", () => {
-      pinged += 1;
-    });
-    // dealt at install; a reader that named a server for it is not believed: nothing serves a page's picture
-    icons.set(dealt.appId, { pattern: "warp", palette: "comet", servedBy: "dev-a" });
-    for (const listener of listeners) listener();
-    expect(pinged, "a deal moves the fold").toBeGreaterThan(0);
-    const page = mesh.list({ scope: "local" }, windowCtx);
-    expect(page.rows.map((row) => row.icon ?? null)).toEqual([
-      { pattern: "warp", palette: "comet" },
-      null,
-      null,
-    ]);
-    expect(IndexAppsResult.parse(page).rows[0]?.icon).toEqual({
-      pattern: "warp",
-      palette: "comet",
-    });
-
-    const subjects = mesh.pageSubjects();
-    expect(subjects.map((s) => [s.target, s.project ?? null])).toEqual([
-      [{ kind: "page", appId: dealt.appId }, "p1:home"],
-      [{ kind: "page", appId: undealt.appId }, null],
-      [{ kind: "page", appId: smuggled.appId }, null],
-    ]);
-  });
-
-  // AP-2 (2026-12-04; rosetta 0.1.13) — the maker's icon word, which the daemon's dealt icons name a page's glyph from
-  it("reads a page's icon word as the mesh fold serves it: a peer's row's too, the serving copy's for a page two desktops hold, and again once a row moves", async () => {
+// AP-7a (2026-12-04; the person's ruling of that day: a page gets no icon) — no row of this door carries a dealt icon:
+// the door joins none (it has no reader of deals since AP-7a), and an `icon` a local or replicated row brings is
+// dropped. From AP-2 it joined a page's deal and, the same day, a glyph from rosetta's icon word; both are gone.
+describe("AppsMesh — a page wears no icon (AP-7a)", () => {
+  it("answers no icon on any row, drops one a local or replicated row carries, and reads no icon word", async () => {
     const a = owner("dev-a");
     const b = owner("dev-b");
-    const coded = app("dev-a", "coded", 300, { iconWord: "code" });
-    const plain = app("dev-a", "plain", 200);
-    const older = app("dev-a", "shared", 100, { nativeId: "review", iconWord: "pen" });
-    a.apps.upsert([coded, plain, older]);
-    const globe = app("dev-b", "globe", 250, { iconWord: "globe" });
-    const newer = app("dev-b", "shared", 400, { nativeId: "review", iconWord: "star" });
-    b.apps.upsert([globe, newer]);
+    const smuggled = app("dev-a", "smuggled", 300, {
+      icon: { pattern: "night", palette: "prism", servedBy: "dev-a" },
+    } as Partial<IndexCatalogApp>);
+    a.apps.upsert([smuggled, app("dev-a", "plain", 200)]);
+    b.apps.upsert([
+      app("dev-b", "theirs", 250, {
+        icon: { pattern: "warp", palette: "comet" },
+      } as Partial<IndexCatalogApp>),
+    ]);
     const w = world("dev-a", [a, b], [{ deviceId: "dev-b", online: true }]);
     const { mesh } = appsMesh(w, a);
-    const settled = await settle(() => mesh.replica("dev-b")?.length === 2);
-    expect(settled, "B's two pages replicated").toBe(true);
-
-    expect(mesh.pageIconWord(coded.appId)).toBe("code");
-    expect(mesh.pageIconWord(plain.appId), "a page whose publish named none").toBeUndefined();
-    expect(mesh.pageIconWord(globe.appId), "a peer's row carries its word").toBe("globe");
-    expect(mesh.pageIconWord(newer.appId), "the copy that serves the page names its word").toBe(
-      "star",
-    );
-    expect(
-      mesh.pageIconWord(older.appId),
-      "a copy that does not serve is no page of its own",
-    ).toBeUndefined();
-    // every page the dealer can name is read by the same target
-    const pageIds = mesh
-      .pageSubjects()
-      .map((subject) => (subject.target.kind === "page" ? subject.target.appId : ""));
-    expect(pageIds.map((appId) => [appId, mesh.pageIconWord(appId) ?? null])).toEqual([
-      [newer.appId, "star"],
-      [coded.appId, "code"],
-      [globe.appId, "globe"],
-      [plain.appId, null],
-    ]);
-
-    a.apps.upsert([{ ...coded, iconWord: "folder" }]);
-    expect(mesh.pageIconWord(coded.appId), "a moved row is read again").toBe("folder");
-    const { iconWord: _word, ...unsaid } = coded;
-    a.apps.upsert([unsaid]);
-    expect(mesh.pageIconWord(coded.appId), "and a word taken away is none").toBeUndefined();
+    const settled = await settle(() => mesh.replica("dev-b")?.length === 1);
+    expect(settled, "B's page replicated").toBe(true);
+    for (const scope of ["local", "mesh"] as const) {
+      const page = mesh.list({ scope }, windowCtx);
+      expect(page.rows.length, scope).toBeGreaterThan(0);
+      for (const row of page.rows) {
+        expect(row, `${scope}: ${row.title}`).not.toHaveProperty("icon");
+      }
+      expect(IndexAppsResult.parse(page).rows.every((row) => !("icon" in row))).toBe(true);
+    }
+    const window = mesh.windowRow("dev-a", smuggled.appId);
+    expect(window, "a window's row is the door's row").toBeDefined();
+    expect(window).not.toHaveProperty("icon");
+    expect("pageSubjects" in mesh, "the dealer names no page").toBe(false);
+    expect("pageIconWord" in mesh, "no icon word is read").toBe(false);
   });
 });

@@ -1596,8 +1596,8 @@ async function main(
     // AP-2 (2026-12-03) — the dealt icons' painter: fieldd asks it for pictures (`shell.icons.draw`), and it draws each
     // in a hidden window of its own that loads the app's drawing document, then writes it under this user's root.
     // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`). The installer's port (IN-3) is
-    // made over it just below: `dealNow(target)` asks this user's daemon to deal the thing (a page is dealt at install,
-    // never before) and draws its Mac set; `macIcon(face)` answers the file's bytes.
+    // made over it just below: `dealNow(target)` asks this user's daemon to deal the app (a page is never dealt since
+    // AP-7a, 2026-12-04: it answers no face) and draws its Mac set; `macIcon(face)` answers the file's bytes.
     const dealtIconPainter = new DealtIconPainter({
       dataDir: userRoot,
       open: () => openDealtIconSurface(dealtIconsDocumentUrl(MODE, VITE_URL)),

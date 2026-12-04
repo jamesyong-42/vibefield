@@ -2,14 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  IndexApp,
-  IndexAppsResult,
-  IndexArtifactPageResponse,
-  IndexCatalogApp,
-  MadeAppIconWord,
-  madeAppIconWord,
-} from "../src/agent-index";
+import { IndexApp, IndexAppsResult, IndexArtifactPageResponse } from "../src/agent-index";
 import { AppTarget, appTargetKey } from "../src/app-target";
 import {
   ARTIFACT_PREVIEW_ROUTE,
@@ -17,8 +10,14 @@ import {
   ArtifactView,
   artifactDealtIconUrl,
 } from "../src/artifacts";
-import { ArtifactIconDealParams, ArtifactIconDealResult } from "../src/dealt-icon-door";
 import {
+  ArtifactIconDealPageRefusal,
+  ArtifactIconDealParams,
+  ArtifactIconDealResult,
+} from "../src/dealt-icon-door";
+import {
+  AppIconWord,
+  appIconWord,
   DEALT_ICON_GLYPHS,
   DEALT_ICON_PALETTES,
   DEALT_ICON_PATTERNS,
@@ -33,15 +32,17 @@ import {
   ShellIconsDrawParams,
   ShellIconsDrawResult,
 } from "../src/dealt-icons";
+import { ErrorData } from "../src/errors";
 import { METHODS } from "../src/methods";
 import { SETTINGS_DOC_SECTIONS } from "../src/plugin-distribution";
-import { DEALT_ICON, LAYOUT, MADE_APP_LIMITS } from "../src/registries";
+import { DEALT_ICON, LAYOUT, MADE_APP_OPEN } from "../src/registries";
 import { SHELL_CLIENT_PROVIDER_METHODS, SHELL_INTERNAL_PROVIDER_METHODS } from "../src/shell";
 
 // AP-2 (2026-12-03; AP-D2 (a) and AP-D3 (a) of Apps and Pages; the lead's ruling 1, 2026-12-04) — the dealt icon: the
 // deck's words, the icon on both rows (an app's, served; a page's, dealt only when installed), an app's picture's
 // address, the target a deal is keyed by, the deal the settings document keeps, the deal door and the shell's
-// drawing door.
+// drawing door. *Amended 2026-12-04 (the person's ruling of that day; AP-7a):* an app's alone. No page row carries an
+// icon, the door refuses a page, and the glyph's word is the app's own publish's (`AppIconWord`).
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
 const fixture = (name: string): unknown =>
@@ -84,35 +85,26 @@ describe("an app's icon (ArtifactView.icon, its origin's claim)", () => {
   });
 });
 
-describe("a page's icon (IndexApp.icon, dealt only when installed)", () => {
-  const answer = () => IndexAppsResult.parse(fixture("index-apps.dealt-icons"));
-
-  it("parses every state: dealt, dealt with a glyph, unreadable, not dealt; never served", () => {
-    const rows = answer().rows;
-    expect(rows.map((row) => row.icon?.pattern ?? null)).toEqual([
-      "wormhole",
-      "mobius",
-      null,
-      null,
-    ]);
-    expect(rows.every((row) => row.icon?.servedBy === undefined)).toBe(true);
-    expect(rows[1]?.icon?.glyph).toBe("globe");
-    expect(rows[2]?.title, "an unreadable icon costs the icon, never the row").toBeDefined();
+// AP-7a (2026-12-04; the person's ruling of that day: a page gets no icon) — no page row carries one, and nothing of
+// rosetta's `publication.icon` is read.
+describe("a page wears no icon (AP-7a)", () => {
+  it("IndexApp declares no icon and no icon word; an older home's `icon` rides through unread", () => {
+    expect(Object.keys(IndexApp.shape)).not.toContain("icon");
+    expect(Object.keys(IndexApp.shape)).not.toContain("iconWord");
+    const answer = IndexAppsResult.parse(fixture("index-apps.valid"));
+    const row = answer.rows[0] as Record<string, unknown>;
+    const older = IndexApp.parse({ ...row, icon: { pattern: "night", palette: "prism" } });
+    expect(older.title, "an older home's page row still reads").toBe(row["title"]);
   });
 
-  it("a word this build cannot read costs the icon, never the row", () => {
-    const row = answer().rows[0] as Record<string, unknown>;
-    const unknown = IndexApp.parse({ ...row, icon: { pattern: "rings", palette: "prism" } });
-    expect(unknown.icon).toBeUndefined();
-    expect(unknown.title).toBe(row["title"]);
-    const glyph = IndexApp.parse({
-      ...row,
-      icon: { pattern: "night", palette: "prism", glyph: "Not A Glyph", servedBy: "" },
-    });
-    expect(glyph.icon).toEqual({ pattern: "night", palette: "prism" });
+  it("rosetta's 0.1.13 `publication.icon` is not declared on the mirror, so nothing types a read of it", () => {
+    const page = IndexArtifactPageResponse.parse(fixture("index-artifacts-response.rosetta-30"));
+    expect(Object.keys(page.entries[0]?.publication ?? {})).not.toContain("icon");
+    const shape = IndexArtifactPageResponse.shape.entries.element.shape.publication.shape;
+    expect(Object.keys(shape)).not.toContain("icon");
   });
 
-  it("an unknown field rides through (the tolerant reader)", () => {
+  it("an unknown field rides through a dealt icon (the tolerant reader)", () => {
     expect(DealtIcon.parse({ pattern: "print", palette: "pearl", later: 1 })).toEqual({
       pattern: "print",
       palette: "pearl",
@@ -121,37 +113,12 @@ describe("a page's icon (IndexApp.icon, dealt only when installed)", () => {
   });
 });
 
-// AP-2 (2026-12-04; AP-D2 (a), rosetta 0.1.13's RO-41) — the maker's icon word: rosetta keeps it, the apps row carries
-// it, and the dealt icon names it as its glyph when §13 holds a glyph of that name.
-describe("the maker's icon word (rosetta 0.1.13) and the glyph it names", () => {
-  it("reads rosetta's 0.1.13 page: the golden's publication names its word", () => {
-    const page = IndexArtifactPageResponse.parse(fixture("index-artifacts-response.icon-word"));
-    expect(page.entries[0]?.publication.icon).toBe("chart");
-    expect(madeAppIconWord(page.entries[0]?.publication.icon)).toBe("chart");
-    // the protocol-30 golden (a library before 0.1.13) leaves the key out, and reads as no word
-    const older = IndexArtifactPageResponse.parse(fixture("index-artifacts-response.rosetta-30"));
-    expect(older.entries[0]?.publication.icon).toBeUndefined();
-    expect(madeAppIconWord(older.entries[0]?.publication.icon)).toBeUndefined();
-  });
-
-  it("a mistyped word costs the word alone, never rosetta's page", () => {
-    const page = fixture("index-artifacts-response.icon-word") as {
-      entries: Array<{ publication: Record<string, unknown> }>;
-    };
-    const entry = page.entries[0];
-    if (entry === undefined) throw new Error("the golden's entry");
-    for (const icon of [7, { word: "chart" }, true]) {
-      const read = IndexArtifactPageResponse.parse({
-        ...page,
-        entries: [{ ...entry, publication: { ...entry.publication, icon } }],
-      });
-      expect(read.entries[0]?.publication.icon, JSON.stringify(icon)).toBeUndefined();
-    }
-  });
-
+// AP-7a (2026-12-04; the person's ruling: the app gets its icon during the publish) — the icon word an APP's publish
+// names, and the glyph it names (AP-2's rule, unchanged).
+describe("an app's icon word and the glyph it names", () => {
   it("keeps a word by rosetta's own rule: trimmed, lower-cased, at most 40, ASCII letters, digits, hyphens, spaces", () => {
     const cases: Array<[unknown, string | undefined]> = [
-      ["chart", "chart"],
+      ["code", "code"],
       ["  Map Pin  ", "map pin"],
       ["type-text", "type-text"],
       ["-", "-"],
@@ -166,17 +133,17 @@ describe("the maker's icon word (rosetta 0.1.13) and the glyph it names", () => 
       [undefined, undefined],
       [42, undefined],
     ];
-    expect(MADE_APP_LIMITS.ICON_WORD_CHARS).toBe(40);
+    expect(DEALT_ICON.WORD_CHARS).toBe(40);
     for (const [raw, kept] of cases) {
-      expect(madeAppIconWord(raw), JSON.stringify(raw)).toBe(kept);
+      expect(appIconWord(raw), JSON.stringify(raw)).toBe(kept);
       if (kept !== undefined) {
-        expect(MadeAppIconWord.safeParse(kept).success, kept).toBe(true);
-        // the rule is idempotent: a word rosetta kept comes out as it was kept
-        expect(madeAppIconWord(kept), kept).toBe(kept);
+        expect(AppIconWord.safeParse(kept).success, kept).toBe(true);
+        // the rule is idempotent: a kept word comes out as it was kept
+        expect(appIconWord(kept), kept).toBe(kept);
       }
     }
-    for (const unkept of ["Chart", " chart", "chart ", "map pin!", "x".repeat(41), ""]) {
-      expect(MadeAppIconWord.safeParse(unkept).success, unkept).toBe(false);
+    for (const unkept of ["Code", " code", "code ", "map pin!", "x".repeat(41), ""]) {
+      expect(AppIconWord.safeParse(unkept).success, unkept).toBe(false);
     }
   });
 
@@ -194,22 +161,6 @@ describe("the maker's icon word (rosetta 0.1.13) and the glyph it names", () => 
       expect(dealtIconGlyphOf(word), word).toBeUndefined();
     }
     expect(dealtIconGlyphOf(undefined)).toBeUndefined();
-  });
-
-  it("rides the apps row beside its description, and the door's icon names its glyph only for a word §13 holds", () => {
-    const row = IndexCatalogApp.parse(fixture("index-catalog-app.icon-word"));
-    expect(row.iconWord).toBe("code");
-    expect(IndexCatalogApp.parse(fixture("index-catalog-app.valid")).iconWord).toBeUndefined();
-    const rows = IndexAppsResult.parse(fixture("index-apps.icon-word")).rows;
-    expect(rows.map((each) => each.iconWord ?? null)).toEqual(["code", "chart", "globe", null]);
-    expect(rows.map((each) => each.icon?.glyph ?? null)).toEqual(["code", null, null, null]);
-    for (const each of rows) {
-      if (each.icon === undefined) continue;
-      expect(each.icon.glyph, each.title).toBe(dealtIconGlyphOf(each.iconWord));
-    }
-    expect(rows[3]?.title, "a word this build cannot read costs the word, never the row").toBe(
-      "Packing list",
-    );
   });
 });
 
@@ -305,18 +256,34 @@ describe("artifact.icon.deal — deal this thing now", () => {
     });
   });
 
-  it("takes a target of either kind and answers a face", () => {
-    expect(
-      ArtifactIconDealParams.parse(fixture("artifact-icon-deal-params.valid")).target.kind,
-    ).toBe("page");
+  it("reads a target of either kind and answers an app's face", () => {
     expect(ArtifactIconDealParams.parse(fixture("artifact-icon-deal-params.app")).target.kind).toBe(
       "app",
     );
+    // a page target is read, so the door can refuse it in its own word (AP-7a)
+    expect(
+      ArtifactIconDealParams.parse(fixture("artifact-icon-deal-params.page")).target.kind,
+    ).toBe("page");
     expect(ArtifactIconDealParams.safeParse({ appId: "a".repeat(64) }).success).toBe(false);
     expect(ArtifactIconDealResult.parse(fixture("artifact-icon-deal.valid")).icon).toEqual({
       pattern: "contour",
       palette: "afterglow",
     });
+  });
+
+  it("refuses a page in its own word: PRECONDITION_FAILED, never retryable (AP-7a)", () => {
+    const refusal = ErrorData.parse(fixture("error-data.icon-deal-page"));
+    expect(refusal.kind).toBe("PRECONDITION_FAILED");
+    expect(refusal.retryable).toBe(false);
+    expect(ArtifactIconDealPageRefusal.parse(refusal.details)).toMatchObject({
+      service: MADE_APP_OPEN.SERVICE,
+      reason: DEALT_ICON.REASON_PAGE,
+    });
+    expect(DEALT_ICON.REASON_PAGE).toBe("page-no-icon");
+    expect(
+      ArtifactIconDealPageRefusal.safeParse({ service: "apps", reason: "icons-unreadable" })
+        .success,
+    ).toBe(false);
   });
 });
 

@@ -3,11 +3,14 @@
 // linked into the app's own preview folder (served by its listener under ARTIFACT_PREVIEW_ROUTE), and the row then
 // names this desktop as serving it. The deal door answers an app's deal and refuses what this desktop cannot name. A
 // page's deal at the door needs the apps fold, which this harness has no history for: dealt-icons.test.ts deals pages.
+// *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon; AP-7a):* no page is dealt. The door
+// refuses a page in its own word (`ArtifactIconDealPageRefusal`), whether or not any desktop names it.
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  ArtifactIconDealPageRefusal,
   ArtifactIconDealResult,
   ArtifactListResult,
   type ArtifactView,
@@ -183,12 +186,21 @@ describe("AP-2 — an app dealt by its own desktop, drawn by the shell, served u
     expect(draws(world.shell), "one drawing, never two").toHaveLength(1);
   });
 
-  it("refuses a thing this desktop cannot name, and params that name no target", async () => {
+  it("refuses a page in its own word, an app this desktop cannot name, and params that name no target", async () => {
     const world = await boot();
     const page = await world.window.callErr("artifact.icon.deal", {
       target: { kind: "page", appId: "a".repeat(64) },
     });
-    expect(page.data?.kind).toBe("NOT_FOUND");
+    expect(page.data?.kind).toBe("PRECONDITION_FAILED");
+    expect(page.data?.retryable).toBe(false);
+    expect(ArtifactIconDealPageRefusal.parse(page.data?.details)).toEqual({
+      service: "apps",
+      reason: DEALT_ICON.REASON_PAGE,
+    });
+    const unknown = await world.window.callErr("artifact.icon.deal", {
+      target: { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" },
+    });
+    expect(unknown.data?.kind).toBe("NOT_FOUND");
     const bare = await world.window.callErr("artifact.icon.deal", { appId: "a".repeat(64) });
     expect(bare.data?.kind).toBe("PRECONDITION_FAILED");
     expect(draws(world.shell)).toEqual([]);

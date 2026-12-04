@@ -9,6 +9,7 @@ import {
   type DealtIconDeal,
   type DealtIconFace,
   DealtIconGlyph,
+  dealtIconGlyphOf,
   dealtIconVariant,
   LAYOUT,
   type ShellIconsDrawParams,
@@ -41,6 +42,21 @@ import { dealOne, deckReads, type Placed, placedOf } from "./dealer";
 //  - THE ROW. `of(target)` answers what each door joins: the deal, the maker's glyph (`glyphOf`, read at every answer
 //    and never kept in the deal: since 2026-12-04 a page's icon word, rosetta 0.1.13's, when §13 holds a glyph of
 //    that name; an app's publish names no word), and for an app this desktop serves, `servedBy` this desktop.
+//
+// *Amended 2026-12-04 (the person's ruling of that day: an app and a page are two different things, a page gets no
+// icon, the app gets its icon during its publish; AP-7a):* this service deals APPS alone, and the paragraphs above
+// that speak of a page no longer hold.
+//  - AT ITS PUBLISH. A publish calls `dealApp(artifactId)` once the artifact service holds the app, and answers the
+//    face it gets back. The pass below deals, at every move of the artifact service, any app this desktop holds that
+//    has no deal yet: that is how a live server or a served folder made by hand in the Hub is dealt as it is made (the
+//    lead's default: they are apps), and how an app made before this build is dealt at its desktop's first start
+//    after it.
+//  - NO PAGE. `dealNow` refuses a page target (`DealtIconRefusal("page")`, the door's typed refusal), `of` answers
+//    nothing for one, and no page key is written or looked up. A page's key an older build wrote stays in the
+//    document; nothing removes it. A key is a hash, so the dealer cannot tell it from another desktop's app's, and it
+//    still counts as one deal in the deck's rounds (`#deal`'s `placed`), which moves nothing else.
+//  - THE GLYPH. An app's glyph is `dealtIconGlyphOf` of the icon word its own publish named (`iconWordOf`, the port
+//    the publish fills), read at every answer and never kept in the deal.
 
 /** A thing's key in the settings document: the sha256 of its target's key (`appTargetKey`), 64 lowercase hex, as Keep
  * hashes a fold key. */
@@ -48,26 +64,29 @@ export function dealtIconKey(target: AppTarget): string {
   return createHash("sha256").update(appTargetKey(target), "utf8").digest("hex");
 }
 
-/** One thing this desktop can name, for the dealer. */
+/** An app, by its id: the one kind of thing dealt since AP-7a (2026-12-04). */
+export type AppDealTarget = Extract<AppTarget, { kind: "app" }>;
+
+/** One app this desktop can name, for the dealer. */
 export interface DealSubject {
-  readonly target: AppTarget;
+  readonly target: AppDealTarget;
   /** its project (PJ-4's key), absent with none: its neighbours for the dealer */
   readonly project: string | undefined;
   /** its own time: undealt apps are dealt oldest first */
   readonly at: number;
 }
 
-/** What a door reads: the artifact service's catalog for an app, the apps door for a page. */
+/** What a door reads: the artifact service's catalog for an app (never a page since AP-7a). */
 export interface DealtIconReader {
   of(target: AppTarget): DealtIcon | undefined;
   onChanged?(listener: () => void): () => void;
 }
 
-/** Why `dealNow` dealt nothing: this build's deck table does not answer its deck, the deals are at their bound, or
- * this desktop names no such thing. */
+/** Why `dealNow` dealt nothing: this build's deck table does not answer its deck, the deals are at their bound, this
+ * desktop names no such app, or (AP-7a) the target is a page, which wears no icon. */
 export class DealtIconRefusal extends Error {
   constructor(
-    readonly reason: "deck-unreadable" | "full" | "unknown",
+    readonly reason: "deck-unreadable" | "full" | "unknown" | "page",
     message: string,
   ) {
     super(message);
@@ -83,16 +102,16 @@ export interface DealtIconServiceOptions {
   device: () => string;
   /** the apps this desktop holds (its artifact service's own): each is dealt at once and drawn here */
   apps: () => readonly DealSubject[];
-  /** everything else this desktop can name (the pages its apps door folds, other desktops' apps): dealt only by
-   * `dealNow`, and read for their projects when one is */
+  /** other desktops' apps this desktop can name: dealt only by `dealNow` (their origin deals them first), and read for
+   * their projects when one is. No page since AP-7a. */
   others?: () => readonly DealSubject[];
   /** the shell's drawing door (`shell.icons.draw`) */
   draw: (params: ShellIconsDrawParams) => Promise<ShellIconsDrawResult>;
   /** a shell that draws is connected now */
   drawAvailable: () => boolean;
-  /** the maker's icon word as a §13 glyph (`dealtIconGlyphOf`): the daemon answers a page's from the apps fold, and
-   * none for an app; absent, no thing wears one */
-  glyphOf?: (target: AppTarget) => string | undefined;
+  /** AP-7a — the icon word an APP's own publish gave (PB-8), as the app's record keeps it. Undefined: it named none.
+   * Read at every answer, never kept; the glyph is `dealtIconGlyphOf(word)`. Absent: no app wears a glyph. */
+  iconWordOf?: (artifactId: string) => string | undefined;
   now?: () => number;
   /** DEALT_ICON.DRAW_RETRY_MS unless a test shortens it */
   retryMs?: number;
@@ -147,13 +166,14 @@ export class DealtIconService implements DealtIconReader {
     return service;
   }
 
-  /** A thing's icon on its row: its deal, its glyph, and this desktop for an app whose picture it serves. */
+  /** An app's icon on its row: its deal, its glyph, and this desktop when it serves its picture. A page: none (AP-7a),
+   * and its key is never looked up. */
   of(target: AppTarget): DealtIcon | undefined {
+    if (target.kind !== "app") return undefined;
     const deal = this.#deals.get(dealtIconKey(target));
     if (deal === undefined) return undefined;
     const face = this.#faceOf(target, deal);
-    const served =
-      target.kind === "app" && this.#served.get(target.artifactId) === dealtIconVariant(face);
+    const served = this.#served.get(target.artifactId) === dealtIconVariant(face);
     return { ...face, ...(served ? { servedBy: this.#opts.device() } : {}) };
   }
 
@@ -165,10 +185,25 @@ export class DealtIconService implements DealtIconReader {
     };
   }
 
-  /** Deal this thing now, if it is not dealt yet, and answer its icon: the one way a page is dealt (the installer's
-   * `artifact.icon.deal`). A thing already dealt keeps its deal and nothing is written. Refused (`DealtIconRefusal`)
-   * when this desktop names no such thing, the deck's table does not read, or the deals are at their bound. */
+  /** AP-7a (2026-12-04; the person's ruling of that day: the app gets its icon during its publish) — the ONE function
+   * a publish calls: deal this app now if it is not dealt yet, and answer its icon (`servedBy` comes a moment later,
+   * once its picture is drawn and linked here). Call it once the artifact service holds the app, at every publish and
+   * every update: it is idempotent, and a call after the publish's icon word moved has the doors read the face again
+   * and the new picture drawn. Refused as `dealNow` is; a publish never fails for its icon. */
+  async dealApp(artifactId: string): Promise<DealtIcon> {
+    const icon = await this.dealNow({ kind: "app", artifactId });
+    this.#tell();
+    this.reconsider();
+    return icon;
+  }
+
+  /** Deal this app now, if it is not dealt yet, and answer its icon (`artifact.icon.deal`, and `dealApp`). An app
+   * already dealt keeps its deal and nothing is written. Refused (`DealtIconRefusal`) for a page (AP-7a: a page wears
+   * no icon; nothing is read or written), when this desktop names no such app, the deck's table does not read, or the
+   * deals are at their bound. */
   dealNow(target: AppTarget): Promise<DealtIcon> {
+    if (target.kind !== "app")
+      return Promise.reject(new DealtIconRefusal("page", "a page wears no icon"));
     const run = this.#chain.then(async () => {
       const already = this.of(target);
       if (already !== undefined) return already;
@@ -179,7 +214,7 @@ export class DealtIconService implements DealtIconReader {
       const key = dealtIconKey(target);
       const subject = all.find((one) => dealtIconKey(one.target) === key);
       if (subject === undefined)
-        throw new DealtIconRefusal("unknown", "this desktop names no such app or page");
+        throw new DealtIconRefusal("unknown", "this desktop names no such app");
       const written = await this.#deal([subject], all);
       if (written.full > 0) throw new DealtIconRefusal("full", "the deals are at their bound");
       this.reconsider();
@@ -299,7 +334,6 @@ export class DealtIconService implements DealtIconReader {
   #readServed(apps: readonly DealSubject[]): void {
     let changed = false;
     for (const app of apps) {
-      if (app.target.kind !== "app") continue;
       const deal = this.#deals.get(dealtIconKey(app.target));
       if (deal === undefined) continue;
       const variant = dealtIconVariant(this.#faceOf(app.target, deal));
@@ -317,7 +351,6 @@ export class DealtIconService implements DealtIconReader {
   #queueDraws(apps: readonly DealSubject[]): void {
     if (this.#drawing || this.#disposed) return;
     for (const app of apps) {
-      if (app.target.kind !== "app") continue;
       const deal = this.#deals.get(dealtIconKey(app.target));
       if (deal === undefined) continue;
       const face = this.#faceOf(app.target, deal);
@@ -431,8 +464,10 @@ export class DealtIconService implements DealtIconReader {
     }
   }
 
-  #faceOf(target: AppTarget, deal: DealtIconDeal): DealtIconFace {
-    const glyph = DealtIconGlyph.safeParse(this.#opts.glyphOf?.(target));
+  #faceOf(target: AppDealTarget, deal: DealtIconDeal): DealtIconFace {
+    const glyph = DealtIconGlyph.safeParse(
+      dealtIconGlyphOf(this.#opts.iconWordOf?.(target.artifactId)),
+    );
     return {
       pattern: deal.pattern,
       palette: deal.palette,

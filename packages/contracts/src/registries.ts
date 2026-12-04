@@ -760,9 +760,6 @@ export const MADE_APP_LIMITS = {
   IDLE_CLOSE_MS: 24 * 60 * 60_000,
   OPEN_WAIT_MS: 4_000,
   DESCRIPTION_CHARS: 512,
-  /** AP-2 (2026-12-04; rosetta 0.1.13, RO-41): the publish's icon word at its longest, rosetta's own bound
-   * (`HTML_ICON_MAX_BYTES`). The word is ASCII alone, so its bytes and its characters are one count. */
-  ICON_WORD_CHARS: 40,
   REACH_HOSTS: 16,
   INTENTS: 4096,
   NATIVE_ID_CHARS: 256,
@@ -792,7 +789,13 @@ export const MADE_APP_LIMITS = {
  *  - DRAW_DEADLINE_MS: how long one drawing (every size of one picture) may take in the shell before it is a failure.
  *  - DRAW_RETRY_MS: after a failed drawing, how long this desktop waits before it asks for any drawing again.
  *  - STATE_DECK_UNREADABLE: `artifact.icon.deal`'s UNAVAILABLE state (service MADE_APP_OPEN.SERVICE) when this build's
- *    baked deck table does not answer its deck, so nothing can be dealt. */
+ *    baked deck table does not answer its deck, so nothing can be dealt.
+ *  - REASON_PAGE: AP-7a (2026-12-04; the person's ruling of that day: a page gets no icon) — `artifact.icon.deal`'s
+ *    PRECONDITION_FAILED reason (service MADE_APP_OPEN.SERVICE) for a page target, never retryable
+ *    (`ArtifactIconDealPageRefusal`, dealt-icon-door.ts).
+ *  - WORD_CHARS: AP-7a — an app's icon word at its longest (`AppIconWord`): rosetta's own bound on the word it keeps
+ *    (`HTML_ICON_MAX_BYTES`), whose rule the app's word follows. ASCII alone, so its bytes and characters are one
+ *    count. */
 export const DEALT_ICON = {
   ENGINE: 1,
   SIZES: [64, 128, 256, 512],
@@ -801,6 +804,8 @@ export const DEALT_ICON = {
   DRAW_DEADLINE_MS: 20_000,
   DRAW_RETRY_MS: 10 * 60_000,
   STATE_DECK_UNREADABLE: "icons-unreadable",
+  REASON_PAGE: "page-no-icon",
+  WORD_CHARS: 40,
 } as const;
 
 /** MA-1a (MA-L10, honest states) — `artifact.open`'s refusals, INDEX_TICKET's pattern: `UnavailableDetails.service`

@@ -1,0 +1,9 @@
+{
+  "//": "AP-7a (2026-12-04; the person's ruling of that day: a page gets no icon) — `artifact.icon.deal`'s refusal of a page target: PRECONDITION_FAILED, never retryable, its details `ArtifactIconDealPageRefusal` (dealt-icon-door.ts). The door deals an app only; nothing is read or written for a page.",
+  "kind": "PRECONDITION_FAILED",
+  "retryable": false,
+  "details": {
+    "service": "apps",
+    "reason": "page-no-icon"
+  }
+}

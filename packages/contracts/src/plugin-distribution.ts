@@ -526,7 +526,8 @@ export type PluginsCatalogResult = z.infer<typeof PluginsCatalogResult>;
 //   "madeApps.kept"               → sha256(fold key), 64 hex → the writer's
 //                                   clock: a kept app (MA-3h, 2026-11-13)
 //   "dealtIcons"                  → sha256(app:<id> | page:<id>), 64 hex →
-//                                   DealtIconDeal: a dealt icon (AP-2, 2026-12-04)
+//                                   DealtIconDeal: a dealt icon (AP-2, 2026-12-04;
+//                                   an app's alone since AP-7a, the same day)
 //   "apps.installed"              → "<sha256(appInstallKey)>:<deviceId>" → the
 //                                   writer's clock: an app installed on that Mac
 //                                   (AT-D2 (a), IN-3, 2026-12-04)
@@ -586,7 +587,11 @@ export const SETTINGS_DOC_SECTIONS = {
    * desktops that deal one thing at once end on ONE deal on every desktop (Loro's order). A deal is never deleted when
    * its thing goes away: it keeps its place in the deck's rounds, and the thing wears it again if it comes back.
    * Written only by fieldd's dealer (an app by its origin desktop, a page by `artifact.icon.deal`), at most
-   * MADE_APP_LIMITS.INTENTS keys a writer adds, outside the undo stack. */
+   * MADE_APP_LIMITS.INTENTS keys a writer adds, outside the undo stack.
+   * *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon; AP-7a):* an APP's key alone is written
+   * or read (`app:<artifactId>`); no page is dealt. A page's key an older build wrote stays: nothing reads it by its
+   * key and nothing removes it. A key is a hash, so the dealer cannot tell it from another desktop's app's, and it
+   * still counts as one deal in the deck's rounds. */
   DEALT_ICONS: "dealtIcons",
   /** A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any device) — the apps a person opened: the sha256 of
    * a fold key, as `madeApps.kept` keys it → the clock of its last open in epoch ms, the home's, written when

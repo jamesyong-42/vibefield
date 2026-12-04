@@ -20,7 +20,6 @@ import {
   MadeAppHostedUrl,
   MadeAppPreview,
   MadeAppPreviewState,
-  madeAppIconWord,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
 import type { IndexArtifactsRead } from "./agent-index";
@@ -772,9 +771,8 @@ export class IndexApps extends EventEmitter {
    * MA-3f: rosetta's `description` and `dropped_files` are read onto the row, so "page only" is true from the first
    * served page. The description keeps the door's rule (an empty one, or one longer than
    * MADE_APP_LIMITS.DESCRIPTION_CHARS, costs the field) and is checked before the row is built, as `nativeId` is: the
-   * row is returned as built, not as parsed. AP-2 (2026-12-04, rosetta 0.1.13): its `icon` is read by rosetta's own
-   * rule (`madeAppIconWord`) onto `iconWord`, the dealt icon's glyph word; anything the rule would not keep, null, and
-   * a library before 0.1.13 that leaves the key out are all no word. */
+   * row is returned as built, not as parsed. rosetta 0.1.13's `icon` is not read: a page wears no icon (AP-7a,
+   * 2026-12-04, the person's ruling of that day), so the word it read from AP-2 is gone with the glyph it named. */
   #rowOf(entry: IndexArtifactEntryRow, device: string): IndexCatalogApp | undefined {
     const at = entry.publication;
     const kind = AgentKind.safeParse(entry.agent).success ? entry.agent : undefined;
@@ -802,7 +800,6 @@ export class IndexApps extends EventEmitter {
         ? at.description
         : undefined;
     const droppedFiles = typeof at.dropped_files === "number" ? at.dropped_files : undefined;
-    const iconWord = madeAppIconWord(at.icon);
     const row: IndexCatalogApp = {
       device,
       appId: at.artifact_id,
@@ -825,7 +822,6 @@ export class IndexApps extends EventEmitter {
       ...(nativeId !== undefined ? { nativeId } : {}),
       ...(description !== undefined ? { description } : {}),
       ...(droppedFiles !== undefined ? { droppedFiles } : {}),
-      ...(iconWord !== undefined ? { iconWord } : {}),
     };
     const checked = IndexCatalogApp.safeParse(row);
     if (!checked.success) {

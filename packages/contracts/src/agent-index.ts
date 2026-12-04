@@ -7,7 +7,6 @@ import {
   MadeAppId,
   MadeAppPreview,
 } from "./artifacts";
-import { DealtIcon } from "./dealt-icons";
 import { isAbsoluteDesktopPath } from "./paths";
 import { PlaceFactsList, PlaceRef, ProjectKey } from "./project-places";
 import {
@@ -1250,10 +1249,9 @@ export type IndexArtifactAssetRow = z.infer<typeof IndexArtifactAssetRow>;
  * as every locator is. Like any member of this row, a mistyped one (a description that is not a string, a count that
  * is not a non-negative integer) refuses the page; a description past the door's bound costs only itself, at the door
  * (`IndexArtifactEntry`).
- * `icon` is rosetta 0.1.13's (RO-41, protocol still 30): the publish request's icon word, or else its older `favicon`,
- * kept by rosetta's rule (`madeAppIconWord`), null when it has none; a republish that names none answers the latest
- * word its artifact named. A daemon before 0.1.13 leaves the key out. Unlike its neighbours, a mistyped one costs
- * itself alone, never the page: the word only names a glyph. */
+ * rosetta 0.1.13's `icon` (RO-41, the publish request's icon word) is not declared: fieldd reads nothing of it. It was
+ * read from 2026-12-04 onto a page's row for a page's glyph, until the person's ruling of that day (a page gets no
+ * icon) took that glyph away (AP-7a); it rides `.passthrough()` unread. */
 export const IndexArtifactPublicationRow = z
   .object({
     id: z.string().min(1),
@@ -1268,34 +1266,9 @@ export const IndexArtifactPublicationRow = z
     published_at: z.number().finite().nullish(),
     description: z.string().nullish(),
     dropped_files: z.number().int().nonnegative().nullish(),
-    icon: z.string().nullish().catch(undefined),
   })
   .passthrough();
 export type IndexArtifactPublicationRow = z.infer<typeof IndexArtifactPublicationRow>;
-
-/** AP-2 (2026-12-04; rosetta 0.1.13, RO-41) — the maker's icon word, as rosetta keeps it: trimmed, lower-cased, at most
- * MADE_APP_LIMITS.ICON_WORD_CHARS of ASCII letters, digits, hyphens and inner spaces ("chart", "map pin"). It names
- * nothing by itself: the apps door's dealt icon wears it as its glyph when DESIGN.md §13 holds a glyph of that name
- * (`dealtIconGlyphOf`, dealt-icons.ts). */
-export const MadeAppIconWord = z
-  .string()
-  .min(1)
-  .max(MADE_APP_LIMITS.ICON_WORD_CHARS)
-  .regex(/^[a-z0-9-](?:[a-z0-9 -]*[a-z0-9-])?$/, "an icon word, as rosetta keeps it");
-export type MadeAppIconWord = z.infer<typeof MadeAppIconWord>;
-
-/** rosetta's own rule for the word (`icon_word`, 0.1.13), over whatever its entry says: trimmed; refused when empty or
- * holding anything but ASCII letters, digits, a hyphen or a space; clipped to MADE_APP_LIMITS.ICON_WORD_CHARS and
- * trimmed again at its end; lower-cased. A word rosetta keeps comes out as it was kept. Anything else (not a string,
- * null, absent, a word the rule refuses) is no word: a daemon before 0.1.13 omits the key, and absent and null are
- * one. */
-export function madeAppIconWord(raw: unknown): MadeAppIconWord | undefined {
-  if (typeof raw !== "string") return undefined;
-  const text = raw.trim();
-  if (text === "" || !/^[A-Za-z0-9 -]+$/.test(text)) return undefined;
-  const clipped = text.slice(0, MADE_APP_LIMITS.ICON_WORD_CHARS).trimEnd();
-  return clipped === "" ? undefined : clipped.toLowerCase();
-}
 
 /** rosetta `ArtifactEntry` (protocol 30), as fieldd READS it. `availability` stays an open string here and is folded by
  * `MadeAppAvailability` in the projection. `recovered_from` is read for one bit (`recovered`) and never carried.
@@ -1394,9 +1367,6 @@ const NEVER_A_PATH = {
  *  - hostedUrl, nativeId: the fold keys (L6), never fetched.
  *  - description, droppedFiles: rosetta 0.1.4's (RO-A2 is RO-33, RO-A3a is RO-34a; the lead's ruling on L19). Absent
  *    is unknown; `droppedFiles > 0` is a page served without its files ("page only").
- *  - iconWord: AP-2 (2026-12-04; AP-D2 (a)), rosetta 0.1.13's (RO-41): the word the publish named for its icon
- *    (`MadeAppIconWord`). Absent: none was named, or the owner's library is older than 0.1.13. The apps door's dealt
- *    icon names it as its glyph when DESIGN.md §13 holds a glyph of that name (`dealtIconGlyphOf`).
  *  - preview: the app's face (MA-D10 (b); `MadeAppPreview`), which carries no URL.
  *  - previewState: item 588's (2026-11-19), why the row has no preview of its page yet (`MadeAppPreviewState`).
  *    Absent: drawn, or an app its origin does not owe a capture (an older app, or an older origin), which reads as
@@ -1404,7 +1374,7 @@ const NEVER_A_PATH = {
  * What a reader cannot read: the identities (device, appId, presentationId, sessionId, timelineId, filename) and the
  * two joins whose absence says something (projectId absent is "no project", rootSessionId absent is "its own root")
  * are strict, so a bad one refuses the row. Every other optional fact (kind, provider, the two times, byteLen,
- * digest, hostedUrl, nativeId, description, droppedFiles, iconWord, preview) costs that fact, never the row. */
+ * digest, hostedUrl, nativeId, description, droppedFiles, preview) costs that fact, never the row. */
 export const IndexCatalogApp = z
   .object({
     device: z.string().min(1),
@@ -1428,7 +1398,6 @@ export const IndexCatalogApp = z
     nativeId: z.string().min(1).max(MADE_APP_LIMITS.NATIVE_ID_CHARS).optional().catch(undefined),
     description: z.string().max(MADE_APP_LIMITS.DESCRIPTION_CHARS).optional().catch(undefined),
     droppedFiles: z.number().int().nonnegative().optional().catch(undefined),
-    iconWord: MadeAppIconWord.optional().catch(undefined),
     preview: MadeAppPreview.optional().catch(undefined),
     previewState: MadeAppPreviewState.optional(),
     ...NEVER_A_PATH,
@@ -1500,12 +1469,10 @@ export type IndexAppsSource = z.infer<typeof IndexAppsSource>;
  *    project's deal index (`ProjectSummary.ink`), the fallback icon's colour (MA-D10 (b)).
  *  - kept, hidden: the person's merged intent for the fold key, joined at this door (slice 3h; absent until then).
  *  - openable: the app has a verified copy, is not hidden, and its desktop can export it.
- *  - icon: AP-2 (2026-12-04; the lead's ruling 1, R3), the page's dealt icon (`DealtIcon`, dealt-icons.ts), joined at
- *    THIS door from the person's synced deals, never replicated. A page is dealt only when it is installed as a Mac
- *    app (`artifact.icon.deal`), so most rows carry none; it never names `servedBy` (nothing serves a page's
- *    picture), and a shelf never shows it: a page wears its preview as its card. A replicated row that carries one is
- *    read as carrying none. Its `glyph` (2026-12-04, rosetta 0.1.13) is the serving row's `iconWord` when DESIGN.md
- *    §13 holds a glyph of that name (`dealtIconGlyphOf`); any other word leaves the picture alone.
+ *  - (no `icon`) *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon; AP-7a):* a page row
+ *    carries no dealt icon. From AP-2 the door joined one for a page installed as a Mac app, with a glyph from the
+ *    row's `iconWord` (rosetta 0.1.13); both are gone, and a page wears its preview as its card and nothing else. An
+ *    older home's answer may still carry `icon`: it rides `.passthrough()` unread, and this door never writes it.
  *  - public: PB-2 (AP-D9 (a)) — the page is shared through its desktop's public door right now: joined at THIS door from
  *    this desktop's own shares, for a row this desktop serves; never a replicated row's word. The shelves' globe reads it.
  * *Corrected 2026-11-13 (James, 01:29:54Z: Hide dropped):* `hidden` is retired: no door sets it, and `openable` is a
@@ -1527,7 +1494,6 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
     /** Retired 2026-11-13 (Hide dropped): never set. */
     hidden: z.literal(true).optional(),
     openable: z.boolean(),
-    icon: DealtIcon.optional().catch(undefined),
     public: z.literal(true).optional().catch(undefined),
   })
   .passthrough();

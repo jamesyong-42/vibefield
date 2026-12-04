@@ -112,10 +112,14 @@ describe("IN-1 — an app's Mac icon file", () => {
   });
 });
 
-describe("IN-1 — an install names the thing, and fieldd deals it (the lead's ruling 1, R3)", () => {
+// *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon; AP-7a):* an install names an APP, and
+// fieldd deals it; a page is no face, and no dealer is asked for one.
+describe("IN-1 — an install names the app, and fieldd deals it (AP-7a: never a page)", () => {
+  const app: AppTarget = { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" };
+  const other: AppTarget = { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAW" };
   const page: AppTarget = { kind: "page", appId: "a".repeat(64) };
 
-  it("asks fieldd for the target's face, then writes that face's file; no face is no file", async () => {
+  it("asks fieldd for the app's face, then writes that face's file; no face is no file, and a page is never asked", async () => {
     const painter = new DealtIconPainter({ dataDir: tempRoot(), open: surface().open });
     cleanup.push(() => painter.dispose());
     const asked: AppTarget[] = [];
@@ -123,18 +127,20 @@ describe("IN-1 — an install names the thing, and fieldd deals it (the lead's r
       painter,
       deal: async (target) => {
         asked.push(target);
-        return target.kind === "page" ? FACE : null;
+        return target.kind === "app" && target.artifactId === app.artifactId ? FACE : null;
       },
     });
-    const dest = join(tempRoot(), "page.icns");
-    const written = await icons.writeFor(page, dest);
+    const dest = join(tempRoot(), "app.icns");
+    const written = await icons.writeFor(app, dest);
     expect(written).toMatchObject({ written: true, path: dest, face: FACE });
-    expect(asked).toEqual([page]);
+    expect(await icons.writeFor(other, dest)).toEqual({ written: false, reason: "not-dealt" });
+    expect(await icons.writeFor(page, join(tempRoot(), "page.icns"))).toEqual({
+      written: false,
+      reason: "not-dealt",
+    });
+    expect(asked, "the page was never asked for").toEqual([app, other]);
     expect(
-      await icons.writeFor({ kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }, dest),
-    ).toEqual({ written: false, reason: "not-dealt" });
-    expect(
-      await createDealtMacIcons({ painter }).writeFor(page, join(tempRoot(), "x.icns")),
+      await createDealtMacIcons({ painter }).writeFor(app, join(tempRoot(), "x.icns")),
       "no dealer: nothing is dealt",
     ).toEqual({ written: false, reason: "not-dealt" });
   });
@@ -150,17 +156,20 @@ describe("IN-1 — an install names the thing, and fieldd deals it (the lead's r
       },
     };
     const deal = fielddDealer(() => client);
-    expect(await deal(page)).toEqual({ pattern: "night", palette: "neptune" });
-    expect(calls).toEqual([["artifact.icon.deal", { target: page }]]);
+    expect(await deal(app)).toEqual({ pattern: "night", palette: "neptune" });
+    expect(calls).toEqual([["artifact.icon.deal", { target: app }]]);
+    expect(await deal(page), "a page is no face").toBeNull();
+    expect(calls, "and fieldd is never asked for one").toHaveLength(1);
     answer = { icon: { pattern: "spiral", palette: "neptune" } };
-    expect(await deal(page), "an answer outside the contract").toBeNull();
-    answer = new Error("NOT_FOUND");
-    expect(await deal(page), "a refusal").toBeNull();
-    expect(await fielddDealer(() => null)(page), "no client").toBeNull();
+    expect(await deal(app), "an answer outside the contract").toBeNull();
+    answer = new Error("PRECONDITION_FAILED");
+    expect(await deal(app), "a refusal").toBeNull();
+    expect(await fielddDealer(() => null)(app), "no client").toBeNull();
   });
 });
 
 describe("IN-1 — the installer's two functions (dealNow, macIcon)", () => {
+  const app: AppTarget = { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" };
   const page: AppTarget = { kind: "page", appId: "b".repeat(64) };
 
   it("dealNow deals through fieldd, draws the Mac set, and answers the face; macIcon packs it without a second drawing", async () => {
@@ -172,7 +181,9 @@ describe("IN-1 — the installer's two functions (dealNow, macIcon)", () => {
     });
     cleanup.push(() => painter.dispose());
     const installer = createDealtIconInstaller({ painter, deal: async () => FACE });
-    expect(await installer.dealNow(page)).toEqual(FACE);
+    expect(await installer.dealNow(page), "a page wears no icon (AP-7a)").toBeNull();
+    expect(stand.scripts, "and nothing is drawn for it").toHaveLength(0);
+    expect(await installer.dealNow(app)).toEqual(FACE);
     expect(painter.drawn(FACE, "mac"), "drawn at the deal").toBe(true);
     expect(stand.scripts).toHaveLength(1);
     const bytes = await installer.macIcon(FACE);
@@ -186,9 +197,9 @@ describe("IN-1 — the installer's two functions (dealNow, macIcon)", () => {
     const failing = new DealtIconPainter({ dataDir: tempRoot(), open: surface(() => null).open });
     cleanup.push(() => failing.dispose());
     const none = createDealtIconInstaller({ painter: failing, deal: async () => null });
-    expect(await none.dealNow(page)).toBeNull();
+    expect(await none.dealNow(app)).toBeNull();
     const dealt = createDealtIconInstaller({ painter: failing, deal: async () => FACE });
-    expect(await dealt.dealNow(page), "the deal stands though the drawing failed").toEqual(FACE);
+    expect(await dealt.dealNow(app), "the deal stands though the drawing failed").toEqual(FACE);
     expect(await dealt.macIcon(FACE)).toBeNull();
   });
 });

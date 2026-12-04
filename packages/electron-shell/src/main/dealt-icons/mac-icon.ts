@@ -24,6 +24,10 @@ import { isSquarePng } from "./png";
 //    picture already drawn is packed without a drawing.
 //  - The file is written by a dot-temp in the destination's own folder and a rename, so an app never wears half an
 //    icon. Its sha256 is answered, for the writer's own record.
+// *Amended 2026-12-04 (the person's ruling of that day: a page gets no icon and is never installed as an app; AP-7a):*
+// these functions deal and draw an APP alone. Handed a page, `fielddDealer`, `writeFor` and `dealNow` answer no face
+// (`not-dealt`, null) without asking fieldd, whose door would refuse it in its own word anyway; the first bullet's
+// "which deals a page then and there" no longer holds. The installer's own refusal of a page is AP-7b's.
 
 export type DealtMacIconResult =
   | {
@@ -44,7 +48,8 @@ export interface DealtMacIcons {
   >;
   /** Write `face`'s Mac icon file at `destPath` (an absolute path the caller owns, ending in `.icns`). */
   write(face: DealtIconFace, destPath: string): Promise<DealtMacIconResult>;
-  /** Deal `target` if it is not dealt yet (fieldd's `artifact.icon.deal`), then write its Mac icon file. */
+  /** Deal `target` if it is not dealt yet (fieldd's `artifact.icon.deal`), then write its Mac icon file. A page is
+   * `not-dealt` at once (AP-7a). */
   writeFor(target: AppTarget, destPath: string): Promise<DealtMacIconResult>;
 }
 
@@ -52,12 +57,14 @@ export interface DealtMacIcons {
 export type DealtIconDealer = (target: AppTarget) => Promise<DealtIconFace | null>;
 
 /** The dealer main asks: the live client's `artifact.icon.deal`, its answer re-read through the contract. No client,
- * a refusal, or an answer outside the contract is no face (the caller's fallback), never a throw. */
+ * a refusal, or an answer outside the contract is no face (the caller's fallback), never a throw. A page is no face
+ * and is never asked (AP-7a: a page wears no icon). */
 export function fielddDealer(
   client: () => { request(method: string, params: unknown): Promise<unknown> } | null,
   logger: Logger = createNoopLogger(),
 ): DealtIconDealer {
   return async (target) => {
+    if (target.kind !== "app") return null;
     const live = client();
     if (live === null) return null;
     try {
@@ -88,6 +95,8 @@ export function createDealtMacIcons(opts: {
   const randomId = opts.randomId ?? (() => randomBytes(9).toString("base64url"));
   const icons: DealtMacIcons = {
     async writeFor(target, destPath) {
+      // AP-7a: a page wears no icon, and no dealer is asked for one
+      if (target.kind !== "app") return { written: false, reason: "not-dealt" };
       const face = (await opts.deal?.(target)) ?? null;
       if (face === null) return { written: false, reason: "not-dealt" };
       return await icons.write(face, destPath);
@@ -150,12 +159,13 @@ export function createDealtMacIcons(opts: {
   return icons;
 }
 
-/** What the installer's port takes (the lead's third slice, 2026-12-04; builder shim's `installApp`): two plain
+/** What the installer's port takes (the lead's third slice, 2026-12-04; the installer's `installApp`): two plain
  * functions over fieldd's deal door and main's painter.
- *  - `dealNow(target)`: deal the thing now if it has no deal (`artifact.icon.deal`, which deals a page at install and
- *    nowhere else), draw its Mac set, and answer its face `{pattern, palette, glyph?}`. Null when fieldd deals nothing
- *    (no client, a refusal, a thing it cannot name): the installer's fallback icon. A drawing that fails does not
- *    unmake the deal: the face is answered, and `macIcon` tries the drawing again.
+ *  - `dealNow(target)`: deal the app now if it has no deal (`artifact.icon.deal`), draw its Mac set, and answer its
+ *    face `{pattern, palette, glyph?}`. Null when fieldd deals nothing (no client, a refusal, an app it cannot name):
+ *    the installer's fallback icon. A drawing that fails does not unmake the deal: the face is answered, and
+ *    `macIcon` tries the drawing again. *Amended 2026-12-04 (AP-7a):* a page target is null at once, never asked of
+ *    fieldd: a page wears no icon.
  *  - `macIcon(face)`: the face's Mac icon file (`.icns`) as bytes, drawn once and kept by main. Null when no drawing
  *    could be made (no WebGPU in the drawing window, say) or main is closing. */
 export interface DealtIconInstaller {
@@ -172,6 +182,8 @@ export function createDealtIconInstaller(opts: {
   const icons = createDealtMacIcons({ painter: opts.painter, deal: opts.deal, logger: log });
   return {
     async dealNow(target) {
+      // AP-7a: a page wears no icon, and no dealer is asked for one
+      if (target.kind !== "app") return null;
       const face = await opts.deal(target);
       if (face === null) return null;
       if (!opts.painter.drawn(face, "mac")) {
