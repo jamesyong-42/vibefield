@@ -291,6 +291,7 @@ import { AgentRuntimeService, type AgentRuntimeServiceOptions } from "./agent-ru
 import { type AgentScreens, createAgentScreens } from "./agent-screens";
 import { type AccountUsagePollOptions, AccountUsageService } from "./agent-usage";
 import { AgentWaker, isIdleRow } from "./agent-waker";
+import { createAppDataPlane, NO_SERVED_APPS_YET, servedAppDataApps } from "./app-data-plane";
 import {
   COMMUNITY_SWITCH_DRAWN,
   DEFAULT_APP_PREFERENCES,
@@ -2363,6 +2364,40 @@ export async function bootstrap(
     // user root, so a relink carries its content to the new account's
     // desktops; the library is one file per account.
     // DS-5b 2026-10-01: the bias is built; settings cross.
+    // PB-3 (2026-12-03) — the app data plane (app-data-plane.ts): one synced document per app, mounted with the
+    // account's system documents below, and the door every published app's `/.vibefield/v1` reaches, listening
+    // before the serves are declared (a published app's route names its port: `appData.door.routeFor(artifactId)`).
+    // Which apps it serves is PB-1's registry's to answer (`ServedApps`); until it does, none.
+    const appData = createAppDataPlane({
+      dataDir: config.dataDir,
+      register: (docId, name, doc, owner) => docs.registerSystemDoc(docId, name, doc, owner),
+      replicate: (docIds) => docSync?.replicate(docIds, { regreet: true }),
+      apps: servedAppDataApps({
+        served: NO_SERVED_APPS_YET,
+        selfDnsName: () => {
+          const url = mesh.serves().find((serve) => serve.name === "product")?.url;
+          try {
+            return url === undefined ? undefined : new URL(url).hostname;
+          } catch {
+            return undefined;
+          }
+        },
+        logger,
+      }),
+      person: {
+        linkedLogin: () => links.status().link?.login ?? null,
+        face: () => {
+          try {
+            const me = userMe({ userId: config.userId, root: config.vibefieldRoot, logger });
+            return { ...(me.name !== undefined ? { name: me.name } : {}), face: me.face.emoji };
+          } catch {
+            return {};
+          }
+        },
+        isRefusedNode: (nodeId) => devicesRef?.isRefusedNode(nodeId) ?? false,
+      },
+      logger,
+    });
     let systemDocs: {
       account: string;
       library: LibraryDocService;
@@ -2423,6 +2458,13 @@ export async function bootstrap(
       };
       await docs.attachLibrary(library, (entry) =>
         resolveSyncIntent(entry.syncIntent, syncPosture),
+      );
+      // PB-3 — the account's app data: its index and every app document it lists. A failure costs the apps' data
+      // calls (they answer `starting`), never the boot.
+      await appData.store.mount(account).catch((error: unknown) =>
+        logger.warn("fieldd.app_data.mount_failed", "The apps' data was not mounted", {
+          error: String(error),
+        }),
       );
       // DS-5 (DS-D7) — the system documents toward every awake desktop now.
       docSync?.replicate(docs.systemDocIds(), { regreet: true });
@@ -10212,6 +10254,7 @@ export async function bootstrap(
       supervisor.stop(); // the new owner supervises the plane now, not us
       api.close();
       docLane.close();
+      void appData.close(); // PB-3 — the app door, with its live streams
       const reason = fatalReason;
       placeScanner.dispose(); // PJ-1 — no scan asks a worker that is leaving
       void projectRecords.dispose();
@@ -10323,6 +10366,13 @@ export async function bootstrap(
       // exact freeway client (field-native outlived the last fieldd, and may hold its keyrings).
       // No audit row; one diagnostics line per refusal that closed something. Never rejects.
       void deviceRemoval.sweepSeeded();
+      // PB-3 — the app door listens before the serves are declared, so a published app's carries its route. A door
+      // that cannot listen costs the apps' data calls, never the boot.
+      await appData.door
+        .start()
+        .catch((error: unknown) =>
+          logger.error("fieldd.app_data.door_unbound", "The app door could not listen", error),
+        );
       // MA-3e — built now that the device id is the mesh's (see `buildMadeApps`),
       // and before AH's start, whose first reconcile reads its reservations
       madeAppsRef = buildMadeApps();
@@ -10351,6 +10401,7 @@ export async function bootstrap(
       shares.dispose(); // PB-2
       const artifactDrain = artifacts.dispose();
       const madeAppsDrain = madeAppsRef?.dispose(); // MA-3e
+      void appData.close(); // PB-3
       board.dispose();
       indexTail.dispose();
       placeScanner.dispose();
@@ -11376,6 +11427,8 @@ export async function bootstrap(
             ],
             // DS-5 — every library write is durable
             ["system-docs", () => systemDocs?.library.dispose()],
+            // PB-3 — the app door closes (its live streams with it), then every app document's write is durable
+            ["app-data", () => appData.close()],
             ["api", () => api.close()],
             ["doc-lane", () => docLane.close()],
             ["presence-rooms", () => presenceRooms?.stop()],

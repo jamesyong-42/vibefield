@@ -38,6 +38,7 @@ import {
 import type { AuditRecordV1 } from "@vibefield/contracts/diagnostics";
 import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
+import { appDataDocId } from "../src/app-data-store";
 import { bootstrap, DocumentService, type FielddDaemon, verifyAuditSegment } from "../src/index";
 import { systemAccount, systemDocId } from "../src/library-doc";
 import { computeAckMac } from "../src/pairing";
@@ -800,8 +801,17 @@ describe("the system documents a linked desktop hosts (DS-5, DS-5b)", () => {
     const account = systemAccount(TEST_LOGIN, undefined);
     const libraryId = systemDocId("library", account);
     const settingsId = systemDocId("settings", account);
-    await until(() => daemon.docs.systemDocIds().includes(libraryId), 8000);
-    expect([...daemon.docs.systemDocIds()].sort()).toEqual([libraryId, settingsId].sort());
+    // PB-3 (2026-12-03): the account's app data index joins them, so a peer's apps' data reaches this desktop
+    const appDataIndexId = appDataDocId("index", account);
+    await until(
+      () =>
+        daemon.docs.systemDocIds().includes(libraryId) &&
+        daemon.docs.systemDocIds().includes(appDataIndexId),
+      8000,
+    );
+    expect([...daemon.docs.systemDocIds()].sort()).toEqual(
+      [libraryId, settingsId, appDataIndexId].sort(),
+    );
     expect(daemon.docs.isSystemDoc(settingsId)).toBe(true);
 
     // The replication pass ran toward the peer: a lane was asked for for each.

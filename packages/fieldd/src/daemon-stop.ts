@@ -39,6 +39,8 @@ export const STOP_STEPS = [
   "doc-holders",
   "system-doc-routes",
   "system-docs",
+  // PB-3 (2026-12-03): the app door closes, then every app document's write is durable
+  "app-data",
   "api",
   "doc-lane",
   "presence-rooms",
