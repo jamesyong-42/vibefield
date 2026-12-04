@@ -279,9 +279,14 @@ async function windowToken(daemon: FielddDaemon, scopes: string[], suffix: strin
 }
 
 /** the daemon ready and the index live (the fake goes live once consented —
- * with no enrolled kinds it still serves every route) */
+ * with no enrolled kinds it still serves every route), and the ready's own seed settled. A fresh user root is a lost
+ * record, so its first ready seeds it on its own clock: `GET /api/stores`, then the publish and its
+ * `POST /api/enrollment/reload` (S15.5, S15.6). GP-7 (2026-12-03): a row's request window opens once that reload is
+ * answered (`IndexService.seeded()`), never across it; at 3f0738e0e CI's runner logged the reload inside
+ * index.recent's window, between its two asks. */
 async function ready(daemon: FielddDaemon): Promise<void> {
   await until(() => daemon.health().rosettad.phase === "ready", 8_000);
+  await daemon.index.seeded();
 }
 
 const queryOf = (url: string): URLSearchParams =>
