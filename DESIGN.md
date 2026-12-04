@@ -13358,6 +13358,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         asleep"), none while it starts, is being removed or cannot serve. VoiceOver says an app's icon by its name,
         then its marks: a serving app's dot "Serving" (never "Live", the Mac Hub's region alone), its globe "Public"
         (§9's shelf words); the asleep mark says nothing.*
+        *Corrected 2026-12-04 (AP-3, as the Mac's shelf since PB-1's `published` names where an app was made): this
+        said an app's row names no project and every app stands on No project. A **published** app's row now carries
+        the project of the session that last published it (`published.projectKey` and its `ink`, joined by the home's
+        door, never a replicated row's word), so the phone places it exactly as it places a page: on that project's
+        island, its icon before the island's pages, the island wearing the project's ink (a page's ink first, else the
+        app's). An app with no `projectKey`, or with one this phone has no name for, stands on No project, never on an
+        island with no name. And the live dot is the Mac's (§8 "The Apps sheet"): it marks a **live server**
+        (`kind: "proxy"`) serving now, green, or the t4 mark while its desktop does not answer; a served folder or a
+        published app wears none, since it is there whenever its desktop is.*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
