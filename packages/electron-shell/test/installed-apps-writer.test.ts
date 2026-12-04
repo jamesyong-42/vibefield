@@ -418,4 +418,48 @@ describe("Install as App: the app writer", () => {
       bundleIdOf("artifact:desk-1:01HZ0000000000000000000000", false),
     );
   });
+
+  it("refuses an install past the bound, and writes nothing", async () => {
+    const { r } = setup();
+    // a record that already holds APPS_MAX apps, each a bundle of its own in the folder
+    const apps = [];
+    for (let n = 0; n < APP_INSTALL.APPS_MAX; n += 1) {
+      const hex = n.toString(16).padStart(64, "0");
+      const path = join(r.folder, `App ${n}.app`);
+      mkdirSync(join(path, "Contents", "Resources"), { recursive: true });
+      writeFileSync(join(path, "Contents", "Resources", APP_INSTALL.HOST_FILE), "{}\n");
+      apps.push({
+        key: `app:desk-1:${hex}`,
+        target: { kind: "page", foldKey: `app:desk-1:${hex}`, appId: hex, device: "desk-1" },
+        title: `App ${n}`,
+        name: `App ${n}`,
+        path: realpathSync(path),
+        bundleId: bundleIdOf(`app:desk-1:${hex}`, false),
+        cdhash: "0".repeat(40),
+        hostFileDigest: "0".repeat(64),
+        loaderDigest: r.host.loaderDigest,
+        hostPath: r.host.bundlePath,
+        server: r.host.server,
+        writtenAt: 1,
+      });
+    }
+    mkdirSync(join(r.recordFile, ".."), { recursive: true });
+    writeFileSync(r.recordFile, JSON.stringify({ v: 1, apps }));
+    const full = new AppWriter({
+      folder: r.folder,
+      recordFile: r.recordFile,
+      host: r.host,
+      signer: fakeSigner(),
+      trash: (path) => r.trash(path),
+      about: "a",
+    });
+    await full.load();
+    expect(full.records()).toHaveLength(APP_INSTALL.APPS_MAX);
+    expect(await full.install(refOf("One More", "f".repeat(64)))).toEqual({
+      ok: false,
+      refusal: "full",
+      state: { state: "available" },
+    });
+    expect(existsSync(join(r.folder, "One More.app"))).toBe(false);
+  });
 });
