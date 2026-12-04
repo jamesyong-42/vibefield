@@ -44,6 +44,7 @@ import {
   LegacyArtifactPublishParams,
   LocalArtifactIntent,
   MESH_CONTROL_LIMITS,
+  type ServeAppApi,
   type ServeHeader,
   ServeHeaders,
   ShellArtifactPreviewUrl,
@@ -144,6 +145,11 @@ export interface ArtifactServiceOptions {
    * every allocation, after its wait for the live listeners, beside this
    * service's own intents. Absent: no other holder. */
   otherReservedPorts?: () => ReadonlySet<number>;
+  /** PB-3 (2026-12-04) — the data route a published app's PRIVATE serve carries (`/.vibefield/v1`, builder data's app
+   * door: `appData.door.routeFor(artifactId, "private")`), asked only for an app whose version on show declares data
+   * (`ArtifactPublishedFacts.data`). Read when the serve's spec and its canonical config are built and NEVER stored in
+   * the intent: its secret is per fieldd boot. Absent, or answering undefined: no route. */
+  appRoute?: (artifactId: string) => ServeAppApi | undefined;
   /** AP-2 (2026-12-04; the lead's ruling 1, R3) — each app's dealt icon (the dealt-icon service's `of`), joined into
    * this desktop's own catalog entries (`ArtifactCatalogEntry.icon`), and told when one moves. Absent: none. */
   icons?: {
@@ -186,6 +192,11 @@ export interface CanonicalServingConfigV1 {
   routes: Array<Record<string, unknown>>;
   /** PB-1 — a published app's serve headers; absent on every other artifact, so its serve id is as before */
   headers?: Array<{ name: string; value: string }>;
+  /** PB-3 — a published app's data route (its door's port and this boot's secret); absent on every other serve. Part
+   * of the id ON PURPOSE: the secret is per fieldd boot, so a published app that keeps data is a NEW serve at each
+   * boot (builder data's decision 2). The previous boot's serve, which the floor still holds on the app's port, is
+   * retired before the new one is declared (`#retireStranded`), or the new add would find its port taken. */
+  appApi?: { targetPort: number; pathSecret: string };
 }
 
 /** PB-1 (track PB; PB-D2 (a), 2026-11-26) — what `publishKept` takes: a published app's VERSION, a folder VibeField
@@ -228,6 +239,7 @@ export function canonicalJson(value: unknown): string {
 export function canonicalArtifactServingConfig(
   intent: LocalArtifactIntent,
   previewDir: string,
+  appApi?: ServeAppApi,
 ): CanonicalServingConfigV1 {
   const previewRoute = {
     allow: [],
@@ -264,11 +276,21 @@ export function canonicalArtifactServingConfig(
     ...(intent.headers !== undefined && intent.headers.length > 0
       ? { headers: intent.headers.map(({ name, value }) => ({ name, value })) }
       : {}),
+    // PB-3 — only a published app that declares data names a route, so every other serve's id is unchanged
+    ...(appApi !== undefined
+      ? { appApi: { targetPort: appApi.targetPort, pathSecret: appApi.pathSecret } }
+      : {}),
   };
 }
 
-export function artifactServeId(intent: LocalArtifactIntent, previewDir: string): string {
-  const bytes = Buffer.from(canonicalJson(canonicalArtifactServingConfig(intent, previewDir)));
+export function artifactServeId(
+  intent: LocalArtifactIntent,
+  previewDir: string,
+  appApi?: ServeAppApi,
+): string {
+  const bytes = Buffer.from(
+    canonicalJson(canonicalArtifactServingConfig(intent, previewDir, appApi)),
+  );
   const fingerprint = base32(createHash("sha256").update(bytes).digest()).slice(0, 16);
   return `${ARTIFACT_SERVE_PREFIX}${intent.artifactId}-${fingerprint}`;
 }
@@ -294,6 +316,13 @@ export class ArtifactService {
     | undefined;
   readonly #capturePreviewAvailable: () => boolean;
   readonly #otherReservedPorts: () => ReadonlySet<number>;
+  readonly #appRoute: ArtifactServiceOptions["appRoute"];
+  /** PB-3 — each app's route as this boot first answered it: the same for the whole boot, so a serve id never moves
+   * within one (a door that closes at stop would otherwise answer none, and the id with it) */
+  readonly #routes = new Map<string, ServeAppApi>();
+  /** PB-3 — the first pass that read the node's serves has retired every serve of a published app that is not its
+   * current one (a previous boot's, its route's secret now stale) */
+  #strandedSwept = false;
   readonly #icons: ArtifactServiceOptions["icons"];
   readonly #registryDir: string;
   readonly #intentPath: string;
@@ -363,6 +392,7 @@ export class ArtifactService {
     this.#capturePreviewAvailable =
       opts.capturePreviewAvailable ?? (() => opts.capturePreview !== undefined);
     this.#otherReservedPorts = opts.otherReservedPorts ?? (() => new Set<number>());
+    this.#appRoute = opts.appRoute;
     this.#icons = opts.icons;
     this.#registryDir = join(opts.dataDir, ...LAYOUT.REGISTRIES_DIR);
     this.#intentPath = join(this.#registryDir, ARTIFACT_INTENT_FILE);
@@ -516,7 +546,7 @@ export class ArtifactService {
         await this.#reconcile();
         return { removed: true };
       }
-      const currentId = artifactServeId(current, this.#previewDir(current.artifactId));
+      const currentId = this.#serveIdOf(current);
       const retiring = appendRetiring(current.retiringServeIds, currentId);
       const next = LocalArtifactIntent.parse({
         ...current,
@@ -1017,8 +1047,8 @@ export class ArtifactService {
 
   #retireChangedConfig(current: LocalArtifactIntent, next: LocalArtifactIntent): void {
     const previewDir = this.#previewDir(current.artifactId);
-    const oldId = artifactServeId(current, previewDir);
-    const nextId = artifactServeId(next, previewDir);
+    const oldId = artifactServeId(current, previewDir, this.#routeOf(current));
+    const nextId = artifactServeId(next, previewDir, this.#routeOf(next));
     if (oldId !== nextId) next.retiringServeIds = appendRetiring(next.retiringServeIds, oldId);
   }
 
@@ -1059,8 +1089,9 @@ export class ArtifactService {
   }
 
   #serveSpec(intent: LocalArtifactIntent): ServeSpec {
+    const appApi = this.#routeOf(intent);
     return {
-      serveId: artifactServeId(intent, this.#previewDir(intent.artifactId)),
+      serveId: this.#serveIdOf(intent),
       name: `${ARTIFACT_TECHNICAL_NAME_PREFIX}${intent.artifactId}`,
       listenPort: intent.listenPort,
       target:
@@ -1083,13 +1114,76 @@ export class ArtifactService {
       ...(intent.headers !== undefined && intent.headers.length > 0
         ? { headers: intent.headers.map(({ name, value }) => ({ name, value })) }
         : {}),
+      // PB-3 — the data route, beside the folder: the floor mounts `/.vibefield/v1` onto the app door
+      ...(appApi !== undefined
+        ? { appApi: { targetPort: appApi.targetPort, pathSecret: appApi.pathSecret } }
+        : {}),
     };
+  }
+
+  /** PB-3 — the data route of a published app whose version on show declares data, as this boot first answered it. */
+  #routeOf(intent: LocalArtifactIntent): ServeAppApi | undefined {
+    if (intent.published?.data !== true || this.#appRoute === undefined) return undefined;
+    const held = this.#routes.get(intent.artifactId);
+    if (held !== undefined) return held;
+    const route = this.#appRoute(intent.artifactId);
+    if (route !== undefined) this.#routes.set(intent.artifactId, route);
+    return route;
+  }
+
+  #serveIdOf(intent: LocalArtifactIntent): string {
+    return artifactServeId(intent, this.#previewDir(intent.artifactId), this.#routeOf(intent));
+  }
+
+  /** PB-3 — once per boot, before the first declare that reads the node: every serve the node lists under a published
+   * app's id prefix (`artifact-<artifactId>-`) that is not its current id is queued for retirement. A data route's
+   * secret is per boot, so the previous boot's serve of such an app has an id this boot can no longer compute, and AH
+   * retires only the ids it recorded; the floor outlives fieldd, so that serve still holds the app's port. A node that
+   * cannot be read is asked again at the next pass. */
+  async #retireStranded(): Promise<void> {
+    if (this.#strandedSwept) return;
+    const published = [...this.#entries.values()].filter(
+      (entry) => entry.published !== undefined && entry.desired === "published",
+    );
+    if (published.length === 0) {
+      this.#strandedSwept = true;
+      return;
+    }
+    let observed: ObservedServe[];
+    try {
+      observed = await this.#bridge.observed();
+    } catch {
+      return;
+    }
+    let entries: Map<string, LocalArtifactIntent> | null = null;
+    for (const entry of published) {
+      const prefix = `${ARTIFACT_SERVE_PREFIX}${entry.artifactId}-`;
+      const current = this.#serveIdOf(entry);
+      const latest = entries?.get(entry.artifactId) ?? entry;
+      let retiring = latest.retiringServeIds;
+      for (const serve of observed) {
+        if (!serve.serveId.startsWith(prefix) || serve.serveId === current) continue;
+        if (retiring.includes(serve.serveId)) continue;
+        // the queue's bound: what is left over is found again by the next boot's pass
+        if (retiring.length >= MAX_RETIRING_IDS) break;
+        retiring = appendRetiring(retiring, serve.serveId);
+      }
+      if (retiring === latest.retiringServeIds) continue;
+      entries ??= new Map(this.#entries);
+      entries.set(
+        entry.artifactId,
+        LocalArtifactIntent.parse({ ...latest, retiringServeIds: retiring }),
+      );
+    }
+    if (entries !== null) this.#commit(entries);
+    this.#strandedSwept = true;
   }
 
   // ---- reconciliation ----------------------------------------------------
 
   async #reconcile(): Promise<void> {
     if (this.#disposed) return;
+    await this.#retireStranded();
 
     // Drain the durable queue first. The replacement is deliberately excluded
     // from declare until every old id converges, preserving the stable port's
@@ -1186,7 +1280,7 @@ export class ArtifactService {
     let entries: Map<string, LocalArtifactIntent> | null = null;
     for (const entry of this.#entries.values()) {
       if (entry.desired !== "published" || entry.retiringServeIds.length > 0) continue;
-      const id = artifactServeId(entry, this.#previewDir(entry.artifactId));
+      const id = this.#serveIdOf(entry);
       const url = states.get(id)?.url;
       if (
         url === undefined ||
@@ -1250,7 +1344,7 @@ export class ArtifactService {
   // ---- projection --------------------------------------------------------
 
   #statusFor(entry: LocalArtifactIntent): ArtifactStatus {
-    const id = artifactServeId(entry, this.#previewDir(entry.artifactId));
+    const id = this.#serveIdOf(entry);
     const serve = this.#bridge.states().find((state) => (state.serveId ?? state.name) === id);
     const probe = this.#probes.get(entry.artifactId) ?? "pending";
     let status: ArtifactStatus["status"];

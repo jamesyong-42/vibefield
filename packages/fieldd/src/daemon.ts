@@ -295,7 +295,7 @@ import { AgentRuntimeService, type AgentRuntimeServiceOptions } from "./agent-ru
 import { type AgentScreens, createAgentScreens } from "./agent-screens";
 import { type AccountUsagePollOptions, AccountUsageService } from "./agent-usage";
 import { AgentWaker, isIdleRow } from "./agent-waker";
-import { createAppDataPlane, NO_SERVED_APPS_YET, servedAppDataApps } from "./app-data-plane";
+import { createAppDataPlane, servedAppDataApps } from "./app-data-plane";
 import {
   COMMUNITY_SWITCH_DRAWN,
   DEFAULT_APP_PREFERENCES,
@@ -2384,7 +2384,18 @@ export async function bootstrap(
       register: (docId, name, doc, owner) => docs.registerSystemDoc(docId, name, doc, owner),
       replicate: (docIds) => docSync?.replicate(docIds, { regreet: true }),
       apps: servedAppDataApps({
-        served: NO_SERVED_APPS_YET,
+        // PB-3's wiring — the apps this Mac serves are its published apps (PB-1's registry): the version on show's
+        // folder (whose vibefield.app.json the service reads for `uses` and `rules`) and the app's port for life. The
+        // public door carries no data route in this build (PB-D6 (a): a visitor gets just the app), so no public
+        // origin is named.
+        served: {
+          app: (artifactId) => {
+            const app = publishRef?.servedApp(artifactId);
+            const listenPort = artifactsRef?.keptIntent(artifactId)?.listenPort;
+            if (app === undefined || listenPort === undefined) return undefined;
+            return { ...app, listenPort };
+          },
+        },
         selfDnsName: () => {
           const url = mesh.serves().find((serve) => serve.name === "product")?.url;
           try {
@@ -10014,6 +10025,9 @@ export async function bootstrap(
     });
     const artifacts = new ArtifactService({
       dataDir: config.dataDir,
+      // PB-3's wiring — a published app that declares data carries the app door's PRIVATE route on its serve (never
+      // the public door's: PB-D6 (a)). The door listens before `artifacts.start()`, so the first declare names it.
+      appRoute: (artifactId) => appData.door.routeFor(artifactId, "private"),
       // UA-P-0c (D6) — the account an artifact's audience defaults to. The same
       // reader the product serve's allow and the door's comparison use, so all
       // three can only ever agree about who this desktop belongs to.

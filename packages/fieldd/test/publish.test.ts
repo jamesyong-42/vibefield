@@ -15,7 +15,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APP_PUBLISH, LAYOUT, PUBLISHED_APP_REGISTRY_FILE } from "@vibefield/contracts";
+import {
+  APP_PUBLISH,
+  LAYOUT,
+  PUBLISHED_APP_REGISTRY_FILE,
+  type ServeAppApi,
+} from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { type ArtifactServeBridge, ArtifactService } from "../src/artifact-service";
 import type { ObservedServe, ServeSpec, ServeState } from "../src/mesh-client";
@@ -174,10 +179,18 @@ describe("PB-1 — the files worker keeps a version", () => {
 class Bridge implements ArtifactServeBridge {
   desired: ServeSpec[] = [];
   native = new Map<string, ServeState>();
+  /** every id removed, in order (PB-3: a previous boot's serve is removed before the new one is declared) */
+  removed: string[] = [];
   async declare(specs: ServeSpec[]): Promise<void> {
     this.desired = specs;
     for (const spec of specs) {
       const id = spec.serveId ?? spec.name;
+      // the floor's rule: one listener per port, so another id on a held port is refused
+      const taken = [...this.native.values()].find(
+        (held) => held.listenPort === spec.listenPort && (held.serveId ?? held.name) !== id,
+      );
+      if (taken !== undefined)
+        throw new Error(`port ${spec.listenPort} is held by ${taken.serveId}`);
       if (!this.native.has(id))
         this.native.set(id, {
           ...spec,
@@ -187,6 +200,7 @@ class Bridge implements ArtifactServeBridge {
     }
   }
   async remove(serveId: string): Promise<{ removed: boolean }> {
+    this.removed.push(serveId);
     this.native.delete(serveId);
     return { removed: true };
   }
@@ -196,21 +210,33 @@ class Bridge implements ArtifactServeBridge {
     );
   }
   async observed(): Promise<ObservedServe[]> {
-    return [];
+    return [...this.native.values()].map((state) => ({
+      serveId: state.serveId ?? state.name,
+      name: state.name,
+      listenPort: state.listenPort ?? 0,
+    }));
   }
   on(): () => void {
     return () => undefined;
   }
 }
 
-function world(options: { linked?: boolean } = {}) {
+function world(
+  options: {
+    linked?: boolean;
+    appRoute?: (artifactId: string) => ServeAppApi | undefined;
+    dataDir?: string;
+    bridge?: Bridge;
+  } = {},
+) {
   const root = tempRoot();
-  const dataDir = join(root, "data");
-  mkdirSync(dataDir);
-  const bridge = new Bridge();
+  const dataDir = options.dataDir ?? join(root, "data");
+  mkdirSync(dataDir, { recursive: true });
+  const bridge = options.bridge ?? new Bridge();
   const artifacts = new ArtifactService({
     dataDir,
     bridge,
+    ...(options.appRoute !== undefined ? { appRoute: options.appRoute } : {}),
     linkedLogin: () => (options.linked === false ? null : LOGIN),
     maintenanceMs: false,
     probe: async () => true,
@@ -404,5 +430,104 @@ describe("PB-1 — the artifacts room", () => {
     await expect(room.artifact_unpublish(caller, { id: out.id })).rejects.toMatchObject({
       kind: "NOT_FOUND",
     });
+  });
+});
+
+// PB-3's wiring (2026-12-04) — a published app that declares data carries the app door's private route on its serve,
+// read at each boot and never written down; the publish tools teach the app API where they answer.
+describe("PB-3 — a published app carries its data route", () => {
+  const DATA_APP = JSON.stringify({ name: "Trips", uses: ["data"], rules: { trips: {} } });
+  const route =
+    (boot: string) =>
+    (artifactId: string): ServeAppApi => ({
+      targetPort: boot === "first" ? 41001 : 41002,
+      pathSecret: `p.${artifactId}.${boot}-boot-secret-0123456789`,
+    });
+
+  it("only an app whose version declares data carries the route, on its serve and never in its intent", async () => {
+    const w = world({ appRoute: route("first") });
+    const data = write(join(w.root, "data-app"), {
+      "index.html": INDEX,
+      "vibefield.app.json": DATA_APP,
+    });
+    const plain = write(join(w.root, "plain-app"), { "index.html": INDEX });
+    const withData = await w.publish.publish({ folder: data, caller: agent() });
+    const without = await w.publish.publish({ folder: plain, caller: agent() });
+    const specOf = (id: string) => w.bridge.desired.find((s) => s.name === `artifact:${id}`);
+    expect(specOf(withData.id)?.appApi).toEqual(route("first")(withData.id));
+    expect(specOf(without.id)?.appApi).toBeUndefined();
+    expect(w.publish.carriesData(withData.id)).toBe(true);
+    expect(
+      w.artifacts.statuses().find((s) => s.artifactId === withData.id)?.published,
+    ).toMatchObject({
+      data: true,
+    });
+    // the secret is per boot: it is never written into the intent or the published apps' file
+    const files = [
+      join(w.dataDir, ...LAYOUT.REGISTRIES_DIR, PUBLISHED_APP_REGISTRY_FILE),
+      ...readdirSync(join(w.dataDir, ...LAYOUT.REGISTRIES_DIR)).map((name) =>
+        join(w.dataDir, ...LAYOUT.REGISTRIES_DIR, name),
+      ),
+    ];
+    for (const file of files) {
+      if (!existsSync(file) || !file.endsWith(".json")) continue;
+      expect(readFileSync(file, "utf8"), file).not.toContain("boot-secret");
+    }
+  });
+
+  it("a restart is a new serve: the previous boot's, still on the app's port, is removed before the new one", async () => {
+    const first = world({ appRoute: route("first") });
+    const dist = write(join(first.root, "dist"), {
+      "index.html": INDEX,
+      "vibefield.app.json": DATA_APP,
+    });
+    const { id } = await first.publish.publish({ folder: dist, caller: agent() });
+    const before = first.bridge.desired.find((s) => s.name === `artifact:${id}`)?.serveId;
+    await first.artifacts.dispose();
+    // the floor outlives fieldd: the same bridge still holds the first boot's serve on the app's port
+    const second = world({
+      appRoute: route("second"),
+      dataDir: first.dataDir,
+      bridge: first.bridge,
+    });
+    await second.artifacts.start();
+    const after = second.bridge.desired.find((s) => s.name === `artifact:${id}`);
+    expect(after?.serveId).not.toBe(before);
+    expect(after?.appApi).toEqual(route("second")(id));
+    expect(second.bridge.removed).toContain(before);
+    expect([...second.bridge.native.keys()].filter((k) => k.startsWith(`artifact-${id}-`))).toEqual(
+      [after?.serveId],
+    );
+  });
+
+  it("teaches the app API where the tools answer: every preview, and a publish that declares nothing", async () => {
+    const w = world({ appRoute: route("first") });
+    const data = write(join(w.root, "data-app"), {
+      "index.html": INDEX,
+      "vibefield.app.json": JSON.stringify({ uses: ["data", "telepathy"], rules: { trips: {} } }),
+    });
+    const plain = write(join(w.root, "plain-app"), { "index.html": INDEX });
+    const preview = await w.publish.preview(plain);
+    expect(preview.appData).toMatchObject({ declares: false, collections: [] });
+    expect(preview.appData?.guide).toContain("vf.data.collection");
+    const declared = await w.publish.publish({ folder: data, caller: agent() });
+    expect(declared.appData).toMatchObject({ declares: true, collections: ["trips"] });
+    expect(declared.appData?.stripped?.[0]).toContain("telepathy");
+    expect(declared.appData?.guide).toBeUndefined();
+    const undeclared = await w.publish.publish({ folder: plain, caller: agent() });
+    expect(undeclared.appData?.guide).toContain("vf.me()");
+  });
+
+  it("answers the data door's port with the version on show and its folder", async () => {
+    const w = world({ appRoute: route("first") });
+    const dist = write(join(w.root, "dist"), {
+      "index.html": INDEX,
+      "vibefield.app.json": DATA_APP,
+    });
+    const { id } = await w.publish.publish({ folder: dist, caller: agent() });
+    const served = w.publish.servedApp(id);
+    expect(served).toMatchObject({ key: id, name: "Trips", version: 1 });
+    expect(readFileSync(join(served?.folder ?? "", "vibefield.app.json"), "utf8")).toBe(DATA_APP);
+    expect(w.artifacts.keptIntent(id)?.listenPort).toBeGreaterThan(0);
   });
 });

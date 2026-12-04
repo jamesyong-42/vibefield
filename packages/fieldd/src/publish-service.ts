@@ -45,6 +45,7 @@ import {
   PublishedAppRecord,
   PublishedAppsRegistry,
   type PublishProblem,
+  readAppDataDeclaration,
   readPublishManifest,
   type ServeHeader,
   ShareRecord,
@@ -52,6 +53,7 @@ import {
 } from "@vibefield/contracts";
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
 import { ulid } from "@vibefield/users";
+import { APP_DATA_BRIEFING } from "./app-data-briefing";
 import type { KeptArtifactParams } from "./artifact-service";
 import { RpcCallError } from "./native-link";
 import type { KeepVersionArgs, KeepVersionValue } from "./workspace/protocol";
@@ -184,6 +186,29 @@ function notYours(): RpcCallError {
 }
 
 /** The app's serve headers from its manifest's hosts (DR-D3 (a)); a policy that cannot be composed is the closed one. */
+/** PB-3 — what a folder's vibefield.app.json declares of the app's data (contracts' `readAppDataDeclaration`, the data
+ * door's own reader): it declares when `uses` names a room or `rules` a collection. */
+export function appDataOf(manifest: unknown): {
+  declares: boolean;
+  collections: string[];
+  stripped?: string[];
+} {
+  const declaration = readAppDataDeclaration(manifest ?? {});
+  const collections = Object.keys(declaration.collections);
+  const stripped =
+    manifest === undefined ? [] : declaration.stripped.slice(0, APP_PUBLISH.PROBLEMS);
+  return {
+    declares: (declaration.uses?.length ?? 0) > 0 || collections.length > 0,
+    collections,
+    ...(stripped.length > 0 ? { stripped: stripped.map((line) => line.slice(0, 200)) } : {}),
+  };
+}
+
+function withData(version: AppVersion, declares: boolean): AppVersion {
+  const { data: _was, ...rest } = version;
+  return declares ? { ...rest, data: true } : rest;
+}
+
 export function publishedHeaders(network: readonly string[]): ServeHeader[] {
   const manifest = VibefieldAppManifest.safeParse({ network: [...network] });
   const policy = madeAppPolicyFromManifest(manifest.success ? manifest.data : {});
@@ -253,6 +278,7 @@ export class PublishService {
   async preview(folder: string): Promise<ArtifactPreviewOutput> {
     const checked = await this.#keep({ source: folder, artifactId: ulid(), dryRun: true });
     const manifest = readPublishManifest(checked.manifest);
+    const appData = appDataOf(checked.manifest);
     const known =
       manifest.id !== undefined && this.#apps.has(manifest.id) ? manifest.id : undefined;
     return {
@@ -267,6 +293,8 @@ export class PublishService {
       problems: checked.problems,
       ...(checked.unscanned.length > 0 ? { unscanned: checked.unscanned } : {}),
       ...(checked.skipped > 0 ? { skipped: checked.skipped } : {}),
+      // PB-3 — every preview teaches the app API, so an agent learns `vf.*` before it publishes
+      appData: { ...appData, guide: APP_DATA_BRIEFING },
     };
   }
 
@@ -286,6 +314,7 @@ export class PublishService {
       const first = await this.#keep({ source: params.folder, artifactId: ulid(), dryRun: true });
       if (!first.ok) throw folderRefusal(first.problems);
       const manifest = readPublishManifest(first.manifest);
+      const appData = appDataOf(first.manifest);
       const named = params.id ?? manifest.id;
       let app = named !== undefined ? this.#apps.get(named) : undefined;
       if (params.id !== undefined && app === undefined) throw notFound(params.id);
@@ -307,7 +336,11 @@ export class PublishService {
       let version: number;
       if (app !== undefined && same !== undefined) {
         version = same.version;
-        app = { ...app, title, current: version, updatedAt: now };
+        // the same bytes carry the same file; a version kept before PB-3 learns whether it declares data here
+        const versions = app.versions.map((v) =>
+          v.version !== version ? v : withData(v, appData.declares),
+        );
+        app = { ...app, title, current: version, versions, updatedAt: now };
       } else {
         version = app?.next ?? 1;
         const entry: AppVersion = {
@@ -317,6 +350,7 @@ export class PublishService {
           bytes: kept.bytes,
           publishedAt: now,
           by: params.caller.by,
+          ...(appData.declares ? { data: true as const } : {}),
         };
         const versions = [entry, ...(app?.versions ?? [])];
         const dropped: AppVersion[] = [];
@@ -356,6 +390,8 @@ export class PublishService {
         ...(status.url !== undefined ? { url: status.url } : {}),
         ...(same !== undefined ? { unchanged: true as const } : {}),
         ...(kept.skipped > 0 ? { skipped: kept.skipped } : {}),
+        // PB-3 — what the version declares of its data; the guide while it declares nothing (one that does knows it)
+        appData: appData.declares ? appData : { ...appData, guide: APP_DATA_BRIEFING },
       };
     });
   }
@@ -535,8 +571,20 @@ export class PublishService {
       folder: join(this.#root, app.artifactId, shown.digest),
       ...(app.fallback !== undefined ? { fallback: app.fallback } : {}),
       headers: publishedHeaders(app.network),
-      published: { version: app.current, versions: app.versions.length, by: shown.by },
+      published: {
+        version: app.current,
+        versions: app.versions.length,
+        by: shown.by,
+        // PB-3 — the version on show declares data: its private serve carries the data route (artifact-service.ts)
+        ...(shown.data === true ? { data: true as const } : {}),
+      },
     });
+  }
+
+  /** PB-3 — whether the app's version on show declares its data, so its private serve carries `/.vibefield/v1`. */
+  carriesData(artifactId: string): boolean {
+    const app = this.#apps.get(artifactId);
+    return app?.versions.find((v) => v.version === app.current)?.data === true;
   }
 
   #put(app: PublishedAppRecord): void {
