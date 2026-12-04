@@ -322,6 +322,7 @@ import {
   SystemHealthV1,
   SystemNativeRestartParams,
   SystemNativeRestartResult,
+  SystemShellPageProxyResult,
   TerminalRoutesStreamPayload,
 } from "../src/mgmt";
 import {
@@ -779,6 +780,9 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "mesh-egress-route-bound": MeshEgressRouteBound,
   "mesh-egress-route-ref": MeshEgressRouteRef,
   "mesh-egress-route-table": MeshEgressRouteTable,
+  // DS-9 (2026-12-03) — the page proxy as fieldd hands it to the local shell (`system.shell.pageProxy`): E3's answer,
+  // the shape main reads before it sets an app's partition
+  "system-shell-page-proxy": SystemShellPageProxyResult,
   // DR-2a — the drive's file transfer (mgmt.ts `NativeFileTransfer*`): the roots asked for and as
   // the floor holds them (served, and held unregistered on an ungated node), a pull and its answer,
   // the stream's snapshot (one running pull, and the EMPTY one a fresh floor answers) and one delta

@@ -6600,6 +6600,23 @@ export async function bootstrap(
       };
     });
 
+    // DS-9 (2026-12-03, AT-D1 (b)) — the page proxy: E3, the node's loopback HTTP CONNECT proxy, handed to the local
+    // shell so it can set it on an app's own partition (contracts `SystemShellPageProxyResult`, `PAGE_PROXY`). Read from
+    // the floor at each ask: a node restart mints a new address and credential, and main asks again when the old one
+    // stops answering. The local shell alone, over loopback, whatever scopes a window's token carries. The credential is
+    // a daemon secret (EL7): it is answered to main and never logged here. A floor with no node, or one that cannot
+    // carry egress, answers UNAVAILABLE `mesh-down` / `egress-unsupported`, and that answer is said through unchanged.
+    api.register("system.shell.pageProxy", async (ctx) => {
+      if (ctx.transport !== "ws-loopback" || ctx.principal.kind !== "shell-main") {
+        throw new RpcCallError(
+          "FORBIDDEN_SCOPE",
+          "the page proxy is handed to the local shell alone",
+          false,
+        );
+      }
+      return await mesh.egressHttpProxy();
+    });
+
     // -- doc lane (the :9411-class binary data plane) + doc.* handlers --
     const docLane = new DocLane({
       dataPort: config.dataPort ?? 0,

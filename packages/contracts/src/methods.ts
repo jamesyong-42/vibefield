@@ -1026,6 +1026,18 @@ export const METHODS: MethodDef[] = [
     idempotent: true,
     locality: "local",
   }),
+  // DS-9 (2026-12-03, AT-D1 (b)) — the page proxy, handed to the local shell: E3's address and credential, read from
+  // the floor at each ask (a node restart mints new ones). Gated as `system.mintWindowToken` is: `tokens.mint`, the
+  // shell's scope and local forever, and fieldd answers it for a `shell-main` principal over loopback alone; a window's
+  // token never reaches it, whatever scopes it carries. The credential is a daemon secret (EL7): it goes to main, which
+  // sets it on an app's own partition and answers the proxy's challenge, and nowhere else.
+  defineMethod({
+    surface: "product",
+    method: "system.shell.pageProxy",
+    scope: "tokens.mint",
+    idempotent: true,
+    locality: "local",
+  }),
 
   // DR-2a — FILE TRANSFER (design-01 :139's reserved `fileTransfer`; `thinking-drive.md` v0.3, DR-D7 (a); shapes in
   // mgmt.ts `NativeFileTransfer*`): the named roots this desktop serves, a pull from a peer's root, and the stream of

@@ -3535,3 +3535,19 @@ export const SHELL_CLIPBOARD = {
 export const SHELL_PICTURE_SAVE = {
   MAX_BYTES: SCREENSHOT_STILL.MAX_BYTES,
 } as const;
+
+/** DS-9 (2026-12-03, AT-D1 (b)) — the page proxy: truffle's E3 (RFC 026, `Node::egress_http_proxy`), a loopback HTTP
+ * CONNECT proxy that carries a page to a peer's tailnet address as THIS desktop's node, so an app's window loads the
+ * app at its real HTTPS origin on a Mac with no Tailscale app (`thinking-desktop-sync-plane.md` §4 E3, DS-D11). The
+ * floor answers it (`native.mesh.egress.httpProxy`), fieldd hands it to the local shell alone
+ * (`system.shell.pageProxy`), and Electron main sets it on every app's OWN partition, never the default session and
+ * never the product's.
+ *  - TAILNET_SUFFIX: the MagicDNS suffix whose names ride the proxy; every other name goes direct. A name is under it
+ *    when it IS it or ends in `.` + it, compared in lower case with a trailing dot dropped.
+ *  - CHALLENGE_ANSWERS_MAX: how many times main answers the proxy's Basic challenge for one page with one grant. A
+ *    challenge past it means the credential is stale (the node restarted and minted a new one), so main asks fieldd
+ *    for a fresh grant once, and cancels when the grant has not moved. */
+export const PAGE_PROXY = {
+  TAILNET_SUFFIX: "ts.net",
+  CHALLENGE_ANSWERS_MAX: 2,
+} as const;

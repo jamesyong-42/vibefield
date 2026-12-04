@@ -1619,6 +1619,14 @@ export const MeshEgressProxy = z
   .passthrough();
 export type MeshEgressProxy = z.infer<typeof MeshEgressProxy>;
 
+/** DS-9 (2026-12-03) — `system.shell.pageProxy`'s answer: E3 (`native.mesh.egress.httpProxy`) as fieldd hands it to
+ * the local shell, the same shape and the same secret. The credential reaches Electron main and nothing past it: never a
+ * renderer, a page, a log or an agent's environment (EL7). Main sets the address on an app's own partition and answers
+ * the proxy's challenge with the username and credential (`PAGE_PROXY`). A floor with no node, or one that cannot carry
+ * egress, answers as the floor does (`MeshEgressUnavailableDetails`), and fieldd says it through unchanged. */
+export const SystemShellPageProxyResult = MeshEgressProxy;
+export type SystemShellPageProxyResult = MeshEgressProxy;
+
 /** `native.mesh.egress.route.add`: bind a loopback listener whose every
  * connection is dialled, through the node, to `target`. Idempotent per id:
  * the same id with the same target answers the route already bound, and the
