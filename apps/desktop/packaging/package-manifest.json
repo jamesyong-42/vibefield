@@ -45,7 +45,7 @@
       "files": {
         "dist/main/index.cjs": {
           "count": 1,
-          "bytes": [3755593]
+          "bytes": [3919602]
         },
         "dist/main/sound-worker.cjs": {
           "count": 1,
@@ -53,15 +53,15 @@
         },
         "dist/preload/app-window.cjs": {
           "count": 1,
-          "bytes": [56874]
+          "bytes": [57110]
         },
         "dist/preload/index.cjs": {
           "count": 1,
-          "bytes": [1242884]
+          "bytes": [1293643]
         },
         "dist/preload/vitals.cjs": {
           "count": 1,
-          "bytes": [56454]
+          "bytes": [59923]
         },
         "dist/renderer/app-window.html": {
           "count": 1,
@@ -73,7 +73,7 @@
         },
         "dist/renderer/assets/AgentsWizardPane-[hash].js": {
           "count": 1,
-          "bytes": [5548]
+          "bytes": [5553]
         },
         "dist/renderer/assets/Caveat-500-[hash].ttf": {
           "count": 1,
@@ -105,7 +105,7 @@
         },
         "dist/renderer/assets/DiagnosticsSection-[hash].js": {
           "count": 1,
-          "bytes": [24878]
+          "bytes": [24875]
         },
         "dist/renderer/assets/FacePicker-[hash].css": {
           "count": 1,
@@ -113,7 +113,7 @@
         },
         "dist/renderer/assets/FacePicker-[hash].js": {
           "count": 1,
-          "bytes": [36982]
+          "bytes": [25970]
         },
         "dist/renderer/assets/FieldGlyph-[hash].js": {
           "count": 1,
@@ -125,11 +125,11 @@
         },
         "dist/renderer/assets/HistoryRoomView-[hash].js": {
           "count": 1,
-          "bytes": [618143]
+          "bytes": [618173]
         },
         "dist/renderer/assets/HistoryWizardPane-[hash].js": {
           "count": 1,
-          "bytes": [1356]
+          "bytes": [1361]
         },
         "dist/renderer/assets/Kalam-400-[hash].ttf": {
           "count": 1,
@@ -149,7 +149,7 @@
         },
         "dist/renderer/assets/ProfilesWizardPane-[hash].js": {
           "count": 1,
-          "bytes": [14487]
+          "bytes": [14517]
         },
         "dist/renderer/assets/SettingsPanel-[hash].css": {
           "count": 1,
@@ -157,7 +157,7 @@
         },
         "dist/renderer/assets/SettingsPanel-[hash].js": {
           "count": 1,
-          "bytes": [362282]
+          "bytes": [362356]
         },
         "dist/renderer/assets/SparkFace-[hash].css": {
           "count": 1,
@@ -173,7 +173,7 @@
         },
         "dist/renderer/assets/ThreadConversation-[hash].js": {
           "count": 1,
-          "bytes": [60588]
+          "bytes": [60659]
         },
         "dist/renderer/assets/agents-words-[hash].js": {
           "count": 1,
@@ -225,11 +225,11 @@
         },
         "dist/renderer/assets/copy-door-[hash].js": {
           "count": 1,
-          "bytes": [12741]
+          "bytes": [12773]
         },
         "dist/renderer/assets/data-[hash].js": {
           "count": 1,
-          "bytes": [13420]
+          "bytes": [13589]
         },
         "dist/renderer/assets/dealt-icons-[hash].js": {
           "count": 1,
@@ -317,11 +317,11 @@
         },
         "dist/renderer/assets/history-room-view-[hash].css": {
           "count": 1,
-          "bytes": [1910]
+          "bytes": [6139]
         },
         "dist/renderer/assets/history-room-view-[hash].js": {
           "count": 1,
-          "bytes": [104343]
+          "bytes": [110835]
         },
         "dist/renderer/assets/history-words-[hash].js": {
           "count": 1,
@@ -341,7 +341,7 @@
         },
         "dist/renderer/assets/lab-bridge-[hash].js": {
           "count": 1,
-          "bytes": [24134]
+          "bytes": [24157]
         },
         "dist/renderer/assets/lab-switches-[hash].js": {
           "count": 1,
@@ -361,15 +361,15 @@
         },
         "dist/renderer/assets/logging-[hash].js": {
           "count": 1,
-          "bytes": [513]
+          "bytes": [161]
         },
         "dist/renderer/assets/main-[hash].css": {
           "count": 1,
-          "bytes": [241336]
+          "bytes": [242575]
         },
         "dist/renderer/assets/main-[hash].js": {
           "count": 1,
-          "bytes": [63379]
+          "bytes": [63566]
         },
         "dist/renderer/assets/mark-white-[hash].webp": {
           "count": 1,
@@ -393,7 +393,7 @@
         },
         "dist/renderer/assets/pool-[hash].js": {
           "count": 1,
-          "bytes": [430812]
+          "bytes": [430844]
         },
         "dist/renderer/assets/preload-helper-[hash].js": {
           "count": 1,
@@ -417,7 +417,7 @@
         },
         "dist/renderer/assets/react-[hash].js": {
           "count": 3,
-          "bytes": [163596, 7532, 4008]
+          "bytes": [163596, 7532, 943]
         },
         "dist/renderer/assets/react-dom-[hash].js": {
           "count": 1,
@@ -425,7 +425,7 @@
         },
         "dist/renderer/assets/registries-[hash].js": {
           "count": 1,
-          "bytes": [69957]
+          "bytes": [71600]
         },
         "dist/renderer/assets/renderer-[hash].css": {
           "count": 1,
@@ -433,7 +433,7 @@
         },
         "dist/renderer/assets/renderer-[hash].js": {
           "count": 1,
-          "bytes": [21085]
+          "bytes": [21087]
         },
         "dist/renderer/assets/rolldown-runtime-[hash].js": {
           "count": 1,
@@ -521,7 +521,7 @@
         },
         "dist/renderer/assets/src-[hash].js": {
           "count": 2,
-          "bytes": [331688, 1530]
+          "bytes": [350585, 1530]
         },
         "dist/renderer/assets/stage-worker-[hash].js": {
           "count": 1,
@@ -545,7 +545,7 @@
         },
         "dist/renderer/assets/theme-[hash].js": {
           "count": 1,
-          "bytes": [2114]
+          "bytes": [2146]
         },
         "dist/renderer/assets/theme-constants-[hash].js": {
           "count": 1,
@@ -557,7 +557,7 @@
         },
         "dist/renderer/assets/thread-stream-[hash].js": {
           "count": 1,
-          "bytes": [25776]
+          "bytes": [20838]
         },
         "dist/renderer/assets/tokens-[hash].css": {
           "count": 1,
@@ -573,11 +573,11 @@
         },
         "dist/renderer/assets/update-flow-[hash].js": {
           "count": 1,
-          "bytes": [543146]
+          "bytes": [505906]
         },
         "dist/renderer/assets/use-account-[hash].js": {
           "count": 1,
-          "bytes": [3265]
+          "bytes": [3262]
         },
         "dist/renderer/assets/use-history-census-[hash].css": {
           "count": 1,
@@ -585,7 +585,7 @@
         },
         "dist/renderer/assets/use-history-census-[hash].js": {
           "count": 1,
-          "bytes": [5644]
+          "bytes": [5646]
         },
         "dist/renderer/assets/use-profile-sign-in-[hash].js": {
           "count": 1,
@@ -601,11 +601,11 @@
         },
         "dist/renderer/assets/vitals-[hash].css": {
           "count": 1,
-          "bytes": [24514]
+          "bytes": [10155]
         },
         "dist/renderer/assets/vitals-[hash].js": {
           "count": 1,
-          "bytes": [46778]
+          "bytes": [46812]
         },
         "dist/renderer/assets/wizard-ui-[hash].css": {
           "count": 1,
@@ -617,15 +617,15 @@
         },
         "dist/renderer/assets/worker-[hash].js": {
           "count": 1,
-          "bytes": [398710]
+          "bytes": [417458]
         },
         "dist/renderer/assets/workspace-[hash].css": {
           "count": 1,
-          "bytes": [236607]
+          "bytes": [230136]
         },
         "dist/renderer/assets/workspace-[hash].js": {
           "count": 1,
-          "bytes": [1331778]
+          "bytes": [1361828]
         },
         "dist/renderer/dealt-icons.html": {
           "count": 1,
@@ -633,23 +633,20 @@
         },
         "dist/renderer/index.html": {
           "count": 1,
-          "bytes": [4854]
+          "bytes": [5089]
         },
         "dist/renderer/vitals.html": {
           "count": 1,
-          "bytes": [2798]
+          "bytes": [2874]
         },
         "dist/testing/smoke.cjs": {
           "count": 1,
-          "bytes": [3580756],
-          "neverShip": [
-            "testing-tree",
-            "smoke-or-spike-entry"
-          ]
+          "bytes": [3635223],
+          "neverShip": ["testing-tree", "smoke-or-spike-entry"]
         }
       },
-      "bytes": 32315471,
-      "installedBytes": 32669696
+      "bytes": 32593305,
+      "installedBytes": 32952320
     },
     "packages/fieldd": {
       "name": "@vibefield/fieldd",
@@ -664,11 +661,11 @@
         },
         "dist/bin.cjs": {
           "count": 1,
-          "bytes": [10533088]
+          "bytes": [10863150]
         },
         "dist/files-host.cjs": {
           "count": 1,
-          "bytes": [1727304]
+          "bytes": [1799574]
         },
         "dist/flows-host.cjs": {
           "count": 1,
@@ -684,15 +681,15 @@
         },
         "dist/service-harness.mjs": {
           "count": 1,
-          "bytes": [1415064]
+          "bytes": [1473385]
         },
         "dist/transcript-host.cjs": {
           "count": 1,
-          "bytes": [1299402]
+          "bytes": [1350161]
         }
       },
-      "bytes": 28649770,
-      "installedBytes": 28672000
+      "bytes": 29161182,
+      "installedBytes": 29184000
     },
     "plugins/browser-pane": {
       "name": "@vibefield/plugin-browser-pane",
@@ -721,16 +718,16 @@
       "files": {
         "dist/renderer.js": {
           "count": 1,
-          "bytes": [1739002]
+          "bytes": [1793939]
         }
       },
-      "bytes": 1739002,
-      "installedBytes": 1740800
+      "bytes": 1793939,
+      "installedBytes": 1794048
     }
   },
   "totals": {
     "files": 177,
-    "bytes": 63215077,
-    "installedBytes": 63602688
+    "bytes": 64059260,
+    "installedBytes": 64450560
   }
 }
