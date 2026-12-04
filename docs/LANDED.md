@@ -72100,8 +72100,9 @@ main (`6faba42c4`); the lead's own commits are the wiring between slices built a
 from here to M617 holds two facts: **nothing was seen in the running app, on a phone or over a live tailnet** (the
 code is compiled and unit tested, with real daemons in some tests, catalog plates seen offscreen only, and three
 Electron probes that ran one slice's host alone, M614…M616), and **the public door was never opened on a real
-tailnet.** The lane's one proof is the whole `pnpm verify` at the landing tip on
-the test Mac: (hashes at the land).
+tailnet.** No landing smoke (`pnpm gate:landing`) has been run on the stack. The lane's one proof is the whole
+`pnpm verify` on the test Mac at the landing tip, ordered by the PM: (hashes at the land). What single stages said
+before it, all on this Mac and none of them the proof, is in M617.
 
 - **What a person can do (through an agent; no screen draws it in this slice):** ask an agent to publish a BUILT folder.
   The agent calls `artifact_publish {folder}` in the tool door's `artifacts` room (beside `artifact_update`,
@@ -72115,8 +72116,8 @@ the test Mac: (hashes at the land).
   its catalog row and preview are the Hub's), so its row on `artifact.subscribe` carries `published {version, versions,
   by}`; a version is named by a blake3 digest over its files; dot-named entries are skipped and counted (`skipped`); a
   new version re-points the private serve by remove-before-add. The versions doors `artifact.versions` (`federate`,
-  `apps.use`), `artifact.version.show` and `artifact.version.drop` (`local`, `artifact.publish`) answer; their Versions
-  sheet in ⋯ is not drawn (IN-2's port says not yet).
+  `apps.use`), `artifact.version.show` and `artifact.version.drop` (`local`, `artifact.publish`) answer; their sheet
+  is the app window's Versions… since its wiring (M615).
 - **Ran (each through the lane's gate; labels in `reports/pb1.md`):** contracts' whole vitest (2,757 tests,
   `pb1-vt-contracts-2`); fieldd's publish, publish-doors, tool-plane and artifact-service files; `pnpm gen` and
   `pnpm gen:check` (green at the slice's tip); `cargo test -p field-native` for the parity, layout and mesh tests;
@@ -72130,25 +72131,27 @@ the test Mac: (hashes at the land).
 
 ## PB-2 — Share: one press opens a secret path on the Mac's one public door, until Stop (M608)
 
-**(hashes at the land) · 5 commits, written 2026-12-04 (UTC), by subject:** "PB-2: the floor's public door — one Funnel
+**(hashes at the land) · 6 commits, written 2026-12-04 (UTC), by subject:** "PB-2: the floor's public door — one Funnel
 serve whose routes are keys onto kept folders, changed in place" · "PB-2: Share — the person's press opens a secret path
 on the Mac's one public door, until Stop" · "PB-1, PB-2: Share's words in DESIGN.md §9, and the doors page names the
 published apps' doors and tools" · "PB-2: the boot never waits on the public door's first pass" · "PB-1, PB-2:
-AppTarget, the one word for an app or a page, and PB-3's two ports" (with M607's contracts commit).
+AppTarget, the one word for an app or a page, and PB-3's two ports" · "PB-2 mend: two share fixtures in the formatter's
+shape — the whole tree's lint had two errors, both here" (with M607's contracts commit).
 
 - **What a person can do (the doors; their card is IN-2's and AP-4's):** press Share on an app, or on a page VibeField
   holds the file of, from the Mac or the phone (PB-D8 (a)), and get a link `https://<mac>.<tailnet>.ts.net/s/<key>/` and
   its code from the daemon. Stop removes it at once. A share waiting on Tailscale (HTTPS, the one-time approval, no
   node) says so in DESIGN.md §9's words, is kept, and opens itself when the Funnel stream says ready. While shared, the
-  app's row says `public`, and a page this Mac shares says it on its `index.apps` row (the globe, AP-D9 (a)).
-- **What is real:** `artifact.share.open | close | state` (`federate`, `apps.use`) and `artifact.share.subscribe` (whole
-  `ShareBoard`); one public door per Mac, a Funnel serve under a fixed id in the artifacts' namespace (so a restarted
-  fieldd adopts it), its routes `/s/<key>` onto each shared app's kept folder, changed in place
+  app's row says `public`, and a page this Mac shares says it on its `index.apps` row (the globe, AP-D9 (a)). The Mac
+  app window's card shares by these doors since its wiring (M615), the phone's through its home (M613).
+- **What is real:** `artifact.share.open | close | state` (`federate`, `apps.use`) and `artifact.share.subscribe`
+  (whole `ShareBoard`); one public door per Mac, a Funnel serve under a fixed id in the artifacts' namespace (so a
+  restarted fieldd adopts it), its routes `/s/<key>` onto each shared app's kept folder, changed in place
   (`native.mesh.serve.update`); keys of 128 random bits, kept only in the private registry and the route, never logged
-  or audited; each route carries its own app's policy headers and `Referrer-Policy: no-referrer`; the floor's public arm
-  admits folder routes only. The boot does not wait on the share pass. `cameThroughPublicDoor` is in contracts for
-  PB-3. A floor whose sidecar predates protocol 15 answers `public-unsupported`, and every share there says
-  `not-supported`.
+  or audited; each route carries its own app's policy headers and `Referrer-Policy: no-referrer`; the floor's public
+  arm admits folder routes only. The boot does not wait on the share pass. `cameThroughPublicDoor` is contracts' one
+  answer to whether a call came through the public door, which the data door reads since PB-3's wiring (M609). A floor
+  whose sidecar predates protocol 15 answers `public-unsupported`, and every share there says `not-supported`.
 - **Ran:** fieldd's share, publish-doors, index-apps-mesh, mesh-client, artifact-service, native-rearm and stream-doors
   files (153 tests, `pb1-vt-pb2-1`); field-native's `mgmt_server public_door` and the mesh's lib tests; the doors page
   held to the registry by `doors-page.test.ts`; clippy; `pnpm gen:check`.
@@ -72161,36 +72164,52 @@ AppTarget, the one word for an app or a page, and PB-3's two ports" (with M607's
 
 ## PB-3 — remember and know who: an app's data service, its door and the library a page loads from its own address (M609)
 
-**(hashes at the land) · 5 commits, written 2026-12-04 (UTC), by subject:** "PB-3: the app API's contract — one wire
+**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "PB-3: the app API's contract — one wire
 between a page's library and the data service, and the route a published app's serve carries" · "PB-3: the floor mounts
 a published app's `/.vibefield/v1` onto fieldd's app door" · "PB-3: remember and know who — an app's data service, its
 door, and the library a page loads from its own address" · "PB-3: fieldd builds the app data plane — mounted with the
 account's system documents, its door listening before the serves" · "PB-3: the data door stands at a published app's
-address — the port names the artifactId, and the hook's trap is written where the hook goes".
+address — the port names the artifactId, and the hook's trap is written where the hook goes" · "PB-3: the contracts of
+the wiring — a version that declares data, the tools' note, and one public-door answer" · "PB-3: a published app that
+declares data carries the app door's private route — a row sent through it is kept".
 
-- **What a person can do: nothing on a screen yet.** Behind one port, an app's page can call `vf.me()`, `vf.app()` and
-  `vf.data.collection(name).add/list/get/update/remove/watch` at its own address with no key; its rows live in one
-  synced document per app on every Mac (an account index lets a Mac find an app it never served), survive a new
-  version, and a watching page hears a row added elsewhere. Proven end to end in tests only.
-- **Behind the port:** the daemon passes `served: NO_SERVED_APPS_YET`, so no serve carries `/.vibefield/v1` and no page
-  reaches the door until PB-1's registry fills `ServedApps` and its serve carries `appApi`. That hook has a trap that
-  must be mended in the same change: the route's secret is per fieldd boot, so a published app's serve id moves at
-  every boot, and the Hub retires only ids it recorded while the floor outlives fieldd; the previous boot's serve would
-  stay on the app's port and the next add fail `CONFLICT`. The public route (`/s/<key>/.vibefield/v1`) needs a
-  deliberate widening of `PublicServeRoute`: not built. A page (an `index.apps.*` row) carries no route: a page keeps no
-  data (the lead's ruling 1).
-- **What is real:** who asks (the linked login is the owner; another login a guest, who meets none of the person's data,
-  PB-D6 (a); no login is nobody), which page asks (the app's own `Origin`, `Sec-Fetch-Site: same-origin`, a JSON body
-  for a write), rules, bounds, one live stream read from a `fetch` body, `vf.js` served by fieldd at the app's address,
-  the floor's `appApi` route on a `dir` serve, one fieldd log line per write and per refusal.
-- **Ran (labels in `reports/data.md`):** contracts' app-data and fixtures; fieldd's app-data store, door, library and
-  plane files, made-app-service, doc-service, daemon-stop, doc-sync-admission, index-apps.e2e, artifact-reveal and
-  install-reconciler; `cargo test -p field-native` (app_api, fixture parity); clippy; fmt; `pnpm gen` twice, its output
-  unchanged; the walls.
-- **Not verified:** nothing ran on a mesh node, a sidecar or a screen; the edge in the tests is a stand-in, and truffle's
-  strip-then-join of a target path is read from its docs. No daemon-level test sends a request through
-  `/.vibefield/v1`. Browsers' `Origin` and `Sec-Fetch-Site` are relied on as the specs say (the tests send them). Two
-  Macs syncing an app's document: the test plays doc-sync's part.
+- **What a person can do (through an agent; no screen draws it):** have an agent publish a built folder whose
+  `vibefield.app.json` declares data (a room in `uses` or a collection in `rules`). The app's page then calls `vf.me()`,
+  `vf.app()` and `vf.data.collection(name).add/list/get/update/remove/watch` at its own address with no key; its rows
+  live in one synced document per app on every Mac (an account index lets a Mac find an app it never served), survive
+  a new version, and a watching page hears a row added elsewhere. The agent's tools teach it: `artifact_preview` always
+  answers the app API's guide (`APP_DATA_BRIEFING`), and `artifact_publish` and `artifact_update` answer what the
+  version declares, with the guide while it declares nothing. Seen through the tests' stand-in edge only.
+- **What is real:** the daemon fills the data door's `ServedApps` from the publish registry (the version on show's
+  kept folder, its name and version, the app's port for life). A published app whose version on show declares data
+  carries the door's private route on its private serve (`appRoute`, held for the boot, never written into the intent
+  or the registry); every other serve's id is unchanged. The route's secret is per fieldd boot, so such an app is a
+  new serve at each boot (one blink per data app at a restart), and the first pass that reads the node retires every
+  `artifact-<id>-*` serve of a published app that is not its current one before the new one is declared
+  (`#retireStranded`: the trap the port named, mended in the same change). `cameThroughPublicDoor` is the one answer
+  to whether a call came through the public door (the route's word, the Funnel mark or a `/s/` path) and no longer
+  reads the login: a private call with no login is nobody, refused `no-login`, never a guest and never the owner. Who
+  asks (the linked login is the owner; another login a guest, who meets none of the person's data, PB-D6 (a); no login
+  is nobody), which page asks (the app's own `Origin`, `Sec-Fetch-Site: same-origin`, a JSON body for a write), rules,
+  bounds, one live stream read from a `fetch` body, `vf.js` served by fieldd at the app's address, the floor's
+  `appApi` route on a `dir` serve, one fieldd log line per write and per refusal.
+- **Not built:** the public route (`/s/<key>/.vibefield/v1`): `PublicServeRoute` stays a folder, so a publicly shared
+  app reaches no data (PB-D6 (a)). A page (an `index.apps.*` row) carries no route: a page keeps no data (the lead's
+  ruling 1).
+- **Ran (labels in `reports/data.md`, then `pb1-w-*` in `reports/pb1.md` for the wiring):** contracts' app-data and
+  fixtures; fieldd's app-data store, door, library and plane files, made-app-service, doc-service, daemon-stop,
+  doc-sync-admission, index-apps.e2e, artifact-reveal and install-reconciler; `cargo test -p field-native` (app_api,
+  fixture parity); clippy; fmt; `pnpm gen` twice, its output unchanged; the walls. The wiring: contracts' whole vitest
+  (100 files, 2,839); fieldd's publish (19) and `publish-data-route`, a real daemon over the mock floor (a row POSTed
+  through the route kept and listed, no login refused `no-login`, a forged secret 404, a second boot removing the first
+  boot's serve and serving the row through its new route), and 203 tests over artifact-service, publish-doors, share,
+  the app-data files, the tool plane, agent-briefing, artifact-reveal and index-apps-mesh; the fixture parity and the
+  layout vector; `pnpm gen:check` at the wiring's tip; the walls.
+- **Not verified:** nothing ran on a mesh node, a sidecar, a browser or a phone; the edge in the tests is a stand-in, and
+  truffle's strip-then-join of a target path is read from its docs. A real agent publishing through the tool door
+  with the route following was never one run (each half is tested apart). Browsers' `Origin` and `Sec-Fetch-Site` are
+  relied on as the specs say (the tests send them). Two Macs syncing an app's document: the test plays doc-sync's
+  part.
 
 ## AP-2 and IN-1 — the dealt icon: every app dealt one of 196 pictures by its own desktop, a page dealt only at install, and the Mac icon file (M610)
 
@@ -72210,12 +72229,12 @@ AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
 - **What a person can do:** every app on this Mac's `artifact.*` doors (a live server, a served folder, a published
   app) is dealt one of the deck's 196 pictures (7 patterns × 28 palettes) once, by its own desktop, apart from its
   neighbours (AP-D3 (a)); the deal is written to the synced settings document (`dealtIcons`, keyed by the sha256 of
-  `app:<artifactId>` or `page:<appId>`), so the app has the same picture on every Mac and the phone. Main draws it in a
-  hidden window with the Mark Lab's own shader (vendored by `tooling/dealt-icons/vendor.mjs`, its sources pinned by
+  `app:<artifactId>` or `page:<appId>`), so the app has the same picture on every Mac and the phone. Main draws it in
+  a hidden window with the Mark Lab's own shader (vendored by `tooling/dealt-icons/vendor.mjs`, its sources pinned by
   sha256), fieldd links it into the app's preview folder, and the app's own listener serves it beside its thumbnail.
-  The Mac shelf wears it (M611). A page is dealt only through `artifact.icon.deal {target}` (`apps.use`, `local`), the
-  door main's installer calls (IN-1): `dealNow(target)` deals and draws the Mac set, `macIcon(face)` answers the
-  `.icns` bytes, which main packs itself.
+  The Mac shelf wears it (M611), the phone's shelf and frame (M613) and the app's window (M615). A page is dealt only
+  through `artifact.icon.deal {target}` (`apps.use`, `local`), the door main's installer calls (IN-1):
+  `dealNow(target)` deals and draws the Mac set, `macIcon(face)` answers the `.icns` bytes, which main packs itself.
 - **Behind a port: the glyph.** Nothing keeps the publish's icon word yet (petition RO-41, ROADMAP §7), so every real app
   wears its picture alone, which is AP-D2 (a)'s own rule for an app with no word; the glyph's drawing is built and
   tested with fixtures. AP-D1's "changes shape once" is not built: a page an agent publishes becomes a new app.
@@ -72232,30 +72251,35 @@ AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
 
 ## AP-3 — the Apps shelf on the Mac: one sheet from the package circle in every view, islands of apps and pages (M611)
 
-**(hashes at the land) · 9 commits, written 2026-12-04 (UTC), by subject:** "AP-3: Recent's record — the home keeps the
+**(hashes at the land) · 12 commits, written 2026-12-04 (UTC), by subject:** "AP-3: Recent's record — the home keeps the
 person's last open of each app, and the fold row carries it" · "AP-3: the Apps shelf's islands, drawn in DESIGN.md first
 — the circle in every view, the islands, the card and its stickers" · "AP-3: the Apps shelf on the Mac — one sheet from
 the package circle in every view, islands of apps and pages" · "AP-3: an app's star and last open — the mark door takes
 a target, and the app row carries both" · "AP-3: apps on the shelf — the artifact doors' rows stand as icons, starred
 from their menu, opened by reveal" · "AP-3 tests: a page starred by target — found in the fold by its appId, written
-under the same digest" · "AP-3: an app is kept under its target's key, and the window door has one call for its own
-open" · "AP-3: Live holds only serving by hand — its serves are icons, and the Hub's acts move to the icon's menu" ·
-"AP-3: an app's icon on the Mac shelf is its dealt picture — the shelf's picture port is wired to the row's own
-address" (the wiring).
+under the same digest" · "AP-3: an app's icon on the Mac shelf is its dealt picture — the shelf's picture port is
+wired to the row's own address" (the wiring) · "AP-3: an app is kept under its target's key, and the window door has one
+call for its own open" · "AP-3: Live holds only serving by hand — its serves are icons, and the Hub's acts move to the
+icon's menu" · "AP-3: DESIGN.md §9 first — one thing on the page is called Live, and a serving app's dot says
+"Serving"" · "AP-3: one region named Live — Live's island is a plain container, and a serving app's dot says
+"Serving"" · "AP-3: smoke:godview's rung 11k counts regions named Live, and reads the row Live shows now".
 AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a) of *Apps and Pages*; AW-D7 (a); ruling 1's R1 and R4.
 
 - **What a person can do:** from any of the four views, Canvas included, the package circle opens one Apps sheet (the
   name pill keeps Fields alone). Its islands: Favorites (a star at its head; favorite apps, then favorite pages in a row
   of their own), Recent ("Opened lately": what was opened last on any device, favorites left out), one island per
   project newest first, No project, and Live at the foot. **An app** (a row of the `artifact.*` doors) is an icon
-  wearing its dealt picture, six across, two rows then "Show all ‹n› apps"; a live server serving wears the live dot,
+  wearing its dealt picture, six across, two rows then "Show all ‹n› apps"; a live server serving wears the live dot
+  (said "Serving"),
   a shared one the globe, and an app whose desktop is away stands dimmed. Its press opens it (`artifact.reveal`, a
   window of its own since IN-2); its menu (a secondary click or the menu key) holds Add to / Remove from Favorites,
   Copy URL, and for an app this Mac published Rename… and Remove. **A page** (a row of `index.apps.*`) is a card of its
   preview with its maker's seal, the globe when public, and the star on its disc when it is a favorite outside
-  Favorites. An app's row carries no project, so every app stands on No project. Live holds only serving by hand: its
-  header and count, one row "Publish a proxy or a folder" with Publish…, the step's two cards and forms; its list of
-  serves, their tiles and Refresh preview retired on the Mac.
+  Favorites. In these commits an app's row names no project, so every app stands on No project (M617 names the slice
+  that changes it). Live holds only serving by hand: its header and count, one row "Publish a proxy or a folder" with
+  Publish…, the step's two cards and forms; its list of serves, their tiles and Refresh preview retired on the Mac.
+  Live is ONE region on the page, named by its header: its island is a plain container with no name of its own
+  (DESIGN.md §9, corrected 2026-12-04, after the island and the dot had each said "Live").
 - **What is real:** Recent's record at the home, in the settings document's `madeApps.opened` (a page under its fold
   key's sha256, an app under the sha256 of `app:<artifactId>`, one bound of 64), written when `artifact.open` or
   `artifact.reveal` answers at the home, never for a peer daemon, and joined onto `IndexApp.openedAt` and
@@ -72269,13 +72293,17 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a) of *Apps and Pages*; AW-D7 (a); ruling
   and the two-desktop `index-apps.e2e` (an open recorded at its home, a page starred by target); field-app's shelf,
   made-apps, head, package-circle, frame-owner, design-system, glyphs, ui-system-boundaries, css-class-rules, live-apps,
   live-apps-tiles and wearing-the-mat files (397 passed at the last run); the typechecks; biome; the walls; `pnpm gen`
-  at the slice's tip, the tree unchanged.
-- **Not verified:** no press, menu, star or Recent was seen in Electron. Offscreen in WebKit on a catalog build, in the
-  night look only: the islands, counts, fold, seals, globes, stars, live dots and row fades, and an app's menu with its
-  four rows; the light look, the rename field, an armed Remove, "Copied" and Live's one-row island were not seen.
-  Nothing on this tree reads an app's star to keep its serve open (AT-D2 (a) holds it for pages and installed pages).
-  **Found:** `artifact.subscribe` re-sends the whole app list whenever any star or open moves, a page's included; the
-  page's Keep identifiers and refusal words ("Keeping apps isn't ready yet.") wait for the one rename.
+  at the slice's tip, the tree unchanged. The one-Live mend (`mend-*`): field-app's typecheck; head (99, its new row
+  seen red on the old labelled island first), design-system, apps-shelf, made-apps, live-apps, ui-system-boundaries and
+  css-class-rules; electron-shell's typecheck (both configs) and biome over the smoke's rung.
+- **Not verified:** no press, menu, star or Recent was seen in Electron. Offscreen in WebKit on a catalog build, in
+  the night look only: the islands, counts, fold, seals, globes, stars, live dots and row fades, and an app's menu
+  with its four rows; the light look, the rename field, an armed Remove, "Copied" and Live's one-row island were not
+  seen. Nothing on this tree reads an app's star to keep its serve open (AT-D2 (a) holds it for pages and installed
+  pages). `smoke:godview`'s rung 11k now counts regions named Live (one in the page) and reads Live's row ("Publish a
+  proxy or a folder" with Publish…) and its count: mended by reading, NOT run. **Found:** `artifact.subscribe`
+  re-sends the whole app list whenever any star or open moves, a page's included; the page's Keep identifiers and
+  refusal words ("Keeping apps isn't ready yet.") wait for the one rename.
 
 ## AP-6 — a session's stack: what a session made, a pile of stickers on Godview's pane and in History (M612)
 
@@ -72295,7 +72323,8 @@ AP-D7 (a) of *Apps and Pages*.
   again later stands in the later session's pile. Godview finds a pane's pages through its run's native session id
   (the model board's `local.nativeSessionId`, this desktop's runs) and `index.sessions`; one `index.apps.subscribe` per
   window is shared by every pile.
-- **Behind a port:** a session's apps (no app row names its session today). History's foot: the room has no foot slot,
+- **Behind a port:** a session's apps: no app row names its session in these commits (M617 names the slice that
+  changes it). History's foot: the room has no foot slot,
   so the pile is in its head (a rosetta-room host input is owed).
 - **Ran:** contracts' registry (the bounds); fieldd's index-apps-mesh; field-app's session-stack, the Godview deck and
   pane-sticker files, history-host, history-view, css-class-rules, glyphs, ui-system-boundaries and design-system; the
@@ -72305,33 +72334,55 @@ AP-D7 (a) of *Apps and Pages*.
 
 ## AP-3 and AP-4 on the iPhone — the shelf on islands, and the open app's frame (M613)
 
-**(hashes at the land) · 5 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
+**(hashes at the land) · 8 commits, written 2026-12-04 (UTC), by subject:** "AP-3: the phone's shelf on islands —
 Favorites, Recent, each project; pages wear cards with their maker's seal" · "AP-3: DESIGN.md §8 and §9 — the phone's
 islands, a page's card, its seal and the globe, and Favorites' words" · "AP-4: the frame on the iPhone — the name opens
 the app's card with Share at its head, the star after it, ⋯'s verbs, the page's bands, the fold to a pill" · "AP-4: a
 kept store per app on the phone — the page's own storage stays between opens, apart from every other app's" · "AP-4:
-DESIGN.md §8 and §9 — the open app's frame on the iPhone, the app's card, and the card's words".
-AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); PB-D8 (a).
+DESIGN.md §8 and §9 — the open app's frame on the iPhone, the app's card, and the card's words" · "AP-3 mend: the faint
+words' table lets the folders' file go — it left with the project folders at A3" · "AP-3, AP-4: the phone reads apps —
+`artifact.subscribe` through the home, apps drawn as icons on the islands and opened in the same frame; the star,
+Recent, Share and the kept store by target" · "AP-3, AP-4: DESIGN.md §8 and §9 — apps on the phone's islands and in its
+frame, and an app's honest states".
+AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); PB-D8 (a); ruling 1's R5.
 
 - **What a person can do:** pull down for the shelf and find it on islands (Favorites, Recent, each project, No
   project); pages are cards to swipe with their maker's seal, the globe when public and a star on its disc when a
   favorite; a long press adds to or removes from Favorites. In an open app: the star after the name, the name opening
   the app's card with Share at its head (through the home; the QR code first once on, with the link, Copy, Send… and
   Stop), ⋯ with Reload, Open in ‹host› and About this app, the bands taking the page's colours, the row folding to a pill
-  on scroll; an app's page keeps its own storage between opens, apart from every other app's.
-- **Not yet, and said:** the phone reads only `index.apps.*`, so its shelf shows cards and no app icons (the phone
-  reading `artifact.subscribe` is a later slice, ruling 1's R5); the live dot has no source on the phone; Versions and
-  Open on ‹desktop› stand behind a port that answers nothing; the status bar's own ink does not follow the top band.
+  on scroll; an app's page keeps its own storage between opens, apart from every other app's. **The phone reads apps**
+  (ruling 1's R5): the home's `artifact.subscribe` (a live server, a served folder, a published app) beside the pages'
+  door, apps drawn as icons wearing their dealt picture fetched from under their own listener (else the fallback
+  squircle), on No project (in these commits an app's row names no project), in Favorites and in Recent by every
+  device's `openedAt`; an app whose desktop does not answer is greyed; search matches both. An app opens in the same
+  frame at the address its row holds, held to that origin, or its honest screen says why (offline, starting,
+  removing, its source gone, failed, no address). Its star is the mark door's target form, its open is recorded at the
+  home for Recent, its card's Share asks by its target, and its kept store is keyed by its target key.
+- **Not yet, and said:** search's strip and the pull's pour still draw pages alone; no app wears the cyan unopened mark
+  (the phone's news is the pages'); the live dot has no source on the phone; Versions and Open on ‹desktop› stand
+  behind a port that answers nothing; the status bar's own ink does not follow the top band. AP-D1's "changes shape
+  once" is not built (a page an agent publishes is a new app).
 - **Ran (labels in `reports/ios.md`):** the kit built for testing at each commit and alone at the frame's commit;
-  FieldHome 921 and FieldProduct 428 passed at the slice's tip; FieldWeb 66 of 67 (its `w2` row fails at the base too);
-  the walls, the iOS fixtures check, the agent catalog's literals and the web markers.
-- **Not verified:** nothing was seen on a screen, a simulator window or a device. No real share and no real kept store
-  (WebKit's removal replaced in the tests). A Release build and the app target were not built. A whole kit run on the
-  phone's branch after these commits (`ios-kit-tip-full-1`, 2026-12-04 04:13Z, exit 65; read from its log, since the
-  slice's report was written while it waited) failed four suites: the faint words' table, which still names
-  `AppsFolderViews.swift`, a file A3 moved (by reading, red on this tree too; mended on the phone's later slice); the
-  kit's words naming no one (comments of that later slice, not on this tree); SparkStar's stills, 58 of them past
-  their bound (19 at 48 points in the light look, 6 each at 30, 28 and 22 in each look), not read further; and FieldWeb's `w2` row, as at the base.
+  FieldHome 921 and FieldProduct 428 passed at the frame's tip; FieldWeb 66 of 67 (its `w2` row fails at the base too);
+  at the phone's last tip (`ios-r1-*`) FieldHome 935 and FieldProduct 433 passed, FieldWeb 67 of 68 (`w2`, as at the
+  base); the walls, the iOS fixtures check (`artifact-view.valid.json` mirrored into the kit), the agent catalog's
+  literals and the web markers.
+- **Not verified:** nothing was seen on a screen, a simulator window or a device. No real home: the apps' door was
+  read from a scripted door only, and no app loaded from a real origin through the phone's dials. No real share, no
+  real mark, no real dealt picture's fetch and no real kept store (WebKit's removal replaced in the tests). A Release
+  build and the app target were not built.
+- **The kit's whole runs, as known at these records.** The first (`ios-kit-tip-full-1`, 2026-12-04 04:13Z, exit 65,
+  read from its log; it read a working tree mid-change) failed four suites: the faint words' table, which still named
+  `AppsFolderViews.swift`, a file A3 moved (mended: "AP-3 mend: the faint words' table lets the folders' file go");
+  the kit's words naming no one (uncommitted comments of the phone's own, mended before their commit); SparkStar's
+  stills, 58 past their bound (19 at 48 points in the light look, 6 each at 30, 28 and 22 in each look), red the same
+  on the unchanged base build on this Mac's simulator (`ios-base-design-test-1`); and FieldWeb's `w2` row, red at the
+  base. The last (`ios-r1-full-1`, at the phone's own tip): 14 of 17 runs green; FieldDesign's SparkStar stills (as at
+  the base), FieldWeb's `w2` (as at the base) and FieldProduct's `RosterDialTests` timing row (2 of 8 runs under load;
+  25 of 25 alone on the base and on the tip). No whole kit run has been made on the stacked tip.
+- **BEING BUILT (at these records; the lead flips this line at the land):** builder ios's account of the three suites
+  still red on the kit's whole run (the kit's words, SparkStar's stills and FieldWeb's `w2`), read on the stacked tip.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
@@ -72349,25 +72400,39 @@ AT-D1 (b): the page proxy before the Mac's window. No pin moved: truffle-core 0.
   app-page-proxy (19); an Electron 45.6.0 probe with its own temp profile and loopback stand-ins (`win-probe-ds9-2`):
   tailnet names to the proxy and others direct on the app's partition, the default session untouched, the credential
   sent on the second ask, a site's own 401 not answered, a refused tunnel failing, a rotated credential re-asked once.
-- **Not verified:** any real mesh or E3. **Open:** whether E3 admits this Mac's OWN node is not determinable by reading
-  (the admission is in the sidecar, shipped stripped); a page's serve has no loopback address, so if it does not, this
-  Mac's own apps say "Can't reach" in their window, and Open in Browser stays in ⋯. A landing smoke on a linked Mac
-  that opens one of its own apps in its window settles it.
+- **Not verified:** any real mesh or E3. **Read, not measured:** E3 admits this Mac's own node. truffle v0.7.31's public
+  source lists this node itself first among the nodes its egress admits (`packages/sidecar-slim/egress.go`,
+  `netmapNodes`), as RFC 026 §3.2 says ("This node itself counts"); a page's serve has no loopback address, so this is
+  what lets this Mac's own apps open in their window. *Corrected 2026-12-04:* this said the admission could not be
+  determined by reading because the shipped sidecar is stripped; its public source settles it. **Owed:** one of this
+  Mac's own apps opened in its window on a linked Mac.
 
 ## IN-2 — the app's window: every open on the Mac is a window of its own, VibeField's strip over the page (M615)
 
-**(hashes at the land) · 3 commits, written 2026-12-04 (UTC), by subject:** "IN-2: one door for every open — fieldd asks
+**(hashes at the land) · 9 commits, written 2026-12-04 (UTC), by subject:** "IN-2: one door for every open — fieldd asks
 its shell for the app's own window (shell.openAppWindow), never the browser" · "IN-2: the strip — DESIGN.md's app window,
 the star glyph, and field-app's strip with its catalog plate" · "IN-2: main makes the window — the page on its own
-partition through the page proxy, VibeField's strip over it".
+partition through the page proxy, VibeField's strip over it" · "IN-2 mend: the window's row carries the page's dealt
+icon — the row builder's fourth argument, where two slices met" · "IN-2: the star of Favorites is the set's star — the
+shelf's FavoriteStar draws §13's `star`, filled by its host" · "IN-2: the window's contract meets the doors — one
+AppTarget and one key, the installer's state, Share's view, the versions, the picture" · "IN-2: the strip meets the
+doors — an app's picture and a page's preview, Share's own words, Install as App's rows, the versions' sheet" · "IN-2:
+main's window meets the doors — the installer's tile, Install as App, Share and its board, the versions, the star and
+Recent, the picture" · "IN-2 mend: a held row in ⋯ is words to be read — t3, as the frame's menu draws a row that
+waits, never t4".
 AW-D1…AW-D8 (a) of *The App Window*; ruling 1's R6. The first two commits are not green alone (the shell answers
 `shell.openAppWindow` only in the third); the series is proven at its tip.
 
 - **What a person can do:** open any app or page on the Mac and it opens in a window of its own, never the browser.
-  Its top 38 points are VibeField's strip on the page's own colour. The name opens the app's card inside the window
-  (who made it, on which desktop, the day; Share held with "Sharing isn't on this Mac yet"); the star right after the
-  name adds a page to Favorites and removes it; ⋯ holds Reload ⌘R and Open in Browser, with Versions… and Install as
-  App… greyed; a link to another site asks first; a desktop that does not answer says "Can't reach ‹desktop›" with Try
+  Its top 38 points are VibeField's strip on the page's own colour, an app's dealt picture by its name. The name opens
+  the app's card inside the window (an app's picture or a page's preview, who made it, on which desktop, the day).
+  Share is on the card: one press, then the code and the link with Copy link, Send… and Stop sharing, each state in
+  Share's own words (§9 "Share's words"), and "· Public" by the name follows a share made or stopped anywhere. The star
+  right after the name adds an app or a page to Favorites and removes it, by target. ⋯ holds Reload ⌘R, Open in
+  Browser, Install as App… (Installing…, then Installed with Remove; a refusal in the installer's own sentence; no row
+  where installing is not offered) and, for a published app, Versions…: a sheet of its versions, newest first, the one
+  on show marked, Show and Remove (a second press). An installed app opened from the Dock gets its window inside its
+  own tile. A link to another site asks first; a desktop that does not answer says "Can't reach ‹desktop›" with Try
   Again. ⌘W hides the window and keeps its page warm for 10 minutes; a window opens at the size and place it was left
   at; closing VibeField's own window leaves the app windows open and quitting closes them. Each app and page keeps its
   storage apart (`persist:vf-app-` and the target key's digest), with every permission denied, downloads, `window.open`
@@ -72377,9 +72442,23 @@ AW-D1…AW-D8 (a) of *The App Window*; ruling 1's R6. The first two commits are 
   window is made through; `openInShim` is the installer's way in. The strip's preload passes only a press named in
   `APP_WINDOW_ACTS`; the band is read in an isolated world; places are kept in `app-windows.json` (600, newest 256).
   The kit's 73rd glyph is `star`.
-- **Behind ports, each saying not yet:** Share in the card, Versions, Install as App, the installed app's open, and the
-  dealt icon on the card (`APP_WINDOW_PORTS_NOT_YET`); a page's preview on the card (R6) is not built (the fallback
-  squircle stands); an app's star in the window waits on `artifact.mark {target}` reaching the window's params.
+- **The wiring (the window meets its doors):** `AppWindowPorts` are main's own connection's doors now
+  (`app-window-ports.ts`): the installer's door read at each use, its changes moving an open window's ⋯; Share's
+  three doors with `artifact.share.subscribe` followed live (a window whose share left the board asks its own desktop
+  again); the versions' three doors, read while the sheet is open; the star by target for both kinds; and
+  `appOpenedMark(target)` for the one open the home never sees, a window an installed app's tile brings back.
+  `APP_WINDOW_PORTS_NOT_YET` stays each port's default, unused. The installer's `windows` is
+  `openInShim(target, …)`, on the partition the thing's window already had. The picture is fetched through the
+  thing's own partition (its page proxy), redirects refused, at most 256 KB within 5 s, taken only by its own first
+  bytes (PNG, JPEG, WebP), and handed to the strip as a data URL. The window's key, partition and place are
+  `appTargetKey`'s; the shelf's `FavoriteStar` draws §13's `star`; a held row's words in ⋯ stand in t3.
+- **The versions' sheet is the builder's, not a ruling:** no mark of the five pages draws it, so it is the smallest
+  honest list, in DESIGN.md §8 and §9 first (320 wide, "Version ‹n›" over "‹day› · by an agent / by you", On show,
+  Show, Remove with "Confirm remove", the reload after Show, "That version didn't change. Try again."). An open
+  question for James (ROADMAP §9).
+- **Still not yet:** Send… copies the link (no Mac share menu); a page shared from another desktop is read at each open
+  and when the board moves, never pushed between; `asleep` is composed by no reader; Versions… on an app another
+  desktop published lists its versions, but Show and Remove are local doors and say "That version didn't change."
 - **Ran (labels in `reports/win.md`):** the typechecks of contracts, fieldd, field-app and electron-shell's two;
   contracts' fixtures; fieldd's artifact-reveal, index-apps, shell-provider and page-proxy; electron-shell's
   app-window-policy (34), shell-provider and app-page-proxy; field-app's app window, glyphs, design-system and
@@ -72387,59 +72466,105 @@ AW-D1…AW-D8 (a) of *The App Window*; ruling 1's R6. The first two commits are 
   tree unchanged; an Electron 45.6.0 probe of the host alone (`win-probe-in2-4`): the page through a proxy that demands
   Basic, the strip 38 tall on the page's colour, the card and ⋯ growing the strip's view and back, the star asking
   Keep's door, a link out asked first, `window.open` null, partitions apart, a warm close and reopen without a reload,
-  "Can't reach" over the window, `openInShim` making its window, `closeAll` leaving none.
+  "Can't reach" over the window, `openInShim` making its window, `closeAll` leaving none. The wiring (`winwire-*`):
+  `pnpm gen` at its tip, the tree unchanged; the typechecks of contracts, fieldd, field-app and electron-shell's two;
+  contracts' fixtures (972) and app-install; fieldd's artifact-reveal and index-apps.e2e; electron-shell's
+  app-window-policy (39), app-window-ports (6), shell-provider (34) and app-page-proxy (19); field-app's app-window
+  (19), design-system, glyphs, ui-system-boundaries, apps-shelf and text-ramp (12); biome; the walls.
 - **Not verified:** the window under the product's full main (the shell provider's `openAppWindow`, the backstop, the
-  quit paths' `closeAll`), inside a real shim, over a real mesh, in light mode, in full screen (not built).
-  `pnpm build` and its verifiers were not run; `census:assert --strict` will be red until its baseline names the three
-  new outputs (the preload, the html and the strip's assets). `pnpm dev`'s new watch row has not run live. **Found:** a
+  quit paths' `closeAll`), inside a real shim, over a real mesh, in light mode, in full screen (not built). The
+  wiring ran in no Electron (no probe was ordered for it): the board's live follow, the picture's fetch through a real
+  partition and proxy, `openInShim` inside a real installed app, and Install and Remove from ⋯ against the real
+  installer are typechecked and read, not run; whether main's own connection holds `artifact.publish` for Show and
+  Remove is read from the door's scopes, not called. `pnpm build` and its verifiers were not run for the slice;
+  `census:assert --strict` is red until its baseline names the window's new outputs (the preload, the html and the
+  strip's assets; the baseline is updated at the end of the stack, M617). `pnpm dev`'s new watch row has not run
+  live. **Found:** a
   warm-hidden window is still a window, so `window-all-closed` waits up to 10 minutes after the last visible window
   closes; a quit cancelled at the census gate leaves the host quitting, so a later ⌘W destroys rather than hides until
   the next launch.
 
 ## IN-3 and IN-4 — Install as App: a small Mac app of its own, and VibeField's window in its tile (M616)
 
-**(hashes at the land) · 6 commits, written 2026-12-04 (UTC), by subject:** "IN-3: the app writer — Install as App
+**(hashes at the land) · 10 commits, written 2026-12-04 (UTC), by subject:** "IN-3: the app writer — Install as App
 writes a small Mac app of its own, Electron's loader signed ad hoc" · "IN-4: the window in its app — VibeField answers its
 installed apps and gives each its window, its tile and its menu bar" · "IN-3: the app writer's bound is tested — an
 install past APP_INSTALL.APPS_MAX is refused `full` and writes nothing" · "IN-3: install takes an AppTarget — an app or a
-page by its kind and its id, and a page is dealt when it is installed" · "IN-3: an installed page stays open — the
-settings document keeps what each Mac installed, and the serve reads it (AT-D2 (a))" · "IN-3: an installed app wears its
-dealt picture — main gives the installer its icon source" (the wiring).
-IN-D1 (a), IN-D2 (c) (Electron's own app shim), IN-D3 (a); AT-D2 (a).
+page by its kind and its id, and a page is dealt when it is installed" · "IN-3: an installed app wears its dealt
+picture — main gives the installer its icon source" (the wiring) · "IN-3: an installed page stays open — the settings
+document keeps what each Mac installed, and the serve reads it (AT-D2 (a))" · "IN-3 mend: the installer's icon port
+answers a face with no absent glyph — a deal without a glyph names none" · "IN-4: the installed apps' record is sealed —
+at custody's sealed level an entry counts only with a seal main made, and none counts outside the apps folder" · "IN-3:
+an installed copy follows its thing — fieldd tells its shell a moved title, and its own removal, never an absence" ·
+"IN-3: main carries fieldd's two facts to Install as App's door — a rename, or the Trash, never a delete".
+IN-D1 (a), IN-D2 (c) (Electron's own app shim), IN-D3 (a); AT-D2 (a); the lead's ruling 2.
 
-- **What a person can do: nothing on a screen yet.** ⋯'s Install as App… is IN-2's and greyed. Behind it, main can write
-  an app into `~/Applications/VibeField Apps` (a development build under its own user root): a copy of Electron's own
-  `app_shim_loader`, an Info.plist naming VibeField as its host, a host file, signed ad hoc; open it through
-  LaunchServices; accept it when it connects only if it passes four checks (its record by real path, the running
-  process's identifier and cdhash, the host file's sha256, `codesign --verify --strict` on disk); give it its own menu
-  bar; rename it, re-icon it with its dealt picture (IN-1), rewrite it after a moved or updated VibeField, and remove it
-  to the Trash. **An installed page stays open:** the settings document's `apps.installed` keeps what each Mac
-  installed (`system.shell.appsInstalled`, the whole set from main), and a made page's idle close reads it; the star
-  never does.
-- **Behind ports:** the window. Main passes `appWindowsUnbuilt(...)`, so an installed app that connects gets no window,
-  logs it and is told to quit; the hand-off to IN-2's `openInShim` is a wiring slice still running. Who says an app is
-  gone (`appRemoved(key)`, for an unpublish): nothing calls it yet.
+- **What a person can do (nothing of it seen on a screen):** from the app window's ⋯ (IN-2's, wired, M615), Install as
+  App…. Main writes an app into `~/Applications/VibeField Apps` (a development build under its own user root): a copy
+  of Electron's own `app_shim_loader`, an Info.plist naming VibeField as its host, a host file, signed ad hoc; open it
+  through LaunchServices; accept it when it connects only if it passes four checks (its record by real path, the
+  running process's identifier and cdhash, the host file's sha256, `codesign --verify --strict` on disk); give it its
+  own menu bar; rename it, re-icon it with its dealt picture (IN-1), rewrite it after a moved or updated VibeField,
+  and remove it to the Trash. An installed app opened from the Dock gets VibeField's window inside its own tile
+  (IN-2's `openInShim`, on the partition its window already had). **An installed page stays open:** the settings
+  document's `apps.installed` keeps what each Mac installed (`system.shell.appsInstalled`, the whole set from main),
+  and a made page's idle close reads it; the star never does. **An installed copy follows its thing:** when an app's
+  or a page's title moves, its Mac app is renamed (told once at each shell registration too, so a rename made while
+  VibeField was closed is caught; the same title moves nothing); when THIS desktop unpublishes one of its own apps
+  (the person's or an agent's), the copy quits and goes to the Trash, never deleted, logged by its bundle id and never
+  its title (`shell.apps.retitled`, `shell.apps.gone`, fieldd's `InstalledAppsFollow`, main's `toldByFieldd`).
+- **Gone is strict, and that is a debt:** another desktop's app is never told gone in this build (its replicated slice
+  carries no tombstone, and a slice without the app looks the same whether its person removed it or its origin
+  quarantined an unreadable file), and a page is never gone (nothing a person does removes one). Their installed copies
+  stay until their person removes them; a tombstone in the settings document would carry the act (ROADMAP §6). A fact
+  the shell cannot hear yet waits in memory and is lost if fieldd stops first.
+- **The record is sealed (the lead's ruling 2):** at custody's `sealed` level an entry counts only with its seal, an
+  HMAC-SHA256 under a key derived from custody's root (`CUSTODY.LABELS.installedApps`) over the entry's key, real path,
+  bundle id, cdhash, host file's and loader's digests and its target; step 1 at connect asks first whether the entry is
+  trusted, and an untrusted one is refused `unknown` with no menu and no window. At every level an entry whose bundle
+  is not directly in the apps folder, by real path, is not an entry. At `files` (development runs, smokes, unsigned
+  packages) there is no seal, and each start says so in one log line (`desktop.apps.unsealed`). A record from before
+  the seals holds no entry at `sealed`; the next Install of the same thing writes it again in its place. A replayed
+  entry, put back with its bundle from the Trash, is accepted and said. While custody's root cannot be had, the
+  entries are held untouched and an Install is refused `unavailable`.
 - **Ran (labels in `reports/shim.md`):** contracts' app-install, fixtures and registry; electron-shell's installed-apps
   bundle, writer (the bound, a page dealt at install), host, codesign (with an unpacked Electron 45.6.0) and lifecycle;
   fieldd's apps-installed, made-app-service, made-app-intents and settings-doc; the typechecks; biome; the walls;
   `pnpm gen`, the tree unchanged. A probe on Electron 45.6.0 with a stand-in host (`shim-probe-run-1`, before ruling 1's
   target shape): the app connected 0.42 s after it started, signed `adhoc,kill,restrict,runtime`; its window, made with
   `appShim`, belonged to the app's own process; a copy elsewhere was refused at step 1, another program at the recorded
-  place and a changed Info.plist at step 2, a changed host file at step 3.
+  place and a changed Info.plist at step 2, a changed host file at step 3. The seal (`shim-vt-seal-*`), red first (6 of
+  8 rows and the provider's before the code): the installed-apps seal, writer, host, bundle and codesign files, custody's
+  provider and keystore, lifecycle (155); contracts' custody, app-install and fixtures (941); the typechecks; biome; the
+  walls. The follow (`icons-gone-*` in `reports/icons.md`), red first in fieldd: apps-installed-follow and its e2e over a
+  real daemon (12; a published app installed here told its title, a rename and its unpublish; another desktop's app and
+  a restart told nothing), artifact-service, apps-installed, index-apps-mesh, shell-provider and its integration,
+  index-apps.e2e, dealt-icons.e2e and artifact-reveal; contracts' app-install, fixtures and registry (1,049); main's
+  installed-apps-follow over the real app writer on its stand-ins, shell-provider, installed-apps-host and -writer (78,
+  written after main's code, not red first); the typechecks; biome; the walls.
 - **Not verified:** nothing seen on a screen; VibeField's own main with the door started was never launched; a real
-  LaunchServices open and a real Trash; a packaged, Developer-ID-signed host of an ad hoc app; the quiet start; the stays-
-  open seam with a daemon running or across two desktops (it is held by unit rows and tsc). **Found (EL7):** the
-  record is a 0600 JSON file the same user can write, so a same-user program can add an entry naming its own ad hoc
-  bundle and pass all four checks, then own the native window of an app (see what it shows, press in it, Share among
-  them). The lead's ruling 2 seals the record (M617); not built.
+  LaunchServices open, a real rename and a real Trash; a packaged, Developer-ID-signed host of an ad hoc app; the quiet
+  start; the stays-open seam with a daemon running or across two desktops (it is held by unit rows and tsc). The seal:
+  no packaged, team-signed VibeField ran it, so the secret was never derived from a real custody root under the
+  Keychain; the probe was not re-run with it; custody's root locked at start has no test row of its own; an Install
+  landing while a leftover of the same thing still runs is not covered. The follow: no second Mac; a removal told while
+  no shell is registered, across a fieldd restart, is lost (the test covers the in-memory wait only).
+- **Found (EL7), and mended:** the record is a 0600 JSON file the same user can write, so a same-user program could add
+  an entry naming its own ad hoc bundle and pass all four checks, then own the native window of an app (see what it
+  shows, press in it, Share among them). The lead's ruling 2 seals the record, built above. *Corrected 2026-12-04:*
+  this entry said the seal was ruled and not built; "IN-4: the installed apps' record is sealed" builds it.
 
 ## The Apps Track — its rulings and seams: an app or a page, one AppTarget, the record's seal, and these records (M617)
 
-**(hashes at the land) · 3 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages ruled
-(PB, AP of Apps and Pages, AW, IN, AT)" (written 2026-12-03 23:40Z) · "AT: one AppTarget — the word for an app or a page
-is declared once, in contracts' app-target.ts" · "AT: the stack's first check, three mends — a test's import, a test's
-cast, and the layout vector's row" (written 2026-12-04 (UTC)) · the `docs:` commits of this ledger, the roadmap, DECISIONS
-and the doors pages.
+**(hashes at the land) · 7 commits and these records, by subject:** "docs: DECISIONS — the Apps Track's five pages
+ruled (PB, AP of Apps and Pages, AW, IN, AT)" (written 2026-12-03 23:40Z) · "AT: one AppTarget — the word for an app or
+a page is declared once, in contracts' app-target.ts" · "AT: the stack's first check, three mends — a test's import, a
+test's cast, and the layout vector's row" · "AT: the stack's imports in order — four files where two slices' import
+lines met" · "AT: gen on the stacked tip — the generated Rust and the layout the hand merges took from one side" · "AT:
+three counting tests name what the track added — the fourth custody label, the app writer's two system tools, the dealt
+icons' document" · "AT mend: the fixtures test imports the installer's shapes once — two slices each added the line"
+(written 2026-12-04 (UTC)) · the `docs:` commits of this ledger, the roadmap, DECISIONS, the doors pages, README and
+`.env.example`.
 
 - **The lead's ruling 1 (2026-12-04 01:01Z; the lead's reading of AP-D1 (a) and James's words of 2026-12-01, not his
   pick):** what shape a thing wears is decided by the door its row comes from. A row of the `artifact.*` doors
@@ -72447,8 +72572,8 @@ and the doors pages.
   its own desktop; a row of `index.apps.*` (`IndexApp`) is a PAGE and wears its preview as a card with its maker's seal,
   dealt only when it is installed as a Mac app. The star, Recent, Share, the Mac's window, the iPhone's frame and
   Install as App apply to both, each naming the thing by an `AppTarget`. A page an agent later publishes is a new app;
-  AP-D1's "changes shape once" is not built. **As built:** M610, M611, M613 (the phone still reads pages alone), M615
-  and M616 follow it.
+  AP-D1's "changes shape once" is not built. **As built:** M610, M611, M613 (the phone reads apps too, R5), M615 and
+  M616 follow it.
 - **One AppTarget:** `{kind: "app", artifactId} | {kind: "page", appId}` is declared once, in contracts'
   `app-target.ts` with `appTargetKey` (`app:<artifactId>` / `page:<appId>`); `publish.ts` (with `ShareTarget` as its
   alias), `app-install.ts` and the Mac shelf import it. The mark door's `ArtifactMarkTarget` keeps its own spelling of
@@ -72457,13 +72582,27 @@ and the doors pages.
   app's record is sealed. At custody's `sealed` level every entry carries an HMAC-SHA256 from a key derived from
   custody's root (key, real path, bundle id, cdhash, host file's and loader's digests, target), read first at connect
   and wherever the record is trusted; an entry's path is held to the apps folder at every level; at `files` there is
-  no seal and one log line says so; a record without seals is not entries. **Ruled, not built:** no commit of this tree
-  carries it.
-- **The stack's first check** (its own commit's message): the typechecks of design-kit, fieldd and electron-shell; 10,
-  10 and 7 of the stack's test files in fieldd, field-app and electron-shell; the walls; biome over 143 files; cargo fmt
-  and clippy; field-native's fixture parity and the mesh's lib tests: green at the commit before its three mends, which
-  were not run.
-- **Still running when these records were written (the lead amends the entries they change):** the window meeting the
-  installer, Share, Versions and the dealt icon (`openInShim`, the window's ports); publish meeting data (`ServedApps`
-  and the serve's `appApi`, with the stranded-serve mend); the installed copy following its app (`appRemoved`); the
-  record's seal (ruling 2); the phone reading apps (ruling 1's R5).
+  no seal and one log line says so; a record without seals is not entries. **Built** ("IN-4: the installed apps'
+  record is sealed", M616), with one case the ruling left open decided by its builder: while custody's root cannot be
+  had, the entries are held and an Install is refused `unavailable`. *Corrected 2026-12-04:* this said ruled and not
+  built; it was built after these records were first written.
+- **The lead's work:** the seven builders' branches stacked by cherry-pick and re-based onto main `6faba42c4`, hand
+  merges where two slices met, and the mends named "AT" and "mend" in the subjects above and in each slice's entry
+  (an import, a cast, a lost layout row, a fourth argument, a glyph's absent value, imports in order, a duplicate
+  import, the generated Rust and layout a merge took from one side, two fixtures in the formatter's shape).
+- **What single stages said before the proof, all on this Mac and none of them the proof:** the stack's first check
+  (its commit's message): the typechecks of design-kit, fieldd and electron-shell, 10, 10 and 7 of the stack's test
+  files, the walls, biome over 143 files, cargo fmt and clippy, the fixture parity and the mesh's lib tests, green at
+  the commit before its three mends. The first all-green whole check at the fifty-ninth commit (typecheck of eight
+  packages, the stack's test files, the walls, biome, the iOS fixtures, cargo fmt, clippy, the fixture parity, the
+  layout vector, the mesh's lib tests). At the seventy-eighth commit: cargo fmt, clippy and `cargo test --workspace`
+  green; `bundle:assert` and `check:bundled-plugins` green; `census:assert` red by 13 expected outputs (its baseline is
+  updated at the end of the stack); the whole TypeScript suite red in 8 counting tests of 5 projects, every one a
+  list counting what the track added on purpose: three mended by the lead ("AT: three counting tests…"), the window's
+  text ramp mended since ("IN-2 mend: a held row in ⋯…"), the publish slice's tool-plane rows and dev-runner's census
+  row not mended in the commits these records list. At the eighty-fifth commit: verify's cheap stages each green
+  (preflight, the walls, deps, retired names, the iOS fixtures, the web markers, the icons, `gen:check`) and the
+  stack's check green but for one duplicate import, mended ("AT mend: the fixtures test imports…").
+- **BEING BUILT (at these records; the lead flips this line at the land):** a published app names the session that
+  published it and its project, and the Mac's shelf and a session's stack read them: the app stands on its project's
+  island and in that session's pile (M611 and M612 say what these commits do without it).
