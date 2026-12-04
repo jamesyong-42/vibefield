@@ -8,7 +8,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { APP_WINDOW, type AppWindowAct, AppWindowFrame } from "@vibefield/contracts";
+import {
+  APP_WINDOW,
+  APP_WINDOW_SHARE_STATES,
+  type AppWindowAct,
+  AppWindowFrame,
+  SHARE_UNAVAILABLE_REASONS,
+} from "@vibefield/contracts";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -16,10 +22,12 @@ import { AppWindow, type AppWindowDoor, AppWindowView } from "../src/frame/apps/
 import {
   dayWords,
   faceWords,
+  installRows,
   madeByWords,
   refusedWords,
   shareWords,
   starWords,
+  versionWords,
 } from "../src/frame/apps/window/app-window-words";
 import {
   APP_WINDOW_FIXTURE,
@@ -47,7 +55,7 @@ afterEach(() => {
 function render(
   frame: AppWindowFrame,
   acts: AppWindowAct[] = [],
-  overlay?: "card" | "menu" | null,
+  overlay?: "card" | "menu" | "versions" | null,
 ) {
   act(() => {
     root.render(
@@ -97,10 +105,23 @@ describe("IN-2 — the strip", () => {
     expect(again.at(-1)).toEqual({ act: "favorite", on: false });
   });
 
-  it("draws no star for an app that cannot be a favorite (a live app)", () => {
-    const { favorite: _favorite, ...live } = APP_WINDOW_FIXTURE;
-    render(live);
+  it("draws no star where the open did not say whether it is one", () => {
+    const { favorite: _favorite, ...unsaid } = APP_WINDOW_FIXTURE;
+    render(unsaid);
     expect(host.querySelector(".vf-appwin-star")).toBeNull();
+  });
+
+  it("wears an app's dealt picture, and a page's fallback squircle in the strip with its preview on the card", () => {
+    render(APP_WINDOW_FIXTURE);
+    expect(host.querySelector(".vf-appwin-name img")?.getAttribute("src")).toMatch(
+      /^data:image\/png;base64,/,
+    );
+    const { frame, overlay } = appWindowFixture("page-card");
+    render(frame, [], overlay ?? null);
+    expect(host.querySelector(".vf-appwin-name img")).toBeNull();
+    expect(host.querySelector(".vf-appwin-card__preview img")?.getAttribute("src")).toBe(
+      frame.preview,
+    );
   });
 
   it("stands on the page's colour with the ink that reads on it, and on the window's ground before that", () => {
@@ -129,12 +150,27 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
     expect(acts.at(-1)).toEqual({ act: "overlay", open: false });
   });
 
-  it("says Share is not on this Mac yet, its button held, until the share door answers", () => {
-    render(APP_WINDOW_FIXTURE, [], "card");
+  it("says Share is not on this Mac yet, its button held, while the share door does not answer", () => {
+    render({ ...APP_WINDOW_FIXTURE, share: { state: "unready" } }, [], "card");
     const go = host.querySelector(".vf-appwin-card__go") as HTMLButtonElement | null;
     expect(go?.textContent).toContain("Share");
     expect(go?.disabled).toBe(true);
-    expect(host.querySelector(".vf-appwin-card__line")?.textContent).toContain("isn’t on this Mac");
+    expect(host.querySelector(".vf-appwin-card__need")?.textContent).toContain("isn’t on this Mac");
+  });
+
+  it("shares with one press that asks nothing more, and offers Tailscale's page only when the share names one", () => {
+    const acts = render(APP_WINDOW_FIXTURE, [], "card");
+    press(host.querySelector(".vf-appwin-card__go"));
+    expect(acts).toEqual([{ act: "share" }]);
+    const approval = appWindowFixture("share-approval");
+    const asked = render(approval.frame, [], "card");
+    expect(host.querySelector(".vf-appwin-card__need b")?.textContent).toBe(
+      "Allow sharing from Mac mini",
+    );
+    press(host.querySelector(".vf-appwin-card__go"));
+    expect(asked).toEqual([{ act: "share-allow" }]);
+    render({ ...APP_WINDOW_FIXTURE, share: { state: "needs-approval" } }, [], "card");
+    expect(host.querySelector(".vf-appwin-card__go")).toBeNull();
   });
 
   it("shows the QR code first once shared, with the link, Copy, Send… and Stop sharing", () => {
@@ -142,8 +178,9 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
     const share = host.querySelector(".vf-appwin-card__share");
     expect(share?.firstElementChild?.className).toBe("vf-appwin-card__qr");
     expect(host.querySelector(".vf-appwin-card__url span")?.textContent).toBe(
-      "https://mac-mini.tail-sample.ts.net/s/k7Pq2x9/",
+      "https://mac-mini.tail-sample.ts.net/s/k7pq2xzabcdefghijklmnopqrs/",
     );
+    expect(host.querySelector(".vf-appwin-card__need b")?.textContent).toBe("Shared");
     press(host.querySelector(".vf-appwin-card__url button"));
     const [send, stop] = host.querySelectorAll(".vf-appwin-card__acts button");
     press(send ?? null);
@@ -151,7 +188,7 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
     expect(acts).toEqual([{ act: "copy-link" }, { act: "send" }, { act: "share-stop" }]);
   });
 
-  it("holds Reload, Versions…, Open in Browser and Install as App…, each greyed while its door is not here", () => {
+  it("holds Reload, Versions… (a published app's), Open in Browser and Install as App…", () => {
     const acts = render(APP_WINDOW_FIXTURE, [], "menu");
     const rows = [...host.querySelectorAll(".vf-appwin-menu button")] as HTMLButtonElement[];
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -160,10 +197,75 @@ describe("IN-2 — the card, ⋯ and the ask", () => {
       "Open in Browser",
       "Install as App…",
     ]);
-    expect(rows.map((row) => row.disabled)).toEqual([false, true, false, true]);
+    expect(rows.map((row) => row.disabled)).toEqual([false, false, false, false]);
     press(rows[0] ?? null);
     press(rows[2] ?? null);
-    expect(acts).toEqual([{ act: "reload" }, { act: "browser" }]);
+    press(rows[3] ?? null);
+    expect(acts).toEqual([{ act: "reload" }, { act: "browser" }, { act: "install" }]);
+  });
+
+  it("has no Versions… for a page, and no Install row where installing is not offered", () => {
+    render(
+      {
+        ...APP_WINDOW_FIXTURE,
+        kind: "page",
+        versions: false,
+        install: { state: "unavailable", reason: "platform" },
+      },
+      [],
+      "menu",
+    );
+    const rows = [...host.querySelectorAll(".vf-appwin-menu button")].map((row) => row.textContent);
+    expect(rows).toEqual(["Reload⌘R", "Open in Browser"]);
+  });
+
+  it("says an installed app's state, with Remove, and holds the row while it runs", () => {
+    const acts = render(appWindowFixture("menu-installed").frame, [], "menu");
+    const rows = [...host.querySelectorAll(".vf-appwin-menu button")] as HTMLButtonElement[];
+    expect(rows.slice(-2).map((row) => [row.textContent, row.disabled])).toEqual([
+      ["Installed", true],
+      ["Remove", false],
+    ]);
+    press(rows.at(-1) ?? null);
+    expect(acts).toEqual([{ act: "remove" }]);
+    expect(installRows({ state: "installing" })).toEqual([{ label: "Installing…" }]);
+    expect(installRows({ state: "removing" })).toEqual([{ label: "Removing…" }]);
+  });
+
+  it("opens the versions' sheet from ⋯, marks the one on show, shows another, and removes one at a second press", () => {
+    const acts = render(APP_WINDOW_FIXTURE, []);
+    press(host.querySelector(".vf-appwin-more"));
+    const versions = [...host.querySelectorAll(".vf-appwin-menu button")].find(
+      (row) => row.textContent === "Versions…",
+    );
+    press(versions ?? null);
+    expect(acts).toEqual([{ act: "overlay", open: true }, { act: "versions" }]);
+    expect(host.querySelector(".vf-appwin-versions")?.textContent).toContain(
+      "Reading its versions…",
+    );
+    const said = render(appWindowFixture("versions").frame, [], "versions");
+    const rows = [...host.querySelectorAll(".vf-appwin-versions__rows li")];
+    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual([
+      "Version 3",
+      "Version 2",
+      "Version 1",
+    ]);
+    expect(rows[0]?.querySelector(".vf-appwin-versions__on")?.textContent).toBe("On show");
+    const [show, remove] = rows[1]?.querySelectorAll("button") ?? [];
+    press(show ?? null);
+    press(remove ?? null);
+    expect(remove?.textContent).toBe("Confirm remove");
+    press(remove ?? null);
+    expect(said).toEqual([
+      { act: "version-show", version: 2 },
+      { act: "version-drop", version: 2 },
+    ]);
+    expect(
+      versionWords({ version: 2, publishedAt: Date.UTC(2026, 11, 2, 12), by: "person" }),
+    ).toEqual({
+      name: "Version 2",
+      line: "Dec 2, 2026 · by you",
+    });
   });
 
   it("asks before a link leaves the app, and says the answer", () => {
@@ -192,23 +294,45 @@ describe("IN-2 — the faces and the words", () => {
     expect(host.querySelector(".vf-appwin-face button")).toBeNull();
   });
 
-  it("words every share state and every refusal, and says no Keep anywhere", () => {
-    for (const share of [
-      { state: "unready" },
-      { state: "off" },
-      { state: "opening" },
-      { state: "on", link: "https://a.ts.net/s/x/", code: "https://a.ts.net/s/x/" },
-      { state: "needs-approval" },
-      { state: "needs-https" },
-      { state: "unavailable" },
-      { state: "stopped" },
-    ] as const) {
-      const words = shareWords(share, "Mac mini");
-      expect(Object.values(words).length, share.state).toBeGreaterThan(0);
+  it("words every share state and every reason as §9 Share's words say, and says no Keep anywhere", () => {
+    for (const state of APP_WINDOW_SHARE_STATES) {
+      const words = shareWords({ state }, "Trip Planner", "Mac mini");
+      expect(Object.values(words).length, state).toBeGreaterThan(0);
       expect(JSON.stringify(words)).not.toMatch(/\bKeep\b|proxy|artifact|funnel|shim|partition/i);
     }
-    for (const refused of ["favorite", "share", "install", "open"] as const)
+    for (const reason of SHARE_UNAVAILABLE_REASONS) {
+      const words = shareWords({ state: "unavailable", reason }, "Trip Planner", "Mac mini");
+      expect(words.line ?? words.head, reason).toBeTruthy();
+    }
+    expect(
+      shareWords({ state: "unavailable", reason: "no-mesh" }, "Trip Planner", "Mac mini").line,
+    ).toBe("Mac mini isn’t connected right now. Trip Planner shares as soon as it is.");
+    expect(
+      shareWords(
+        { state: "unavailable", reason: "control", text: "Funnel is off." },
+        "A",
+        "Mac mini",
+      ),
+    ).toEqual({
+      head: "Tailscale can’t turn on sharing for Mac mini right now.",
+      line: "Funnel is off.",
+    });
+    expect(shareWords({ state: "opening" }, "A", "Mac mini").head).toBe("Opening the link…");
+    for (const refused of [
+      "favorite",
+      "share",
+      "install",
+      "remove",
+      "open",
+      "versions",
+      "version",
+    ] as const)
       expect(refusedWords({ refused, title: "Trip Planner", favorite: false })).toBeTruthy();
+    expect(
+      refusedWords({ refused: "install", installRefusal: "name-taken", title: "Trip Planner" }),
+    ).toBe(
+      "Couldn't install Trip Planner. Something in the VibeField Apps folder already has its name.",
+    );
     expect(starWords(false)).toBe("Add to Favorites");
     expect(madeByWords({ desktop: "Mac mini" })).toBe("On Mac mini");
     expect(dayWords(Date.UTC(2026, 11, 1, 12))).toBe("Dec 1, 2026");

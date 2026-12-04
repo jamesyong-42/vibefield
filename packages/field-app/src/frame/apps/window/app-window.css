@@ -165,6 +165,7 @@
 .vf-appwin[data-overlay="card"] .vf-appwin-name,
 .vf-appwin-more:hover,
 .vf-appwin[data-overlay="menu"] .vf-appwin-more,
+.vf-appwin[data-overlay="versions"] .vf-appwin-more,
 .vf-appwin-star[data-size="strip"]:hover {
   background: var(--vf-appwin-hover);
 }
@@ -230,6 +231,23 @@
   gap: 10px;
 }
 
+/* a page wears its preview on the card (R6): 64 by 40, corners 6, the hairline ring the shelf's card wears */
+.vf-appwin-card__preview {
+  overflow: hidden;
+  width: 64px;
+  height: 40px;
+  flex: none;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--vf-hairline);
+}
+
+.vf-appwin-card__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .vf-appwin-card__who {
   display: flex;
   min-width: 0;
@@ -266,7 +284,10 @@
 }
 
 .vf-appwin-card__need b {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   color: var(--vf-text-primary);
   font-weight: 600;
 }
@@ -291,17 +312,6 @@
 .vf-appwin-card__line {
   margin: 0;
   text-align: center;
-}
-
-.vf-appwin-card__wait {
-  display: flex;
-  height: 32px;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--vf-text-secondary);
-  font: 500 13px var(--vf-font-sans);
 }
 
 .vf-appwin-spin {
@@ -548,4 +558,74 @@
   .vf-appwin-star[data-pop="true"] svg {
     animation: none;
   }
+}
+
+/* the versions' sheet (PB-1): the card's place and material, 320 wide, its rows 44 tall */
+.vf-appwin-versions {
+  width: 320px;
+  margin-left: -160px;
+}
+
+.vf-appwin-versions__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-appwin-versions__rows li {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--vf-hairline);
+}
+
+.vf-appwin-versions__name {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.vf-appwin-versions__name b {
+  font: 600 13px / 17px var(--vf-font-sans);
+}
+
+.vf-appwin-versions__name span {
+  color: var(--vf-text-tertiary);
+  font: 400 12px / 16px var(--vf-font-sans);
+}
+
+.vf-appwin-versions__on {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vf-text-secondary);
+  font: 500 12px var(--vf-font-sans);
+  font-style: normal;
+}
+
+.vf-appwin-versions__acts {
+  display: flex;
+  gap: 6px;
+}
+
+.vf-appwin-versions__acts button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--vf-hairline);
+  color: var(--vf-text-primary);
+  font: 500 12px var(--vf-font-sans);
+}
+
+.vf-appwin-versions__acts button:enabled:hover {
+  background: var(--vf-hairline-strong);
+}
+
+.vf-appwin-versions__acts button:disabled {
+  opacity: 0.4;
 }

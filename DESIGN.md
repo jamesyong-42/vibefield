@@ -13453,7 +13453,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     ground (`--vf-appwin-ground`, white by day, #1C1C1E by night) with a hairline under it.
   - **The star is Keep, renamed** (AW-D7 (a)). Off, an outline in the quiet ink; on, filled in the band's ink, with a
     pop (scale .72 → 1.2 → 1, 380ms on the pop curve; none under Reduce Motion). It calls Keep's own door. It is
-    there only for an app that can be a favorite (a made app); a live app's window draws none.
+    there only for an app that can be a favorite (a made app); a live app's window draws none. *Corrected 2026-12-04
+    (IN-2 wiring; the Apps Track's ruling of 2026-12-04, R2): the star is on both kinds, an app and a page; it calls
+    the mark door by target (`artifact.mark {target, kept}`).*
   - **The name opens the app's card** (AW-D1 (a)), drawn INSIDE the window under the name, over the page: an installed
     app's window can hold no child window (IN-D2 (c)). 304 wide, 44 from the window's top, corners 14, padded 14 by 16,
     on `--vf-appwin-menu` with `--vf-shadow-appwin-card`, rising from 6 above at .98 in 200ms on the island curve. Its
@@ -13462,9 +13464,33 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     shared, the **QR code comes first** (AW-D5 (a); 136 square on a white plate padded 10, corners 16), then the link
     in mono 11.5 with **Copy**, then **Send…** and **Stop sharing**. Its foot is the day it was made. A press outside
     the card, or Escape, closes it.
+    *Added 2026-12-04 (IN-2 wiring; the ruling of 2026-12-04, R6):* an APP's icon is its dealt picture (AP-2), at 36 on
+    the card, 18 in the strip and 92 on a face; a PAGE wears its preview on the card instead, 64 × 40, corners 6, the
+    shelf card's hairline ring, and the fallback squircle in the strip and on a face (a page wears no icon). Either
+    stands as the fallback squircle until main has fetched it: main fetches it through the thing's own partition (the
+    strip's own session has no page proxy), at most `APP_WINDOW.PICTURE_BYTES` within `PICTURE_MS`, and hands the
+    strip its bytes. Share's states are Publish and Share's door (PB-2), each with its heading, line and act from §9
+    "Share's words": the heading 13/600 over its line, a spinner by **Opening the link…**, **Allow in Tailscale**
+    (outward) only when the share names Tailscale's page; the link's **Copy** says **Copy link**. The card and
+    "· Public" follow a share made or stopped anywhere: this desktop's board is followed live, and a window whose
+    share left the board asks its own desktop again.
   - **⋯ holds** Reload ⌘R · Versions… · Open in Browser · Install as App… (IN-D1 (a)), a glass menu 218 wide 36 from
     the top, rows 24 tall on 13/400, a press laying `--vf-select` under the row. A row whose door is not on this Mac
     yet stands greyed (Versions… until Publish and Share's versions, Install as App… until the installer).
+    *Corrected 2026-12-04 (IN-2 wiring):* both doors are here now. **Versions…** stands for a published app alone (a
+    page has no versions, and an app not published has none: no row). Install as App's rows follow the installer's
+    state, whole (`AppInstallState`): **Install as App…**; **Installing…** or **Removing…**, held, while it runs;
+    **Installed**, held, over **Remove**; and no row at all where installing is not offered (Windows, Linux, a build
+    with no app writer). Its refusals are the installer's own sentences (§9 "Install as App"), on the refusal capsule.
+  - **The versions' sheet** (PB-1; *added 2026-12-04, IN-2 wiring*; no ruled mark draws it, so this is the smallest
+    honest list). Versions… opens it where the card opens, as the card is drawn (the card's material, shadow and rise),
+    320 wide: **Versions** (14/600) over the app's name (12, tertiary), then the kept versions newest first, at most
+    `APP_WINDOW.VERSIONS_SHOWN` (20), each a row 44 tall over a hairline: **Version ‹n›** (13/600) over its day and
+    who published it (12, tertiary). The one on show says **On show** with `check` at 13 (12/500, secondary); every
+    other has **Show** and **Remove**, small capsules 24 tall on the hairline ink. Show makes it the one on show and
+    the page reloads to it; Remove asks a second press within 5 s (**Confirm remove**, the shelf's confirm time) and
+    then drops it. While a press waits its row says **Showing…** or **Removing…** and the other rows' acts hold. Until
+    the list is read the sheet says **Reading its versions…** with the spinner. A press outside, or Escape, closes it.
   - **The faces.** While the page is not shown, the window says why over its own ground, under the strip: the icon at
     92, the heading (15/600) and its line (13), and **Try Again** where it can help. "Opening on ‹desktop›…" waits 600ms
     (`APP_WINDOW.OPENING_FACE_MS`) before it speaks.
@@ -13478,7 +13504,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     VibeField's own window leaves it; quitting closes it. The Dock tile stays VibeField's until Install as App gives it
     its own (IN-D1 (a)). *Not built in IN-2:* full screen hiding the strip, and the size an app asks for in its
     manifest.
-  - The catalog shows the strip, the card, ⋯, the ask and the faces (Surfaces, "The app's window").
+  - The catalog shows the strip, the card, ⋯, the ask and the faces (Surfaces, "The app's window"); since 2026-12-04 also
+    a page's card with its preview, each Share state, Install as App's rows, the versions' sheet and an install's
+    refusal.
 - **The phone's search — a glass sheet over the field** (track SE, ruled 2026-11-06 from the page *The Bands
   Meter*: SE-D3, SE-D4 and SE-D5 A, and UM-D28 A; the drawing is `draft/profile-meters/round4/src/p6-psearch.js` and
   `search.css`, its sheet with chips). The phone's one search, the Peek's phone shape (§8 "Search — the Peek"): what
@@ -14795,19 +14823,26 @@ them.
   **Remove from Favorites** (its tooltip too). ⋯ is **More**. A shared app says **· Public** by its name.
 - **The card.** "Made by ‹agent› · ‹desktop›" ("On ‹desktop›" when no agent is known); its foot is the day ("Dec 1,
   2026"). **Share**, over "Anyone with the link can open it, from any phone or computer." Until sharing answers on this
-  Mac, **Share** is held and its line says "Sharing isn’t on this Mac yet. It comes with Publish and Share." While a
-  link is made, "Making its link…". Once for a Mac: "Once for ‹desktop›" over "Public links need one setting turned on
-  for your tailnet, in Tailscale.", **Turn on in Tailscale**, and "The card carries on by itself once it’s on."; HTTPS
-  off: **Turn on HTTPS in Tailscale**. Can't: "Public links can’t be made on ‹desktop› right now" over Tailscale's
-  own reason. Shared: **Copy**, **Send…**, **Stop sharing**, "Opens while ‹desktop› is awake." Stopped: "Stopped"
-  over "The old link and its QR code no longer open it."
+  Mac, **Share** is held and its line says "Sharing isn’t on this Mac yet." *Corrected 2026-12-04 (IN-2 wiring):* that
+  line said "It comes with Publish and Share." after it, true only until Publish and Share answered; and every other
+  state of Share on the card says §9 "Share's words", which governs (its words replaced the card's own drafts here:
+  "Making its link…", "Once for ‹desktop›", "Turn on in Tailscale", "Turn on HTTPS in Tailscale", "Public links can’t
+  be made on ‹desktop› right now", "Opens while ‹desktop› is awake." and the stopped line). Shared: **Copy link**
+  (Share's words), **Send…**, **Stop sharing**.
 - **⋯.** **Reload** ⌘R · **Versions…** · **Open in Browser** · **Install as App…** (**Installing…**, **Installed**).
+  *Since 2026-12-04:* **Removing…**, and **Remove** under **Installed** (§9 "Install as App" holds their sentences).
+- **The versions' sheet** (*added 2026-12-04*). **Versions** over ‹app› · **Version ‹n›** over "‹day› · by an agent"
+  or "‹day› · by you" · **On show** · **Show** · **Remove**, then **Confirm remove** · **Showing…** · **Removing…** ·
+  "Reading its versions…".
 - **The faces.** "Opening on ‹desktop›…"; "Can’t reach ‹desktop›" over "It isn’t answering."; with VibeField's own
   network not up, "Can’t reach ‹desktop›" over "This Mac isn’t connected to your devices right now."; **Try Again**.
 - **The ask.** "Open ‹site› in your browser?" over "‹app› is opening a page outside VibeField.", **Cancel**, **Open in
   Browser**.
 - **What did not go through.** "Couldn’t add ‹app› to Favorites." / "Couldn’t remove ‹app› from Favorites." ·
-  "Couldn’t share ‹app›." · "Couldn’t install ‹app›." · "Couldn’t open it in your browser."
+  "Couldn’t share ‹app›." · "Couldn’t install ‹app›." · "Couldn’t open it in your browser." *Since 2026-12-04:* an
+  install or a removal says the installer's own sentence for its refusal (§9 "Install as App"); the versions say
+  "Couldn’t read the versions of ‹app›." and, for a Show or a Remove that changed nothing, "That version didn’t
+  change. Try again."
 
 **The agents' words** (track AO, ruled 2026-10-27; AO-L8, no machinery on screen). One word per thing,
 in the Setup Assistant, Settings, History and the launcher alike. An **agent** is named by the

@@ -13,15 +13,19 @@ import "../made-apps.css";
 import "./app-window.css";
 import { MadeAppFallbackIcon } from "../MadeAppTile";
 import { madeAppInitial } from "../made-apps";
+import { SHELF_REMOVE_CONFIRM_MS } from "../shelf";
 import {
   askWords,
   dayWords,
   faceWords,
+  installRows,
   MENU_WORDS,
   madeByWords,
   refusedWords,
   shareWords,
   starWords,
+  VERSION_WORDS,
+  versionWords,
 } from "./app-window-words";
 
 // IN-2 (2026-12-03; AW-D1…D8 (a)) — THE APP'S WINDOW ON THE MAC: its strip, its card, ⋯ and its faces (DESIGN.md §8
@@ -36,8 +40,12 @@ import {
 //  - The card is drawn INSIDE the window, over the page (IN-D2 (c): an installed app's window holds no child window):
 //    its head (icon, name, who made it and where), Share at its head with the QR first once shared (AW-D4 (a),
 //    AW-D5 (a)), the day at its foot.
-//  - While a card, ⋯ or the link-out ask stands, the host grows this view over the page (`overlay`); a press outside
-//    them, or Escape, closes them.
+//  - While a card, ⋯, the versions' sheet or the link-out ask stands, the host grows this view over the page
+//    (`overlay`); a press outside them, or Escape, closes them.
+// IN-2 wiring (2026-12-04): an app wears its dealt picture and a page its preview on the card (R6, the fallback squircle
+// until main has fetched it); Share says §9 "Share's words"; ⋯ holds Install as App's rows by the installer's state
+// (none where it is not offered) and Versions… for a published app alone, which opens the versions' sheet in the
+// window as the card opens.
 
 export interface AppWindowDoor {
   /** The frame, now and at every change; answers its own stop. */
@@ -46,7 +54,7 @@ export interface AppWindowDoor {
   act(act: AppWindowAct): void;
 }
 
-type Overlay = "card" | "menu" | null;
+type Overlay = "card" | "menu" | "versions" | null;
 
 /** The window's document: the frame the door says, drawn by the shipping view. */
 export function AppWindow({ door }: { door: AppWindowDoor }): ReactElement | null {
@@ -57,13 +65,13 @@ export function AppWindow({ door }: { door: AppWindowDoor }): ReactElement | nul
   return <AppWindowView frame={frame} act={act} />;
 }
 
-/** One app's icon at a size: its dealt picture once the icons say one, else the fallback squircle. */
+/** One thing's icon at a size: an app's dealt picture once main has it, else (and for a page) the fallback squircle. */
 function AppIcon({ frame, size }: { frame: AppWindowFrame; size: number }): ReactElement {
   const style = { "--vf-appwin-icon": `${size}px` } as CSSProperties;
   return (
     <span className="vf-appwin-icon" style={style} aria-hidden="true">
-      {frame.iconUrl !== undefined ? (
-        <img src={frame.iconUrl} alt="" draggable={false} />
+      {frame.picture !== undefined ? (
+        <img src={frame.picture} alt="" draggable={false} />
       ) : (
         <MadeAppFallbackIcon
           initial={madeAppInitial({ title: frame.title, filename: "" })}
@@ -113,25 +121,25 @@ function Card({
   act: (a: AppWindowAct) => void;
 }): ReactElement {
   const share = frame.share;
-  const words = shareWords(share, frame.desktop);
+  const words = shareWords(share, frame.title, frame.desktop);
   const day = dayWords(frame.day);
   return (
     <div className="vf-appwin-card" role="dialog" aria-label={frame.title}>
       <div className="vf-appwin-card__head">
-        <AppIcon frame={frame} size={36} />
+        {frame.kind === "page" && frame.preview !== undefined ? (
+          <span className="vf-appwin-card__preview" aria-hidden="true">
+            <img src={frame.preview} alt="" draggable={false} />
+          </span>
+        ) : (
+          <AppIcon frame={frame} size={36} />
+        )}
         <div className="vf-appwin-card__who">
           <b>{frame.title}</b>
           <span>{madeByWords(frame)}</span>
         </div>
       </div>
-      <div className="vf-appwin-card__share">
-        {words.need !== undefined ? (
-          <p className="vf-appwin-card__need">
-            <b>{words.need.head}</b>
-            {words.need.line}
-          </p>
-        ) : null}
-        {share.state === "on" ? (
+      <div className="vf-appwin-card__share" data-share={share.state}>
+        {share.state === "on" && share.code !== undefined && share.link !== undefined ? (
           <>
             <div className="vf-appwin-card__qr">
               <SignInQr text={share.code} size={136} label={`QR code for ${share.link}`} />
@@ -139,25 +147,31 @@ function Card({
             <div className="vf-appwin-card__url">
               <span>{share.link}</span>
               <button type="button" onClick={() => act({ act: "copy-link" })}>
-                Copy
-              </button>
-            </div>
-            <div className="vf-appwin-card__acts">
-              <button type="button" onClick={() => act({ act: "send" })}>
-                <FieldGlyph name="outward" size={14} />
-                Send…
-              </button>
-              <button type="button" onClick={() => act({ act: "share-stop" })}>
-                Stop sharing
+                Copy link
               </button>
             </div>
           </>
         ) : null}
-        {words.wait !== undefined ? (
-          <p className="vf-appwin-card__wait">
-            <i className="vf-appwin-spin" aria-hidden="true" />
-            {words.wait}
+        {words.head !== undefined || words.line !== undefined ? (
+          <p className="vf-appwin-card__need">
+            {words.head !== undefined ? (
+              <b>
+                {words.wait === true ? <i className="vf-appwin-spin" aria-hidden="true" /> : null}
+                {words.head}
+              </b>
+            ) : null}
+            {words.line}
           </p>
+        ) : null}
+        {words.allow !== undefined ? (
+          <button
+            type="button"
+            className="vf-appwin-card__go"
+            onClick={() => act({ act: "share-allow" })}
+          >
+            <FieldGlyph name="outward" size={14} />
+            {words.allow}
+          </button>
         ) : null}
         {words.go !== undefined ? (
           <button
@@ -170,9 +184,106 @@ function Card({
             {words.go}
           </button>
         ) : null}
-        {words.line !== undefined ? <p className="vf-appwin-card__line">{words.line}</p> : null}
+        {share.state === "on" ? (
+          <div className="vf-appwin-card__acts">
+            <button type="button" onClick={() => act({ act: "send" })}>
+              <FieldGlyph name="outward" size={14} />
+              Send…
+            </button>
+            <button type="button" onClick={() => act({ act: "share-stop" })}>
+              Stop sharing
+            </button>
+          </div>
+        ) : null}
       </div>
       {day !== undefined ? <p className="vf-appwin-card__foot">{day}</p> : null}
+    </div>
+  );
+}
+
+/** The versions' sheet (PB-1): newest first, the one on show marked; another is shown with Show, or removed with a
+ * second press of Remove within the shelf's confirm time. */
+function Versions({
+  frame,
+  act,
+}: {
+  frame: AppWindowFrame;
+  act: (a: AppWindowAct) => void;
+}): ReactElement {
+  const list = frame.versionList;
+  const [armed, setArmed] = useState<number | null>(null);
+  useEffect(() => {
+    if (armed === null) return;
+    const timer = window.setTimeout(() => setArmed(null), SHELF_REMOVE_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+  return (
+    <div
+      className="vf-appwin-card vf-appwin-versions"
+      role="dialog"
+      aria-label={VERSION_WORDS.title}
+    >
+      <div className="vf-appwin-card__who">
+        <b>{VERSION_WORDS.title}</b>
+        <span>{frame.title}</span>
+      </div>
+      {list === undefined ? (
+        <p className="vf-appwin-card__need">
+          <b>
+            <i className="vf-appwin-spin" aria-hidden="true" />
+            {VERSION_WORDS.reading}
+          </b>
+        </p>
+      ) : (
+        <ul className="vf-appwin-versions__rows">
+          {list.rows.map((row) => {
+            const words = versionWords(row);
+            const current = row.version === list.current;
+            const busy = list.busy === row.version;
+            return (
+              <li key={row.version} data-current={current ? "true" : undefined}>
+                <div className="vf-appwin-versions__name">
+                  <b>{words.name}</b>
+                  <span>{words.line}</span>
+                </div>
+                {current ? (
+                  <em className="vf-appwin-versions__on">
+                    <FieldGlyph name="check" size={13} />
+                    {VERSION_WORDS.onShow}
+                  </em>
+                ) : busy ? (
+                  <em className="vf-appwin-versions__on">
+                    {armed === row.version ? VERSION_WORDS.removing : VERSION_WORDS.showing}
+                  </em>
+                ) : (
+                  <span className="vf-appwin-versions__acts">
+                    <button
+                      type="button"
+                      disabled={list.busy !== undefined}
+                      onClick={() => act({ act: "version-show", version: row.version })}
+                    >
+                      {VERSION_WORDS.show}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={list.busy !== undefined}
+                      onClick={() => {
+                        if (armed !== row.version) {
+                          setArmed(row.version);
+                          return;
+                        }
+                        act({ act: "version-drop", version: row.version });
+                      }}
+                    >
+                      {armed === row.version ? VERSION_WORDS.confirmRemove : VERSION_WORDS.remove}
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -181,47 +292,44 @@ function Menu({
   frame,
   act,
   close,
+  openVersions,
 }: {
   frame: AppWindowFrame;
   act: (a: AppWindowAct) => void;
   close: () => void;
+  openVersions: () => void;
 }): ReactElement {
   const press = (a: AppWindowAct) => () => {
     close();
     act(a);
   };
-  const install =
-    frame.install === "installing"
-      ? MENU_WORDS.installing
-      : frame.install === "installed"
-        ? MENU_WORDS.installed
-        : MENU_WORDS.install;
+  const install = installRows(frame.install);
   return (
     <div className="vf-appwin-menu" role="menu" aria-label="More">
       <button type="button" role="menuitem" onClick={press({ act: "reload" })}>
         {MENU_WORDS.reload}
         <kbd>⌘R</kbd>
       </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={!frame.versions}
-        onClick={press({ act: "versions" })}
-      >
-        {MENU_WORDS.versions}
-      </button>
+      {frame.versions ? (
+        <button type="button" role="menuitem" onClick={openVersions}>
+          {MENU_WORDS.versions}
+        </button>
+      ) : null}
       <hr />
       <button type="button" role="menuitem" onClick={press({ act: "browser" })}>
         {MENU_WORDS.browser}
       </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={frame.install !== "available"}
-        onClick={press({ act: "install" })}
-      >
-        {install}
-      </button>
+      {install.map((row) => (
+        <button
+          key={row.label}
+          type="button"
+          role="menuitem"
+          disabled={row.act === undefined}
+          onClick={row.act === undefined ? undefined : press({ act: row.act })}
+        >
+          {row.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -327,7 +435,18 @@ export function AppWindowView({
         </button>
       </div>
       {overlay === "card" ? <Card frame={frame} act={act} /> : null}
-      {overlay === "menu" ? <Menu frame={frame} act={act} close={() => open(null)} /> : null}
+      {overlay === "menu" ? (
+        <Menu
+          frame={frame}
+          act={act}
+          close={() => open(null)}
+          openVersions={() => {
+            open("versions");
+            act({ act: "versions" });
+          }}
+        />
+      ) : null}
+      {overlay === "versions" ? <Versions frame={frame} act={act} /> : null}
       {ask !== null ? (
         <div className="vf-appwin-ask" role="dialog" aria-label="A link out">
           <b>{ask.head}</b>

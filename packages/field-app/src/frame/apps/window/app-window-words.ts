@@ -1,8 +1,18 @@
-import type { AppWindowFrame, AppWindowShare } from "@vibefield/contracts";
+import {
+  APP_INSTALL_WORDS,
+  type AppInstallState,
+  type AppVersion,
+  type AppWindowFrame,
+  type AppWindowShare,
+  appInstallRefusalWords,
+  PUBLIC_SHARE,
+} from "@vibefield/contracts";
 
 // IN-2 (2026-12-03) — the app's window's words (DESIGN.md §9 "The app's window"). One place, so the strip, its card,
 // its menu and its faces say the same thing the catalog shows. Favorites is Keep renamed (AW-D7 (a)): no word here
-// says Keep.
+// says Keep. IN-2 wiring (2026-12-04): Share says §9 "Share's words" (one per `SHARE_STATES` value and
+// `PUBLIC_SHARE.REASON_*`), Install as App says contracts' `APP_INSTALL_WORDS` and `appInstallRefusalWords` (§9
+// "Install as App"), and the versions' sheet says §9 "The app's window"'s Versions line.
 
 /** The star's name for itself, said aloud and on its tooltip. */
 export function starWords(on: boolean): string {
@@ -16,7 +26,7 @@ export function madeByWords(frame: Pick<AppWindowFrame, "maker" | "desktop">): s
     : `Made by ${frame.maker} · ${frame.desktop}`;
 }
 
-/** The card's foot: the day it was made, as the Mac writes a date. */
+/** A day as the Mac writes a date ("Dec 1, 2026"). */
 export function dayWords(day: number | undefined): string | undefined {
   if (day === undefined) return undefined;
   return new Intl.DateTimeFormat("en-US", {
@@ -48,65 +58,133 @@ export function faceWords(frame: Pick<AppWindowFrame, "page" | "desktop">): {
   }
 }
 
-/** Share's words on the card, by its state. */
+/** Share's words on the card, by its state (DESIGN.md §9 "Share's words", each from its contract value):
+ *  - head: the state's own heading; line: what it means; go: the act that starts a share (Share);
+ *  - allow: Tailscale's page for allowing this Mac to share, present only when the share names one;
+ *  - wait: a share on its way (a spinner beside it). */
 export function shareWords(
   share: AppWindowShare,
+  app: string,
   desktop: string,
-): { need?: { head: string; line: string }; line?: string; wait?: string; go?: string } {
+): { head?: string; line?: string; go?: string; allow?: string; wait?: boolean } {
   switch (share.state) {
     case "unready":
-      return {
-        go: "Share",
-        line: "Sharing isn’t on this Mac yet. It comes with Publish and Share.",
-      };
+      return { go: "Share", line: "Sharing isn’t on this Mac yet." };
     case "off":
       return { go: "Share", line: "Anyone with the link can open it, from any phone or computer." };
     case "opening":
-      return { wait: "Making its link…" };
-    case "needs-approval":
       return {
-        need: {
-          head: `Once for ${desktop}`,
-          line: "Public links need one setting turned on for your tailnet, in Tailscale.",
-        },
-        go: "Turn on in Tailscale",
-        line: "The card carries on by itself once it’s on.",
-      };
-    case "needs-https":
-      return {
-        need: {
-          head: `Once for ${desktop}`,
-          line: "Public links need HTTPS, which your tailnet turns on in Tailscale.",
-        },
-        go: "Turn on HTTPS in Tailscale",
-      };
-    case "unavailable":
-      return {
-        need: {
-          head: `Public links can’t be made on ${desktop} right now`,
-          line: share.text ?? "Tailscale didn’t say why.",
-        },
-      };
-    case "stopped":
-      return {
-        need: { head: "Stopped", line: "The old link and its QR code no longer open it." },
-        go: "Share",
-        line: "Anyone with the link can open it, from any phone or computer.",
+        head: "Opening the link…",
+        line: "The first visit can take about a minute while the link reaches the internet.",
+        wait: true,
       };
     case "on":
-      return { line: `Opens while ${desktop} is awake.` };
+      return {
+        head: "Shared",
+        line: `Anyone with this link can open ${app}. They see the app, never your data.`,
+      };
+    case "stopped":
+      return { head: "Stopped", line: `This link no longer opens ${app}.`, go: "Share" };
+    case "needs-https":
+      return {
+        head: "Turn on HTTPS for Tailscale",
+        line: `Tailscale needs HTTPS turned on before a link can open outside your devices. ${app} shares as soon as it is.`,
+      };
+    case "needs-approval":
+      return {
+        head: `Allow sharing from ${desktop}`,
+        line: `Tailscale asks you once to let ${desktop} share links.`,
+        ...(share.enableUrl !== undefined ? { allow: "Allow in Tailscale" } : {}),
+      };
+    case "asleep":
+      return { line: `${desktop} is asleep. The link opens ${app} again when it wakes.` };
+    default:
+      return unavailableWords(share, app, desktop);
   }
 }
 
-/** ⋯'s rows. */
+/** Why a share cannot open now, by its reason (`PUBLIC_SHARE.REASON_*`); a reason this build does not know reads as
+ * the one that says try again. */
+function unavailableWords(
+  share: AppWindowShare,
+  app: string,
+  desktop: string,
+): { head?: string; line?: string; go?: string } {
+  switch (share.reason) {
+    case PUBLIC_SHARE.REASON_NOT_LINKED:
+      return { line: `Sign in to Tailscale on ${desktop} to share.` };
+    case PUBLIC_SHARE.REASON_NO_MESH:
+      return { line: `${desktop} isn’t connected right now. ${app} shares as soon as it is.` };
+    case PUBLIC_SHARE.REASON_NOT_SUPPORTED:
+      return {
+        line: `This version of VibeField on ${desktop} can’t share links. Update VibeField.`,
+      };
+    case PUBLIC_SHARE.REASON_CONTROL:
+      return {
+        head: `Tailscale can’t turn on sharing for ${desktop} right now.`,
+        ...(share.text !== undefined ? { line: share.text } : {}),
+      };
+    case PUBLIC_SHARE.REASON_NO_FILE:
+      return {
+        line: `${desktop} doesn’t keep a copy of this page yet. Open it there once, then share.`,
+      };
+    default:
+      return { line: "The link didn’t open. Try again.", go: "Share" };
+  }
+}
+
+/** ⋯'s rows. Install as App's are contracts' (`APP_INSTALL_WORDS`, §9 "Install as App"). */
 export const MENU_WORDS = {
   reload: "Reload",
   versions: "Versions…",
   browser: "Open in Browser",
   install: "Install as App…",
-  installing: "Installing…",
+  installing: APP_INSTALL_WORDS.installing,
+  removing: APP_INSTALL_WORDS.removing,
   installed: "Installed",
+  remove: "Remove",
 } as const;
+
+/** ⋯'s Install as App rows, by the installer's state: none when it is not offered on this system or in this build. */
+export function installRows(
+  install: AppInstallState,
+): { label: string; act?: "install" | "remove" }[] {
+  switch (install.state) {
+    case "available":
+      return [{ label: MENU_WORDS.install, act: "install" }];
+    case "installing":
+      return [{ label: MENU_WORDS.installing }];
+    case "removing":
+      return [{ label: MENU_WORDS.removing }];
+    case "installed":
+      return [{ label: MENU_WORDS.installed }, { label: MENU_WORDS.remove, act: "remove" }];
+    case "unavailable":
+      return [];
+  }
+}
+
+/** The versions' sheet (§9 "The app's window", Versions). */
+export const VERSION_WORDS = {
+  title: "Versions",
+  reading: "Reading its versions…",
+  onShow: "On show",
+  show: "Show",
+  remove: "Remove",
+  confirmRemove: "Confirm remove",
+  showing: "Showing…",
+  removing: "Removing…",
+} as const;
+
+/** One version's two lines: its number, and when and by whom it was published. */
+export function versionWords(row: Pick<AppVersion, "version" | "publishedAt" | "by">): {
+  name: string;
+  line: string;
+} {
+  return {
+    name: `Version ${row.version}`,
+    line: `${dayWords(row.publishedAt) ?? ""} · ${row.by === "agent" ? "by an agent" : "by you"}`,
+  };
+}
 
 /** The link-out ask. */
 export function askWords(host: string, title: string): { head: string; line: string } {
@@ -116,9 +194,9 @@ export function askWords(host: string, title: string): { head: string; line: str
   };
 }
 
-/** One line for an act that did not go through. */
+/** One line for an act that did not go through. Install as App's say why, in its own words. */
 export function refusedWords(
-  frame: Pick<AppWindowFrame, "refused" | "title" | "favorite">,
+  frame: Pick<AppWindowFrame, "refused" | "title" | "favorite" | "installRefusal">,
 ): string | undefined {
   switch (frame.refused) {
     case "favorite":
@@ -128,9 +206,17 @@ export function refusedWords(
     case "share":
       return `Couldn’t share ${frame.title}.`;
     case "install":
-      return `Couldn’t install ${frame.title}.`;
+    case "remove":
+      return (
+        appInstallRefusalWords(frame.installRefusal ?? "failed", frame.title, frame.refused) ??
+        undefined
+      );
     case "open":
       return "Couldn’t open it in your browser.";
+    case "versions":
+      return `Couldn’t read the versions of ${frame.title}.`;
+    case "version":
+      return "That version didn’t change. Try again.";
     default:
       return undefined;
   }
