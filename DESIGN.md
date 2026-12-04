@@ -13534,8 +13534,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     state, whole (`AppInstallState`): **Install as App…**; **Installing…** or **Removing…**, held, while it runs;
     **Installed**, held, over **Remove**; and no row at all where installing is not offered (Windows, Linux, a build
     with no app writer). Its refusals are the installer's own sentences (§9 "Install as App"), on the refusal capsule.
-    A held row's words are read (they say what is happening), so they stand in t3, as the frame's menu draws a row
-    that waits (§2.4); the IN-2 rows that stood greyed in t4 are gone with the doors that now answer.
+    *Since 2026-12-04 (AP-7b: an app and a page are two kinds):* a page's window has no Install row at all, ever: a
+    page is never installed as an app. A held row's words are read (they say what is happening), so they stand in t3,
+    as the frame's menu draws a row that waits (§2.4); the IN-2 rows that stood greyed in t4 are gone with the doors
+    that now answer.
   - **The versions' sheet** (PB-1; *added 2026-12-04, IN-2 wiring*; no ruled mark draws it, so this is the smallest
     honest list). Versions… opens it where the card opens, as the card is drawn (the card's material, shadow and rise),
     320 wide: **Versions** (14/600) over the app's name (12, tertiary), then the kept versions newest first, at most
@@ -14835,7 +14837,9 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   name." · "Couldn't install ‹app›. This Mac didn't accept it, and nothing was left behind." · "This VibeField can't
   install apps. Reinstalling VibeField fixes it." · "You've installed as many apps as VibeField holds. Remove one to
   install ‹app›." · "Couldn't install ‹app›." (anything else) · "‹app› isn't installed." · "Couldn't remove ‹app›."
-  Not on this system (Windows, Linux) or not in this build, ⋯ has no Install row at all. The installed app's own
+  Not on this system (Windows, Linux) or not in this build, ⋯ has no Install row at all. *Since 2026-12-04 (AP-7b):*
+  Install as App is for an APP alone. A page is never installed as an app: its window's ⋯ has no Install row, and no
+  shelf, card or menu on the Mac or the phone offers it, so no sentence is ever needed for it. The installed app's own
   menu bar holds the app's name, with macOS's own **About ‹app›**, **Hide ‹app›**, **Hide Others**, **Show All** and
   **Quit ‹app›**; **File** with **Close Window**; macOS's **Edit**; **View** with **Reload** (⌘R); and macOS's
   **Window**. Nothing in it reaches VibeField. Its About panel says, under the name, "Made in VibeField, which runs it
