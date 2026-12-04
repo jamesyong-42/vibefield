@@ -321,31 +321,23 @@ describe('the panel (DESIGN.md §8 "Chat\'s list")', () => {
     items: readonly NeedsItem[] = [],
   ) => ({ state: "ready", entries: sparkEntriesOf(sparks, board, { items }) }) as const;
 
-  it("moves the panel's live faces on ONE layer, as wide as where they stand and no wider (GP-1, 2026-12-03)", () => {
+  it("draws the panel's live faces each where it stands: the panel a plain stage, no layer of its own (GP-5b, 2026-12-03)", () => {
     mount(
       <ChatPanelView reading={ready([KIWI, VELA, NOVA], [VELA_ASKS])} chosen={null} now={NOW} />,
     );
-    // one stage, the panel: a second layer is a second context and a second frame's cost
+    // the panel keeps its stage's class, and the stage draws nothing over it: each live face has a canvas of its own
     const stages = [...(host?.querySelectorAll(".vf-spark-stage") ?? [])];
     expect(stages).toEqual([$(".vf-chat-panel")]);
-    expect(
-      $(".vf-chat-panel")?.querySelectorAll(":scope > canvas.vf-spark-stage-layer"),
-    ).toHaveLength(1);
+    expect($(".vf-chat-panel")?.querySelectorAll(":scope > canvas")).toHaveLength(0);
     // both places a face moves are in it: a row of the list, and the thread's head
     expect($(".vf-chat-row .vf-spark-face")).not.toBeNull();
     expect($(".vf-chat-thread-head > .vf-spark-face")).not.toBeNull();
-    // the layer spans the list's column and the head's face beside it (24 of padding, 40, 16 for a hop): its area
-    // is its memory
+    // GP-1's narrowed layer retired with the layer
     const css = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), "../src/chat/chat.css"),
       "utf8",
     );
-    expect(css).toContain("--vf-chat-list-width: 272px;");
-    expect(css).toContain("grid-template-columns: var(--vf-chat-list-width) minmax(0, 1fr);");
-    expect(css).toMatch(
-      /\.vf-chat-panel > \.vf-spark-stage-layer \{\s*inline-size: calc\(var\(--vf-chat-list-width\) \+ 80px\);\s*\}/u,
-    );
-    expect(css).toMatch(/\.vf-chat-thread-head \{[^}]*padding: 0 18px 0 24px;/u);
+    expect(css).not.toContain("vf-spark-stage-layer");
   });
 
   it("lists the sparks newest activity first, each its face, its name, its time and its word", () => {

@@ -17,7 +17,7 @@ export {
   sparkFaceScale,
 } from "./engine";
 export { type FlatStarShape, flatStar } from "./flat-star";
-export { stageDraws } from "./gpu/frame-limit";
+export { type SparkFaceLog, setSparkFaceLog } from "./gpu/stage-client";
 export {
   SparkHatch,
   type SparkHatchHandle,
@@ -57,4 +57,4 @@ export {
   type SparkStatus,
   sparkStatusWord,
 } from "./statuses";
-export { drawStill, FREE_FACE_ROOM, type StillFace, stillKey } from "./stills";
+export { FREE_FACE_ROOM, type StillFace, stillKey } from "./stills";

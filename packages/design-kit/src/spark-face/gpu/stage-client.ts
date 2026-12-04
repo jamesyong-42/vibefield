@@ -61,6 +61,8 @@ export interface SparkStageClient {
   ): LiveFaceHandle | null;
   /** The face's still, an object URL; null where none can be made (the face is then the flat star). */
   still(face: StillFace): Promise<string | null>;
+  /** The same still's PNG bytes, for a host that draws only a `data:` picture (`picture.ts`). */
+  picture(face: StillFace): Promise<Blob | null>;
   /** The still already kept for the face, at once; undefined where there is none yet. */
   kept(face: StillFace): string | undefined;
 }
@@ -101,11 +103,19 @@ const KEEP = 256;
 /** Two losses closer than this: the faces are flat until the window reloads. */
 const LOSSES_MS = 10_000;
 
+/** A still kept: its PNG and the object URL the page shows it by. */
+interface Kept {
+  readonly url: string;
+  readonly picture: Blob;
+}
+
 interface Asked {
   readonly face: StillFace;
   readonly ratio: number;
-  readonly promise: Promise<string | null>;
-  readonly answer: (url: string | null) => void;
+  readonly kept: Promise<Kept | null>;
+  /** its URL, once: every face that asks for the same key waits on the same promise */
+  readonly url: Promise<string | null>;
+  readonly answer: (kept: Kept | null) => void;
 }
 
 const messageOf = (error: unknown): string =>
@@ -120,8 +130,8 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
   let ids = 0;
   /** this generation's live faces, by id: their box */
   const live = new Map<number, { size: number }>();
-  /** the stills' pictures by key, the oldest first */
-  const pictures = new Map<string, string>();
+  /** the stills by key, the oldest first */
+  const pictures = new Map<string, Kept>();
   /** the stills asked for and not yet answered, by key */
   const asked = new Map<string, Asked>();
   /** a still sent to this generation's worker: its key, by id */
@@ -147,7 +157,7 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
     queued = [];
     for (const still of asked.values()) still.answer(null);
     asked.clear();
-    env.log("spark-face.flat", `Spark faces are drawn as the flat star: ${why}`);
+    env.log("renderer.spark_face.flat", `Spark faces are drawn as the flat star: ${why}`);
     set({ ...snapshot, phase: "flat" });
   }
 
@@ -163,7 +173,7 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
     }
     lastLoss = at;
     env.log(
-      "spark-face.lost",
+      "renderer.spark_face.lost",
       `The spark faces' GPU device was lost (${why}); they move to a new one`,
     );
     // every still not yet answered is asked of the next worker
@@ -221,21 +231,21 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
     return made;
   }
 
-  function keep(key: string, url: string): void {
+  function keep(key: string, still: Kept): void {
     pictures.delete(key);
-    pictures.set(key, url);
+    pictures.set(key, still);
     for (const [oldest, gone] of pictures) {
       if (pictures.size <= KEEP) break;
       pictures.delete(oldest);
-      env.pictures.revoke(gone);
+      env.pictures.revoke(gone.url);
     }
   }
 
-  /** The picture kept by `key`, now the newest kept. */
-  function touch(key: string): string | undefined {
-    const url = pictures.get(key);
-    if (url !== undefined) keep(key, url);
-    return url;
+  /** The still kept by `key`, now the newest kept. */
+  function touch(key: string): Kept | undefined {
+    const still = pictures.get(key);
+    if (still !== undefined) keep(key, still);
+    return still;
   }
 
   function answered(id: number, picture: Blob | null): void {
@@ -249,9 +259,9 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
       still.answer(null);
       return;
     }
-    const url = env.pictures.create(picture);
-    keep(key, url);
-    still.answer(url);
+    const kept: Kept = { url: env.pictures.create(picture), picture };
+    keep(key, kept);
+    still.answer(kept);
   }
 
   function schedule(): void {
@@ -271,6 +281,33 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
       });
       if (stills.length > 0) send({ type: "stills", stills });
     });
+  }
+
+  /** The face's still: kept, waiting, or asked for now and sent with the rest of this task's. */
+  function ask(face: StillFace): Pick<Asked, "kept" | "url"> {
+    const ratio = env.ratio();
+    const key = stillKey(face, ratio);
+    const kept = touch(key);
+    if (kept !== undefined) return { kept: Promise.resolve(kept), url: Promise.resolve(kept.url) };
+    if (snapshot.phase === "flat")
+      return { kept: Promise.resolve(null), url: Promise.resolve(null) };
+    const waiting = asked.get(key);
+    if (waiting) return waiting;
+    let answer: (kept: Kept | null) => void = () => {};
+    const promise = new Promise<Kept | null>((resolve) => {
+      answer = resolve;
+    });
+    const still: Asked = {
+      face,
+      ratio,
+      kept: promise,
+      url: promise.then((made) => made?.url ?? null),
+      answer,
+    };
+    asked.set(key, still);
+    queued.push(key);
+    schedule();
+    return still;
   }
 
   if (!env.supported()) flat("this window cannot hand a canvas to a worker that draws with WebGPU");
@@ -320,25 +357,9 @@ export function createSparkStageClient(env: SparkStageEnv): SparkStageClient {
       };
     },
 
-    still(face) {
-      const ratio = env.ratio();
-      const key = stillKey(face, ratio);
-      const url = touch(key);
-      if (url !== undefined) return Promise.resolve(url);
-      if (snapshot.phase === "flat") return Promise.resolve(null);
-      const waiting = asked.get(key);
-      if (waiting) return waiting.promise;
-      let answer: (url: string | null) => void = () => {};
-      const promise = new Promise<string | null>((resolve) => {
-        answer = resolve;
-      });
-      asked.set(key, { face, ratio, promise, answer });
-      queued.push(key);
-      schedule();
-      return promise;
-    },
-
-    kept: (face) => touch(stillKey(face, env.ratio())),
+    still: (face) => ask(face).url,
+    picture: (face) => ask(face).kept.then((kept) => kept?.picture ?? null),
+    kept: (face) => touch(stillKey(face, env.ratio()))?.url,
   };
 }
 

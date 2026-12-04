@@ -9,12 +9,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { loadSparklings, type Sparklings, type SparkRgb } from "./engine";
+import { type LiveFaceHandle, useSparkStageClient } from "./gpu/stage-client";
 import { flatStarFigure } from "./picture";
-import { type LiveFaceHandle, useSparkStage } from "./stage";
 import type { SparkStatus } from "./statuses";
-import { drawStill, FREE_FACE_ROOM } from "./stills";
+import { FREE_FACE_ROOM } from "./stills";
 import { surfaceBehind, useThemeTurns } from "./surface";
 import "./spark-face.css";
 
@@ -24,8 +25,10 @@ import "./spark-face.css";
 // stays inside the face (S-2). The face expresses and the word certifies (S-3): this draws the face,
 // and the composition sets the status's word beside it, or hands it here as the accessible name.
 //
-// A face that is not moving is a still, drawn once and kept; a live face moves on its stage's layer
-// (./stage.tsx). Without WebGL2 a face is the flat star — never a blank.
+// GP-5b (2026-12-03): a live face draws on a canvas of its own, half again its box and centred on it, which the
+// window's one worker draws with WebGPU (./gpu/stage-client.ts); its own observer says when it is on screen. A face
+// that is not moving is a still, made by the same worker and shown as a picture. Where the faces cannot draw on
+// WebGPU, a face is the flat star — never a blank.
 
 /** "flat": the faces inside draw as the flat star — the face's one adapter, for the catalog's flat
  * specimen and the tests. The product never sets it. */
@@ -45,11 +48,12 @@ export function SparkFaceRenderer({
 
 let loaded: Sparklings | undefined;
 
-/** The engine once it is here: null while it loads, "failed" when it cannot. */
-function useSparklings(): Sparklings | "failed" | null {
+/** The page's engine for the flat star, loaded only once a face is flat: null while it loads, "failed" when it
+ * cannot. */
+function useSparklings(wanted: boolean): Sparklings | "failed" | null {
   const [engines, setEngines] = useState<Sparklings | "failed" | null>(() => loaded ?? null);
   useEffect(() => {
-    if (engines !== null) return;
+    if (!wanted || engines !== null) return;
     let mounted = true;
     loadSparklings().then(
       (found) => {
@@ -63,7 +67,7 @@ function useSparklings(): Sparklings | "failed" | null {
     return () => {
       mounted = false;
     };
-  }, [engines]);
+  }, [wanted, engines]);
   return engines;
 }
 
@@ -78,13 +82,13 @@ export interface SparkFaceProps {
   size: number;
   /** on its disc — the default — or free */
   framed?: boolean | undefined;
-  /** moves (blinks, gaze, its status's motion) inside a SparkStage; elsewhere it is a still */
+  /** moves (blinks, gaze, its status's motion) on a canvas of its own; else it is a still */
   live?: boolean | undefined;
   /** the accessible name where no words sit beside it; without it the face is decorative */
   label?: string | undefined;
   /** whether its STILL wears its props; absent, the engine's own way (free with them, on its disc without). A live
-   * face on a SparkStage is the stage's, which this does not reach. The desk's at-work star, always a still here, sets
-   * it by its switch (item 550, 2026-11-18; DESIGN.md §2.10) */
+   * face is the engine's own way, which this does not reach. The desk's at-work star, always a still here, sets it by
+   * its switch (item 550, 2026-11-18; DESIGN.md §2.10) */
   props?: boolean | undefined;
   className?: string | undefined;
 }
@@ -101,8 +105,8 @@ export function SparkFace({
 }: SparkFaceProps): ReactElement {
   const box = useRef<HTMLSpanElement>(null);
   const rendering = useContext(RenderingContext);
-  const stage = useSparkStage();
-  const engines = useSparklings();
+  const client = useSparkStageClient();
+  const stage = useSyncExternalStore(client.subscribe, client.state, client.state);
   useThemeTurns();
 
   // the ground behind the face, read where it sits after every render: a selected row, a turned theme
@@ -112,49 +116,101 @@ export function SparkFace({
     setCut((held) => (sameRgb(held, ground) ? held : ground));
   });
 
-  // live on a stage that moves faces: the layer draws it, and this box only holds its place
-  const [moving, setMoving] = useState(false);
+  // live: its own canvas, handed to the window's worker. Past 64 live faces, or for a canvas that cannot be handed
+  // over, it is a still. A new seed or frame, or a new generation after a lost device, is a fresh canvas: a canvas
+  // handed over is never handed again.
+  const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<LiveFaceHandle | null>(null);
-  // a new status moves the face it has, by the engine's springs; a new seed, size or frame is a new face
+  /** the ground the worker has for it: said again only when its render reads another */
+  const said = useRef<SparkRgb | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const lives = live && rendering === "auto" && stage.phase !== "flat" && !refused;
+  // a new status or size moves the face it has; read by the mount, which they do not remount
   const statusNow = useRef(status);
+  const sizeNow = useRef(size);
   useLayoutEffect(() => {
     statusNow.current = status;
     handle.current?.feel(status);
   }, [status]);
-  const joins = live && rendering === "auto" && typeof stage === "object";
   useLayoutEffect(() => {
-    if (!joins || typeof stage !== "object" || !box.current) return;
-    const joined = stage.join(box.current, { seed, status: statusNow.current, size, framed });
-    handle.current = joined;
-    setMoving(joined !== null);
+    sizeNow.current = size;
+    handle.current?.size(size);
+  }, [size]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new generation is a fresh canvas (its key) to hand over
+  useLayoutEffect(() => {
+    const drawn = canvas.current;
+    if (!lives || !drawn || !box.current) return;
+    const ground = surfaceBehind(box.current);
+    const face = client.mountFace(drawn, {
+      seed,
+      status: statusNow.current,
+      size: sizeNow.current,
+      framed,
+      cut: ground,
+    });
+    if (!face) {
+      setRefused(true);
+      return;
+    }
+    said.current = ground;
+    handle.current = face;
+    setMoving(true);
+    // on screen or not is the face's own to say, its canvas cut and covered as the page's elements are
+    const seen =
+      typeof IntersectionObserver === "function"
+        ? new IntersectionObserver((entries) => {
+            const now = entries.at(-1);
+            if (now?.isIntersecting) face.show();
+            else face.hide();
+          })
+        : null;
+    if (seen) seen.observe(drawn);
+    else face.show();
     return () => {
-      joined?.leave();
+      seen?.disconnect();
+      face.leave();
       handle.current = null;
       setMoving(false);
     };
-  }, [joins, stage, seed, size, framed]);
-  // a live face's ground is its stage's to draw: said when this render read a new one (GP-1, 2026-12-03)
+  }, [lives, client, stage.generation, seed, framed]);
   useLayoutEffect(() => {
-    if (cut !== null) handle.current?.ground(cut);
+    if (cut === null || !handle.current || sameRgb(said.current, cut)) return;
+    said.current = cut;
+    handle.current.ground(cut);
   }, [cut]);
 
-  // a still: drawn once and kept, or null where the window has no WebGL2 (the flat star)
+  // a still: made by the worker and kept, shown at once where it is kept; null where none can be made (the flat star)
   const [picture, setPicture] = useState<string | null | undefined>(undefined);
-  const stills =
-    rendering === "auto" &&
-    !moving &&
-    !(live && stage === "waiting") &&
-    typeof engines === "object";
+  const stills = rendering === "auto" && !lives && stage.phase !== "flat";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new generation asks again for a still not yet made
   useLayoutEffect(() => {
-    if (!stills || engines === null || cut === null) return;
-    setPicture(drawStill(engines, { seed, status, size, framed, cut, props }));
-  }, [stills, engines, seed, status, size, framed, cut, props]);
+    if (!stills || cut === null) return;
+    const face = { seed, status, size, framed, cut, props };
+    const kept = client.kept(face);
+    setPicture(kept);
+    if (kept !== undefined) return;
+    let current = true;
+    client.still(face).then((made) => {
+      if (current) setPicture(made);
+    });
+    return () => {
+      current = false;
+    };
+  }, [stills, client, stage.generation, seed, status, size, framed, cut, props]);
 
-  const flat =
-    typeof engines === "object" &&
-    engines !== null &&
-    (rendering === "flat" || (stills && picture === null));
-  const drawn = moving ? "stage" : flat ? "flat" : stills && picture ? "still" : "waiting";
+  const flat = rendering === "flat" || stage.phase === "flat" || (stills && picture === null);
+  const engines = useSparklings(flat);
+  const flatDrawn = flat && typeof engines === "object" && engines !== null;
+  const drawn = lives
+    ? moving && stage.phase === "ready"
+      ? "stage"
+      : "waiting"
+    : flatDrawn
+      ? "flat"
+      : stills && picture
+        ? "still"
+        : "waiting";
 
   return (
     <span
@@ -170,6 +226,13 @@ export function SparkFace({
       }
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
+      {lives ? (
+        <canvas
+          key={`${stage.generation}:${seed}:${framed ? "framed" : "free"}`}
+          ref={canvas}
+          className="vf-spark-face-live"
+        />
+      ) : null}
       {drawn === "still" && picture ? (
         <img className="vf-spark-face-picture" src={picture} alt="" draggable={false} />
       ) : null}

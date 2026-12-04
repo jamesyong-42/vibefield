@@ -1,12 +1,15 @@
 import { SPARK_FRAME, type Sparklings, sparkFaceScale } from "./engine";
 import { type FlatStarEye, flatStar } from "./flat-star";
-import { drawStill, type StillFace, stillKey } from "./stills";
+import { sparkStageClient } from "./gpu/stage-client";
+import { stageRatio } from "./gpu/stage-protocol";
+import { type StillFace, stillKey } from "./stills";
 
-// A face as a picture a host draws (DESIGN.md §2.10; TH-3, 2026-11-19): the still the window's one canvas
-// draws, or, where the window has no WebGL2, the flat star as an SVG picture. Either way it is a
-// `data:image/…` URL, so a view draws it without fetching anything, and it is never a blank. A view
-// draws a host's picture inside its own box, so a free face is drawn edge to edge, with no room for its
-// props (DESIGN.md §2.10's Godview row): its star fills the box at its own size.
+// A face as a picture a host draws (DESIGN.md §2.10; TH-3, 2026-11-19): the face's still, or, where the
+// faces cannot draw, the flat star as an SVG picture. Either way it is a `data:image/…` URL, so a view
+// draws it without fetching anything, and it is never a blank. A view draws a host's picture inside its
+// own box, so a free face is drawn edge to edge, with no room for its props (DESIGN.md §2.10's Godview
+// row): its star fills the box at its own size. Since GP-5b (2026-12-03) the still is made by the
+// window's faces' worker (./gpu/stage-client.ts), off the main thread, so the picture is a promise.
 
 /** A face's picture. The same key promises the same picture. */
 export interface SparkPicture {
@@ -57,24 +60,36 @@ export function flatStarFigure(
   };
 }
 
-/** The face's picture: its still, or its flat star where the window has no WebGL2. Null only for a
- * seed whose palette the engine does not hold, so the host draws no picture rather than a blank. */
-export function sparkPicture(
+/** The face's picture: its still, or its flat star where the faces cannot draw. Null only for a seed
+ * whose palette the engine does not hold, so the host draws no picture rather than a blank. */
+export async function sparkPicture(
   engines: Sparklings,
   face: Omit<StillFace, "room">,
-): SparkPicture | null {
+): Promise<SparkPicture | null> {
   const edgeToEdge: StillFace = { ...face, room: 1 };
-  const still = drawStill(engines, edgeToEdge);
-  if (still !== null) {
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    return { key: `still|${stillKey(edgeToEdge, pixelRatio)}`, image: still };
-  }
+  const still = await sparkStageClient().picture(edgeToEdge);
+  if (still !== null)
+    return {
+      key: `still|${stillKey(edgeToEdge, stageRatio(window.devicePixelRatio))}`,
+      image: await dataUrlOf(still),
+    };
   const figure = flatStarFigure(engines, face);
   if (figure === null) return null;
   return {
     key: ["flat", face.seed, face.size, face.framed ? "framed" : "free"].join("|"),
     image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(flatStarSvg(figure, face))}`,
   };
+}
+
+/** A still's PNG as a `data:` URL, read where it is: no fetch, which the window's policy does not admit for an
+ * object URL. */
+function dataUrlOf(picture: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(picture);
+  });
 }
 
 const escaped = (value: string): string =>

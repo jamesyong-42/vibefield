@@ -4,6 +4,9 @@
 // paint and the reveal gates on it plus document warmth. Nothing outside the
 // boot layer may import this module statically (that would drag the world back
 // into the initial graph — the bundle assertion enforces it).
+import { setSparkFaceLog } from "@vibefield/design-kit/spark-face";
+import { getRendererLogger } from "./logging";
+
 export { FielddProvider } from "@vibefield/fieldd-client/react";
 export { DocManager } from "./doc-manager";
 export { FieldView } from "./field";
@@ -14,3 +17,9 @@ export { prepareFieldPlugins } from "./field-engine";
 // TP-S3/G23: bootstrap config is applied only after this heavy chunk lands, so
 // the splash bundle does not pull the terminal worker/runtime into first paint.
 export { configureTerminalPool } from "./terminal/pool";
+
+// GP-5b (2026-12-03): the spark faces say here, once, why they are the flat star or that their GPU device was made
+// again (DESIGN.md §2.10). The faces render behind this chunk, so the door is set before the first one asks.
+setSparkFaceLog((event, message) =>
+  getRendererLogger().child({ component: "spark-face" }).warn(event, message),
+);

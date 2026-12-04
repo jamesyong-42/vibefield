@@ -275,7 +275,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     c.flush();
     expect(c.workers).toHaveLength(1);
     worker?.say({ type: "refused", why: "again" });
-    expect(c.logs).toEqual(["spark-face.flat"]);
+    expect(c.logs).toEqual(["renderer.spark_face.flat"]);
   });
 
   it("is flat from the start where the window cannot hand a canvas to a WebGPU worker", async () => {
@@ -285,7 +285,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     await expect(c.stage.still(still(1))).resolves.toBeNull();
     c.flush();
     expect(c.workers).toHaveLength(0);
-    expect(c.logs).toEqual(["spark-face.flat"]);
+    expect(c.logs).toEqual(["renderer.spark_face.flat"]);
   });
 
   it("is flat where the worker fails to run at all", () => {
@@ -293,7 +293,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     c.stage.mountFace(canvas(), FACE);
     c.workers[0]?.onerror?.({ message: "SyntaxError" } as ErrorEvent);
     expect(c.stage.state().phase).toBe("flat");
-    expect(c.logs).toEqual(["spark-face.flat"]);
+    expect(c.logs).toEqual(["renderer.spark_face.flat"]);
   });
 
   it("makes the faces again on a new worker when the device is lost: a new generation, its stills asked again", async () => {
@@ -306,7 +306,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     first?.say({ type: "lost", why: "the GPU process went away" });
     expect(first?.terminated).toBe(true);
     expect(c.stage.state()).toEqual({ phase: "waiting", generation: 1 });
-    expect(c.logs).toEqual(["spark-face.lost"]);
+    expect(c.logs).toEqual(["renderer.spark_face.lost"]);
     // the old handle is nothing now; the old worker's answers are not heard
     face?.show();
     first?.say({ type: "still", id: 2, picture: picture() });
@@ -338,7 +338,7 @@ describe("the faces' client (GP-5b; DESIGN.md §2.10)", () => {
     close.stage.mountFace(canvas(), FACE);
     close.workers[1]?.say({ type: "lost", why: "two" });
     expect(close.stage.state().phase).toBe("flat");
-    expect(close.logs).toEqual(["spark-face.lost", "spark-face.flat"]);
+    expect(close.logs).toEqual(["renderer.spark_face.lost", "renderer.spark_face.flat"]);
     expect(close.stage.mountFace(canvas(), FACE)).toBeNull();
     expect(close.workers).toHaveLength(2);
   });

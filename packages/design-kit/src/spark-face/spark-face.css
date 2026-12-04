@@ -11,8 +11,8 @@
   vertical-align: middle;
 }
 
-/* While the engine first loads, a framed face holds its place as its disc in the inset fill; a free
-   face holds its box. */
+/* While its still is on its way, or the faces' worker first starts, a framed face holds its place as its disc in the
+   inset fill; a free face holds its box (GP-5b). */
 .vf-spark-face[data-framed="true"][data-drawn="waiting"] {
   border-radius: 50%;
   background: var(--vf-fill);
@@ -35,6 +35,16 @@
   block-size: calc(var(--vf-spark-face-room) * 100%);
 }
 
+/* A live face (GP-5b): a canvas of its own, half again its box framed or free (FREE_FACE_ROOM), centred on it, so a hop
+   or a prop is whole. The window's one worker draws it; it scrolls, clips and is covered as the page's elements are. */
+.vf-spark-face-live {
+  position: absolute;
+  inset: calc((1 - var(--vf-spark-face-room)) / 2 * 100%);
+  inline-size: calc(var(--vf-spark-face-room) * 100%);
+  block-size: calc(var(--vf-spark-face-room) * 100%);
+  pointer-events: none;
+}
+
 .vf-spark-face-flat {
   position: absolute;
   inset: 0;
@@ -43,29 +53,10 @@
   overflow: visible;
 }
 
-/* The window's one stills canvas: laid out, so the engine measures it true, and never seen. */
-.vf-spark-still-canvas {
-  position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: -100000px;
-  inline-size: var(--vf-spark-still-box, 0);
-  block-size: var(--vf-spark-still-box, 0);
-  pointer-events: none;
-  contain: strict;
-}
-
-/* A stage: its live faces move on one layer over it, under whatever covers it. The stage is not
-   the scroller — the scroller sits inside it, under the layer. */
+/* A stage: since GP-5b a plain element that draws nothing (each live face has a canvas of its own); its place in the
+   compositions that wrap their faces in one is kept. */
 .vf-spark-stage {
   position: relative;
-}
-
-.vf-spark-stage-layer {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  pointer-events: none;
 }
 
 /* The night before the first spark (track ES; DESIGN.md §2.10, §8 "Chat's list", Empty: the night): the hatch's night

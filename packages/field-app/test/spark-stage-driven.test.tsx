@@ -10,8 +10,8 @@
  *     props are on or off as the caller's switch says; a status changed while the caller renders frozen is settled
  *     into before that render; it is no stage where the canvas gives no WebGL2; its release clears the engine, lets
  *     the context go, and is told from a loss by `released()`.
- *   THE STILL, the kit's own `drawStill`, names its props as a face does, keyed apart; one that names none keeps its
- *     key.
+ *   THE STILL names its props as a face does, keyed apart (`stillKey`); one that names none keeps its key. Since GP-5b
+ *     (2026-12-03) the faces' worker draws it, and spark-stage-core.test.ts holds the props it draws.
  *   THE BAKE draws each seed flat (style 0) with its eyes and without, calm and still, looking where it is told, in ONE
  *     transient context let go before it returns, and hands back each cell's texels and the seed's palette — typed, so
  *     the overlay never casts the vendored engine. It refuses a canvas the engine sized otherwise.
@@ -26,13 +26,13 @@ import {
   bakeFlatStars,
   createDrivenStage,
   type DrivenFace,
-  drawStill,
   type FlatStarBakeOptions,
   loadSparklings,
   SPARK_FRAME,
   type Sparklings,
   type SparkPalette,
   sparkFaceScale,
+  stillKey,
 } from "@vibefield/design-kit/spark-face";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -430,21 +430,12 @@ describe('the driven stage (DESIGN.md §2.10, "the desk is a stage")', () => {
 });
 
 describe("the kit's still, beside the stage (DESIGN.md §2.10)", () => {
-  it("names its props as a face does, keyed apart; a still that names none keeps the key and the picture it had", () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
-      "data:image/png;base64,AA==",
-    );
+  it("names its props as a face does, keyed apart; a still that names none keeps the key it had", () => {
     const still = { seed: 7, status: "asking", size: 34, framed: false, cut: [0, 0, 0] } as const;
-    expect(drawStill(ENGINES, { ...still, props: false })).toBe("data:image/png;base64,AA==");
-    drawStill(ENGINES, { ...still, props: true });
-    drawStill(ENGINES, still);
-    // three keys, three drawings: off, on, and the one it always had
-    expect(FakeBuddy.made.map((one) => one.options.props)).toEqual([false, true, undefined]);
-    expect(FakeBuddy.made.map((one) => one.propsOn)).toEqual([false, true, true]);
-    // kept: the same still again draws nothing new
-    drawStill(ENGINES, { ...still, props: false });
-    drawStill(ENGINES, still);
-    expect(FakeBuddy.made).toHaveLength(3);
+    // three keys, three pictures: off, on, and the one it always had (drawn by the faces' worker since GP-5b)
+    expect(stillKey({ ...still, props: false }, 2)).toBe("7|asking|34|free|0,0,0|2|no-props");
+    expect(stillKey({ ...still, props: true }, 2)).toBe("7|asking|34|free|0,0,0|2|props");
+    expect(stillKey(still, 2)).toBe("7|asking|34|free|0,0,0|2");
   });
 });
 
@@ -593,11 +584,9 @@ describe("the doors' place in the kit", () => {
     expect(ui).not.toMatch(/spark-face|Driven|bakeFlatStars|drawStill|StillFace/);
     const entry = readFileSync(join(KIT, "index.ts"), "utf8");
     expect(entry.match(/from "\.\/driven"/g) ?? []).toHaveLength(1);
-    // and the still, so its props are held by a row: the one line, its two names beside TH-3's two (FREE_FACE_ROOM and
-    // stillKey, 2026-11-19, on main after this row was written)
-    expect(entry).toContain(
-      'export { drawStill, FREE_FACE_ROOM, type StillFace, stillKey } from "./stills";',
-    );
+    // and the still, so its props are held by a row: the one line, with TH-3's two names (FREE_FACE_ROOM and stillKey,
+    // 2026-11-19); `drawStill` left it at GP-5b (2026-12-03), when the faces' worker took the stills
+    expect(entry).toContain('export { FREE_FACE_ROOM, type StillFace, stillKey } from "./stills";');
     // nothing else in the kit leans on the doors: the stage, the hatch and the night stay as they are, and the face and
     // its still gain only their optional `props`
     const kept = ["stage.tsx", "SparkFace.tsx", "hatch.tsx", "night.tsx", "stills.ts", "engine.ts"];

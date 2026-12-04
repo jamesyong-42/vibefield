@@ -20,6 +20,14 @@ import {
 import { act, createElement, createRef, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  type LiveFaceHandle,
+  type SparkStageClient,
+  SparkStageClientProvider,
+  type SparkStageState,
+} from "../../design-kit/src/spark-face/gpu/stage-client";
+import type { StageFace } from "../../design-kit/src/spark-face/gpu/stage-protocol";
+import type { StillFace } from "../../design-kit/src/spark-face/stills";
 
 // DESIGN.md §2.10 — a spark's face, pinned where a regression would be silent: the engine is
 // James's file byte for byte and loads only on demand; the statuses are the table's; a face is
@@ -161,7 +169,7 @@ describe("the vendored engine (DESIGN.md §2.10)", () => {
     expect(design).toContain(`(\`agent-sparks/sparks.js\` at \`${VENDORED.revision.slice(0, 7)}\``);
   });
 
-  it("loads only on demand: one dynamic import, no static one, and the kit names it a side effect", () => {
+  it("loads only on demand: a dynamic import on the page and one in the faces' worker, no static one, and the kit names it a side effect", () => {
     const pkg = JSON.parse(readFileSync(join(KIT, "package.json"), "utf8")) as {
       sideEffects: string[];
       exports: Record<string, string>;
@@ -178,13 +186,18 @@ describe("the vendored engine (DESIGN.md §2.10)", () => {
             ? [join(dir, entry.name)]
             : [],
       );
-    let dynamic = 0;
+    // the page's (the flat star, the hatch, the desk's) and, since GP-5b, the worker's that draws the faces
+    const dynamic: string[] = [];
     for (const file of [...sources(join(KIT, "src")), ...sources(join(PACKAGE_ROOT, "src"))]) {
       const text = readFileSync(file, "utf8");
       expect(text, file).not.toMatch(/(?:from|import)\s+"[^"]*vendor\/sparks(?:\.js)?"/u);
-      dynamic += (text.match(/import\("\.\/vendor\/sparks\.js"\)/gu) ?? []).length;
+      const found = text.match(/import\("\.\.?\/vendor\/sparks\.js"\)/gu) ?? [];
+      dynamic.push(...found.map(() => file.slice(KIT.length + 1)));
     }
-    expect(dynamic).toBe(1);
+    expect(dynamic.sort()).toEqual([
+      "src/spark-face/engine.ts",
+      "src/spark-face/gpu/stage-worker.ts",
+    ]);
   });
 
   it("knows every status a spark wears, and a spark wears neither Coding nor Debugging", () => {
@@ -215,7 +228,7 @@ describe("the statuses", () => {
 });
 
 describe("the face", () => {
-  it("is the flat star where the window has no WebGL2 — its disc, its points, two pill eyes", async () => {
+  it("is the flat star where the window has no WebGPU — its disc, its points, two pill eyes", async () => {
     const drawn = await draw(face({ seed: 7, status: "ready", size: 40 }));
     expect(drawn.dataset.drawn).toBe("flat");
     expect(drawn.dataset.framed).toBe("true");
@@ -276,7 +289,7 @@ describe("the face", () => {
     expect(alone.getAttribute("aria-hidden")).toBeNull();
   });
 
-  it("draws as the flat star inside its one adapter, and live on a stage that cannot move it", async () => {
+  it("draws as the flat star inside its one adapter, and live where the window has no WebGPU", async () => {
     const flat = await draw(
       createElement(SparkFaceRenderer, {
         renderer: "flat",
@@ -286,15 +299,204 @@ describe("the face", () => {
     expect(flat.dataset.drawn).toBe("flat");
     await act(async () => root?.unmount());
     container?.remove();
+    // a stage is a plain element since GP-5b: no layer of its own, and its live face draws where it is
     const staged = await draw(
       createElement(SparkStage, {
         children: face({ seed: 7, status: "running", size: 40, live: true }),
       }),
     );
-    expect(
-      staged.closest(".vf-spark-stage")?.querySelector("canvas.vf-spark-stage-layer"),
-    ).not.toBeNull();
+    const stage = staged.closest(".vf-spark-stage");
+    expect(stage?.querySelector("canvas")).toBeNull();
+    expect(stage?.children).toHaveLength(1);
     expect(staged.dataset.drawn).toBe("flat");
+  });
+});
+
+describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
+  /** A stand-in for the window's client: what it was handed and told, and its state and stills to say. */
+  function fakeClient() {
+    let state: SparkStageState = { phase: "waiting", generation: 0 };
+    let room = 64;
+    const listeners = new Set<() => void>();
+    const mounts: { canvas: unknown; face: StageFace; words: string[]; left: boolean }[] = [];
+    const asked: { face: StillFace; answer: (url: string | null) => void }[] = [];
+    const kept = new Map<string, string>();
+    const client: SparkStageClient = {
+      state: () => state,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      mountFace(canvas, face) {
+        if (mounts.filter((mount) => !mount.left).length >= room) return null;
+        const mount = { canvas, face, words: [] as string[], left: false };
+        mounts.push(mount);
+        const handle: LiveFaceHandle = {
+          feel: (status) => mount.words.push(`feel ${status}`),
+          ground: (cut) => mount.words.push(`ground ${cut.join(",")}`),
+          size: (size) => mount.words.push(`size ${size}`),
+          show: () => mount.words.push("show"),
+          hide: () => mount.words.push("hide"),
+          leave: () => {
+            mount.left = true;
+          },
+        };
+        return handle;
+      },
+      still: (face) =>
+        new Promise((answer) => {
+          asked.push({ face, answer });
+        }),
+      picture: () => Promise.resolve(null),
+      kept: (face) => kept.get(`${face.seed}|${face.status}`),
+    };
+    return {
+      client,
+      mounts,
+      asked,
+      kept,
+      set(next: Partial<SparkStageState>): void {
+        state = { ...state, ...next };
+        for (const listener of listeners) listener();
+      },
+      full(): void {
+        room = 0;
+      },
+    };
+  }
+  const on = (fake: ReturnType<typeof fakeClient>, props: SparkFaceProps): ReactElement =>
+    createElement(SparkStageClientProvider, { value: fake.client, children: face(props) });
+
+  it("draws a live face on a canvas of its own, half again its box, handed to the client; waiting until it is ready", async () => {
+    const fake = fakeClient();
+    const drawn = await draw(on(fake, { seed: 7, status: "running", size: 40, live: true }));
+    const canvas = drawn.querySelector("canvas.vf-spark-face-live");
+    expect(canvas).not.toBeNull();
+    expect(drawn.style.getPropertyValue("--vf-spark-face-room")).toBe("1.5");
+    expect(fake.mounts).toHaveLength(1);
+    expect(fake.mounts[0]?.canvas).toBe(canvas);
+    // the page's own ground behind it, as its cut ring takes it
+    expect(fake.mounts[0]?.face).toEqual({
+      seed: 7,
+      status: "running",
+      size: 40,
+      framed: true,
+      cut: [1, 1, 1],
+    });
+    // the disc holds its place while the worker starts
+    expect(drawn.dataset.drawn).toBe("waiting");
+    await act(async () => fake.set({ phase: "ready" }));
+    expect(drawn.dataset.drawn).toBe("stage");
+    expect(fake.asked).toHaveLength(0);
+    // the canvas is the room's size, centred on the box, framed or free, and takes no pointer
+    const css = readFileSync(join(KIT, "src/spark-face/spark-face.css"), "utf8");
+    expect(css).toMatch(
+      /\.vf-spark-face-live \{\s*position: absolute;\s*inset: calc\(\(1 - var\(--vf-spark-face-room\)\) \/ 2 \* 100%\);\s*inline-size: calc\(var\(--vf-spark-face-room\) \* 100%\);\s*block-size: calc\(var\(--vf-spark-face-room\) \* 100%\);\s*pointer-events: none;\s*\}/u,
+    );
+    expect(css).not.toMatch(/vf-spark-still-canvas|vf-spark-stage-layer/u);
+  });
+
+  it("says what changes: on screen by its own observer, a new status, a new size; and leaves when it goes", async () => {
+    const fake = fakeClient();
+    const seen: { callback: (entries: { isIntersecting: boolean }[]) => void; target?: Element }[] =
+      [];
+    const kept = globalThis.IntersectionObserver;
+    Object.assign(globalThis, {
+      IntersectionObserver: class {
+        readonly record: (typeof seen)[number];
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.record = { callback };
+          seen.push(this.record);
+        }
+        observe(target: Element) {
+          this.record.target = target;
+        }
+        disconnect() {}
+      },
+    });
+    try {
+      const props: SparkFaceProps = { seed: 7, status: "running", size: 40, live: true };
+      const drawn = await draw(on(fake, props));
+      expect(seen[0]?.target).toBe(drawn.querySelector("canvas"));
+      await act(async () => seen[0]?.callback([{ isIntersecting: true }]));
+      await act(async () => seen[0]?.callback([{ isIntersecting: false }]));
+      await act(async () => root?.render(on(fake, { ...props, status: "success" })));
+      await act(async () => root?.render(on(fake, { ...props, status: "success", size: 48 })));
+      // a ground its render reads anew (a selected row), said once; the one it mounted on is not said again
+      container?.style.setProperty("background-color", "rgb(0, 0, 0)");
+      await act(async () => root?.render(on(fake, { ...props, status: "success", size: 48 })));
+      await act(async () => root?.render(on(fake, { ...props, status: "success", size: 48 })));
+      expect(fake.mounts).toHaveLength(1);
+      expect(fake.mounts[0]?.words).toEqual([
+        "show",
+        "hide",
+        "feel success",
+        "size 48",
+        "ground 0,0,0",
+      ]);
+      await act(async () => root?.unmount());
+      root = null;
+      expect(fake.mounts[0]?.left).toBe(true);
+    } finally {
+      Object.assign(globalThis, { IntersectionObserver: kept });
+    }
+  });
+
+  it("mounts again on a fresh canvas when its device was lost: a canvas handed over is never handed again", async () => {
+    const fake = fakeClient();
+    const drawn = await draw(on(fake, { seed: 7, status: "running", size: 40, live: true }));
+    await act(async () => fake.set({ phase: "ready", generation: 1 }));
+    expect(fake.mounts).toHaveLength(2);
+    expect(fake.mounts[0]?.left).toBe(true);
+    expect(fake.mounts[1]?.canvas).not.toBe(fake.mounts[0]?.canvas);
+    expect(drawn.querySelectorAll("canvas")).toHaveLength(1);
+    expect(drawn.querySelector("canvas")).toBe(fake.mounts[1]?.canvas);
+  });
+
+  it("is a still past the window's 64 live faces", async () => {
+    const fake = fakeClient();
+    fake.full();
+    const drawn = await draw(on(fake, { seed: 7, status: "running", size: 40, live: true }));
+    expect(drawn.querySelector("canvas")).toBeNull();
+    expect(fake.asked.map(({ face }) => face.seed)).toEqual([7]);
+    await act(async () => fake.asked[0]?.answer("blob:still-7"));
+    expect(drawn.dataset.drawn).toBe("still");
+  });
+
+  it("shows a still as a picture, waiting while it is on its way, and a kept one at once", async () => {
+    const fake = fakeClient();
+    const drawn = await draw(on(fake, { seed: 7, status: "ready", size: 28 }));
+    expect(drawn.dataset.drawn).toBe("waiting");
+    expect(drawn.querySelector("img")).toBeNull();
+    expect(fake.asked.map(({ face }) => face)).toEqual([
+      { seed: 7, status: "ready", size: 28, framed: true, cut: [1, 1, 1], props: undefined },
+    ]);
+    await act(async () => fake.asked[0]?.answer("blob:still-7"));
+    expect(drawn.dataset.drawn).toBe("still");
+    expect(drawn.querySelector("img.vf-spark-face-picture")?.getAttribute("src")).toBe(
+      "blob:still-7",
+    );
+    await act(async () => root?.unmount());
+    container?.remove();
+    fake.kept.set("8|ready", "blob:kept-8");
+    const kept = await draw(on(fake, { seed: 8, status: "ready", size: 28 }));
+    expect(kept.dataset.drawn).toBe("still");
+    expect(kept.querySelector("img")?.getAttribute("src")).toBe("blob:kept-8");
+    expect(fake.asked).toHaveLength(1);
+  });
+
+  it("is the flat star where no still could be made, and where the client says the faces are flat", async () => {
+    const fake = fakeClient();
+    const drawn = await draw(on(fake, { seed: 7, status: "ready", size: 28 }));
+    await act(async () => fake.asked[0]?.answer(null));
+    expect(drawn.dataset.drawn).toBe("flat");
+    await act(async () => root?.unmount());
+    container?.remove();
+    const live = await draw(on(fake, { seed: 7, status: "running", size: 40, live: true }));
+    await act(async () => fake.set({ phase: "flat" }));
+    expect(live.querySelector("canvas")).toBeNull();
+    expect(live.dataset.drawn).toBe("flat");
+    expect(fake.mounts[0]?.left).toBe(true);
   });
 });
 
