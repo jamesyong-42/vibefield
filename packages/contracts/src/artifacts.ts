@@ -669,6 +669,17 @@ export const ArtifactMarkTargetParams = z
   });
 export type ArtifactMarkTargetParams = z.infer<typeof ArtifactMarkTargetParams>;
 
+/** AP-3 — what a door that opened a thing ITSELF sends so the home records the open for Recent:
+ * `artifact.mark` with these params. The Mac's window door (IN-2) calls it for an app it loads by the row's own
+ * address; a page opened through `artifact.open`, and an app opened through `artifact.reveal`, are recorded by the home
+ * already and need nothing more. */
+export function appOpenedMark(target: ArtifactMarkTarget): {
+  method: "artifact.mark";
+  params: ArtifactMarkTargetParams;
+} {
+  return { method: "artifact.mark", params: { target, opened: true } };
+}
+
 /** What `artifact.mark` by target answers: the thing's intent at the home once the write is made. */
 export const ArtifactMarkTargetResult = z
   .object({

@@ -189,12 +189,12 @@ describe("A3 — the opened apps over the settings document (AP-D8 (a), Recent i
 describe("AP-3 — an app's star and last open (the lead's ruling 1, R4)", () => {
   const ARTIFACT = "01J9ZZZZZZZZZZZZZZZZZZZZZZ";
 
-  it("keeps an app under the digest of `artifact:<id>`, a key no fold key shares, in the same two maps", async () => {
+  it("keeps an app under the digest of its target's key `app:<id>`, which no fold key shares, in the same two maps", async () => {
     const settings = settingsOn(tempDataDir());
     let clock = 4_000;
     const intents = await intentsOn(settings, () => clock);
     expect(artifactIntentKey(ARTIFACT)).toBe(
-      createHash("sha256").update(`artifact:${ARTIFACT}`, "utf8").digest("hex"),
+      createHash("sha256").update(`app:${ARTIFACT}`, "utf8").digest("hex"),
     );
     expect(await intents.markArtifact(ARTIFACT, true, "test")).toEqual({ kept: true });
     expect(intents.ofArtifact(ARTIFACT)).toEqual({ kept: true });

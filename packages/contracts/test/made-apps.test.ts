@@ -32,6 +32,7 @@ import {
   ArtifactOpenResult,
   ArtifactStatus,
   ArtifactView,
+  appOpenedMark,
   artifactRootUrlClaim,
   Blake3Hex,
   MADE_APP_FOLD_KEY_CHARS,
@@ -699,6 +700,10 @@ describe("AP-3 — a mark by target, and an app's star and last open on its row 
       parses(ArtifactMarkResult, { target, kept: true }),
       "the first form's answer is its own",
     ).toBe(false);
+    // the window door's own open: one call, the door's own params
+    const opened = appOpenedMark({ kind: "app", artifactId });
+    expect(opened).toEqual({ method: "artifact.mark", params: { target, opened: true } });
+    expect(parses(ArtifactMarkTargetParams, opened.params)).toBe(true);
   });
 
   it("reads an app row's star and last open tolerantly: a bad one costs the fact, never the row", () => {

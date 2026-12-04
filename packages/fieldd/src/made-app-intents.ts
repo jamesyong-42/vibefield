@@ -32,11 +32,12 @@ export function madeAppKeptKey(foldKey: string): string {
   return createHash("sha256").update(foldKey, "utf8").digest("hex");
 }
 
-/** AP-3 (2026-12-04; the lead's ruling 1, R4) — an APP's key in the same two maps: the sha256 of
- * `artifact:<artifactId>`. A fold key never begins so (`MadeAppFoldKey`: native, hosted or app), so an app and a page
- * never share a key, and one bound counts both. */
+/** AP-3 (2026-12-04; the lead's ruling 1, R3 and R4) — an APP's key in the same two maps: the sha256 of its target's
+ * key, `app:<artifactId>` (the kind and the id, as an install names it), hashed as Keep hashes a fold key. A page's
+ * key stays its fold key's digest. The two never meet: a fold key's `app:` form is `app:<device>:<appId>`, two colons,
+ * and an artifact id (a ULID) holds none. One bound counts both kinds. */
 export function artifactIntentKey(artifactId: string): string {
-  return madeAppKeptKey(`artifact:${artifactId}`);
+  return madeAppKeptKey(`app:${artifactId}`);
 }
 
 /** A keep past MADE_APP_LIMITS.INTENTS: nothing is written, and nothing a retry changes until one is stopped. */

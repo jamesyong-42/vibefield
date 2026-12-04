@@ -10,6 +10,7 @@ import { join } from "node:path";
 import {
   ArtifactListResult,
   type ArtifactView,
+  appOpenedMark,
   SHELL_PROVIDER_METHODS,
   ShellProviderCallParams,
   SOCKETS,
@@ -271,8 +272,9 @@ describe("AP-3 — an app's star and last open at its row (the lead's ruling 1, 
     expect(kept.kept).toBe(true);
     await world.window.call("artifact.mark", { target, kept: false });
     await rowOf(world, (one) => one.artifactId === ARTIFACT_ID && one.kept === undefined);
-    // a door that opened the app itself says so: the open moves
-    const later = await world.window.call("artifact.mark", { target, opened: true });
+    // a door that opened the app itself says so (the Mac's window door, main's own connection): the open moves
+    const mark = appOpenedMark({ kind: "app", artifactId: ARTIFACT_ID });
+    const later = await world.shell.call(mark.method, mark.params);
     expect((later as { openedAt?: number }).openedAt).toBeGreaterThanOrEqual(opened.openedAt ?? 0);
   });
 
