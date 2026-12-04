@@ -72213,7 +72213,7 @@ declares data carries the app door's private route — a row sent through it is 
 
 ## AP-2 and IN-1 — the dealt icon: every app dealt one of 196 pictures by its own desktop, a page dealt only at install, and the Mac icon file (M610)
 
-**(hashes at the land) · 10 commits, written 2026-12-04 (UTC), by subject:** "AP-2: the dealt icon's contracts — the
+**(hashes at the land) · 12 commits, written 2026-12-04 (UTC), by subject:** "AP-2: the dealt icon's contracts — the
 row's icon, the picture's address, the deal the settings document keeps" · "AP-2: the deal — each app dealt once into
 the settings document, drawn by the shell and served beside the previews" · "AP-2: the dealt picture — drawn by the
 lab's own engine in main's hidden window, served beside the previews, worn by the shelf" · "IN-1: the icon set — an
@@ -72223,7 +72223,9 @@ desktop and served under its own listener, a page dealt only when asked" · "IN-
 icon file asks fieldd to deal it, so a page is dealt at install" · "AP-2 mend: the fixtures' notes say AP-2 and the
 deal's section, `dealtIcons`, keyed by the target" · "IN-1 mend: main's own connection asks the deal door, as its
 installer will" · "AP-2: the installer's two functions in main — dealNow(target) deals and draws, macIcon(face) answers
-the file's bytes".
+the file's bytes" · "AP-2: contracts first — the publish's icon word on the apps row, and the §13 glyph it names" ·
+"AP-2: a page's dealt icon wears its maker's glyph — fieldd reads rosetta 0.1.13's icon word onto the apps row, and
+the deal names it".
 AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
 
 - **What a person can do:** every app on this Mac's `artifact.*` doors (a live server, a served folder, a published
@@ -72240,6 +72242,31 @@ AP-D2 (a) and AP-D3 (a) of *Apps and Pages*; ruling 1's R3.
   fixtures. *Corrected 2026-12-04 (the records' third pass):* this said nothing keeps the word yet (petition RO-41);
   rosetta keeps it since 0.1.13 (a library entry's `publication.icon`, M618), and DECISIONS' AP row says where
   VibeField's read of it stands. AP-D1's "changes shape once" is not built: a page an agent publishes becomes a new app.
+- **The glyph's word, read for a page (the stamp's last two commits, after the EL8, M618; written 2026-12-04, the
+  records' fourth pass, which ends the port above for a page):** fieldd reads a library entry's `publication.icon`
+  onto the page's row as `iconWord`, by rosetta's own rule ported (trimmed; ASCII letters, digits, hyphens and
+  spaces; at most 40; lower-cased). Null, a missing key (a library before 0.1.13), a wrong type and a refused word
+  are all no word, and none of them costs the row. `artifact.icon.deal` names the glyph when that word is one of
+  DESIGN.md §13's 73 glyph names (runs of spaces read as one hyphen), so a page published with `icon: "code"` and
+  installed as a Mac app wears the code glyph on its icon. Any other word, or none, is the picture alone: never a
+  broken mark, and no word is mapped to another's glyph. The glyph is read at every answer and never kept in the
+  deal, so a word that arrives later shows at the page's next open (the writer's own sync compares the icon's
+  digest) and the dealt picture never changes. A peer's page carries its word to the home that deals it (the mesh
+  fold's serving row). Contracts hold a copy of the 73 names, held equal to the design kit's by a field-app test.
+  - **Not built:** the Artifact tool's own example words ("chart", "calendar", "recipe", "map") name no glyph,
+    so a page published with one of them is its picture alone: a word-to-glyph table, or new §13 drawings, is a
+    design question (ROADMAP §6). A published app carries no icon word (the tool's input, `artifact.publish`,
+    `vibefield.app.json` and the app's record name none), so an app is its picture alone. The shelves are
+    unchanged (a page wears its preview card there). The phone does not read `iconWord`.
+  - **Ran (labels `icons-glyph-*` in `reports/icons.md`):** the typechecks of contracts, fieldd, field-app and
+    electron-shell; contracts' dealt-icons, made-apps and fixtures (1047 passed); fieldd's dealt-icons, index-apps,
+    index-apps-mesh and agent-index-artifacts (106 passed), `index-apps.e2e` over real daemons and a scripted
+    library (13 passed), and the real-binary row `agent-index-search` with the 0.1.13 rosettad named (20 passed);
+    field-app's dealt-icons (17 passed); biome on the touched files; the walls; the iOS fixtures check (494
+    identical); `pnpm gen` (nothing written) and `pnpm gen:check`.
+  - **Not verified:** no desktop was launched, so no Mac icon was drawn with a glyph here. rosetta's ground-truth
+    transcripts hold no Artifact publish, so no real-binary row asserts a publish's word; the scripted-library
+    row stands for it.
 - **Ran (labels in `reports/icons.md`):** the typechecks of contracts, fieldd, field-app and electron-shell; contracts'
   dealt-icons, fixtures, registry and made-apps; fieldd's dealt-icons, `dealt-icons.e2e` over a real daemon (main's own
   `shell-main` connection asking the door among them), artifact-service, index-apps-mesh and settings-doc files;
@@ -72717,8 +72744,43 @@ from it and, for the first start, from the source.
   passing all 669 entries) and a frozen offline install after it; `siblings.mjs render --prod --check`;
   `pnpm check:deps`; R23 `--enforce --require-rosetta` against the rosettad built (10 rows, its one standing warning,
   acp) and `--literals`; `pnpm preflight` OK (the same warning); biome on `scripts/preflight.mjs`.
-- **Not run at this commit:** the typechecks, `pnpm gen:check`, fieldd's real-binary rows, the bundle and the census,
-  `pnpm verify` as one line, the smokes; they run on the lane's stacked tip, which is what lands. The first start
-  over a data root 0.1.12 wrote, by either path, was not run, and its time was not measured.
-- **BEING BUILT (at these records; the lead flips this line at the land):** the Swift plane's EL8: the lock's
-  `release.swift` and the kit's `let rosettaRelease` move from 0.1.12 to 0.1.13, with its own entry (M619).
+- **Ran after these records were first written (the commit's body, as amended):** `pnpm gen:check` (no drift); the
+  typechecks of contracts, fieldd, fieldd-client, field-app and electron-shell, all green with no consumer edit;
+  fieldd's real-binary rows (`agent-index-search`, `agent-runtime`: 63 passed) and field-app's History witness (3
+  passed), each with the rosettad built above named; `pnpm bundle:assert`, then `pnpm census:assert` (OK, no
+  drift). They ran on this change over the stack's 102nd commit.
+- **Not run at this commit:** `pnpm verify` as one line, the Rust stages (no Rust changed), the packages' whole
+  suites, the smokes; they run on the lane's stacked tip, which is what lands. The first start over a data root
+  0.1.12 wrote, by either path, was not run, and its time was not measured. *Corrected 2026-12-04 (the records'
+  fourth pass):* this line also listed the typechecks, `pnpm gen:check`, fieldd's real-binary rows, the bundle and
+  the census as not run; they ran, as the line above says.
+- **The Swift plane moved in its own EL8 the same day (M619):** the lock's `release.swift` and the kit's
+  `let rosettaRelease` read 0.1.13. *Corrected 2026-12-04 (the records' fourth pass):* this line was marked as
+  still being built.
+
+## EL8: rosetta 0.1.13, the Swift plane — the kit names the revision rosettad and the npm rows name (M619)
+
+**(hashes at the land) · 1 commit, written 2026-12-04 (UTC), by subject:** "EL8 (AT): rosetta 0.1.13, the Swift plane —
+the kit names the revision rosettad and the npm rows name; no Swift path moved".
+The kit's half of the EL8 above (M618), in its own commit as at 0.1.12 (M597). No Swift file differs between
+`594be3cb5` and `a9f256ac8`, so the kit reads nothing new: the move is so that rosettad, the npm rows and the kit
+name one revision.
+
+- **What moved:** `apps/ios/VibeFieldKit/Package.swift`'s `let rosettaRelease`, 0.1.12 → 0.1.13, with a dated line;
+  the kit's `Package.resolved` and the app workspace's, written by `xcodebuild -resolvePackageDependencies` against
+  rosetta's public repository: rosetta's row (`a9f256ac8`, 0.1.13) and each file's `originHash`, nothing else
+  (ghosttea 0.16.3 and truffle 0.7.29 did not move); `apps/ios/App/Resources/acknowledgements.json`, written by
+  `scripts/third-party-notices.mjs --ios` (run at the old pins first, it gave the committed file byte for byte; only
+  rosetta's `pins` row and its entry's version changed), and its trimmed test copy by hand, as at 0.1.12;
+  `siblings.lock.json`'s `release.swift` with a dated line on its lead and "Today" sentences; `PIN_EXPECTATIONS`'
+  Swift row; the workspace note.
+- **Ran (through the lane's gate, the rig identity made by the suite's own script):** build-for-testing over the
+  0.1.13 checkout; FieldHistoryTests (548 passed; the bundle that reads `RosettaClient`), FieldSettingsTests (48
+  passed; it reads the trimmed acknowledgements), FieldHomeTests (941 passed) and FieldProductTests (437 passed);
+  `check-ios-fixtures`; the notices test (28 passed, "the committed records are the pins' own" among them). On the
+  joined tree, where this commit follows M618's: `siblings.mjs render --prod --check` (the committed rows are the
+  lock's), R23 `--enforce --require-rosetta` and `--literals`, and `pnpm preflight` OK with its one standing
+  warning (acp): `rosetta npm exact 0.1.13 ×2 + rosettad built from the checkout + swift exact 0.1.13 @ a9f256a`.
+- **Not run at this commit:** the kit's whole run (the last was at the phone slice's "Serving" commit: 17 bundles,
+  3,404 tests, M613 says its reds); no simulator launch, no device. The kit's record is the test Mac's, ordered
+  with the land's verify.
