@@ -117,10 +117,13 @@ async function rowOf(world: World, want: (row: ArtifactView) => boolean): Promis
 const openable = (world: World) => rowOf(world, (row) => row.openable);
 
 function openLinks(shell: WsRpc): ShellProviderCallParams[] {
-  return shell.notifications
-    .filter((notification) => notification.method === "shell.provider.call")
-    .map((notification) => ShellProviderCallParams.parse(notification.params))
-    .filter((call) => call.method === "shell.openLink");
+  return (
+    shell.notifications
+      .filter((notification) => notification.method === "shell.provider.call")
+      .map((notification) => ShellProviderCallParams.parse(notification.params))
+      // IN-2 (2026-12-03): an app opens in a window of its own, where it opened in the browser (`shell.openLink`)
+      .filter((call) => call.method === "shell.openAppWindow")
+  );
 }
 
 async function revealRecords(dataDir: string): Promise<AuditRecordV1[]> {
@@ -146,11 +149,20 @@ describe("FL-2a — artifact.reveal, the window opening a Live app", () => {
     await until(() => openLinks(world.shell).length === 1, 10_000, "the shell is asked");
     const [call] = openLinks(world.shell);
     expect(call).toMatchObject({
-      method: "shell.openLink",
-      // the standard's spelling of the URL the catalog holds, as `artifact.open`'s reveal hands it
-      params: { url: new URL(String(row.url)).href },
+      method: "shell.openAppWindow",
+      // the standard's spelling of the URL the catalog holds, as `artifact.open`'s reveal hands it; an app is named by
+      // its target (the Apps Track's ruling of 2026-12-04), takes no star until the mark door takes a target, and its window says the
+      // app's title and its desktop's name
+      params: {
+        target: { kind: "app", artifactId: row.artifactId },
+        device: row.originDeviceId,
+        url: new URL(String(row.url)).href,
+        title: "Site",
+        desktop: row.originDeviceName,
+      },
       caller: { clientKind: "fieldd" },
     });
+    expect(call?.params).not.toHaveProperty("favorite");
     await world.shell.call("shell.provider.resolve", {
       callId: call?.callId,
       outcome: { result: { opened: true } },

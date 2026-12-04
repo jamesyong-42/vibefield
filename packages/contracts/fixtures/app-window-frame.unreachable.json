@@ -1,0 +1,9 @@
+{
+  "title": "Site",
+  "desktop": "Studio",
+  "page": "unreachable",
+  "share": { "state": "unready" },
+  "install": "unavailable",
+  "versions": false,
+  "refused": "open"
+}

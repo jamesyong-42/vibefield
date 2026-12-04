@@ -50,6 +50,7 @@ import {
   APP_PREFERENCE_KEYS,
   APP_PREFERENCE_SET_EXPECTED,
   APP_PUBLISH,
+  APP_WINDOW,
   AppPreferenceSetParams,
   ARTIFACT_LIMITS,
   ArtifactIconDealParams,
@@ -208,6 +209,7 @@ import {
   ShellDialogPickFolderParams,
   type ShellDialogPickFolderResult,
   ShellLinkUrl,
+  type ShellOpenAppWindowParams,
   ShellOpenExternalParams,
   type ShellOpenExternalResult,
   SOCKETS,
@@ -10755,27 +10757,69 @@ export async function bootstrap(
         { method: "artifact.open" },
       );
     };
-    // The browser is handed the URL standard's own spelling of the validated
+    // A window is handed the URL standard's own spelling of the validated
     // root URL, as `terminal.link.open` hands it (`ShellLinkUrl`: the shell
     // judges exactly that string). A listener reports `https://host:port` and
     // the standard writes `https://host:port/`: only the root's slash differs,
     // never the host or the port, so it is the same URL and nothing is
     // rewritten (C16). The answer keeps the listener's own spelling.
-    const openServed = async (url: string): Promise<void> => {
+    // *IN-2 (2026-12-03): it was the browser that was handed it (`openServed`, `shell.openLink`).*
+    // IN-2 (2026-12-03; AW-D2 (a), AT-D1 (b)) — every open of an app on this Mac is a window of its own: where the
+    // validated root URL went to the browser, main opens (or brings forward) the app's window with it, on the app's
+    // own partition and through the page proxy (DS-9). The URL is the same string the browser was handed. The
+    // window's facts are read here, where they live: the app's fold as this desktop's own window reads it (its name,
+    // its maker, its project's ink, Keep as the star, AW-D7 (a)) and its desktop's name. An app no copy holds yet
+    // wears its id's facts alone.
+    const windowUrl = (url: string): string => {
       const href = ShellLinkUrl.safeParse(new URL(url).href);
       if (!href.success)
         throw new RpcCallError(
           "INTERNAL",
-          "the served URL has no spelling the browser can be handed",
+          "the served URL has no spelling a window can be handed",
           false,
         );
-      await api.openLink({ url: href.data });
+      return href.data;
     };
-    const revealMade = async (ctx: CallerContext, appId: string, url: string): Promise<void> => {
+    const desktopWords = (device: string): string =>
+      devices.get(device)?.name ?? (device === devices.currentDeviceId() ? "This Mac" : device);
+    const windowCatalog = createAgentCatalogReaders(config.agentCatalog ?? AGENT_CATALOG);
+    const madeWindow = (device: string, appId: string, url: string): ShellOpenAppWindowParams => {
+      const row = appsMesh?.windowRow(device, appId);
+      const maker =
+        row === undefined
+          ? undefined
+          : row.provider !== undefined
+            ? windowCatalog.entry(row.provider)?.label
+            : row.kind !== undefined
+              ? (() => {
+                  const id = windowCatalog.idForKind(row.kind);
+                  return id === undefined ? undefined : windowCatalog.entry(id)?.label;
+                })()
+              : undefined;
+      const day = row?.publishedAt ?? row?.capturedAt;
+      return {
+        target: { kind: "page", appId },
+        device,
+        url: windowUrl(url),
+        title: (row?.title ?? appId.slice(0, 12)).slice(0, APP_WINDOW.TITLE_CHARS),
+        desktop: desktopWords(device).slice(0, APP_WINDOW.WORDS_CHARS),
+        ...(maker !== undefined ? { maker: maker.slice(0, APP_WINDOW.WORDS_CHARS) } : {}),
+        ...(day !== undefined && Number.isFinite(day) && day >= 0 ? { day: Math.floor(day) } : {}),
+        ...(row?.ink !== undefined ? { ink: row.ink } : {}),
+        ...(row !== undefined ? { favorite: { foldKey: row.foldKey, on: row.kept === true } } : {}),
+      };
+    };
+    const revealMade = async (
+      ctx: CallerContext,
+      app: { appId: string; device: string },
+      url: string,
+    ): Promise<void> => {
       await audit.required(
         ctx,
-        { action: "artifact.made.reveal", target: { kind: "made-app", id: appId } },
-        () => openServed(url),
+        { action: "artifact.made.reveal", target: { kind: "made-app", id: app.appId } },
+        async () => {
+          await api.openAppWindow(madeWindow(app.device, app.appId, url));
+        },
         () => ({ outcome: "succeeded" }),
       );
     };
@@ -10910,7 +10954,7 @@ export async function bootstrap(
       // this desktop answered its own window: the home is the origin, and the
       // URL is the one its own listener reported (made-app-service validates it)
       if (reveal === true && revealsFor(ctx) && answer.url !== undefined)
-        await revealMade(ctx, appId, answer.url);
+        await revealMade(ctx, { appId, device: devices.currentDeviceId() }, answer.url);
       recordOpened(ctx, devices.currentDeviceId(), appId);
       return answer;
     });
@@ -10942,7 +10986,18 @@ export async function bootstrap(
         ctx,
         { action: "artifact.live.reveal", target: { kind: "artifact", id: artifactId } },
         async (): Promise<ArtifactRevealResult> => {
-          await openServed(url);
+          // IN-2 (2026-12-03) — an app opens in a window of its own too; its star waits for the mark door's target form
+          await api.openAppWindow({
+            target: { kind: "app", artifactId },
+            device: row.originDeviceId,
+            url: windowUrl(url),
+            title: row.title.slice(0, APP_WINDOW.TITLE_CHARS),
+            desktop: (row.originDeviceName || desktopWords(row.originDeviceId)).slice(
+              0,
+              APP_WINDOW.WORDS_CHARS,
+            ),
+            day: row.publishedAt,
+          });
           return { opened: true };
         },
         () => ({ outcome: "succeeded" }),
@@ -11064,7 +11119,7 @@ export async function bootstrap(
         );
       const answer: ArtifactOpenResult = bound && url !== undefined ? { ...rest, url } : rest;
       if (reveal && asked.success && revealsFor(ctx) && answer.url !== undefined)
-        await revealMade(ctx, asked.data.appId, answer.url);
+        await revealMade(ctx, { appId: asked.data.appId, device }, answer.url);
       if (asked.success) recordOpened(ctx, device, asked.data.appId);
       return answer;
     });

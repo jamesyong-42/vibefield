@@ -903,8 +903,9 @@ describe("MA-3e — the made apps across two real daemons", () => {
     // speaks, so it may reach A's shell before the reveal, after it, or not yet. It is left pending here, and the
     // reveal is found by its method.
     const CAPTURE = "shell.webcontents.captureArtifactPreview";
+    // IN-2 (2026-12-03): the reveal opens the app's window, where it handed the browser the URL (`shell.openLink`)
     const openLinkOf = (calls: ShellProviderCallParams[]) =>
-      calls.find((call) => call.method === "shell.openLink");
+      calls.find((call) => call.method === "shell.openAppWindow");
     const revealedA = await settle(() => openLinkOf(providerCalls(shellA)) !== undefined, 15_000);
     expect(revealedA, "A asks its own shell to open what it serves").toBe(true);
     expect(
@@ -912,9 +913,13 @@ describe("MA-3e — the made apps across two real daemons", () => {
         .map((call) => call.method)
         .filter((method) => method !== CAPTURE),
       "beside the owed capture, A's shell is asked for the reveal alone, once",
-    ).toEqual(["shell.openLink"]);
+    ).toEqual(["shell.openAppWindow"]);
     const callA = openLinkOf(providerCalls(shellA));
-    expect(callA).toMatchObject({ method: "shell.openLink", caller: { clientKind: "fieldd" } });
+    expect(callA).toMatchObject({
+      method: "shell.openAppWindow",
+      caller: { clientKind: "fieldd" },
+      params: { target: { kind: "page", appId }, device: "dev-a" },
+    });
     await shellA.call("shell.provider.resolve", {
       callId: callA?.callId,
       outcome: { result: { opened: true } },
@@ -983,9 +988,10 @@ describe("MA-3e — the made apps across two real daemons", () => {
     expect(revealed, "B asks its own shell to open what A served").toBe(true);
     const call = providerCalls(shell)[0];
     expect(call).toMatchObject({
-      method: "shell.openLink",
-      // an internal door: main sees fieldd, never the window that asked
+      method: "shell.openAppWindow",
+      // an internal door: main sees fieldd, never the window that asked; the window is A's app, by A's id
       caller: { clientKind: "fieldd" },
+      params: { target: { kind: "page", appId }, device: "dev-a" },
     });
     // the browser is handed the URL standard's own spelling: the root's slash, as the shell's
     // `ShellLinkUrl` reads a link (the listener reports none)

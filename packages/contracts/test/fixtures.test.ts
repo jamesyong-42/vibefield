@@ -133,6 +133,7 @@ import {
   AppMe,
   AppRow,
 } from "../src/app-data";
+import { AppWindowAct, AppWindowFrame, ShellOpenAppWindowParams } from "../src/app-window";
 import {
   ArtifactCatalogSlice,
   ArtifactMarkParams,
@@ -783,6 +784,12 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // DS-9 (2026-12-03) — the page proxy as fieldd hands it to the local shell (`system.shell.pageProxy`): E3's answer,
   // the shape main reads before it sets an app's partition
   "system-shell-page-proxy": SystemShellPageProxyResult,
+  // IN-2 (2026-12-03) — the app's window on the Mac: fieldd's ask of main (a made app, and a live one, which takes no
+  // star), the frame main hands the strip (shown on its page's band; shared, with a link out waiting; unreachable) and
+  // two of the strip's presses
+  "shell-open-app-window-params": ShellOpenAppWindowParams,
+  "app-window-frame": AppWindowFrame,
+  "app-window-act": AppWindowAct,
   // DR-2a — the drive's file transfer (mgmt.ts `NativeFileTransfer*`): the roots asked for and as
   // the floor holds them (served, and held unregistered on an ungated node), a pull and its answer,
   // the stream's snapshot (one running pull, and the EMPTY one a fresh floor answers) and one delta

@@ -14,6 +14,8 @@ import {
   ShellIconsDrawParams,
   ShellIconsDrawResult,
   type ShellInternalProviderMethod,
+  ShellOpenAppWindowParams,
+  ShellOpenAppWindowResult,
   ShellOpenExternalParams,
   ShellOpenExternalResult,
   ShellOpenLinkParams,
@@ -172,6 +174,14 @@ const METHOD_CONTRACTS: Record<ShellProviderMethod, MethodContract> = {
     input: ShellIconsDrawParams,
     output: ShellIconsDrawResult,
     deadlineMs: DEALT_ICON.DRAW_DEADLINE_MS,
+  },
+  // IN-2 (2026-12-03) — an app in a window of its own (internal; `artifact.open`'s reveal and `artifact.reveal`
+  // dispatch it for a URL they validated). Main answers once the window is made or brought forward, before its page
+  // has loaded, so the same deadline as the OS hand-off it replaces.
+  "shell.openAppWindow": {
+    input: ShellOpenAppWindowParams,
+    output: ShellOpenAppWindowResult,
+    deadlineMs: OPEN_EXTERNAL_DEADLINE_MS,
   },
 };
 

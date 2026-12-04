@@ -11,6 +11,7 @@ export * from "./agent-usage";
 export * from "./app-install";
 export * from "./app-target";
 export * from "./app-data";
+export * from "./app-window";
 export * from "./artifacts";
 export * from "./compose";
 export * from "./custody";

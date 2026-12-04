@@ -3551,3 +3551,53 @@ export const PAGE_PROXY = {
   TAILNET_SUFFIX: "ts.net",
   CHALLENGE_ANSWERS_MAX: 2,
 } as const;
+
+/** IN-2 (2026-12-03; AW-D2 (a)) — the app's window on the Mac (contracts `app-window.ts`). Main cannot read CSS, so the
+ * strip's height is its named projection of DESIGN.md §8 "The app's window" (`--vf-appwin-strip-h`), held equal by
+ * field-app's app-window test.
+ *  - STRIP_HEIGHT: the strip, ours, over the page. The page starts under it (P3).
+ *  - FIRST_WIDTH, FIRST_HEIGHT: an app's first window; after it, the size and place the person left it at, per app.
+ *  - MIN_WIDTH, MIN_HEIGHT: the smallest a window goes (the strip's name, star and ⋯ still fit).
+ *  - PARTITION_PREFIX: an app's own persistent partition is this + a digest of its key: two apps never share storage.
+ *  - WARM_MS: a closed window's page stays loaded this long, so opening it again is at once.
+ *  - PLACES_MAX: how many apps' places main remembers; past it the oldest is forgotten.
+ *  - OPENING_FACE_MS: how long a page may take before its window says "Opening on ‹desktop›…".
+ *  - TITLE_CHARS, WORDS_CHARS: the frame's bounds.
+ *  - FRAME_CHANNEL, ACT_CHANNEL: the strip's two Electron channels (the strip's own preload; not `IPC_CHANNELS`, which
+ *    are the product window's). The presses an act may name are `APP_WINDOW_ACTS`.
+ *  - GROUND_LIGHT, GROUND_DARK: the window's own ground before anything paints, main's projection of
+ *    `--vf-appwin-ground` by day and by night (field-app's app-window test holds them equal). */
+export const APP_WINDOW = {
+  STRIP_HEIGHT: 38,
+  FIRST_WIDTH: 1024,
+  FIRST_HEIGHT: 720,
+  MIN_WIDTH: 480,
+  MIN_HEIGHT: 320,
+  PARTITION_PREFIX: "persist:vf-app-",
+  WARM_MS: 10 * 60_000,
+  PLACES_MAX: 256,
+  OPENING_FACE_MS: 600,
+  TITLE_CHARS: 200,
+  WORDS_CHARS: 120,
+  FRAME_CHANNEL: "vibefield:app-window:frame:v1",
+  ACT_CHANNEL: "vibefield:app-window:act:v1",
+  GROUND_LIGHT: "#ffffff",
+  GROUND_DARK: "#1c1c1e",
+} as const;
+
+/** IN-2 — the presses the strip may say, by name: `AppWindowAct`'s discriminants (electron-shell's app-window-policy test holds
+ * them equal). The strip's preload sends nothing else and stays free of the schemas; main parses each press whole. */
+export const APP_WINDOW_ACTS = [
+  "favorite",
+  "reload",
+  "retry",
+  "versions",
+  "browser",
+  "install",
+  "share",
+  "share-stop",
+  "copy-link",
+  "send",
+  "ask",
+  "overlay",
+] as const;

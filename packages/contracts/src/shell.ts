@@ -1170,6 +1170,11 @@ export const SHELL_INTERNAL_PROVIDER_METHODS = [
   // Internal: only fieldd's dealt-icon service dispatches it, naming a deal it
   // holds; no bytes ride it (EL2), and fieldd links what it serves.
   "shell.icons.draw",
+  // IN-2 (2026-12-03; AW-D2 (a), AT-D1 (b)) — an app in a window of its own: where `artifact.open`'s reveal and
+  // `artifact.reveal` handed the browser the app's URL, fieldd asks main to open (or bring forward) the app's window.
+  // Internal: only those two doors dispatch it, for a URL fieldd validated. Main loads it on the app's own partition,
+  // through the page proxy (DS-9); a window never holds `shell.open`.
+  "shell.openAppWindow",
 ] as const;
 export const SHELL_PROVIDER_METHODS = [
   ...SHELL_CLIENT_PROVIDER_METHODS,

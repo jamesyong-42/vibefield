@@ -544,6 +544,23 @@ export class AppsMesh extends EventEmitter {
     return face;
   }
 
+  /** IN-2 (2026-12-03) — the row a window of one app wears: the fold whose serving desktop and app id are these, as the
+   * door would answer it to this desktop's own window (its Keep, its project's ink). Undefined while no copy holds it;
+   * the window then wears the facts its open carries alone. */
+  windowRow(device: string, appId: string): IndexApp | undefined {
+    const folds = this.#folded("mesh", this.#devicesInScope("mesh", undefined));
+    const fold =
+      folds.find((each) => each.serving.device === device && each.serving.appId === appId) ??
+      folds.find((each) => each.serving.appId === appId && each.devices.includes(device));
+    if (fold === undefined) return undefined;
+    const { device: servingDevice, rootSessionId, sessionId } = fold.serving;
+    return this.#rowOf(
+      fold,
+      this.#opts.intents?.of(fold.foldKey),
+      this.#opts.joinProject(servingDevice, rootSessionId ?? sessionId),
+    );
+  }
+
   /** A peer's replica as the copy holds it, for tests and diagnostics. */
   replica(device: string): IndexCatalogApp[] | undefined {
     return this.#peers.get(device)?.copy.rows();

@@ -639,6 +639,17 @@ export class ProductApi extends EventEmitter {
     >;
   }
 
+  /** IN-2 (2026-12-03) — an app in a window of its own on this Mac: where `openLink` handed the browser an app's
+   * URL, main opens (or brings forward) the app's window, on its own partition and through the page proxy (DS-9).
+   * Internal, like openLink: main sees fieldd, never the window that pressed. */
+  openAppWindow(
+    params: import("@vibefield/contracts").ShellOpenAppWindowParams,
+  ): Promise<import("@vibefield/contracts").ShellOpenAppWindowResult> {
+    return this.shellProvider.callInternal("shell.openAppWindow", params) as Promise<
+      import("@vibefield/contracts").ShellOpenAppWindowResult
+    >;
+  }
+
   /** GT-7 — a native open dialog for one file, locked to one purpose.
    * Internal: only the terminal service enters, and it reads the file the user
    * picked — main returns a path, never bytes. */

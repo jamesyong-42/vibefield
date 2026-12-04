@@ -1,0 +1,14 @@
+{
+  "title": "Trip Planner",
+  "desktop": "Mac mini",
+  "favorite": true,
+  "page": "shown",
+  "share": {
+    "state": "on",
+    "link": "https://mac-mini.tail-sample.ts.net/s/k7Pq2x9/",
+    "code": "https://mac-mini.tail-sample.ts.net/s/k7Pq2x9/"
+  },
+  "install": "available",
+  "versions": true,
+  "ask": { "host": "example.com" }
+}
