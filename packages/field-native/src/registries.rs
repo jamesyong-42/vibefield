@@ -366,6 +366,7 @@ pub mod layout {
     pub const ARTIFACT_MADE_DIR: &[&str] = &["artifacts", "made"];
     pub const ARTIFACT_MADE_PREVIEWS_DIR: &[&str] = &["artifacts", "made-previews"];
     pub const ARTIFACT_PUBLISHED_DIR: &[&str] = &["artifacts", "published"];
+    pub const ARTIFACT_DEALT_ICONS_DIR: &[&str] = &["artifacts", "dealt-icons"];
     pub const AUDIT_DIR: &[&str] = &["audit"];
     pub const PLUGINS_INSTALLED_DIR: &[&str] = &["plugins", "installed"];
     pub const PLUGIN_RECORDS_FILE: &[&str] = &["fieldd", "plugins", "install-records.json"];
@@ -474,6 +475,7 @@ pub mod layout {
         ("ARTIFACT_MADE_DIR", ARTIFACT_MADE_DIR),
         ("ARTIFACT_MADE_PREVIEWS_DIR", ARTIFACT_MADE_PREVIEWS_DIR),
         ("ARTIFACT_PUBLISHED_DIR", ARTIFACT_PUBLISHED_DIR),
+        ("ARTIFACT_DEALT_ICONS_DIR", ARTIFACT_DEALT_ICONS_DIR),
         ("AUDIT_DIR", AUDIT_DIR),
         ("PLUGINS_INSTALLED_DIR", PLUGINS_INSTALLED_DIR),
         ("PLUGIN_RECORDS_FILE", PLUGIN_RECORDS_FILE),

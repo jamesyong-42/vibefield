@@ -44,6 +44,10 @@
     "artifacts",
     "published"
   ],
+  "ARTIFACT_DEALT_ICONS_DIR": [
+    "artifacts",
+    "dealt-icons"
+  ],
   "AUDIT_DIR": [
     "audit"
   ],

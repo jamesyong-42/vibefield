@@ -10066,6 +10066,426 @@ impl NativeMarksSetResult {
         Default::default()
     }
 }
+#[doc = "`NativeMeshFunnelState`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"enum\": ["]
+#[doc = "    \"ready\","]
+#[doc = "    \"needsHttps\","]
+#[doc = "    \"needsGrant\","]
+#[doc = "    \"unavailable\""]
+#[doc = "  ]"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(
+    :: serde :: Deserialize,
+    :: serde :: Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd,
+)]
+pub enum NativeMeshFunnelState {
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "needsHttps")]
+    NeedsHttps,
+    #[serde(rename = "needsGrant")]
+    NeedsGrant,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+impl ::std::fmt::Display for NativeMeshFunnelState {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Ready => f.write_str("ready"),
+            Self::NeedsHttps => f.write_str("needsHttps"),
+            Self::NeedsGrant => f.write_str("needsGrant"),
+            Self::Unavailable => f.write_str("unavailable"),
+        }
+    }
+}
+impl ::std::str::FromStr for NativeMeshFunnelState {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "ready" => Ok(Self::Ready),
+            "needsHttps" => Ok(Self::NeedsHttps),
+            "needsGrant" => Ok(Self::NeedsGrant),
+            "unavailable" => Ok(Self::Unavailable),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for NativeMeshFunnelState {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for NativeMeshFunnelState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NativeMeshFunnelState {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+#[doc = "`NativeMeshFunnelStatus`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"ports\","]
+#[doc = "    \"state\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"enableUrl\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"ports\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"type\": \"integer\","]
+#[doc = "        \"maximum\": 65535.0,"]
+#[doc = "        \"minimum\": 1.0"]
+#[doc = "      }"]
+#[doc = "    },"]
+#[doc = "    \"reason\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    },"]
+#[doc = "    \"state\": {"]
+#[doc = "      \"$ref\": \"#/definitions/NativeMeshFunnelState\""]
+#[doc = "    },"]
+#[doc = "    \"text\": {"]
+#[doc = "      \"type\": \"string\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": true"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+pub struct NativeMeshFunnelStatus {
+    #[serde(
+        rename = "enableUrl",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub enable_url: ::std::option::Option<NativeMeshFunnelStatusEnableUrl>,
+    pub ports: ::std::vec::Vec<::std::num::NonZeroU64>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub reason: ::std::option::Option<::std::string::String>,
+    pub state: NativeMeshFunnelState,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub text: ::std::option::Option<::std::string::String>,
+}
+impl NativeMeshFunnelStatus {
+    pub fn builder() -> builder::NativeMeshFunnelStatus {
+        Default::default()
+    }
+}
+#[doc = "`NativeMeshFunnelStatusEnableUrl`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct NativeMeshFunnelStatusEnableUrl(::std::string::String);
+impl ::std::ops::Deref for NativeMeshFunnelStatusEnableUrl {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<NativeMeshFunnelStatusEnableUrl> for ::std::string::String {
+    fn from(value: NativeMeshFunnelStatusEnableUrl) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for NativeMeshFunnelStatusEnableUrl {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for NativeMeshFunnelStatusEnableUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for NativeMeshFunnelStatusEnableUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NativeMeshFunnelStatusEnableUrl {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for NativeMeshFunnelStatusEnableUrl {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`NativeMeshServeUpdateParams`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"publicRoutes\","]
+#[doc = "    \"serveId\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"publicRoutes\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/definitions/PublicServeRoute\""]
+#[doc = "      },"]
+#[doc = "      \"maxItems\": 1024"]
+#[doc = "    },"]
+#[doc = "    \"serveId\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": true"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+pub struct NativeMeshServeUpdateParams {
+    #[serde(rename = "publicRoutes")]
+    pub public_routes: ::std::vec::Vec<PublicServeRoute>,
+    #[serde(rename = "serveId")]
+    pub serve_id: NativeMeshServeUpdateParamsServeId,
+}
+impl NativeMeshServeUpdateParams {
+    pub fn builder() -> builder::NativeMeshServeUpdateParams {
+        Default::default()
+    }
+}
+#[doc = "`NativeMeshServeUpdateParamsServeId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct NativeMeshServeUpdateParamsServeId(::std::string::String);
+impl ::std::ops::Deref for NativeMeshServeUpdateParamsServeId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<NativeMeshServeUpdateParamsServeId> for ::std::string::String {
+    fn from(value: NativeMeshServeUpdateParamsServeId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for NativeMeshServeUpdateParamsServeId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for NativeMeshServeUpdateParamsServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for NativeMeshServeUpdateParamsServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NativeMeshServeUpdateParamsServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for NativeMeshServeUpdateParamsServeId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`NativeMeshServeUpdateResult`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"routes\","]
+#[doc = "    \"serveId\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"routes\": {"]
+#[doc = "      \"type\": \"integer\","]
+#[doc = "      \"minimum\": 0.0"]
+#[doc = "    },"]
+#[doc = "    \"serveId\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": true"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+pub struct NativeMeshServeUpdateResult {
+    pub routes: u64,
+    #[serde(rename = "serveId")]
+    pub serve_id: NativeMeshServeUpdateResultServeId,
+}
+impl NativeMeshServeUpdateResult {
+    pub fn builder() -> builder::NativeMeshServeUpdateResult {
+        Default::default()
+    }
+}
+#[doc = "`NativeMeshServeUpdateResultServeId`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct NativeMeshServeUpdateResultServeId(::std::string::String);
+impl ::std::ops::Deref for NativeMeshServeUpdateResultServeId {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<NativeMeshServeUpdateResultServeId> for ::std::string::String {
+    fn from(value: NativeMeshServeUpdateResultServeId) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for NativeMeshServeUpdateResultServeId {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for NativeMeshServeUpdateResultServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for NativeMeshServeUpdateResultServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NativeMeshServeUpdateResultServeId {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for NativeMeshServeUpdateResultServeId {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`NativePrepareRestartParams`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -12229,6 +12649,190 @@ impl<'de> ::serde::Deserialize<'de> for PluginLogProvenanceV1Version {
             })
     }
 }
+#[doc = "`PublicServeRoute`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"dir\","]
+#[doc = "    \"prefix\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"dir\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"fallback\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"const\": \"/index.html\""]
+#[doc = "    },"]
+#[doc = "    \"headers\": {"]
+#[doc = "      \"$ref\": \"#/definitions/ServeHeaders\""]
+#[doc = "    },"]
+#[doc = "    \"prefix\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"pattern\": \"^\\\\/s\\\\/[a-z2-7]{26}$\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": true"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+pub struct PublicServeRoute {
+    pub dir: PublicServeRouteDir,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub fallback: ::std::option::Option<::std::string::String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub headers: ::std::option::Option<ServeHeaders>,
+    pub prefix: PublicServeRoutePrefix,
+}
+impl PublicServeRoute {
+    pub fn builder() -> builder::PublicServeRoute {
+        Default::default()
+    }
+}
+#[doc = "`PublicServeRouteDir`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"minLength\": 1"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PublicServeRouteDir(::std::string::String);
+impl ::std::ops::Deref for PublicServeRouteDir {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PublicServeRouteDir> for ::std::string::String {
+    fn from(value: PublicServeRouteDir) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PublicServeRouteDir {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PublicServeRouteDir {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PublicServeRouteDir {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PublicServeRouteDir {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PublicServeRouteDir {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`PublicServeRoutePrefix`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"pattern\": \"^\\\\/s\\\\/[a-z2-7]{26}$\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct PublicServeRoutePrefix(::std::string::String);
+impl ::std::ops::Deref for PublicServeRoutePrefix {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<PublicServeRoutePrefix> for ::std::string::String {
+    fn from(value: PublicServeRoutePrefix) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for PublicServeRoutePrefix {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^\\/s\\/[a-z2-7]{26}$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^\\/s\\/[a-z2-7]{26}$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for PublicServeRoutePrefix {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for PublicServeRoutePrefix {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for PublicServeRoutePrefix {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for PublicServeRoutePrefix {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
 #[doc = "`RpcError`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -12611,30 +13215,7 @@ impl<'de> ::serde::Deserialize<'de> for SemverString {
 #[doc = "      \"additionalProperties\": true"]
 #[doc = "    },"]
 #[doc = "    \"headers\": {"]
-#[doc = "      \"type\": \"array\","]
-#[doc = "      \"items\": {"]
-#[doc = "        \"type\": \"object\","]
-#[doc = "        \"required\": ["]
-#[doc = "          \"name\","]
-#[doc = "          \"value\""]
-#[doc = "        ],"]
-#[doc = "        \"properties\": {"]
-#[doc = "          \"name\": {"]
-#[doc = "            \"type\": \"string\","]
-#[doc = "            \"maxLength\": 64,"]
-#[doc = "            \"minLength\": 1,"]
-#[doc = "            \"pattern\": \"^[A-Za-z0-9-]+$\""]
-#[doc = "          },"]
-#[doc = "          \"value\": {"]
-#[doc = "            \"type\": \"string\","]
-#[doc = "            \"maxLength\": 8192,"]
-#[doc = "            \"minLength\": 1,"]
-#[doc = "            \"pattern\": \"^[\\\\x21-\\\\x7e](?:[\\\\x21-\\\\x7e \\\\t]*[\\\\x21-\\\\x7e])?$\""]
-#[doc = "          }"]
-#[doc = "        },"]
-#[doc = "        \"additionalProperties\": true"]
-#[doc = "      },"]
-#[doc = "      \"maxItems\": 32"]
+#[doc = "      \"$ref\": \"#/definitions/ServeHeaders\""]
 #[doc = "    },"]
 #[doc = "    \"listenPort\": {"]
 #[doc = "      \"type\": \"integer\","]
@@ -12650,6 +13231,13 @@ impl<'de> ::serde::Deserialize<'de> for SemverString {
 #[doc = "    \"previewDir\": {"]
 #[doc = "      \"type\": \"string\","]
 #[doc = "      \"minLength\": 1"]
+#[doc = "    },"]
+#[doc = "    \"publicRoutes\": {"]
+#[doc = "      \"type\": \"array\","]
+#[doc = "      \"items\": {"]
+#[doc = "        \"$ref\": \"#/definitions/PublicServeRoute\""]
+#[doc = "      },"]
+#[doc = "      \"maxItems\": 1024"]
 #[doc = "    },"]
 #[doc = "    \"routes\": {"]
 #[doc = "      \"type\": \"array\","]
@@ -12689,8 +13277,8 @@ pub struct ServeConfig {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub app_api: ::std::option::Option<ServeConfigAppApi>,
-    #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-    pub headers: ::std::vec::Vec<ServeConfigHeadersItem>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub headers: ::std::option::Option<ServeHeaders>,
     #[serde(
         rename = "listenPort",
         default,
@@ -12710,6 +13298,12 @@ pub struct ServeConfig {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub preview_dir: ::std::option::Option<ServeConfigPreviewDir>,
+    #[serde(
+        rename = "publicRoutes",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub public_routes: ::std::vec::Vec<PublicServeRoute>,
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub routes: ::std::vec::Vec<ServeRoute>,
     #[serde(
@@ -12832,207 +13426,6 @@ impl ::std::convert::TryFrom<::std::string::String> for ServeConfigAppApiPathSec
     }
 }
 impl<'de> ::serde::Deserialize<'de> for ServeConfigAppApiPathSecret {
-    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
-    where
-        D: ::serde::Deserializer<'de>,
-    {
-        ::std::string::String::deserialize(deserializer)?
-            .parse()
-            .map_err(|e: self::error::ConversionError| {
-                <D::Error as ::serde::de::Error>::custom(e.to_string())
-            })
-    }
-}
-#[doc = "`ServeConfigHeadersItem`"]
-#[doc = r""]
-#[doc = r" <details><summary>JSON schema</summary>"]
-#[doc = r""]
-#[doc = r" ```json"]
-#[doc = "{"]
-#[doc = "  \"type\": \"object\","]
-#[doc = "  \"required\": ["]
-#[doc = "    \"name\","]
-#[doc = "    \"value\""]
-#[doc = "  ],"]
-#[doc = "  \"properties\": {"]
-#[doc = "    \"name\": {"]
-#[doc = "      \"type\": \"string\","]
-#[doc = "      \"maxLength\": 64,"]
-#[doc = "      \"minLength\": 1,"]
-#[doc = "      \"pattern\": \"^[A-Za-z0-9-]+$\""]
-#[doc = "    },"]
-#[doc = "    \"value\": {"]
-#[doc = "      \"type\": \"string\","]
-#[doc = "      \"maxLength\": 8192,"]
-#[doc = "      \"minLength\": 1,"]
-#[doc = "      \"pattern\": \"^[\\\\x21-\\\\x7e](?:[\\\\x21-\\\\x7e \\\\t]*[\\\\x21-\\\\x7e])?$\""]
-#[doc = "    }"]
-#[doc = "  },"]
-#[doc = "  \"additionalProperties\": true"]
-#[doc = "}"]
-#[doc = r" ```"]
-#[doc = r" </details>"]
-#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
-pub struct ServeConfigHeadersItem {
-    pub name: ServeConfigHeadersItemName,
-    pub value: ServeConfigHeadersItemValue,
-}
-impl ServeConfigHeadersItem {
-    pub fn builder() -> builder::ServeConfigHeadersItem {
-        Default::default()
-    }
-}
-#[doc = "`ServeConfigHeadersItemName`"]
-#[doc = r""]
-#[doc = r" <details><summary>JSON schema</summary>"]
-#[doc = r""]
-#[doc = r" ```json"]
-#[doc = "{"]
-#[doc = "  \"type\": \"string\","]
-#[doc = "  \"maxLength\": 64,"]
-#[doc = "  \"minLength\": 1,"]
-#[doc = "  \"pattern\": \"^[A-Za-z0-9-]+$\""]
-#[doc = "}"]
-#[doc = r" ```"]
-#[doc = r" </details>"]
-#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[serde(transparent)]
-pub struct ServeConfigHeadersItemName(::std::string::String);
-impl ::std::ops::Deref for ServeConfigHeadersItemName {
-    type Target = ::std::string::String;
-    fn deref(&self) -> &::std::string::String {
-        &self.0
-    }
-}
-impl ::std::convert::From<ServeConfigHeadersItemName> for ::std::string::String {
-    fn from(value: ServeConfigHeadersItemName) -> Self {
-        value.0
-    }
-}
-impl ::std::str::FromStr for ServeConfigHeadersItemName {
-    type Err = self::error::ConversionError;
-    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if value.chars().count() > 64usize {
-            return Err("longer than 64 characters".into());
-        }
-        if value.chars().count() < 1usize {
-            return Err("shorter than 1 characters".into());
-        }
-        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
-            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[A-Za-z0-9-]+$").unwrap());
-        if PATTERN.find(value).is_none() {
-            return Err("doesn't match pattern \"^[A-Za-z0-9-]+$\"".into());
-        }
-        Ok(Self(value.to_string()))
-    }
-}
-impl ::std::convert::TryFrom<&str> for ServeConfigHeadersItemName {
-    type Error = self::error::ConversionError;
-    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&::std::string::String> for ServeConfigHeadersItemName {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String> for ServeConfigHeadersItemName {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl<'de> ::serde::Deserialize<'de> for ServeConfigHeadersItemName {
-    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
-    where
-        D: ::serde::Deserializer<'de>,
-    {
-        ::std::string::String::deserialize(deserializer)?
-            .parse()
-            .map_err(|e: self::error::ConversionError| {
-                <D::Error as ::serde::de::Error>::custom(e.to_string())
-            })
-    }
-}
-#[doc = "`ServeConfigHeadersItemValue`"]
-#[doc = r""]
-#[doc = r" <details><summary>JSON schema</summary>"]
-#[doc = r""]
-#[doc = r" ```json"]
-#[doc = "{"]
-#[doc = "  \"type\": \"string\","]
-#[doc = "  \"maxLength\": 8192,"]
-#[doc = "  \"minLength\": 1,"]
-#[doc = "  \"pattern\": \"^[\\\\x21-\\\\x7e](?:[\\\\x21-\\\\x7e \\\\t]*[\\\\x21-\\\\x7e])?$\""]
-#[doc = "}"]
-#[doc = r" ```"]
-#[doc = r" </details>"]
-#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[serde(transparent)]
-pub struct ServeConfigHeadersItemValue(::std::string::String);
-impl ::std::ops::Deref for ServeConfigHeadersItemValue {
-    type Target = ::std::string::String;
-    fn deref(&self) -> &::std::string::String {
-        &self.0
-    }
-}
-impl ::std::convert::From<ServeConfigHeadersItemValue> for ::std::string::String {
-    fn from(value: ServeConfigHeadersItemValue) -> Self {
-        value.0
-    }
-}
-impl ::std::str::FromStr for ServeConfigHeadersItemValue {
-    type Err = self::error::ConversionError;
-    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        if value.chars().count() > 8192usize {
-            return Err("longer than 8192 characters".into());
-        }
-        if value.chars().count() < 1usize {
-            return Err("shorter than 1 characters".into());
-        }
-        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
-            ::std::sync::LazyLock::new(|| {
-                ::regress::Regex::new("^[\\x21-\\x7e](?:[\\x21-\\x7e \\t]*[\\x21-\\x7e])?$")
-                    .unwrap()
-            });
-        if PATTERN.find(value).is_none() {
-            return Err(
-                "doesn't match pattern \"^[\\x21-\\x7e](?:[\\x21-\\x7e \\t]*[\\x21-\\x7e])?$\""
-                    .into(),
-            );
-        }
-        Ok(Self(value.to_string()))
-    }
-}
-impl ::std::convert::TryFrom<&str> for ServeConfigHeadersItemValue {
-    type Error = self::error::ConversionError;
-    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&::std::string::String> for ServeConfigHeadersItemValue {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String> for ServeConfigHeadersItemValue {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl<'de> ::serde::Deserialize<'de> for ServeConfigHeadersItemValue {
     fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
     where
         D: ::serde::Deserializer<'de>,
@@ -13484,6 +13877,240 @@ impl ::std::convert::TryFrom<::std::string::String> for ServeEntryStatus {
         value.parse()
     }
 }
+#[doc = "`ServeHeader`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"object\","]
+#[doc = "  \"required\": ["]
+#[doc = "    \"name\","]
+#[doc = "    \"value\""]
+#[doc = "  ],"]
+#[doc = "  \"properties\": {"]
+#[doc = "    \"name\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 64,"]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"pattern\": \"^[A-Za-z0-9-]+$\""]
+#[doc = "    },"]
+#[doc = "    \"value\": {"]
+#[doc = "      \"type\": \"string\","]
+#[doc = "      \"maxLength\": 8192,"]
+#[doc = "      \"minLength\": 1,"]
+#[doc = "      \"pattern\": \"^[\\\\x21-\\\\x7e](?:[\\\\x21-\\\\x7e \\\\t]*[\\\\x21-\\\\x7e])?$\""]
+#[doc = "    }"]
+#[doc = "  },"]
+#[doc = "  \"additionalProperties\": true"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+pub struct ServeHeader {
+    pub name: ServeHeaderName,
+    pub value: ServeHeaderValue,
+}
+impl ServeHeader {
+    pub fn builder() -> builder::ServeHeader {
+        Default::default()
+    }
+}
+#[doc = "`ServeHeaderName`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 64,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"pattern\": \"^[A-Za-z0-9-]+$\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServeHeaderName(::std::string::String);
+impl ::std::ops::Deref for ServeHeaderName {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServeHeaderName> for ::std::string::String {
+    fn from(value: ServeHeaderName) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServeHeaderName {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 64usize {
+            return Err("longer than 64 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[A-Za-z0-9-]+$").unwrap());
+        if PATTERN.find(value).is_none() {
+            return Err("doesn't match pattern \"^[A-Za-z0-9-]+$\"".into());
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServeHeaderName {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServeHeaderName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServeHeaderName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServeHeaderName {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServeHeaderValue`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"string\","]
+#[doc = "  \"maxLength\": 8192,"]
+#[doc = "  \"minLength\": 1,"]
+#[doc = "  \"pattern\": \"^[\\\\x21-\\\\x7e](?:[\\\\x21-\\\\x7e \\\\t]*[\\\\x21-\\\\x7e])?$\""]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[serde(transparent)]
+pub struct ServeHeaderValue(::std::string::String);
+impl ::std::ops::Deref for ServeHeaderValue {
+    type Target = ::std::string::String;
+    fn deref(&self) -> &::std::string::String {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServeHeaderValue> for ::std::string::String {
+    fn from(value: ServeHeaderValue) -> Self {
+        value.0
+    }
+}
+impl ::std::str::FromStr for ServeHeaderValue {
+    type Err = self::error::ConversionError;
+    fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        if value.chars().count() > 8192usize {
+            return Err("longer than 8192 characters".into());
+        }
+        if value.chars().count() < 1usize {
+            return Err("shorter than 1 characters".into());
+        }
+        static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+            ::std::sync::LazyLock::new(|| {
+                ::regress::Regex::new("^[\\x21-\\x7e](?:[\\x21-\\x7e \\t]*[\\x21-\\x7e])?$")
+                    .unwrap()
+            });
+        if PATTERN.find(value).is_none() {
+            return Err(
+                "doesn't match pattern \"^[\\x21-\\x7e](?:[\\x21-\\x7e \\t]*[\\x21-\\x7e])?$\""
+                    .into(),
+            );
+        }
+        Ok(Self(value.to_string()))
+    }
+}
+impl ::std::convert::TryFrom<&str> for ServeHeaderValue {
+    type Error = self::error::ConversionError;
+    fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for ServeHeaderValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for ServeHeaderValue {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl<'de> ::serde::Deserialize<'de> for ServeHeaderValue {
+    fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        ::std::string::String::deserialize(deserializer)?
+            .parse()
+            .map_err(|e: self::error::ConversionError| {
+                <D::Error as ::serde::de::Error>::custom(e.to_string())
+            })
+    }
+}
+#[doc = "`ServeHeaders`"]
+#[doc = r""]
+#[doc = r" <details><summary>JSON schema</summary>"]
+#[doc = r""]
+#[doc = r" ```json"]
+#[doc = "{"]
+#[doc = "  \"type\": \"array\","]
+#[doc = "  \"items\": {"]
+#[doc = "    \"$ref\": \"#/definitions/ServeHeader\""]
+#[doc = "  },"]
+#[doc = "  \"maxItems\": 32"]
+#[doc = "}"]
+#[doc = r" ```"]
+#[doc = r" </details>"]
+#[derive(:: serde :: Deserialize, :: serde :: Serialize, Clone, Debug)]
+#[serde(transparent)]
+pub struct ServeHeaders(pub ::std::vec::Vec<ServeHeader>);
+impl ::std::ops::Deref for ServeHeaders {
+    type Target = ::std::vec::Vec<ServeHeader>;
+    fn deref(&self) -> &::std::vec::Vec<ServeHeader> {
+        &self.0
+    }
+}
+impl ::std::convert::From<ServeHeaders> for ::std::vec::Vec<ServeHeader> {
+    fn from(value: ServeHeaders) -> Self {
+        value.0
+    }
+}
+impl ::std::convert::From<::std::vec::Vec<ServeHeader>> for ServeHeaders {
+    fn from(value: ::std::vec::Vec<ServeHeader>) -> Self {
+        Self(value)
+    }
+}
 #[doc = "`ServeRoute`"]
 #[doc = r""]
 #[doc = r" <details><summary>JSON schema</summary>"]
@@ -13659,6 +14286,19 @@ impl<'de> ::serde::Deserialize<'de> for ServeRoutePrefix {
 #[doc = "        }"]
 #[doc = "      },"]
 #[doc = "      \"additionalProperties\": true"]
+#[doc = "    },"]
+#[doc = "    {"]
+#[doc = "      \"type\": \"object\","]
+#[doc = "      \"required\": ["]
+#[doc = "        \"kind\""]
+#[doc = "      ],"]
+#[doc = "      \"properties\": {"]
+#[doc = "        \"kind\": {"]
+#[doc = "          \"type\": \"string\","]
+#[doc = "          \"const\": \"public\""]
+#[doc = "        }"]
+#[doc = "      },"]
+#[doc = "      \"additionalProperties\": true"]
 #[doc = "    }"]
 #[doc = "  ]"]
 #[doc = "}"]
@@ -13680,6 +14320,9 @@ pub enum ServeTarget {
         path: ::std::string::String,
     },
     Variant2 {
+        kind: ::std::string::String,
+    },
+    Variant3 {
         kind: ::std::string::String,
     },
 }
@@ -21001,6 +21644,225 @@ pub mod builder {
         }
     }
     #[derive(Clone, Debug)]
+    pub struct NativeMeshFunnelStatus {
+        enable_url: ::std::result::Result<
+            ::std::option::Option<super::NativeMeshFunnelStatusEnableUrl>,
+            ::std::string::String,
+        >,
+        ports:
+            ::std::result::Result<::std::vec::Vec<::std::num::NonZeroU64>, ::std::string::String>,
+        reason: ::std::result::Result<
+            ::std::option::Option<::std::string::String>,
+            ::std::string::String,
+        >,
+        state: ::std::result::Result<super::NativeMeshFunnelState, ::std::string::String>,
+        text: ::std::result::Result<
+            ::std::option::Option<::std::string::String>,
+            ::std::string::String,
+        >,
+    }
+    impl ::std::default::Default for NativeMeshFunnelStatus {
+        fn default() -> Self {
+            Self {
+                enable_url: Ok(Default::default()),
+                ports: Err("no value supplied for ports".to_string()),
+                reason: Ok(Default::default()),
+                state: Err("no value supplied for state".to_string()),
+                text: Ok(Default::default()),
+            }
+        }
+    }
+    impl NativeMeshFunnelStatus {
+        pub fn enable_url<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<
+                ::std::option::Option<super::NativeMeshFunnelStatusEnableUrl>,
+            >,
+            T::Error: ::std::fmt::Display,
+        {
+            self.enable_url = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for enable_url: {e}"));
+            self
+        }
+        pub fn ports<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::vec::Vec<::std::num::NonZeroU64>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.ports = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for ports: {e}"));
+            self
+        }
+        pub fn reason<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.reason = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for reason: {e}"));
+            self
+        }
+        pub fn state<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::NativeMeshFunnelState>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.state = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for state: {e}"));
+            self
+        }
+        pub fn text<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.text = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for text: {e}"));
+            self
+        }
+    }
+    impl ::std::convert::TryFrom<NativeMeshFunnelStatus> for super::NativeMeshFunnelStatus {
+        type Error = super::error::ConversionError;
+        fn try_from(
+            value: NativeMeshFunnelStatus,
+        ) -> ::std::result::Result<Self, super::error::ConversionError> {
+            Ok(Self {
+                enable_url: value.enable_url?,
+                ports: value.ports?,
+                reason: value.reason?,
+                state: value.state?,
+                text: value.text?,
+            })
+        }
+    }
+    impl ::std::convert::From<super::NativeMeshFunnelStatus> for NativeMeshFunnelStatus {
+        fn from(value: super::NativeMeshFunnelStatus) -> Self {
+            Self {
+                enable_url: Ok(value.enable_url),
+                ports: Ok(value.ports),
+                reason: Ok(value.reason),
+                state: Ok(value.state),
+                text: Ok(value.text),
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
+    pub struct NativeMeshServeUpdateParams {
+        public_routes:
+            ::std::result::Result<::std::vec::Vec<super::PublicServeRoute>, ::std::string::String>,
+        serve_id:
+            ::std::result::Result<super::NativeMeshServeUpdateParamsServeId, ::std::string::String>,
+    }
+    impl ::std::default::Default for NativeMeshServeUpdateParams {
+        fn default() -> Self {
+            Self {
+                public_routes: Err("no value supplied for public_routes".to_string()),
+                serve_id: Err("no value supplied for serve_id".to_string()),
+            }
+        }
+    }
+    impl NativeMeshServeUpdateParams {
+        pub fn public_routes<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::vec::Vec<super::PublicServeRoute>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.public_routes = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for public_routes: {e}"));
+            self
+        }
+        pub fn serve_id<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::NativeMeshServeUpdateParamsServeId>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.serve_id = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for serve_id: {e}"));
+            self
+        }
+    }
+    impl ::std::convert::TryFrom<NativeMeshServeUpdateParams> for super::NativeMeshServeUpdateParams {
+        type Error = super::error::ConversionError;
+        fn try_from(
+            value: NativeMeshServeUpdateParams,
+        ) -> ::std::result::Result<Self, super::error::ConversionError> {
+            Ok(Self {
+                public_routes: value.public_routes?,
+                serve_id: value.serve_id?,
+            })
+        }
+    }
+    impl ::std::convert::From<super::NativeMeshServeUpdateParams> for NativeMeshServeUpdateParams {
+        fn from(value: super::NativeMeshServeUpdateParams) -> Self {
+            Self {
+                public_routes: Ok(value.public_routes),
+                serve_id: Ok(value.serve_id),
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
+    pub struct NativeMeshServeUpdateResult {
+        routes: ::std::result::Result<u64, ::std::string::String>,
+        serve_id:
+            ::std::result::Result<super::NativeMeshServeUpdateResultServeId, ::std::string::String>,
+    }
+    impl ::std::default::Default for NativeMeshServeUpdateResult {
+        fn default() -> Self {
+            Self {
+                routes: Err("no value supplied for routes".to_string()),
+                serve_id: Err("no value supplied for serve_id".to_string()),
+            }
+        }
+    }
+    impl NativeMeshServeUpdateResult {
+        pub fn routes<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<u64>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.routes = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for routes: {e}"));
+            self
+        }
+        pub fn serve_id<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::NativeMeshServeUpdateResultServeId>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.serve_id = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for serve_id: {e}"));
+            self
+        }
+    }
+    impl ::std::convert::TryFrom<NativeMeshServeUpdateResult> for super::NativeMeshServeUpdateResult {
+        type Error = super::error::ConversionError;
+        fn try_from(
+            value: NativeMeshServeUpdateResult,
+        ) -> ::std::result::Result<Self, super::error::ConversionError> {
+            Ok(Self {
+                routes: value.routes?,
+                serve_id: value.serve_id?,
+            })
+        }
+    }
+    impl ::std::convert::From<super::NativeMeshServeUpdateResult> for NativeMeshServeUpdateResult {
+        fn from(value: super::NativeMeshServeUpdateResult) -> Self {
+            Self {
+                routes: Ok(value.routes),
+                serve_id: Ok(value.serve_id),
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
     pub struct NativePrepareRestartParams {
         reason: ::std::result::Result<super::NativeRestartReason, ::std::string::String>,
         to_version: ::std::result::Result<
@@ -23013,6 +23875,94 @@ pub mod builder {
         }
     }
     #[derive(Clone, Debug)]
+    pub struct PublicServeRoute {
+        dir: ::std::result::Result<super::PublicServeRouteDir, ::std::string::String>,
+        fallback: ::std::result::Result<
+            ::std::option::Option<::std::string::String>,
+            ::std::string::String,
+        >,
+        headers: ::std::result::Result<
+            ::std::option::Option<super::ServeHeaders>,
+            ::std::string::String,
+        >,
+        prefix: ::std::result::Result<super::PublicServeRoutePrefix, ::std::string::String>,
+    }
+    impl ::std::default::Default for PublicServeRoute {
+        fn default() -> Self {
+            Self {
+                dir: Err("no value supplied for dir".to_string()),
+                fallback: Ok(Default::default()),
+                headers: Ok(Default::default()),
+                prefix: Err("no value supplied for prefix".to_string()),
+            }
+        }
+    }
+    impl PublicServeRoute {
+        pub fn dir<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::PublicServeRouteDir>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.dir = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for dir: {e}"));
+            self
+        }
+        pub fn fallback<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::option::Option<::std::string::String>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.fallback = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for fallback: {e}"));
+            self
+        }
+        pub fn headers<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::option::Option<super::ServeHeaders>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.headers = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for headers: {e}"));
+            self
+        }
+        pub fn prefix<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::PublicServeRoutePrefix>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.prefix = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for prefix: {e}"));
+            self
+        }
+    }
+    impl ::std::convert::TryFrom<PublicServeRoute> for super::PublicServeRoute {
+        type Error = super::error::ConversionError;
+        fn try_from(
+            value: PublicServeRoute,
+        ) -> ::std::result::Result<Self, super::error::ConversionError> {
+            Ok(Self {
+                dir: value.dir?,
+                fallback: value.fallback?,
+                headers: value.headers?,
+                prefix: value.prefix?,
+            })
+        }
+    }
+    impl ::std::convert::From<super::PublicServeRoute> for PublicServeRoute {
+        fn from(value: super::PublicServeRoute) -> Self {
+            Self {
+                dir: Ok(value.dir),
+                fallback: Ok(value.fallback),
+                headers: Ok(value.headers),
+                prefix: Ok(value.prefix),
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
     pub struct RpcError {
         code: ::std::result::Result<i64, ::std::string::String>,
         data: ::std::result::Result<::std::option::Option<super::ErrorData>, ::std::string::String>,
@@ -23395,7 +24345,7 @@ pub mod builder {
             ::std::string::String,
         >,
         headers: ::std::result::Result<
-            ::std::vec::Vec<super::ServeConfigHeadersItem>,
+            ::std::option::Option<super::ServeHeaders>,
             ::std::string::String,
         >,
         listen_port: ::std::result::Result<
@@ -23411,6 +24361,8 @@ pub mod builder {
             ::std::option::Option<super::ServeConfigPreviewDir>,
             ::std::string::String,
         >,
+        public_routes:
+            ::std::result::Result<::std::vec::Vec<super::PublicServeRoute>, ::std::string::String>,
         routes: ::std::result::Result<::std::vec::Vec<super::ServeRoute>, ::std::string::String>,
         secret_door: ::std::result::Result<
             ::std::option::Option<super::ServeConfigSecretDoor>,
@@ -23433,6 +24385,7 @@ pub mod builder {
                 name: Err("no value supplied for name".to_string()),
                 path_secret: Ok(Default::default()),
                 preview_dir: Ok(Default::default()),
+                public_routes: Ok(Default::default()),
                 routes: Ok(Default::default()),
                 secret_door: Ok(Default::default()),
                 serve_id: Ok(Default::default()),
@@ -23464,7 +24417,7 @@ pub mod builder {
         }
         pub fn headers<T>(mut self, value: T) -> Self
         where
-            T: ::std::convert::TryInto<::std::vec::Vec<super::ServeConfigHeadersItem>>,
+            T: ::std::convert::TryInto<::std::option::Option<super::ServeHeaders>>,
             T::Error: ::std::fmt::Display,
         {
             self.headers = value
@@ -23510,6 +24463,16 @@ pub mod builder {
             self.preview_dir = value
                 .try_into()
                 .map_err(|e| format!("error converting supplied value for preview_dir: {e}"));
+            self
+        }
+        pub fn public_routes<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<::std::vec::Vec<super::PublicServeRoute>>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.public_routes = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for public_routes: {e}"));
             self
         }
         pub fn routes<T>(mut self, value: T) -> Self
@@ -23576,6 +24539,7 @@ pub mod builder {
                 name: value.name?,
                 path_secret: value.path_secret?,
                 preview_dir: value.preview_dir?,
+                public_routes: value.public_routes?,
                 routes: value.routes?,
                 secret_door: value.secret_door?,
                 serve_id: value.serve_id?,
@@ -23594,6 +24558,7 @@ pub mod builder {
                 name: Ok(value.name),
                 path_secret: Ok(value.path_secret),
                 preview_dir: Ok(value.preview_dir),
+                public_routes: Ok(value.public_routes),
                 routes: Ok(value.routes),
                 secret_door: Ok(value.secret_door),
                 serve_id: Ok(value.serve_id),
@@ -23654,60 +24619,6 @@ pub mod builder {
             Self {
                 path_secret: Ok(value.path_secret),
                 target_port: Ok(value.target_port),
-            }
-        }
-    }
-    #[derive(Clone, Debug)]
-    pub struct ServeConfigHeadersItem {
-        name: ::std::result::Result<super::ServeConfigHeadersItemName, ::std::string::String>,
-        value: ::std::result::Result<super::ServeConfigHeadersItemValue, ::std::string::String>,
-    }
-    impl ::std::default::Default for ServeConfigHeadersItem {
-        fn default() -> Self {
-            Self {
-                name: Err("no value supplied for name".to_string()),
-                value: Err("no value supplied for value".to_string()),
-            }
-        }
-    }
-    impl ServeConfigHeadersItem {
-        pub fn name<T>(mut self, value: T) -> Self
-        where
-            T: ::std::convert::TryInto<super::ServeConfigHeadersItemName>,
-            T::Error: ::std::fmt::Display,
-        {
-            self.name = value
-                .try_into()
-                .map_err(|e| format!("error converting supplied value for name: {e}"));
-            self
-        }
-        pub fn value<T>(mut self, value: T) -> Self
-        where
-            T: ::std::convert::TryInto<super::ServeConfigHeadersItemValue>,
-            T::Error: ::std::fmt::Display,
-        {
-            self.value = value
-                .try_into()
-                .map_err(|e| format!("error converting supplied value for value: {e}"));
-            self
-        }
-    }
-    impl ::std::convert::TryFrom<ServeConfigHeadersItem> for super::ServeConfigHeadersItem {
-        type Error = super::error::ConversionError;
-        fn try_from(
-            value: ServeConfigHeadersItem,
-        ) -> ::std::result::Result<Self, super::error::ConversionError> {
-            Ok(Self {
-                name: value.name?,
-                value: value.value?,
-            })
-        }
-    }
-    impl ::std::convert::From<super::ServeConfigHeadersItem> for ServeConfigHeadersItem {
-        fn from(value: super::ServeConfigHeadersItem) -> Self {
-            Self {
-                name: Ok(value.name),
-                value: Ok(value.value),
             }
         }
     }
@@ -23866,6 +24777,60 @@ pub mod builder {
                 target: Ok(value.target),
                 tls: Ok(value.tls),
                 url: Ok(value.url),
+            }
+        }
+    }
+    #[derive(Clone, Debug)]
+    pub struct ServeHeader {
+        name: ::std::result::Result<super::ServeHeaderName, ::std::string::String>,
+        value: ::std::result::Result<super::ServeHeaderValue, ::std::string::String>,
+    }
+    impl ::std::default::Default for ServeHeader {
+        fn default() -> Self {
+            Self {
+                name: Err("no value supplied for name".to_string()),
+                value: Err("no value supplied for value".to_string()),
+            }
+        }
+    }
+    impl ServeHeader {
+        pub fn name<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::ServeHeaderName>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.name = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for name: {e}"));
+            self
+        }
+        pub fn value<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<super::ServeHeaderValue>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.value = value
+                .try_into()
+                .map_err(|e| format!("error converting supplied value for value: {e}"));
+            self
+        }
+    }
+    impl ::std::convert::TryFrom<ServeHeader> for super::ServeHeader {
+        type Error = super::error::ConversionError;
+        fn try_from(
+            value: ServeHeader,
+        ) -> ::std::result::Result<Self, super::error::ConversionError> {
+            Ok(Self {
+                name: value.name?,
+                value: value.value?,
+            })
+        }
+    }
+    impl ::std::convert::From<super::ServeHeader> for ServeHeader {
+        fn from(value: super::ServeHeader) -> Self {
+            Self {
+                name: Ok(value.name),
+                value: Ok(value.value),
             }
         }
     }
