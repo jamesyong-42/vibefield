@@ -1,7 +1,12 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { AppTarget } from "../src/app-target";
 import {
   ArtifactCatalogEntry,
+  ArtifactCatalogSlice,
+  ArtifactPublishedFacts,
   ArtifactStatus,
   ArtifactView,
   LocalArtifactIntent,
@@ -19,6 +24,7 @@ import {
   ArtifactVersionsResult,
   cameThroughPublicDoor,
   PublicShareLink,
+  PublishedAppRecord,
   publicShareLink,
   readPublishManifest,
   SHARE_STATES,
@@ -345,5 +351,81 @@ describe("PB-1 and PB-2 — the doors' rows", () => {
     // 26 base32 characters carry 130 bits
     expect(PUBLIC_SHARE.KEY_CHARS * 5).toBeGreaterThanOrEqual(128);
     expect(PUBLIC_SHARE.SHARES).toBeLessThan(MESH_PUBLIC.ROUTES_MAX);
+  });
+});
+
+// PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — a published app's row names the session that last published it, as
+// the made fold's rows name a page's, and carries the project its door joined; every field is read tolerantly.
+describe("PB-1 — a published app's session and project, on its row", () => {
+  const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
+  const fixture = (name: string): unknown =>
+    JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
+
+  it("the replicated row carries the two session ids and never a project", () => {
+    const slice = ArtifactCatalogSlice.parse(fixture("artifact-catalog.published-session"));
+    expect(slice.artifacts[0]?.published).toEqual({
+      version: 2,
+      versions: 2,
+      by: "agent",
+      sessionId: "01JF0000000000000000000SES",
+      rootSessionId: "01JF000000000000000000ROOT",
+    });
+  });
+
+  it("the view's fixture carries the session, its root and the joined project, under `published`", () => {
+    const view = ArtifactView.parse(fixture("artifact-view.published"));
+    expect(view.published).toEqual({
+      version: 2,
+      versions: 2,
+      by: "agent",
+      sessionId: "01JF0000000000000000000SES",
+      rootSessionId: "01JF000000000000000000ROOT",
+      projectKey: "r:01JF00000000000000000PROJ",
+      place: { device: "01J00000000000000000000001", placeId: "pl-trips" },
+      ink: 4,
+    });
+  });
+
+  it("an unreadable field loses that field alone, never the facts or the row; an older row names none", () => {
+    const base = { version: 1, versions: 1, by: "agent" };
+    expect(ArtifactPublishedFacts.parse(base)).toEqual(base);
+    const hostile = ArtifactPublishedFacts.parse({
+      ...base,
+      sessionId: "",
+      rootSessionId: "x".repeat(257),
+      projectKey: "has space",
+      place: { device: "" },
+      ink: -1,
+    });
+    expect(hostile).toEqual(base);
+    expect(ArtifactPublishedFacts.parse({ ...base, sessionId: "ses-a" }).sessionId).toBe("ses-a");
+  });
+
+  it("the registry's record keeps the session that published it, and a record before it, or with a bad one, names none", () => {
+    const record = {
+      artifactId: id,
+      title: "Trips",
+      origin: { by: "agent", profiles: ["work"] },
+      current: 1,
+      next: 2,
+      versions: [{ version: 1, digest, files: 1, bytes: 10, publishedAt: 1, by: "agent" }],
+      network: [],
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    expect(PublishedAppRecord.parse(record).session).toBeUndefined();
+    expect(
+      PublishedAppRecord.parse({
+        ...record,
+        session: { sessionId: "ses-a", rootSessionId: "ses-root" },
+      }).session,
+    ).toEqual({ sessionId: "ses-a", rootSessionId: "ses-root" });
+    expect(
+      PublishedAppRecord.parse({ ...record, session: { sessionId: "ses-a", rootSessionId: "" } })
+        .session,
+    ).toEqual({ sessionId: "ses-a" });
+    const bad = PublishedAppRecord.parse({ ...record, session: { rootSessionId: "ses-root" } });
+    expect(bad.session).toBeUndefined();
+    expect(bad.current).toBe(1);
   });
 });

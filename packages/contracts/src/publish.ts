@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { AppTarget } from "./app-target";
-import { ARTIFACT_LIMITS, ArtifactId, ArtifactTitle, Blake3Hex } from "./artifacts";
+import {
+  ARTIFACT_LIMITS,
+  ArtifactId,
+  ArtifactTitle,
+  Blake3Hex,
+  PublishedSessionId,
+} from "./artifacts";
 import { VibefieldAppManifest } from "./made-app-network";
 import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
 
@@ -100,10 +106,23 @@ export type ArtifactVersionDropResult = z.infer<typeof ArtifactVersionDropResult
 
 // ── the private registry (fieldd's alone: never replicated, never answered whole) ──
 
+/** PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — the agent session that published an app, as History names it: its id and
+ * its root when it was delegated (`ArtifactPublishedFacts.sessionId`, `rootSessionId`, which its row carries). */
+export const PublishedAppSession = z
+  .object({
+    sessionId: PublishedSessionId,
+    rootSessionId: PublishedSessionId.optional().catch(undefined),
+  })
+  .passthrough();
+export type PublishedAppSession = z.infer<typeof PublishedAppSession>;
+
 /** One published app as its desktop keeps it: who published it first (an agent under which Agent Profiles, or the
  * person), its versions, the one on show, the next number, and what its manifest said that its serve needs (the
  * fallback and the network hosts, read again by `madeAppPolicyFromManifest` at use). An agent may change it only when
- * `origin.by` is `agent` and its profiles meet the caller's (or both name none). */
+ * `origin.by` is `agent` and its profiles meet the caller's (or both name none).
+ *  - session: PB-1 — the agent session that last published it: set by an agent's publish whose session History has
+ *    read, moved by a later one from another session, left as it was by a person's. A record written before it, or
+ *    one whose session cannot be read, names none. */
 export const PublishedAppRecord = z
   .object({
     artifactId: ArtifactId,
@@ -111,6 +130,7 @@ export const PublishedAppRecord = z
     origin: z
       .object({ by: Publisher, profiles: z.array(z.string().min(1).max(128)).max(16) })
       .passthrough(),
+    session: PublishedAppSession.optional().catch(undefined),
     current: AppVersionNumber,
     next: AppVersionNumber,
     versions: z.array(AppVersion).min(1).max(APP_PUBLISH.VERSIONS_KEPT),

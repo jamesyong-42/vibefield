@@ -15,6 +15,15 @@
   "editable": true,
   "publishedAt": 1796330000000,
   "updatedAt": 1796340000001,
-  "published": { "version": 2, "versions": 2, "by": "agent" },
+  "published": {
+    "version": 2,
+    "versions": 2,
+    "by": "agent",
+    "sessionId": "01JF0000000000000000000SES",
+    "rootSessionId": "01JF000000000000000000ROOT",
+    "projectKey": "r:01JF00000000000000000PROJ",
+    "place": { "device": "01J00000000000000000000001", "placeId": "pl-trips" },
+    "ink": 4
+  },
   "public": true
 }

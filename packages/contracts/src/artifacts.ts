@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DealtIcon, type DealtIconSize, dealtIconPath } from "./dealt-icons";
+import { PlaceRef, ProjectKey } from "./project-places";
 import { MADE_APP_LIMITS, MADE_APP_OPEN, MESH_CONTROL_LIMITS } from "./registries";
 
 // Artifact Hub wire shapes (AH-1/AH-2; design-02 §3 ArtifactService ·
@@ -136,6 +137,9 @@ export type ArtifactRefreshPreviewResult = z.infer<typeof ArtifactRefreshPreview
  * versions it keeps, and who published the one on show (an agent, or the person). Present ONLY on a published app, whose
  * source is a version VibeField keeps (publish.ts). Read with `.catch(undefined)` beside every row that carries it, so
  * a reader that cannot read it loses the fact and never the row. */
+/** PB-1 — History's id for a session, as a published app's row carries it (`IndexApp.sessionId`'s grammar, bounded:
+ * the row is replicated). */
+export const PublishedSessionId = z.string().min(1).max(256);
 export const ArtifactPublishedFacts = z
   .object({
     version: z.number().int().positive().safe(),
@@ -145,6 +149,19 @@ export const ArtifactPublishedFacts = z
      * its private serve carries the data route (`/.vibefield/v1`). Never the route itself: its secret is per boot and
      * is never written down. */
     data: z.literal(true).optional().catch(undefined),
+    /** PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — the agent session that last published the app, as the made fold's
+     * rows name a page's (`IndexApp.sessionId`, `rootSessionId`): History's id for it, and its root when it was
+     * delegated. A later publish from another session moves the app to that session, as a page's newest presentation
+     * does; a person's publish names none and moves nothing. The app's desktop replicates both. Absent: no agent
+     * session published it, it was published before this field, or History had not read the session when it was
+     * published; the app then stands on No project. */
+    sessionId: PublishedSessionId.optional().catch(undefined),
+    rootSessionId: PublishedSessionId.optional().catch(undefined),
+    /** PB-1 — the project of that session's root, joined at THIS door from its cwd as `IndexApp`'s are (PJ-4), never
+     * replicated: a replicated row's own is never read. `ink` is the project's deal index (`ProjectSummary.ink`). */
+    projectKey: ProjectKey.optional().catch(undefined),
+    place: PlaceRef.optional().catch(undefined),
+    ink: z.number().int().nonnegative().optional().catch(undefined),
   })
   .passthrough();
 export type ArtifactPublishedFacts = z.infer<typeof ArtifactPublishedFacts>;
