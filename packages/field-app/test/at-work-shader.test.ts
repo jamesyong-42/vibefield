@@ -8,10 +8,15 @@
  * parsed back out of the GLSL here. Its floats are never bare integers. Its colour uniforms read from tokens.css as
  * the root holds it, by day and by night. Its pencil band is ICE's brackets at rest, and its context refuses a
  * software one. Red first: each row says what the shader must hold.
+ *
+ * GP-6c V1 (2026-12-03): the same rules hold the WGSL port (`at-work-wgsl.ts`, the host pass's shader) — no ink, the
+ * eye by its name — and it reads the rows where the layer writes them, its numbers the GLSL's own, every GLSL function
+ * ported but the two the kit gives (`hash12`, `value_noise`), and its light the mat's own through its own camera.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compose } from "@vibecook/ice/desk/engine";
 import { describe, expect, it } from "vitest";
 import { AT_WORK } from "../src/field/desk/at-work/at-work-model";
 import {
@@ -29,6 +34,7 @@ import {
   atWorkShaderColours,
   glslFloat,
 } from "../src/field/desk/at-work/at-work-shader";
+import { AT_WORK_WGSL, AtWorkUniforms, atWorkShader } from "../src/field/desk/at-work/at-work-wgsl";
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -39,11 +45,11 @@ const BOTH = Object.entries(STAGES);
 const codeOf = (glsl: string): string =>
   glsl.replace(/\/\/[^\n]*/gu, "").replace(/\/\*[\s\S]*?\*\//gu, "");
 
-/** Every `vec3(…)`/`vec4(…)` call's arguments, split at their own top-level commas. */
+/** Every `vec3(…)`/`vec4(…)` call's arguments, split at their own top-level commas — WGSL's `vec3f(…)`/`vec4f(…)` too. */
 function vectorCalls(glsl: string): { readonly call: string; readonly args: readonly string[] }[] {
   const code = codeOf(glsl);
   const out: { call: string; args: string[] }[] = [];
-  const opener = /\b(?:vec3|vec4)\s*\(/gu;
+  const opener = /\b(?:vec3|vec4)f?\s*\(/gu;
   for (let found = opener.exec(code); found !== null; found = opener.exec(code)) {
     let depth = 1;
     let at = found.index + found[0].length;
@@ -75,11 +81,15 @@ function near(actual: readonly number[], expected: readonly number[]): void {
  * the press keeps its lamp; tokens.css keeps no token for it). Only its own declaration is passed over. */
 const EYE_NIGHT_DECLARED = /const vec3 EYE_NIGHT = (vec3\([^)]*\));/u;
 const EYE_NIGHT_LIGHT = "vec3(1.0, 0.99, 0.965)";
+/** The same in the WGSL port (GP-6c): its one declaration, by name, and its value. */
+const EYE_NIGHT_DECLARED_WGSL = /const EYE_NIGHT = (vec3f\([^)]*\));/u;
+const EYE_NIGHT_LIGHT_WGSL = "vec3f(1.0, 0.99, 0.965)";
 
-/** Every vec3/vec4 call that spells a number but 0 or 1, the night eye's own declaration passed over. */
-function colourCallsOf(glsl: string): string[] {
+/** Every vec3/vec4 call that spells a number but 0 or 1, the night eye's own declaration passed over (`declared`: the
+ * GLSL's by default, the WGSL's for the port). */
+function colourCallsOf(glsl: string, declared: RegExp = EYE_NIGHT_DECLARED): string[] {
   const offenders: string[] = [];
-  for (const { call, args } of vectorCalls(glsl.replace(EYE_NIGHT_DECLARED, ""))) {
+  for (const { call, args } of vectorCalls(glsl.replace(declared, ""))) {
     if (args.some((arg) => NUMBER.test(arg) && Number(arg) !== 0 && Number(arg) !== 1))
       offenders.push(call);
   }
@@ -213,6 +223,124 @@ describe("the rows: one table, the layer's and the shader's", () => {
       ),
     );
     expect([...declared].sort()).toEqual([...AT_WORK_UNIFORMS].sort());
+  });
+});
+
+describe("the WGSL port spells no ink either — the same rules, the eye by its name (GP-6c V1)", () => {
+  it("holds its numbers to 0 and 1, the named eye aside", () => {
+    expect(colourCallsOf(AT_WORK_WGSL, EYE_NIGHT_DECLARED_WGSL)).toEqual([]);
+  });
+
+  it("finds the calls it holds, and catches a colour planted in WGSL's spelling", () => {
+    const calls = vectorCalls(AT_WORK_WGSL);
+    expect(calls.length).toBeGreaterThan(10);
+    expect(calls.some(({ call }) => call === "vec3f(1.0)")).toBe(true);
+    const planted = `let a = mix(b, ${EYE_NIGHT_LIGHT_WGSL}, 0.5);`;
+    expect(colourCallsOf(planted, EYE_NIGHT_DECLARED_WGSL)).toEqual([EYE_NIGHT_LIGHT_WGSL]);
+    const twice = `const EYE_NIGHT = ${EYE_NIGHT_LIGHT_WGSL};\nconst EYE_NIGHT = vec3f(0.5);`;
+    expect(colourCallsOf(twice, EYE_NIGHT_DECLARED_WGSL)).toEqual(["vec3f(0.5)"]);
+  });
+
+  it("writes no hex and no colour function", () => {
+    expect(codeOf(AT_WORK_WGSL)).not.toMatch(/#[\da-f]{3,8}\b|\b0x[\da-f]+\b/iu);
+    expect(codeOf(AT_WORK_WGSL)).not.toMatch(/\b(?:rgba?|hsla?|oklch|lab|lch)\(/iu);
+  });
+
+  it("names the printed star's night eye in one place, the GLSL's own light", () => {
+    expect(EYE_NIGHT_DECLARED_WGSL.exec(AT_WORK_WGSL)?.[1]).toBe(EYE_NIGHT_LIGHT_WGSL);
+    expect(EYE_NIGHT_LIGHT_WGSL.replace("vec3f", "vec3")).toBe(EYE_NIGHT_LIGHT);
+    // declared once and read once
+    expect(codeOf(AT_WORK_WGSL).match(/\bEYE_NIGHT\b/gu)).toHaveLength(2);
+  });
+
+  it("says its light's wide spread as a spill, never a halo", () => {
+    expect(AT_WORK_WGSL).not.toMatch(/\bhalo\b/iu);
+  });
+});
+
+describe("the WGSL port reads the rows where the layer writes them, with the GLSL's own numbers (GP-6c V1)", () => {
+  /** A stage's named constants: `const int N = 1;` / `const float N = 1.0;` in GLSL, `const N: i32 = 1;` in WGSL. */
+  const glslConsts = (type: "int" | "float"): Map<string, string> =>
+    new Map(
+      Object.values(STAGES).flatMap((glsl) =>
+        [...glsl.matchAll(new RegExp(`^const ${type} (\\w+) = ([^;]+);$`, "gmu"))].map(
+          (m) => [m[1] ?? "", m[2] ?? ""] as const,
+        ),
+      ),
+    );
+  const wgslConsts = (type: "i32" | "f32"): Map<string, string> =>
+    new Map(
+      [...AT_WORK_WGSL.matchAll(new RegExp(`^const (\\w+): ${type} = ([^;]+);$`, "gmu"))].map(
+        (m) => [m[1] ?? "", m[2] ?? ""] as const,
+      ),
+    );
+
+  it("reads every row's texel where the layer writes it: the GLSL's table, constant for constant", () => {
+    const ints = Object.fromEntries([...wgslConsts("i32")].map(([k, v]) => [k, Number(v)]));
+    const glsl = Object.fromEntries([...glslConsts("int")].map(([k, v]) => [k, Number(v)]));
+    expect(ints).toEqual(glsl);
+    expect(ints.ROW_TEXELS).toBe(AT_WORK_ROWS.texels);
+    expect(ints.PIECES).toBe(AT_WORK_ROWS.pieces);
+    expect(ints.MOST).toBe(AT_WORK.stroke.most);
+  });
+
+  it("spells every float constant of the GLSL as the GLSL does, and never as a bare integer", () => {
+    const wgsl = wgslConsts("f32");
+    const glsl = glslConsts("float");
+    expect([...wgsl.keys()].sort()).toEqual([...glsl.keys()].sort());
+    for (const [name, value] of glsl) expect(wgsl.get(name), name).toBe(value);
+    for (const value of [...wgsl.values()].filter((v) => NUMBER.test(v)))
+      expect(value).toMatch(FLOAT);
+  });
+
+  it("ports every GLSL function but the two the kit's light gives (hash12, valueNoise) and the stages' mains", () => {
+    const glsl = new Set(
+      Object.values(STAGES).flatMap((s) =>
+        [...codeOf(s).matchAll(/^(?:void|float|int|bool|vec[234]) (\w+)\(/gmu)].map((m) => m[1]),
+      ),
+    );
+    const wgsl = new Set([...codeOf(AT_WORK_WGSL).matchAll(/^fn (\w+)\(/gmu)].map((m) => m[1]));
+    for (const name of glsl) {
+      if (name === "main" || name === "hash12" || name === "valueNoise") continue;
+      expect(wgsl.has(name), name).toBe(true);
+    }
+    // and declares neither of the kit's: composed with it, a second declaration would not compile
+    expect(wgsl.has("hash12")).toBe(false);
+    expect(wgsl.has("value_noise")).toBe(false);
+  });
+
+  it("takes the mat's own light through its own camera: lit_gobo at the fragment's world point, never u's camera", () => {
+    const code = codeOf(AT_WORK_WGSL);
+    expect(code.match(/\blit_gobo\(/gu)).toHaveLength(1);
+    expect(code).toMatch(/aw\.camera\.xy \+ in\.screen \/ max\(aw\.camera\.z/u);
+    // the root view block is read for the light alone: no camera, zoom or dpr of its own
+    expect(code).not.toMatch(/\bu\.(?:cam|view|box)\b|mat_zoom\(|mat_dpr\(/u);
+    // the overlay's constant is gone from the port: the night alone is read off `light`
+    expect(code).not.toMatch(/aw\.light\.[yzw]/u);
+  });
+
+  it("keeps every uniform of the GLSL in its one block, and the camera beside them", () => {
+    const fields = AtWorkUniforms.fields.map(([name]) => name);
+    const renamed: Readonly<Record<string, string>> = { uCast: "castDay", uEigen: "eigen" };
+    for (const uniform of AT_WORK_UNIFORMS) {
+      if (uniform === "uData" || uniform === "uAtlas") continue;
+      if (uniform === "uCounts") {
+        expect(fields).toEqual(expect.arrayContaining(["objects", "seats", "firstSeat"]));
+        continue;
+      }
+      const name = renamed[uniform] ?? uniform.slice(1, 2).toLowerCase() + uniform.slice(2);
+      expect(fields, uniform).toContain(name);
+    }
+    expect(fields).toContain("camera");
+  });
+
+  it("composes the kit's view and light before its own block and text, the kit's hash12 declared once", () => {
+    const { code } = compose(atWorkShader());
+    expect(code).toMatch(/struct MatUniforms \{/u);
+    expect(code).toMatch(/struct AtWorkUniforms \{/u);
+    expect(code).toMatch(/fn lit_gobo\(/u);
+    expect(code.match(/\bfn hash12\(/gu)).toHaveLength(1);
+    expect(code.indexOf("fn lit_gobo(")).toBeLessThan(code.indexOf("fn marker("));
   });
 });
 
