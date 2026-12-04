@@ -423,7 +423,13 @@ let installedApps: InstalledApps = unavailableInstalledApps(
 let dealtIconInstaller: DealtIconInstaller | null = null;
 /** The installer's port (`installed-apps/ports.ts`) over that source. A face that is not a dealt face is no icon. */
 const installedAppIcons: AppIconPort = {
-  dealNow: async (target) => (await dealtIconInstaller?.dealNow(target)) ?? null,
+  dealNow: async (target) => {
+    const face = (await dealtIconInstaller?.dealNow(target)) ?? null;
+    if (face === null) return null;
+    // the port's face names a glyph only when the deal has one
+    const { pattern, palette, glyph } = face;
+    return glyph === undefined ? { pattern, palette } : { pattern, palette, glyph };
+  },
   macIcon: async (face) => {
     const dealt = DealtIconFace.safeParse(face);
     return dealt.success ? ((await dealtIconInstaller?.macIcon(dealt.data)) ?? null) : null;
