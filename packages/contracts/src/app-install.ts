@@ -42,6 +42,8 @@ export const APP_INSTALL = {
   APPS_MAX: 256,
   /** `LSMinimumSystemVersion`, as Claude's and Chrome's apps say it. */
   MIN_SYSTEM: "13.0",
+  /** The settings document's installed keys, every desktop's together (SETTINGS_DOC_SECTIONS.APPS_INSTALLED). */
+  INSTALLED_KEYS_MAX: 4096,
 } as const;
 
 /** A code hash as macOS names it (`CDHash=` in `codesign -dvvv`; `cdhash H"…"` in a code requirement): 20 bytes. */
@@ -169,6 +171,25 @@ export function appInstallRefusalWords(
       return `Couldn't install ${app}.`;
   }
 }
+
+/** `system.shell.appsInstalled` (AT-D2 (a), IN-3, 2026-12-04): the local shell tells its fieldd the WHOLE set of things
+ * installed as Mac apps on this desktop, after its record is read and after every install or removal. fieldd replaces
+ * its own device's keys in the settings document with that set (SETTINGS_DOC_SECTIONS.APPS_INSTALLED), and the
+ * document carries it to every desktop: an installed page's serve, on its own desktop, then stays open without a star.
+ * The shell's alone (`shell-main` on loopback); idempotent, so a lost call heals at the next. */
+export const SystemShellAppsInstalledParams = z
+  .object({ targets: z.array(AppTarget).max(APP_INSTALL.APPS_MAX) })
+  .passthrough();
+export type SystemShellAppsInstalledParams = z.infer<typeof SystemShellAppsInstalledParams>;
+
+/** What it answers: this desktop's installed count once the write is made, and whether anything moved. */
+export const SystemShellAppsInstalledResult = z
+  .object({
+    installed: z.number().int().nonnegative().max(APP_INSTALL.APPS_MAX),
+    changed: z.boolean(),
+  })
+  .passthrough();
+export type SystemShellAppsInstalledResult = z.infer<typeof SystemShellAppsInstalledResult>;
 
 /** The host file (APP_INSTALL.HOST_FILE) inside an installed app: the VibeField that runs it and the app it is. It is
  * sealed by the app's signature, and main compares it with its record before it gives the app a window. */

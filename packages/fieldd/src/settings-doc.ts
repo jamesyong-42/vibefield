@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  APP_INSTALL,
   APP_PREFERENCES_NEVER_UNDONE,
   DEVICE_LIMITS,
   DealtIconDeal,
@@ -196,10 +197,14 @@ export interface DeviceRefusals {
 export type RefusalAct = "remove" | "append";
 
 const S = SETTINGS_DOC_SECTIONS;
+/** An installed key: a sha256, then the device it is installed on. */
+const INSTALLED_KEY = /^[0-9a-f]{64}:.+$/;
 const ORIGIN_INSTALL_SET = "no-undo:install-set:";
 const ORIGIN_MADE_APPS = "no-undo:made-apps:";
 /** AP-2 — the dealt icons commit under it: outside the undo stack, so ⌘Z never takes a thing's picture back. */
 const ORIGIN_DEALT_ICONS = "no-undo:dealt-icons:";
+/** AT-D2 (a) (IN-3, 2026-12-04): the installed apps commit outside the undo stack, as Keep does. */
+const ORIGIN_APPS_INSTALLED = "no-undo:apps-installed:";
 /** MK-2a (S1): an app preference that must never be undone (`APP_PREFERENCES_NEVER_UNDONE`). */
 const ORIGIN_APP_NEVER_UNDONE = "no-undo:app:";
 /** Item 406 — both device sections commit under it: outside the undo stack (law 2). */
@@ -218,6 +223,8 @@ const MERGED_SECTIONS = [
   "dealtIcons",
   S.DEVICES_REFUSED,
   S.DEVICES_PHONES,
+  // AT-D2 (a) (IN-3, 2026-12-04): another desktop's install or removal
+  "appsInstalled",
 ];
 
 /** `[pluginId, capability]` — a JSON tuple, so no id alphabet can collide. */
@@ -509,6 +516,57 @@ export class SettingsDocService extends EventEmitter {
     this.doc.commit({ origin: `${ORIGIN_MADE_APPS}${by}` });
     await this.persistNow();
     this.emit("changed", { section: "madeApps" });
+    return "written";
+  }
+
+  // --- AT-D2 (a): the installed apps, per device (SETTINGS_DOC_SECTIONS.APPS_INSTALLED) ---------------------------
+
+  /** Every installed key now (`<sha256>:<deviceId>` → clock), read synchronously: call only once `ready()` has
+   * resolved. A key not of that shape, or a value that is not a clock, is skipped, never fatal. */
+  installedAppsNow(): Map<string, number> {
+    const out = new Map<string, number>();
+    const installed = this.doc.getMap(S.APPS_INSTALLED);
+    for (const key of installed.keys()) {
+      const at = installed.get(key);
+      if (!INSTALLED_KEY.test(key)) continue;
+      if (typeof at !== "number" || !Number.isSafeInteger(at) || at < 0) continue;
+      out.set(key, at);
+    }
+    return out;
+  }
+
+  async installedApps(): Promise<Map<string, number>> {
+    await this.ready();
+    return this.installedAppsNow();
+  }
+
+  /** Replace ONE device's installed keys with `digests` (each a target's install key's sha256): the keys of that
+   * device not named go, the new ones come at `at`, the rest stay as written. "unchanged": nothing moved. "full":
+   * the document would pass APP_INSTALL.INSTALLED_KEYS_MAX keys, and nothing is written. */
+  async setInstalledApps(
+    deviceId: string,
+    digests: ReadonlySet<string>,
+    at: number,
+    by: string,
+  ): Promise<"written" | "unchanged" | "full"> {
+    await this.ready();
+    if (deviceId.length === 0) throw new TypeError("an installed key names its device");
+    for (const digest of digests) {
+      if (!Sha256Hex.safeParse(digest).success) throw new TypeError("an installed key is a sha256");
+    }
+    const now = this.installedAppsNow();
+    const suffix = `:${deviceId}`;
+    const want = new Set([...digests].map((digest) => `${digest}${suffix}`));
+    const gone = [...now.keys()].filter((key) => key.endsWith(suffix) && !want.has(key));
+    const come = [...want].filter((key) => !now.has(key));
+    if (gone.length === 0 && come.length === 0) return "unchanged";
+    if (now.size - gone.length + come.length > APP_INSTALL.INSTALLED_KEYS_MAX) return "full";
+    const map = this.doc.getMap(S.APPS_INSTALLED);
+    for (const key of gone) map.delete(key);
+    for (const key of come) map.set(key, at);
+    this.doc.commit({ origin: `${ORIGIN_APPS_INSTALLED}${by}` });
+    await this.persistNow();
+    this.emit("changed", { section: "appsInstalled" });
     return "written";
   }
 

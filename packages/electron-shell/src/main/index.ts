@@ -105,7 +105,11 @@ import {
 } from "./fieldd-handle-coordinator";
 import { FielddLink } from "./fieldd-link";
 import { HandPictures } from "./hand-pictures";
-import { type InstalledApps, unavailableInstalledApps } from "./installed-apps";
+import {
+  type InstalledApps,
+  staysOpenThroughFieldd,
+  unavailableInstalledApps,
+} from "./installed-apps";
 import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
 import type { AppIconPort } from "./installed-apps/ports";
 import {
@@ -3681,6 +3685,11 @@ async function main(
     execPath: process.execPath,
     windows: appWindowsUnbuilt(installedAppsLogger),
     icons: installedAppIcons,
+    // AT-D2 (a): this desktop's installed set, told to its own fieldd (the shell-main principal on loopback)
+    staysOpen: staysOpenThroughFieldd(
+      async (method, params) => (await ensureFieldd()).client.request(method, params),
+      installedAppsLogger,
+    ),
     logger: installedAppsLogger,
   })
     .then((door) => {

@@ -4,10 +4,12 @@ import {
   type AppInstallResult,
   type AppInstallState,
   appInstallKey,
+  SystemShellAppsInstalledResult,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
 import type { AppShim, InstalledAppHost } from "./host";
-import { type AppWriter, refOf } from "./writer";
+import type { AppTarget } from "./ports";
+import type { AppWriter } from "./writer";
 
 // IN-3 and IN-4 (2026-12-03) — Install as App's ONE door in Electron main. The window's ⋯ (builder win's strip, through
 // its preload) asks it: `state` decides the rows (Install as App…, or Installed and Remove), `installApp` and
@@ -29,20 +31,49 @@ export interface InstalledApps {
   dispose(): void;
 }
 
-/** AT-D2 (a): an installed app stays open (its serve never closes idle), without a star. Where the open state of apps
- * is kept is fieldd's (the made-app serve's idle close); this is the port main tells it through. */
+/** AT-D2 (a): an installed page stays open (its serve never closes for a quiet day), without a star. Where the open
+ * state of apps is kept is fieldd's; main tells its own fieldd this desktop's WHOLE installed set after its record is
+ * read and after every install or removal (`system.shell.appsInstalled`), so a lost call heals at the next. */
 export interface AppStaysOpenPort {
-  installed(ref: AppInstallRefType, installed: boolean): Promise<void>;
+  installedAre(targets: readonly AppTarget[]): Promise<void>;
 }
 
-/** No door to fieldd for it yet: said in the log, the record in main is the only place "installed" is kept. */
-export function staysOpenUnbuilt(logger: Logger = createNoopLogger()): AppStaysOpenPort {
+/** Through the local fieldd: `request` is main's own client (the shell-main principal on loopback). */
+export function staysOpenThroughFieldd(
+  request: (method: string, params: unknown) => Promise<unknown>,
+  logger: Logger = createNoopLogger(),
+): AppStaysOpenPort {
   return {
-    installed: async (_ref, installed) => {
+    installedAre: async (targets) => {
+      const answer = SystemShellAppsInstalledResult.safeParse(
+        await request("system.shell.appsInstalled", { targets }),
+      );
+      if (!answer.success) {
+        logger.warn(
+          "desktop.apps.stays_open_unread",
+          "fieldd's answer for the installed apps was not read",
+        );
+        return;
+      }
+      if (answer.data.changed) {
+        logger.info("desktop.apps.stays_open_told", "fieldd holds this desktop's installed apps", {
+          installed: answer.data.installed,
+        });
+      }
+    },
+  };
+}
+
+/** No fieldd to tell (a test, a build without one): said once in the log. */
+export function staysOpenNowhere(logger: Logger = createNoopLogger()): AppStaysOpenPort {
+  let said = false;
+  return {
+    installedAre: async () => {
+      if (said) return;
+      said = true;
       logger.info(
         "desktop.apps.stays_open_unbuilt",
-        "fieldd has no door yet for an installed app staying open; it closes after a quiet day as any app does",
-        { installed },
+        "No fieldd to tell: an installed page closes after a quiet day as any page does",
       );
     },
   };
@@ -87,15 +118,38 @@ export function composeInstalledApps<S extends AppShim>(
 ): InstalledApps {
   const { writer, host, staysOpen } = options;
   const log = options.logger ?? createNoopLogger();
-  const tell = (ref: AppInstallRefType, installed: boolean): void => {
-    void staysOpen.installed(ref, installed).catch((error: unknown) => {
-      log.warn("desktop.apps.stays_open_failed", "fieldd was not told an app's install", {
-        installed,
-        error: error instanceof Error ? error.name : typeof error,
-      });
-    });
+  // this desktop's whole installed set, told after the record is read and after every settled change; one call at a
+  // time, and a change during a call sends the set again after it
+  let telling = false;
+  let tellAgain = false;
+  const tell = (): void => {
+    if (telling) {
+      tellAgain = true;
+      return;
+    }
+    telling = true;
+    void (async () => {
+      do {
+        tellAgain = false;
+        await staysOpen
+          .installedAre(writer.records().map((record) => record.target))
+          .catch((error: unknown) => {
+            log.warn(
+              "desktop.apps.stays_open_failed",
+              "fieldd was not told this desktop's installed apps",
+              {
+                error: error instanceof Error ? error.name : typeof error,
+              },
+            );
+          });
+      } while (tellAgain);
+      telling = false;
+    })();
   };
-  void writer.load();
+  const offChanged = writer.onChanged((_key, state) => {
+    if (state.state === "installed" || state.state === "available") tell();
+  });
+  void writer.load().then(tell);
   host.start();
   const setTimer =
     options.setTimer ??
@@ -117,7 +171,6 @@ export function composeInstalledApps<S extends AppShim>(
       if (!ref.success) return MALFORMED;
       const result = await writer.install(ref.data);
       if (result.ok) {
-        tell(ref.data, true);
         // the tile comes: the app opens in it, and its window moves there
         void host.open(ref.data).catch(() => false);
       }
@@ -127,9 +180,7 @@ export function composeInstalledApps<S extends AppShim>(
       const ref = AppInstallRef.safeParse(raw);
       if (!ref.success) return MALFORMED;
       host.quit(appInstallKey(ref.data.target));
-      const result = await writer.remove(appInstallKey(ref.data.target), "person");
-      if (result.ok) tell(ref.data, false);
-      return result;
+      return await writer.remove(appInstallKey(ref.data.target), "person");
     },
     async openInstalled(raw) {
       const ref = AppInstallRef.safeParse(raw);
@@ -141,15 +192,14 @@ export function composeInstalledApps<S extends AppShim>(
       if (ref.success) void writer.sync(ref.data);
     },
     async appRemoved(key) {
-      const record = writer.record(key);
-      if (record === undefined) return;
+      if (writer.record(key) === undefined) return;
       host.quit(key);
-      const result = await writer.remove(key, "app-gone");
-      if (result.ok) tell(refOf(record), false);
+      await writer.remove(key, "app-gone");
     },
     onChanged: (listener) => writer.onChanged(listener),
     dispose() {
       cancelRepair();
+      offChanged();
       host.stop();
     },
   };

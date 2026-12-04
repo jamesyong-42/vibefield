@@ -216,6 +216,8 @@ import {
   type SystemHealthV1,
   SystemNativeRestartParams,
   type SystemNativeRestartResult,
+  SystemShellAppsInstalledParams,
+  type SystemShellAppsInstalledResult,
   type SystemShellAttachResult,
   SystemShellLeaveParams,
   type SystemShellLeaveResult,
@@ -298,6 +300,7 @@ import {
   effectiveAppPreferences,
   resolveSyncIntent,
 } from "./app-preferences";
+import { AppsInstalled } from "./apps-installed";
 import { ArtifactService, type ArtifactServiceHealth } from "./artifact-service";
 import {
   type AuditMutation,
@@ -2353,6 +2356,12 @@ export async function bootstrap(
     const keptApps = await MadeAppKeptIntents.open(settingsDoc, {
       logger: logger.child({ component: "made_apps.kept" }),
     });
+    // AT-D2 (a) (IN-3, 2026-12-04) — the things installed as Mac apps, per desktop, beside Keep in the same document
+    // and read before the made-app service is built: an installed page's serve stays open, and wears no star.
+    const appsInstalled = await AppsInstalled.open(settingsDoc, {
+      deviceId: () => devicesForAgents?.currentDeviceId() ?? null,
+      logger: logger.child({ component: "apps.installed" }),
+    });
     // DS-5 (DS-D6, DS-D18) — the SETTINGS document and the LIBRARY join the
     // Loro-level host as SYSTEM documents, under well-known ids derived from
     // the ACCOUNT (the linked login, else this user root), so every desktop of
@@ -3378,6 +3387,16 @@ export async function bootstrap(
       }
       return ctx.connection.id;
     };
+    // AT-D2 (a) (IN-3, 2026-12-04) — the shell's installed apps, its whole set for this desktop: the lease's gate
+    api.register("system.shell.appsInstalled", async (ctx, params) => {
+      leaseConnection(ctx);
+      const parsed = SystemShellAppsInstalledParams.safeParse(params ?? {});
+      if (!parsed.success) {
+        throw new RpcCallError("PRECONDITION_FAILED", "expected { targets: AppTarget[] }", false);
+      }
+      const result: SystemShellAppsInstalledResult = await appsInstalled.set(parsed.data, "shell");
+      return result;
+    });
     api.register("system.shell.attach", async (ctx) => {
       const lastExit = await shellLease.attach(leaseConnection(ctx));
       const result: SystemShellAttachResult = {
@@ -10149,7 +10168,19 @@ export async function bootstrap(
       const service = new MadeAppService({
         dataDir: config.dataDir,
         deviceId: devices.currentDeviceId(),
-        intents: keptApps,
+        // the serve's intent hears Keep and the installed apps alike (AT-D2 (a)); the fold hears Keep alone
+        intents: {
+          of: (foldKey) => keptApps.of(foldKey),
+          on: (cb) => {
+            const offKept = keptApps.on(cb);
+            const offInstalled = appsInstalled.on(cb);
+            return () => {
+              offKept();
+              offInstalled();
+            };
+          },
+        },
+        installedStaysOpen: (appId) => appsInstalled.pageStaysOpen(appId),
         bridge: {
           declare: async (specs) => {
             lastMadeServeSpecs = specs;

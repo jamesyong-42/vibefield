@@ -9,7 +9,7 @@ import {
   type AppStaysOpenPort,
   composeInstalledApps,
   type InstalledApps,
-  staysOpenUnbuilt,
+  staysOpenNowhere,
   unavailableInstalledApps,
 } from "./index";
 import type { AppIconPort } from "./ports";
@@ -131,7 +131,7 @@ export async function startInstalledApps(input: StartInstalledAppsInput): Promis
   return composeInstalledApps({
     writer,
     host,
-    staysOpen: input.staysOpen ?? staysOpenUnbuilt(logger),
+    staysOpen: input.staysOpen ?? staysOpenNowhere(logger),
     logger,
   });
 }

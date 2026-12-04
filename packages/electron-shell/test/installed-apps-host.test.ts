@@ -321,15 +321,20 @@ describe("IN-4: the window in its app", () => {
 
   it("composes the door: Install opens the new app in its tile, Remove ends it and trashes it", async () => {
     const s = await setup();
-    const told: boolean[] = [];
+    // AT-D2 (a): fieldd is told this desktop's whole installed set, after the record is read and after each act
+    const told: string[][] = [];
     const door = composeInstalledApps({
       writer: s.writer,
       host: s.host,
-      staysOpen: { installed: async (_ref, installed) => void told.push(installed) },
+      staysOpen: {
+        installedAre: async (targets) =>
+          void told.push(targets.map((target) => appInstallKey(target))),
+      },
       setTimer: () => () => undefined,
     });
     const ref = refOf("Trip Planner");
     expect(door.state(ref)).toEqual({ state: "available" });
+    await until(() => expect(told).toEqual([[]]));
     expect(await door.installApp(ref)).toEqual({
       ok: true,
       state: { state: "installed", name: "Trip Planner" },
@@ -346,7 +351,8 @@ describe("IN-4: the window in its app", () => {
     expect(await door.removeApp(ref)).toEqual({ ok: true, state: { state: "available" } });
     expect(shim.quits).toBe(1);
     expect(s.r.trashed).toHaveLength(1);
-    expect(told).toEqual([true, false]);
+    await until(() => expect(told.at(-1)).toEqual([]));
+    expect(told).toContainEqual([appInstallKey(ref.target)]);
     // a malformed ask is refused, never thrown
     expect(
       await door.installApp({ target: { kind: "page" } } as unknown as AppInstallRef),
@@ -356,5 +362,38 @@ describe("IN-4: the window in its app", () => {
     });
     door.dispose();
     expect(s.server.stopped).toBe(1);
+  });
+
+  it("tells fieldd the whole set again when a change comes during a call, and survives a call that fails", async () => {
+    const s = await setup();
+    const told: string[][] = [];
+    let fail = true;
+    const gate: { release?: () => void } = {};
+    const door = composeInstalledApps({
+      writer: s.writer,
+      host: s.host,
+      staysOpen: {
+        installedAre: async (targets) => {
+          if (fail) {
+            fail = false;
+            throw new Error("fieldd is restarting");
+          }
+          // the first call that goes through is held, so the install lands during it
+          if (told.length === 0) {
+            await new Promise<void>((resolve) => {
+              gate.release = resolve;
+            });
+          }
+          told.push(targets.map((target) => appInstallKey(target)));
+        },
+      },
+      setTimer: () => () => undefined,
+    });
+    await door.installApp(refOf("Trip Planner"));
+    await until(() => expect(gate.release).toBeDefined());
+    await door.installApp(refOf("Kyoto Map", OTHER_APP_ID));
+    gate.release?.();
+    await until(() => expect(told.at(-1)).toHaveLength(2));
+    door.dispose();
   });
 });

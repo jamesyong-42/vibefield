@@ -120,6 +120,7 @@ import {
   AgentsProfilesLoginResult,
 } from "../src/agent-session";
 import { AgentAccountUsageBatch } from "../src/agent-usage";
+import { SystemShellAppsInstalledParams, SystemShellAppsInstalledResult } from "../src/app-install";
 import {
   AppApiError,
   AppDataManifest,
@@ -563,6 +564,9 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "system-shell-leave-params": SystemShellLeaveParams,
   "shell-exit-record": ShellExitRecord,
   "system-shell-attach-result": SystemShellAttachResult,
+  // AT-D2 (a) (IN-3, 2026-12-04) — the shell's installed apps, a whole set per desktop (TS-only: fieldd and the shell)
+  "system-shell-apps-installed-params": SystemShellAppsInstalledParams,
+  "system-shell-apps-installed-result": SystemShellAppsInstalledResult,
   // AL-11 — when fieldd relaunched the app (fieldd's alone, TS-only)
   "shell-relaunch-log": ShellRelaunchLog,
   // AL-12 — how a shell last left the pair, kept for Diagnostics' "Last exit" (TS-only: fieldd and the window)

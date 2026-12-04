@@ -527,6 +527,9 @@ export type PluginsCatalogResult = z.infer<typeof PluginsCatalogResult>;
 //                                   clock: a kept app (MA-3h, 2026-11-13)
 //   "dealtIcons"                  → sha256(app:<id> | page:<id>), 64 hex →
 //                                   DealtIconDeal: a dealt icon (AP-2, 2026-12-04)
+//   "apps.installed"              → "<sha256(appInstallKey)>:<deviceId>" → the
+//                                   writer's clock: an app installed on that Mac
+//                                   (AT-D2 (a), IN-3, 2026-12-04)
 // Per-key LWW; op history retained (undo horizon = compaction epochs); every
 // write stamps principal provenance into op metadata. The install-set and the
 // grant decisions inside it are OUTSIDE the undo stack (D29′ law 2 — undo
@@ -590,6 +593,13 @@ export const SETTINGS_DOC_SECTIONS = {
    * `artifact.open` answers there. One register per key, merged in Loro's order. A writer keeps at most
    * MADE_APP_LIMITS.OPENED keys and drops the oldest past it. Outside the undo stack, as the kept apps are. */
   MADE_APPS_OPENED: "madeApps.opened",
+  /** AT-D2 (a) (IN-3, 2026-12-04) — the apps and pages installed as Mac apps, PER DEVICE: `<sha256 of the target's
+   * install key (`appInstallKey`)>:<the installing desktop's device id>` → the writer's clock. Each desktop writes its
+   * own device's keys alone, replacing them whole (`system.shell.appsInstalled`), so one Mac's Remove never lifts
+   * another Mac's install. An installed page's serve stays open as a kept one does, and the star never reads this.
+   * The target itself is never stored. Outside the undo stack, as Keep is. A writer holds at most
+   * APP_INSTALL.INSTALLED_KEYS_MAX keys in all. */
+  APPS_INSTALLED: "apps.installed",
 } as const;
 
 export const GrantDecision = z
