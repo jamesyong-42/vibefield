@@ -14716,7 +14716,11 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   The expand says "Show all ‹n› apps" and, opened, "Show fewer apps". The field says "Search apps and pages". A
   thing's menu says **Add to Favorites** or **Remove from Favorites** where it said Keep or Stop keeping (The App
   Window's words; Keep's refusals become the star's in the one rename that follows). A public thing's globe is said
-  "Public", a favorite page's star "Favorite", a serving app's dot "Live". With nothing from the agents the
+  "Public", a favorite page's star "Favorite", a serving app's dot "Serving". *Corrected 2026-12-04 (AP-3's mend):* the
+  dot was said "Live", and so was Live's island around the Hub's own region named "Live": an assistive reader met
+  three things called Live, two of them regions. One thing on the page is called Live, the Hub's region, which its
+  header names; its island is a plain container with no name of its own, and the dot says what it means for its app.
+  With nothing from the agents the
   islands say "Nothing from your agents yet" over "What your agents make and publish appears here." (Live, below
   them, says its own); a search that finds nothing, "Nothing matches “‹q›”"; a reading that failed, "Your agents'
   pages can't be read right now", with **Try again**. *Added 2026-12-04 (AP-3; the lead's ruling 1, R4):* an app's
