@@ -48,7 +48,6 @@ import {
 import { ShelfIsland } from "./ShelfIsland";
 import {
   markShelfFavorite,
-  shelfPictureOf,
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
@@ -59,6 +58,7 @@ import {
   shelfMakerId,
   shelfNoMatch,
   shelfPagePublic,
+  shelfPictureOf,
 } from "./shelf";
 import "./made-apps.css";
 import "./apps-shelf.css";

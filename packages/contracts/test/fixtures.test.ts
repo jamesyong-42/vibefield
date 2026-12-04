@@ -120,7 +120,6 @@ import {
   AgentsProfilesLoginResult,
 } from "../src/agent-session";
 import { AgentAccountUsageBatch } from "../src/agent-usage";
-import { SystemShellAppsInstalledParams, SystemShellAppsInstalledResult } from "../src/app-install";
 import {
   AppApiError,
   AppDataManifest,
@@ -133,6 +132,7 @@ import {
   AppMe,
   AppRow,
 } from "../src/app-data";
+import { SystemShellAppsInstalledParams, SystemShellAppsInstalledResult } from "../src/app-install";
 import { AppWindowAct, AppWindowFrame, ShellOpenAppWindowParams } from "../src/app-window";
 import {
   ArtifactCatalogSlice,

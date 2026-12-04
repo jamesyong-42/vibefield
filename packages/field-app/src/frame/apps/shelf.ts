@@ -2,9 +2,9 @@ import {
   AGENT_CATALOG_READERS,
   type AppTarget,
   ArtifactMarkTargetResult,
+  type ArtifactView,
   artifactDealtIconUrl,
   dealtIconSizeFor,
-  type ArtifactView,
   type IndexApp,
 } from "@vibefield/contracts";
 import { madeAppAt } from "./made-apps";
