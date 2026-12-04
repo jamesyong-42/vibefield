@@ -252,7 +252,17 @@ overrides:
   # writing is the editor's; an act `on: "words"` is never the selection's; the note's `ink` group gains `marks`; and
   # three more). Published from b7c740b0 (the lock's sha, the release commit; tag v0.23.0 is on the merge 4151e4a8).
   # strata 0.13.0 and loro ^1.13.8 are unchanged.
-  "@vibecook/ice": 0.23.0
+  # EL8 2026-12-04: 0.23.0 → 0.24.0 (petition I63, a host's pass). A host's own drawing inside the desk's frame: the host
+  # hands the desk a program (`DeskLayerHandle.hostPass`), made on the desk's device with the root slot's mat, and its
+  # pass is drawn over every object, the live insides and the rulers, under the marks and the drawer, in every target
+  # a frame or a capture draws, woken and paced by its own `due` and watched as a kind is. The desk's at-work marks
+  # (track GP, GP-6) are its first use, in the commits on this one: they leave their WebGL2 overlay for the desk's own
+  # frame. NOT only additive: ICE's CHANGELOG lists three entries under 0.24.0's `### Changed` (`FramePasses` gains a
+  # required `hosts`; `RenderBoundary` gains a required `host`; `encodeFrame` and `renderHeldFrame` gain defaulted
+  # trailing parameters, and `DeskWakes` a `host` key). This repository builds none of them by hand. Published from
+  # 79fe36ca (the lock's sha, the release commit; tag v0.24.0 is on the merge d43480ed). strata 0.13.0 and loro
+  # ^1.13.8 are unchanged.
+  "@vibecook/ice": 0.24.0
   # NF-0 (native-floor spec NF-D1): Ghosttea graduated to registry releases at
   # 0.6.0 (2026-07-29, one version across crates/npm/SwiftPM) — same EL8 posture
   # as ice above. fieldd consumes ghosttea-client since NF-3. NF-7 (2026-08-01)
@@ -625,6 +635,9 @@ verifyDepsBeforeRun: prompt
 minimumReleaseAgeStrict: true
 minimumReleaseAgeExclude:
   - '@vibecook/strata-ecs@0.13.0'
+  # EL8 2026-12-04: reviewed ICE 0.24.0 (published 2026-12-04T05:56:30Z, inside the release-age window, which ends
+  # 2026-12-05T05:56:30Z; a one-row commit drops this row then). 0.23.0's row was dropped before this event.
+  - '@vibecook/ice@0.24.0'
   # EL8 2026-11-17: reviewed mille 0.3.6 (tag v0.3.6 = 85c35e7d, published 2026-11-12). (Corrected 2026-11-18,
   # item 531: this said "inside the window". The registry dates 0.3.6 at 2026-11-12T06:40:04Z, read 2026-11-18:
   # five days before the EL8, and this file sets no minimumReleaseAge, so pnpm 11.13.1's default of 1440 minutes

@@ -198,12 +198,13 @@ const PIN_EXPECTATIONS = [
   // petitions I57 and I58) adds a free slot for an object that comes with no pointer and a look
   // at an object (`ops.lookAt`). 0.22.0 (2026-11-25, petitions I61 and I62) lets an act say its
   // state and be a choice. 0.23.0 (2026-11-26, petitions I59 and I60) gives the desk a pen read
-  // from a baked atlas and makes its ink editable. The anchor rejects prereleases and longer
-  // version suffixes.
+  // from a baked atlas and makes its ink editable. 0.24.0 (2026-12-04, petition I63) lets a
+  // host draw inside the desk's frame. The anchor rejects prereleases and longer version
+  // suffixes.
   {
     file: "pnpm-workspace.yaml",
-    re: /"@vibecook\/ice":\s*0\.23\.0\s*$/m,
-    label: '"@vibecook/ice": 0.23.0',
+    re: /"@vibecook\/ice":\s*0\.24\.0\s*$/m,
+    label: '"@vibecook/ice": 0.24.0',
   },
   // The EL8 to ghosttea 0.13.1 (2026-10-22/23): the five ghosttea rows move together, and since this event each is
   // anchored to the line's end like ice's, so a later `0.13.1-…` never passes for the release. The cargo row and the
