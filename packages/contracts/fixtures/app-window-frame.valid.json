@@ -15,7 +15,8 @@
     "state": "off"
   },
   "install": {
-    "state": "available"
+    "state": "unavailable",
+    "reason": "page"
   },
   "versions": false
 }

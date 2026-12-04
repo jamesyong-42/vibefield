@@ -127,7 +127,9 @@ export type AppWindowBand = z.infer<typeof AppWindowBand>;
  *  - kind: an app (its dealt icon) or a page (its preview on the card, the fallback squircle in the strip; R6).
  *  - picture: an app's dealt icon; preview: a page's preview. Absent until main has fetched it: the fallback squircle.
  *  - favorite: whether the star is on (absent: no star, where the mark door is not reached).
- *  - install: the installer's state for this thing, whole (`unavailable` with `platform` or `build`: ⋯ has no row).
+ *  - install: the installer's state for this thing, whole (`unavailable` with `platform` or `build`: ⋯ has no row). A
+ *    page's is always `unavailable` with `page` (AP-7b: a page is never installed), and its ⋯ has no row whatever it
+ *    says.
  *  - versions: whether ⋯ offers Versions… (a published app); versionList: the sheet's rows while it stands.
  *  - refused: the act that just failed, for its one line; installRefusal says why an install or a removal did nothing.
  *  - ask: a link out waiting for the person. */

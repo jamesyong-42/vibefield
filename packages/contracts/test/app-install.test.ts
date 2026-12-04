@@ -1,8 +1,10 @@
 // IN-3 / IN-4 (2026-12-03) — Install as App's shapes (app-install.ts): the ref the window holds, the states its ⋯
 // shows, the result of a press, the host file inside an installed app and main's record of the apps it wrote.
+// AP-7b (2026-12-04): Install as App is for an app alone; every shape that names what is installed refuses a page.
 import { describe, expect, it } from "vitest";
 import {
   APP_INSTALL,
+  APP_INSTALL_PAGE_STATE,
   APP_INSTALL_REFUSALS,
   AppInstallRef,
   AppInstallResult,
@@ -13,18 +15,22 @@ import {
   InstalledAppHostFile,
   InstalledAppRecord,
   InstalledAppsRecord,
+  isPageTarget,
   SHELL_CLIENT_PROVIDER_METHODS,
   SHELL_INTERNAL_PROVIDER_METHODS,
   ShellAppsGoneParams,
   ShellAppsRetitledParams,
   ShellAppsToldResult,
+  SystemShellAppsInstalledParams,
 } from "../src/index";
 
+/** a page's id (rosetta's 64 hex) */
 const APP = "a".repeat(64);
+const ARTIFACT = "01HZ0000000000000000000000";
 
 const RECORD = {
-  key: `page:${APP}`,
-  target: { kind: "page", appId: APP },
+  key: `app:${ARTIFACT}`,
+  target: { kind: "app", artifactId: ARTIFACT },
   title: "Trip Planner",
   name: "Trip Planner",
   path: "/Users/someone/Applications/VibeField Apps/Trip Planner.app",
@@ -38,36 +44,36 @@ const RECORD = {
 };
 
 describe("Install as App's shapes", () => {
-  it("names the thing by the door its row comes from: an app or a page, and its title (ruling 1)", () => {
+  it("names an app by its artifact id, and refuses a page (AP-7b)", () => {
     const page = { kind: "page", appId: APP };
-    const app = { kind: "app", artifactId: "01HZ0000000000000000000000" };
-    expect(AppInstallRef.safeParse({ target: page, title: "Trip Planner" }).success).toBe(true);
+    const app = { kind: "app", artifactId: ARTIFACT };
     expect(AppInstallRef.safeParse({ target: app, title: "Trip Planner" }).success).toBe(true);
+    expect(AppInstallRef.safeParse({ target: page, title: "Trip Planner" }).success).toBe(false);
     // a field the window passes along rides with it
-    const carried = AppInstallRef.parse({ target: { ...page, device: "desk-2" }, title: "x" });
+    const carried = AppInstallRef.parse({ target: { ...app, device: "desk-2" }, title: "x" });
     expect(carried.target).toMatchObject({ device: "desk-2" });
-    // an id is rosetta's 64 hex or AH's ULID; a title is never blank; there is no third kind
-    expect(
-      AppInstallRef.safeParse({ target: { ...page, appId: "A".repeat(64) }, title: "t" }).success,
-    ).toBe(false);
+    // an id is AH's ULID; a title is never blank; there is no other kind
     expect(
       AppInstallRef.safeParse({ target: { ...app, artifactId: "x" }, title: "t" }).success,
     ).toBe(false);
     expect(
-      AppInstallRef.safeParse({ target: { kind: "page", artifactId: app.artifactId }, title: "t" })
+      AppInstallRef.safeParse({ target: { kind: "page", artifactId: ARTIFACT }, title: "t" })
         .success,
     ).toBe(false);
     expect(
       AppInstallRef.safeParse({ target: { kind: "made", appId: APP }, title: "t" }).success,
     ).toBe(false);
-    expect(AppInstallRef.safeParse({ target: page, title: "   " }).success).toBe(false);
+    expect(AppInstallRef.safeParse({ target: app, title: "   " }).success).toBe(false);
+    // a door handed a page knows it for one, and says so in its own words
+    expect(isPageTarget(page)).toBe(true);
+    expect(isPageTarget(app)).toBe(false);
+    expect(isPageTarget({ kind: "page", appId: "x" }), "not a page's id: not a page").toBe(false);
+    expect(isPageTarget(undefined)).toBe(false);
+    expect(APP_INSTALL_PAGE_STATE).toEqual({ state: "unavailable", reason: "page" });
   });
 
-  it("keys the thing by its kind and its id", () => {
-    expect(appInstallKey({ kind: "page", appId: APP })).toBe(`page:${APP}`);
-    expect(appInstallKey({ kind: "app", artifactId: "01HZ0000000000000000000000" })).toBe(
-      "app:01HZ0000000000000000000000",
-    );
+  it("keys an app by its id", () => {
+    expect(appInstallKey({ kind: "app", artifactId: ARTIFACT })).toBe(`app:${ARTIFACT}`);
   });
 
   it("says each state ⋯ draws, and why there is no install", () => {
@@ -78,6 +84,7 @@ describe("Install as App's shapes", () => {
       { state: "installed", name: "Trip Planner" },
       { state: "unavailable", reason: "platform" },
       { state: "unavailable", reason: "build" },
+      { state: "unavailable", reason: "page" },
     ]) {
       expect(AppInstallState.safeParse(state).success).toBe(true);
     }
@@ -103,21 +110,40 @@ describe("Install as App's shapes", () => {
       AppInstallResult.safeParse({ ok: false, refusal: "busy", state: { state: "available" } })
         .success,
     ).toBe(false);
+    // a page asked about anyway: refused in the installer's own types
+    expect(
+      AppInstallResult.safeParse({
+        ok: false,
+        refusal: "not-an-app",
+        state: APP_INSTALL_PAGE_STATE,
+      }).success,
+    ).toBe(true);
   });
 
-  it("reads the host file an installed app carries", () => {
+  it("reads the host file an installed app carries, and none that names a page", () => {
     const file = {
       v: 1,
       host: { bundleId: DESKTOP_APP_ID, path: "/Applications/VibeField.app" },
       server: APP_INSTALL.SERVER_NAME,
-      app: { kind: "page", appId: APP },
+      app: { kind: "app", artifactId: ARTIFACT },
     };
     expect(InstalledAppHostFile.safeParse(file).success).toBe(true);
     expect(InstalledAppHostFile.safeParse({ ...file, v: 2 }).success).toBe(false);
+    expect(
+      InstalledAppHostFile.safeParse({ ...file, app: { kind: "page", appId: APP } }).success,
+    ).toBe(false);
   });
 
   it("keeps a record entry whole or not at all, and reads an unknown field as nothing", () => {
     expect(InstalledAppRecord.safeParse(RECORD).success).toBe(true);
+    // an entry naming a page is not one (AP-7b): its reader drops it
+    expect(
+      InstalledAppRecord.safeParse({
+        ...RECORD,
+        key: `page:${APP}`,
+        target: { kind: "page", appId: APP },
+      }).success,
+    ).toBe(false);
     expect(InstalledAppRecord.safeParse({ ...RECORD, later: true }).success).toBe(true);
     expect(InstalledAppRecord.safeParse({ ...RECORD, cdhash: "1".repeat(64) }).success).toBe(false);
     expect(InstalledAppsRecord.safeParse({ v: 1, apps: [RECORD, { junk: 1 }] }).success).toBe(true);
@@ -139,8 +165,10 @@ describe("Install as App's shapes", () => {
       for (const act of ["install", "remove"] as const) {
         const words = appInstallRefusalWords(refusal, "Trip Planner", act);
         if (words === null) {
-          // ⋯ has no Install row then
-          expect([refusal, act]).toEqual(["unavailable", "install"]);
+          // ⋯ has no Install row then: not offered here, or a page
+          expect((refusal === "unavailable" && act === "install") || refusal === "not-an-app").toBe(
+            true,
+          );
           continue;
         }
         expect(words.endsWith(".")).toBe(true);
@@ -169,9 +197,16 @@ describe("the two facts fieldd tells its shell about an installed thing", () => 
     );
     expect(ShellAppsRetitledParams.safeParse({ target: app, title: "  " }).success).toBe(false);
     expect(ShellAppsRetitledParams.safeParse({ target: app }).success).toBe(false);
-    expect(ShellAppsGoneParams.parse({ target: { kind: "page", appId: APP } }).target.kind).toBe(
-      "page",
-    );
+    // a page is never installed, so no fact is told about one (AP-7b)
+    const page = { kind: "page", appId: APP };
+    expect(ShellAppsGoneParams.parse({ target: app }).target.kind).toBe("app");
+    expect(ShellAppsGoneParams.safeParse({ target: page }).success).toBe(false);
+    expect(ShellAppsRetitledParams.safeParse({ target: page, title: "Trip" }).success).toBe(false);
+    expect(SystemShellAppsInstalledParams.safeParse({ targets: [app] }).success).toBe(true);
+    expect(
+      SystemShellAppsInstalledParams.safeParse({ targets: [app, page] }).success,
+      "a set that names a page is refused whole",
+    ).toBe(false);
     expect(
       ShellAppsGoneParams.safeParse({ key: `page:${APP}` }).success,
       "a key is no target",
