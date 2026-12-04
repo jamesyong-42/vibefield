@@ -1194,7 +1194,8 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     ).toBe("All");
     expect(container?.querySelector(".vf-ds-field-stage .vf-head-zoom")).not.toBeNull();
     // the chrome playground's and the view frame's stage (FR-1); the workbench's is Canvas ground's row
-    expect(container?.querySelectorAll('[data-ground-renderer="unavailable"]')).toHaveLength(2);
+    // and the at-work live plate's desk (GP-6e, 2026-12-04)
+    expect(container?.querySelectorAll('[data-ground-renderer="unavailable"]')).toHaveLength(3);
   });
 
   it("exposes representative component-state controls — Control room: the monitor's list, System control, and the swarm's bodies", async () => {

@@ -39,6 +39,7 @@ import {
   atWorkChipOf,
   atWorkNamesOf,
 } from "../field/desk/at-work/at-work-words";
+import { makeHere } from "../field/desk/homes/host-make";
 import { rootToken } from "../frame/cards/press/press-colours";
 import { DeskPreview, type PreviewDesk } from "./DeskPreview";
 
@@ -540,9 +541,11 @@ function AtWorkLiveDesk({
       const store = engine.docs.current()?.store;
       const laid: { readonly note: LiveNote; readonly e: Entity; readonly key: string }[] = [];
       for (const note of notes) {
-        const e = engine.ops.spawnWidget(NOTE_TYPE, { ...note.at, undoable: false });
-        const key = store?.keyOf(e);
-        if (typeof key === "string") laid.push({ note, e, key });
+        // through the host's one maker, as every host door that makes an object (desk-homes-host-make.test.ts)
+        const made = makeHere(engine, NOTE_TYPE, { ...note.at, undoable: false });
+        if (!made.ok) continue;
+        const key = store?.keyOf(made.e);
+        if (typeof key === "string") laid.push({ note, e: made.e, key });
       }
       const first = laid[0];
       if (first !== undefined && selected === true) engine.ops.setSelection([first.e]);
