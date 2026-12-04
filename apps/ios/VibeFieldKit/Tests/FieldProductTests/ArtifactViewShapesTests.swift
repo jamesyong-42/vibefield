@@ -107,7 +107,13 @@ struct ArtifactViewShapesTests {
     "editable": .bool(true),
     "publishedAt": .int(1_796_330_000_000),
     "updatedAt": .int(1_796_340_000_001),
-    "published": .object(["version": .int(2), "versions": .int(2), "by": .string("agent")]),
+    "published": .object([
+      "version": .int(2), "versions": .int(2), "by": .string("agent"),
+      "sessionId": .string("01JF0000000000000000000SES"), "rootSessionId": .string("01JF000000000000000000ROOT"),
+      "projectKey": .string("r:01JF00000000000000000PROJ"),
+      "place": .object(["device": .string("01J00000000000000000000001"), "placeId": .string("pl-trips")]),
+      "ink": .int(4),
+    ]),
     "public": .bool(true),
   ])
 
@@ -123,6 +129,12 @@ struct ArtifactViewShapesTests {
     let view = try ArtifactViewRow(json: Self.published)
     let facts = try #require(view.published)
     #expect(facts.version == 2 && facts.versions == 2 && facts.by == "agent")
+    // AP-3: where it was made (the stack's `artifact-view.published.json`, value for value)
+    #expect(facts.sessionId == "01JF0000000000000000000SES")
+    #expect(facts.rootSessionId == "01JF000000000000000000ROOT")
+    #expect(facts.projectKey == "r:01JF00000000000000000PROJ")
+    #expect(facts.place == PlaceRef(device: "01J00000000000000000000001", placeId: "pl-trips"))
+    #expect(facts.ink == 4)
     #expect(view.isPublic)
     let unknown = view.unknownFields
     #expect(unknown.isEmpty)
@@ -203,5 +215,33 @@ struct ArtifactViewShapesTests {
       let address = row.dealtIconURL(px: px)
       #expect(address == expected, "\(url ?? "no url") \(px)")
     }
+  }
+
+  @Test("AP-3: where a published app was made is read field by field; absent, the wrong type or out of grammar is none")
+  func whereItWasMade() throws {
+    let base: [String: JSONValue] = ["version": .int(1), "versions": .int(1), "by": .string("person")]
+    let none = try #require(ArtifactPublishedFacts(json: .object(base)))
+    #expect(none.sessionId == nil && none.rootSessionId == nil && none.projectKey == nil)
+    #expect(none.place == nil && none.ink == nil)
+    var wrong = base
+    wrong["sessionId"] = .int(7)
+    wrong["rootSessionId"] = .string("")
+    wrong["projectKey"] = .string("two words")
+    wrong["place"] = .object(["device": .string("d")])
+    wrong["ink"] = .int(3)
+    let read = try #require(ArtifactPublishedFacts(json: .object(wrong)))
+    #expect(read.sessionId == nil && read.rootSessionId == nil)
+    #expect(read.projectKey == nil, "a key with white space is outside ProjectKey's grammar")
+    #expect(read.place == nil, "a place with no placeId is none")
+    #expect(read.ink == nil, "an ink with no project is not taken")
+    #expect(read.version == 1, "the facts stand without them")
+    var long = base
+    long["sessionId"] = .string(String(repeating: "s", count: 257))
+    long["projectKey"] = .string("r:p")
+    long["ink"] = .int(-1)
+    let bounded = try #require(ArtifactPublishedFacts(json: .object(long)))
+    #expect(bounded.sessionId == nil, "past 256 characters is none")
+    #expect(bounded.projectKey == "r:p")
+    #expect(bounded.ink == nil, "a negative ink is none")
   }
 }

@@ -69,14 +69,19 @@ struct AppsThingIcon: View {
 }
 
 /// AP-3 (2026-12-04) — the live dot (§8 "A live app wears a 12 green dot"; §2.4's table: "the live dot asleep" is a
-/// mark, t4), read from the app's own row: green while it serves (`active` on an origin that answers), the quiet mark
-/// while its desktop does not answer, and none while it is starting, being removed, or cannot serve (its honest screen
-/// says why when it is opened).
+/// mark, t4), read from the app's own row, as the Mac's: it marks a LIVE SERVER (`kind: "proxy"`), green while it
+/// serves (`active` on a desktop that answers), the quiet mark while its desktop does not answer, and none while it
+/// starts, is being removed, or cannot serve (its honest screen says why when it is opened). A served folder or a
+/// published app wears none: it is there whenever its desktop is. *(Corrected the same day: every app wore it.)*
 enum AppsLiveDot: Equatable {
   case live
   case asleep
 
+  /// `ArtifactView.kind` for a proxied port: the one kind that is a running server.
+  static let serverKind = "proxy"
+
   static func of(_ app: ArtifactViewRow) -> AppsLiveDot? {
+    guard app.kind == serverKind else { return nil }
     if !app.originOnline || app.availability == .offline { return .asleep }
     return app.availability == .active ? .live : nil
   }

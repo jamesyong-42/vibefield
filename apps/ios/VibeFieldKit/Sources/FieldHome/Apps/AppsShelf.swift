@@ -12,6 +12,11 @@ import Foundation
 // AP-3 (2026-12-04): the islands hold both doors' rows, apps (`artifact.subscribe`) as icons and pages
 // (`index.apps.*`) as cards. An app's row carries no project (`ArtifactView` names none), so every app stands on the
 // last island, No project, as on the Mac: placing it under a project would be a guess.
+// *Corrected 2026-12-04 (AP-3, as the Mac's shelf since PB-1's `published` says where an app was made):* a PUBLISHED
+// app's row carries the project of the session that last published it (`published.projectKey`, joined by the home's
+// door), so it stands on that project's island, its icon before the island's pages, as a page stands by its project. An
+// app with none, or with a project this phone has no name for, stays on No project: an island is never drawn without
+// its name.
 
 struct AppsShelf: Equatable {
   /// What the doors answered: every page walked, and the home's newest list of apps.
@@ -106,7 +111,7 @@ struct AppsShelf: Equatable {
   let recent: Island?
   /// Each project, its newest page first.
   let projects: [Island]
-  /// Every app, and the pages with no project or a project this phone has no name for: the last island.
+  /// The apps and the pages with no project, or a project this phone has no name for: the last island.
   let noProject: Island?
   /// §9's foot.
   let foot: String
@@ -139,25 +144,45 @@ struct AppsShelf: Equatable {
       return made.isEmpty ? nil : made
     }
 
-    var byProject: [String: [IndexAppRow]] = [:]
-    var projectOrder: [String] = []
-    var loose: [IndexAppRow] = []
+    // Each project's apps and pages, by the project their row names (a page's `projectKey`, a published app's
+    // `published.projectKey`), only for a project this phone has a name for. The islands stand newest first by the
+    // newest thing of either kind on each.
+    var pagesOf: [String: [IndexAppRow]] = [:]
+    var appsOf: [String: [ArtifactViewRow]] = [:]
+    var newestOf: [String: Int64] = [:]
+    var loosePages: [IndexAppRow] = []
+    var looseApps: [ArtifactViewRow] = []
     for page in pages {
       guard let key = page.projectKey, projects[key] != nil else {
-        loose.append(page)
+        loosePages.append(page)
         continue
       }
-      if byProject[key] == nil { projectOrder.append(key) }
-      byProject[key, default: []].append(page)
+      pagesOf[key, default: []].append(page)
+      newestOf[key] = max(newestOf[key] ?? .min, MadeAppFacts.at(page))
+    }
+    for app in apps {
+      guard let key = app.published?.projectKey, projects[key] != nil else {
+        looseApps.append(app)
+        continue
+      }
+      appsOf[key, default: []].append(app)
+      newestOf[key] = max(newestOf[key] ?? .min, app.publishedAt)
+    }
+    let projectOrder = newestOf.keys.sorted { first, second in
+      let (a, b) = (newestOf[first] ?? 0, newestOf[second] ?? 0)
+      return a != b ? a > b : first < second
     }
 
     favorites = island(.favorites, Self.favoritesHead, apps: apps.filter(\.kept), pages: pages.filter(\.kept))
     recent = Self.recent(things: things, opened: opened)
     self.projects = projectOrder.compactMap { key in
-      let rows = byProject[key] ?? []
-      return island(.project(key: key, ink: rows.compactMap(\.ink).first), projects[key] ?? "", apps: [], pages: rows)
+      let rows = pagesOf[key] ?? []
+      let made = appsOf[key] ?? []
+      // the island's ink is its project's: a page's first, else a published app's (the home joined both)
+      let ink = rows.compactMap(\.ink).first ?? made.compactMap { $0.published?.ink }.first
+      return island(.project(key: key, ink: ink), projects[key] ?? "", apps: made, pages: rows)
     }
-    noProject = island(.noProject, Self.noProjectHead, apps: apps, pages: loose)
+    noProject = island(.noProject, Self.noProjectHead, apps: looseApps, pages: loosePages)
     foot = Self.foot(apps: apps, pages: pages, sources: sources, here: here)
     readingLines = sources.filter { $0.libraryReady == false || MadeAppFacts.selfUnread($0) }.map {
       "\(MadeAppFacts.desktop($0, here: here)) is still reading its history"

@@ -74,11 +74,12 @@ struct AppsAbout: Equatable {
       noPreview: app.preview == nil ? noPreviewLine(app.previewState, desktop: inSentence) : nil)
   }
 
-  /// AP-4 — About an app: no maker and no project (its row names neither), its desktop and the day it was published.
-  static func of(app: ArtifactViewRow) -> AppsAbout {
+  /// AP-4 — About an app: no maker (its row names none), its desktop and the day it was published. AP-3 (2026-12-04):
+  /// a published app's project when its row names one this phone has a name for, as a page's.
+  static func of(app: ArtifactViewRow, projects: [String: String] = [:]) -> AppsAbout {
     AppsAbout(
-      title: app.title, madeBy: nil, project: nil, desktop: "on \(AppOpen.desktop(of: app))", at: app.publishedAt,
-      noPreview: nil)
+      title: app.title, madeBy: nil, project: app.published?.projectKey.flatMap { projects[$0] },
+      desktop: "on \(AppOpen.desktop(of: app))", at: app.publishedAt, noPreview: nil)
   }
 
   /// A4: the card's foot (The App Window's card): its project and its day, "Kyoto trip · Dec 1, 2026", or its day alone.

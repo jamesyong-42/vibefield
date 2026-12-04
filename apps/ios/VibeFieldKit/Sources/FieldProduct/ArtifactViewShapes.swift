@@ -130,7 +130,8 @@ public struct ArtifactViewList: Sendable, Equatable {
 }
 
 /// PB-1's `ArtifactPublishedFacts`: read whole or not at all, so a fact this build cannot read costs the fact and never
-/// the row (the contracts' `.catch(undefined)`).
+/// the row (the contracts' `.catch(undefined)`). AP-3 (2026-12-04): where it was made, five more fields each read on
+/// its own the same way — absent, the wrong type or a value outside its grammar is absent, never the facts.
 public struct ArtifactPublishedFacts: Sendable, Equatable {
   /// The version on show.
   public let version: Int64
@@ -138,6 +139,18 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
   public let versions: Int64
   /// Who published the one on show: an agent or the person. An open grammar, kept as it came.
   public let by: String
+  /// History's id of the agent session that last published it, and its root when it was delegated (`PublishedSessionId`:
+  /// 1 to 256 characters). Replicated with the row.
+  public let sessionId: String?
+  public let rootSessionId: String?
+  /// The project of that session's root (`ProjectKey`: 1 to 256, no white space), joined by the ANSWERING door, never
+  /// a replicated row's word. No name rides it: the phone names an island from `project.list`, as for a page.
+  public let projectKey: String?
+  /// The place it was made in (`PlaceRef`), joined with the project.
+  public let place: PlaceRef?
+  /// The project's deal index (`ProjectSummary.ink`), the island's ink. Read only beside a `projectKey`: an ink with no
+  /// project is not taken (the Mac's rule).
+  public let ink: Int64?
 
   public init?(json: JSONValue?) {
     guard let version = json?["version"]?.intValue, version > 0,
@@ -147,6 +160,27 @@ public struct ArtifactPublishedFacts: Sendable, Equatable {
     self.version = version
     self.versions = versions
     self.by = by
+    sessionId = Self.bounded(json?["sessionId"]?.stringValue)
+    rootSessionId = Self.bounded(json?["rootSessionId"]?.stringValue)
+    let project = Self.bounded(json?["projectKey"]?.stringValue).flatMap { key in
+      key.unicodeScalars.contains { CharacterSet.whitespacesAndNewlines.contains($0) } ? nil : key
+    }
+    projectKey = project
+    place = json?["place"].flatMap { value in
+      guard let place = try? PlaceRef(json: value), place.device.count <= Self.maxChars,
+        place.placeId.count <= Self.maxChars
+      else { return nil }
+      return place
+    }
+    ink = project == nil ? nil : json?["ink"]?.intValue.flatMap { $0 >= 0 ? $0 : nil }
+  }
+
+  /// `PublishedSessionId`'s and `ProjectKey`'s bound.
+  static let maxChars = 256
+
+  private static func bounded(_ text: String?) -> String? {
+    guard let text, !text.isEmpty, text.count <= maxChars else { return nil }
+    return text
   }
 }
 

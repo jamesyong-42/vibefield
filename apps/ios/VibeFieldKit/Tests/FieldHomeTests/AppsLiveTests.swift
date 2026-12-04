@@ -12,13 +12,14 @@ enum AppsLive {
   static func row(
     _ id: String, at: Int64 = 100, origin: String = "desk", title: String? = nil, kept: Bool = false,
     online: Bool = true, openedAt: Int64? = nil, availability: String = "active", openable: Bool = true,
-    url: String? = AppsLive.url, icon: JSONValue? = nil, isPublic: Bool = false
+    url: String? = AppsLive.url, icon: JSONValue? = nil, isPublic: Bool = false, kind: String = "folder",
+    published: JSONValue? = nil
   ) -> JSONValue {
     var fields: [String: JSONValue] = [
       "artifactId": .string(id),
       "artifactKey": .string("\(origin):\(id)"),
       "title": .string(title ?? id),
-      "kind": .string("folder"),
+      "kind": .string(kind),
       "originDeviceId": .string(origin),
       "originDeviceName": .string(origin),
       "originBootId": .string("fieldd-boot"),
@@ -36,6 +37,7 @@ enum AppsLive {
     if let openedAt { fields["openedAt"] = .int(openedAt) }
     if let icon { fields["icon"] = icon }
     if isPublic { fields["public"] = .bool(true) }
+    if let published { fields["published"] = published }
     return .object(fields)
   }
 
@@ -294,6 +296,16 @@ struct AppsLiveTests {
     #expect(about.madeBy == nil && about.project == nil && about.noPreview == nil)
     #expect(about.desktop == "on studio")
     #expect(about.at == 1_796_290_200_000)
+    // AP-3: a published app's project, when this phone has a name for it
+    let made = try ArtifactViewRow(
+      json: AppsLive.row(
+        "c", published: .object([
+          "version": .int(1), "versions": .int(1), "by": .string("agent"), "projectKey": .string("p-k"),
+        ])))
+    let named = AppsAbout.of(app: made, projects: ["p-k": "Kyoto trip"])
+    #expect(named.project == "Kyoto trip")
+    let unnamed = AppsAbout.of(app: made, projects: [:])
+    #expect(unnamed.project == nil)
   }
 
   @Test("AP-4: a page that falls while it serves is refused under its own key, with its hosted link")
@@ -313,18 +325,26 @@ struct AppsLiveTests {
 
   // MARK: - The live dot and Versions (AP-3, AP-4)
 
-  @Test("AP-3: the live dot is read from the app's own row: green while it serves, the quiet mark while away")
+  @Test("AP-3: the live dot marks a live server from its own row: green while it serves, the quiet mark while away")
   func liveDot() throws {
-    let live = try ArtifactViewRow(json: AppsLive.row("a"))
+    let live = try ArtifactViewRow(json: AppsLive.row("a", kind: "proxy"))
     #expect(AppsLiveDot.of(live) == .live)
-    let away = try ArtifactViewRow(json: AppsLive.row("b", online: false))
+    let away = try ArtifactViewRow(json: AppsLive.row("b", online: false, kind: "proxy"))
     #expect(AppsLiveDot.of(away) == .asleep)
-    let offline = try ArtifactViewRow(json: AppsLive.row("c", availability: "offline"))
+    let offline = try ArtifactViewRow(json: AppsLive.row("c", availability: "offline", kind: "proxy"))
     #expect(AppsLiveDot.of(offline) == .asleep)
     for state in ["starting", "removing", "source-unavailable", "error", "unknown"] {
-      let app = try ArtifactViewRow(json: AppsLive.row("d", availability: state))
+      let app = try ArtifactViewRow(json: AppsLive.row("d", availability: state, kind: "proxy"))
       #expect(AppsLiveDot.of(app) == nil, "\(state)")
     }
+    // the Mac's rule: a served folder, or a published app, is there whenever its desktop is, and wears no dot
+    let folder = try ArtifactViewRow(json: AppsLive.row("e"))
+    #expect(AppsLiveDot.of(folder) == nil)
+    let published = try ArtifactViewRow(
+      json: AppsLive.row(
+        "f", online: false,
+        published: .object(["version": .int(1), "versions": .int(1), "by": .string("agent")])))
+    #expect(AppsLiveDot.of(published) == nil)
     // §9: a serving app's dot is said "Serving", never "Live"; the asleep mark says nothing
     let both = AppsMarkWords.spoken(live, isPublic: true)
     #expect(both == "Serving, Public")

@@ -64,9 +64,18 @@ struct AppsShelfTests {
   }
 
   private static func app(
-    _ name: String, at: Int64, origin: String = "desk", kept: Bool = false, online: Bool = true
+    _ name: String, at: Int64, origin: String = "desk", kept: Bool = false, online: Bool = true,
+    projectKey: String? = nil, ink: Int64? = nil
   ) throws -> ArtifactViewRow {
-    try ArtifactViewRow(json: AppsLive.row(name, at: at, origin: origin, kept: kept, online: online))
+    var published: JSONValue?
+    if projectKey != nil || ink != nil {
+      var facts: [String: JSONValue] = ["version": .int(1), "versions": .int(1), "by": .string("agent")]
+      if let projectKey { facts["projectKey"] = .string(projectKey) }
+      if let ink { facts["ink"] = .int(ink) }
+      published = .object(facts)
+    }
+    return try ArtifactViewRow(
+      json: AppsLive.row(name, at: at, origin: origin, kept: kept, online: online, published: published))
   }
 
   @Test("A3: Recent holds what was opened, newest first, and nothing more; nothing opened is no Recent")
@@ -150,7 +159,7 @@ struct AppsShelfTests {
     #expect(order == ["project:p-b", "project:p-a"])
   }
 
-  @Test("AP-3: an app's row names no project, so every app stands on the last island, before its pages")
+  @Test("AP-3: an app whose row names no project stands on the last island, before its pages")
   func appsStandOnTheLastIsland() throws {
     let shelf = try Self.shelf(
       [try Self.row("filed", at: 700, projectKey: "p-a"), try Self.row("loose", at: 600)],
@@ -331,5 +340,43 @@ struct AppsShelfTests {
     #expect(mixed.foot == "2 apps and 2 pages on 3 desktops · mini is asleep — 2 of its apps and pages wait for it")
     let page = try Self.shelf([try Self.row("p", at: 900)])
     #expect(page.foot == "1 page on 1 desktop")
+  }
+
+  @Test("AP-3: a published app stands on its project's island, its icon before the project's pages, in its ink")
+  func appOnItsProjectsIsland() throws {
+    let shelf = try Self.shelf(
+      [try Self.row("a-page", at: 500, projectKey: "p-a", ink: 1), try Self.row("loose", at: 400)],
+      apps: [
+        try Self.app("a-app", at: 300, projectKey: "p-a", ink: 1),
+        try Self.app("b-app", at: 900, projectKey: "p-b", ink: 2),
+        try Self.app("live-server", at: 800),
+      ])
+    let order = shelf.projects.map(\.id)
+    #expect(order == ["project:p-b", "project:p-a"], "the islands stand by the newest thing on each, of either kind")
+    let alpha = try #require(shelf.projects.last)
+    let alphaApps = alpha.apps.map(\.title)
+    let alphaPages = alpha.pages.map(\.title)
+    #expect(alphaApps == ["a-app"] && alphaPages == ["a-page"], "one island holds the project's app and its page")
+    #expect(alpha.kind == .project(key: "p-a", ink: 1))
+    #expect(alpha.count == "1 app · 1 page")
+    let beta = try #require(shelf.projects.first)
+    #expect(beta.kind == .project(key: "p-b", ink: 2), "an island of apps alone wears the app's project ink")
+    #expect(beta.title == "Beta")
+    let last = try #require(shelf.noProject)
+    let lastApps = last.apps.map(\.title)
+    let lastPages = last.pages.map(\.title)
+    #expect(lastApps == ["live-server"] && lastPages == ["loose"], "an app with no project stays on No project")
+  }
+
+  @Test("AP-3: an app whose project this phone has no name for stands on No project, never on an island with no name")
+  func appWithAnUnknownProject() throws {
+    let shelf = try Self.shelf(
+      [], apps: [try Self.app("stray", at: 900, projectKey: "p-unlisted", ink: 5), try Self.app("plain", at: 800)])
+    #expect(shelf.projects.isEmpty)
+    let last = try #require(shelf.noProject)
+    let titles = last.apps.map(\.title)
+    #expect(titles == ["stray", "plain"])
+    let names = shelf.islands.map(\.title)
+    #expect(!names.contains(""), "no island stands without its name")
   }
 }

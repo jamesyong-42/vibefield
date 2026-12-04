@@ -1704,7 +1704,7 @@ public struct HomeScreen: View {
   private func appsAbout(_ thing: AppsThing) -> AppsAbout {
     switch thing {
     case .app(let app):
-      return AppsAbout.of(app: app)
+      return AppsAbout.of(app: app, projects: apps.reading.projects)
     case .page(let app):
       return AppsAbout.of(
         app, agent: app.provider.flatMap { (link?.catalog ?? .empty).entry(for: AgentProvider(rawValue: $0))?.label },
