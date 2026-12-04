@@ -5,31 +5,33 @@ import { stateStages } from "@vibefield/puppeteer-views";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { DesignSystemPage } from "../src/design-system/DesignSystemPage";
+import { defaultProductAppearance } from "../src/appearance/product-appearance";
 import { SPAWN_BLOOM_SETS, spawnBloomUsage } from "../src/design-system/godview-profiles-fixtures";
 import { OnboardingPreview } from "../src/design-system/OnboardingPreview";
 import { PaneLauncherPreview } from "../src/design-system/PaneLauncherPreview";
 import { LIVE_FIXTURE_FILTERS } from "../src/design-system/peek-live-fixtures";
 import { SpawnBloomPreview } from "../src/design-system/SpawnBloomPreview";
 import { SwarmBodiesPreview } from "../src/design-system/SwarmBodiesPreview";
+import { CanvasGroundSection } from "../src/design-system/sections/CanvasGroundSection";
+import { ChromeSection } from "../src/design-system/sections/ChromeSection";
+import { ControlsSection } from "../src/design-system/sections/ControlsSection";
+import { DevicesSection } from "../src/design-system/sections/DevicesSection";
+import { FoundationsSection } from "../src/design-system/sections/FoundationsSection";
+import { GlyphsSection } from "../src/design-system/sections/GlyphsSection";
+import { GodviewSection } from "../src/design-system/sections/GodviewSection";
+import { HistorySection } from "../src/design-system/sections/HistorySection";
+import { InventorySection } from "../src/design-system/sections/InventorySection";
+import { LiveSurfacesSection } from "../src/design-system/sections/LiveSurfacesSection";
+import { OnboardingSection } from "../src/design-system/sections/OnboardingSection";
+import { PluginsSection } from "../src/design-system/sections/PluginsSection";
 import { StatusSection } from "../src/design-system/sections/StatusSection";
+import { SurfacesSection } from "../src/design-system/sections/SurfacesSection";
 import { CHAT_REACH, HAND_REACH } from "../src/frame/cards/cards-model";
 import { columnCircles } from "../src/godview/profiles-column/ProfilesColumn";
 import { spawnFuelMap } from "../src/usage/spawn-fuel";
+import { TestIntersectionObserver } from "./design-system-stubs";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-class TestIntersectionObserver implements IntersectionObserver {
-  readonly root = null;
-  readonly rootMargin = "0px";
-  readonly thresholds = [0];
-  disconnect(): void {}
-  observe(): void {}
-  takeRecords(): IntersectionObserverEntry[] {
-    return [];
-  }
-  unobserve(): void {}
-}
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -56,6 +58,17 @@ let container: HTMLDivElement | null = null;
 // facts that need the page dark; "exposes representative component-state controls" takes the rest, on the light
 // page, in their old order. Each still renders the whole page in its beforeEach; the dark re-render stays whole in
 // the first.
+// *GP-7, 2026-12-03:* no row renders the whole page now; each mounts the one section it reads. CI's verify was red here
+// at 3f0738e0e and 6faba42c4 ("Hook timed out in 120000ms", one row and three; at 6faba42c4 the four whole-page rows
+// took 141.6–177.8 s on the runner, the specimen rows 0.2–1.3 s). The page had grown to 42,152 elements, and a render of
+// it is worse than the sum of its sections: happy-dom answers each uncached getComputedStyle on a connected element
+// with a walk of the whole document for its style sheets, and a whole render makes about 1,300 of them (953 of them
+// the spark faces' ground, read up every ancestor), so that term grows with the page twice. Alone on this Mac the page
+// rendered in 3.2–3.6 s, 1.3–1.4 s of it those walks, and held 850 MB live; its fourteen sections, each mounted alone,
+// rendered in 2.0 s together, the largest (History, Field chrome) in 0.6 s. The render is one synchronous stretch, so
+// on the runner it also held the worker past birpc's 60 s and Chat's lazy thread failed to load
+// (`[vitest-worker]: Timeout calling "fetch"` on rosetta-room's conversation modules). 120 s stays every row's
+// ceiling: a section's mount is the heaviest step a row takes now.
 const PAGE_BUDGET_MS = 120_000;
 
 beforeEach(() => {
@@ -98,23 +111,16 @@ function button(label: string): HTMLButtonElement {
   return match;
 }
 
+// GP-7 (2026-12-03): no row here renders the whole catalog. Each mounts the SHIPPING section it reads — the exported
+// section component, with the props the page hands it on a light page — and holds what it held there. The page's own
+// rows are elsewhere, over the shipping page with the other sections stubbed: the nav's links to its sections and the
+// Overview's line in design-system-shell.test.tsx, the theme's toggle in design-system-theme.test.tsx. Why: the whole
+// page's render costs the sum of its sections and a term that grows with the page twice over (PAGE_BUDGET_MS says
+// which), and on CI's runner it had passed the 120 s hook budget in every verify since 2026-12-01.
 describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
-  beforeEach(async () => {
-    await act(async () => root?.render(<DesignSystemPage />));
-    // Rendering the whole catalog takes seconds alone and passes vitest's 10 s hook default
-    // under a loaded gate (2026-10-08: red in most loaded gates since 10-07).
-  }, PAGE_BUDGET_MS);
-
-  it("renders the complete single-page inventory", async () => {
-    const links = container!.querySelectorAll<HTMLAnchorElement>(".vf-ds-sidebar nav a");
-    expect(links.length).toBeGreaterThanOrEqual(12);
-    for (const link of links) {
-      expect(
-        container?.querySelector(link.hash),
-        `Missing section for ${link.textContent}`,
-      ).not.toBeNull();
-    }
-    expect(container?.textContent).toContain("The field, in one frame.");
+  it("renders the complete single-page inventory — Foundations: the text ramp, every tier on every chrome ground", async () => {
+    await act(async () => root?.render(<FoundationsSection />));
+    expect(container?.querySelector("#foundations")).not.toBeNull();
     // Item 127 (DESIGN.md §2.4): the ramp's measured chip — every tier on every chrome ground of the theme, each
     // with its floor, which row 32's catalog walk holds it to
     const TIER_TOKENS = { t1: "primary", t2: "secondary", t3: "tertiary", t4: "faint" } as const;
@@ -133,195 +139,11 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
         `var(${chip.dataset.rampGround})`,
       );
     }
-    expect(container?.textContent).toContain("The actual field, under glass");
-    expect(container?.textContent).toContain("Infinite canvas and visual tuning workbench");
-    expect(container?.textContent).toContain("Field chrome playground");
-    expect(container?.textContent).toContain("Godview stage");
-    // GV-D1: every Godview stage wears the head — the shipping view, mounted
-    // by the shipping monitor, never a copy — with the registry's five circles
-    // and nothing of the instrument bar it replaced.
-    const stages = [...(container?.querySelectorAll(".vf-ds-godview-frame > .vf-godview") ?? [])];
-    expect(stages.length).toBeGreaterThanOrEqual(5);
-    for (const stage of stages) {
-      expect(stage.classList.contains("theme-light")).toBe(true);
-      expect(
-        [
-          ...stage.querySelectorAll(
-            '.vf-stories-slot .vf-stories [role="group"][aria-label="Monitor view"] button',
-          ),
-        ].map((button) => button.getAttribute("aria-label")),
-      ).toEqual(["SWARM view", "LIST view", "RAIN view", "TIMELINE view", "SPEND view"]);
-      expect(stage.querySelector(".vf-godview-header")).toBeNull();
-    }
-    expect(container?.textContent).toContain(
-      "Swarm bodies — every drawn state, on the package's own fixtures",
-    );
-    // MV-7: spend's specimen, on the shipping view through GodviewPreview and its fixture door
-    expect(container?.textContent).toContain("Spend — where the money went");
-    expect(container?.querySelector("[data-godview-spend-catalog] .vf-godview")).not.toBeNull();
-    // UM-3 (DESIGN.md §8 "Godview's profiles column") — the column's plates: the shipping view on the
-    // Agent Profiles fixtures at their own clock, each state a Godview root of its own in the page's theme
-    const plates = [...(container?.querySelectorAll<HTMLElement>("[data-profiles-plate]") ?? [])];
-    expect(plates.map((plate) => plate.dataset.profilesPlate)).toEqual([
-      "one-typical",
-      "one-near",
-      "one-first",
-      "several-typical",
-      "several-near",
-      "several-first",
-      "popover",
-      "popover-refreshing",
-      "plan-tiers",
-      "add",
-      "limit",
-      "unavailable",
-      "no-door",
-      "still",
-      // DV-5: by machine, a pill per desktop under its cap
-      "machines",
-      "machines-lens",
-      "machines-asleep",
-    ]);
-    for (const plate of plates) {
-      expect(plate.classList.contains("vf-godview")).toBe(true);
-      expect(plate.classList.contains("theme-light")).toBe(true);
-      expect(plate.querySelector(".vf-profiles-column")).not.toBeNull();
-    }
-    const columnPlate = (id: string): Element | null | undefined =>
-      container?.querySelector(`[data-profiles-plate="${id}"]`);
-    const circles = (id: string): Element[] => [
-      ...(columnPlate(id)?.querySelectorAll(".vf-profiles-circle") ?? []),
-    ];
-    const said = (id: string): (string | null)[] =>
-      circles(id).map((circle) => circle.getAttribute("aria-label"));
-    // UM-6 (UM-D30 R1): the pinned card's head holds ↻ beside ×; while it reads it is busy and the age says so
-    const refresh = (id: string) =>
-      columnPlate(id)?.querySelector<HTMLButtonElement>(".vf-profiles-pop-refresh");
-    expect(refresh("popover")?.getAttribute("aria-busy")).toBe("false");
-    expect(refresh("popover-refreshing")?.getAttribute("aria-busy")).toBe("true");
-    expect(refresh("popover-refreshing")?.disabled).toBe(true);
-    expect(
-      columnPlate("popover-refreshing")?.querySelector(".vf-profiles-pop-age")?.textContent,
-    ).toBe("Reading usage…");
-    // one profile: This Mac, a plain button; its tightest plan ahead of pace, then its week at 92%
-    expect(said("one-typical")).toEqual(["This Mac, tightest 64%"]);
-    expect(circles("one-typical")[0]?.hasAttribute("aria-pressed")).toBe(false);
-    expect(said("one-near")).toEqual(["This Mac, tightest 92%"]);
-    expect(columnPlate("one-near")?.querySelector('[data-part="hot-dot"]')).not.toBeNull();
-    // a first read breathes, and says no tightest yet
-    expect(said("one-first")).toEqual(["This Mac"]);
-    expect(columnPlate("one-first")?.querySelector(".vf-bands-breath")).not.toBeNull();
-    // several profiles: each circle the lens, none chosen
-    expect(said("several-typical")).toEqual([
-      "This Mac, tightest 64%, click to show only its sessions",
-      "Work, tightest 91%, click to show only its sessions",
-      "Client demo, no meters, click to show only its sessions",
-    ]);
-    expect(circles("several-typical").map((c) => c.getAttribute("aria-pressed"))).toEqual([
-      "false",
-      "false",
-      "false",
-    ]);
-    expect(said("several-near")[0]).toBe("This Mac, tightest 92%, click to show only its sessions");
-    expect(
-      columnPlate("several-first")?.querySelectorAll(".vf-bands-breath").length,
-    ).toBeGreaterThan(0);
-    // the popover, pinned by a click on the lens: This Mac's sessions only, its plans in rows
-    const pinned = columnPlate("popover")?.querySelector('.vf-profiles-item[data-pinned=""]');
-    expect(pinned?.getAttribute("data-profile")).toBe("native");
-    // UM-R-F (c3): the pinned card's circle wears the quiet tell
-    expect(pinned?.querySelector(".vf-profiles-circle")?.hasAttribute("data-pinned")).toBe(true);
-    expect(pinned?.querySelector(".vf-profiles-circle")?.getAttribute("aria-pressed")).toBe("true");
-    const pop = pinned?.querySelector('.vf-profiles-pop[role="dialog"]');
-    expect(pop?.getAttribute("aria-label")).toBe("This Mac");
-    expect(pop?.querySelector(".vf-profiles-pop-tag")?.textContent).toBe("default");
-    expect(pop?.querySelector(".vf-profiles-pop-age")?.textContent).toBe("Read 40 minutes ago");
-    expect(
-      [...(pop?.querySelectorAll<HTMLElement>(".vf-profiles-pop-row") ?? [])].map(
-        (row) => row.dataset.kind,
-      ),
-    ).toEqual(["reading", "reading", "needs-you"]);
-    expect(pop?.querySelector(".vf-profiles-pop-row-act")?.textContent).toBe("Sign in");
-    expect(pop?.querySelector(".vf-profiles-pop-none")?.textContent).toMatch(/ shows no meter$/u);
-    expect(pop?.querySelector(".vf-profiles-pop-lens")?.textContent).toBe(
-      "Showing only This Mac's sessions · click it again for all",
-    );
-    // DESIGN.md §8 "A plan's tier": Studio's made-up tiers on the shipping popover,
-    // through the fixture data alone: three badges as given, one empty capsule beside a badge
-    const tiers = columnPlate("plan-tiers")?.querySelector('.vf-profiles-pop[role="dialog"]');
-    expect(
-      [...(tiers?.querySelectorAll(".vf-plan-tier:not([data-unread])") ?? [])]
-        .map((badge) => badge.textContent)
-        .sort(),
-    ).toEqual(["200", "20x", "Business"]);
-    expect(tiers?.querySelectorAll(".vf-plan-tier[data-unread]")).toHaveLength(1);
-    // the add's card, and the limit moment in the card's place (AO-6b, UM-D23): the shipping card
-    // over the shipping rule's fixture, beside the add
-    expect(
-      columnPlate("add")?.querySelector('.vf-profiles-addcard[role="tooltip"] b')?.textContent,
-    ).toBe("Add a profile…");
-    const limit = columnPlate("limit")?.querySelector(
-      ".vf-profiles-add-item > .vf-profiles-moment > .vf-profiles-limit",
-    );
-    expect(limit?.querySelector(".vf-profiles-limit-use")?.textContent).toBe("92% · 7 days");
-    expect(limit?.querySelector(".vf-profiles-limit-title")?.textContent).toBe(
-      "Another subscription?",
-    );
-    expect([...(limit?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "Add a profile…",
-      "Not now",
-    ]);
-    // usage that cannot be read, and no profiles door: every circle dashed (ruling 10, §8 "Honest states"),
-    // and said so — in the Bands circle's own words (the review)
-    expect(circles("unavailable")).toHaveLength(3);
-    for (const circle of [...circles("unavailable"), ...circles("no-door")]) {
-      expect(circle.querySelector('circle[data-part="empty"]')).not.toBeNull();
-    }
-    expect(said("unavailable")).toEqual([
-      "This Mac: usage unavailable, click to show only its sessions",
-      "Work: usage unavailable, click to show only its sessions",
-      "Client demo, no meters, click to show only its sessions",
-    ]);
-    expect(said("no-door")).toEqual(["This Mac, no meters"]);
-    // the first read held still: Godview's animations off, as under Reduce Motion (M6)
-    expect(columnPlate("still")?.getAttribute("data-godview-animations")).toBe("off");
-    expect(columnPlate("still")?.querySelector(".vf-bands-breath")).not.toBeNull();
-    // every stage wears the column; the profile filter's is the lens on Work, reading the profile
-    // tabs' fixture door's usage
-    const lens = container?.querySelector("[data-godview-profiles-catalog] .vf-profiles-column");
-    expect(lens?.querySelectorAll(".vf-profiles-circle")).toHaveLength(4);
-    expect(
-      lens?.querySelector('.vf-profiles-circle[aria-pressed="true"]')?.getAttribute("aria-label"),
-    ).toBe("Work, tightest 91%, showing only its sessions");
-    expect(container?.textContent).toContain("The interface, accounted for");
-    // Round 3 (GV-D7, GV-D12): the Lip's specimen is the shipping stage — its groove
-    // in its pill, its well — holding panes that wear the shipping frame.
-    expect(container?.textContent).toContain("Deck — the Lip: the groove and the well");
-    const lip = container?.querySelector("[data-godview-lip-catalog] .vf-godview");
-    expect(lip?.querySelector('[role="separator"] .vf-godview-deck-groove')).not.toBeNull();
-    const well = lip?.querySelector(".vf-godview-deck-well > .vf-godview-terminal-deck-body");
-    expect(well?.querySelectorAll(".ghostty-pane").length).toBeGreaterThanOrEqual(2);
-    expect(well?.querySelector(".ghostty-pane.is-active .vf-pane-frame")).not.toBeNull();
-    // …the Lip's first button, live on the page (GV-D7), beside the separator
-    const minimize = lip?.querySelector('button[aria-label="Minimize the terminals"]');
-    expect(minimize?.closest('[role="separator"]')).toBeNull();
-    expect(minimize?.closest(".vf-godview-terminal-deck")).not.toBeNull();
-    // GV-D6: the terminals away — the monitor alone, the sheet kept, unseen and inert
-    expect(container?.textContent).toContain("Deck — away: the monitor alone");
-    // GV-D11: maximized — the same stage, its bar the window's title bar: the
-    // sheet laid out at the top, a hairline, minimize and restore at its end
-    expect(container?.textContent).toContain("Deck — maximized: the bar as the title bar");
-    const full = container?.querySelector("[data-godview-maximized-catalog] .vf-godview");
-    expect(full?.getAttribute("data-godview-deck")).toBe("maximized");
-    expect(full?.getAttribute("data-godview-deck-layout")).toBe("maximized");
-    expect(full?.querySelector(".vf-godview-deck-controls > .vf-godview-deck-hair")).not.toBeNull();
-    expect(
-      full?.querySelector('button[aria-label="Restore the terminals to their place"]'),
-    ).not.toBeNull();
-    const away = container?.querySelector("[data-godview-away-catalog] .vf-godview");
-    expect(away?.getAttribute("data-godview-deck")).toBe("away");
-    expect(away?.querySelector(".vf-godview-terminal-deck")?.hasAttribute("inert")).toBe(true);
-    expect(away?.querySelector(".vf-godview-monitor-stage")).not.toBeNull();
+  });
+
+  it("renders the complete single-page inventory — Glyphs: the shipping set, all 72, and Apps' package", async () => {
+    await act(async () => root?.render(<GlyphsSection />));
+    expect(container?.querySelector("#glyphs")).not.toBeNull();
     // DESIGN.md §13: the glyph section mounts the shipping set from the kit leaf, all 72 (SD-2's
     // `sound` made it 65, OB-UI's three type glyphs — type-text, type-image, type-ref — 68, and IK's
     // words bar three — strike, underline, clear-marks — 71, and round two's `highlighter` 72; SG-D1 A's `session` came
@@ -343,6 +165,44 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(packageGlyph?.getAttribute("data-glyph")).toBe("package");
     expect(packageGlyph?.getAttribute("width")).toBe("18");
     expect(artifactsButton?.dataset.active).toBe("false");
+  });
+
+  it("renders the complete single-page inventory — Canvas ground: the actual field, and its workbench", async () => {
+    await act(async () =>
+      root?.render(
+        <CanvasGroundSection
+          dark={false}
+          appearance={defaultProductAppearance()}
+          onAppearanceChange={() => undefined}
+        />,
+      ),
+    );
+    expect(container?.querySelector("#canvas-ground")).not.toBeNull();
+    expect(container?.textContent).toContain("The actual field, under glass");
+    expect(container?.textContent).toContain("Infinite canvas and visual tuning workbench");
+  });
+
+  it("renders the complete single-page inventory — Field chrome: its stages, the frame's plates, the line, the pegboard, the head, the package circle, the bar and the hand", async () => {
+    await act(async () =>
+      root?.render(<ChromeSection dark={false} onToggleTheme={() => undefined} />),
+    );
+    expect(container?.querySelector("#chrome")).not.toBeNull();
+    expect(container?.textContent).toContain("Field chrome playground");
+    // GV-D1, as the Control room's row holds it: the chrome's own Godview stages (the package circle's plates over
+    // Godview) wear the head too
+    const stages = [...(container?.querySelectorAll(".vf-ds-godview-frame > .vf-godview") ?? [])];
+    expect(stages.length).toBeGreaterThanOrEqual(1);
+    for (const stage of stages) {
+      expect(stage.classList.contains("theme-light")).toBe(true);
+      expect(
+        [
+          ...stage.querySelectorAll(
+            '.vf-stories-slot .vf-stories [role="group"][aria-label="Monitor view"] button',
+          ),
+        ].map((button) => button.getAttribute("aria-label")),
+      ).toEqual(["SWARM view", "LIST view", "RAIN view", "TIMELINE view", "SPEND view"]);
+      expect(stage.querySelector(".vf-godview-header")).toBeNull();
+    }
     // One Frame FR-1: the view frame on fixtures — the shipping track and cover
     // over a field, and a plate per state the page's Chrome & Composer plates
     // show for the frame (the last the keys as Windows prints them).
@@ -603,165 +463,6 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(hx?.querySelector("[data-shown] [data-glyph]")?.getAttribute("data-glyph")).toBe(
       "start",
     );
-    // History's search is the frame's Peek (2026-10-08): no History plate
-    // draws the room's own search, the empty transcript names ⌘F (K2), and the
-    // Peek's plates mount the shipping controller — the button at rest, and
-    // the popup drawn open in the plate, never taking the page's focus.
-    const history = (state: string): Element | null =>
-      container?.querySelector(`.vf-ds-history-plate[data-state="${state}"]`) ?? null;
-    expect(container?.querySelector(".vf-ds-history-plate .ah-launcher")).toBeNull();
-    // HG-W1: the room plate's room stands its hold while the fixture index answers (its floor once it has shown), then
-    // draws its columns
-    const measure = await until(
-      () => history("room")?.querySelector(".ah-col--measure"),
-      "the room plate's transcript column, past the room's hold",
-    );
-    expect(measure.textContent).toContain("Pick a session, or search with ⌘F.");
-    // PJ-4 — History by project's plate (its rows: history-projects-plate.test.tsx)
-    expect(history("projects")?.querySelector(".vf-history .ah-frame")).not.toBeNull();
-    // HG-2 — History before its past: the shipping card on the glass over the sample room (the layer's rules:
-    // history-glass.test.tsx); HR-V3 (HR-D9) — it stands while no session is listed, over a live index
-    expect(
-      history("before")?.querySelector(
-        ".vf-history-glass .vf-history-glass-card .vf-history-consent",
-      ),
-    ).not.toBeNull();
-    expect(
-      history("before")?.querySelector(".vf-history-glass .vf-history-sample[inert]"),
-    ).not.toBeNull();
-    // HN-7 — Resume's plates draw it where it lives now: the palette's History row, after New
-    // terminal (the line's create there, the project shown in its tooltip)
-    for (const state of ["chosen", "running"]) {
-      const rows = [...(history(state)?.querySelectorAll(".vf-command-palette [data-row]") ?? [])];
-      expect(rows.map((row) => row.getAttribute("data-row"))).toContain("chosen-session");
-      expect(history(state)?.querySelector(".vf-line-create")?.getAttribute("title")).toBe(
-        "New terminal in vibe-field  ⌘T",
-      );
-    }
-    // HR-V3 (HR-D23) — earlier sessions, offered once: the shipping offer row at the room's head
-    const head = history("offer")?.querySelector(".vf-history .vf-history-offer");
-    expect(head?.querySelector(".vf-history-offer-words")?.textContent).toMatch(
-      /^.+ has earlier sessions on this Mac\. 240 MB from outside VibeField, last used in August\.$/u,
-    );
-    expect([...(head?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "Bring them in",
-      "Not now",
-    ]);
-    // HR-V3 (HR-D31) — the update row, said once at the room's head with both its acts
-    const update = history("update")?.querySelector(
-      '.vf-history .vf-history-offer[data-kind="update"]',
-    );
-    expect(update?.querySelector(".vf-history-offer-words")?.textContent).toBe(
-      "History now keeps what you run in VibeField. Sessions from outside VibeField still wait until you bring them in.",
-    );
-    expect([...(update?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
-      "OK",
-      "History Settings…",
-    ]);
-    expect(
-      [...(container?.querySelectorAll(".vf-ds-peek-plate") ?? [])].map((plate) =>
-        plate.getAttribute("data-state"),
-      ),
-    ).toEqual([
-      "peek-live",
-      "peek-unconnected",
-      "peek-filtered",
-      "peek-suggest",
-      "peek-filter-menu",
-      "peek-everything-lens",
-      "peek-closed",
-      "peek-open",
-    ]);
-    expect(history("peek-closed")?.querySelector(".vf-peek-button kbd")?.textContent).toBe("⌘F");
-    expect(history("peek-closed")?.querySelector(".vf-peek-pop")).toBeNull();
-    // P2 — Godview's Live now, the same controller over the monitor's door as a
-    // fixture holds it: waiting first, a shell last; SE-D1 — no filter on, so no
-    // token, and + Filter at the field's end; this Mac's runs say their profile,
-    // the peer's its desktop alone
-    const live = history("peek-live");
-    const words = (plate: Element | null, selector: string): string[] =>
-      [...(plate?.querySelectorAll(selector) ?? [])].map((each) => each.textContent ?? "");
-    expect(
-      [...(live?.querySelectorAll('.vf-peek-row[data-kind="live"] .vf-peek-dot') ?? [])].map(
-        (dot) => dot.getAttribute("data-state"),
-      ),
-    ).toEqual(["blocked", "blocked", "working", "shell"]);
-    expect(words(live, ".vf-peek-row .vf-peek-os")).toEqual(["studio"]);
-    expect(words(live, ".vf-peek-row .vf-peek-prof")).toEqual(["Work", "This Mac", "This Mac"]);
-    expect(live?.querySelector(".vf-peek-field-token")).toBeNull();
-    expect(live?.querySelector('[data-peek-dd="filter"] .vf-peek-filter')).not.toBeNull();
-    // SE-D1/SE-D2 — filtered: the desktop's token, then the profile's, in the
-    // field and on the button alike, and the fixture door's runs narrowed by both
-    const filtered = history("peek-filtered");
-    expect(words(filtered, ".vf-peek-field-token-label")).toEqual(["MacBook Pro", "Work"]);
-    expect(words(filtered, ".vf-peek-token-part")).toEqual(["MacBook Pro", "Work"]);
-    expect(words(filtered, '.vf-peek-row[data-kind="live"] .vf-peek-title')).toEqual([
-      "billing-api",
-    ]);
-    // a typed name offers its filter, first in the list and hot, ⇥ printed
-    const suggest = history("peek-suggest");
-    const offer = suggest?.querySelector('.vf-peek-row[role="option"]');
-    expect(offer?.getAttribute("data-kind")).toBe("offer");
-    expect(offer?.getAttribute("aria-selected")).toBe("true");
-    expect(offer?.querySelector(".vf-peek-title")?.textContent).toBe("Show only Work's sessions");
-    expect(offer?.querySelector(".vf-peek-when")?.textContent).toBe("1 session");
-    expect(suggest?.querySelector(".vf-peek-open")?.textContent).toBe("Add the filter⇥");
-    // + Filter open: the work column's Projects and Agents (WL-1), then Profiles before Desktops, each count
-    // every session's; the agents are the fixture's own catalog rows (AR-L1: the test names no vendor)
-    const menu = history("peek-filter-menu");
-    expect(menu?.querySelector(".vf-peek-filter")?.getAttribute("aria-expanded")).toBe("true");
-    expect(words(menu, ".vf-peek-menu .vf-menu-eye")).toEqual([
-      "Projects",
-      "Agents",
-      "Profiles",
-      "Desktops",
-    ]);
-    const [first, second] = LIVE_FIXTURE_FILTERS.agents;
-    expect(words(menu, ".vf-peek-menu .vf-menu-row")).toEqual([
-      "Every project4 sessions",
-      "vibe-field1 session",
-      "billing-apiwaiting",
-      "deploywaiting",
-      "scratch1 session",
-      "Any agent4 sessions",
-      `${first?.label}waiting`,
-      `${second?.label}waiting`,
-      "Shell1 session",
-      "Every profile4 sessions",
-      "This Mac2 sessions",
-      "Workwaiting",
-      "All desktops3 agents",
-      "MacBook Pro · here2 agents",
-      "studio1 agent",
-    ]);
-    // UM-D28 — Everything under Godview's Work: no profile token, and the foot
-    // says it looks through every profile and where Work comes back
-    const everythingLens = history("peek-everything-lens");
-    expect(everythingLens?.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe(
-      "Everything",
-    );
-    expect(everythingLens?.querySelector(".vf-peek-field-token")).toBeNull();
-    expect(everythingLens?.querySelector(".vf-peek-said")?.textContent).toBe(
-      "Your latest sessions · every word you type must match · every profile; Work comes back on Live now",
-    );
-    // TS-4 — this Mac not connected: its runs alone, This Mac alone draws no
-    // token, and + Filter's Desktops end on the ghost row
-    const unconnected = history("peek-unconnected");
-    expect(unconnected?.querySelector(".vf-peek-row .vf-peek-os")).toBeNull();
-    expect(unconnected?.querySelector(".vf-peek-field-token")).toBeNull();
-    act(() =>
-      unconnected
-        ?.querySelector<HTMLButtonElement>('[data-peek-dd="filter"] .vf-peek-filter')
-        ?.click(),
-    );
-    expect(unconnected?.querySelector(".vf-peek-menu [data-ghost]")?.textContent).toBe(
-      "Your other devicesConnect…",
-    );
-    expect(
-      history("peek-open")?.querySelector<HTMLInputElement>(".vf-peek-pop .vf-peek-field input")
-        ?.value,
-    ).toBe("plus");
-    expect(document.activeElement?.closest(".vf-peek-pop")).toBeFalsy();
     // HN-8 (PL-D2) — the package circle: the shipping view at the head's left over each covered
     // view's own ground, in the head's own words — over Godview's stage, its Stories row there to
     // keep its side from it; over History's band, a source unavailable; and in the terminals'
@@ -1005,6 +706,294 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     // a file that is not words is a blank page: its kind and size are said in the held bar, never printed
     const pdf = faceRows[4]?.querySelector('[data-kind="file"]');
     expect(pdf?.querySelector('[data-window="file"]')?.textContent).toBe("");
+  });
+
+  it("renders the complete single-page inventory — Control room: Godview's stages, the profiles column, the deck, Live now and the spawn bloom", async () => {
+    await act(async () => root?.render(<GodviewSection />));
+    expect(container?.querySelector("#godview")).not.toBeNull();
+    expect(container?.textContent).toContain("Godview stage");
+    // GV-D1: every Godview stage wears the head — the shipping view, mounted
+    // by the shipping monitor, never a copy — with the registry's five circles
+    // and nothing of the instrument bar it replaced.
+    const stages = [...(container?.querySelectorAll(".vf-ds-godview-frame > .vf-godview") ?? [])];
+    expect(stages.length).toBeGreaterThanOrEqual(5);
+    for (const stage of stages) {
+      expect(stage.classList.contains("theme-light")).toBe(true);
+      expect(
+        [
+          ...stage.querySelectorAll(
+            '.vf-stories-slot .vf-stories [role="group"][aria-label="Monitor view"] button',
+          ),
+        ].map((button) => button.getAttribute("aria-label")),
+      ).toEqual(["SWARM view", "LIST view", "RAIN view", "TIMELINE view", "SPEND view"]);
+      expect(stage.querySelector(".vf-godview-header")).toBeNull();
+    }
+    expect(container?.textContent).toContain(
+      "Swarm bodies — every drawn state, on the package's own fixtures",
+    );
+    // MV-7: spend's specimen, on the shipping view through GodviewPreview and its fixture door
+    expect(container?.textContent).toContain("Spend — where the money went");
+    expect(container?.querySelector("[data-godview-spend-catalog] .vf-godview")).not.toBeNull();
+    // UM-3 (DESIGN.md §8 "Godview's profiles column") — the column's plates: the shipping view on the
+    // Agent Profiles fixtures at their own clock, each state a Godview root of its own in the page's theme
+    const plates = [...(container?.querySelectorAll<HTMLElement>("[data-profiles-plate]") ?? [])];
+    expect(plates.map((plate) => plate.dataset.profilesPlate)).toEqual([
+      "one-typical",
+      "one-near",
+      "one-first",
+      "several-typical",
+      "several-near",
+      "several-first",
+      "popover",
+      "popover-refreshing",
+      "plan-tiers",
+      "add",
+      "limit",
+      "unavailable",
+      "no-door",
+      "still",
+      // DV-5: by machine, a pill per desktop under its cap
+      "machines",
+      "machines-lens",
+      "machines-asleep",
+    ]);
+    for (const plate of plates) {
+      expect(plate.classList.contains("vf-godview")).toBe(true);
+      expect(plate.classList.contains("theme-light")).toBe(true);
+      expect(plate.querySelector(".vf-profiles-column")).not.toBeNull();
+    }
+    const columnPlate = (id: string): Element | null | undefined =>
+      container?.querySelector(`[data-profiles-plate="${id}"]`);
+    const circles = (id: string): Element[] => [
+      ...(columnPlate(id)?.querySelectorAll(".vf-profiles-circle") ?? []),
+    ];
+    const said = (id: string): (string | null)[] =>
+      circles(id).map((circle) => circle.getAttribute("aria-label"));
+    // UM-6 (UM-D30 R1): the pinned card's head holds ↻ beside ×; while it reads it is busy and the age says so
+    const refresh = (id: string) =>
+      columnPlate(id)?.querySelector<HTMLButtonElement>(".vf-profiles-pop-refresh");
+    expect(refresh("popover")?.getAttribute("aria-busy")).toBe("false");
+    expect(refresh("popover-refreshing")?.getAttribute("aria-busy")).toBe("true");
+    expect(refresh("popover-refreshing")?.disabled).toBe(true);
+    expect(
+      columnPlate("popover-refreshing")?.querySelector(".vf-profiles-pop-age")?.textContent,
+    ).toBe("Reading usage…");
+    // one profile: This Mac, a plain button; its tightest plan ahead of pace, then its week at 92%
+    expect(said("one-typical")).toEqual(["This Mac, tightest 64%"]);
+    expect(circles("one-typical")[0]?.hasAttribute("aria-pressed")).toBe(false);
+    expect(said("one-near")).toEqual(["This Mac, tightest 92%"]);
+    expect(columnPlate("one-near")?.querySelector('[data-part="hot-dot"]')).not.toBeNull();
+    // a first read breathes, and says no tightest yet
+    expect(said("one-first")).toEqual(["This Mac"]);
+    expect(columnPlate("one-first")?.querySelector(".vf-bands-breath")).not.toBeNull();
+    // several profiles: each circle the lens, none chosen
+    expect(said("several-typical")).toEqual([
+      "This Mac, tightest 64%, click to show only its sessions",
+      "Work, tightest 91%, click to show only its sessions",
+      "Client demo, no meters, click to show only its sessions",
+    ]);
+    expect(circles("several-typical").map((c) => c.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "false",
+      "false",
+    ]);
+    expect(said("several-near")[0]).toBe("This Mac, tightest 92%, click to show only its sessions");
+    expect(
+      columnPlate("several-first")?.querySelectorAll(".vf-bands-breath").length,
+    ).toBeGreaterThan(0);
+    // the popover, pinned by a click on the lens: This Mac's sessions only, its plans in rows
+    const pinned = columnPlate("popover")?.querySelector('.vf-profiles-item[data-pinned=""]');
+    expect(pinned?.getAttribute("data-profile")).toBe("native");
+    // UM-R-F (c3): the pinned card's circle wears the quiet tell
+    expect(pinned?.querySelector(".vf-profiles-circle")?.hasAttribute("data-pinned")).toBe(true);
+    expect(pinned?.querySelector(".vf-profiles-circle")?.getAttribute("aria-pressed")).toBe("true");
+    const pop = pinned?.querySelector('.vf-profiles-pop[role="dialog"]');
+    expect(pop?.getAttribute("aria-label")).toBe("This Mac");
+    expect(pop?.querySelector(".vf-profiles-pop-tag")?.textContent).toBe("default");
+    expect(pop?.querySelector(".vf-profiles-pop-age")?.textContent).toBe("Read 40 minutes ago");
+    expect(
+      [...(pop?.querySelectorAll<HTMLElement>(".vf-profiles-pop-row") ?? [])].map(
+        (row) => row.dataset.kind,
+      ),
+    ).toEqual(["reading", "reading", "needs-you"]);
+    expect(pop?.querySelector(".vf-profiles-pop-row-act")?.textContent).toBe("Sign in");
+    expect(pop?.querySelector(".vf-profiles-pop-none")?.textContent).toMatch(/ shows no meter$/u);
+    expect(pop?.querySelector(".vf-profiles-pop-lens")?.textContent).toBe(
+      "Showing only This Mac's sessions · click it again for all",
+    );
+    // DESIGN.md §8 "A plan's tier": Studio's made-up tiers on the shipping popover,
+    // through the fixture data alone: three badges as given, one empty capsule beside a badge
+    const tiers = columnPlate("plan-tiers")?.querySelector('.vf-profiles-pop[role="dialog"]');
+    expect(
+      [...(tiers?.querySelectorAll(".vf-plan-tier:not([data-unread])") ?? [])]
+        .map((badge) => badge.textContent)
+        .sort(),
+    ).toEqual(["200", "20x", "Business"]);
+    expect(tiers?.querySelectorAll(".vf-plan-tier[data-unread]")).toHaveLength(1);
+    // the add's card, and the limit moment in the card's place (AO-6b, UM-D23): the shipping card
+    // over the shipping rule's fixture, beside the add
+    expect(
+      columnPlate("add")?.querySelector('.vf-profiles-addcard[role="tooltip"] b')?.textContent,
+    ).toBe("Add a profile…");
+    const limit = columnPlate("limit")?.querySelector(
+      ".vf-profiles-add-item > .vf-profiles-moment > .vf-profiles-limit",
+    );
+    expect(limit?.querySelector(".vf-profiles-limit-use")?.textContent).toBe("92% · 7 days");
+    expect(limit?.querySelector(".vf-profiles-limit-title")?.textContent).toBe(
+      "Another subscription?",
+    );
+    expect([...(limit?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "Add a profile…",
+      "Not now",
+    ]);
+    // usage that cannot be read, and no profiles door: every circle dashed (ruling 10, §8 "Honest states"),
+    // and said so — in the Bands circle's own words (the review)
+    expect(circles("unavailable")).toHaveLength(3);
+    for (const circle of [...circles("unavailable"), ...circles("no-door")]) {
+      expect(circle.querySelector('circle[data-part="empty"]')).not.toBeNull();
+    }
+    expect(said("unavailable")).toEqual([
+      "This Mac: usage unavailable, click to show only its sessions",
+      "Work: usage unavailable, click to show only its sessions",
+      "Client demo, no meters, click to show only its sessions",
+    ]);
+    expect(said("no-door")).toEqual(["This Mac, no meters"]);
+    // the first read held still: Godview's animations off, as under Reduce Motion (M6)
+    expect(columnPlate("still")?.getAttribute("data-godview-animations")).toBe("off");
+    expect(columnPlate("still")?.querySelector(".vf-bands-breath")).not.toBeNull();
+    // every stage wears the column; the profile filter's is the lens on Work, reading the profile
+    // tabs' fixture door's usage
+    const lens = container?.querySelector("[data-godview-profiles-catalog] .vf-profiles-column");
+    expect(lens?.querySelectorAll(".vf-profiles-circle")).toHaveLength(4);
+    expect(
+      lens?.querySelector('.vf-profiles-circle[aria-pressed="true"]')?.getAttribute("aria-label"),
+    ).toBe("Work, tightest 91%, showing only its sessions");
+    // Round 3 (GV-D7, GV-D12): the Lip's specimen is the shipping stage — its groove
+    // in its pill, its well — holding panes that wear the shipping frame.
+    expect(container?.textContent).toContain("Deck — the Lip: the groove and the well");
+    const lip = container?.querySelector("[data-godview-lip-catalog] .vf-godview");
+    expect(lip?.querySelector('[role="separator"] .vf-godview-deck-groove')).not.toBeNull();
+    const well = lip?.querySelector(".vf-godview-deck-well > .vf-godview-terminal-deck-body");
+    expect(well?.querySelectorAll(".ghostty-pane").length).toBeGreaterThanOrEqual(2);
+    expect(well?.querySelector(".ghostty-pane.is-active .vf-pane-frame")).not.toBeNull();
+    // …the Lip's first button, live on the page (GV-D7), beside the separator
+    const minimize = lip?.querySelector('button[aria-label="Minimize the terminals"]');
+    expect(minimize?.closest('[role="separator"]')).toBeNull();
+    expect(minimize?.closest(".vf-godview-terminal-deck")).not.toBeNull();
+    // GV-D6: the terminals away — the monitor alone, the sheet kept, unseen and inert
+    expect(container?.textContent).toContain("Deck — away: the monitor alone");
+    // GV-D11: maximized — the same stage, its bar the window's title bar: the
+    // sheet laid out at the top, a hairline, minimize and restore at its end
+    expect(container?.textContent).toContain("Deck — maximized: the bar as the title bar");
+    const full = container?.querySelector("[data-godview-maximized-catalog] .vf-godview");
+    expect(full?.getAttribute("data-godview-deck")).toBe("maximized");
+    expect(full?.getAttribute("data-godview-deck-layout")).toBe("maximized");
+    expect(full?.querySelector(".vf-godview-deck-controls > .vf-godview-deck-hair")).not.toBeNull();
+    expect(
+      full?.querySelector('button[aria-label="Restore the terminals to their place"]'),
+    ).not.toBeNull();
+    const away = container?.querySelector("[data-godview-away-catalog] .vf-godview");
+    expect(away?.getAttribute("data-godview-deck")).toBe("away");
+    expect(away?.querySelector(".vf-godview-terminal-deck")?.hasAttribute("inert")).toBe(true);
+    expect(away?.querySelector(".vf-godview-monitor-stage")).not.toBeNull();
+    // Godview's six Peek plates (History's two are its row's)
+    const history = (state: string): Element | null =>
+      container?.querySelector(`.vf-ds-history-plate[data-state="${state}"]`) ?? null;
+    expect(
+      [...(container?.querySelectorAll(".vf-ds-peek-plate") ?? [])].map((plate) =>
+        plate.getAttribute("data-state"),
+      ),
+    ).toEqual([
+      "peek-live",
+      "peek-unconnected",
+      "peek-filtered",
+      "peek-suggest",
+      "peek-filter-menu",
+      "peek-everything-lens",
+    ]);
+    // P2 — Godview's Live now, the same controller over the monitor's door as a
+    // fixture holds it: waiting first, a shell last; SE-D1 — no filter on, so no
+    // token, and + Filter at the field's end; this Mac's runs say their profile,
+    // the peer's its desktop alone
+    const live = history("peek-live");
+    const words = (plate: Element | null, selector: string): string[] =>
+      [...(plate?.querySelectorAll(selector) ?? [])].map((each) => each.textContent ?? "");
+    expect(
+      [...(live?.querySelectorAll('.vf-peek-row[data-kind="live"] .vf-peek-dot') ?? [])].map(
+        (dot) => dot.getAttribute("data-state"),
+      ),
+    ).toEqual(["blocked", "blocked", "working", "shell"]);
+    expect(words(live, ".vf-peek-row .vf-peek-os")).toEqual(["studio"]);
+    expect(words(live, ".vf-peek-row .vf-peek-prof")).toEqual(["Work", "This Mac", "This Mac"]);
+    expect(live?.querySelector(".vf-peek-field-token")).toBeNull();
+    expect(live?.querySelector('[data-peek-dd="filter"] .vf-peek-filter')).not.toBeNull();
+    // SE-D1/SE-D2 — filtered: the desktop's token, then the profile's, in the
+    // field and on the button alike, and the fixture door's runs narrowed by both
+    const filtered = history("peek-filtered");
+    expect(words(filtered, ".vf-peek-field-token-label")).toEqual(["MacBook Pro", "Work"]);
+    expect(words(filtered, ".vf-peek-token-part")).toEqual(["MacBook Pro", "Work"]);
+    expect(words(filtered, '.vf-peek-row[data-kind="live"] .vf-peek-title')).toEqual([
+      "billing-api",
+    ]);
+    // a typed name offers its filter, first in the list and hot, ⇥ printed
+    const suggest = history("peek-suggest");
+    const offer = suggest?.querySelector('.vf-peek-row[role="option"]');
+    expect(offer?.getAttribute("data-kind")).toBe("offer");
+    expect(offer?.getAttribute("aria-selected")).toBe("true");
+    expect(offer?.querySelector(".vf-peek-title")?.textContent).toBe("Show only Work's sessions");
+    expect(offer?.querySelector(".vf-peek-when")?.textContent).toBe("1 session");
+    expect(suggest?.querySelector(".vf-peek-open")?.textContent).toBe("Add the filter⇥");
+    // + Filter open: the work column's Projects and Agents (WL-1), then Profiles before Desktops, each count
+    // every session's; the agents are the fixture's own catalog rows (AR-L1: the test names no vendor)
+    const menu = history("peek-filter-menu");
+    expect(menu?.querySelector(".vf-peek-filter")?.getAttribute("aria-expanded")).toBe("true");
+    expect(words(menu, ".vf-peek-menu .vf-menu-eye")).toEqual([
+      "Projects",
+      "Agents",
+      "Profiles",
+      "Desktops",
+    ]);
+    const [first, second] = LIVE_FIXTURE_FILTERS.agents;
+    expect(words(menu, ".vf-peek-menu .vf-menu-row")).toEqual([
+      "Every project4 sessions",
+      "vibe-field1 session",
+      "billing-apiwaiting",
+      "deploywaiting",
+      "scratch1 session",
+      "Any agent4 sessions",
+      `${first?.label}waiting`,
+      `${second?.label}waiting`,
+      "Shell1 session",
+      "Every profile4 sessions",
+      "This Mac2 sessions",
+      "Workwaiting",
+      "All desktops3 agents",
+      "MacBook Pro · here2 agents",
+      "studio1 agent",
+    ]);
+    // UM-D28 — Everything under Godview's Work: no profile token, and the foot
+    // says it looks through every profile and where Work comes back
+    const everythingLens = history("peek-everything-lens");
+    expect(everythingLens?.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe(
+      "Everything",
+    );
+    expect(everythingLens?.querySelector(".vf-peek-field-token")).toBeNull();
+    expect(everythingLens?.querySelector(".vf-peek-said")?.textContent).toBe(
+      "Your latest sessions · every word you type must match · every profile; Work comes back on Live now",
+    );
+    // TS-4 — this Mac not connected: its runs alone, This Mac alone draws no
+    // token, and + Filter's Desktops end on the ghost row
+    const unconnected = history("peek-unconnected");
+    expect(unconnected?.querySelector(".vf-peek-row .vf-peek-os")).toBeNull();
+    expect(unconnected?.querySelector(".vf-peek-field-token")).toBeNull();
+    act(() =>
+      unconnected
+        ?.querySelector<HTMLButtonElement>('[data-peek-dd="filter"] .vf-peek-filter')
+        ?.click(),
+    );
+    expect(unconnected?.querySelector(".vf-peek-menu [data-ghost]")?.textContent).toBe(
+      "Your other devicesConnect…",
+    );
     // *Item 213 (2), 2026-11-07:* rows 6 and 7 mount their specimens alone now, so the page's own mounting of them —
     // which their old lookups of the two bloom wrappers and their page-wide caption count held — is held here
     // (the independent read's F1).
@@ -1015,7 +1004,100 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(container?.querySelectorAll(".vf-pane-launcher-cap-under")).toHaveLength(4);
   });
 
+  it("renders the complete single-page inventory — History: the room's plates, its offers, and the Peek at rest and open", async () => {
+    await act(async () => root?.render(<HistorySection />));
+    expect(container?.querySelector("#history")).not.toBeNull();
+    // History's search is the frame's Peek (2026-10-08): no History plate
+    // draws the room's own search, the empty transcript names ⌘F (K2), and the
+    // Peek's plates mount the shipping controller — the button at rest, and
+    // the popup drawn open in the plate, never taking the page's focus.
+    const history = (state: string): Element | null =>
+      container?.querySelector(`.vf-ds-history-plate[data-state="${state}"]`) ?? null;
+    expect(container?.querySelector(".vf-ds-history-plate .ah-launcher")).toBeNull();
+    // HG-W1: the room plate's room stands its hold while the fixture index answers (its floor once it has shown), then
+    // draws its columns
+    const measure = await until(
+      () => history("room")?.querySelector(".ah-col--measure"),
+      "the room plate's transcript column, past the room's hold",
+    );
+    expect(measure.textContent).toContain("Pick a session, or search with ⌘F.");
+    // PJ-4 — History by project's plate (its rows: history-projects-plate.test.tsx)
+    expect(history("projects")?.querySelector(".vf-history .ah-frame")).not.toBeNull();
+    // HG-2 — History before its past: the shipping card on the glass over the sample room (the layer's rules:
+    // history-glass.test.tsx); HR-V3 (HR-D9) — it stands while no session is listed, over a live index
+    expect(
+      history("before")?.querySelector(
+        ".vf-history-glass .vf-history-glass-card .vf-history-consent",
+      ),
+    ).not.toBeNull();
+    expect(
+      history("before")?.querySelector(".vf-history-glass .vf-history-sample[inert]"),
+    ).not.toBeNull();
+    // HN-7 — Resume's plates draw it where it lives now: the palette's History row, after New
+    // terminal (the line's create there, the project shown in its tooltip)
+    for (const state of ["chosen", "running"]) {
+      const rows = [...(history(state)?.querySelectorAll(".vf-command-palette [data-row]") ?? [])];
+      expect(rows.map((row) => row.getAttribute("data-row"))).toContain("chosen-session");
+      expect(history(state)?.querySelector(".vf-line-create")?.getAttribute("title")).toBe(
+        "New terminal in vibe-field  ⌘T",
+      );
+    }
+    // HR-V3 (HR-D23) — earlier sessions, offered once: the shipping offer row at the room's head
+    const head = history("offer")?.querySelector(".vf-history .vf-history-offer");
+    expect(head?.querySelector(".vf-history-offer-words")?.textContent).toMatch(
+      /^.+ has earlier sessions on this Mac\. 240 MB from outside VibeField, last used in August\.$/u,
+    );
+    expect([...(head?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "Bring them in",
+      "Not now",
+    ]);
+    // HR-V3 (HR-D31) — the update row, said once at the room's head with both its acts
+    const update = history("update")?.querySelector(
+      '.vf-history .vf-history-offer[data-kind="update"]',
+    );
+    expect(update?.querySelector(".vf-history-offer-words")?.textContent).toBe(
+      "History now keeps what you run in VibeField. Sessions from outside VibeField still wait until you bring them in.",
+    );
+    expect([...(update?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "OK",
+      "History Settings…",
+    ]);
+    // History's two Peek plates (Godview's six are its row's)
+    expect(
+      [...(container?.querySelectorAll(".vf-ds-peek-plate") ?? [])].map((plate) =>
+        plate.getAttribute("data-state"),
+      ),
+    ).toEqual(["peek-closed", "peek-open"]);
+    expect(history("peek-closed")?.querySelector(".vf-peek-button kbd")?.textContent).toBe("⌘F");
+    expect(history("peek-closed")?.querySelector(".vf-peek-pop")).toBeNull();
+    expect(
+      history("peek-open")?.querySelector<HTMLInputElement>(".vf-peek-pop .vf-peek-field input")
+        ?.value,
+    ).toBe("plus");
+    expect(document.activeElement?.closest(".vf-peek-pop")).toBeFalsy();
+  });
+
+  it("renders the complete single-page inventory — Coverage index", async () => {
+    await act(async () => root?.render(<InventorySection />));
+    expect(container?.querySelector("#inventory")).not.toBeNull();
+    expect(container?.textContent).toContain("The interface, accounted for");
+  });
+
+  it("renders the complete single-page inventory — Controls, Status, Live surfaces, Plugins and Devices stand under their ids", async () => {
+    for (const [id, section] of [
+      ["controls", () => <ControlsSection />],
+      ["status", () => <StatusSection />],
+      ["live-surfaces", () => <LiveSurfacesSection />],
+      ["plugins", () => <PluginsSection />],
+      ["devices", () => <DevicesSection />],
+    ] as const) {
+      await act(async () => root?.render(section()));
+      expect(container?.querySelector(`#${id}`), id).not.toBeNull();
+    }
+  });
+
   it("stands Settings → History and Settings → Sparks on their shipping views, one fixture reading per state (HR-V4)", async () => {
+    await act(async () => root?.render(<SurfacesSection />));
     const stage = (name: string): Element | null =>
       container?.querySelector(`[data-${name}-settings-catalog]`) ?? null;
     const press = async (at: Element | null, label: string): Promise<void> => {
@@ -1076,40 +1158,10 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(sparks?.textContent).toContain("Couldn't read spark history.");
   });
 
-  it("exposes theme: the page follows its toggle dark, and the stages and plates with it", async () => {
-    const themeToggle = container?.querySelector<HTMLButtonElement>(".vf-ds-theme-toggle");
-    expect(themeToggle?.getAttribute("aria-label")).toBe("Switch to dark mode");
-    await act(async () => themeToggle?.click());
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(window.localStorage.getItem("vf-dark")).toBe("true");
-    // One theme control per onboarding frame: eleven since AO-1 (2026-10-27),
-    // when Ready and the second user's finishing folded into Setting up; twelve
-    // since AO-3, the agent chapter's History pane; fourteen since AO-5's Agents
-    // and Profiles; thirteen since TS-6 retired the posture pane (TS-D13).
-    expect(
-      container?.querySelectorAll(
-        '[data-onboarding-preview] button[aria-label="Switch to light mode"]',
-      ),
-    ).toHaveLength(13);
-    // GV-D1: the head in the other theme too — the page is dark, so the frame's
-    // tokens the head is drawn in are the night's (`.dark .vf-stories`), and
-    // every stage that follows the page is Godview's dark.
-    const darkStages = [
-      ...(container?.querySelectorAll(".vf-ds-godview-frame > .vf-godview.theme-dark") ?? []),
-    ];
-    expect(darkStages.length).toBeGreaterThanOrEqual(5);
-    for (const stage of darkStages) {
-      expect(stage.closest(".dark")).toBe(document.documentElement);
-      expect(stage.querySelectorAll(".vf-stories .vf-story").length).toBe(5);
-    }
-    // UM-3: the profiles column's plates follow the page into Godview's dark, every one (DV-5's three by machine too)
-    const darkPlates = [...(container?.querySelectorAll("[data-profiles-plate]") ?? [])];
-    expect(darkPlates).toHaveLength(17);
-    for (const plate of darkPlates) expect(plate.classList.contains("theme-dark")).toBe(true);
-  });
-
-  it("exposes representative component-state controls", async () => {
+  it("exposes representative component-state controls — Field chrome: the playground's head, and the board its line raises", async () => {
+    await act(async () =>
+      root?.render(<ChromeSection dark={false} onToggleTheme={() => undefined} />),
+    );
     // One Frame FR-3: the playground's head runs on its real controller — its
     // chevron grows the pill into the fields explorer through the one owner.
     const place = container?.querySelector<HTMLElement>(".vf-ds-field-stage [data-head-place]");
@@ -1124,7 +1176,29 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(place?.dataset.open).toBe("true");
     const artifacts = place?.querySelector('[data-shelf="artifacts"][data-shown]');
     expect(artifacts?.querySelector(".vf-head-hub")?.children).toHaveLength(0);
+    // The old Objects sheet is gone (DK-13, R21): the playground's line raises the PEGBOARD behind it — the
+    // desk's drawer's stand-in with the shipping filters in its band — and its ⊕ is what turns to ✕; the stage
+    // neither recedes nor dims (no sheet, no backdrop).
+    expect(container?.querySelector(".vf-widget-tray")).toBeNull();
+    const playground = container?.querySelector(".vf-ds-field-stage");
+    expect(playground?.querySelector("[data-tray-toggle]")).toBeNull();
+    expect(playground?.querySelector(".vf-ds-stage-board .vf-pegboard")).toBeNull();
+    await act(async () => playground?.querySelector<HTMLButtonElement>(".vf-line-create")?.click());
+    expect(playground?.querySelector('.vf-line-create[aria-expanded="true"]')).not.toBeNull();
+    expect(playground?.getAttribute("data-board-open")).toBe("true");
+    expect(playground?.querySelector(".vf-ds-stage-board .vf-ds-board-standin")).not.toBeNull();
+    expect(
+      playground?.querySelector(
+        '.vf-ds-stage-board .vf-pegboard-track > button[aria-pressed="true"]',
+      )?.textContent,
+    ).toBe("All");
+    expect(container?.querySelector(".vf-ds-field-stage .vf-head-zoom")).not.toBeNull();
+    // the chrome playground's and the view frame's stage (FR-1); the workbench's is Canvas ground's row
+    expect(container?.querySelectorAll('[data-ground-renderer="unavailable"]')).toHaveLength(2);
+  });
 
+  it("exposes representative component-state controls — Control room: the monitor's list, System control, and the swarm's bodies", async () => {
+    await act(async () => root?.render(<GodviewSection />));
     expect(container?.querySelector(".vf-godview .vf-monitor-list")).not.toBeNull();
     // System control is the palette's act in a development build of the product
     // (none in production, LP-6); the stage specimen stages the catalog's own
@@ -1158,26 +1232,33 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(
       new Set(bodyButtons.map((body) => body.getAttribute("data-agent-bubble-visual"))),
     ).toEqual(new Set(["terminal-empty", "terminal-running", "idle", "working", "blocked"]));
+  });
+
+  it("exposes representative component-state controls — Panels & overlays: the panels, and the Hub's plate populated", async () => {
+    await act(async () => root?.render(<SurfacesSection />));
     expect(container?.querySelector(".vf-artifact-panel")).not.toBeNull();
     expect(container?.querySelector(".vf-command-palette")).not.toBeNull();
     expect(container?.querySelector(".vf-loading-veil")).not.toBeNull();
     expect(container?.querySelector(".vf-settings-dialog")).not.toBeNull();
-    // The old Objects sheet is gone (DK-13, R21): the playground's line raises the PEGBOARD behind it — the
-    // desk's drawer's stand-in with the shipping filters in its band — and its ⊕ is what turns to ✕; the stage
-    // neither recedes nor dims (no sheet, no backdrop).
-    expect(container?.querySelector(".vf-widget-tray")).toBeNull();
-    const playground = container?.querySelector(".vf-ds-field-stage");
-    expect(playground?.querySelector("[data-tray-toggle]")).toBeNull();
-    expect(playground?.querySelector(".vf-ds-stage-board .vf-pegboard")).toBeNull();
-    await act(async () => playground?.querySelector<HTMLButtonElement>(".vf-line-create")?.click());
-    expect(playground?.querySelector('.vf-line-create[aria-expanded="true"]')).not.toBeNull();
-    expect(playground?.getAttribute("data-board-open")).toBe("true");
-    expect(playground?.querySelector(".vf-ds-stage-board .vf-ds-board-standin")).not.toBeNull();
-    expect(
-      playground?.querySelector(
-        '.vf-ds-stage-board .vf-pegboard-track > button[aria-pressed="true"]',
-      )?.textContent,
-    ).toBe("All");
+    expect(container?.textContent).toContain("Publish a proxy or a folder");
+
+    await act(async () => {
+      button("populated").click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container?.textContent).toContain("VibeField docs");
+    // HN-8: the Hub's plate gives it the Artifacts shelf's width, a container its tile form
+    // answers — the plugin's own panel, Publish… first in its catalog
+    const shelf = container?.querySelector(".vf-ds-shelf-stage");
+    expect(shelf?.firstElementChild?.className).toBe("vf-artifact-panel");
+    expect(shelf?.querySelector(".vf-artifact-list > li")?.className).toBe("vf-artifact-publish");
+  });
+
+  it("exposes representative component-state controls — Onboarding: thirteen frames, each on the shipping glass over the field's still", async () => {
+    await act(async () =>
+      root?.render(<OnboardingSection dark={false} onToggleTheme={() => undefined} />),
+    );
     // AO-1 (2026-10-27): pane 3 retired, and Ready and the second user's
     // finishing folded into Setting up — the end of every path — whose own
     // refusals (the answers not saved, the desk that could not open) are frames.
@@ -1210,24 +1291,22 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     expect(container?.querySelectorAll('.vf-wizard-shell[data-ground="field"]')).toHaveLength(13);
     expect(container?.querySelector(".vf-ds-onboarding-production .vf-field-canvas")).toBeNull();
     expect(container?.querySelector(".vf-ds-onboarding-production [data-glass]")).toBeNull();
-    expect(container?.querySelector(".vf-ds-field-stage .vf-head-zoom")).not.toBeNull();
+  });
+
+  it("exposes representative component-state controls — Canvas ground: the workbench and its tweaks", async () => {
+    await act(async () =>
+      root?.render(
+        <CanvasGroundSection
+          dark={false}
+          appearance={defaultProductAppearance()}
+          onAppearanceChange={() => undefined}
+        />,
+      ),
+    );
     expect(container?.querySelector("[data-ground-workbench]")).not.toBeNull();
     expect(container?.querySelector("[data-visual-tweak-controls]")).not.toBeNull();
-    // the chrome playground's, the workbench's, and the view frame's stage (FR-1)
-    expect(container?.querySelectorAll('[data-ground-renderer="unavailable"]')).toHaveLength(3);
-    expect(container?.textContent).toContain("Publish a proxy or a folder");
-
-    await act(async () => {
-      button("populated").click();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(container?.textContent).toContain("VibeField docs");
-    // HN-8: the Hub's plate gives it the Artifacts shelf's width, a container its tile form
-    // answers — the plugin's own panel, Publish… first in its catalog
-    const shelf = container?.querySelector(".vf-ds-shelf-stage");
-    expect(shelf?.firstElementChild?.className).toBe("vf-artifact-panel");
-    expect(shelf?.querySelector(".vf-artifact-list > li")?.className).toBe("vf-artifact-publish");
+    // the workbench's stage; the chrome playground's and the view frame's are Field chrome's row
+    expect(container?.querySelectorAll('[data-ground-renderer="unavailable"]')).toHaveLength(1);
   });
 });
 

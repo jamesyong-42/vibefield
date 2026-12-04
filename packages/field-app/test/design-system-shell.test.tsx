@@ -8,6 +8,8 @@
 // `<section>` with only the id the page's effects look up — never a copy of a section's markup, classes, words or CSS
 // (docs/UI_SYSTEM.md, Catalog fidelity). ui-system-boundaries.test.ts reads the contents of src/ files only (it lists
 // test/ but never reads a test file), so it cannot see a stub here, and the last row holds them bare.
+// *GP-7, 2026-12-03:* the inventory's nav row joined them, and the stub factory moved to design-system-stubs.ts, which
+// design-system-theme.test.tsx shares.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,14 +20,11 @@ import type {
   DesignSystemStudioController,
   DesignSystemStudioState,
 } from "../src/design-system/studio-controller";
+import { TestIntersectionObserver } from "./design-system-stubs";
 
-// A stub section: the id its own `<Section>` carries (the page's NAV_ITEMS id), and nothing else.
-const { stub } = vi.hoisted(() => ({
-  stub: (name: string, id: string) => async () => {
-    const { createElement } = await import("react");
-    return { [name]: () => createElement("section", { id }) };
-  },
-}));
+// A stub section: the id its own `<Section>` carries (the page's NAV_ITEMS id), and nothing else (GP-7: the factory is
+// design-system-stubs.ts's, shared with design-system-theme.test.tsx).
+const { stub } = await vi.hoisted(() => import("./design-system-stubs"));
 vi.mock(
   "../src/design-system/sections/FoundationsSection",
   stub("FoundationsSection", "foundations"),
@@ -51,18 +50,6 @@ vi.mock("../src/design-system/sections/DevicesSection", stub("DevicesSection", "
 vi.mock("../src/design-system/sections/InventorySection", stub("InventorySection", "inventory"));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-class TestIntersectionObserver implements IntersectionObserver {
-  readonly root = null;
-  readonly rootMargin = "0px";
-  readonly thresholds = [0];
-  disconnect(): void {}
-  observe(): void {}
-  takeRecords(): IntersectionObserverEntry[] {
-    return [];
-  }
-  unobserve(): void {}
-}
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -163,6 +150,22 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
     await act(async () => root?.render(<DesignSystemPage studio={studio} />));
     expect(container?.textContent).toContain("Studio disconnected");
     expect(container?.textContent).toContain("different preview protocol versions");
+  });
+
+  // GP-7 (2026-12-03): the complete single-page inventory's first facts, moved here from design-system.test.tsx, whose
+  // rows mount one section each now: every nav link finds the section its hash names on the page (a stub here under
+  // the page's own id; each real section's row there holds that it stands under the same id), and the Overview says
+  // the field in one frame.
+  it("renders the complete single-page inventory — every nav link finds its section, and the Overview its line", () => {
+    const links = container!.querySelectorAll<HTMLAnchorElement>(".vf-ds-sidebar nav a");
+    expect(links.length).toBeGreaterThanOrEqual(12);
+    for (const link of links) {
+      expect(
+        container?.querySelector(link.hash),
+        `Missing section for ${link.textContent}`,
+      ).not.toBeNull();
+    }
+    expect(container?.textContent).toContain("The field, in one frame.");
   });
 
   it("stubs every section but the Overview bare — a section with its id alone, no child (item 213 (2))", () => {
