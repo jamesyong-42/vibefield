@@ -1014,6 +1014,19 @@ export const PublicServeRoute = z
   })
   .passthrough();
 export type PublicServeRoute = z.infer<typeof PublicServeRoute>;
+/** PB-3 (2026-12-03) — the app API route a published app's `dir` serve carries: the floor mounts `/.vibefield/v1` (the
+ * page's own origin, `APP_API.PREFIX`) onto `http://127.0.0.1:<targetPort>/a/<pathSecret>` with the prefix stripped,
+ * so fieldd's app door sees the secret on every proxied request and learns the app and the door from it, never from a
+ * header a page could type (PB-L18). As narrow as a cell route (TM-2): a loopback port and a secret, nothing else; the
+ * floor fixes the prefix and the segment, and refuses it on any arm but `dir`. The secret is per fieldd boot and never
+ * leaves fieldd and the sidecar's route config. */
+export const ServeAppApi = z
+  .object({
+    targetPort: z.number().int().min(1).max(65535),
+    pathSecret: z.string().regex(/^[A-Za-z0-9._-]{16,256}$/),
+  })
+  .passthrough();
+export type ServeAppApi = z.infer<typeof ServeAppApi>;
 
 export const ServeConfig = z
   .object({
@@ -1046,6 +1059,8 @@ export const ServeConfig = z
      * here, and validated again by truffle. Only a `dir` target may name them: the floor refuses them
      * on any other, rather than dropping a policy its caller meant to be served under. */
     headers: ServeHeaders.optional(),
+    /** PB-3 — the app API route (`ServeAppApi`): only a `dir` serve may name it. */
+    appApi: ServeAppApi.optional(),
     /** C3 provenance proof: when set, the serve is ONE route — the bare root `/` → the target with
      * `/<door>/<pathSecret>` as the TARGET's path, strip_prefix OFF — so the sidecar adds the secret
      * on forward, the caller dials the root knowing nothing, and the backend sees the secret on every

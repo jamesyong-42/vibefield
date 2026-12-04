@@ -1,0 +1,19 @@
+{
+  "rows": [
+    {
+      "id": "01JDQ8W3Z5K9V2M4N6P8R0T2X4",
+      "by": "u_7q2mx4kd9vn3pa8r",
+      "at": "2026-12-03T23:40:11.204Z",
+      "city": "Osaka",
+      "nights": 3,
+      "tags": ["food", "rail"]
+    },
+    {
+      "id": "01JDQ8W5A0B1C2D3E4F5G6H7J8",
+      "by": "u_7q2mx4kd9vn3pa8r",
+      "at": "2026-12-03T23:41:02.000Z",
+      "city": "Kyoto"
+    }
+  ],
+  "next": "WyIwMUpEUThXNUEwQjFDMkQzRTRGNUc2SDdKOCJd"
+}

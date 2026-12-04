@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "REFUSED",
+    "room": "app",
+    "state": "foreign-page"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "UNAVAILABLE",
+    "room": "data",
+    "state": "starting",
+    "retryable": true
+  }
+}

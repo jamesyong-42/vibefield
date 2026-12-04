@@ -1,0 +1,16 @@
+{
+  "serveId": "artifact-01JDQ8W3Z5K9V2M4N6P8R0T2X4-7xq3m2a9vbn4kd8p",
+  "name": "artifact:01JDQ8W3Z5K9V2M4N6P8R0T2X4",
+  "listenPort": 17055,
+  "target": {
+    "kind": "dir",
+    "path": "/var/lib/vibefield/artifacts/published/01JDQ8W3Z5K9V2M4N6P8R0T2X4/b021628460d2357f190d4ac60ede1802a460d7b3c4c3273f75524ada4a737b6e"
+  },
+  "previewDir": "/var/lib/vibefield/artifacts/previews/01JDQ8W3Z5K9V2M4N6P8R0T2X4",
+  "allow": ["*@corp.example"],
+  "tls": true,
+  "appApi": {
+    "targetPort": 52811,
+    "pathSecret": "p.01JDQ8W3Z5K9V2M4N6P8R0T2X4.Zq3vTq0xk2W9yR5uN8bM1aLcD4eF6gH"
+  }
+}

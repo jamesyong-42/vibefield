@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "REFUSED",
+    "room": "who",
+    "state": "no-login"
+  }
+}

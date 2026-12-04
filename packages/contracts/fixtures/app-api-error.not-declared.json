@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "NOT_DECLARED",
+    "room": "data",
+    "detail": "collection photos"
+  }
+}

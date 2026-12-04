@@ -1,0 +1,14 @@
+{
+  "id": "app_7Q2MX4KD9VN3PA8R",
+  "name": "Trip Planner",
+  "version": 2,
+  "rooms": {
+    "data": "on",
+    "files": "not-declared",
+    "ai": "off",
+    "agent": "not-declared",
+    "notify": "not-declared",
+    "ask": "not-declared"
+  },
+  "collections": ["notes", "trips"]
+}

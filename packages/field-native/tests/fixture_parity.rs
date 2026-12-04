@@ -333,6 +333,8 @@ fn mgmt_mesh_fixtures() {
     roundtrip::<ServeConfig>("serve-config.freeway.json", true);
     // MA-3f (DR-D11 (a)) — the response headers fieldd sends for a made app's serve.
     roundtrip::<ServeConfig>("serve-config.headers.json", true);
+    // PB-3 — a published app's serve with its `/.vibefield/v1` route to fieldd's app door.
+    roundtrip::<ServeConfig>("serve-config.app-api.json", true);
     // TM-2 (F-H3, 2026-09-14) — THE SHAPE FIELDD REALLY SENDS for the terminal
     // cell listener: `target.kind: "routes"` plus one route per live cell. The
     // contract described two target arms while this one had been on the wire

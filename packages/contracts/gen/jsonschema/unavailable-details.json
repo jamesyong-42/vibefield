@@ -1006,6 +1006,25 @@
         "headers": {
           "$ref": "#/definitions/ServeHeaders"
         },
+        "appApi": {
+          "type": "object",
+          "properties": {
+            "targetPort": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "pathSecret": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{16,256}$"
+            }
+          },
+          "required": [
+            "targetPort",
+            "pathSecret"
+          ],
+          "additionalProperties": true
+        },
         "pathSecret": {
           "type": "string"
         },

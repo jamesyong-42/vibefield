@@ -121,6 +121,18 @@ import {
 } from "../src/agent-session";
 import { AgentAccountUsageBatch } from "../src/agent-usage";
 import {
+  AppApiError,
+  AppDataManifest,
+  AppDataPage,
+  AppDataRemoved,
+  AppInfo,
+  AppLiveChange,
+  AppLiveHello,
+  AppLiveStatus,
+  AppMe,
+  AppRow,
+} from "../src/app-data";
+import {
   ArtifactCatalogSlice,
   ArtifactMarkParams,
   ArtifactMarkResult,
@@ -1412,6 +1424,19 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "flow-read-output": FlowReadOutput,
   "flow-propose-input": FlowProposeInput,
   "flow-propose-output": FlowProposeOutput,
+  // PB-3 — the app API at the app's own address (TS-only: the page's library and fieldd's app door are its sides):
+  // who asks, the app, a row, a page of rows, a removal, the one error shape, the live stream's three events, and the
+  // data half of a `vibefield.app.json`. Their own rows: app-data.test.ts.
+  "app-api-me": AppMe,
+  "app-api-app": AppInfo,
+  "app-api-row": AppRow,
+  "app-api-page": AppDataPage,
+  "app-api-removed": AppDataRemoved,
+  "app-api-error": AppApiError,
+  "app-api-live-hello": AppLiveHello,
+  "app-api-live-change": AppLiveChange,
+  "app-api-live-status": AppLiveStatus,
+  "app-data-manifest": AppDataManifest,
 };
 
 // *.vector.json = cross-language crypto vectors, not wire shapes — pinned by their own tests.

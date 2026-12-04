@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "OVER_CAP",
+    "room": "data",
+    "detail": "CALLS_PER_SECOND",
+    "retryable": true
+  }
+}

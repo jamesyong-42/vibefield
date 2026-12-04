@@ -1,0 +1,14 @@
+{
+  "id": "app_7Q2MX4KD9VN3PA8R",
+  "name": "Trip Planner",
+  "folder": "dist",
+  "uses": ["data", "ai"],
+  "rules": {
+    "trips": {
+      "read": "member",
+      "write": "owner"
+    },
+    "notes": {}
+  },
+  "network": []
+}
