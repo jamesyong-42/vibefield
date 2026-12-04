@@ -211,8 +211,14 @@ export function useSessionStackRead(
         .then((raw) => {
           const parsed = IndexAppsResultSchema.safeParse(raw);
           // an answer this build cannot read keeps what was drawn (the tolerant reader's rule)
-          if (live && parsed.success)
-            setRead({ key, read: { rows: parsed.data.rows, sources: parsed.data.sources } });
+          if (!live || !parsed.success) return;
+          // a home from before `sessionIds` answers the whole fold: the pile keeps its own sessions' rows alone
+          const rows = parsed.data.rows.filter(
+            (row) =>
+              ids.includes(row.sessionId) ||
+              (row.rootSessionId !== undefined && ids.includes(row.rootSessionId)),
+          );
+          setRead({ key, read: { rows, sources: parsed.data.sources } });
         })
         .catch(() => undefined);
     };

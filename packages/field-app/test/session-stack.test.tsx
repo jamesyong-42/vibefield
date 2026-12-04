@@ -290,7 +290,7 @@ function fakeClient(rows: IndexApp[]) {
 
 describe("<SessionStack> — a session's things over the window's client", () => {
   it("asks the fold once by its sessions, re-asks on a ping, and shares one subscription between piles", async () => {
-    const door = fakeClient([page(1), page(2)]);
+    const door = fakeClient([page(1), page(2), page(3, { sessionId: "ses-other" })]);
     mount(
       <>
         <SessionStack client={door.client} sessionIds={["ses-root"]} />
@@ -312,6 +312,19 @@ describe("<SessionStack> — a session's things over the window's client", () =>
     root = null;
     await settle();
     expect(door.released).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps its own sessions' rows alone when a home from before sessionIds answers the whole fold", async () => {
+    const door = fakeClient([
+      page(1),
+      page(2, { sessionId: "ses-child", rootSessionId: "ses-root" }),
+      page(3, { sessionId: "ses-other" }),
+    ]);
+    mount(<SessionStack client={door.client} sessionIds={["ses-root"]} />);
+    await settle();
+    expect($(".vf-session-stack__open")?.getAttribute("aria-label")).toBe(
+      "Made in this session: 2 pages",
+    );
   });
 
   it("draws none with no session, and none for a session that made nothing", async () => {
