@@ -1,14 +1,42 @@
 {
-  "title": "Trip Planner",
+  "kind": "app",
+  "title": "Site",
   "desktop": "Mac mini",
+  "picture": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "favorite": true,
   "page": "shown",
   "share": {
     "state": "on",
-    "link": "https://mac-mini.tail-sample.ts.net/s/k7Pq2x9/",
-    "code": "https://mac-mini.tail-sample.ts.net/s/k7Pq2x9/"
+    "link": "https://mac-mini.tail-sample.ts.net/s/k7pq2xzabcdefghijklmnopqrs/",
+    "code": "https://mac-mini.tail-sample.ts.net/s/k7pq2xzabcdefghijklmnopqrs/"
   },
-  "install": "available",
+  "install": {
+    "state": "installed",
+    "name": "Site"
+  },
   "versions": true,
-  "ask": { "host": "example.com" }
+  "versionList": {
+    "current": 3,
+    "rows": [
+      {
+        "version": 3,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "files": 12,
+        "bytes": 48213,
+        "publishedAt": 1796169600000,
+        "by": "agent"
+      },
+      {
+        "version": 2,
+        "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "files": 11,
+        "bytes": 47100,
+        "publishedAt": 1796083200000,
+        "by": "person"
+      }
+    ]
+  },
+  "ask": {
+    "host": "example.com"
+  }
 }

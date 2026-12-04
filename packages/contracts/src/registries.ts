@@ -3569,7 +3569,11 @@ export const PAGE_PROXY = {
  *  - FRAME_CHANNEL, ACT_CHANNEL: the strip's two Electron channels (the strip's own preload; not `IPC_CHANNELS`, which
  *    are the product window's). The presses an act may name are `APP_WINDOW_ACTS`.
  *  - GROUND_LIGHT, GROUND_DARK: the window's own ground before anything paints, main's projection of
- *    `--vf-appwin-ground` by day and by night (field-app's app-window test holds them equal). */
+ *    `--vf-appwin-ground` by day and by night (field-app's app-window test holds them equal).
+ *  - PICTURE_PX: the dealt icon's size the window asks for (the card's 36 and the strip's 18 at 2x and more).
+ *  - PICTURE_BYTES, PICTURE_MS: how much of a picture main fetches through the thing's own partition, and for how
+ *    long, before it gives up and the fallback squircle stands; PICTURE_DATA_CHARS is that many bytes as a data URL.
+ *  - VERSIONS_SHOWN: the most versions the sheet lists (APP_PUBLISH.VERSIONS_KEPT, the most an app keeps). */
 export const APP_WINDOW = {
   STRIP_HEIGHT: 38,
   FIRST_WIDTH: 1024,
@@ -3586,6 +3590,11 @@ export const APP_WINDOW = {
   ACT_CHANNEL: "vibefield:app-window:act:v1",
   GROUND_LIGHT: "#ffffff",
   GROUND_DARK: "#1c1c1e",
+  PICTURE_PX: 128,
+  PICTURE_BYTES: 256 * 1024,
+  PICTURE_DATA_CHARS: 32 + Math.ceil((256 * 1024) / 3) * 4,
+  PICTURE_MS: 5_000,
+  VERSIONS_SHOWN: 20,
 } as const;
 
 /** IN-2 — the presses the strip may say, by name: `AppWindowAct`'s discriminants (electron-shell's app-window-policy test holds
@@ -3595,10 +3604,14 @@ export const APP_WINDOW_ACTS = [
   "reload",
   "retry",
   "versions",
+  "version-show",
+  "version-drop",
   "browser",
   "install",
+  "remove",
   "share",
   "share-stop",
+  "share-allow",
   "copy-link",
   "send",
   "ask",

@@ -1,4 +1,5 @@
 {
+  "kind": "page",
   "title": "Trip Planner",
   "desktop": "Mac mini",
   "maker": "Claude Code",
@@ -6,8 +7,15 @@
   "ink": 3,
   "favorite": false,
   "page": "shown",
-  "band": { "color": "#1d2b5e", "ink": "light" },
-  "share": { "state": "unready" },
-  "install": "unavailable",
+  "band": {
+    "color": "#1d2b5e",
+    "ink": "light"
+  },
+  "share": {
+    "state": "off"
+  },
+  "install": {
+    "state": "available"
+  },
   "versions": false
 }

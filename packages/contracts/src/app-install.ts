@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AppTarget } from "./app-target";
+import { AppTarget, appTargetKey } from "./app-target";
 import { ARTIFACT_LIMITS } from "./artifacts";
 import { DESKTOP_APP_ID } from "./registries";
 
@@ -63,10 +63,9 @@ export const AppInstallRef = z
 export type AppInstallRef = z.infer<typeof AppInstallRef>;
 
 /** An installed app's one key, the same on every start: its kind and its id (`app:<artifactId>`, `page:<appId>`). Its
- * sha256 names the app's bundle id. */
-export function appInstallKey(target: AppInstallRef["target"]): string {
-  return target.kind === "app" ? `app:${target.artifactId}` : `page:${target.appId}`;
-}
+ * sha256 names the app's bundle id. It IS `appTargetKey` (IN-2 wiring, 2026-12-04: one spelling for the window, the
+ * installer and the deal); the name stays as an alias because the installer's record and writer call it by it. */
+export const appInstallKey: (target: AppInstallRef["target"]) => string = appTargetKey;
 
 /** The longest key `appInstallKey` spells: `page:` and 64 hex. */
 export const APP_INSTALL_KEY_CHARS = "page:".length + 64;

@@ -6,5 +6,13 @@
   "device": "studio",
   "url": "https://studio.tail-sample.ts.net:12007/",
   "title": "Site",
-  "desktop": "This Mac"
+  "desktop": "This Mac",
+  "favorite": {
+    "on": true
+  },
+  "icon": "https://studio.tail-sample.ts.net:12007/.vibefield/preview/icons/v1/c3-p11/128.png",
+  "published": {
+    "version": 3,
+    "versions": 3
+  }
 }

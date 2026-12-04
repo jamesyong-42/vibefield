@@ -151,8 +151,7 @@ describe("FL-2a — artifact.reveal, the window opening a Live app", () => {
     expect(call).toMatchObject({
       method: "shell.openAppWindow",
       // the standard's spelling of the URL the catalog holds, as `artifact.open`'s reveal hands it; an app is named by
-      // its target (the Apps Track's ruling of 2026-12-04), takes no star until the mark door takes a target, and its window says the
-      // app's title and its desktop's name
+      // its target (the Apps Track's ruling of 2026-12-04), and its window says the app's title and its desktop's name
       params: {
         target: { kind: "app", artifactId: row.artifactId },
         device: row.originDeviceId,
@@ -162,7 +161,11 @@ describe("FL-2a — artifact.reveal, the window opening a Live app", () => {
       },
       caller: { clientKind: "fieldd" },
     });
-    expect(call?.params).not.toHaveProperty("favorite");
+    // IN-2 wiring (2026-12-04): its star by target, off until the person stars it; no dealt picture before a deal, and
+    // no versions for an app that was not published
+    expect(call?.params).toMatchObject({ favorite: { on: false } });
+    expect(call?.params).not.toHaveProperty("icon");
+    expect(call?.params).not.toHaveProperty("published");
     await world.shell.call("shell.provider.resolve", {
       callId: call?.callId,
       outcome: { result: { opened: true } },

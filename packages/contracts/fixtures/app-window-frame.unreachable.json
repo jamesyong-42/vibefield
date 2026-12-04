@@ -1,9 +1,18 @@
 {
+  "kind": "app",
   "title": "Site",
   "desktop": "Studio",
   "page": "unreachable",
-  "share": { "state": "unready" },
-  "install": "unavailable",
+  "share": {
+    "state": "unavailable",
+    "reason": "control",
+    "text": "Funnel is not enabled for this tailnet."
+  },
+  "install": {
+    "state": "unavailable",
+    "reason": "platform"
+  },
   "versions": false,
-  "refused": "open"
+  "refused": "install",
+  "installRefusal": "name-taken"
 }

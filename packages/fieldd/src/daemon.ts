@@ -73,6 +73,7 @@ import {
   ArtifactVersionsParams,
   type ArtifactView,
   appVersionOfBuildId,
+  artifactDealtIconUrl,
   artifactRootUrlClaim,
   bulkIdOf,
   type CallerContext,
@@ -149,6 +150,7 @@ import {
   METHODS,
   type MeshSyncPosture,
   MONITOR_AUDIENCE,
+  madeAppPreviewUrl,
   NATIVE_SUPERVISION,
   NativeDoorInfoResult,
   type NativeHealth,
@@ -10839,6 +10841,13 @@ export async function bootstrap(
                 })()
               : undefined;
       const day = row?.publishedAt ?? row?.capturedAt;
+      const previewsBase = appsMesh
+        ?.sources("mesh")
+        .find((each) => each.device === device)?.previewsBase;
+      const preview =
+        row?.preview !== undefined && previewsBase !== undefined
+          ? madeAppPreviewUrl(previewsBase, row.preview)
+          : undefined;
       return {
         target: { kind: "page", appId },
         device,
@@ -10848,7 +10857,10 @@ export async function bootstrap(
         ...(maker !== undefined ? { maker: maker.slice(0, APP_WINDOW.WORDS_CHARS) } : {}),
         ...(day !== undefined && Number.isFinite(day) && day >= 0 ? { day: Math.floor(day) } : {}),
         ...(row?.ink !== undefined ? { ink: row.ink } : {}),
-        ...(row !== undefined ? { favorite: { foldKey: row.foldKey, on: row.kept === true } } : {}),
+        // IN-2 wiring (2026-12-04): the star by target (`artifact.mark {target, kept}`), and the page's preview, the
+        // address its card's picture is fetched from (the shelf's own source: the desktop's previews base)
+        ...(row !== undefined ? { favorite: { on: row.kept === true } } : {}),
+        ...(preview !== undefined ? { preview } : {}),
       };
     };
     const revealMade = async (
@@ -11028,7 +11040,9 @@ export async function bootstrap(
         ctx,
         { action: "artifact.live.reveal", target: { kind: "artifact", id: artifactId } },
         async (): Promise<ArtifactRevealResult> => {
-          // IN-2 (2026-12-03) — an app opens in a window of its own too; its star waits for the mark door's target form
+          // IN-2 (2026-12-03) — an app opens in a window of its own too. IN-2 wiring (2026-12-04): with its star
+          // (the mark door by target), its dealt picture's address and, for a published app, that it has versions
+          const icon = artifactDealtIconUrl({ ...row, url }, APP_WINDOW.PICTURE_PX);
           await api.openAppWindow({
             target: { kind: "app", artifactId },
             device: row.originDeviceId,
@@ -11039,6 +11053,16 @@ export async function bootstrap(
               APP_WINDOW.WORDS_CHARS,
             ),
             day: row.publishedAt,
+            favorite: { on: keptApps.ofArtifact(artifactId)?.kept === true },
+            ...(icon !== undefined ? { icon } : {}),
+            ...(row.published !== undefined
+              ? {
+                  published: {
+                    version: row.published.version,
+                    versions: row.published.versions,
+                  },
+                }
+              : {}),
           });
           return { opened: true };
         },

@@ -920,6 +920,11 @@ describe("MA-3e — the made apps across two real daemons", () => {
       caller: { clientKind: "fieldd" },
       params: { target: { kind: "page", appId }, device: "dev-a" },
     });
+    // IN-2 wiring (2026-12-04): a page found in the fold carries its star, by target (off until starred); it carries
+    // no dealt icon (a page wears its preview), and no versions (a page has none)
+    expect(callA?.params).toMatchObject({ favorite: { on: false } });
+    expect(callA?.params).not.toHaveProperty("icon");
+    expect(callA?.params).not.toHaveProperty("published");
     await shellA.call("shell.provider.resolve", {
       callId: callA?.callId,
       outcome: { result: { opened: true } },
