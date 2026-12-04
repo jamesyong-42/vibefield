@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CHAT_STATES } from "../src/design-system/chat-fixtures";
-import { GPU_LAB_SCENES, gpuLabAskOf } from "../src/design-system/GpuLab";
+import { GPU_LAB_MARKS, GPU_LAB_SCENES, gpuLabAskOf } from "../src/design-system/GpuLab";
 
 // THE GPU PIECES' LAB (GP-0, 2026-12-03): the catalog's page mounts one scene alone where its address asks for the
 // lab, and the catalog everywhere else. What an address asks is read here; the scenes themselves are the catalog's own
@@ -22,6 +22,7 @@ describe("the GPU pieces' lab reads what a page's address asks of it", () => {
         chat: "list",
         dark: false,
         flatFaces: false,
+        marks: "all",
       });
       expect(gpuLabAskOf(`?lab=${scene}&theme=dark`)?.dark).toBe(true);
       expect(gpuLabAskOf(`?lab=${scene}&faces=flat`)?.flatFaces).toBe(true);
@@ -36,7 +37,15 @@ describe("the GPU pieces' lab reads what a page's address asks of it", () => {
       chat: "list",
       dark: true,
       flatFaces: false,
+      marks: "all",
     });
+  });
+
+  it("reads the desk's marks apart: none, one moving mark, the DOM form, and all for a word it does not know (GP-6g)", () => {
+    expect(GPU_LAB_MARKS).toEqual(["all", "one", "none", "dom"]);
+    for (const marks of GPU_LAB_MARKS)
+      expect(gpuLabAskOf(`?lab=desk&marks=${marks}`)?.marks).toBe(marks);
+    expect(gpuLabAskOf("?lab=desk&marks=some")?.marks).toBe("all");
   });
 
   it("gives Chat any of its plates' states, and the list for a state it does not know", () => {

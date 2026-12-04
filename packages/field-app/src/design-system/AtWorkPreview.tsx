@@ -504,6 +504,8 @@ function AtWorkLiveDesk({
   dark,
   label,
   onForm,
+  bare = false,
+  passDeclined = false,
 }: {
   readonly notes: readonly LiveNote[];
   readonly statuses: Statuses;
@@ -514,6 +516,10 @@ function AtWorkLiveDesk({
   readonly dark: boolean;
   readonly label: string;
   readonly onForm?: (form: "pass" | "dom") => void;
+  /** the lab's (GP-6g): the notes laid and no board published: the desk with no mark on it */
+  readonly bare?: boolean;
+  /** the lab's (GP-6g): no desk asked for the pass, as the product's `?atWorkPass=0`: the marks in their DOM form */
+  readonly passDeclined?: boolean;
 }): ReactElement {
   /** Chat's statuses as the fixture holds them now: the layer reads them as the marks step */
   const statusesNow = useRef(statuses);
@@ -556,11 +562,16 @@ function AtWorkLiveDesk({
       }
       const fixture = fixtureBoards();
       const publish = (rows: readonly AtWorkRow[]): void => {
-        const objects = laid.map(({ note, key }, at) => ({
-          ref: "fixture",
-          key,
-          agents: at === 0 ? rows : note.rows,
-        }));
+        const objects = bare
+          ? []
+          : laid
+              .map(({ note, key }, at) => ({
+                ref: "fixture",
+                key,
+                agents: at === 0 ? rows : note.rows,
+              }))
+              // a further note with no row is on no board (the first keeps its place: its rows change in time)
+              .filter((object, at) => at === 0 || object.agents.length > 0);
         const next: AtWorkBoard = {
           docId: "fixture",
           objects: new Map(objects.map((object) => [object.key, object])),
@@ -581,6 +592,7 @@ function AtWorkLiveDesk({
         store: fixture.boards,
         current: () => mounted,
         subscribe: () => () => {},
+        declined: () => passDeclined,
       });
       const off = desk.attach();
       const timers = changes.map((change, index, all) =>
@@ -597,7 +609,7 @@ function AtWorkLiveDesk({
         off();
       };
     },
-    [layer, notes, statuses, changes, zoom, selected],
+    [layer, notes, statuses, changes, zoom, selected, bare, passDeclined],
   );
   const sources = sourcesOf(statuses);
   return (
@@ -681,15 +693,30 @@ const LAB_NOTES: readonly LiveNote[] = [
 ];
 const LAB_STATUSES = holding([VELA, "reviewing"]);
 
-/** GP-6e (2026-12-04): the GPU lab's `desk` scene: the live desk at the window's size, its marks moving. */
-export function AtWorkDeskScene({ dark }: { dark: boolean }): ReactElement {
+/** The reading note's mark alone: the other two notes laid with no row (GP-6g). */
+const LAB_NOTES_ONE: readonly LiveNote[] = LAB_NOTES.map((note, at) =>
+  at === 0 ? note : { ...note, rows: [] },
+);
+
+/** GP-6e (2026-12-04): the GPU lab's `desk` scene: the live desk at the window's size, its marks moving. `marks`
+ * (GP-6g) reads their cost apart: `none` the same desk and notes with no mark, `one` the reading mark alone, `dom` all
+ * three in their DOM form. */
+export function AtWorkDeskScene({
+  dark,
+  marks = "all",
+}: {
+  dark: boolean;
+  marks?: "all" | "one" | "none" | "dom";
+}): ReactElement {
   return (
     <AtWorkLiveDesk
-      notes={LAB_NOTES}
+      notes={marks === "one" ? LAB_NOTES_ONE : LAB_NOTES}
       statuses={LAB_STATUSES}
       reduced={false}
       dark={dark}
       label="At work on a desk"
+      bare={marks === "none"}
+      passDeclined={marks === "dom"}
     />
   );
 }

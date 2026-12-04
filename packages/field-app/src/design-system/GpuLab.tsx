@@ -18,7 +18,9 @@ import { HeadPlate } from "./HeadPreview";
 //             material costs each frame.
 //   desk      the catalog's fixture desk at the window's size with at-work marks on three notes (one reading, one
 //             needing you, a spark's live star), drawn by their pass in the desk's own frame: what a moving mark costs
-//             the desk (GP-6e, 2026-12-04).
+//             the desk (GP-6e, 2026-12-04). `&marks=` reads that cost apart (GP-6g): `none` is the same desk and
+//             notes with no mark (the desk at rest), `one` the reading note's mark alone (no ring, no live star),
+//             `dom` all three in their DOM form (no desk asked for the pass).
 //   blank     nothing at all: what the lab's own window and its frame count cost, the floor under every other scene.
 //
 // A scene is the catalog's own plate, so it is the product's markup and CSS by the catalog's law; the lab adds only
@@ -29,6 +31,10 @@ import { HeadPlate } from "./HeadPreview";
 export const GPU_LAB_SCENES = ["chat", "chrome", "desk", "blank"] as const;
 export type GpuLabScene = (typeof GPU_LAB_SCENES)[number];
 
+/** The desk scene's marks (GP-6g, 2026-12-04): all three, the reading one alone, none, or all in their DOM form. */
+export const GPU_LAB_MARKS = ["all", "one", "none", "dom"] as const;
+export type GpuLabMarks = (typeof GPU_LAB_MARKS)[number];
+
 export interface GpuLabAsk {
   readonly scene: GpuLabScene;
   /** Chat's state where the scene is Chat; the list where the address names none it knows */
@@ -36,6 +42,8 @@ export interface GpuLabAsk {
   readonly dark: boolean;
   /** every face the flat star: the scene without the star engine */
   readonly flatFaces: boolean;
+  /** the desk scene's marks; all of them where the address names none it knows */
+  readonly marks: GpuLabMarks;
 }
 
 /** What a page's query asks of the lab, or null where it asks for the catalog. PURE. */
@@ -49,6 +57,7 @@ export function gpuLabAskOf(search: string): GpuLabAsk | null {
     chat,
     dark: query.get("theme") === "dark",
     flatFaces: query.get("faces") === "flat",
+    marks: GPU_LAB_MARKS.find((each) => each === query.get("marks")) ?? "all",
   };
 }
 
@@ -79,7 +88,7 @@ function GpuLabScene({ ask }: { ask: GpuLabAsk }): ReactElement {
           <ComposerLinePlate state="rest" />
         </>
       ) : ask.scene === "desk" ? (
-        <AtWorkDeskScene dark={ask.dark} />
+        <AtWorkDeskScene dark={ask.dark} marks={ask.marks} />
       ) : null}
     </div>
   );
