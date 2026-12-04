@@ -43,6 +43,10 @@ export interface ArtifactsDeps {
     "list" | "preview" | "publish" | "publishPage" | "unpublish"
   >;
   readonly sessionOf?: (runtimeRunId: string) => Promise<PublishedAppSession | undefined>;
+  /** PB-8b (2026-12-04; AP-D4 (a)) — the calling run's agent as puppeteer names it (its row's provider id), read when
+   * it publishes so the page wears its maker's seal. Undefined when the run is not listed: the publish goes ahead and
+   * names none. Never compared to anything here (R23b). */
+  readonly providerOf?: (runtimeRunId: string) => string | undefined;
 }
 
 export interface ArtifactsVerbs {
@@ -106,7 +110,12 @@ export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
       deps.sessionOf === undefined
         ? undefined
         : await deps.sessionOf(caller.runtimeRunId).catch(() => undefined);
-    return { ...asAgent(caller), ...(session !== undefined ? { session } : {}) };
+    const provider = deps.providerOf?.(caller.runtimeRunId);
+    return {
+      ...asAgent(caller),
+      ...(session !== undefined ? { session } : {}),
+      ...(provider !== undefined ? { provider } : {}),
+    };
   };
 
   return {

@@ -591,14 +591,17 @@ describe("PB-8 — the page goldens, read by fieldd", () => {
   it("a URL page's own row, as this desktop projects it, has the golden view's fields", async () => {
     const w = world();
     await w.artifacts.start();
-    const out = await w.publish.publishPage({ url: LINK, caller: agent() });
-    const view = w.artifacts.artifacts().find((v) => v.artifactId === out.id);
     const raw = JSON.parse(
       readFileSync(
         join(import.meta.dirname, "../../contracts/fixtures/artifact-view.link-page.json"),
         "utf8",
       ),
     ) as Record<string, unknown>;
+    // PB-8b — published by an agent, as the golden was: its maker rides the row
+    const provider = String((raw.published as { provider?: unknown }).provider);
+    const out = await w.publish.publishPage({ url: LINK, caller: { ...agent(), provider } });
+    const view = w.artifacts.artifacts().find((v) => v.artifactId === out.id);
+    expect(view?.published?.provider).toBe(provider);
     const { "//": _note, ...fields } = raw;
     // the golden's door joins a project from the session; this desktop's publish named none
     const {
@@ -611,5 +614,100 @@ describe("PB-8 — the page goldens, read by fieldd", () => {
     } = fields.published as Record<string, unknown>;
     expect(Object.keys(view ?? {}).sort()).toEqual(Object.keys(fields).sort());
     expect(Object.keys(view?.published ?? {}).sort()).toEqual(Object.keys(facts).sort());
+  });
+});
+
+// PB-8b (2026-12-04; AP-D4 (a): a page says what made it, with a seal) — the agent that publishes is recorded on what it
+// publishes, and every row of it says so while that agent's version is on show; a person's publish names none.
+describe("PB-8b — a published page names its maker", () => {
+  const MAKER = "maker-a";
+  const OTHER = "maker-b";
+  const by = (provider: string) => ({ ...agent(), provider });
+
+  it("a kept page's row names the agent that published the version on show; a person's version names none", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const out = await w.publish.publishPage({ folder: dist, caller: by(MAKER) });
+    const row = () => w.artifacts.artifacts().find((v) => v.artifactId === out.id)?.published;
+    expect(row()?.provider).toBe(MAKER);
+    expect(w.publish.versions(out.id).versions[0]?.provider).toBe(MAKER);
+    // the same bytes again, by another agent: the version on show is the first one's, and so is its maker
+    await w.publish.publishPage({ folder: dist, id: out.id, caller: by(OTHER) });
+    expect(row()?.provider).toBe(MAKER);
+    // a version a person publishes names no maker, and its row says none while it is on show
+    writeFileSync(join(dist, "index.html"), `${INDEX}<p>2</p>`);
+    await w.publish.publishPage({
+      folder: dist,
+      id: out.id,
+      caller: { by: "person", profiles: [], provider: MAKER },
+    });
+    expect(row()).toMatchObject({ by: "person", version: 2 });
+    expect(row()?.provider).toBeUndefined();
+    // showing the agent's version again shows its maker again
+    await w.publish.show(out.id, 1);
+    expect(row()?.provider).toBe(MAKER);
+  });
+
+  it("a URL page names the agent of the URL on show; an app carries its maker too", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const page = await w.publish.publishPage({ url: LINK, caller: by(MAKER) });
+    const row = (id: string) => w.artifacts.artifacts().find((v) => v.artifactId === id)?.published;
+    expect(row(page.id)?.provider).toBe(MAKER);
+    await w.publish.publishPage({ url: LINK, id: page.id, caller: by(OTHER) });
+    expect(row(page.id)?.provider).toBe(MAKER);
+    await w.publish.publishPage({ url: `${LINK}-2`, id: page.id, caller: by(OTHER) });
+    expect(row(page.id)?.provider).toBe(OTHER);
+    const dist = write(join(w.root, "app"), { "index.html": INDEX });
+    const app = await w.publish.publish({ folder: dist, caller: by(MAKER) });
+    expect(w.artifacts.statuses().find((s) => s.artifactId === app.id)?.published?.provider).toBe(
+      MAKER,
+    );
+  });
+
+  it("an id it cannot read is no maker, and the publish goes ahead", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const out = await w.publish.publishPage({ url: LINK, caller: by("not a provider id") });
+    expect(out.version).toBe(1);
+    expect(
+      w.artifacts.artifacts().find((v) => v.artifactId === out.id)?.published?.provider,
+    ).toBeUndefined();
+  });
+
+  it("the record keeps it across a restart, and a row that outran it is served again with it", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const dist = write(join(w.root, "dist"), { "index.html": INDEX });
+    const kept = await w.publish.publishPage({ folder: dist, caller: by(MAKER) });
+    const link = await w.publish.publishPage({ url: LINK, caller: by(MAKER) });
+    const again = world({ dataDir: w.dataDir });
+    await again.artifacts.start();
+    await again.publish.start();
+    for (const id of [kept.id, link.id])
+      expect(
+        again.artifacts.artifacts().find((v) => v.artifactId === id)?.published?.provider,
+        id,
+      ).toBe(MAKER);
+  });
+
+  it("the room records the calling run's agent as the tool door names it", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const room = createArtifactsVerbs({
+      publish: w.publish,
+      providerOf: (run) => (run === "run-1" ? MAKER : undefined),
+    });
+    const file = join(write(join(w.root, "notes"), { "q.html": PAGE }), "q.html");
+    const named = await room.page_publish({ runtimeRunId: "run-1", profiles: ["work"] }, { file });
+    const unnamed = await room.page_publish(
+      { runtimeRunId: "run-2", profiles: ["work"] },
+      { url: LINK },
+    );
+    const provider = (id: string) =>
+      w.artifacts.artifacts().find((v) => v.artifactId === id)?.published?.provider;
+    expect(provider(named.id)).toBe(MAKER);
+    expect(provider(unnamed.id)).toBeUndefined();
   });
 });

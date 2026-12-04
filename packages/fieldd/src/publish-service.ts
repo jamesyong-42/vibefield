@@ -32,6 +32,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
+  AgentProviderId,
   APP_PUBLISH,
   type AppVersion,
   ARTIFACT_LIMITS,
@@ -75,6 +76,30 @@ export interface PublishCaller {
   readonly by: "agent" | "person";
   readonly profiles: readonly string[];
   readonly session?: PublishedAppSession;
+  /** PB-8b (2026-12-04; AP-D4 (a)) — the calling run's agent as puppeteer names it (`AgentProviderId`), read by the
+   * tool door when an agent publishes; recorded on the version it publishes, never joined later. A person names
+   * none. */
+  readonly provider?: string;
+}
+
+/** PB-8b — the maker a publish records: the agent's own, read in its grammar; a person's publish names none. */
+function makerOf(caller: PublishCaller): { provider?: string } {
+  if (caller.by !== "agent" || caller.provider === undefined) return {};
+  return AgentProviderId.safeParse(caller.provider).success ? { provider: caller.provider } : {};
+}
+
+/** The version on show of a record (its `current`); a record is never kept without it (`#load`). */
+function shownOf(app: PublishedAppRecord): AppVersion {
+  const shown = app.versions.find((v) => v.version === app.current) ?? app.versions[0];
+  if (shown === undefined) throw new Error("a published record without a version");
+  return shown;
+}
+
+/** PB-8b — the maker a row says: the version on show's, only while an agent published it. */
+function shownMaker(shown: { by: "agent" | "person"; provider?: string | undefined }): {
+  provider?: string;
+} {
+  return shown.by === "agent" && shown.provider !== undefined ? { provider: shown.provider } : {};
 }
 
 /** The files worker's half (workspace supervisor `keepVersion`). */
@@ -341,7 +366,8 @@ export class PublishService {
           status.published.sessionId === app.session?.sessionId &&
           status.published.rootSessionId === app.session?.rootSessionId &&
           status.published.kind === (app.kind === "page" ? "page" : undefined) &&
-          status.published.iconWord === app.iconWord
+          status.published.iconWord === app.iconWord &&
+          status.published.provider === shownMaker(shownOf(app)).provider
         )
           continue;
         try {
@@ -509,6 +535,12 @@ export class PublishService {
       url: params.url,
       version: existing === undefined ? 1 : same ? existing.version : existing.version + 1,
       by: same && existing !== undefined ? existing.by : params.caller.by,
+      // PB-8b — the agent that published the URL on show
+      ...(same && existing !== undefined
+        ? existing.provider !== undefined
+          ? { provider: existing.provider }
+          : {}
+        : makerOf(params.caller)),
       origin: existing?.origin ?? { by: params.caller.by, profiles: [...params.caller.profiles] },
       ...(session !== undefined ? { session } : {}),
       createdAt: existing?.createdAt ?? now,
@@ -543,6 +575,7 @@ export class PublishService {
         version: page.version,
         versions: 1,
         by: page.by,
+        ...shownMaker(page),
         kind: "page" as const,
         pageId: publishedPageId(page.artifactId),
         ...(page.session !== undefined ? publishedSessionFacts(page.session) : {}),
@@ -648,6 +681,8 @@ export class PublishService {
         bytes: kept.bytes,
         publishedAt: now,
         by: params.caller.by,
+        // PB-8b — the agent that published this version (its seal), recorded now
+        ...makerOf(params.caller),
         ...(appData.declares ? { data: true as const } : {}),
       };
       const versions = [entry, ...(app?.versions ?? [])];
@@ -912,6 +947,8 @@ export class PublishService {
         version: app.current,
         versions: app.versions.length,
         by: shown.by,
+        // PB-8b — the agent that published the version on show (its seal): both kinds carry it; an app's is unread
+        ...shownMaker(shown),
         // PB-8 — the declared kind: a page says so and names its target id; an app names its icon word
         ...(app.kind === "page"
           ? { kind: "page" as const, pageId: publishedPageId(app.artifactId) }

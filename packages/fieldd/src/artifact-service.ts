@@ -2522,6 +2522,10 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
             version: entry.published.version,
             versions: entry.published.versions,
             by: entry.published.by,
+            // PB-8b — the agent that published the version on show (the maker's seal) is replicated
+            ...(entry.published.provider !== undefined
+              ? { provider: entry.published.provider }
+              : {}),
             // PB-8 — the declared kind, a page's target id and an app's icon word are replicated
             ...(entry.published.kind !== undefined ? { kind: entry.published.kind } : {}),
             ...(entry.published.pageId !== undefined ? { pageId: entry.published.pageId } : {}),

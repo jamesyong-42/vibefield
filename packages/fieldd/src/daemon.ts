@@ -4550,6 +4550,10 @@ export async function bootstrap(
         // native session, History's canonical row for it, and its root as the catalog's threads say it now (absent:
         // its own root), as the made fold's rows name a page's. History not ready, or not having read the session
         // yet, names none.
+        // PB-8b (2026-12-04; AP-D4 (a)) — the publishing run's agent, as its row names it (puppeteer's provider id),
+        // recorded on what it publishes for the maker's seal
+        providerOf: (runtimeRunId) =>
+          agents.list().sessions.find((row) => row.runtimeRunId === runtimeRunId)?.kind,
         sessionOf: async (runtimeRunId) => {
           const run = agents.list().sessions.find((row) => row.runtimeRunId === runtimeRunId);
           if (run === undefined) return undefined;
