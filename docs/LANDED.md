@@ -72331,7 +72331,7 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   slice's report was written while it waited) failed four suites: the faint words' table, which still names
   `AppsFolderViews.swift`, a file A3 moved (by reading, red on this tree too; mended on the phone's later slice); the
   kit's words naming no one (comments of that later slice, not on this tree); SparkStar's stills, 58 of them past
-  their bound at every size, light and dark, which was not read further; and FieldWeb's `w2` row, as at the base.
+  their bound (19 at 48 points in the light look, 6 each at 30, 28 and 22 in each look), not read further; and FieldWeb's `w2` row, as at the base.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
