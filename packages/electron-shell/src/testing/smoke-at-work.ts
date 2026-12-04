@@ -15,9 +15,9 @@
 //           past its stroke's widest wobble: the window's own capture there is brighter than with the board cleared;
 //   REST  — the M5 row, with the wind stilled: an open mark settled, then 3 s looked at every 50 ms — the desk asleep
 //           at every look, its steps, the steps its timer started, its submits, the pass's draws and the layer's
-//           frames grown by 0; then a reading row is drawn in the desk's frames, paced: its draws grow, and the desk's
-//           steps stay at the pass's pace (one a 12.5 ms at most, and a slack). Every delta is printed, and a red names
-//           its counter;
+//           frames grown by 0; then a reading row is drawn in the desk's frames, paced: its draws grow, and the pass's
+//           draws and the desk's submits stay at the pass's pace (one a 12.5 ms at most, and a slack; the desk's steps
+//           are the engine's own and are printed, not judged). Every delta is printed, and a red names its counter;
 //   RING  — a needs-you row over 5 s: the pass draws its rings, the desk's own timer woke it for them at least twice
 //           (a ring every 2.4 s) and it fell asleep between them;
 //   COVER — a cover up for 2 s over a reading row: the pass draws nothing, the verdict "cover";
@@ -28,8 +28,8 @@
 //           object, each stroke a computed width above 0 in a colour that is not transparent, the pass never asked
 //           and nothing drawn by it; then the page loaded back with its own doors.
 // And in the GPU-less modes (`atWorkGpuLessRows`, smoke:canvas:no-gpu and smoke:canvas:no-webgpu): the layer hidden
-// with the desk ("desk"), drawing nothing, the pass never asked, no stage, and no `.vf-atwork` element visible beside
-// the card. `--at-work` beside `--smoke-canvas` runs these rows alone after the boot.
+// with the desk ("desk"), drawing nothing, the pass never asked or its door ended at once, no stage, and no
+// `.vf-atwork` element visible beside the card. `--at-work` beside `--smoke-canvas` runs these rows alone after the boot.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
@@ -55,7 +55,7 @@ export const AT_WORK_SMOKE = {
   restMs: 3_000,
   lookMs: 50,
   /** a reading row's window after REST: the pass draws at its pace (field-app's `AT_WORK_PACE`, 0.75 of a 60 Hz frame),
-   * the desk's steps at most one a pace and the slack */
+   * its draws and the desk's submits at most one a pace and the slack */
   movingMs: 1_000,
   paceMs: 12.5,
   paceSlack: 6,
@@ -210,15 +210,22 @@ export function judgeRest(looks: readonly RestLook[]): string[] {
   return problems;
 }
 
-/** REST, then: a reading row is drawn in the desk's frames at the pass's pace — its draws grow, and the desk steps at
- * most once a pace (and the slack) for it. */
+/** REST, then: a reading row is drawn in the desk's frames at the pass's pace — its draws grow, and neither the pass's
+ * draws nor the desk's submits pass one a pace (and the slack). What is PRESENTED is what costs, so that is what is
+ * held (GP-6f, 2026-12-04). The desk's steps are said, never judged: they are the engine's own (ICE's loop steps on
+ * every display frame until three quiet steps in a row, and a pass due again within a pace never lets it count three:
+ * 120 steps for 60 draws a second on a 120 Hz display). */
 export function judgeMoving(a: RestLook, b: RestLook, ms: number): string[] {
   const problems: string[] = [];
   if (b.draws <= a.draws) problems.push("a reading row drew nothing");
   const most = Math.ceil(ms / AT_WORK_SMOKE.paceMs) + AT_WORK_SMOKE.paceSlack;
-  if (b.steps - a.steps > most)
+  if (b.draws - a.draws > most)
     problems.push(
-      `the desk stepped ${b.steps - a.steps} time(s) in ${ms} ms for a reading row, past the pass's pace (${most})`,
+      `the pass drew ${b.draws - a.draws} time(s) in ${ms} ms for a reading row, past its pace (${most})`,
+    );
+  if (b.submits - a.submits > most)
+    problems.push(
+      `the desk presented ${b.submits - a.submits} frame(s) in ${ms} ms for a reading row, past the pass's pace (${most})`,
     );
   return problems;
 }
