@@ -1,5 +1,5 @@
 {
-  "//": "A2 (2026-12-03) — the design page's own dealer (Apps and Pages, src/icons.js, ICONS.deal(apps, \"apart\")), run over these 40 apps in shelf order with its own lab and baked DECK. fieldd's dealer, dealing them one at a time, must deal each the same.",
+  "//": "AP-2 (2026-12-03) — the design page's own dealer (Apps and Pages, src/icons.js, ICONS.deal(apps, \"apart\")), run over these 40 apps in shelf order with its own lab and baked DECK. fieldd's dealer, dealing them one at a time, must deal each the same.",
   "apps": [
     {
       "key": "native:claude-code:app-00",
