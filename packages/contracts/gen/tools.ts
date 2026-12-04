@@ -3819,6 +3819,10 @@ export const SERVED_TOOLS = [
             "maxLength": 1024
           },
           "maxItems": 16
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -3894,6 +3898,10 @@ export const SERVED_TOOLS = [
         "unchanged": {
           "type": "boolean",
           "const": true
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
@@ -3968,6 +3976,10 @@ export const SERVED_TOOLS = [
         "unchanged": {
           "type": "boolean",
           "const": true
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
