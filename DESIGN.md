@@ -13338,6 +13338,16 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       - **Which is which** (AP-D1 (a)): every row the phone reads today is a made app, which PB-1's nouns call a page,
         so it wears a card. An app wears an icon; its icon is its dealt picture once the Mac serves it (A2's `icon`,
         the squircle cut in its pixels, never clipped again), else as below.
+        *Amended 2026-12-04 (AP-3; AP-D1 of Apps and Pages, read by the door a row comes from): the door a row comes
+        from decides. An **app** is a row of the apps' door (`artifact.subscribe`, read through the home beside the
+        pages; a live server, a served folder, a published app); a **page** is a row of `index.apps.*`, always, and
+        never wears an icon on a shelf. An app's row names no project, so every app stands on the last island, **No
+        project**, its apps before its pages, as on the Mac. An app's icon is its dealt picture, served under the
+        app's own listener (`<its root>/.vibefield/preview/icons/v1/…`), until then the fallback squircle in the fill
+        with its title's initial in the ink (an app has no project's ink). Favorites holds favorite apps and pages,
+        Recent both (opened last on any device; an app the phone opens itself is recorded at the home), and the foot
+        counts both on every desktop either names. An app whose desktop does not answer is greyed, as a page of an
+        asleep desktop is. Search's strip and the pull's pour still draw pages as their preview's crop: owed.*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
@@ -13409,6 +13419,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         from the Mac's text; the link with Copy; Send… (the system's share sheet) and Stop sharing; "Opens while
         ‹desktop› is awake." Stopped: "Stopped" over "The old link and its QR code no longer open it.", and Share
         again. The once-only Tailscale step, the wait, a Mac that cannot make links and one asleep are §9's.
+      - *Amended 2026-12-04 (AP-4; AP-D1 of Apps and Pages):* the frame holds an **app** as it holds a page. An app
+        opens at the address its row holds (the home bound it to the app's origin), held to that origin as a page is,
+        with no ask of its desktop; its capsule and its card wear its dealt icon; the star, the card's Share (on the
+        app's own desktop) and its kept store take it by its target. An app has no hosted link, no maker and no
+        project: its card says its desktop alone, and About its desktop and its day. When it cannot open, its honest
+        screen says why (§9).
   - **Warm:** the last app stays loaded for **10 minutes** after you leave it. It is the one web view
     (`PHONE_BUDGET.WEB_VIEWS`), released before the next is taken, and it heads Recent with a ring that says it
     opens at once: 2 in the bar's ink, 2.5 out from the squircle. Opening another replaces it. In the background the
@@ -14621,6 +14637,11 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   now" with Tailscale's own reason; "Can't reach ‹desktop›"; and from a home before PB-2, "Sharing from this phone
   isn't ready yet" over "Update VibeField on ‹desktop›." The card's head says "Made by ‹agent› · ‹desktop›"; the
   capsule's name button is said "‹app›: its card".
+- **An app's honest states** (AP-4, 2026-12-04; an app opened from its row, the phone's own words until a page rules
+  them): its desktop not answering, "Can't reach ‹desktop›" over "It isn't answering."; on its way up, "Starting on
+  ‹desktop›" over "Open it again in a moment."; "This app is being removed"; its folder or server gone, "‹desktop›
+  can't serve this app right now"; failed, "‹desktop› couldn't start this app"; no address the phone may load, "This
+  app can't run here yet". A star on a home from before an app's star: "Favorites aren't ready yet."
 - **The acts.** An app's acts are **Open**, **Keep** (or **Stop keeping**), **Versions**, **About this app**,
   **Reload**, **Open on ‹desktop›**, **Open in ‹host›** (only with a hosted link) and, for a live app, **Copy link**.
   *Hide from Apps dropped 2026-11-13 (James, 01:29:54Z).*
