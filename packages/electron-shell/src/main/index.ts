@@ -1474,9 +1474,10 @@ async function main(
     });
     // AP-2 (2026-12-03) — the dealt icons' painter: fieldd asks it for pictures (`shell.icons.draw`), and it draws each
     // in a hidden window of its own that loads the app's drawing document, then writes it under this user's root.
-    // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`): the installer (IN-3) composes
-    // `createDealtMacIcons({ painter: dealtIconPainter, deal: fielddDealer(() => bundle.handles.currentHandle?.client
-    // ?? null, logger) })` and asks `writeFor(target, path)`, which deals a page at install (the lead's ruling 1, R3).
+    // IN-1's Mac icon file is drawn by the same painter (`dealt-icons/mac-icon.ts`). The installer's port (IN-3) takes
+    // `createDealtIconInstaller({ painter: dealtIconPainter, deal: fielddDealer(() => bundle.handles.currentHandle
+    // ?.client ?? null, logger), logger })`: its `dealNow(target)` (which deals a page at install, the lead's ruling 1,
+    // R3) and `macIcon(face)`. `createDealtMacIcons(...).writeFor(target, path)` writes the file in one step.
     const dealtIconPainter = new DealtIconPainter({
       dataDir: userRoot,
       open: () => openDealtIconSurface(dealtIconsDocumentUrl(MODE, VITE_URL)),

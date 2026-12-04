@@ -35,6 +35,13 @@ export type DealtMacIconResult =
   | { readonly written: false; readonly reason: "not-dealt" | "not-drawn" | "unavailable" };
 
 export interface DealtMacIcons {
+  /** `face`'s Mac icon file as bytes, its Mac set drawn first when it is not kept yet. */
+  pack(
+    face: DealtIconFace,
+  ): Promise<
+    | { readonly packed: true; readonly file: Buffer }
+    | { readonly packed: false; readonly reason: "not-drawn" | "unavailable" }
+  >;
   /** Write `face`'s Mac icon file at `destPath` (an absolute path the caller owns, ending in `.icns`). */
   write(face: DealtIconFace, destPath: string): Promise<DealtMacIconResult>;
   /** Deal `target` if it is not dealt yet (fieldd's `artifact.icon.deal`), then write its Mac icon file. */
@@ -85,15 +92,14 @@ export function createDealtMacIcons(opts: {
       if (face === null) return { written: false, reason: "not-dealt" };
       return await icons.write(face, destPath);
     },
-    async write(face, destPath) {
-      if (!destPath.endsWith(".icns")) throw new TypeError("a Mac icon file ends in .icns");
+    async pack(face) {
       if (!opts.painter.drawn(face, "mac")) {
         try {
           await opts.painter.draw(face, "mac");
         } catch (error) {
           const unavailable =
             error instanceof DealtIconPainterError && error.kind === "UNAVAILABLE";
-          return { written: false, reason: unavailable ? "unavailable" : "not-drawn" };
+          return { packed: false, reason: unavailable ? "unavailable" : "not-drawn" };
         }
       }
       const dir = opts.painter.folderOf(face, "mac");
@@ -104,15 +110,19 @@ export function createDealtMacIcons(opts: {
           log.warn(
             "desktop.dealt_icons.mac_set_unreadable",
             "A kept Mac icon drawing is unreadable",
-            {
-              px,
-            },
+            { px },
           );
-          return { written: false, reason: "not-drawn" };
+          return { packed: false, reason: "not-drawn" };
         }
         pngs.set(px, bytes);
       }
-      const file = packIcns(pngs);
+      return { packed: true, file: packIcns(pngs) };
+    },
+    async write(face, destPath) {
+      if (!destPath.endsWith(".icns")) throw new TypeError("a Mac icon file ends in .icns");
+      const packed = await icons.pack(face);
+      if (!packed.packed) return { written: false, reason: packed.reason };
+      const file = packed.file;
       const folder = dirname(destPath);
       await mkdir(folder, { recursive: true });
       const temp = join(folder, `.${basename(destPath)}.${randomId()}.tmp`);
@@ -138,4 +148,49 @@ export function createDealtMacIcons(opts: {
     },
   };
   return icons;
+}
+
+/** What the installer's port takes (the lead's third slice, 2026-12-04; builder shim's `installApp`): two plain
+ * functions over fieldd's deal door and main's painter.
+ *  - `dealNow(target)`: deal the thing now if it has no deal (`artifact.icon.deal`, which deals a page at install and
+ *    nowhere else), draw its Mac set, and answer its face `{pattern, palette, glyph?}`. Null when fieldd deals nothing
+ *    (no client, a refusal, a thing it cannot name): the installer's fallback icon. A drawing that fails does not
+ *    unmake the deal: the face is answered, and `macIcon` tries the drawing again.
+ *  - `macIcon(face)`: the face's Mac icon file (`.icns`) as bytes, drawn once and kept by main. Null when no drawing
+ *    could be made (no WebGPU in the drawing window, say) or main is closing. */
+export interface DealtIconInstaller {
+  dealNow(target: AppTarget): Promise<DealtIconFace | null>;
+  macIcon(face: DealtIconFace): Promise<Uint8Array | null>;
+}
+
+export function createDealtIconInstaller(opts: {
+  painter: DealtIconPainter;
+  deal: DealtIconDealer;
+  logger?: Logger;
+}): DealtIconInstaller {
+  const log = opts.logger ?? createNoopLogger();
+  const icons = createDealtMacIcons({ painter: opts.painter, deal: opts.deal, logger: log });
+  return {
+    async dealNow(target) {
+      const face = await opts.deal(target);
+      if (face === null) return null;
+      if (!opts.painter.drawn(face, "mac")) {
+        await opts.painter.draw(face, "mac").catch((error: unknown) => {
+          log.info(
+            "desktop.dealt_icons.install_draw_failed",
+            "A dealt Mac icon was not drawn yet",
+            {
+              kind: target.kind,
+              error: error instanceof DealtIconPainterError ? error.kind : "INTERNAL",
+            },
+          );
+        });
+      }
+      return face;
+    },
+    async macIcon(face) {
+      const packed = await icons.pack(face);
+      return packed.packed ? packed.file : null;
+    },
+  };
 }

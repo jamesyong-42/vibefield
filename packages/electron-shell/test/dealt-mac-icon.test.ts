@@ -8,7 +8,11 @@ import { join } from "node:path";
 import { type AppTarget, DEALT_ICON } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { ICNS_REPRESENTATIONS, ICNS_SIZES, packIcns, readIcns } from "../src/main/dealt-icons/icns";
-import { createDealtMacIcons, fielddDealer } from "../src/main/dealt-icons/mac-icon";
+import {
+  createDealtIconInstaller,
+  createDealtMacIcons,
+  fielddDealer,
+} from "../src/main/dealt-icons/mac-icon";
 import { DealtIconPainter } from "../src/main/dealt-icons/painter";
 import { pngSize } from "../src/main/dealt-icons/png";
 import { colourOf, FACE, firstPixel, solidPng, surface } from "./dealt-icons-fixtures";
@@ -153,5 +157,38 @@ describe("IN-1 — an install names the thing, and fieldd deals it (the lead's r
     answer = new Error("NOT_FOUND");
     expect(await deal(page), "a refusal").toBeNull();
     expect(await fielddDealer(() => null)(page), "no client").toBeNull();
+  });
+});
+
+describe("IN-1 — the installer's two functions (dealNow, macIcon)", () => {
+  const page: AppTarget = { kind: "page", appId: "b".repeat(64) };
+
+  it("dealNow deals through fieldd, draws the Mac set, and answers the face; macIcon packs it without a second drawing", async () => {
+    const stand = surface();
+    const painter = new DealtIconPainter({
+      dataDir: tempRoot(),
+      open: stand.open,
+      lingerMs: 1_000,
+    });
+    cleanup.push(() => painter.dispose());
+    const installer = createDealtIconInstaller({ painter, deal: async () => FACE });
+    expect(await installer.dealNow(page)).toEqual(FACE);
+    expect(painter.drawn(FACE, "mac"), "drawn at the deal").toBe(true);
+    expect(stand.scripts).toHaveLength(1);
+    const bytes = await installer.macIcon(FACE);
+    expect(bytes).not.toBeNull();
+    const read = readIcns(bytes as Uint8Array);
+    expect(read.map((r) => r.type)).toEqual(ICNS_REPRESENTATIONS.map(([type]) => type));
+    expect(stand.scripts, "the kept set is packed, never drawn twice").toHaveLength(1);
+  });
+
+  it("no deal is no face; a drawing that fails keeps the face and leaves macIcon to answer none", async () => {
+    const failing = new DealtIconPainter({ dataDir: tempRoot(), open: surface(() => null).open });
+    cleanup.push(() => failing.dispose());
+    const none = createDealtIconInstaller({ painter: failing, deal: async () => null });
+    expect(await none.dealNow(page)).toBeNull();
+    const dealt = createDealtIconInstaller({ painter: failing, deal: async () => FACE });
+    expect(await dealt.dealNow(page), "the deal stands though the drawing failed").toEqual(FACE);
+    expect(await dealt.macIcon(FACE)).toBeNull();
   });
 });
