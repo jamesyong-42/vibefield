@@ -569,6 +569,8 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     await theme("dark");
     await mark([rowOf(run, "acting", next())]);
     await sleep(600);
+    // the picture while the mark stands (it was taken after the board was cleared, and showed a bare desk)
+    await shoot("item-550-at-work-night.png");
     const zs = Math.min(
       Math.max(target.zoom, AT_WORK_SMOKE.inkScale.least),
       AT_WORK_SMOKE.inkScale.most,
@@ -602,7 +604,6 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
       row("DRAW", judgeGlow(lit, bare));
       say(`SMOKE_CANVAS_AT_WORK_LIGHT ${JSON.stringify({ point, lit, bare })}`);
     }
-    await shoot("item-550-at-work-night.png");
     await theme(theme0);
 
     // ── REST (M5): the wind stilled, an open mark settled — nothing moves, nothing draws ─────────────────────────────
