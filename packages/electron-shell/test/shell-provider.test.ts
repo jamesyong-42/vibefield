@@ -99,7 +99,9 @@ function call(
     | "shell.surfaces.simulatorDevices"
     | "shell.surfaces.mint"
     | "shell.surfaces.control"
-    | "shell.icons.draw",
+    | "shell.icons.draw"
+    | "shell.apps.retitled"
+    | "shell.apps.gone",
   params: unknown,
 ) {
   return {
@@ -525,6 +527,77 @@ describe("RecoveringShellProvider", () => {
   function resolved(callId: string, outcome: unknown) {
     return { method: "shell.provider.resolve", params: { callId, outcome } };
   }
+
+  it("IN-3: carries fieldd's retitle and removal (its fixtures) to Install as App's door, and refuses what names no thing", async () => {
+    const read = (name: string) =>
+      JSON.parse(
+        readFileSync(
+          join(import.meta.dirname, "..", "..", "contracts", "fixtures", `${name}.json`),
+          "utf8",
+        ),
+      ) as { target: unknown; title?: string };
+    const appRetitled = vi.fn(async () => ({ heard: true as const }));
+    const appGone = vi.fn(async () => ({ heard: true as const }));
+    const { client, provider } = await fixture({ appRetitled, appGone });
+    const retitle = read("shell-apps-retitled-params.valid");
+    const gone = read("shell-apps-gone-params.valid");
+    client.emit(
+      "shell.provider.call",
+      call("shell-appsaaaaaaaaaaaa", "shell.apps.retitled", retitle),
+    );
+    client.emit("shell.provider.call", call("shell-appsbbbbbbbbbbbb", "shell.apps.gone", gone));
+    await vi.waitFor(() => {
+      expect(client.requests).toContainEqual(
+        resolved("shell-appsaaaaaaaaaaaa", { result: { heard: true } }),
+      );
+      expect(client.requests).toContainEqual(
+        resolved("shell-appsbbbbbbbbbbbb", { result: { heard: true } }),
+      );
+    });
+    expect(appRetitled).toHaveBeenCalledWith(
+      expect.objectContaining({ target: retitle.target, title: retitle.title }),
+    );
+    expect(appGone).toHaveBeenCalledWith(expect.objectContaining({ target: gone.target }));
+    client.emit(
+      "shell.provider.call",
+      call("shell-appscccccccccccc", "shell.apps.gone", { key: "app:01ARZ3NDEKTSV4RRFFQ69G5FAV" }),
+    );
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual(
+        resolved("shell-appscccccccccccc", {
+          error: {
+            kind: "PRECONDITION_FAILED",
+            message: "the desktop operation failed",
+            retryable: false,
+          },
+        }),
+      ),
+    );
+    expect(appGone).toHaveBeenCalledTimes(1);
+    provider.dispose();
+  });
+
+  it("IN-3: answers both UNAVAILABLE in their own words while main installs nothing", async () => {
+    const { client, provider } = await fixture();
+    client.emit(
+      "shell.provider.call",
+      call("shell-appsdddddddddddd", "shell.apps.gone", {
+        target: { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" },
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(client.requests).toContainEqual(
+        resolved("shell-appsdddddddddddd", {
+          error: {
+            kind: "UNAVAILABLE",
+            message: "installed apps are unavailable",
+            retryable: true,
+          },
+        }),
+      ),
+    );
+    provider.dispose();
+  });
 
   it("AP-2: draws a dealt icon through main's painter with fieldd's signal, and refuses a face that is not one", async () => {
     const drawDealtIcon = vi.fn(async () => ({ drawn: true as const, files: 4, engine: 1 }));

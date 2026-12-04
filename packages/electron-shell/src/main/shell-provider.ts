@@ -6,6 +6,9 @@ import {
   SHELL_PROVIDER_METHODS,
   SHELL_SURFACES_MADE_CLOSED,
   SHELL_SURFACES_SERVICE,
+  ShellAppsGoneParams,
+  ShellAppsRetitledParams,
+  type ShellAppsToldResult,
   ShellDialogPickFileParams,
   ShellDialogPickFileResult,
   ShellDialogPickFolderParams,
@@ -120,6 +123,11 @@ export interface ShellProviderNative {
    * ARTIFACT_DEALT_ICONS_DIR (`dealt-icons/painter.ts`), with fieldd's cancel as its signal. Absent: main draws
    * none, and the call is refused UNAVAILABLE. */
   drawDealtIcon?(params: ShellIconsDrawParams, signal: AbortSignal): Promise<ShellIconsDrawResult>;
+  /** IN-3 (2026-12-04) — fieldd says a thing this desktop installed has a new title, or was removed: Install as App's
+   * door brings its installed copy up to date, or puts it in the Trash (`installed-apps/index.ts`, `toldByFieldd`).
+   * Absent: main installs nothing, and the call is refused UNAVAILABLE. */
+  appRetitled?(params: ShellAppsRetitledParams): Promise<ShellAppsToldResult>;
+  appGone?(params: ShellAppsGoneParams): Promise<ShellAppsToldResult>;
 }
 
 interface ActiveCall {
@@ -217,9 +225,11 @@ function safeProviderError(
               ? "preview capture is unavailable"
               : method === "shell.icons.draw"
                 ? "drawing an icon is unavailable"
-                : method.startsWith("shell.surfaces.")
-                  ? "the live-surface authority is unavailable"
-                  : "the primary window is unavailable"
+                : method.startsWith("shell.apps.")
+                  ? "installed apps are unavailable"
+                  : method.startsWith("shell.surfaces.")
+                    ? "the live-surface authority is unavailable"
+                    : "the primary window is unavailable"
           : kind === "RESOURCE_EXHAUSTED"
             ? exhaustedMessage(method, details)
             : kind === "NOT_FOUND" && method === "shell.openMadeApp"
@@ -527,6 +537,20 @@ export class RecoveringShellProvider {
       if (!params.success) throw { kind: "PRECONDITION_FAILED" };
       if (this.native.drawDealtIcon === undefined) throw { kind: "UNAVAILABLE" };
       return ShellIconsDrawResultSchema.parse(await this.native.drawDealtIcon(params.data, signal));
+    }
+    // IN-3 (2026-12-04) — an installed copy follows its thing: the params are the contract's, re-read here, and the
+    // door acts (a rename, or the Trash) before main answers that it heard.
+    if (call.method === "shell.apps.retitled") {
+      const params = ShellAppsRetitledParams.safeParse(call.params);
+      if (!params.success) throw { kind: "PRECONDITION_FAILED" };
+      if (this.native.appRetitled === undefined) throw { kind: "UNAVAILABLE" };
+      return await this.native.appRetitled(params.data);
+    }
+    if (call.method === "shell.apps.gone") {
+      const params = ShellAppsGoneParams.safeParse(call.params);
+      if (!params.success) throw { kind: "PRECONDITION_FAILED" };
+      if (this.native.appGone === undefined) throw { kind: "UNAVAILABLE" };
+      return await this.native.appGone(params.data);
     }
     // GT-7 — Settings → Terminal's Import file…: one FILE, and main hands back
     // only its path; fieldd reads it (bounded, UTF-8). Each verb is locked to

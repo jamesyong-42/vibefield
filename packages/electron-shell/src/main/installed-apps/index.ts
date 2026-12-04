@@ -4,6 +4,9 @@ import {
   type AppInstallResult,
   type AppInstallState,
   appInstallKey,
+  type ShellAppsGoneParams,
+  type ShellAppsRetitledParams,
+  type ShellAppsToldResult,
   SystemShellAppsInstalledResult,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
@@ -24,8 +27,8 @@ export interface InstalledApps {
   openInstalled(ref: AppInstallRefType): Promise<boolean>;
   /** The app as the person sees it now (its title moved, say): an installed copy follows it. */
   appChanged(ref: AppInstallRefType): void;
-  /** The app itself is gone (unpublished, or its desktop's library dropped it): its installed copy goes to the Trash.
-   * Whoever learns it first calls this (a port: nothing in main watches the catalog yet). */
+  /** The app itself is gone (removed: this desktop unpublished its own app): its installed copy goes to the Trash.
+   * fieldd says it (`shell.apps.gone`, IN-3 2026-12-04), carried here by `toldByFieldd`. */
   appRemoved(key: string): Promise<void>;
   onChanged(listener: (key: string, state: AppInstallState) => void): () => void;
   dispose(): void;
@@ -60,6 +63,28 @@ export function staysOpenThroughFieldd(
           installed: answer.data.installed,
         });
       }
+    },
+  };
+}
+
+/** IN-3 (2026-12-04) — what fieldd tells main about a thing this desktop installed (`shell.apps.retitled`,
+ * `shell.apps.gone`; app-install.ts), carried to the door of the moment. fieldd decides what is told: a title that
+ * moved, and a removal that is this desktop's own (gone is strict there). Here a retitle brings the installed copy up
+ * to date (a moved title renames it, the same title moves nothing), and a removal puts it in the Trash, never a
+ * delete: the writer logs the bundle id and never the title. A door with no installer (a harness, another system)
+ * hears and does nothing. Each answers once the door has acted. */
+export function toldByFieldd(door: () => InstalledApps): {
+  retitled(params: ShellAppsRetitledParams): Promise<ShellAppsToldResult>;
+  gone(params: ShellAppsGoneParams): Promise<ShellAppsToldResult>;
+} {
+  return {
+    retitled: async ({ target, title }) => {
+      door().appChanged({ target, title });
+      return { heard: true };
+    },
+    gone: async ({ target }) => {
+      await door().appRemoved(appInstallKey(target));
+      return { heard: true };
     },
   };
 }

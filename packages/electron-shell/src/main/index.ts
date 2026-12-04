@@ -111,6 +111,7 @@ import { HandPictures } from "./hand-pictures";
 import {
   type InstalledApps,
   staysOpenThroughFieldd,
+  toldByFieldd,
   unavailableInstalledApps,
 } from "./installed-apps";
 import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
@@ -418,6 +419,8 @@ let primaryWindowOpener: (() => Promise<Electron.BrowserWindow>) | null = null;
 let installedApps: InstalledApps = unavailableInstalledApps(
   process.platform === "darwin" ? "build" : "platform",
 );
+/** IN-3 (2026-12-04) — what fieldd tells main about an installed thing, carried to the door of the moment. */
+const installedAppsTold = toldByFieldd(() => installedApps);
 /** AP-2, IN-1, IN-3 (2026-12-04) — the installer's icon source of the moment: the attached user's painter and its
  * daemon's deal door (`dealt-icons/mac-icon.ts`). Null before an attachment and after its teardown: an app installed
  * then is written without an icon and re-iconed at its next sync. */
@@ -1799,6 +1802,10 @@ async function main(
           drawn: true,
           ...(await dealtIconPainter.draw(params.face, params.set, signal)),
         }),
+        // IN-3 (2026-12-04) — an installed copy follows its thing: fieldd tells a moved title, or this desktop's own
+        // removal, and Install as App's door of the moment renames the copy or puts it in the Trash
+        appRetitled: (params) => installedAppsTold.retitled(params),
+        appGone: (params) => installedAppsTold.gone(params),
         requestRendererReplacement: ({ rendererParticipant }) => ({
           requested: windowRendererBoundary?.requestReplacement(rendererParticipant) === true,
         }),
