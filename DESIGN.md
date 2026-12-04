@@ -13435,6 +13435,30 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         island with no name. And the live dot is the Mac's (§8 "The Apps sheet"): it marks a **live server**
         (`kind: "proxy"`) serving now, green, or the t4 mark while its desktop does not answer; a served folder or a
         published app wears none, since it is there whenever its desktop is.*
+        *Amended 2026-12-04 (AP-7d; the person's ruling of that day: an app and a page are two kinds, declared at
+        their publish):* the declared kind decides, never the door a row comes from. A **card** is every row of
+        `index.apps.*` (History's pages, each a page by History's default) and every row of the apps' door whose publish
+        declared it a page (`published.kind: "page"`); an **icon** is every other row of the apps' door. A published
+        page stands among the cards, newest first with History's, on its project's island by a published app's rule
+        (`published.projectKey`, a name this phone has, else No project). Its star, Recent and Share name it as a page
+        by the id its row carries (`{kind: "page", appId: published.pageId}`), and it opens in the frame as a page does,
+        from the address its row holds. Its card wears its preview, the still its desktop drew of it, once one is
+        served, else the fill. Its seal is the file's `document`, since its row names no agent: VoiceOver says "Made by
+        an agent" when an agent published it and "A file" when the person did. **No page wears an icon on the phone:**
+        a page's row is read with no dealt icon even if one comes, and the frame's capsule and honest screen draw a
+        published page as the fallback squircle with its initial, as a History page with no preview.
+        A **URL page** is a page with no file VibeField keeps, only its link: a row of the apps' door of kind `link`,
+        or a History row whose `pageSource` is `url`. It never opens in the frame: a tap opens its link in Safari
+        itself, and the home records the open, so Recent holds it. It is never greyed while its desktop sleeps, since
+        the site does not need it, and it wears no globe, since it is never shared (VibeField holds no file of it). Its
+        card has no preview. In the preview's place it is the smallest honest card: the inset fill
+        (`ChromePalette.fill`) holding §13's `link`, 22 (18 on a small card), in the secondary ink, 6 over the site's
+        host (its link's, lower case) at 13/600 (11/600), one line cut at its end, both centred and 12 in from the
+        sides; the seal at its bottom left as on any card. `link` joins the phone's picks for it. Its long press is a
+        card's: Open, Add to Favorites, About this app; About says no preview line. The Mac's card for a URL page (its
+        shelf's, AP-7c) is the authority on how it looks: where the two differ, this line follows the Mac's.
+        *(Owed, as before: search's strip, the pull's pour and the drop draw History's pages as their preview's crop in
+        a squircle, the page's own picture and never a dealt icon, and take no published page.)*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
