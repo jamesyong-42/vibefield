@@ -34,14 +34,14 @@ struct AppsHonest: Equatable {
   }
 
   /// AP-7d (2026-12-04) — a published page's own honest screen: its row's words, said of a page. A URL page whose link
-  /// this build cannot read cannot open anywhere, and says so (‹to pick: its words›).
+  /// this build cannot read cannot open anywhere, and says so, never naming a link or a URL (DESIGN.md §8, §9).
   static func of(published row: ArtifactViewRow) -> AppsHonest {
     if row.kind == ArtifactViewRow.linkKind { return AppsHonest(title: unreadableLink, detail: nil, act: nil) }
     return of(app: row, noun: "page")
   }
 
   /// A URL page with no link this build can read.
-  static let unreadableLink = "This page's link can't be opened"
+  static let unreadableLink = "This page can't open here"
 
   static func of(_ app: IndexAppRow, sources: [IndexAppsSource], here: String) -> AppsHonest {
     let source = MadeAppFacts.source(of: app, in: sources)

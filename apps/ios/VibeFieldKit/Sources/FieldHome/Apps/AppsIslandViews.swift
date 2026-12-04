@@ -288,17 +288,17 @@ struct AppsLinkFace: View {
     Rectangle()
       .fill(ChromePalette.fill)
       .overlay {
-        VStack(spacing: AppsCardChrome.linkGap) {
+        VStack(spacing: AppsCardChrome.linkGap(width: width)) {
           FieldGlyph(.link, size: AppsCardChrome.linkGlyph(width: width))
           if let host {
             Text(host)
-              .font(ChromeType.sans(AppsCardChrome.hostSize(width: width), .semibold))
+              .font(ChromeType.sans(AppsCardChrome.hostSize(width: width), .medium))
               .lineLimit(1)
               .truncationMode(.tail)
           }
         }
         .foregroundStyle(ChromePalette.inkSecondary)
-        .padding(.horizontal, AppsCardChrome.linkSide)
+        .padding(.horizontal, AppsCardChrome.linkSide(width: width))
       }
       .accessibilityHidden(true)
   }
@@ -307,7 +307,7 @@ struct AppsLinkFace: View {
 /// A page on the shelf (AP-D1 (a)): its preview with the seal, the star and the globe, its title and its line, and the
 /// long press an icon has. AP-7d (2026-12-04): a page of either kind (History's, or one its publish declared a page):
 /// History's wears its preview crop from its desktop's previews, a published one the still under its own listener, and
-/// a URL page its link's face (`AppsLinkFace`) and never the globe.
+/// a URL page its link's face (`AppsLinkFace`), the seal, the star and the globe on it as on any card.
 struct AppsPageCard: View {
   let page: AppsThing
   let width: CGFloat
@@ -389,8 +389,7 @@ struct AppsPageCard: View {
         }
       }
       .overlay(alignment: .bottomTrailing) {
-        // a URL page is never shared (VibeField holds no file of it), so it never wears the globe
-        if !page.isURLPage, facts.isPublic(page) {
+        if facts.isPublic(page) {
           let inset = AppsCardChrome.globeInset(width: width)
           AppsGlobeSticker(side: AppsCardChrome.globe(width: width))
             .padding(.trailing, inset)
