@@ -69,16 +69,6 @@ struct AppsChromeTests {
     #expect(AppsShelfChrome.grabberOpacity == 0.3)
   }
 
-  @Test("a folder: two across, three big icons and a cluster of four, its name under it")
-  func folder() {
-    #expect(AppsShelfChrome.foldersAcross == 2)
-    #expect(AppsShelfChrome.folderRowGap == 16 && AppsShelfChrome.folderColumnGap == 14)
-    #expect(AppsShelfChrome.folderRadius == 28 && AppsShelfChrome.folderInset == 13)
-    #expect(AppsShelfChrome.folderBig == 62 && AppsShelfChrome.folderBigCount == 3)
-    #expect(AppsShelfChrome.folderSmall == 27 && AppsShelfChrome.folderSmallCount == 4)
-    #expect(AppsShelfChrome.folderName == 13)
-  }
-
   @Test("the open app's row is the bar's, its capsule the bar's 188 on the page's 402, and the zoom fades at 140ms")
   func glassRow() {
     #expect(AppsGlassRow.height == AppBar.height && AppsGlassRow.side == AppBar.margin)

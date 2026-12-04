@@ -1,10 +1,11 @@
+import FieldAgents
 import FieldDesign
 import FieldProduct
 import SwiftUI
 
-// MA-6e — what the shelf draws (DESIGN.md §8 "The phone's Apps", MA-D9 A, D10 B, D11 A, D12 A): the shelf, its folders,
-// the receded tab, the honest screen an app zooms to before MA-5, and its glass row at rest. How it looks and feels on a
-// device is owed (P6); the row's fold on scroll waits for MA-5, which gives it a page to scroll.
+// MA-6e — what the shelf draws (DESIGN.md §8 "The phone's Apps", MA-D9 A, D10 B, D11 A, D12 A): the shelf, the receded
+// tab, the honest screen an app zooms to, and its glass row. How it looks and feels on a device is owed (P6).
+// A3 (2026-12-03): the shelf stands on islands (`AppsIslandViews.swift`); its folders went with AP-D5 (a).
 
 /// Where an icon finds its preview. Absent, an icon is its fallback.
 struct AppsIconSource: Sendable {
@@ -118,10 +119,19 @@ struct AppsTile: View {
     }
   }
 
+  @Environment(\.appsShelfFacts) private var facts
+
   private var icon: some View {
     AppIconView(app: app, side: side)
       .overlay(alignment: .topTrailing) {
         if unopened { AppsUnopenedMark() }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        // AP-D9 (a): the globe sticker at the picture's bottom right, standing out past its corner
+        if facts.isPublic(app) {
+          AppsGlobeSticker(side: AppsCardChrome.globe(icon: side))
+            .offset(x: AppsCardChrome.globeOut(icon: side), y: AppsCardChrome.globeOut(icon: side))
+        }
       }
       .appsZoomSource(id: source, in: zoom, side: side)
   }
@@ -143,211 +153,79 @@ private struct AppsUnopenedMark: View {
   }
 }
 
-/// Where a folder's tile stands on the shelf, as it was last laid out. A box and not state: the shelf scrolls under
-/// it, and nothing is drawn again for that. A tap reads it.
-private final class AppsTilePlace {
-  var frame: CGRect = .zero
-}
-
-/// A project's folder, closed: a square of the inset fill with three icons at 62 and a cluster of the next four at 27
-/// (`AppsFolderFace`).
-private struct AppsFolderTile: View {
-  let folder: AppsShelf.Folder
-  /// Its folder is drawn over the shelf: the tile has given it its place, and is not seen.
-  let lifted: Bool
-  /// Its folder is heading open: its name has gone to stand over the panel.
-  let unnamed: Bool
-  /// A tap, with the square's place on the shelf: where its folder grows from.
-  let onOpen: (CGRect) -> Void
-
-  @State private var place = AppsTilePlace()
-
-  private static let nameGap: CGFloat = 8
-
-  var body: some View {
-    Button {
-      onOpen(place.frame)
-    } label: {
-      VStack(spacing: Self.nameGap) {
-        tile
-          .opacity(lifted ? 0 : 1)
-        Text(folder.name)
-          .font(ChromeType.sans(AppsShelfChrome.folderName, .semibold))
-          // Ruled 2026-11-12: the primary ink. Item 273.
-          .foregroundStyle(ChromePalette.ink)
-          .lineLimit(1)
-          .opacity(unnamed ? 0 : 1)
-      }
-    }
-    .buttonStyle(AppsPressStyle())
-    .accessibilityLabel(folder.name)
-  }
-
-  private var tile: some View {
-    let square = RoundedRectangle(cornerRadius: AppsShelfChrome.folderRadius, style: .continuous)
-    return AppsFolderFace(folder: folder)
-      // under a finger the square darkens as one, never icon by icon
-      .environment(\.appsPressed, false)
-      .background { square.fill(ChromePalette.fill) }
-      .overlay { AppsPressDim(outline: square) }
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(AppsFolderMotion.space)) } action: {
-        place.frame = $0
-      }
-  }
-}
-
-/// The shelf: App Library's grammar at the bar's measure, on paper.
+/// The shelf (A3, AP-D5 (a)): the search field, then every part on its own island over the grouped ground.
+/// *(Until A3: App Library's grammar on paper, Recent, Kept, the projects as folders and the last group, MA-D9 A.)*
 struct AppsShelfView: View {
   let reading: AppsFeed.Reading
   let door: AppsDoorModel
   let here: String
   let zoom: Namespace.ID
+  /// What this account opened last, newest first (`AppsRecentSource`).
+  let opened: [String]
   let onOpen: (IndexAppRow) -> Void
-  /// Keeps an app or stops keeping it through the home; what to say when the home did not take it (MA-3h, K4).
+  /// Adds a favorite or removes one through the home; what to say when the home did not take it (MA-3h, K4).
   let onKeep: @MainActor (IndexAppRow, Bool) async -> String?
   let onAbout: (IndexAppRow) -> Void
 
+  @Environment(\.appsShelfFacts) private var facts
   @State private var words = ""
-  /// The icon the last open was asked from: the one its screen zooms out of, and back into.
+  /// The icon or card the last open was asked from: the one its screen zooms out of, and back into.
   @State private var asked: AppsZoomAsk?
-  /// The folder drawn over the shelf, and where it is heading (item 419). The door's model says which is open.
-  @State private var stand = AppsFolderStand()
-  /// The shelf's own size, the pages' bounds: what an open folder's panel is placed in.
-  @State private var bounds: CGSize = .zero
-  /// What the last keep the home did not take says, until the next keep.
+  /// What the last favorite the home did not take says, until the next.
   @State private var keepWords: String?
+  /// The islands whose apps stand all open (the expand), by island.
+  @State private var expanded: Set<String> = []
   @FocusState private var searching: Bool
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  private static let groupGap: CGFloat = 28
-  private static let headGap: CGFloat = 14
   private static let footSize: CGFloat = 13
   private static let lineSize: CGFloat = 15
 
   private var shelf: AppsShelf {
     AppsShelf(
       reading: .init(apps: reading.apps, sources: reading.sources, clipped: reading.clipped),
-      projects: reading.projects, opened: door.cues.opened, here: here)
+      projects: reading.projects, opened: opened, here: here, shapes: facts.shapes)
   }
 
   private var tileColumns: [GridItem] {
     Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: AppsShelfChrome.across)
   }
 
-  private var folderColumns: [GridItem] {
-    Array(
-      repeating: GridItem(.flexible(), spacing: AppsShelfChrome.folderColumnGap),
-      count: AppsShelfChrome.foldersAcross)
-  }
-
   var body: some View {
     let shelf = self.shelf
-    let folder = shelf.folders.first { $0.key == stand.drawn }
-    // a folder heading open has the screen: the shelf under it takes no touch until the folder is let go
-    let held = folder != nil && stand.takesClose
-    behind(shelf, held: held, drawn: folder != nil)
-      .overlay { folderLayer(folder, shelf: shelf) }
-      .onChange(of: door.folder, initial: true) { _, key in
-        if let key {
-          // opened by the model's word alone, with no tile's place: it grows out of the panel's own middle
-          if !stand.hides(key) { stand.place(key, tile: .zero) }
-        } else {
-          folderLeaves()
-        }
-      }
-      .onChange(of: folder?.key) { _, key in
-        // its project left the shelf while its folder was drawn over it
-        if key == nil, stand.drawn != nil {
-          stand.gone()
-          door.closeFolder()
-        }
-      }
-  }
-
-  /// The shelf's own list.
-  private func list(_ shelf: AppsShelf, blur: CGFloat) -> some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: Self.groupGap) {
+      VStack(alignment: .leading, spacing: AppsIsland.gap) {
         field
+          .padding(.bottom, AppsIsland.underSearch - AppsIsland.gap)
         if let keepWords {
           Text(keepWords)
             .font(ChromeType.sans(Self.footSize))
             .foregroundStyle(ChromePalette.inkSecondary)
+            .padding(.horizontal, AppsIsland.insetSide)
         }
-        let matched = AppsShelf.matching(words, in: reading.apps)
         if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          grid(matched, shelf: shelf, place: .matched)
+          let found = AppsShelf.matched(AppsShelf.matching(words, in: shelf.rows), shapes: facts.shapes)
+          if !found.isEmpty { island(found, shelf: shelf) }
         } else if reading.apps.isEmpty {
           emptyWords(shelf: shelf)
         } else {
-          groups(shelf)
+          ForEach(shelf.readingLines, id: \.self) { line in
+            Text(line)
+              .font(ChromeType.sans(Self.footSize))
+              .foregroundStyle(ChromePalette.inkSecondary)
+              .padding(.horizontal, AppsIsland.insetSide)
+          }
+          ForEach(shelf.islands) { island($0, shelf: shelf) }
           foot(shelf)
         }
       }
-      .padding(.horizontal, AppsShelfChrome.side)
+      .padding(.horizontal, AppsIsland.side)
       .padding(.top, AppsShelfChrome.topInset)
-      .padding(.bottom, AppsShelfChrome.cardShowing + Self.groupGap)
-      // Blurring the ScrollView itself makes its top safe-area inset accumulate across folder transitions.
-      .blur(radius: blur)
+      .padding(.bottom, AppsShelfChrome.cardShowing + AppsIsland.gap * 2)
     }
     .scrollIndicators(.hidden)
-  }
-
-  /// The list as it stands behind a folder (item 419): blurred, and drawn a little toward you about the folder's tile,
-  /// on the folder's own spring. While a folder is drawn it does not scroll, so the tile keeps the place it gave. The
-  /// paper is under it and does not move. The shelf's space and its size are named here, for the tiles and the panel.
-  private func behind(_ shelf: AppsShelf, held: Bool, drawn: Bool) -> some View {
-    let back = AppsFolderMotion.behind(progress: drawn ? stand.progress : 0)
-    return list(shelf, blur: back.blur)
-      .scrollDisabled(drawn)
-      .allowsHitTesting(!held)
-      .accessibilityHidden(held)
-      .modifier(
-        AppsShelfBehind(
-          scale: reduceMotion ? 1 : back.scale, about: CGPoint(x: stand.tile.midX, y: stand.tile.midY)
-        ).ignoredByLayout()
-      )
-      .background(ChromePalette.paper.ignoresSafeArea())
-      .coordinateSpace(name: AppsFolderMotion.space)
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { bounds = $0 }
-  }
-
-  /// The folder drawn over the shelf, mounted where its tile stands.
-  @ViewBuilder
-  private func folderLayer(_ folder: AppsShelf.Folder?, shelf: AppsShelf) -> some View {
-    if let folder, bounds != .zero {
-      AppsFolderLayer(
-        folder: folder, stand: $stand, door: door, bounds: bounds, away: shelf.away, zoom: zoom, asked: asked,
-        reduced: reduceMotion, onOpen: { open($0, at: .folder(folder.key)) },
-        onKeep: { keep($0, kept: $1) }, onAbout: onAbout
-      )
-      .id(folder.key)
-    }
-  }
-
-  /// A folder's tile was tapped: its folder is drawn where the tile stands, and the layer sends it open from there.
-  /// A folder still on its way home is not placed again: it turns back open from where it is.
-  private func openFolder(_ folder: AppsShelf.Folder, from tile: CGRect) {
-    searching = false
-    if stand.hides(folder.key) {
-      withAnimation(AppsFolderMotion.motion(reduced: reduceMotion)) { stand.rise() }
-    } else {
-      stand.place(folder.key, tile: tile)
-    }
-    door.openFolder(folder.key)
-  }
-
-  /// The door let the folder go (a tap outside it, a pinch, the card): it goes back into its tile on its spring, and
-  /// is drawn until it is there.
-  private func folderLeaves() {
-    guard stand.drawn != nil else { return }
-    let ask = stand.asks
-    withAnimation(AppsFolderMotion.motion(reduced: reduceMotion)) {
-      stand.leave()
-    } completion: {
-      stand.settled(ask: ask)
-    }
+    .background(AppsIslandPaint.ground.ignoresSafeArea())
   }
 
   private var field: some View {
@@ -355,7 +233,7 @@ struct AppsShelfView: View {
       Image(systemName: "magnifyingglass")
         .foregroundStyle(ChromePalette.inkSecondary)
         .accessibilityHidden(true)
-      TextField("Search apps", text: $words)
+      TextField(AppsShelfView.searchWords, text: $words)
         .font(ChromeType.sans(Self.lineSize))
         .foregroundStyle(ChromePalette.ink)
         .textInputAutocapitalization(.never)
@@ -367,88 +245,70 @@ struct AppsShelfView: View {
     .liquidGlassCapsule(interactive: false)
   }
 
-  @ViewBuilder
-  private func groups(_ shelf: AppsShelf) -> some View {
-    ForEach(shelf.readingLines, id: \.self) { line in
-      Text(line)
-        .font(ChromeType.sans(Self.footSize))
-        .foregroundStyle(ChromePalette.inkSecondary)
-    }
-    group("Recent", count: shelf.recent.count, shelf.recent, shelf: shelf, place: .recent)
-    if !shelf.kept.isEmpty {
-      group("Kept", count: shelf.kept.count, shelf.kept, shelf: shelf, place: .kept)
-    }
-    if !shelf.folders.isEmpty {
-      VStack(alignment: .leading, spacing: Self.headGap) {
-        head("Projects", count: shelf.folders.count)
-        folders(shelf)
+  /// The field's words (A3: the shelf holds pages too; the page's "Search apps and pages").
+  static let searchWords = "Search apps and pages"
+
+  /// One island: its head, its apps two rows at most, then its pages as one row you swipe.
+  private func island(_ island: AppsShelf.Island, shelf: AppsShelf) -> some View {
+    let isOpen = expanded.contains(island.id)
+    return VStack(alignment: .leading, spacing: 0) {
+      if island.kind != .matched {
+        AppsIslandHead(island: island, open: isOpen) { expand(island) }
+          .padding(.top, -2)
+          .padding(.bottom, AppsIsland.headGap)
+      }
+      if !island.apps.isEmpty {
+        LazyVGrid(columns: tileColumns, spacing: AppsShelfChrome.rowGap) {
+          ForEach(island.shown(open: isOpen)) { app in
+            AppsTile(
+              app: app, side: AppsShelfChrome.icon, away: shelf.away.contains(app.appKey),
+              unopened: door.cues.unopened.contains(app.foldKey), zoom: zoom,
+              source: AppsZoomSource.id(appKey: app.appKey, at: island.place, asked: asked),
+              onOpen: { open(app, at: island.place) }, onKeep: { keep(app, kept: $0) },
+              onAbout: { onAbout(app) })
+          }
+        }
+      }
+      if !island.pages.isEmpty {
+        let width = island.wideCards ? AppsCardChrome.wide : AppsCardChrome.small
+        AppsCardRow {
+          ForEach(island.pages) { page in
+            AppsPageCard(
+              page: page, width: width,
+              meta: AppsCardWords.meta(page, on: island.kind, projects: reading.projects, now: Date()),
+              starred: page.kept && island.kind != .favorites, away: shelf.away.contains(page.appKey), zoom: zoom,
+              source: AppsZoomSource.id(appKey: page.appKey, at: island.place, asked: asked),
+              onOpen: { open(page, at: island.place) }, onKeep: { keep(page, kept: $0) },
+              onAbout: { onAbout(page) })
+          }
+        }
+        .padding(.top, island.apps.isEmpty ? 0 : AppsIsland.rowTop)
       }
     }
-    if !shelf.noProject.isEmpty {
-      group(
-        AppsShelf.noProjectHead, count: shelf.noProject.count, shelf.noProject, shelf: shelf, place: .noProject)
-    }
+    .padding(.top, AppsIsland.insetTop)
+    .padding(.horizontal, AppsIsland.insetSide)
+    .padding(.bottom, AppsIsland.insetBottom)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .modifier(AppsIslandBackground())
+    .animation(reduceMotion ? nil : AppBar.motion, value: isOpen)
   }
 
-  private func group(
-    _ name: String, count: Int, _ apps: [IndexAppRow], shelf: AppsShelf, place: AppsPlace
-  ) -> some View {
-    VStack(alignment: .leading, spacing: Self.headGap) {
-      head(name, count: count)
-      grid(apps, shelf: shelf, place: place)
-    }
+  private func expand(_ island: AppsShelf.Island) {
+    if expanded.contains(island.id) { expanded.remove(island.id) } else { expanded.insert(island.id) }
   }
 
-  private func head(_ name: String, count: Int) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text(name)
-        .font(ChromeType.sans(AppsShelfChrome.headSize, .semibold))
-        .foregroundStyle(ChromePalette.ink)
-        .accessibilityAddTraits(.isHeader)
-      Text("\(count)")
-        .font(ChromeType.sans(AppsShelfChrome.headCount))
-        .foregroundStyle(ChromePalette.inkTertiary)
-    }
-  }
-
-  private func grid(_ apps: [IndexAppRow], shelf: AppsShelf, place: AppsPlace) -> some View {
-    LazyVGrid(columns: tileColumns, spacing: AppsShelfChrome.rowGap) {
-      ForEach(apps) { app in
-        AppsTile(
-          app: app, side: AppsShelfChrome.icon, away: shelf.away.contains(app.appKey),
-          unopened: door.cues.unopened.contains(app.foldKey), zoom: zoom,
-          source: AppsZoomSource.id(appKey: app.appKey, at: place, asked: asked),
-          onOpen: { open(app, at: place) }, onKeep: { keep(app, kept: $0) },
-          onAbout: { onAbout(app) })
-      }
-    }
-  }
-
-  /// An app is opened from the icon at `place`. That icon takes the app's key first, so the screen zooms out of it
-  /// and comes back into it, and not into the same app's icon in another group.
+  /// An app is opened from the icon or card at `place`. That one takes the app's key first, so the screen zooms out
+  /// of it and comes back into it, and not into the same app's standing on another island.
   private func open(_ app: IndexAppRow, at place: AppsPlace) {
+    searching = false
     asked = AppsZoomAsk(place: place, appKey: app.appKey)
     onOpen(app)
   }
 
-  /// One mark, once; its words stand until the next keep.
+  /// One mark, once; its words stand until the next.
   private func keep(_ app: IndexAppRow, kept: Bool) {
     keepWords = nil
     Task { keepWords = await onKeep(app, kept) }
-  }
-
-  /// The Projects group: each project's folder as a tile. An open folder is drawn over the shelf (`AppsFolderLayer`)
-  /// and its tile gives it its place, so the group never changes under it. *(Until item 419 a folder opened in
-  /// place: it took this group, and its head closed it.)* Under Reduce Motion nothing travels, so the tile stays.
-  private func folders(_ shelf: AppsShelf) -> some View {
-    LazyVGrid(columns: folderColumns, spacing: AppsShelfChrome.folderRowGap) {
-      ForEach(shelf.folders) { folder in
-        let drawn = !reduceMotion && stand.hides(folder.key)
-        AppsFolderTile(
-          folder: folder, lifted: drawn, unnamed: drawn && stand.open,
-          onOpen: { openFolder(folder, from: $0) })
-      }
-    }
   }
 
   private func foot(_ shelf: AppsShelf) -> some View {
@@ -460,6 +320,7 @@ struct AppsShelfView: View {
     .foregroundStyle(ChromePalette.inkTertiary)
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
+    .padding(.top, AppsIsland.gap)
   }
 
   /// Never a blank: what the shelf says when it has no apps to stand.
@@ -475,7 +336,7 @@ struct AppsShelfView: View {
     .foregroundStyle(ChromePalette.inkSecondary)
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
-    .padding(.top, Self.groupGap)
+    .padding(.top, AppsIsland.gap * 2)
   }
 }
 
@@ -559,8 +420,8 @@ extension AppsShelfChrome {
 
 /// The one card the three tabs and their bar stand in (item 348). At rest it is the whole screen. Pulled, it follows
 /// the finger down while it shrinks and rounds toward the card at the foot, under its shadow. Open, it is that card,
-/// 106 of it showing: pushing it up, or tapping it, goes back (with a folder open on the shelf, it closes the folder
-/// first: item 419). It reads the door's model in its own body, so a pull redraws the card and not the home screen.
+/// 106 of it showing: pushing it up, or tapping it, goes back. It reads the door's model in its own body, so a pull
+/// redraws the card and not the home screen.
 struct AppsCard: ViewModifier {
   let door: AppsDoorModel
   /// The pages' height, the safe area's.
@@ -602,7 +463,6 @@ struct AppsCard: ViewModifier {
             .allowsHitTesting(false)
         }
       }
-      .overlay { folderDim(shape, shade: card.shade) }
       .allowsHitTesting(!open)
       .overlay(alignment: .top) {
         if card.shade > 0 {
@@ -640,24 +500,10 @@ struct AppsCard: ViewModifier {
       .animation(reduceMotion ? nil : AppBar.motion, value: door.peeking)
   }
 
-  /// A push up or a tap on the card. With a folder open on the shelf it closes the folder first, as the Home gesture
-  /// does on the Home Screen, and the next one goes back to the tab (item 419).
+  /// A push up or a tap on the card goes back to the tab. *(Until A3 it closed an open folder first, item 419; the
+  /// folders went with AP-D5 (a).)*
   private func goBack() {
-    if door.folder == nil { onBack() } else { door.closeFolder() }
-  }
-
-  /// Behind an open folder the card takes the shelf's dim (item 419), on the folder's spring, and no blur: its pages
-  /// are live.
-  @ViewBuilder
-  private func folderDim(_ shape: AppsCardShape, shade: Double) -> some View {
-    if shade > 0 {
-      let folder = door.folder != nil
-      shape
-        .fill(ChromePalette.searchScrim)
-        .opacity(folder ? shade : 0)
-        .animation(AppsFolderMotion.motion(reduced: reduceMotion), value: folder)
-        .allowsHitTesting(false)
-    }
+    onBack()
   }
 }
 
@@ -843,8 +689,13 @@ extension View {
   /// screen leaves and returns in the icon's shape and not as a square over it. Every source of the zoom is named
   /// here, in one place.
   func appsZoomSource(id: String, in zoom: Namespace.ID, side: CGFloat) -> some View {
+    appsZoomSource(id: id, in: zoom, corner: AppIcon.corner(side: side))
+  }
+
+  /// A3: a page's card is a source too, its preview at its own corner.
+  func appsZoomSource(id: String, in zoom: Namespace.ID, corner: CGFloat) -> some View {
     matchedTransitionSource(id: id, in: zoom) { source in
-      source.clipShape(RoundedRectangle(cornerRadius: AppIcon.corner(side: side), style: .continuous))
+      source.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
   }
 

@@ -4,12 +4,12 @@ import Testing
 
 @testable import FieldHome
 
-/// MA-6e — the shelf's standing on the door's model: open and closed, the folder, the zoom, what is seen and what is not
+/// MA-6e — the shelf's standing on the door's model: open and closed, the zoom, what is seen and what is not
 /// yet opened (DESIGN.md §8 "The phone's Apps"). How any of it looks and feels is for the stills and a device (P6).
 ///
 /// No key path, no `try` and no `mutating` call inside an #expect/#require argument: hoisted into a `let` first.
 @MainActor
-@Suite("MA-6e — the shelf's standing: open, the folder, the zoom, seen and unopened")
+@Suite("MA-6e — the shelf's standing: open, the zoom, seen and unopened")
 struct AppsShelfStandingTests {
   private static let me = "me@tailnet"
 
@@ -57,26 +57,12 @@ struct AppsShelfStandingTests {
     #expect(model.cues.dot == false)
   }
 
-  // Item 419: a folder no longer opens in place. The door's model still says which folder is open, and the drawing's
-  // own standing over the shelf is AppsFolderStand's (AppsMotionTests).
-  @Test("the door's model says which folder is open, and lets it go")
-  func folderInPlace() throws {
-    let model = try Self.primed(["a"])
-    model.openFolder("project-1")
-    #expect(model.folder == "project-1")
-    model.closeFolder()
-    #expect(model.folder == nil)
-  }
-
-  @Test("closing the shelf closes its folder")
-  func closingClosesTheFolder() throws {
+  @Test("closing the shelf lets it go")
+  func closingTheShelf() throws {
     let model = try Self.primed(["a"])
     model.openShelf(showing: ["app:a"])
-    model.openFolder("project-1")
-    #expect(model.folder == "project-1")
     model.closeShelf()
     #expect(model.shelfOpen == false)
-    #expect(model.folder == nil)
   }
 
   // MARK: - The zoom
@@ -103,16 +89,14 @@ struct AppsShelfStandingTests {
     #expect(opened == ["app:a"])
   }
 
-  @Test("sign-out takes the shelf, its folder and the zoom down")
+  @Test("sign-out takes the shelf and the zoom down")
   func signOutCloses() throws {
     let model = try Self.primed(["a"])
     model.openShelf(showing: ["app:a"])
-    model.openFolder("project-1")
     model.zoom("app:a")
     #expect(model.shelfOpen)
     model.signedOut()
     #expect(model.shelfOpen == false)
-    #expect(model.folder == nil)
     #expect(model.zoomKey == nil)
   }
 
@@ -163,15 +147,5 @@ struct AppsShelfStandingTests {
     #expect(live == "Your agents haven't made an app yet")
     let reading = AppsShelf.emptyLine(phase: .reading(device: nil), here: "studio")
     #expect(reading == nil)
-  }
-
-  @Test("a folder shows three large and the next four small")
-  func folderTile() throws {
-    let apps = try Self.rows(["1", "2", "3", "4", "5", "6", "7", "8", "9"])
-    let folder = AppsShelf.Folder(key: "project-1", name: "One", ink: nil, apps: apps)
-    let big = folder.big.map(\.title)
-    let small = folder.small.map(\.title)
-    #expect(big == ["1", "2", "3"])
-    #expect(small == ["4", "5", "6", "7"])
   }
 }

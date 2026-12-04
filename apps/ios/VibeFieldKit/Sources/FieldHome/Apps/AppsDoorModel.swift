@@ -16,8 +16,6 @@ final class AppsDoorModel {
   private(set) var peeking = false
   /// Whether the shelf stands.
   private(set) var shelfOpen = false
-  /// The project whose folder stands open in place.
-  private(set) var folder: String?
   /// The app zoomed to, by fold key.
   private(set) var zoomKey: String?
 
@@ -42,7 +40,6 @@ final class AppsDoorModel {
     drops = AppsDrops()
     peeking = false
     shelfOpen = false
-    folder = nil
     zoomKey = nil
   }
 
@@ -106,15 +103,6 @@ final class AppsDoorModel {
 
   func closeShelf() {
     shelfOpen = false
-    folder = nil
-  }
-
-  func openFolder(_ key: String) {
-    folder = key
-  }
-
-  func closeFolder() {
-    folder = nil
   }
 
   /// An app zooms open: that is an open, for the ledger and for the dot.
@@ -143,7 +131,6 @@ final class AppsDoorModel {
     drops = AppsDrops()
     peeking = false
     shelfOpen = false
-    folder = nil
     zoomKey = nil
   }
 

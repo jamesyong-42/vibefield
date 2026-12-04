@@ -144,8 +144,10 @@ struct AppsCues: Equatable, Codable {
   /// Apps that arrived as news and have not been opened on this phone: §8's cyan mark. The first reading is no news.
   var unopened: Set<String> { unopenedKeys ?? [] }
 
-  /// How many opens head Recent, at most (§8: "the four Recent icons").
-  static let openedCap = 4
+  /// How many opens the ledger holds. A3 (2026-12-03, AP-D8 (a)): Recent holds a row of four apps and a row of six
+  /// pages, favorites left out, so the ledger keeps sixteen. *(Until A3: four, §8's "the four Recent icons", which
+  /// search's strip still shows.)*
+  static let openedCap = 16
 
   /// Newest first.
   var opened: [String] { openedKeys ?? [] }

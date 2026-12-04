@@ -1124,6 +1124,7 @@ public struct HomeScreen: View {
       .overlay(alignment: .bottom) { chatNoteOverlay }
       .overlay(alignment: .top) { appsDropOverlay }
       .environment(\.appsIconSource, appsIconSource)
+      .environment(\.appsShelfFacts, appsShelfFacts)
       .fullScreenCover(isPresented: appsZoomShows) { appsZoomScreen }
       .sheet(item: $appsAboutApp) { app in
         AppsAboutSheet(about: appsAbout(app))
@@ -1640,8 +1641,15 @@ public struct HomeScreen: View {
     if appsDoor.shelfOpen {
       AppsShelfView(
         reading: apps.reading, door: appsDoor, here: Self.appsHere, zoom: appsZoom,
+        opened: AppsRecentSource.opened(phone: appsDoor.cues.opened, rows: apps.reading.apps),
         onOpen: { openApp($0) }, onKeep: { await apps.mark($0, kept: $1) }, onAbout: { appsAboutApp = $0 })
     }
+  }
+
+  /// A3 — what the shelf knows of each row beyond it: the catalog its seals are named from, which rows are public
+  /// (the Mac's share, `AppsReach`) and which are apps (`AppsShapes`).
+  private var appsShelfFacts: AppsShelfFacts {
+    AppsShelfFacts(catalog: link?.catalog ?? .empty, isPublic: AppsReach.doorSays, shapes: .madeAppsArePages)
   }
 
   private var appsIconSource: AppsIconSource? {

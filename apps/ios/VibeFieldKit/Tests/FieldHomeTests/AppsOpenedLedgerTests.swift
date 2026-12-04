@@ -4,12 +4,12 @@ import Testing
 @testable import FieldHome
 
 /// MA-6e — the apps this account opened on this phone, which head Recent (Q2, decided 2026-11-09): the ledger's newest
-/// four, and an open is also a seeing (DESIGN.md §8: "An app is seen once it has shown on the open shelf, or been
+/// sixteen since A3 (four until then), and an open is also a seeing (DESIGN.md §8: "An app is seen once it has shown on the open shelf, or been
 /// opened").
 ///
 /// No key path, no `try` and no `mutating` call inside an #expect/#require argument: hoisted into a `let` first.
 @MainActor
-@Suite("MA-6e — the opened ledger: newest first, four of them, and an open is a seeing")
+@Suite("MA-6e — the opened ledger: newest first, sixteen of them (A3), and an open is a seeing")
 struct AppsOpenedLedgerTests {
   private static let me = "me@tailnet"
 
@@ -28,12 +28,14 @@ struct AppsOpenedLedgerTests {
     #expect(opened == ["app:a", "app:b"])
   }
 
-  @Test("the ledger holds the newest four")
-  func holdsFour() {
+  @Test("A3: the ledger holds the newest sixteen, for Recent's row of apps and row of pages")
+  func holdsSixteen() {
     var cues = AppsCues()
-    for key in ["app:a", "app:b", "app:c", "app:d", "app:e"] { cues.open(key) }
+    let keys = (0..<18).map { "app:\($0)" }
+    for key in keys { cues.open(key) }
     let opened = cues.opened
-    #expect(opened == ["app:e", "app:d", "app:c", "app:b"])
+    let newest = Array(keys.reversed().prefix(16))
+    #expect(opened == newest)
   }
 
   @Test("an open is also a seeing: the dot goes")

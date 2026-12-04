@@ -9,7 +9,7 @@ import Testing
 ///
 /// No key path and no `try` inside an #expect/#require argument: hoisted into a `let` first (T10f's kit trap).
 @MainActor
-@Suite("MA-3h K4 — the phone's Keep: the long press, one mark through the home, its words")
+@Suite("MA-3h K4 — the phone's Keep, the star since A3: the long press, one mark through the home, its words")
 struct AppsKeepTests {
   /// A home that keeps on `artifact.mark` and answers the list from what it keeps. Its write moves its fold, and the
   /// fold pings, as fieldd's does (`index-apps-mesh.ts`, the intents' `onChanged`).
@@ -73,13 +73,14 @@ struct AppsKeepTests {
     }
   }
 
-  /// The Kept group of the shelf this reading draws.
+  /// The Favorites island of the shelf this reading draws (A3: Kept is Favorites, AW-D7 (a)), apps and pages both.
   private static func kept(_ feed: AppsFeed) -> [String] {
     let reading = feed.reading
     let shelf = AppsShelf(
       reading: .init(apps: reading.apps, sources: reading.sources, clipped: reading.clipped),
       projects: reading.projects, opened: [], here: "This desktop")
-    return shelf.kept.map(\.title)
+    guard let favorites = shelf.favorites else { return [] }
+    return (favorites.apps + favorites.pages).map(\.title)
   }
 
   private func live() async throws -> (Home, AppsFeed, IndexAppRow) {
@@ -92,14 +93,14 @@ struct AppsKeepTests {
     return (home, feed, app)
   }
 
-  @Test("the long press offers Open, Keep and About this app, in that order; a kept app's offers Stop keeping instead")
+  @Test("the long press offers Open, Add to Favorites and About this app; a favorite offers Remove from Favorites")
   func longPressActs() throws {
     let plain = try IndexAppRow(json: Self.row("notes", "Release notes", kept: false))
     let kept = try IndexAppRow(json: Self.row("notes", "Release notes", kept: true))
     let plainWords = AppsTileAct.of(plain).map(\.word)
-    #expect(plainWords == ["Open", "Keep", "About this app"])
+    #expect(plainWords == ["Open", "Add to Favorites", "About this app"])
     let keptWords = AppsTileAct.of(kept).map(\.word)
-    #expect(keptWords == ["Open", "Stop keeping", "About this app"])
+    #expect(keptWords == ["Open", "Remove from Favorites", "About this app"])
   }
 
   @Test("a Keep sends {foldKey, kept: true} once to the home, and a stop sends kept: false; neither names hidden")
@@ -120,7 +121,7 @@ struct AppsKeepTests {
     #expect(stop?["kept"]?.boolValue == false)
   }
 
-  @Test("the Kept group fills from the home's next page, read on its ping, and stopping keeping takes the app out")
+  @Test("Favorites fills from the home's next page, read on its ping, and removing the favorite takes it out")
   func keptFillsOnThePing() async throws {
     let (_, feed, app) = try await live()
     #expect(Self.kept(feed).isEmpty)
@@ -138,21 +139,21 @@ struct AppsKeepTests {
     home.refusal = FieldProductError(kind: "INTERNAL", message: "the settings document did not write")
     // DESIGN.md §9 "Keep's words" (the pick; MA-3h, 2026-11-14): its fourth line
     let failed = await feed.mark(app, kept: true)
-    #expect(failed == "Couldn't keep Release notes.")
+    #expect(failed == "Couldn't add Release notes to Favorites.")
     // its fifth line
     let stopFailed = await feed.mark(app, kept: false)
-    #expect(stopFailed == "Couldn't stop keeping Release notes.")
+    #expect(stopFailed == "Couldn't remove Release notes from Favorites.")
     // past MADE_APP_LIMITS.INTENTS: the card's third line, the desk's (on the phone too, DESIGN.md §9)
     home.refusal = FieldProductError(
       kind: "RESOURCE_EXHAUSTED", message: "kept apps are full", details: .object(["limit": .int(4096)]))
     let full = await feed.mark(app, kept: true)
-    #expect(full == "You're keeping as many apps as VibeField holds. Stop keeping one to keep Release notes.")
+    #expect(full == "You have as many favorites as VibeField holds. Remove one to add Release notes.")
     // a home from before 3h: the card's first line, the desk's (on the phone too, DESIGN.md §9)
     home.refusal = FieldProductError(
       kind: "UNAVAILABLE", message: "no intent to write",
       details: .object(["service": .string("apps"), "state": .string("intent-unbuilt")]))
     let older = await feed.mark(app, kept: true)
-    #expect(older == "Keeping apps isn't ready yet.")
+    #expect(older == "Favorites aren't ready yet.")
     let titles = feed.reading.apps.map(\.title)
     #expect(titles == ["Release notes", "Sound board"])
     #expect(Self.kept(feed).isEmpty)
@@ -160,6 +161,6 @@ struct AppsKeepTests {
     let offline = AppsFeed()
     offline.attach(nil, home: "desk")
     let none = await offline.mark(app, kept: true)
-    #expect(none == "Couldn't keep Release notes.")
+    #expect(none == "Couldn't add Release notes to Favorites.")
   }
 }

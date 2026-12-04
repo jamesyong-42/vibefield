@@ -91,6 +91,54 @@ public enum ArtifactRootURL {
   }
 }
 
+/// A3 (2026-12-03) — an app's dealt icon (`DealtIcon`, contracts `dealt-icons.ts`, AP-D2 (a), AP-D3 (a)): the pattern and
+/// the palette it was dealt, the maker's glyph when it named one, and the desktop that serves the picture drawn. The
+/// phone never deals and never draws the shader: it fetches the picture (`dealtIconUrl`). Every part must be a plain
+/// path word (`[a-z0-9-]`), since the address is made from them; one that is not costs the deal, never the row.
+public struct DealtIcon: Sendable, Equatable {
+  public let pattern: String
+  public let palette: String
+  public let glyph: String?
+  public let servedBy: String?
+
+  public init?(json: JSONValue?) {
+    guard let pattern = json?["pattern"]?.stringValue, Self.isWord(pattern),
+      let palette = json?["palette"]?.stringValue, Self.isWord(palette)
+    else { return nil }
+    self.pattern = pattern
+    self.palette = palette
+    glyph = json?["glyph"]?.stringValue.flatMap { Self.isWord($0) ? $0 : nil }
+    servedBy = json?["servedBy"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  /// `DEALT_ICON.ENGINE`: the drawing's version, in every address.
+  public static let engine = 1
+  /// `DEALT_ICON.SIZES`: the served squares, in pixels.
+  public static let sizes = [64, 128, 256, 512]
+
+  /// `dealtIconSizeFor`: the smallest served square of at least `pixels`, else the largest.
+  public static func size(for pixels: Double) -> Int {
+    sizes.first { Double($0) >= pixels } ?? sizes[sizes.count - 1]
+  }
+
+  /// `dealtIconUrl`: `<previewsBase>icons/v1/<pattern>.<palette>[.<glyph>]/<px>.png`, never stored.
+  public func url(previewsBase: String, px: Int) -> String {
+    let root = previewsBase.hasSuffix("/") ? previewsBase : "\(previewsBase)/"
+    let face = [pattern, palette, glyph].compactMap { $0 }.joined(separator: ".")
+    return "\(root)icons/v\(Self.engine)/\(face)/\(px).png"
+  }
+
+  /// `[a-z][a-z0-9-]*`, at most 32: a word that can stand in a path.
+  static func isWord(_ word: String) -> Bool {
+    guard let first = word.unicodeScalars.first, word.utf8.count <= 32, (0x61...0x7A).contains(first.value) else {
+      return false
+    }
+    return word.unicodeScalars.allSatisfy {
+      (0x61...0x7A).contains($0.value) || (0x30...0x39).contains($0.value) || $0 == "-"
+    }
+  }
+}
+
 /// `IndexApp` — one app as the fold answers it: the SERVING row, with what the door joins.
 public struct IndexAppRow: Sendable, Equatable, Identifiable {
   /// `${device}:${appId}` of the serving row. Opaque: compared, never parsed.
@@ -125,6 +173,13 @@ public struct IndexAppRow: Sendable, Equatable, Identifiable {
   public let kept: Bool
   public let hidden: Bool
   public let openable: Bool
+  /// A3: its dealt icon (A2's `icon`); nil until it is dealt, or one this build cannot read.
+  public let icon: DealtIcon?
+  /// A3: shared right now through the public door (PB-2's `public: true`, AP-D9 (a)).
+  public let isPublic: Bool
+  /// A3: when the person last opened it from any of their devices, epoch ms, as the home records it (AP-D8 (a)'s
+  /// `openedAt`). Absent: never opened, or a home from before the record.
+  public let openedAt: Int64?
   public let unknownFields: [String]
 
   public var id: String { appKey }
@@ -157,6 +212,9 @@ public struct IndexAppRow: Sendable, Equatable, Identifiable {
     kept = object.bool("kept") == true
     hidden = object.bool("hidden") == true
     openable = object.bool("openable") == true
+    icon = DealtIcon(json: object.value("icon"))
+    isPublic = object.bool("public") == true
+    openedAt = object.int("openedAt").flatMap { $0 >= 0 ? $0 : nil }
     for known in ["rootSessionId", "byteLen", "digest", "nativeId", "description", "place"] {
       _ = object.value(known)
     }
