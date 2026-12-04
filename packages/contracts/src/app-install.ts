@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ARTIFACT_LIMITS, ArtifactId, MadeAppId } from "./artifacts";
+import { AppTarget } from "./app-target";
+import { ARTIFACT_LIMITS } from "./artifacts";
 import { DESKTOP_APP_ID } from "./registries";
 
 // IN-3 and IN-4 (2026-12-03; IN-D1 (a), IN-D2 (c), IN-D3 (a), AT-D2 (a)) — Install as App on the Mac. An installed app
@@ -48,18 +49,6 @@ export const CodeHashHex = z.string().regex(/^[0-9a-f]{40}$/);
 export type CodeHashHex = z.infer<typeof CodeHashHex>;
 
 const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
-
-/** The thing an installed app stands for, by the door its row comes from (the lead's ruling 1, 2026-12-04, R1 and R2;
- * AP-D1 (a) of Apps and Pages): an `app` is a row of the `artifact.*` doors (`ArtifactView`, by its `artifactId`), a
- * `page` a row of `index.apps.*` (`IndexApp`, a made app, by its `appId`). Both can be installed. This is publish's
- * `AppTarget` (PB-1/PB-2's union), declared here under the same name and NOT exported, until that one is under this
- * file: then this declaration goes and the import comes. Main hands the target back to the window's one open door as
- * it was given (a passthrough field the window adds rides along in main's record); the app's key, its bundle id and
- * its host file read the kind and the id alone. */
-const AppTarget = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
-  z.object({ kind: z.literal("page"), appId: MadeAppId }).passthrough(),
-]);
 
 /** The app a window holds, as the strip and the shelf know it: what it is and its title. A page's dealt face (R3) is
  * the installer's to ask for; an app's row may pass its own `icon` along (passthrough). */

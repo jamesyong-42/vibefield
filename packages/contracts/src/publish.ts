@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ARTIFACT_LIMITS, ArtifactId, ArtifactTitle, Blake3Hex, MadeAppId } from "./artifacts";
+import { AppTarget } from "./app-target";
+import { ARTIFACT_LIMITS, ArtifactId, ArtifactTitle, Blake3Hex } from "./artifacts";
 import { VibefieldAppManifest } from "./made-app-network";
 import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
 
@@ -281,16 +282,6 @@ export const ArtifactUnpublishOutput = z.object({ removed: z.boolean() }).passth
 export type ArtifactUnpublishOutput = z.infer<typeof ArtifactUnpublishOutput>;
 
 // ── PB-2 Share ──
-
-/** A thing of either kind, the track's one word for it (the lead's ruling 1, 2026-12-04, R1 and R2): an APP is a row
- * of the `artifact.*` doors (`artifactId`: a live server, a served folder, a published app); a PAGE is a row of
- * `index.apps.*` (`appId`, track MA: an agent's artifact). Every door and port that names "the thing" (Share, the mark,
- * the window, Install as App, the deal) takes this. */
-export const AppTarget = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
-  z.object({ kind: z.literal("page"), appId: MadeAppId }).passthrough(),
-]);
-export type AppTarget = z.infer<typeof AppTarget>;
 
 /** What a share opens: an `AppTarget`. A page shares only when VibeField holds its file; a page that lives only as a
  * link elsewhere has no door of ours. Kept as an alias, the name PB-2 first drew. */

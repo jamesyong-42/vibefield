@@ -1,5 +1,6 @@
 import {
   AGENT_CATALOG_READERS,
+  type AppTarget,
   ArtifactMarkTargetResult,
   type ArtifactView,
   type IndexApp,
@@ -20,12 +21,8 @@ import { madeAppAt } from "./made-apps";
 // - AP-D8 (a): Recent is what the person opened last on any device (`openedAt`, the home's record), newest first,
 //   favorites left out.
 
-/** The thing a star or an open names (the lead's ruling 1, R1): an APP by its `artifactId`, a PAGE by its `appId`.
- * `AppTarget`'s shape, declared here, the Mac shelf's port file, until PB-1's contracts are under this one (the mark
- * door's own name for it is contracts' `ArtifactMarkTarget`). */
-export type AppTarget =
-  | { readonly kind: "app"; readonly artifactId: string }
-  | { readonly kind: "page"; readonly appId: string };
+/** The thing a star or an open names: contracts' `AppTarget` (an APP by its `artifactId`, a PAGE by its `appId`). */
+export type { AppTarget };
 
 /** An app as the shelf draws it: an icon in an island's grid (AP-D1 (a) of Apps and Pages). Since AP-3 (2026-12-04)
  * the window's own apps reach it from the `artifact.*` doors (`shelfAppOf`); the catalog's fixture hands some. */

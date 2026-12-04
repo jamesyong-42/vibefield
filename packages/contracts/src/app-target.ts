@@ -4,8 +4,10 @@ import { ArtifactId, MadeAppId } from "./artifacts";
 // ── AP-2 (2026-12-04; the lead's ruling 1, R1) — the thing a door names: an APP (a row of the `artifact.*` doors,
 // `ArtifactView`, by its `artifactId`) or a PAGE (a row of `index.apps.*`, `IndexApp`, by its `appId`). ──
 //
-// PB-1's contracts export this same union under this name (with `ShareTarget` as its alias). It is declared here only
-// until those contracts stand in this tree: when they do, this file goes, and `appTargetKey` moves beside theirs.
+// The track's ONE declaration of it (the lead's ruling 1, R1 and R2): Share (`ShareTarget`, publish.ts, is its alias),
+// Install as App (`AppInstallRef.target`, app-install.ts) and the deal (`artifact.icon.deal`) all take this. The mark
+// door spells the same shape as `ArtifactMarkTarget` in artifacts.ts, which this file imports and so cannot be imported
+// by.
 
 export const AppTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
