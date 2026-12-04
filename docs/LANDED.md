@@ -72381,7 +72381,7 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   base. The last (`ios-r1-full-1`, at the phone's own tip): 14 of 17 runs green; FieldDesign's SparkStar stills (as at
   the base), FieldWeb's `w2` (as at the base) and FieldProduct's `RosterDialTests` timing row (2 of 8 runs under load;
   25 of 25 alone on the base and on the tip). No whole kit run has been made on the stacked tip.
-- **BEING BUILT (at these records; the lead flips this line at the land):** builder ios's account of the three suites
+- **BEING BUILT (at these records; the lead flips this line at the land):** the phone slice's account of the three suites
   still red on the kit's whole run (the kit's words, SparkStar's stills and FieldWeb's `w2`), read on the stacked tip.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
