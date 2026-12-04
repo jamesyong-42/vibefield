@@ -54,7 +54,7 @@ struct AppsOpenScreen: View {
       guard case .page(let url, let policy) = face else { return nil }
       return AnyView(
         AppsWebPage(
-          url: url, policy: policy, appId: thing.target.key, title: thing.title, mesh: mesh, reloads: reloads,
+          url: url, policy: policy, appId: thing.storeKey, title: thing.title, mesh: mesh, reloads: reloads,
           onFall: onFall,
           onColors: { colors = $0 }, onScroll: { fold.scrolled(to: $0) }
         )

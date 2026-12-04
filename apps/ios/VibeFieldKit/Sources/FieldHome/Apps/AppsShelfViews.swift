@@ -293,10 +293,10 @@ struct AppsShelfView: View {
             AppsPageCard(
               page: page, width: width,
               meta: AppsCardWords.meta(page, on: island.kind, projects: reading.projects, now: Date()),
-              starred: page.kept && island.kind != .favorites, away: shelf.away.contains(page.appKey), zoom: zoom,
-              source: AppsZoomSource.id(appKey: page.appKey, at: island.place, asked: asked),
-              onOpen: { open(.page(page), at: island.place) }, onKeep: { keep(.page(page), kept: $0) },
-              onAbout: { onAbout(.page(page)) })
+              starred: page.kept && island.kind != .favorites, away: shelf.away.contains(page.id), zoom: zoom,
+              source: AppsZoomSource.id(appKey: page.id, at: island.place, asked: asked),
+              onOpen: { open(page, at: island.place) }, onKeep: { keep(page, kept: $0) },
+              onAbout: { onAbout(page) })
           }
         }
         .padding(.top, island.apps.isEmpty ? 0 : AppsIsland.rowTop)

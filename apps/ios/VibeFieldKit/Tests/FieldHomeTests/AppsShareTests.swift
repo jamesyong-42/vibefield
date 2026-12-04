@@ -82,13 +82,16 @@ struct AppsShareTests {
   @Test("AP-4: an app is shared by its target, on its origin, which is always named")
   func appTargetParams() throws {
     let app = try ArtifactViewRow(json: AppsLive.row("live-1", origin: "mini"))
-    let params = AppsShareTarget.of(.app(app), sources: []).params
+    let appTarget = try #require(AppsShareTarget.of(.app(app), sources: []))
+    let params = appTarget.params
     #expect(params["target"]?["kind"]?.stringValue == "app")
     #expect(params["target"]?["artifactId"]?.stringValue == "live-1")
     #expect(params["target"]?["appId"] == nil)
     #expect(params["device"]?.stringValue == "mini")
     let page = try IndexAppRow(json: AppsWire.row("page-1"))
-    let home = AppsShareTarget.of(.page(page), sources: [try IndexAppsSource(json: AppsWire.source())]).params
+    let source = try IndexAppsSource(json: AppsWire.source())
+    let pageTarget = try #require(AppsShareTarget.of(.page(page), sources: [source]))
+    let home = pageTarget.params
     #expect(home["target"]?["kind"]?.stringValue == "page")
     #expect(home["device"] == nil, "a page on the home itself names no device")
   }

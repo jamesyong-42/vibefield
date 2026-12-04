@@ -162,6 +162,13 @@ enum AppsCardChrome {
   static let starInset: CGFloat = 7
   static let star: CGFloat = 14
   static let starDiscOpacity: Double = 0.55
+
+  /// AP-7d (2026-12-04; DESIGN.md §8 "The phone's Apps", a URL page): in the preview's place, §13's `link` at 22 (18 on a
+  /// small card) 6 over the site's host at 13/600 (11/600), both centred, 12 in from the sides.
+  static func linkGlyph(width: CGFloat) -> CGFloat { width < smallUnder ? 18 : 22 }
+  static func hostSize(width: CGFloat) -> CGFloat { width < smallUnder ? 11 : 13 }
+  static let linkGap: CGFloat = 6
+  static let linkSide: CGFloat = 12
 }
 
 /// The open app's one glass row, Safari's iOS 26 grammar at the bar's measure.

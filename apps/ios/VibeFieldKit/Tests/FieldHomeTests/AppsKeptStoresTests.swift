@@ -19,6 +19,7 @@ struct AppsKeptStoresTests {
   func keptStoresHeld() throws {
     var live = AppsFeed.Reading()
     live.phase = .live
+    live.livePhase = .live
     live.apps = [try IndexAppRow(json: AppsWire.row("a")), try IndexAppRow(json: AppsWire.row("b"))]
     #expect(Self.held(live, .page) == ["page:a", "page:b"])
     var clipped = live
@@ -32,7 +33,28 @@ struct AppsKeptStoresTests {
     #expect(Self.held(off, .page) == nil)
     var empty = AppsFeed.Reading()
     empty.phase = .live
+    empty.livePhase = .live
     #expect(Self.held(empty, .page) == [], "a home that answers no pages holds none")
+  }
+
+  @Test("AP-7d: a page's stores are both doors': History's pages and the published, proven only when both have answered")
+  func pagesOfBothDoors() throws {
+    var reading = AppsFeed.Reading()
+    reading.phase = .live
+    reading.apps = [try IndexAppRow(json: AppsWire.row("a"))]
+    reading.live = [
+      try ArtifactViewRow(json: AppsLive.row("x")),
+      try ArtifactViewRow(json: AppsLive.row("pub", published: AppsLive.pagePublished("pub"))),
+    ]
+    #expect(Self.held(reading, .page) == nil, "the apps' door not answered yet may hold a published page's store")
+    reading.livePhase = .live
+    let pageKey = "page:\(AppsLive.pageId("pub"))"
+    #expect(Self.held(reading, .page) == ["page:a", pageKey])
+    #expect(Self.held(reading, .app) == ["app:x"], "a published page is no app's store")
+    reading.livePhase = .refused
+    #expect(Self.held(reading, .page) == ["page:a"], "a home that does not offer the door has no published page here")
+    reading.livePhase = .unavailable
+    #expect(Self.held(reading, .page) == nil)
   }
 
   @Test("AP-4: the apps' door proves the apps on its own; a reading of one kind never speaks for the other's stores")

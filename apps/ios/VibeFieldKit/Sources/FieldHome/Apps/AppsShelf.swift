@@ -17,6 +17,11 @@ import Foundation
 // door), so it stands on that project's island, its icon before the island's pages, as a page stands by its project. An
 // app with none, or with a project this phone has no name for, stays on No project: an island is never drawn without
 // its name.
+// AP-7d (2026-12-04; AP-D1 of Apps and Pages as decided that day: an app and a page are two kinds, declared at
+// publish): the cards are every page, History's AND each row of the apps' door its publish declared a page
+// (`AppsThing.of`), newest first together; the icons are the apps' door's other rows. A published page stands on its
+// project's island by a published app's rule. A URL page (no file kept, only its link) is never greyed for its
+// desktop: the site does not need it.
 
 struct AppsShelf: Equatable {
   /// What the doors answered: every page walked, and the home's newest list of apps.
@@ -27,7 +32,8 @@ struct AppsShelf: Equatable {
     let clipped: Bool
   }
 
-  /// One island: a head, its apps as icons and its pages as cards.
+  /// One island: a head, its apps as icons and its pages as cards (History's and the published, `AppsThing`s whose
+  /// shape is a page).
   struct Island: Equatable, Identifiable {
     enum Kind: Equatable {
       case favorites
@@ -42,7 +48,7 @@ struct AppsShelf: Equatable {
     let kind: Kind
     let title: String
     let apps: [ArtifactViewRow]
-    let pages: [IndexAppRow]
+    let pages: [AppsThing]
 
     var id: String {
       switch kind {
@@ -120,7 +126,7 @@ struct AppsShelf: Equatable {
   let clipped: Bool
   /// The ids (`AppsThing.id`) of things whose desktop is away: listed and greyed, never dropped (DS-L8).
   let away: Set<String>
-  /// Every thing the shelf holds, once each: the apps newest first, then the pages newest first.
+  /// Every thing the shelf holds, once each: the apps newest first, then the pages (either kind) newest first.
   let things: [AppsThing]
 
   /// Every island, in the shelf's order.
@@ -134,23 +140,26 @@ struct AppsShelf: Equatable {
   ///   - here: the word for the answering desktop when the roster names none.
   init(reading: Reading, projects: [String: String], opened: [String], here: String) {
     var seen = Set<String>()
-    let pages = Self.newestFirst(reading.pages.filter { seen.insert($0.appKey).inserted })
-    let apps = AppsFeed.newestFirst(reading.apps)
+    let found = reading.pages.filter { seen.insert($0.appKey).inserted }.map(AppsThing.page)
+    let rows = AppsFeed.newestFirst(reading.apps).map(AppsThing.of)
+    let apps = rows.compactMap(\.app)
+    // every page, History's and the published, newest first together; History's first on a tie
+    let pages = Self.newestFirst(found + rows.filter { $0.shape == .page })
     let sources = reading.sources
-    things = apps.map(AppsThing.app) + pages.map(AppsThing.page)
+    things = apps.map(AppsThing.app) + pages
 
-    func island(_ kind: Island.Kind, _ title: String, apps: [ArtifactViewRow], pages: [IndexAppRow]) -> Island? {
+    func island(_ kind: Island.Kind, _ title: String, apps: [ArtifactViewRow], pages: [AppsThing]) -> Island? {
       let made = Island(kind: kind, title: title, apps: apps, pages: pages)
       return made.isEmpty ? nil : made
     }
 
-    // Each project's apps and pages, by the project their row names (a page's `projectKey`, a published app's
-    // `published.projectKey`), only for a project this phone has a name for. The islands stand newest first by the
-    // newest thing of either kind on each.
-    var pagesOf: [String: [IndexAppRow]] = [:]
+    // Each project's apps and pages, by the project their row names (a History page's `projectKey`, a published
+    // thing's `published.projectKey`), only for a project this phone has a name for. The islands stand newest first by
+    // the newest thing of either kind on each.
+    var pagesOf: [String: [AppsThing]] = [:]
     var appsOf: [String: [ArtifactViewRow]] = [:]
     var newestOf: [String: Int64] = [:]
-    var loosePages: [IndexAppRow] = []
+    var loosePages: [AppsThing] = []
     var looseApps: [ArtifactViewRow] = []
     for page in pages {
       guard let key = page.projectKey, projects[key] != nil else {
@@ -158,7 +167,7 @@ struct AppsShelf: Equatable {
         continue
       }
       pagesOf[key, default: []].append(page)
-      newestOf[key] = max(newestOf[key] ?? .min, MadeAppFacts.at(page))
+      newestOf[key] = max(newestOf[key] ?? .min, page.at)
     }
     for app in apps {
       guard let key = app.published?.projectKey, projects[key] != nil else {
@@ -176,11 +185,11 @@ struct AppsShelf: Equatable {
     favorites = island(.favorites, Self.favoritesHead, apps: apps.filter(\.kept), pages: pages.filter(\.kept))
     recent = Self.recent(things: things, opened: opened)
     self.projects = projectOrder.compactMap { key in
-      let rows = pagesOf[key] ?? []
+      let cards = pagesOf[key] ?? []
       let made = appsOf[key] ?? []
       // the island's ink is its project's: a page's first, else a published app's (the home joined both)
-      let ink = rows.compactMap(\.ink).first ?? made.compactMap { $0.published?.ink }.first
-      return island(.project(key: key, ink: ink), projects[key] ?? "", apps: made, pages: rows)
+      let ink = cards.compactMap(\.ink).first ?? made.compactMap { $0.published?.ink }.first
+      return island(.project(key: key, ink: ink), projects[key] ?? "", apps: made, pages: cards)
     }
     noProject = island(.noProject, Self.noProjectHead, apps: looseApps, pages: loosePages)
     foot = Self.foot(apps: apps, pages: pages, sources: sources, here: here)
@@ -188,9 +197,17 @@ struct AppsShelf: Equatable {
       "\(MadeAppFacts.desktop($0, here: here)) is still reading its history"
     }
     clipped = reading.clipped
-    away = Set(
-      pages.filter { MadeAppFacts.away(MadeAppFacts.source(of: $0, in: sources)) }.map(\.appKey)
-        + apps.filter(Self.away).map { AppsThing.app($0).id })
+    away = Set(things.filter { Self.away($0, sources: sources) }.map(\.id))
+  }
+
+  /// Whether a thing's desktop is away (DS-L8): listed and greyed, never dropped. A History page by its desktop's
+  /// standing, a row of the apps' door by its origin; a URL page never, since the site does not need its desktop.
+  static func away(_ thing: AppsThing, sources: [IndexAppsSource]) -> Bool {
+    if thing.isURLPage { return false }
+    switch thing {
+    case .page(let page): return MadeAppFacts.away(MadeAppFacts.source(of: page, in: sources))
+    case .app(let row), .published(let row): return away(row)
+    }
   }
 
   /// An app whose desktop does not answer: greyed and listed, as a page of an asleep desktop is (DS-L8).
@@ -224,9 +241,9 @@ struct AppsShelf: Equatable {
     return things.filter { $0.title.localizedCaseInsensitiveContains(words) }
   }
 
-  /// The field's answer as an island with no head: the apps that match, then the pages.
+  /// The field's answer as an island with no head: the apps that match, then the pages of either kind.
   static func matched(_ things: [AppsThing]) -> Island {
-    Island(kind: .matched, title: "", apps: things.compactMap(\.app), pages: things.compactMap(\.page))
+    Island(kind: .matched, title: "", apps: things.compactMap(\.app), pages: things.filter { $0.shape == .page })
   }
 
   /// Search's strip and the pull's pour (MA-D7, §8): four icons, an app opened on this phone heading them and the
@@ -251,6 +268,14 @@ struct AppsShelf: Equatable {
     }.map(\.element)
   }
 
+  /// Things newest first by their day (`AppsThing.at`), the order handed in breaking a tie.
+  private static func newestFirst(_ things: [AppsThing]) -> [AppsThing] {
+    things.enumerated().sorted { first, second in
+      let (a, b) = (first.element.at, second.element.at)
+      return a != b ? a > b : first.offset < second.offset
+    }.map(\.element)
+  }
+
   /// AP-D8 (a): what was opened last, newest first, favorites left out, apps and pages alike. Nothing
   /// opened is no Recent: a thing an agent just made waits on its project's island, which rises to the top as the
   /// newest.
@@ -260,7 +285,7 @@ struct AppsShelf: Equatable {
     var shown = Set<String>()
     let rows = opened.compactMap { byKey[$0] }.filter { !$0.kept && shown.insert($0.id).inserted }
     let apps = Array(rows.compactMap(\.app).prefix(recentApps))
-    let pages = Array(rows.compactMap(\.page).prefix(recentPages))
+    let pages = Array(rows.filter { $0.shape == .page }.prefix(recentPages))
     let island = Island(kind: .recent, title: recentHead, apps: apps, pages: pages)
     return island.isEmpty ? nil : island
   }
@@ -268,14 +293,16 @@ struct AppsShelf: Equatable {
   /// §9: "142 apps on 2 desktops · mini is asleep — 23 of its apps wait for it". The counts are the rows this phone
   /// holds: a source's `rows` counts its desktop's rows before the fold, so a sum would count a shared page twice.
   /// A3: pages are counted as pages ("3 apps and 12 pages on 2 desktops"); a shelf of one shape names that one alone.
-  /// AP-3: the desktops are every one a page's source or an app's origin names.
+  /// AP-3: the desktops are every one a page's source or an app's origin names. AP-7d: a published page is a page, on
+  /// its origin; a URL page waits for no desktop.
   private static func foot(
-    apps: [ArtifactViewRow], pages: [IndexAppRow], sources: [IndexAppsSource], here: String
+    apps: [ArtifactViewRow], pages: [AppsThing], sources: [IndexAppsSource], here: String
   ) -> String {
     let desktops = Set(sources.map(\.device)).union(apps.map(\.originDeviceId))
+      .union(pages.compactMap { $0.published?.originDeviceId })
     var parts = ["\(things(apps: apps.count, pages: pages.count)) on \(counted(desktops.count, "desktop"))"]
     for source in sources where source.state == .asleep {
-      let waitingPages = pages.filter { $0.device == source.device }.count
+      let waitingPages = pages.filter { !$0.isURLPage && Self.device(of: $0) == source.device }.count
       let waitingApps = apps.filter { $0.originDeviceId == source.device }.count
       guard waitingPages + waitingApps > 0 else { continue }
       let desktop = MadeAppFacts.desktop(source, here: here)
@@ -284,6 +311,14 @@ struct AppsShelf: Equatable {
       parts.append("\(desktop) is asleep — \(of) \(verb) for it")
     }
     return parts.joined(separator: " · ")
+  }
+
+  /// The desktop a page is on: a History page's serving desktop, a published one's origin.
+  private static func device(of page: AppsThing) -> String? {
+    switch page {
+    case .page(let row): row.device
+    case .app(let row), .published(let row): row.originDeviceId
+    }
   }
 
   /// "3 apps and 12 pages", "12 pages", or "0 apps" for none; with `of`, "23 of its apps" and "2 of its apps and pages".

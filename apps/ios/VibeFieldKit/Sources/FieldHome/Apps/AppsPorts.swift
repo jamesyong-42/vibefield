@@ -51,9 +51,9 @@ enum AppsRecentSource {
     return recorded.sorted { $0.at > $1.at }.map(\.key).filter { seen.insert($0).inserted }
   }
 
-  /// The same, over a feed's reading: its pages and its apps.
+  /// The same, over a feed's reading: its pages and the apps' door's rows, each as its publish declared it.
   static func opened(phone: [String], reading: AppsFeed.Reading) -> [String] {
-    opened(phone: phone, things: reading.apps.map(AppsThing.page) + reading.live.map(AppsThing.app))
+    opened(phone: phone, things: reading.apps.map(AppsThing.page) + reading.live.map(AppsThing.of))
   }
 }
 
@@ -88,10 +88,31 @@ struct AppsDealtPicture: Equatable {
   }
 }
 
+/// AP-7d (2026-12-04) — where a published page's preview is fetched from: the still its desktop drew of it, under its
+/// own listener (`ArtifactView.thumbnailUrl`, which the home binds beside the row's URL). Nil with no still, or one that
+/// does not stand under the row's own bound URL: then its card is the fill. A URL page has neither.
+struct AppsServedPreview: Equatable {
+  let url: String
+  /// Its key in the phone's cache: the SHA-256 of its address, which names its revision (`?v=`).
+  let key: String
+
+  static func of(_ row: ArtifactViewRow) -> AppsServedPreview? {
+    guard let root = row.url, let url = row.thumbnailUrl else { return nil }
+    let base = root.hasSuffix("/") ? String(root.dropLast()) : root
+    guard url.hasPrefix("\(base)\(ArtifactViewRow.previewRoute)/") else { return nil }
+    let key = SHA256.hash(data: Data(url.utf8)).map { String(format: "%02x", $0) }.joined()
+    return AppsServedPreview(url: url, key: key)
+  }
+}
+
 /// A4 — which things a reading proves the phone still holds, for their kept stores (`WebAppStores`), each kind by its
 /// own door: only a complete live reading of that door proves it. A walk the phone clipped, a library still reading, a
 /// home that does not answer, or answered what this build cannot read, proves nothing of its kind, and no store of that
 /// kind goes on it. A store's key is its thing's target key (`AppTarget.key`).
+/// AP-7d (2026-12-04): a page's stores are kept by two doors now, History's pages (`index.apps.*`) and the pages the
+/// apps' door's publishes declared, both keyed `page:<appId>`, which cannot be told apart by key. So the pages' proof
+/// stands only when both doors have answered whole (a home that does not offer the apps' door to this phone has no
+/// published page this phone could have opened), and holds the pages of both.
 enum AppsKeptStores {
   /// One kind's proof: the keys it holds, and the stores it speaks for.
   struct Proof: Equatable {
@@ -110,11 +131,16 @@ enum AppsKeptStores {
 
   static func proofs(_ reading: AppsFeed.Reading) -> [Proof] {
     var proofs: [Proof] = []
-    if reading.phase == .live, !reading.clipped {
-      proofs.append(Proof(shape: .page, held: Set(reading.apps.map { AppTarget.page(appId: $0.appId).key })))
+    let rows = reading.live.map(AppsThing.of)
+    let liveAnswered = reading.livePhase == .live || reading.livePhase == .refused
+    if reading.phase == .live, !reading.clipped, liveAnswered {
+      let found = reading.apps.map { AppTarget.page(appId: $0.appId).key }
+      let published = reading.livePhase == .live ? rows.filter { $0.shape == .page }.map(\.storeKey) : []
+      proofs.append(Proof(shape: .page, held: Set(found + published)))
     }
     if reading.livePhase == .live {
-      proofs.append(Proof(shape: .app, held: Set(reading.live.map { AppTarget.app(artifactId: $0.artifactId).key })))
+      let apps = rows.compactMap(\.app).map { AppTarget.app(artifactId: $0.artifactId).key }
+      proofs.append(Proof(shape: .app, held: Set(apps)))
     }
     return proofs
   }

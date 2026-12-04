@@ -98,7 +98,9 @@ enum AppOpen {
     app.originDeviceName.isEmpty ? "its desktop" : app.originDeviceName
   }
 
-  static func answer(_ app: ArtifactViewRow) -> LiveAnswer {
+  /// AP-7d (2026-12-04): a published page's row opens by the same rule, and its words say "page" where an app's say
+  /// "app" (`noun`).
+  static func answer(_ app: ArtifactViewRow, noun: String = "app") -> LiveAnswer {
     let desktop = desktop(of: app)
     if !app.originOnline || app.availability == .offline { return .refused(cantReach(desktop)) }
     switch app.availability {
@@ -107,11 +109,11 @@ enum AppOpen {
     case .starting:
       return .refused(MadeAppFacts.Why(title: "Starting on \(desktop)", detail: "Open it again in a moment."))
     case .removing:
-      return .refused(MadeAppFacts.Why(title: "This app is being removed", detail: nil))
+      return .refused(MadeAppFacts.Why(title: "This \(noun) is being removed", detail: nil))
     case .sourceUnavailable:
-      return .refused(MadeAppFacts.Why(title: "\(desktop) can't serve this app right now", detail: nil))
+      return .refused(MadeAppFacts.Why(title: "\(desktop) can't serve this \(noun) right now", detail: nil))
     case .error:
-      return .refused(MadeAppFacts.Why(title: "\(desktop) couldn't start this app", detail: nil))
+      return .refused(MadeAppFacts.Why(title: "\(desktop) couldn't start this \(noun)", detail: nil))
     case .offline, .unknown:
       return .refused(cantReach(desktop))
     }

@@ -55,7 +55,8 @@ struct AppsAppIcon: View {
 }
 
 /// The icon a thing wears where either kind can stand (the frame's capsule and its honest screen): an app's dealt
-/// picture, a page's preview crop.
+/// picture, a page's preview crop. AP-7d (2026-12-04): a published page wears the fallback squircle with its initial,
+/// never a dealt picture (its row is read with none), as a History page with no preview does.
 struct AppsThingIcon: View {
   let thing: AppsThing
   let side: CGFloat
@@ -64,6 +65,7 @@ struct AppsThingIcon: View {
     switch thing {
     case .app(let app): AppsAppIcon(app: app, side: side)
     case .page(let page): AppIconView(app: page, side: side)
+    case .published(let row): AppsAppIcon(app: row, side: side)
     }
   }
 }

@@ -135,13 +135,17 @@ final class AppsFeed {
   /// AP-3 — the star on a thing of either kind. A page keeps the door's first form, `{foldKey,
   /// kept}`, which every home answers; an app is named by its target, `{target: {kind: "app", artifactId}, kept}`, the
   /// door's second form, and the home sends the whole list again with the app's `kept` moved.
+  /// AP-7d (2026-12-04): a published page is named by its target too, `{kind: "page", appId: pageId}`; one whose id
+  /// this build could not read cannot be named, and the star says it did not take.
   func mark(_ thing: AppsThing, kept: Bool) async -> String? {
-    guard let door else { return AppsKeepWords.failed(nil, kept: kept, title: thing.title, shape: thing.shape) }
     let params: JSONValue
-    switch thing {
-    case .page(let page): params = .object(["foldKey": .string(page.foldKey), "kept": .bool(kept)])
-    case .app: params = .object(["target": thing.target.json, "kept": .bool(kept)])
+    switch (thing, thing.target) {
+    case (.page(let page), _): params = .object(["foldKey": .string(page.foldKey), "kept": .bool(kept)])
+    case (.app, let target?), (.published, let target?): params = .object(["target": target.json, "kept": .bool(kept)])
+    case (.app, nil), (.published, nil):
+      return AppsKeepWords.failed(nil, kept: kept, title: thing.title, shape: thing.shape)
     }
+    guard let door else { return AppsKeepWords.failed(nil, kept: kept, title: thing.title, shape: thing.shape) }
     do {
       _ = try await door.call("artifact.mark", params: params)
       return nil
@@ -155,10 +159,15 @@ final class AppsFeed {
   /// once; a home that does not take it costs Recent that open and nothing else, and the phone's own ledger still holds
   /// it. A page needs nothing: its `artifact.open` is recorded at the home.
   func opened(_ app: ArtifactViewRow) async {
-    guard let door else { return }
-    let params: JSONValue = .object([
-      "target": AppTarget.app(artifactId: app.artifactId).json, "opened": .bool(true),
-    ])
+    await opened(.app(app))
+  }
+
+  /// AP-7d (2026-12-04) — the same for anything the phone opens itself, with no `artifact.open` passing the home: an
+  /// app or a published page from its row's address, and a URL page in Safari, History's (`{kind: "page", appId}`)
+  /// included. A thing with no target is not recorded. A History page that opens in the frame needs nothing.
+  func opened(_ thing: AppsThing) async {
+    guard let door, let target = thing.target else { return }
+    let params: JSONValue = .object(["target": target.json, "opened": .bool(true)])
     _ = try? await door.call("artifact.mark", params: params)
   }
 

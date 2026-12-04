@@ -26,12 +26,22 @@ struct AppsHonest: Equatable {
 
   /// AP-4 — an app's own honest screen: what its row says of opening it, or, when it could open, that this phone
   /// cannot run it yet (a build without the web host). An app has no hosted link.
-  static func of(app: ArtifactViewRow) -> AppsHonest {
-    guard case .refused(let why) = AppOpen.answer(app) else {
+  static func of(app: ArtifactViewRow, noun: String = "app") -> AppsHonest {
+    guard case .refused(let why) = AppOpen.answer(app, noun: noun) else {
       return AppsHonest(title: cannotRunYet, detail: nil, act: nil)
     }
     return AppsHonest(title: why.title, detail: why.detail, act: nil)
   }
+
+  /// AP-7d (2026-12-04) — a published page's own honest screen: its row's words, said of a page. A URL page whose link
+  /// this build cannot read cannot open anywhere, and says so (‹to pick: its words›).
+  static func of(published row: ArtifactViewRow) -> AppsHonest {
+    if row.kind == ArtifactViewRow.linkKind { return AppsHonest(title: unreadableLink, detail: nil, act: nil) }
+    return of(app: row, noun: "page")
+  }
+
+  /// A URL page with no link this build can read.
+  static let unreadableLink = "This page's link can't be opened"
 
   static func of(_ app: IndexAppRow, sources: [IndexAppsSource], here: String) -> AppsHonest {
     let source = MadeAppFacts.source(of: app, in: sources)
@@ -71,7 +81,9 @@ struct AppsAbout: Equatable {
       // mid-sentence, is lower-case
       desktop: "on \(inSentence)",
       at: MadeAppFacts.at(app),
-      noPreview: app.preview == nil ? noPreviewLine(app.previewState, desktop: inSentence) : nil)
+      // AP-7d (2026-12-04): a URL page never has a preview (VibeField keeps no file of it), so it says no line
+      noPreview: app.preview == nil && app.pageSource != .url
+        ? noPreviewLine(app.previewState, desktop: inSentence) : nil)
   }
 
   /// AP-4 — About an app: no maker (its row names none), its desktop and the day it was published. AP-3 (2026-12-04):

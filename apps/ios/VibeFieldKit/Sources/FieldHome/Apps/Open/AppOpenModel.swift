@@ -99,14 +99,21 @@ final class AppOpenModel {
   /// the open at the home.
   @discardableResult
   func open(app: ArtifactViewRow) -> Bool {
+    open(row: .app(app))
+  }
+
+  /// AP-7d (2026-12-04) — the same for a row of the apps' door of either kind: an app, or a page its publish declared
+  /// one, which opens in the frame as a page does, from the address its row holds. The phases name it by its id.
+  @discardableResult
+  func open(row thing: AppsThing) -> Bool {
     generation += 1
-    let key = AppsThing.app(app).id
+    let key = thing.id
     warm.expire(now: now())
-    guard opensApps else {
+    guard let app = thing.row, opensApps else {
       refuse(key, AppOpen.cannotRun, act: nil)
       return false
     }
-    switch AppOpen.answer(app) {
+    switch AppOpen.answer(app, noun: thing.shape == .page ? "page" : "app") {
     case .serving(let url, let policy):
       kept = (key, url, policy)
       warm.opened(key)

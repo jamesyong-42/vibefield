@@ -1600,20 +1600,29 @@ public struct HomeScreen: View {
   }
 
   /// AP-4 — a thing of either kind zooms open: its open key heads the phone's ledger, and its open begins.
+  /// AP-7d (2026-12-04): a URL page never opens in the frame. Its link opens in Safari itself, its open key heads the
+  /// phone's ledger, and the home records the open (`artifact.mark {target, opened: true}`), so Recent holds it; no zoom.
   private func openThing(_ thing: AppsThing) {
+    if let link = thing.link, let url = URL(string: link) {
+      appsDoor.opened(thing.openKey)
+      openURL(url)
+      Task { @MainActor in await apps.opened(thing) }
+      return
+    }
     appsDoor.zoom(thing.openKey)
     switch thing {
     case .page(let page): startOpen(page)
-    case .app(let app): startOpen(app)
+    case .app, .published: startOpen(row: thing)
     }
   }
 
   /// AP-4 — an app opens from the address its row holds; once it serves, the home records the open
-  /// (`artifact.mark {target, opened: true}`), so Recent holds it on every device.
-  private func startOpen(_ app: ArtifactViewRow) {
+  /// (`artifact.mark {target, opened: true}`), so Recent holds it on every device. AP-7d: so does a page its publish
+  /// declared one, in the frame as a page.
+  private func startOpen(row thing: AppsThing) {
     guard appsOpensHere else { return }
-    guard appOpen.open(app: app) else { return }
-    Task { @MainActor in await apps.opened(app) }
+    guard appOpen.open(row: thing) else { return }
+    Task { @MainActor in await apps.opened(thing) }
   }
 
   /// MA-5b-1 — the app's desktop is asked as its screen zooms open; where no app opens, nothing is asked.
@@ -1685,11 +1694,11 @@ public struct HomeScreen: View {
     appsPreviewsArmed ? AppsIconSource(previews: appsPreviews, sources: apps.reading.sources) : nil
   }
 
-  /// The thing the zoom stands on, by its open key: a page's fold key or an app's target key.
+  /// The thing the zoom stands on, by its open key: a page's fold key, or an app's or a published page's target key.
   private var appsZoomThing: AppsThing? {
     guard let key = appsDoor.zoomKey else { return nil }
     if let page = apps.reading.apps.first(where: { $0.foldKey == key }) { return .page(page) }
-    return apps.reading.live.first { AppsThing.app($0).openKey == key }.map(AppsThing.app)
+    return apps.reading.live.lazy.map(AppsThing.of).first { $0.openKey == key }
   }
 
   private var appsZoomShows: Binding<Bool> {
@@ -1703,7 +1712,7 @@ public struct HomeScreen: View {
 
   private func appsAbout(_ thing: AppsThing) -> AppsAbout {
     switch thing {
-    case .app(let app):
+    case .app(let app), .published(let app):
       return AppsAbout.of(app: app, projects: apps.reading.projects)
     case .page(let app):
       return AppsAbout.of(
@@ -1729,9 +1738,7 @@ public struct HomeScreen: View {
         // A4: the star is Keep renamed (AW-D7 (a)); the card asks the home, which asks the thing's Mac (PB-D8 (a)).
         // AP-4: either kind.
         onStar: { await apps.mark(thing, kept: $0) },
-        makeShare: {
-          AppsShareModel(door: AppsHomeShareDoor(door: shareDoor), target: AppsShareTarget.of(thing, sources: sources))
-        },
+        makeShare: appsShare(thing, sources: sources, door: shareDoor),
         agent: thing.page.flatMap(appsAgentLabel), foot: about.cardFoot,
         // AP-4: a published app's kept versions, asked of its own desktop through the home (PB-1)
         makeVersions: appsVersions(thing, door: shareDoor)
@@ -1739,6 +1746,15 @@ public struct HomeScreen: View {
       .environment(\.appsIconSource, appsIconSource)
       .appsZoomDestination(sourceID: thing.id, in: appsZoom, reduced: reduceMotion)
     }
+  }
+
+  /// The card's Share, asked of the thing's Mac through the home (PB-D8 (a)). AP-7d (2026-12-04): nil for a published
+  /// page whose target this build could not read, which nothing can share.
+  private func appsShare(
+    _ thing: AppsThing, sources: [IndexAppsSource], door: (any ChatDoor)?
+  ) -> (@MainActor () -> AppsShareModel)? {
+    guard let target = AppsShareTarget.of(thing, sources: sources) else { return nil }
+    return { @MainActor in AppsShareModel(door: AppsHomeShareDoor(door: door), target: target) }
   }
 
   /// AP-4 — ⋯'s Versions, for a published app alone.
@@ -1750,7 +1766,7 @@ public struct HomeScreen: View {
   /// The desktop a thing is on, as its row and the roster name it.
   private func appsDesktop(_ thing: AppsThing) -> String {
     switch thing {
-    case .app(let app): AppOpen.desktop(of: app)
+    case .app(let app), .published(let app): AppOpen.desktop(of: app)
     case .page(let page):
       MadeAppFacts.desktop(MadeAppFacts.source(of: page, in: apps.reading.sources), here: Self.appsHere)
     }
@@ -1760,6 +1776,7 @@ public struct HomeScreen: View {
   private func appsHonest(_ thing: AppsThing) -> AppsHonest {
     switch thing {
     case .app(let app): AppsHonest.of(app: app)
+    case .published(let row): AppsHonest.of(published: row)
     case .page(let page): AppsHonest.of(page, sources: apps.reading.sources, here: Self.appsHere)
     }
   }

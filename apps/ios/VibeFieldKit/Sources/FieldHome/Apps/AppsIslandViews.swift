@@ -185,7 +185,7 @@ struct AppsSeal: View {
           switch maker {
           case .agent(let mark, _):
             AgentGlyph(mark: mark, letterSize: side * 0.5)
-          case .file:
+          case .file, .someAgent:
             FieldGlyph(.document, size: side * AppsCardChrome.sealMark)
           }
         }
@@ -244,10 +244,72 @@ struct AppsPreviewImage: View {
   }
 }
 
+/// AP-7d (2026-12-04) — a published page's preview: the still its desktop drew of it, served under its own listener
+/// (`AppsServedPreview`), aspect-filled from its top; the fill until it stands.
+struct AppsServedPreviewImage: View {
+  let row: ArtifactViewRow
+
+  @Environment(\.appsIconSource) private var source
+  @State private var image: UIImage?
+
+  private var still: AppsServedPreview? { AppsServedPreview.of(row) }
+  private var held: Data? { still.flatMap { source?.previews.images[$0.key] } }
+
+  var body: some View {
+    Rectangle()
+      .fill(ChromePalette.fill)
+      .overlay(alignment: .top) {
+        if let image {
+          Image(uiImage: image)
+            .resizable()
+            .scaledToFill()
+        }
+      }
+      .clipped()
+      .task(id: "\(still?.key ?? "")|\(source == nil ? 0 : 1)") { await want() }
+      .onChange(of: held, initial: true) { _, bytes in image = bytes.flatMap(UIImage.init(data:)) }
+      .accessibilityHidden(true)
+  }
+
+  private func want() async {
+    guard let source, let still else { return }
+    await source.previews.want(digest: still.key, url: still.url)
+  }
+}
+
+/// AP-7d (2026-12-04; DESIGN.md §8 "The phone's Apps", a URL page) — a URL page's face in its preview's place: the fill
+/// holding §13's `link` over the site's host. It has no preview: VibeField keeps no file of it.
+struct AppsLinkFace: View {
+  /// The site's host, read from its link (`MadeAppFacts.host`); nil draws the glyph alone.
+  let host: String?
+  let width: CGFloat
+
+  var body: some View {
+    Rectangle()
+      .fill(ChromePalette.fill)
+      .overlay {
+        VStack(spacing: AppsCardChrome.linkGap) {
+          FieldGlyph(.link, size: AppsCardChrome.linkGlyph(width: width))
+          if let host {
+            Text(host)
+              .font(ChromeType.sans(AppsCardChrome.hostSize(width: width), .semibold))
+              .lineLimit(1)
+              .truncationMode(.tail)
+          }
+        }
+        .foregroundStyle(ChromePalette.inkSecondary)
+        .padding(.horizontal, AppsCardChrome.linkSide)
+      }
+      .accessibilityHidden(true)
+  }
+}
+
 /// A page on the shelf (AP-D1 (a)): its preview with the seal, the star and the globe, its title and its line, and the
-/// long press an icon has.
+/// long press an icon has. AP-7d (2026-12-04): a page of either kind (History's, or one its publish declared a page):
+/// History's wears its preview crop from its desktop's previews, a published one the still under its own listener, and
+/// a URL page its link's face (`AppsLinkFace`) and never the globe.
 struct AppsPageCard: View {
-  let page: IndexAppRow
+  let page: AppsThing
   let width: CGFloat
   let meta: String
   /// A favorite page wears its star where it stands outside Favorites.
@@ -285,17 +347,30 @@ struct AppsPageCard: View {
     .buttonStyle(AppsPressStyle())
     .contentShape(.contextMenuPreview, shape)
     .contextMenu {
-      ForEach(AppsTileAct.of(page), id: \.self) { act in
+      ForEach(AppsTileAct.of(kept: page.kept), id: \.self) { act in
         Button(act.word) { perform(act) }
       }
     }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(page.title)
+    // a URL page leaves VibeField for its site, as a link does (AP-7d)
+    .accessibilityAddTraits(page.isURLPage ? .isLink : [])
+  }
+
+  @ViewBuilder private var face: some View {
+    if page.isURLPage {
+      AppsLinkFace(host: MadeAppFacts.host(page.link), width: width)
+    } else {
+      switch page {
+      case .page(let row): AppsPreviewImage(app: row)
+      case .published(let row), .app(let row): AppsServedPreviewImage(row: row)
+      }
+    }
   }
 
   private func preview(shape: RoundedRectangle) -> some View {
     let height = width / AppsCardChrome.aspect
-    return AppsPreviewImage(app: page)
+    return face
       .frame(width: width, height: height)
       .clipShape(shape)
       .overlay { shape.strokeBorder(ChromePalette.separator, lineWidth: AppIcon.hairline) }
@@ -314,7 +389,8 @@ struct AppsPageCard: View {
         }
       }
       .overlay(alignment: .bottomTrailing) {
-        if facts.isPublic(.page(page)) {
+        // a URL page is never shared (VibeField holds no file of it), so it never wears the globe
+        if !page.isURLPage, facts.isPublic(page) {
           let inset = AppsCardChrome.globeInset(width: width)
           AppsGlobeSticker(side: AppsCardChrome.globe(width: width))
             .padding(.trailing, inset)
@@ -411,14 +487,23 @@ enum AppsCardWords {
     _ row: IndexAppRow, on kind: AppsShelf.Island.Kind, projects: [String: String], now: Date,
     calendar: Calendar = .current, locale: Locale = .current
   ) -> String {
+    meta(.page(row), on: kind, projects: projects, now: now, calendar: calendar, locale: locale)
+  }
+
+  /// AP-7d (2026-12-04): the same for a page of either kind, by its project and its day (`AppsThing`).
+  static func meta(
+    _ page: AppsThing, on kind: AppsShelf.Island.Kind, projects: [String: String], now: Date,
+    calendar: Calendar = .current, locale: Locale = .current
+  ) -> String {
     switch kind {
     case .favorites, .recent, .matched:
-      if let name = row.projectKey.flatMap({ projects[$0] }) { return name }
-      return day(row, now: now, calendar: calendar, locale: locale)
+      if let name = page.projectKey.flatMap({ projects[$0] }) { return name }
+      return day(at: page.at, now: now, calendar: calendar, locale: locale)
     case .project, .noProject:
-      return day(row, now: now, calendar: calendar, locale: locale)
+      return day(at: page.at, now: now, calendar: calendar, locale: locale)
     }
   }
+
 
   /// "Today", "Yesterday", else the day as "Nov 28" (with its year when it is not this year's).
   static func day(_ row: IndexAppRow, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {

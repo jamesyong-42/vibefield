@@ -84,13 +84,16 @@ struct AppsShareTarget: Equatable, Sendable {
 
   /// A page on the desktop that serves it, or an app on its origin. An app's origin is always named: the phone does not
   /// know which desktop its home is by id, and the home serves a call routed to itself as its own.
-  static func of(_ thing: AppsThing, sources: [IndexAppsSource]) -> AppsShareTarget {
+  /// AP-7d (2026-12-04): a published page as an app is, on its origin, by its page target; nil for one whose target
+  /// this build could not read, which nothing can share.
+  static func of(_ thing: AppsThing, sources: [IndexAppsSource]) -> AppsShareTarget? {
+    guard let target = thing.target else { return nil }
     switch thing {
     case .page(let page):
       let isSelf = MadeAppFacts.source(of: page, in: sources)?.isSelf ?? false
-      return AppsShareTarget(target: thing.target, device: isSelf ? nil : page.device)
-    case .app(let app):
-      return AppsShareTarget(target: thing.target, device: app.originDeviceId)
+      return AppsShareTarget(target: target, device: isSelf ? nil : page.device)
+    case .app(let row), .published(let row):
+      return AppsShareTarget(target: target, device: row.originDeviceId)
     }
   }
 
