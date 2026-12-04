@@ -1,0 +1,75 @@
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { APP_INSTALL, InstalledAppRecord, InstalledAppsRecord } from "@vibefield/contracts";
+
+// IN-3 (2026-12-03) — main's record of the apps it wrote (contracts `InstalledAppsRecord`), one file in the user root.
+// It is the ONE answer to "is this app VibeField's": IN-4 gives a window only to a connecting app this record names, by
+// the code hash it holds, and the writer touches nothing in the apps folder it does not name. A tolerant reader: an
+// entry this build cannot read is dropped (the caller logs how many), and its bundle is left on disk as it is.
+
+export interface RecordRead {
+  apps: InstalledAppRecord[];
+  /** entries that did not parse, or past APP_INSTALL.APPS_MAX */
+  dropped: number;
+  /** the file was there but was not a record this build reads */
+  unreadable: boolean;
+}
+
+export async function readInstalledRecord(file: string): Promise<RecordRead> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { apps: [], dropped: 0, unreadable: false };
+    }
+    return { apps: [], dropped: 0, unreadable: true };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { apps: [], dropped: 0, unreadable: true };
+  }
+  // a record past the bound is still read, its first APPS_MAX entries kept
+  const head =
+    typeof raw === "object" && raw !== null && Array.isArray((raw as { apps?: unknown }).apps)
+      ? {
+          ...(raw as object),
+          apps: (raw as { apps: unknown[] }).apps.slice(0, APP_INSTALL.APPS_MAX),
+        }
+      : raw;
+  const whole = InstalledAppsRecord.safeParse(head);
+  if (!whole.success) return { apps: [], dropped: 0, unreadable: true };
+  const apps: InstalledAppRecord[] = [];
+  const seen = new Set<string>();
+  let dropped =
+    Array.isArray((raw as { apps?: unknown }).apps) &&
+    (raw as { apps: unknown[] }).apps.length > APP_INSTALL.APPS_MAX
+      ? (raw as { apps: unknown[] }).apps.length - APP_INSTALL.APPS_MAX
+      : 0;
+  for (const entry of whole.data.apps) {
+    const parsed = InstalledAppRecord.safeParse(entry);
+    if (!parsed.success || seen.has(parsed.data.key) || seen.has(parsed.data.path)) {
+      dropped += 1;
+      continue;
+    }
+    seen.add(parsed.data.key);
+    seen.add(parsed.data.path);
+    apps.push(parsed.data);
+  }
+  return { apps, dropped, unreadable: false };
+}
+
+/** Write the whole record: a temporary file beside it, then a rename, so a reader never meets half a file. */
+export async function writeInstalledRecord(
+  file: string,
+  apps: readonly InstalledAppRecord[],
+): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  const next = `${file}.${randomBytes(6).toString("hex")}.tmp`;
+  const body: InstalledAppsRecord = { v: 1, apps: [...apps] };
+  await writeFile(next, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
+  await rename(next, file);
+}

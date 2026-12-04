@@ -8,6 +8,7 @@ export * from "./agent-field";
 export * from "./agent-index";
 export * from "./agent-session";
 export * from "./agent-usage";
+export * from "./app-install";
 export * from "./artifacts";
 export * from "./compose";
 export * from "./custody";

@@ -14374,6 +14374,21 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   are connected". A press whose desktop has no connection of its own says "Can't reach
   ‹desktop›" over "It isn't connected to your devices yet." (it said "your tailnet", a word that stays in Network
   details).
+- **Install as App** (*added 2026-12-03, IN-3 and IN-4; IN-D1 (a), IN-D2 (c). Each is a draft until it is ruled.*
+  The rows of the window's ⋯ that say them are §8's "The app window"; the code's one copy is
+  contracts `APP_INSTALL_WORDS`.) An installed app is a Mac app of its own in **VibeField Apps**, a folder in your
+  Applications, under the app's own name; it is never called a shim, a bundle or a copy. While its install runs the
+  row says **Installing…**, and while its removal runs **Removing…**. A press that did nothing says why, in a
+  sentence, never a code and never a path: "Couldn't install ‹app›. VibeField can't write to the VibeField Apps
+  folder in your Applications." · "Couldn't install ‹app›. Something in the VibeField Apps folder already has its
+  name." · "Couldn't install ‹app›. This Mac didn't accept it, and nothing was left behind." · "This VibeField can't
+  install apps. Reinstalling VibeField fixes it." · "You've installed as many apps as VibeField holds. Remove one to
+  install ‹app›." · "Couldn't install ‹app›." (anything else) · "‹app› isn't installed." · "Couldn't remove ‹app›."
+  Not on this system (Windows, Linux) or not in this build, ⋯ has no Install row at all. The installed app's own
+  menu bar holds the app's name, with macOS's own **About ‹app›**, **Hide ‹app›**, **Hide Others**, **Show All** and
+  **Quit ‹app›**; **File** with **Close Window**; macOS's **Edit**; **View** with **Reload** (⌘R); and macOS's
+  **Window**. Nothing in it reaches VibeField. Its About panel says, under the name, "Made in VibeField, which runs it
+  on this Mac."
 - **History is the one named exception.** Inside History the room's library says Artifacts, as rosetta wrote it,
   until rosetta's room takes the host's words (RO-37), by the room rule below.
 
