@@ -414,7 +414,7 @@ describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
     const lift = waitingFill();
     try {
       const fake = fakeClient();
-      const drawn = await draw(onGround(fake, { seed: 7, status: "idle", size: 40 }));
+      const drawn = await draw(onGround(fake, { seed: 7, status: "ready", size: 40 }));
       // on its way: the box wears the fill, and the still it asks for is cut from the ground behind the box
       expect(drawn.dataset.drawn).toBe("waiting");
       expect(getComputedStyle(drawn).backgroundColor).toBe("rgb(200, 100, 50)");
@@ -432,21 +432,21 @@ describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
     const lift = waitingFill();
     try {
       const fake = fakeClient();
-      const props: SparkFaceProps = { seed: 7, status: "idle", size: 40 };
+      const props: SparkFaceProps = { seed: 7, status: "ready", size: 40 };
       const drawn = await draw(onGround(fake, props));
       expect(fake.asked).toHaveLength(1);
       // the still arrives: the box sheds its fill, and nothing is asked again (its ground did not move)
-      await act(async () => fake.asked[0]?.answer("blob:idle"));
+      await act(async () => fake.asked[0]?.answer("blob:ready"));
       expect(drawn.dataset.drawn).toBe("still");
-      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:idle");
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:ready");
       expect(fake.asked).toHaveLength(1);
       // a new status is a new picture: the one shown stands until it is made, never the disc in between
-      await act(() => root?.render(onGround(fake, { ...props, status: "done" })));
-      expect(fake.asked.map((still) => still.face.status)).toEqual(["idle", "done"]);
+      await act(() => root?.render(onGround(fake, { ...props, status: "hello" })));
+      expect(fake.asked.map((still) => still.face.status)).toEqual(["ready", "hello"]);
       expect(drawn.dataset.drawn).toBe("still");
-      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:idle");
-      await act(async () => fake.asked[1]?.answer("blob:done"));
-      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:done");
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:ready");
+      await act(async () => fake.asked[1]?.answer("blob:hello"));
+      expect(drawn.querySelector("img")?.getAttribute("src")).toBe("blob:hello");
       // another face in the same place is never shown the first one's picture
       await act(() => root?.render(onGround(fake, { ...props, seed: 8 })));
       expect(drawn.dataset.drawn).toBe("waiting");
