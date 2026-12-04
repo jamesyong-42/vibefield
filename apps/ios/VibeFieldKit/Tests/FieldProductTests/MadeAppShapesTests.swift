@@ -137,6 +137,20 @@ struct MadeAppShapesTests {
     }
   }
 
+  @Test("PB-8: the contracts' page sources: a page's own bytes, a URL page with its hosted link, and neither")
+  func pageSourceFixture() throws {
+    let page = try IndexAppsResult(json: try Fixture.json("index-apps.page-source"))
+    #expect(page.rows.count == 3 && page.droppedRows.isEmpty)
+    let sources = page.rows.map { $0.pageSource }
+    #expect(sources == [.file, .url, nil])
+    let url = try #require(page.rows.dropFirst().first)
+    #expect(url.hostedUrl == "https://claude.ai/code/artifact/plan" && !url.openable)
+    for row in page.rows {
+      let unknown = row.unknownFields
+      #expect(unknown.isEmpty, "\(row.title)")
+    }
+  }
+
   @Test("AP-7d: a page row carries no icon; an older home's `icon` rides unread, never the row")
   func noPageIcon() throws {
     let icon: JSONValue = .object(["pattern": .string("night"), "palette": .string("prism")])

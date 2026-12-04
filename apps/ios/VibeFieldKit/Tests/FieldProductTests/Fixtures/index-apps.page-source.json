@@ -1,0 +1,81 @@
+{
+  "//": "PB-8 (2026-12-04; the person's ruling 1b, History's default made explicit) — every row of `index.apps.*` is a PAGE, published with no one asking, and `pageSource` says which kind, joined at the answering door from the serving row (`indexAppPageSource`): `file` when its desktop's History holds the page's own bytes (`availability` `captured`), which VibeField serves (`artifact.open`); `url` when it holds none and names a hosted link (`hostedUrl`), a URL page opened in the person's browser; absent when it has neither, a page that cannot be opened. `availability`, `openable` and `hostedUrl` stay as they were.",
+  "rows": [
+    {
+      "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:90e4ee6f87bf4be63762af87d9b89ce827da31842d09b0425c1f776f85d8590c",
+      "foldKey": "app:01J9ZK3M5Q8XR2V7N4B6C1D0EF:90e4ee6f87bf4be63762af87d9b89ce827da31842d09b0425c1f776f85d8590c",
+      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
+      "appId": "90e4ee6f87bf4be63762af87d9b89ce827da31842d09b0425c1f776f85d8590c",
+      "devices": ["01J9ZK3M5Q8XR2V7N4B6C1D0EF"],
+      "presentationId": "8d233786775077f7300f2317d650b69b2cc20a528a1771aae96784e6e28d78b5",
+      "title": "Checkout design review",
+      "filename": "file.html",
+      "kind": "claude-code",
+      "provider": "claude",
+      "sessionId": "ses-pb8-file",
+      "timelineId": "artifact-message-file",
+      "versions": 1,
+      "publishedAt": 1793836800000,
+      "availability": "captured",
+      "capturedAt": 1793836805000,
+      "projectKey": "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8",
+      "ink": 3,
+      "openable": true,
+      "pageSource": "file"
+    },
+    {
+      "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:60adcb26495e4d44e1a5f0b3e6efefe553ec2ed948cf9536c469ecea7300f364",
+      "foldKey": "hosted:https://claude.ai/code/artifact/plan",
+      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
+      "appId": "60adcb26495e4d44e1a5f0b3e6efefe553ec2ed948cf9536c469ecea7300f364",
+      "devices": ["01J9ZK3M5Q8XR2V7N4B6C1D0EF"],
+      "presentationId": "5b3306be4c7391a861b665117314d2705a938dfb9fc49bc3e1bf9ae1fedcac61",
+      "title": "Launch plan",
+      "filename": "url.html",
+      "kind": "claude-code",
+      "provider": "claude",
+      "sessionId": "ses-pb8-url",
+      "timelineId": "artifact-message-url",
+      "versions": 1,
+      "publishedAt": 1793836800000,
+      "availability": "missing",
+      "hostedUrl": "https://claude.ai/code/artifact/plan",
+      "projectKey": "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8",
+      "ink": 3,
+      "openable": false,
+      "pageSource": "url"
+    },
+    {
+      "appKey": "01J9ZK3M5Q8XR2V7N4B6C1D0EF:4621b89252981dfa01705e34948741f099fecfd0de66b135cdb279991ee27a39",
+      "foldKey": "app:01J9ZK3M5Q8XR2V7N4B6C1D0EF:4621b89252981dfa01705e34948741f099fecfd0de66b135cdb279991ee27a39",
+      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
+      "appId": "4621b89252981dfa01705e34948741f099fecfd0de66b135cdb279991ee27a39",
+      "devices": ["01J9ZK3M5Q8XR2V7N4B6C1D0EF"],
+      "presentationId": "c8ad6e372fa7501608e1abc78689cbdf2985dd2bd4c3cbcf920e69ad1307aa32",
+      "title": "Old sketch",
+      "filename": "none.html",
+      "kind": "claude-code",
+      "provider": "claude",
+      "sessionId": "ses-pb8-none",
+      "timelineId": "artifact-message-none",
+      "versions": 1,
+      "publishedAt": 1793836800000,
+      "availability": "missing",
+      "projectKey": "p1:k7m2q9x4c3v8b6n1z5r0t2w4y6a8",
+      "ink": 3,
+      "openable": false
+    }
+  ],
+  "sources": [
+    {
+      "device": "01J9ZK3M5Q8XR2V7N4B6C1D0EF",
+      "name": "studio",
+      "self": true,
+      "state": "live",
+      "asOf": "2026-12-04T08:00:00.000Z",
+      "rows": 3,
+      "libraryReady": true,
+      "previewsBase": "https://studio.tail1234.ts.net:14211/"
+    }
+  ]
+}

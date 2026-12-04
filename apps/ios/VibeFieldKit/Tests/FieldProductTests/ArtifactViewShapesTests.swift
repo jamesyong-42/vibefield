@@ -257,6 +257,48 @@ struct ArtifactViewShapesTests {
     return try ArtifactViewRow(json: .object(fields))
   }
 
+  @Test("AP-7d: the contracts' kept page: a page by its publish, its target id and its project, its own address, no icon")
+  func publishedPageFixture() throws {
+    let row = try ArtifactViewRow(json: try Fixture.json("artifact-view.published-page"))
+    #expect(row.kind == "folder" && row.declaresPage)
+    #expect(row.icon == nil && row.link == nil)
+    #expect(row.url == "https://studio.tail1234.ts.net:17181")
+    let facts = try #require(row.published)
+    #expect(facts.kind == .page && facts.iconWord == nil)
+    #expect(facts.pageId == "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6")
+    #expect(facts.projectKey == "r:01JF00000000000000000PROJ" && facts.ink == 4)
+    let unknown = row.unknownFields.filter { $0 != "//" }
+    #expect(unknown.isEmpty, "a fixture's note is its only word the row does not read")
+  }
+
+  @Test("AP-7d: the contracts' URL page: a `link` row with its link and no address, open, a page")
+  func linkPageFixture() throws {
+    let row = try ArtifactViewRow(json: try Fixture.json("artifact-view.link-page"))
+    #expect(row.kind == "link" && row.declaresPage)
+    #expect(row.link == "https://example.com/posts/the-quarter")
+    #expect(row.url == nil && row.thumbnailUrl == nil && row.icon == nil)
+    #expect(row.openable && row.availability == .active)
+    let facts = try #require(row.published)
+    #expect(facts.kind == .page && facts.version == 2 && facts.versions == 1)
+    #expect(facts.pageId == "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6")
+    let unknown = row.unknownFields.filter { $0 != "//" }
+    #expect(unknown.isEmpty)
+  }
+
+  @Test("AP-7d: the contracts' published app: an app, its icon word, and the icon dealt at its publish with that glyph")
+  func publishedAppFixture() throws {
+    let row = try ArtifactViewRow(json: try Fixture.json("artifact-view.published-app"))
+    #expect(row.kind == "folder" && !row.declaresPage)
+    let facts = try #require(row.published)
+    #expect(facts.kind == .app && facts.iconWord == "globe" && facts.pageId == nil)
+    let icon = try #require(row.icon)
+    #expect(icon.pattern == "night" && icon.palette == "saturn-blue" && icon.glyph == "globe")
+    let address = row.dealtIconURL(px: 256)
+    #expect(address == "https://studio.tail1234.ts.net:17180/.vibefield/preview/icons/v1/night.saturn-blue.globe/256.png")
+    let unknown = row.unknownFields.filter { $0 != "//" }
+    #expect(unknown.isEmpty)
+  }
+
   @Test("AP-7d: a row its publish declared a page is a page: its target id is read, and it is read with no dealt icon")
   func declaredPage() throws {
     let icon: JSONValue = .object([
