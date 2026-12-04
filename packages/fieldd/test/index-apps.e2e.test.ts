@@ -746,6 +746,24 @@ describe("MA-3e — the made apps across two real daemons", () => {
       });
     }
     expect(await marksOf(A), "the home writes the mark: A audits none").toEqual([]);
+    // AP-3 (2026-12-04; the lead's ruling 1, R4): the mark's second form names the page by its appId and its desktop,
+    // and B finds it in its fold and writes the same intent, under the same digest
+    const target = { kind: "page", appId, device: "dev-a" };
+    const byTarget = await win.attempt("artifact.mark", { target, kept: true });
+    expect(byTarget.ok && byTarget.result, "B stars it by target").toMatchObject({
+      target,
+      kept: true,
+      openedAt: openedOn(B),
+    });
+    const starred = await win.attempt("index.apps.list", { scope: "mesh", kept: true });
+    expect(
+      starred.ok ? IndexAppsResult.parse(starred.result).rows.map((row) => row.foldKey) : [],
+    ).toEqual([foldKey]);
+    expect((await marksOf(B)).at(-1)?.target, "the same digest").toEqual({
+      kind: "made-app",
+      id: digest,
+    });
+    await win.call("artifact.mark", { target, kept: false });
     // PIN (the D36 wall holds it on the skeleton too): the mark is `local`, never routed
     const routed = await win.attempt("artifact.mark", { foldKey, kept: true, device: "dev-a" });
     expect(routed.ok, "a device never routes the mark").toBe(false);

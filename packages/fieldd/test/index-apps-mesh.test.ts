@@ -1133,6 +1133,12 @@ describe("AppsMesh — the fold (MA-D4)", () => {
     );
     expect(mesh.foldKeyOf("dev-a", theirs.appId)).toBeUndefined();
     expect(mesh.foldKeyOf("dev-c", mine.appId)).toBeUndefined();
+    // AP-3 (2026-12-04): a page named by its appId alone (a mark's target) is found here first, then in a replica,
+    // and on the desktop a target names when it names one
+    expect(mesh.foldKeyOfPage(mine.appId)).toBe(madeAppFoldKey(mine));
+    expect(mesh.foldKeyOfPage(theirs.appId)).toBe(madeAppFoldKey({ ...theirs, device: "dev-b" }));
+    expect(mesh.foldKeyOfPage(theirs.appId, "dev-a")).toBeUndefined();
+    expect(mesh.foldKeyOfPage("f".repeat(64))).toBeUndefined();
   });
 
   it("openable asks the SERVING desktop whether it exports, and no desktop exports by default (rosetta 0.1.3)", async () => {
