@@ -13348,6 +13348,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         Recent both (opened last on any device; an app the phone opens itself is recorded at the home), and the foot
         counts both on every desktop either names. An app whose desktop does not answer is greyed, as a page of an
         asleep desktop is. Search's strip and the pull's pour still draw pages as their preview's crop: owed.*
+        *Amended again 2026-12-04 (AP-3): an app's **live dot** is read from its own row: green while it serves
+        (`active` on a desktop that answers), the t4 mark while its desktop does not answer (§2.4's "the live dot
+        asleep"), none while it starts, is being removed or cannot serve.*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
@@ -13424,7 +13427,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         with no ask of its desktop; its capsule and its card wear its dealt icon; the star, the card's Share (on the
         app's own desktop) and its kept store take it by its target. An app has no hosted link, no maker and no
         project: its card says its desktop alone, and About its desktop and its day. When it cannot open, its honest
-        screen says why (§9).
+        screen says why (§9). A **published** app's ⋯ holds **Versions** (The App Window's iPhone menu): a sheet of
+        its kept versions, newest first, asked of its own desktop (`artifact.versions`), each "Version ‹n›" at 16/600
+        with "On show" at 13/600 beside the one on show, over its day, who published it, its files and its size at 13
+        in the tertiary ink. The phone reads them only: putting a version on show and dropping one stay the Mac's.
   - **Warm:** the last app stays loaded for **10 minutes** after you leave it. It is the one web view
     (`PHONE_BUDGET.WEB_VIEWS`), released before the next is taken, and it heads Recent with a ring that says it
     opens at once: 2 in the bar's ink, 2.5 out from the squircle. Opening another replaces it. In the background the
@@ -14672,6 +14678,10 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   ‹desktop›" over "Open it again in a moment."; "This app is being removed"; its folder or server gone, "‹desktop›
   can't serve this app right now"; failed, "‹desktop› couldn't start this app"; no address the phone may load, "This
   app can't run here yet". A star on a home from before an app's star: "Favorites aren't ready yet."
+- **Versions on the phone** (AP-4, 2026-12-04; the phone's own words until a page rules them): **Versions**;
+  "Reading versions…"; "Version ‹n›" and "On show"; its line "Today · by an agent · 12 files · 482 kB" ("by you" for
+  the person's); "Versions aren't ready on this phone yet" over "Update VibeField on ‹desktop›."; "No versions are
+  kept for this app now"; "Can't reach ‹desktop›".
 - **The acts.** An app's acts are **Open**, **Keep** (or **Stop keeping**), **Versions**, **About this app**,
   **Reload**, **Open on ‹desktop›**, **Open in ‹host›** (only with a hosted link) and, for a live app, **Copy link**.
   *Hide from Apps dropped 2026-11-13 (James, 01:29:54Z).*
