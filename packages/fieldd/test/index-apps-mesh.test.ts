@@ -917,6 +917,29 @@ describe("AppsMesh — the replica (MA-3d)", () => {
   });
 });
 
+// PB-8 (2026-12-04; the person's ruling 1b) — History's default made explicit: every row of this door is a page, and
+// which kind is joined here from the serving row (`indexAppPageSource`), never taken from a row
+describe("AppsMesh — a page's source (PB-8)", () => {
+  it("a page with its bytes is a file page, one with only a hosted link a URL page, one with neither none", async () => {
+    const a = owner("dev-a");
+    const hosted = "https://claude.ai/code/artifact/plan";
+    const file = app("dev-a", "file", 100, { pageSource: "url" } as Partial<IndexCatalogApp>);
+    const link = app("dev-a", "link", 90, { availability: "missing", hostedUrl: hosted });
+    const none = app("dev-a", "none", 80, { availability: "missing" });
+    a.apps.upsert([file, link, none]);
+    const w = world("dev-a", [a], []);
+    const { mesh } = appsMesh(w, a);
+    const rows = mesh.list({ scope: "mesh" }, windowCtx).rows;
+    expect(rows.map((row) => [row.title, row.pageSource ?? null])).toEqual([
+      ["App file", "file"],
+      ["App link", "url"],
+      ["App none", null],
+    ]);
+    // a URL page's link stays on its row, for the press that opens it in the browser
+    expect(rows[1]?.hostedUrl).toBe(hosted);
+  });
+});
+
 describe("AppsMesh — the fold (MA-D4)", () => {
   it("folds by contracts' fold key: native id (per agent kind), else the hosted link, else the app on its desktop", async () => {
     const a = owner("dev-a");

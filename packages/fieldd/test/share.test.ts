@@ -62,7 +62,12 @@ async function floor(): Promise<{ mock: MockMgmtServer; dir: string }> {
 async function fieldd(
   dir: string,
   store: { records: ShareRecord[] },
-  options: { linked?: boolean; pages?: boolean } = {},
+  options: {
+    linked?: boolean;
+    pages?: boolean;
+    /** PB-8 — pages this desktop published, by their target id: a kept one's folder, or none for a URL page */
+    published?: Map<string, { artifactId: string; folder?: SharedFolder }>;
+  } = {},
 ) {
   const link = new NativeLink({
     socketPath: nativeEndpoint(dir, SOCKETS.MGMT),
@@ -99,6 +104,15 @@ async function fieldd(
       app: (artifactId) => folders.get(artifactId),
       hasApp: (artifactId) => folders.has(artifactId),
       ...(options.pages === true ? { page: () => undefined } : {}),
+      ...(options.published !== undefined
+        ? {
+            page: (appId: string) => options.published?.get(appId)?.folder,
+            rowOfPage: (appId: string) => {
+              const own = options.published?.get(appId);
+              return own?.folder === undefined ? undefined : own.artifactId;
+            },
+          }
+        : {}),
       markApp: async (artifactId, shared) => {
         marks.push([artifactId, shared]);
       },
@@ -303,6 +317,38 @@ describe("PB-2 — one public door, a secret path per share", () => {
     });
     expect(store.records).toEqual([]);
     expect(publicAdds(mock)).toHaveLength(0);
+  });
+
+  // PB-8 (2026-12-04) — a page this desktop published shares its kept folder as an app does, and its row wears the
+  // mark; a URL page holds no file, so it answers no-file and keeps nothing
+  it("shares a published page's kept folder and marks its row; a URL page holds no file", async () => {
+    const { mock, dir } = await floor();
+    const store = { records: [] as ShareRecord[] };
+    const kept = "a".repeat(64);
+    const link = "b".repeat(64);
+    const f = await fieldd(dir, store, {
+      published: new Map([
+        [kept, { artifactId: B, folder: { folder: "/kept/b/v1", headers: [] } }],
+        [link, { artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAX" }],
+      ]),
+    });
+    await f.shares.start();
+    expect(await f.shares.open({ kind: "page", appId: link })).toMatchObject({
+      state: "unavailable",
+      reason: "no-file",
+    });
+    expect(store.records).toEqual([]);
+    const view = await f.shares.open({ kind: "page", appId: kept });
+    expect(view).toMatchObject({ state: "opening", link: `https://${HOST}/s/${KEYS[0]}/` });
+    expect(publicAdds(mock)[0]).toMatchObject({
+      publicRoutes: [{ prefix: `/s/${KEYS[0]}`, dir: "/kept/b/v1" }],
+    });
+    expect(f.marks).toEqual([[B, true]]);
+    await f.shares.close({ kind: "page", appId: kept });
+    expect(f.marks).toEqual([
+      [B, true],
+      [B, false],
+    ]);
   });
 
   it("a restarted fieldd adopts the door the floor kept, replaces its table, and has no first reach", async () => {

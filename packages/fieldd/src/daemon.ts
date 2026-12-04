@@ -4543,6 +4543,7 @@ export async function bootstrap(
           list: (caller) => requirePublish().list(caller),
           preview: (folder) => requirePublish().preview(folder),
           publish: (params) => requirePublish().publish(params),
+          publishPage: (params) => requirePublish().publishPage(params),
           unpublish: (artifactId, caller) => requirePublish().unpublish(artifactId, caller),
         },
         // PB-1 (2026-12-04; AP-D5 (a), AP-D7 (a)) — the publishing run's session as History names it: the run's
@@ -9589,9 +9590,10 @@ export async function bootstrap(
       settings: settingsDoc,
       dataDir: config.dataDir,
       device: () => devices.currentDeviceId(),
+      // PB-8 — a published PAGE is never dealt (the person's ruling 1b): only apps are this desktop's subjects
       apps: () =>
         (artifactsRef?.statuses() ?? [])
-          .filter((status) => status.status !== "removing")
+          .filter((status) => status.status !== "removing" && status.published?.kind !== "page")
           .map((status) => ({
             target: { kind: "app" as const, artifactId: status.artifactId },
             project: undefined,
@@ -9600,7 +9602,7 @@ export async function bootstrap(
       others: () => {
         const self = devices.currentDeviceId();
         const remoteApps = (artifactsRef?.artifacts() ?? [])
-          .filter((view) => view.originDeviceId !== self)
+          .filter((view) => view.originDeviceId !== self && view.published?.kind !== "page")
           .map((view) => ({
             target: { kind: "app" as const, artifactId: view.artifactId },
             project: undefined,
@@ -9608,8 +9610,9 @@ export async function bootstrap(
           }));
         return remoteApps;
       },
-      // AP-7a — `iconWordOf`, the icon word an app's own publish gave, is PB-8's to wire here (its record's word);
-      // until then no app wears a glyph
+      // AP-7a, PB-8 (2026-12-04) — the maker's glyph is an app's: the icon word its own publish named, kept on its
+      // record (`PublishedAppRecord.iconWord`), when §13 holds a glyph of that name; a page wears none
+      iconWordOf: (artifactId) => publishRef?.iconWordOf(artifactId),
       draw: (params) => api.drawDealtIcon(params),
       drawAvailable: () => api.dealtIconDrawAvailable(),
       logger: logger.child({ component: "dealt_icons" }),
@@ -10122,6 +10125,14 @@ export async function bootstrap(
       files: { keep: (args) => workspace.supervisor.request("keepVersion", args) },
       artifacts,
       linked: () => linkedLogin() !== null,
+      // PB-8 (2026-12-04) — an app is dealt at its publish: the dealt icons' one deal for a thing this desktop holds
+      // (AP-7a's `dealApp` replaces this call once stacked)
+      dealApp: (artifactId) => {
+        const icons = dealtIconsRef;
+        return icons === null
+          ? Promise.reject(new Error("the dealt icons are not open"))
+          : icons.dealNow({ kind: "app", artifactId });
+      },
       logger,
     });
     publishRef = publish;
@@ -10146,8 +10157,17 @@ export async function bootstrap(
       targets: {
         app: (artifactId) => publish.served(artifactId),
         hasApp: (artifactId) => publish.has(artifactId),
-        page: (appId) => madeAppsRef?.sharedView(appId),
+        // PB-8 — a page this desktop published shares its kept folder as an app's does; a URL page holds no file
+        page: (appId) => {
+          const own = publish.pageOf(appId);
+          if (own === undefined) return madeAppsRef?.sharedView(appId);
+          return own.link ? undefined : publish.served(own.artifactId);
+        },
         markApp: (artifactId, shared) => artifacts.setPublic(artifactId, shared),
+        rowOfPage: (appId) => {
+          const own = publish.pageOf(appId);
+          return own === undefined || own.link ? undefined : own.artifactId;
+        },
       },
       door: {
         declare: async (spec) => {
@@ -10922,12 +10942,18 @@ export async function bootstrap(
         );
       const { target, kept, opened } = parsed.data;
       const by = ctx.clientKind === "shell-main" ? "shell" : "apps";
-      if (target.kind === "app") {
-        if (kept !== undefined && keptApps.fullArtifact(target.artifactId, kept))
-          throw madeAppKeptFull();
-        if (opened === true) await keptApps.openedArtifact(target.artifactId, by);
+      // PB-8 (2026-12-04) — a PUBLISHED page (a row of the artifact catalog, `published.pageId`): its star and last open
+      // are its artifact's, as an app's are; a History page's are its fold key's, below
+      const artifactId =
+        target.kind === "app"
+          ? target.artifactId
+          : artifacts.artifacts().find((view) => view.published?.pageId === target.appId)
+              ?.artifactId;
+      if (artifactId !== undefined) {
+        if (kept !== undefined && keptApps.fullArtifact(artifactId, kept)) throw madeAppKeptFull();
+        if (opened === true) await keptApps.openedArtifact(artifactId, by);
         if (kept === undefined) {
-          const intent = keptApps.ofArtifact(target.artifactId);
+          const intent = keptApps.ofArtifact(artifactId);
           return {
             target,
             kept: intent?.kept === true,
@@ -10938,14 +10964,15 @@ export async function bootstrap(
           ctx,
           {
             action: "artifact.made.mark",
-            target: { kind: "artifact", id: artifactIntentKey(target.artifactId) },
+            target: { kind: "artifact", id: artifactIntentKey(artifactId) },
             attrs: { kept },
           },
-          () => keptApps.markArtifact(target.artifactId, kept, by),
+          () => keptApps.markArtifact(artifactId, kept, by),
           () => ({ outcome: "succeeded", attrs: { kept } }),
         );
         return { target, ...answer };
       }
+      if (target.kind === "app") throw new RpcCallError("NOT_FOUND", "no such app", false);
       const foldKey = appsMesh?.foldKeyOfPage(target.appId, target.device);
       if (foldKey === undefined)
         throw new RpcCallError("NOT_FOUND", "no page with that id is in the fold", false);
@@ -11045,17 +11072,41 @@ export async function bootstrap(
       if (row === undefined)
         throw new RpcCallError("NOT_FOUND", "that app no longer exists", false);
       const { artifactId, url } = row;
+      // PB-8 (2026-12-04) — a URL page is a site VibeField does not serve: it opens in the person's browser, never in
+      // an app window (the lead's default), audited as an app's open is
+      if (row.kind === "link") {
+        const link = row.link === undefined ? undefined : ShellLinkUrl.safeParse(row.link);
+        if (link === undefined || !link.success)
+          throw new RpcCallError("PRECONDITION_FAILED", "that page has no link to open", false);
+        const opened = await audit.required(
+          ctx,
+          { action: "artifact.live.reveal", target: { kind: "artifact", id: artifactId } },
+          async (): Promise<ArtifactRevealResult> => {
+            await api.openLink({ url: link.data });
+            return { opened: true };
+          },
+          () => ({ outcome: "succeeded" }),
+        );
+        recordArtifactOpened(ctx, artifactId);
+        return opened;
+      }
       if (url === undefined)
         throw new RpcCallError("PRECONDITION_FAILED", "that app has no URL to open", false);
+      // PB-8 — a published page's window names it a page (no Install, no icon)
+      const pageId = row.published?.kind === "page" ? row.published.pageId : undefined;
       const revealed = await audit.required(
         ctx,
         { action: "artifact.live.reveal", target: { kind: "artifact", id: artifactId } },
         async (): Promise<ArtifactRevealResult> => {
           // IN-2 (2026-12-03) — an app opens in a window of its own too. IN-2 wiring (2026-12-04): with its star
           // (the mark door by target), its dealt picture's address and, for a published app, that it has versions
-          const icon = artifactDealtIconUrl({ ...row, url }, APP_WINDOW.PICTURE_PX);
+          const icon =
+            pageId === undefined
+              ? artifactDealtIconUrl({ ...row, url }, APP_WINDOW.PICTURE_PX)
+              : undefined;
           await api.openAppWindow({
-            target: { kind: "app", artifactId },
+            target:
+              pageId === undefined ? { kind: "app", artifactId } : { kind: "page", appId: pageId },
             device: row.originDeviceId,
             url: windowUrl(url),
             title: row.title.slice(0, APP_WINDOW.TITLE_CHARS),

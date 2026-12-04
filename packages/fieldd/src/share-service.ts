@@ -55,6 +55,9 @@ export interface ShareTargets {
   page?(appId: string): SharedFolder | undefined;
   /** AP-D9's mark on the app's row (ArtifactService.setPublic) */
   markApp(artifactId: string, shared: boolean): Promise<unknown>;
+  /** PB-8 — the artifact id of a page this desktop published (`publishedPageId`), whose row wears the mark as an app's
+   * does; undefined for a History page (its mark is the fold's door's join) */
+  rowOfPage?(appId: string): string | undefined;
 }
 
 /** Where the share records live: the published apps' registry (PublishService), one durable write each. */
@@ -412,7 +415,11 @@ export class ShareService {
 
   async #mark(records: readonly ShareRecord[]): Promise<void> {
     const shared = new Set(
-      records.flatMap((record) => (record.target.kind === "app" ? [record.target.artifactId] : [])),
+      records.flatMap((record) => {
+        if (record.target.kind === "app") return [record.target.artifactId];
+        const row = this.#opts.targets.rowOfPage?.(record.target.appId);
+        return row === undefined ? [] : [row];
+      }),
     );
     for (const artifactId of shared) {
       if (this.#marked.has(artifactId)) continue;

@@ -12,6 +12,7 @@ import {
   type IndexAppsResult,
   type IndexAppsSource,
   IndexCatalogApp,
+  indexAppPageSource,
   MADE_APP_OPEN,
   madeAppFoldKey,
   type PlaceRef,
@@ -661,8 +662,12 @@ export class AppsMesh extends EventEmitter {
       devices: _devices,
       openable: _openable,
       icon: _icon,
+      pageSource: _pageSource,
       ...columns
     } = fold.serving;
+    // PB-8 (2026-12-04) — History's default made explicit: which kind of page this is, joined here from the serving
+    // row's own facts and never taken from a row (`indexAppPageSource`)
+    const pageSource = indexAppPageSource(fold.serving);
     return {
       ...columns,
       versions: fold.versions,
@@ -675,6 +680,7 @@ export class AppsMesh extends EventEmitter {
       ...(intent?.kept === true ? { kept: true as const } : {}),
       ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
       openable: fold.serving.availability === "captured" && this.#exportReady(fold.serving.device),
+      ...(pageSource !== undefined ? { pageSource } : {}),
       ...(this.#opts.shared?.of(fold.serving.device, fold.serving.appId) === true
         ? { public: true as const }
         : {}),

@@ -11,6 +11,8 @@ import {
   ArtifactListResult,
   type ArtifactView,
   appOpenedMark,
+  LAYOUT,
+  PUBLISHED_APP_REGISTRY_FILE,
   SHELL_PROVIDER_METHODS,
   ShellProviderCallParams,
   SOCKETS,
@@ -57,9 +59,14 @@ async function connect(
   return rpc;
 }
 
-async function boot(configure?: (mock: MockMgmtServer) => void): Promise<World> {
-  const dataDir = mkdtempSync(join(tmpdir(), "vf-reveal-"));
-  cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
+async function boot(
+  configure?: (mock: MockMgmtServer) => void,
+  seedLinkIn?: string,
+): Promise<World> {
+  const dataDir = seedLinkIn ?? mkdtempSync(join(tmpdir(), "vf-reveal-"));
+  if (seedLinkIn === undefined)
+    cleanup.push(() => rmSync(dataDir, { recursive: true, force: true }));
+  else seedLink(dataDir);
   mkdirSync(join(dataDir, "native", "run"), { recursive: true });
   writeFileSync(join(dataDir, "native", "pairing"), "ab".repeat(32));
   writeLinkFixture(dataDir);
@@ -76,6 +83,26 @@ async function boot(configure?: (mock: MockMgmtServer) => void): Promise<World> 
     daemon.tokens.mint(["apps.use", "workspace.read"], "window-reveal").token,
   );
   return { dataDir, daemon, shell, window };
+}
+
+/** PB-8 — a URL page in the published apps' file, as a publish of a URL leaves it. */
+function seedLink(dataDir: string): void {
+  const dir = join(dataDir, ...LAYOUT.REGISTRIES_DIR);
+  mkdirSync(dir, { recursive: true });
+  const link = {
+    artifactId: ARTIFACT_ID,
+    title: "The quarter",
+    url: "https://example.com/posts/quarter",
+    version: 1,
+    by: "agent",
+    origin: { by: "agent", profiles: ["work"] },
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  writeFileSync(
+    join(dir, PUBLISHED_APP_REGISTRY_FILE),
+    `${JSON.stringify({ v: 1, apps: [], shares: [], links: [link] })}\n`,
+  );
 }
 
 /** A site on this computer for a Live app to proxy. */
@@ -307,5 +334,56 @@ describe("AP-3 — an app's star and last open at its row (the lead's ruling 1, 
         })
       ).data?.kind,
     ).toBe("NOT_FOUND");
+  });
+});
+
+// PB-8 (2026-12-04; the lead's default) — a URL page is a site VibeField does not serve: its row opens in the person's
+// browser (`shell.openLink`), never in an app window, audited as an app's open is; its star and last open are named by
+// its page target. The page is seeded in the published apps' file before the boot (the files worker and an agent's
+// publish are publish-page.test.ts's).
+describe("PB-8 — a URL page opens in the browser", () => {
+  const LINK = "https://example.com/posts/quarter";
+
+  async function bootWithLink(): Promise<World> {
+    const seeded = mkdtempSync(join(tmpdir(), "vf-reveal-link-"));
+    cleanup.push(() => rmSync(seeded, { recursive: true, force: true }));
+    return await boot(() => undefined, seeded);
+  }
+
+  it("hands the page's link to the shell's browser open, audits it without the link, and stars it by its page id", async () => {
+    const world = await bootWithLink();
+    const row = await rowOf(world, (one) => one.artifactId === ARTIFACT_ID);
+    expect(row).toMatchObject({ kind: "link", link: LINK, openable: true });
+    expect(row.url).toBeUndefined();
+    const opening = world.window.call("artifact.reveal", { artifactKey: row.artifactKey });
+    const browserOpens = () =>
+      world.shell.notifications
+        .filter((notification) => notification.method === "shell.provider.call")
+        .map((notification) => ShellProviderCallParams.parse(notification.params))
+        .filter((call) => call.method === "shell.openLink");
+    await until(() => browserOpens().length === 1, 10_000, "the shell is asked");
+    const [call] = browserOpens();
+    expect(call?.params).toEqual({ url: LINK });
+    // never an app window
+    expect(openLinks(world.shell)).toEqual([]);
+    await world.shell.call("shell.provider.resolve", {
+      callId: call?.callId,
+      outcome: { result: { opened: true } },
+    });
+    await expect(opening).resolves.toEqual({ opened: true });
+    const records = await revealRecords(world.dataDir);
+    expect(records.map((record) => record.phase)).toEqual(["attempt", "outcome"]);
+    expect(records[0]?.target).toEqual({ kind: "artifact", id: ARTIFACT_ID });
+    expect(JSON.stringify(records), "the record names no link").not.toContain("example.com");
+    // its open is recorded, and its star is named by the page's target id
+    await rowOf(world, (one) => one.artifactId === ARTIFACT_ID && one.openedAt !== undefined);
+    const pageId = row.published?.pageId;
+    expect(pageId).toMatch(/^[0-9a-f]{64}$/);
+    const target = { kind: "page", appId: pageId };
+    expect(await world.window.call("artifact.mark", { target, kept: true })).toMatchObject({
+      target,
+      kept: true,
+    });
+    await rowOf(world, (one) => one.artifactId === ARTIFACT_ID && one.kept === true);
   });
 });

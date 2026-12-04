@@ -11,7 +11,7 @@ import {
   rm,
   stat,
 } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { blake3 } from "@noble/hashes/blake3.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { APP_PUBLISH, ArtifactId, VIBEFIELD_APP_MANIFEST_FILE } from "@vibefield/contracts";
@@ -48,6 +48,10 @@ import { WorkerFailure } from "./engine";
 // `<path>\0<bytes>\0<file blake3>\n`. The staging folder is then renamed to `<digest>`; when a folder of that digest is
 // already there (the same bytes published before) the staging folder is removed and the answer says `existed`. A
 // failure removes the staging folder and keeps nothing.
+//
+// PB-8 (2026-12-04) — ONE HTML FILE (`single`, a page published from a file): the source is a regular `.html`/`.htm`
+// file reached with no symlink at its last segment, held to the same bounds and the same URL check, and kept alone as
+// the version's `index.html`. Nothing beside it is read or kept (a page that loads its neighbours is a folder's).
 
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 const NO_BLOCK = constants.O_NONBLOCK ?? 0;
@@ -105,6 +109,7 @@ export async function keepVersion(args: KeepVersionArgs): Promise<KeepVersionVal
     ...extra,
   });
 
+  if (args.single === true) return await keepFile(args, problems, answer);
   let source: string;
   try {
     const entry = await lstat(args.source);
@@ -187,6 +192,103 @@ export async function keepVersion(args: KeepVersionArgs): Promise<KeepVersionVal
       lines.push(`${file.path}\0${file.size}\0${hash}\n`);
     }
     const digest = versionDigest(lines);
+    const kept = join(appFolder, digest);
+    const existed = await stat(kept).then(
+      (entry) => entry.isDirectory(),
+      () => false,
+    );
+    if (existed) {
+      await rm(staging, { recursive: true, force: true });
+    } else {
+      await rename(staging, kept);
+      await syncFolder(appFolder);
+    }
+    return answer(walk, { ...checked, digest, folder: kept, existed });
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** PB-8 — one HTML file, checked and kept alone as `index.html` (module header). */
+async function keepFile(
+  args: KeepVersionArgs,
+  problems: PublishFolderProblem[],
+  answer: (walk: Walk | null, extra?: Partial<KeepVersionValue>) => KeepVersionValue,
+): Promise<KeepVersionValue> {
+  let file: string;
+  let size: number;
+  try {
+    const entry = await lstat(args.source);
+    if (!entry.isFile() || !/\.html?$/i.test(args.source)) {
+      problems.push({
+        problem: entry.isSymbolicLink() ? APP_PUBLISH.PROBLEM_LINK : APP_PUBLISH.PROBLEM_NO_FILE,
+      });
+      return answer(null);
+    }
+    file = await realpath(args.source);
+    size = entry.size;
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(String(codeOf(error)))) {
+      problems.push({ problem: APP_PUBLISH.PROBLEM_NO_FILE });
+      return answer(null);
+    }
+    throw error;
+  }
+  let root: string;
+  try {
+    root = await realpath(args.root);
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR"].includes(String(codeOf(error))))
+      throw new WorkerFailure("root-missing", "the published apps' folder is not there");
+    throw error;
+  }
+  if (isWithin(root, file, process.platform))
+    throw new WorkerFailure("invalid", "a page's file may not sit inside VibeField's own store");
+  const walked: Walked = { path: "index.html", size };
+  const walk: Walk = {
+    files: [walked],
+    folders: [],
+    bytes: size,
+    skipped: 0,
+    problems,
+    stopped: false,
+  };
+  if (size > APP_PUBLISH.FILE_BYTES)
+    problems.push({ problem: APP_PUBLISH.PROBLEM_FILE_TOO_LARGE, file: basename(file) });
+  const unscanned: string[] = [];
+  if (size > APP_PUBLISH.SCAN_BYTES) unscanned.push(basename(file));
+  else if (problems.length === 0) {
+    const text = await readText(file, size);
+    if (text === null)
+      problems.push({ problem: APP_PUBLISH.PROBLEM_UNREADABLE, file: basename(file) });
+    else
+      for (const found of rootAbsoluteUrls(text, true, APP_PUBLISH.PROBLEMS))
+        problems.push({
+          problem: APP_PUBLISH.PROBLEM_ABSOLUTE_URL,
+          file: basename(file),
+          ...found,
+        });
+  }
+  const checked = { unscanned };
+  if (problems.length > 0 || args.dryRun === true) return answer(walk, checked);
+  const appFolder = join(root, args.artifactId);
+  await mkdir(appFolder, { recursive: false, mode: 0o700 }).catch((error: unknown) => {
+    if (codeOf(error) !== "EEXIST") throw error;
+  });
+  const held = await lstat(appFolder);
+  if (!held.isDirectory())
+    throw new WorkerFailure("not-a-directory", "the app's folder is not a folder");
+  const staging = join(appFolder, `${STAGING_PREFIX}${randomBytes(8).toString("hex")}`);
+  await mkdir(staging, { mode: 0o700 });
+  try {
+    const hash = await copyFile(file, join(staging, walked.path), walked);
+    if (hash === null) {
+      problems.push({ problem: APP_PUBLISH.PROBLEM_UNREADABLE, file: basename(file) });
+      await rm(staging, { recursive: true, force: true });
+      return answer(walk, checked);
+    }
+    const digest = versionDigest([`${walked.path}\0${walked.size}\0${hash}\n`]);
     const kept = join(appFolder, digest);
     const existed = await stat(kept).then(
       (entry) => entry.isDirectory(),

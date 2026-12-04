@@ -199,6 +199,19 @@ export interface CanonicalServingConfigV1 {
   appApi?: { targetPort: number; pathSecret: string };
 }
 
+/** PB-8 (2026-12-04) — a URL page as the publish service hands it to this service's catalog (`setLinks`): a row of kind
+ * `link` on this desktop's slice, which every self desktop reads. Nothing serves it: no intent, no port, no serve. */
+export interface ArtifactLinkPage {
+  artifactId: string;
+  title: string;
+  /** the page's own https address (`MadeAppHostedUrl`'s grammar) */
+  link: string;
+  publishedAt: number;
+  updatedAt: number;
+  /** its facts: `kind: "page"`, its target id, its version, who published it and from which session */
+  published: ArtifactPublishedFacts;
+}
+
 /** PB-1 (track PB; PB-D2 (a), 2026-11-26) — what `publishKept` takes: a published app's VERSION, a folder VibeField
  * keeps (publish-service.ts), served as a folder artifact under the app's policy headers. */
 export interface KeptArtifactParams {
@@ -342,6 +355,8 @@ export class ArtifactService {
   /** IN-3 — told at this desktop's own removal of one of its apps (`unpublish`), and at nothing else */
   readonly #removedListeners = new Set<(artifactId: string) => void>();
   readonly #catalogListeners = new Set<(artifacts: ArtifactView[]) => void>();
+  /** PB-8 — the URL pages this desktop keeps, as the publish service last handed them (`setLinks`) */
+  #links: readonly ArtifactLinkPage[] = [];
   /** Last validated public slices. Peer removal deliberately does not erase a
    * row: DeviceService supplies liveness and a future retirement policy owns
    * garbage collection. The bounded safe cache survives fieldd restarts. */
@@ -931,6 +946,16 @@ export class ArtifactService {
     return () => this.#listeners.delete(fn);
   }
 
+  /** PB-8 (2026-12-04) — the URL pages this desktop keeps, whole: they join this desktop's catalog slice as rows of kind
+   * `link` (no intent, no port, no serve), which every self desktop and the phone's home read. */
+  setLinks(links: readonly ArtifactLinkPage[]): void {
+    this.#links = [...links];
+    if (this.#catalog === undefined) return;
+    this.#refreshLocalCatalog(this.statuses());
+    this.#emitCatalog();
+    this.#scheduleCatalogSync();
+  }
+
   onCatalogChanged(fn: (artifacts: ArtifactView[]) => void): () => void {
     this.#catalogListeners.add(fn);
     return () => this.#catalogListeners.delete(fn);
@@ -1464,7 +1489,11 @@ export class ArtifactService {
           ? prior
           : { state: status.status, at: Math.max(0, Math.trunc(this.#now())) };
       this.#availability.set(status.artifactId, availability);
-      const icon = this.#icons?.of({ kind: "app", artifactId: status.artifactId });
+      // PB-8 — a page is never dealt, so a page's row wears no icon
+      const icon =
+        status.published?.kind === "page"
+          ? undefined
+          : this.#icons?.of({ kind: "app", artifactId: status.artifactId });
       return ArtifactCatalogEntry.parse({
         artifactId: status.artifactId,
         title: status.title,
@@ -1486,6 +1515,26 @@ export class ArtifactService {
     });
     for (const artifactId of this.#availability.keys()) {
       if (!seen.has(artifactId)) this.#availability.delete(artifactId);
+    }
+    // PB-8 — the URL pages this desktop keeps (`setLinks`), after its serves, within the slice's bound
+    for (const page of this.#links) {
+      if (artifacts.length >= ARTIFACT_LIMITS.LOCAL_OBJECTS) break;
+      if (seen.has(page.artifactId)) continue;
+      artifacts.push(
+        ArtifactCatalogEntry.parse({
+          artifactId: page.artifactId,
+          title: page.title,
+          kind: "link",
+          originDeviceId: owner,
+          originBootId: catalog.bootId,
+          advertisedAvailability: "active",
+          availabilityAt: page.updatedAt,
+          publishedAt: page.publishedAt,
+          updatedAt: page.updatedAt,
+          published: page.published,
+          link: page.link,
+        }),
+      );
     }
     this.#catalogSlices.set(owner, artifacts);
     const sig = canonicalJson({ v: 1, artifacts });
@@ -2426,7 +2475,13 @@ export function parseCatalogSlice(owner: string, raw: unknown): ParsedCatalogSli
       dropped += 1;
       continue;
     }
-    if (parsed.data.url === undefined) {
+    if (parsed.data.kind === "link") {
+      // PB-8 — a URL page: its link and no served address, or it is no row
+      if (parsed.data.url !== undefined || parsed.data.link === undefined) {
+        dropped += 1;
+        continue;
+      }
+    } else if (parsed.data.url === undefined) {
       if (
         parsed.data.advertisedAvailability !== "starting" &&
         parsed.data.advertisedAvailability !== "error"
@@ -2467,6 +2522,12 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
             version: entry.published.version,
             versions: entry.published.versions,
             by: entry.published.by,
+            // PB-8 — the declared kind, a page's target id and an app's icon word are replicated
+            ...(entry.published.kind !== undefined ? { kind: entry.published.kind } : {}),
+            ...(entry.published.pageId !== undefined ? { pageId: entry.published.pageId } : {}),
+            ...(entry.published.iconWord !== undefined
+              ? { iconWord: entry.published.iconWord }
+              : {}),
             // PB-1 — the session that last published it is replicated; its project is every door's own join
             ...(entry.published.sessionId !== undefined
               ? { sessionId: entry.published.sessionId }
@@ -2479,6 +2540,7 @@ function narrowCatalogEntry(entry: ArtifactCatalogEntry): ArtifactCatalogEntry {
       : {}),
     ...(entry.public === true ? { public: true as const } : {}),
     ...(entry.icon !== undefined ? { icon: narrowIcon(entry.icon, entry.originDeviceId) } : {}),
+    ...(entry.kind === "link" && entry.link !== undefined ? { link: entry.link } : {}),
   };
 }
 
@@ -2548,13 +2610,17 @@ function projectCatalogEntry(
   }
 
   const originOnline = self || origin?.online === true;
-  const availability = self
-    ? entry.advertisedAvailability
-    : !originOnline
-      ? "offline"
-      : origin?.bootId !== entry.originBootId
-        ? "unknown"
-        : entry.advertisedAvailability;
+  // PB-8 — a URL page is a site VibeField does not serve: it opens by its link on every device, whatever its origin's
+  // state (its origin only keeps the record)
+  const link = entry.kind === "link" ? entry.link : undefined;
+  const availability =
+    self || link !== undefined
+      ? entry.advertisedAvailability
+      : !originOnline
+        ? "offline"
+        : origin?.bootId !== entry.originBootId
+          ? "unknown"
+          : entry.advertisedAvailability;
   let thumbnailUrl: string | undefined;
   if (url !== undefined && entry.previewRevision !== undefined) {
     const thumbnail = new URL(url);
@@ -2571,7 +2637,7 @@ function projectCatalogEntry(
     originOnline,
     ...(url !== undefined ? { url } : {}),
     ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
-    openable: url !== undefined,
+    openable: url !== undefined || link !== undefined,
     availability,
     editable: self,
     ...(error !== undefined ? { error } : {}),

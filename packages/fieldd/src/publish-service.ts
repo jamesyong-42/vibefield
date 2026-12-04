@@ -18,6 +18,7 @@
 // the manifest), the copy into a staging folder renamed to its digest, the record written, then the serve re-pointed.
 // `start()` re-points every app whose serve is not on its version, and removes staging folders a crash left.
 
+import { createHash } from "node:crypto";
 import {
   closeSync,
   fsyncSync,
@@ -29,23 +30,29 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   APP_PUBLISH,
   type AppVersion,
+  ARTIFACT_LIMITS,
   type ArtifactPreviewOutput,
   type ArtifactPublishedFacts,
   type ArtifactPublishOutput,
   type ArtifactStatus,
   type ArtifactsListApp,
   type ArtifactVersionsResult,
+  type DealtIcon,
   LAYOUT,
+  madeAppIconWord,
   madeAppPolicyFromManifest,
   madeAppServeHeaders,
+  type PagePublishOutput,
   PUBLISHED_APP_REGISTRY_FILE,
   PublishedAppRecord,
   type PublishedAppSession,
   PublishedAppsRegistry,
+  type PublishedKind,
+  PublishedLinkPage,
   type PublishProblem,
   readAppDataDeclaration,
   readPublishManifest,
@@ -56,7 +63,7 @@ import {
 import { createNoopLogger, durableRenameSync, type Logger } from "@vibefield/logging";
 import { ulid } from "@vibefield/users";
 import { APP_DATA_BRIEFING } from "./app-data-briefing";
-import type { KeptArtifactParams } from "./artifact-service";
+import type { ArtifactLinkPage, KeptArtifactParams } from "./artifact-service";
 import type { AppProjectJoin } from "./index-apps-mesh";
 import { RpcCallError } from "./native-link";
 import type { KeepVersionArgs, KeepVersionValue } from "./workspace/protocol";
@@ -80,6 +87,8 @@ export interface PublishArtifacts {
   publishKept(params: KeptArtifactParams): Promise<ArtifactStatus>;
   unpublish(artifactId: string): Promise<{ removed: boolean }>;
   statuses(): ArtifactStatus[];
+  /** PB-8 — the URL pages this desktop keeps, whole: rows of kind `link` on its catalog slice */
+  setLinks(links: readonly ArtifactLinkPage[]): void;
 }
 
 export interface PublishServiceOptions {
@@ -95,6 +104,17 @@ export interface PublishServiceOptions {
   mintId?: () => string;
   /** test seam: the registry's write */
   writeFile?: (path: string, body: string) => void;
+  /** PB-8 (2026-12-04; AP-7a's port) — deal an APP's icon now and answer its face (`DealtIconService.dealNow` for an app
+   * target on main; the deal slice's `dealApp(artifactId)` once it is stacked). Called after the serve is declared, for
+   * an app alone; a refusal costs the answer its face, never the publish. Absent: no face is answered. */
+  dealApp?: (artifactId: string) => Promise<DealtIcon>;
+}
+
+/** PB-8 — a published page's target id (`AppTarget` `{kind: "page", appId}`, `ArtifactPublishedFacts.pageId`): sha256
+ * over `vibefield.page\n<artifactId>`, 64 lowercase hex. Never a rosetta id (those are blake3 over rosetta's own
+ * identity), so a published page's id and a History page's never meet. */
+export function publishedPageId(artifactId: string): string {
+  return createHash("sha256").update(`vibefield.page\n${artifactId}`, "utf8").digest("hex");
 }
 
 /** A version's folder and serve, as the public door needs it (PB-2). */
@@ -108,7 +128,7 @@ export interface PublishedServe {
 const ATOMIC_SUFFIX = ".tmp";
 
 /** Whether `caller` may change `app` (module header). */
-export function mayChange(app: PublishedAppRecord, caller: PublishCaller): boolean {
+export function mayChange(app: Pick<PublishedAppRecord, "origin">, caller: PublishCaller): boolean {
   if (caller.by === "person") return true;
   if (app.origin.by !== "agent") return false;
   if (app.origin.profiles.length === 0) return caller.profiles.length === 0;
@@ -145,6 +165,8 @@ export function problemWords(problem: PublishProblem): string {
       return `a name in ${at} holds a control character`;
     case APP_PUBLISH.PROBLEM_UNREADABLE:
       return `${at} could not be read, or changed while it was copied`;
+    case APP_PUBLISH.PROBLEM_NO_FILE:
+      return "that path is not an .html file on this computer";
     default:
       return `${at}: ${problem.problem}`;
   }
@@ -160,13 +182,16 @@ const LIMIT_PROBLEMS = new Set<string>([
 
 /** A folder that cannot be published as it is: PRECONDITION_FAILED, its fact `limit` when a bound is met and
  * `bad-input` otherwise, the problems in its details and the first three in its words. */
-function folderRefusal(problems: readonly PublishProblem[]): RpcCallError {
+function folderRefusal(
+  problems: readonly PublishProblem[],
+  what: "folder" | "file" = "folder",
+): RpcCallError {
   const fact = problems.some((p) => LIMIT_PROBLEMS.has(p.problem)) ? "limit" : "bad-input";
   const words = problems.slice(0, 3).map(problemWords);
   const more = problems.length > 3 ? ` (and ${problems.length - 3} more)` : "";
   return new RpcCallError(
     "PRECONDITION_FAILED",
-    `This folder can't be published as it is: ${words.join("; ")}${more}.`,
+    `This ${what} can't be published as it is: ${words.join("; ")}${more}.`,
     false,
     { fact, problems: problems.slice(0, APP_PUBLISH.PROBLEMS) },
   );
@@ -180,6 +205,30 @@ function notFound(artifactId: string): RpcCallError {
   return new RpcCallError("NOT_FOUND", "no published app has that id on this computer", false, {
     artifactId,
   });
+}
+
+/** PB-8 — a thing is published as the kind its first publish declared, and only its own kind's tools change it. */
+function wrongKind(kind: PublishedKind): RpcCallError {
+  return new RpcCallError(
+    "PRECONDITION_FAILED",
+    kind === "page"
+      ? "that id is a page: change it with page_update"
+      : "that id is an app: change it with artifact_update",
+    false,
+    { fact: "bad-input", problem: "kind" },
+  );
+}
+
+/** PB-8 — a URL page stays a link, and a page VibeField keeps stays a kept one (Line 2 keeps it small). */
+function wrongSource(isLink: boolean): RpcCallError {
+  return new RpcCallError(
+    "PRECONDITION_FAILED",
+    isLink
+      ? "that page is a link to a site: give page_update a url, or publish the file as a new page"
+      : "that page is a file VibeField keeps: give page_update a file or a folder, or publish the url as a new page",
+    false,
+    { fact: "bad-input", problem: "source" },
+  );
 }
 
 function notYours(): RpcCallError {
@@ -257,6 +306,8 @@ export class PublishService {
   readonly #root: string;
   readonly #registryPath: string;
   #apps = new Map<string, PublishedAppRecord>();
+  /** PB-8 — the URL pages, by artifact id */
+  #links = new Map<string, PublishedLinkPage>();
   #shares: ShareRecord[] = [];
   #chain: Promise<void> = Promise.resolve();
   readonly #listeners = new Set<(artifactId: string) => void>();
@@ -280,6 +331,7 @@ export class PublishService {
   start(): Promise<void> {
     return this.#enqueue(async () => {
       this.#sweepStaging();
+      this.#opts.artifacts.setLinks(this.#linkRows());
       const statuses = new Map(this.#opts.artifacts.statuses().map((s) => [s.artifactId, s]));
       for (const app of this.#apps.values()) {
         const status = statuses.get(app.artifactId);
@@ -287,7 +339,9 @@ export class PublishService {
           status?.published?.version === app.current &&
           status.title === app.title &&
           status.published.sessionId === app.session?.sessionId &&
-          status.published.rootSessionId === app.session?.rootSessionId
+          status.published.rootSessionId === app.session?.rootSessionId &&
+          status.published.kind === (app.kind === "page" ? "page" : undefined) &&
+          status.published.iconWord === app.iconWord
         )
           continue;
         try {
@@ -336,124 +390,327 @@ export class PublishService {
     };
   }
 
-  /** Publish a built folder: a new app, or (when `id` names one, or the folder's manifest does) its next version. */
+  /** Publish a built folder: a new app, or (when `id` names one, or the folder's manifest does) its next version.
+   * PB-8: `icon` is the app's icon word (rosetta's rule; a word it refuses is none, and none keeps the last one), and
+   * the app is dealt its icon here, its face in the answer. */
   publish(params: {
     folder: string;
     name?: string;
     id?: string;
+    icon?: string;
     caller: PublishCaller;
   }): Promise<ArtifactPublishOutput> {
     return this.#enqueue(async () => {
-      if (!this.#opts.linked())
-        throw unavailable(
-          APP_PUBLISH.STATE_NOT_LINKED,
-          "this computer is not connected to a Tailscale account, so nothing can serve an app it publishes",
-        );
-      const first = await this.#keep({ source: params.folder, artifactId: ulid(), dryRun: true });
-      if (!first.ok) throw folderRefusal(first.problems);
-      const manifest = readPublishManifest(first.manifest);
-      const appData = appDataOf(first.manifest);
-      const named = params.id ?? manifest.id;
-      let app = named !== undefined ? this.#apps.get(named) : undefined;
-      if (params.id !== undefined && app === undefined) throw notFound(params.id);
-      if (app !== undefined && !mayChange(app, params.caller)) throw notYours();
-      if (app === undefined && named !== undefined)
-        this.#logger.info(
-          "fieldd.publish.manifest_id_unknown",
-          "A manifest named an app this desktop does not hold",
-          {
-            artifactId: named,
-          },
-        );
-      const artifactId = app?.artifactId ?? (this.#opts.mintId ?? ulid)();
-      const kept = await this.#keep({ source: params.folder, artifactId });
-      if (!kept.ok || kept.digest === undefined) throw folderRefusal(kept.problems);
-      const now = this.#now();
-      const title = params.name ?? manifest.name ?? app?.title ?? folderName(params.folder);
-      // PB-1 — the session that publishes it now, else the one that last did (a person's publish names none)
-      const session = params.caller.session ?? app?.session;
-      const same = app?.versions.find((v) => v.digest === kept.digest);
-      let version: number;
-      if (app !== undefined && same !== undefined) {
-        version = same.version;
-        // the same bytes carry the same file; a version kept before PB-3 learns whether it declares data here
-        const versions = app.versions.map((v) =>
-          v.version !== version ? v : withData(v, appData.declares),
-        );
-        app = {
-          ...app,
-          title,
-          current: version,
-          versions,
-          ...(session !== undefined ? { session } : {}),
-          updatedAt: now,
-        };
-      } else {
-        version = app?.next ?? 1;
-        const entry: AppVersion = {
-          version,
-          digest: kept.digest,
-          files: kept.files,
-          bytes: kept.bytes,
-          publishedAt: now,
-          by: params.caller.by,
-          ...(appData.declares ? { data: true as const } : {}),
-        };
-        const versions = [entry, ...(app?.versions ?? [])];
-        const dropped: AppVersion[] = [];
-        while (versions.length > APP_PUBLISH.VERSIONS_KEPT) {
-          const oldest = versions.pop();
-          if (oldest !== undefined) dropped.push(oldest);
-        }
-        app = PublishedAppRecord.parse({
-          artifactId,
-          title,
-          origin: app?.origin ?? { by: params.caller.by, profiles: [...params.caller.profiles] },
-          ...(session !== undefined ? { session } : {}),
-          current: version,
-          next: version + 1,
-          versions,
-          ...(manifest.fallback !== undefined ? { fallback: manifest.fallback } : {}),
-          network: manifest.network ?? [],
-          createdAt: app?.createdAt ?? now,
-          updatedAt: now,
-        });
-        for (const gone of dropped) this.#removeFolder(artifactId, gone.digest);
-      }
-      // the serve follows the manifest of the bytes on show (the same bytes carry the same manifest)
-      const { fallback: _was, ...rest } = app;
-      app = PublishedAppRecord.parse({
-        ...rest,
-        network: manifest.network ?? [],
-        ...(manifest.fallback !== undefined ? { fallback: manifest.fallback } : {}),
-      });
-      this.#put(app);
-      const status = await this.#serve(app);
-      this.#tell(artifactId);
+      const kept = await this.#keptPublish({ ...params, kind: "app", source: params.folder });
+      // PB-8 — an app is dealt at its publish (AP-7a): a refusal costs the face, never the publish
+      const icon =
+        this.#opts.dealApp === undefined
+          ? undefined
+          : await this.#opts.dealApp(kept.app.artifactId).catch((error: unknown) => {
+              this.#logger.info("fieldd.publish.deal_refused", "An app's icon was not dealt", {
+                artifactId: kept.app.artifactId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              return undefined;
+            });
       return {
-        id: artifactId,
-        name: app.title,
-        version,
-        state: status.status,
-        ...(status.url !== undefined ? { url: status.url } : {}),
-        ...(same !== undefined ? { unchanged: true as const } : {}),
+        id: kept.app.artifactId,
+        name: kept.app.title,
+        version: kept.version,
+        state: kept.status.status,
+        ...(kept.status.url !== undefined ? { url: kept.status.url } : {}),
+        ...(kept.same ? { unchanged: true as const } : {}),
         ...(kept.skipped > 0 ? { skipped: kept.skipped } : {}),
         // PB-3 — what the version declares of its data; the guide while it declares nothing (one that does knows it)
-        appData: appData.declares ? appData : { ...appData, guide: APP_DATA_BRIEFING },
+        appData: kept.appData.declares
+          ? kept.appData
+          : { ...kept.appData, guide: APP_DATA_BRIEFING },
+        ...(icon !== undefined ? { icon } : {}),
       };
     });
+  }
+
+  /** PB-8 — publish a PAGE: one HTML file or a built folder, kept and served by VibeField, or a URL, kept as a URL page.
+   * With `id`, the page's next version (a URL page's next URL). A page is never dealt, never carries the data route,
+   * and keeps its kind and its source's kind for life. */
+  publishPage(params: {
+    folder?: string;
+    file?: string;
+    url?: string;
+    name?: string;
+    id?: string;
+    caller: PublishCaller;
+  }): Promise<PagePublishOutput> {
+    return this.#enqueue(async () => {
+      if (params.url !== undefined) return this.#publishLink({ ...params, url: params.url });
+      const source = params.file ?? params.folder;
+      if (source === undefined)
+        throw new RpcCallError(
+          "PRECONDITION_FAILED",
+          "give exactly one of folder, file or url",
+          false,
+          {
+            fact: "bad-input",
+          },
+        );
+      if (params.id !== undefined && this.#links.has(params.id)) throw wrongSource(true);
+      const kept = await this.#keptPublish({
+        ...params,
+        kind: "page",
+        source,
+        single: params.file !== undefined,
+      });
+      return {
+        id: kept.app.artifactId,
+        pageId: publishedPageId(kept.app.artifactId),
+        name: kept.app.title,
+        kind: "page",
+        source: "file",
+        version: kept.version,
+        state: kept.status.status,
+        ...(kept.status.url !== undefined ? { url: kept.status.url } : {}),
+        ...(kept.same ? { unchanged: true as const } : {}),
+        ...(kept.skipped > 0 ? { skipped: kept.skipped } : {}),
+      };
+    });
+  }
+
+  /** PB-8 — a URL page: kept as its URL, served by nothing. Its row is the artifact service's `link` row. */
+  async #publishLink(params: {
+    url: string;
+    name?: string;
+    id?: string;
+    caller: PublishCaller;
+  }): Promise<PagePublishOutput> {
+    if (params.id !== undefined && this.#apps.has(params.id)) {
+      const kept = this.#apps.get(params.id);
+      throw kept?.kind === "page" ? wrongSource(false) : wrongKind("app");
+    }
+    const existing = params.id !== undefined ? this.#links.get(params.id) : undefined;
+    if (params.id !== undefined && existing === undefined) throw notFound(params.id);
+    if (existing !== undefined && !mayChange(existing, params.caller)) throw notYours();
+    if (
+      existing === undefined &&
+      this.#opts.artifacts.statuses().length + this.#links.size >= ARTIFACT_LIMITS.LOCAL_OBJECTS
+    )
+      throw new RpcCallError(
+        "RESOURCE_EXHAUSTED",
+        `this computer keeps at most ${ARTIFACT_LIMITS.LOCAL_OBJECTS} apps and pages; unpublish one first`,
+        false,
+        { fact: "limit" },
+      );
+    const now = this.#now();
+    const session = params.caller.session ?? existing?.session;
+    const same = existing !== undefined && existing.url === params.url;
+    const title = params.name ?? existing?.title ?? linkTitle(params.url);
+    const page = PublishedLinkPage.parse({
+      artifactId: existing?.artifactId ?? (this.#opts.mintId ?? ulid)(),
+      title,
+      url: params.url,
+      version: existing === undefined ? 1 : same ? existing.version : existing.version + 1,
+      by: same && existing !== undefined ? existing.by : params.caller.by,
+      origin: existing?.origin ?? { by: params.caller.by, profiles: [...params.caller.profiles] },
+      ...(session !== undefined ? { session } : {}),
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+    this.#links.set(page.artifactId, page);
+    this.#write();
+    this.#opts.artifacts.setLinks(this.#linkRows());
+    this.#tell(page.artifactId);
+    return {
+      id: page.artifactId,
+      pageId: publishedPageId(page.artifactId),
+      name: page.title,
+      kind: "page",
+      source: "url",
+      version: page.version,
+      state: "link",
+      link: page.url,
+      ...(same ? { unchanged: true as const } : {}),
+    };
+  }
+
+  /** The URL pages as the artifact service's catalog rows. */
+  #linkRows(): ArtifactLinkPage[] {
+    return [...this.#links.values()].map((page) => ({
+      artifactId: page.artifactId,
+      title: page.title,
+      link: page.url,
+      publishedAt: page.createdAt,
+      updatedAt: page.updatedAt,
+      published: {
+        version: page.version,
+        versions: 1,
+        by: page.by,
+        kind: "page" as const,
+        pageId: publishedPageId(page.artifactId),
+        ...(page.session !== undefined ? publishedSessionFacts(page.session) : {}),
+      },
+    }));
+  }
+
+  /** The kept-and-served publish both kinds share (PB-1's, PB-8's `kind`): check, keep, record, serve. */
+  async #keptPublish(params: {
+    kind: PublishedKind;
+    source: string;
+    single?: boolean;
+    name?: string;
+    id?: string;
+    icon?: string;
+    caller: PublishCaller;
+  }): Promise<{
+    app: PublishedAppRecord;
+    version: number;
+    status: ArtifactStatus;
+    same: boolean;
+    skipped: number;
+    appData: ReturnType<typeof appDataOf>;
+  }> {
+    if (!this.#opts.linked())
+      throw unavailable(
+        APP_PUBLISH.STATE_NOT_LINKED,
+        "this computer is not connected to a Tailscale account, so nothing can serve an app it publishes",
+      );
+    const single = params.single === true;
+    const first = await this.#keep({
+      source: params.source,
+      artifactId: ulid(),
+      dryRun: true,
+      ...(single ? { single: true } : {}),
+    });
+    if (!first.ok) throw folderRefusal(first.problems, single ? "file" : "folder");
+    const manifest = readPublishManifest(first.manifest);
+    // PB-8 — a page keeps no data (AP-D1 (a)), whatever its folder's manifest says
+    const appData =
+      params.kind === "app" ? appDataOf(first.manifest) : { declares: false, collections: [] };
+    // a page has no manifest of its own to name it by: only `id` does
+    const named = params.id ?? (params.kind === "app" ? manifest.id : undefined);
+    if (params.id !== undefined && this.#links.has(params.id)) throw wrongKind("page");
+    let app = named !== undefined ? this.#apps.get(named) : undefined;
+    if (params.id !== undefined && app === undefined) throw notFound(params.id);
+    if (app !== undefined && (app.kind ?? "app") !== params.kind) {
+      if (params.id !== undefined) throw wrongKind(app.kind ?? "app");
+      // a manifest's id that names a page is not this app's: a new app is minted
+      app = undefined;
+    }
+    if (app !== undefined && !mayChange(app, params.caller)) throw notYours();
+    if (app === undefined && named !== undefined)
+      this.#logger.info(
+        "fieldd.publish.manifest_id_unknown",
+        "A manifest named an app this desktop does not hold",
+        {
+          artifactId: named,
+        },
+      );
+    const artifactId = app?.artifactId ?? (this.#opts.mintId ?? ulid)();
+    const kept = await this.#keep({
+      source: params.source,
+      artifactId,
+      ...(single ? { single: true } : {}),
+    });
+    if (!kept.ok || kept.digest === undefined)
+      throw folderRefusal(kept.problems, single ? "file" : "folder");
+    const now = this.#now();
+    const title =
+      params.name ??
+      manifest.name ??
+      app?.title ??
+      (single ? fileTitle(params.source) : folderName(params.source));
+    // PB-1 — the session that publishes it now, else the one that last did (a person's publish names none)
+    const session = params.caller.session ?? app?.session;
+    // PB-8 — an app's icon word: the one this publish names, else the last one (a page has none)
+    const iconWord =
+      params.kind === "app" ? (madeAppIconWord(params.icon) ?? app?.iconWord) : undefined;
+    const same = app?.versions.find((v) => v.digest === kept.digest);
+    let version: number;
+    if (app !== undefined && same !== undefined) {
+      version = same.version;
+      // the same bytes carry the same file; a version kept before PB-3 learns whether it declares data here
+      const versions = app.versions.map((v) =>
+        v.version !== version ? v : withData(v, appData.declares),
+      );
+      app = {
+        ...app,
+        title,
+        current: version,
+        versions,
+        ...(session !== undefined ? { session } : {}),
+        ...(iconWord !== undefined ? { iconWord } : {}),
+        updatedAt: now,
+      };
+    } else {
+      version = app?.next ?? 1;
+      const entry: AppVersion = {
+        version,
+        digest: kept.digest,
+        files: kept.files,
+        bytes: kept.bytes,
+        publishedAt: now,
+        by: params.caller.by,
+        ...(appData.declares ? { data: true as const } : {}),
+      };
+      const versions = [entry, ...(app?.versions ?? [])];
+      const dropped: AppVersion[] = [];
+      while (versions.length > APP_PUBLISH.VERSIONS_KEPT) {
+        const oldest = versions.pop();
+        if (oldest !== undefined) dropped.push(oldest);
+      }
+      app = PublishedAppRecord.parse({
+        artifactId,
+        title,
+        ...(params.kind === "page" ? { kind: "page" } : {}),
+        ...(iconWord !== undefined ? { iconWord } : {}),
+        origin: app?.origin ?? { by: params.caller.by, profiles: [...params.caller.profiles] },
+        ...(session !== undefined ? { session } : {}),
+        current: version,
+        next: version + 1,
+        versions,
+        ...(manifest.fallback !== undefined ? { fallback: manifest.fallback } : {}),
+        network: manifest.network ?? [],
+        createdAt: app?.createdAt ?? now,
+        updatedAt: now,
+      });
+      for (const gone of dropped) this.#removeFolder(artifactId, gone.digest);
+    }
+    // the serve follows the manifest of the bytes on show (the same bytes carry the same manifest)
+    const { fallback: _was, ...rest } = app;
+    app = PublishedAppRecord.parse({
+      ...rest,
+      network: manifest.network ?? [],
+      ...(manifest.fallback !== undefined ? { fallback: manifest.fallback } : {}),
+    });
+    this.#put(app);
+    const status = await this.#serve(app);
+    this.#tell(artifactId);
+    return {
+      app,
+      version,
+      status,
+      same: same !== undefined,
+      skipped: kept.skipped,
+      appData,
+    };
   }
 
   /** Remove an app, its record and every version it kept. False when this desktop holds no such app. */
   unpublish(artifactId: string, caller: PublishCaller): Promise<{ removed: boolean }> {
     return this.#enqueue(async () => {
+      const link = this.#links.get(artifactId);
+      if (link !== undefined) {
+        // PB-8 — a URL page: its record and its row go; nothing was kept or served
+        if (!mayChange(link, caller)) throw notYours();
+        this.#links.delete(artifactId);
+        this.#write();
+        this.#opts.artifacts.setLinks(this.#linkRows());
+        this.#tell(artifactId);
+        return { removed: true };
+      }
       const app = this.#apps.get(artifactId);
       if (app === undefined) return { removed: false };
       if (!mayChange(app, caller)) throw notYours();
       this.#apps.delete(artifactId);
-      this.#shares = this.#shares.filter(
-        (share) => !(share.target.kind === "app" && share.target.artifactId === artifactId),
-      );
+      this.#shares = this.#shares.filter((share) => !sharesThing(share, artifactId));
       this.#write();
       await this.#opts.artifacts.unpublish(artifactId);
       rmSync(join(this.#root, artifactId), { recursive: true, force: true });
@@ -467,9 +724,7 @@ export class PublishService {
     return this.#enqueue(async () => {
       if (!this.#apps.has(artifactId)) return;
       this.#apps.delete(artifactId);
-      this.#shares = this.#shares.filter(
-        (share) => !(share.target.kind === "app" && share.target.artifactId === artifactId),
-      );
+      this.#shares = this.#shares.filter((share) => !sharesThing(share, artifactId));
       this.#write();
       rmSync(join(this.#root, artifactId), { recursive: true, force: true });
       this.#tell(artifactId);
@@ -479,7 +734,7 @@ export class PublishService {
   /** This desktop's published apps, as an agent is listed them. */
   list(caller: PublishCaller): ArtifactsListApp[] {
     const statuses = new Map(this.#opts.artifacts.statuses().map((s) => [s.artifactId, s]));
-    return [...this.#apps.values()].map((app) => {
+    const kept = [...this.#apps.values()].map((app): ArtifactsListApp => {
       const status = statuses.get(app.artifactId);
       return {
         id: app.artifactId,
@@ -490,8 +745,41 @@ export class PublishService {
         ...(status?.url !== undefined ? { url: status.url } : {}),
         yours: mayChange(app, caller),
         ...(status?.public === true ? { public: true as const } : {}),
+        ...(app.kind === "page" ? { kind: "page" as const } : {}),
       };
     });
+    // PB-8 — the URL pages
+    const links = [...this.#links.values()].map(
+      (page): ArtifactsListApp => ({
+        id: page.artifactId,
+        name: page.title,
+        version: page.version,
+        versions: 1,
+        state: "link",
+        yours: mayChange(page, caller),
+        kind: "page",
+        link: page.url,
+      }),
+    );
+    return [...kept, ...links];
+  }
+
+  /** PB-8 — a published page of this desktop by its target id (`publishedPageId`): its artifact id and whether it is a
+   * URL page; undefined for any other id. */
+  pageOf(pageId: string): { artifactId: string; link: boolean } | undefined {
+    for (const app of this.#apps.values())
+      if (app.kind === "page" && publishedPageId(app.artifactId) === pageId)
+        return { artifactId: app.artifactId, link: false };
+    for (const page of this.#links.values())
+      if (publishedPageId(page.artifactId) === pageId)
+        return { artifactId: page.artifactId, link: true };
+    return undefined;
+  }
+
+  /** PB-8 — an app's icon word, as its record keeps it (AP-7a's `iconWordOf`); undefined for a page or none. */
+  iconWordOf(artifactId: string): string | undefined {
+    const app = this.#apps.get(artifactId);
+    return app?.kind === "page" ? undefined : app?.iconWord;
   }
 
   /** An app's versions, newest first. */
@@ -565,13 +853,14 @@ export class PublishService {
   ): { key: string; name: string; version: number; folder: string } | undefined {
     const app = this.#apps.get(artifactId);
     const shown = this.served(artifactId);
-    if (app === undefined || shown === undefined) return undefined;
+    // PB-8 — a page keeps no data: the data door never serves one
+    if (app === undefined || shown === undefined || app.kind === "page") return undefined;
     return { key: artifactId, name: app.title, version: app.current, folder: shown.folder };
   }
 
   /** Whether this desktop publishes the app. */
   has(artifactId: string): boolean {
-    return this.#apps.has(artifactId);
+    return this.#apps.has(artifactId) || this.#links.has(artifactId);
   }
 
   // ---- PB-2: the shares live in the same file, so one write keeps both ----
@@ -623,8 +912,14 @@ export class PublishService {
         version: app.current,
         versions: app.versions.length,
         by: shown.by,
+        // PB-8 — the declared kind: a page says so and names its target id; an app names its icon word
+        ...(app.kind === "page"
+          ? { kind: "page" as const, pageId: publishedPageId(app.artifactId) }
+          : app.iconWord !== undefined
+            ? { iconWord: app.iconWord }
+            : {}),
         // PB-3 — the version on show declares data: its private serve carries the data route (artifact-service.ts)
-        ...(shown.data === true ? { data: true as const } : {}),
+        ...(shown.data === true && app.kind !== "page" ? { data: true as const } : {}),
         // PB-1 — the session that last published it: its row stands in that session's project and at its foot
         ...(app.session !== undefined ? publishedSessionFacts(app.session) : {}),
       },
@@ -634,6 +929,7 @@ export class PublishService {
   /** PB-3 — whether the app's version on show declares its data, so its private serve carries `/.vibefield/v1`. */
   carriesData(artifactId: string): boolean {
     const app = this.#apps.get(artifactId);
+    if (app?.kind === "page") return false;
     return app?.versions.find((v) => v.version === app.current)?.data === true;
   }
 
@@ -715,6 +1011,12 @@ export class PublishService {
       if (share.success) this.#shares.push(share.data);
       else dropped += 1;
     }
+    for (const entry of read.data.links) {
+      const page = PublishedLinkPage.safeParse(entry);
+      if (page.success && !this.#apps.has(page.data.artifactId))
+        this.#links.set(page.data.artifactId, page.data);
+      else dropped += 1;
+    }
     if (dropped > 0)
       this.#logger.warn(
         "fieldd.publish.records_dropped",
@@ -739,7 +1041,12 @@ export class PublishService {
   }
 
   #write(): void {
-    const body = `${JSON.stringify({ v: 1, apps: [...this.#apps.values()], shares: this.#shares })}\n`;
+    const body = `${JSON.stringify({
+      v: 1,
+      apps: [...this.#apps.values()],
+      shares: this.#shares,
+      links: [...this.#links.values()],
+    })}\n`;
     (this.#opts.writeFile ?? atomicWrite)(this.#registryPath, body);
   }
 
@@ -750,6 +1057,27 @@ export class PublishService {
       () => undefined,
     );
     return run;
+  }
+}
+
+/** PB-8 — whether a share names this published thing: an app by its artifact id, a page by its target id. */
+function sharesThing(share: ShareRecord, artifactId: string): boolean {
+  if (share.target.kind === "app") return share.target.artifactId === artifactId;
+  return share.target.appId === publishedPageId(artifactId);
+}
+
+/** PB-8 — a single file's page name: its file name without `.html`. */
+function fileTitle(file: string): string {
+  const name = basename(file).replace(/\.html?$/i, "");
+  return (name === "" ? "Page" : name).slice(0, 128);
+}
+
+/** PB-8 — a URL page's name when none is given: its host. */
+function linkTitle(url: string): string {
+  try {
+    return new URL(url).hostname.slice(0, 128) || "Page";
+  } catch {
+    return "Page";
   }
 }
 

@@ -387,6 +387,8 @@ export interface KeepVersionArgs {
   artifactId: string;
   /** check only (a preview, or publish's first look): read, copy nothing */
   dryRun?: boolean;
+  /** PB-8 — `source` is ONE HTML file (a page), kept alone as the version's `index.html` */
+  single?: boolean;
 }
 
 export interface KeepVersionValue {
