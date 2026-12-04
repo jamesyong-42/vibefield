@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  INDEX_APPS_SESSION_IDS_MAX,
   INDEX_CATALOG_TABLES,
   INDEX_REPLICATED_TABLES,
   IndexAppsCatalogSubscribeParams,
@@ -994,6 +995,14 @@ describe("MA-1a — the six made-app doors, declared", () => {
     });
     expect(IndexAppsParams.parse({})).toEqual({});
     expect(IndexAppsParams.safeParse({ scope: "mesh", limit: 500 }).success).toBe(true);
+    // A6: a stack's sessions, at least one and at most INDEX_APPS_SESSION_IDS_MAX
+    expect(IndexAppsParams.safeParse({ sessionIds: ["ses-1", "ses-root"] }).success).toBe(true);
+    expect(IndexAppsParams.safeParse({ sessionIds: [] }).success).toBe(false);
+    expect(
+      IndexAppsParams.safeParse({
+        sessionIds: Array.from({ length: INDEX_APPS_SESSION_IDS_MAX + 1 }, (_, i) => `ses-${i}`),
+      }).success,
+    ).toBe(false);
     expect(IndexAppsParams.safeParse({ limit: 501 }).success).toBe(false);
   });
 

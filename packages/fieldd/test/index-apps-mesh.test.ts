@@ -1302,6 +1302,26 @@ describe("AppsMesh — sources, the project join and the doors' callers", () => 
     ]);
   });
 
+  it("A6: sessionIds narrows to the apps made in those sessions, a subagent's by its root, and names no other", async () => {
+    const a = owner("dev-a");
+    a.apps.upsert([
+      app("dev-a", "child", 300, { sessionId: "ses-child", rootSessionId: "ses-root-1" }),
+      app("dev-a", "root", 200, { sessionId: "ses-root-1" }),
+      app("dev-a", "other", 100, { sessionId: "ses-other" }),
+    ]);
+    const w = world("dev-a", [a], []);
+    const { mesh } = appsMesh(w, a);
+    expect(titles(mesh.list({ scope: "local", sessionIds: ["ses-root-1"] }, windowCtx))).toEqual([
+      "App child",
+      "App root",
+    ]);
+    expect(titles(mesh.list({ scope: "local", sessionIds: ["ses-child"] }, windowCtx))).toEqual([
+      "App child",
+    ]);
+    expect(titles(mesh.list({ scope: "local", sessionIds: ["ses-none"] }, windowCtx))).toEqual([]);
+    expect(titles(mesh.list({ scope: "local" }, windowCtx))).toHaveLength(3);
+  });
+
   it("this door's own columns are never taken from a replicated row: a peer's projectKey, place, ink, kept and hidden are read as none, and the join's and the intent's stand", async () => {
     const a = owner("dev-a");
     const b = owner("dev-b");

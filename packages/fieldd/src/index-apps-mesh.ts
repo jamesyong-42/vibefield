@@ -55,7 +55,7 @@ import { tailnetRowLimit } from "./tailnet-rows";
 //   · THE FOLD (MA-D4). One row per `madeAppFoldKey` (contracts' one composer; never re-spelled here), the newest
 //     presentation (`publishedAt ?? capturedAt ?? 0`) serving it, `devices` naming every holder, the serving one
 //     first. The merged intent (an injected reader; empty until 3h) marks the kept apps (Hide dropped 2026-11-13:
-//     `includeHidden` is inert). `q`, `devices`, `projectKey` and `kept` narrow; keyset pages; a tailnet caller's
+//     `includeHidden` is inert). `q`, `devices`, `projectKey`, `kept` and `sessionIds` (A6) narrow; keyset pages; a tailnet caller's
 //     page is cut at INDEX_TAILNET_LIMITS.MAX_ROWS and says `clipped`. The project joins at THIS door through an
 //     injected `joinProject` (3e wires ProjectDoors), never from a row (PJ-4), and never for a peer daemon (DS-L4),
 //     whose `projectKey` is refused with a word rather than answered a blank.
@@ -394,6 +394,8 @@ export class AppsMesh extends EventEmitter {
     };
     const intentOf = (fold: Fold) => this.#opts.intents?.of(fold.foldKey);
     const needle = params.q?.toLowerCase();
+    // A6 (2026-12-03): a session's stack — the apps made in its sessions, a subagent's by its root
+    const sessions = params.sessionIds === undefined ? undefined : new Set(params.sessionIds);
     const { items, next } = pageOf(
       this.#folded(scope, speakers),
       foldSortKey,
@@ -409,6 +411,12 @@ export class AppsMesh extends EventEmitter {
         )
           return false;
         if (params.projectKey !== undefined && joinOf(fold)?.projectKey !== params.projectKey)
+          return false;
+        if (
+          sessions !== undefined &&
+          !sessions.has(fold.serving.sessionId) &&
+          !(fold.serving.rootSessionId !== undefined && sessions.has(fold.serving.rootSessionId))
+        )
           return false;
         return true;
       },

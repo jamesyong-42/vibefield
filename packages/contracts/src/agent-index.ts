@@ -1489,11 +1489,15 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
   .passthrough();
 export type IndexApp = z.infer<typeof IndexApp>;
 
+/** How many sessions one `index.apps.list` may narrow to (A6: a stack asks for its session and its root's). */
+export const INDEX_APPS_SESSION_IDS_MAX = 16;
+
 /** `index.apps.list`: a page of the fold, newest first (the serving row's `publishedAt ?? capturedAt ?? 0`, then the
  * app key), by keyset; `cursor` is the previous answer's, opaque. `scope` is `index.sessions`' (`local`: this
  * desktop's library; `mesh`: the merged replica of every self desktop, an asleep one's apps listed and greyed by
  * `sources`, DS-L8). `devices` narrows to some desktops, `projectKey` to one project, `q` to titles that hold it, and
- * `kept` to the kept apps. A hidden app is dropped unless `includeHidden`. A tailnet caller's page is cut at
+ * `kept` to the kept apps, `sessionIds` to the apps made in some sessions (A6). A hidden app is dropped unless
+ * `includeHidden`. A tailnet caller's page is cut at
  * INDEX_TAILNET_LIMITS.MAX_ROWS, and `clipped` says so. *Corrected 2026-11-13 (Hide dropped):* no app is hidden;
  * `includeHidden` is retired, accepted and inert. */
 export const IndexAppsParams = z
@@ -1503,6 +1507,15 @@ export const IndexAppsParams = z
     projectKey: ProjectKey.optional(),
     q: z.string().min(1).max(512).optional(),
     kept: z.boolean().optional(),
+    /** A6 (2026-12-03, track AP): a session's stack — only the apps made in these sessions (rosetta's canonical ids,
+     * `index.sessions`' `sessionId`): a row whose `sessionId` or `rootSessionId` is one of them, so a subagent's page
+     * stands in its root's stack. A row is its newest presentation, so a page presented again in a later session
+     * stands in that one's. */
+    sessionIds: z
+      .array(z.string().min(1).max(1024))
+      .min(1)
+      .max(INDEX_APPS_SESSION_IDS_MAX)
+      .optional(),
     /** Retired 2026-11-13 (Hide dropped): accepted and inert. */
     includeHidden: z.boolean().optional(),
     cursor: z.string().min(1).max(1024).optional(),
