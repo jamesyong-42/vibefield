@@ -72100,7 +72100,10 @@ main (`6faba42c4`); the lead's own commits are the wiring between slices built a
 from here to M618 holds two facts: **nothing was seen in the running app, on a phone or over a live tailnet** (the
 code is compiled and unit tested, with real daemons in some tests, catalog plates seen offscreen only, and three
 Electron probes that ran one slice's host alone, M614…M616), and **the public door was never opened on a real
-tailnet.** No landing smoke (`pnpm gate:landing`) has been run on the stack. The lane's one proof is the whole
+tailnet.** No landing smoke (`pnpm gate:landing`) has been run on the stack. *Corrected 2026-12-04 (the records'
+last pass):* the landing gates ran on this Mac at the stack's hundred and fourteenth commit, fifteen of nineteen
+green, one blind and three red on a locked screen, owed a re-run awake; M617 says each. No person watched them, so
+the first of the two facts stands as written. The lane's one proof is the whole
 `pnpm verify` on the test Mac at the landing tip, ordered by the PM: (hashes at the land). What single stages said
 before it, all on this Mac and none of them the proof, is in M617.
 
@@ -72665,7 +72668,30 @@ this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README an
   stack's check green but for one duplicate import, mended ("AT mend: the fixtures test imports…"). At the hundred and
   second commit ("AT: the census baseline names…"): the whole TypeScript suite green in every project
   (`lead-final-tests-3`), the typecheck of every project green, and the census baseline written on that tree, asserting
-  OK; on that same tree before it, `pnpm gen` left nothing and `bundle:assert` was green.
+  OK; on that same tree before it, `pnpm gen` left nothing and `bundle:assert` was green. At the hundred and fifth
+  commit (the EL8, M618), with a person at the Mac: `smoke` and `smoke:godview` green (`lead-smokes-pre-1`), rung
+  11k's read in Godview's result (one region named Live in the page, the circle under Godview, the sheet grown on
+  Apps). At the hundred and fourteenth commit ("docs: the records' fourth pass…"): every stage of `pnpm verify`,
+  each alone under one hold (`lead-final-all-1`), all green: preflight, the walls, deps, retired names, the iOS
+  fixtures, the web markers, the icons and `gen:check`; the typecheck of every project; lint over the whole tree
+  (4,816 files, no error); `bundle:assert`, `census:assert` and `check:bundled-plugins`; cargo fmt, clippy and
+  `cargo test` (727 passed, none failed, 15 ignored); `pnpm test` in every project (vitest: 1,449 files and 22,725
+  tests passed, 82 skipped, none failed; node's runner: 571 passed).
+- **The landing gates on this Mac, at the hundred and fourteenth commit (`gate-landing.mjs`, the whole list, one at
+  a time; `lead-smokes-full-1`, 2026-12-04 10:16Z to 10:45Z, the 1-minute load 47 at its start and 31 at its end):**
+  fifteen of nineteen green: `still`, `smoke`, `smoke:canvas:no-gpu`, `smoke:canvas:no-webgpu`, `smoke:kind-faults`,
+  `smoke:plugin-restart`, `smoke:plugin`, `smoke:godview`, `smoke:godview:no-record`, `smoke:chat-night`,
+  `smoke:terminal-door`, `smoke:terminal-direct`, `smoke:bundled`, `smoke:market` and `smoke:capture-webrtc`.
+  `smoke:pages` is BLIND, not judged: the launching shell named no engine source build
+  (`VIBEFIELD_DEV_PAGES_ENGINE_SOURCE`), so its stager left with 2 before Electron started. `smoke:canvas`,
+  `smoke:first-run` and `smoke:studio` are RED on host state, by desk-gates' rule for a window row: the Mac had
+  taken no input for 56 minutes when the run began, its display sleeps at 60, and the screen read locked right
+  after the run. `smoke:canvas` ran 870 s across that minute: its rows up to the isolation row said their lines,
+  then a press on a note took no selection, the pill's Plugins did not open, and the at-work marks drew nothing.
+  `smoke:first-run` captured none of its 13 frames (`UnknownVizError`). `smoke:studio` waited 45 s for its
+  window's native show. The three are owed a re-run on an awake, unlocked display, and were NOT re-run at these
+  records: until they are, nothing here says the desk's GPU rows, the first run's faces or Studio pass on this
+  stack.
 - **The session-and-project slice, done:** a published app's row names the agent session that last published it
   (`ArtifactPublishedFacts.sessionId`, `rootSessionId`, replicated by its desktop) and the project that session was
   made in (`projectKey`, `place`, `ink`, joined at the answering door from the root session's cwd, never

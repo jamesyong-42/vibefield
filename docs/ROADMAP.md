@@ -5,9 +5,9 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-04, on (hashes at the land), after M618: track AT's lines alone and its EL8 to rosetta
+> Last rewritten: 2026-12-04, on (hashes at the land), after M619: track AT's lines alone and its EL8 to rosetta
 > 0.1.13 (§1's live program and a dated mark on its heads, the AT block in §2, its lines in §5, §6 and §7 with
-> rosetta's row, its row in §8, its question in §9), made from the Apps Track's own ledger entries (M607…M618), its
+> rosetta's row, its row in §8, its question in §9), made from the Apps Track's own ledger entries (M607…M619), its
 > slices' commits, the EL8's body and their builders' reports, read again after its last slices joined. Nothing else
 > was read again. The
 > rewrite before it: 2026-12-04, on `b1029e767`, after M605: tracks GP's and LG's lines alone (GP's block in §2, their
@@ -2079,8 +2079,10 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built 2026-12-04 by seven builders in parallel,
   stacked onto main `6faba42c4`, with the lead's wiring where slices met; landed as M607 on, at the land's tip
   (hashes at the land). Nothing of it was seen running, on a phone or over a live tailnet; the public door was never
-  opened on a real tailnet; no landing smoke has run. The proof is the test Mac's whole `pnpm verify` at the landing
-  tip, ordered by the PM.
+  opened on a real tailnet. The landing gates ran on this Mac at the stack's hundred and fourteenth commit:
+  fifteen of nineteen green, `smoke:pages` blind (no engine source build named), and `smoke:canvas`,
+  `smoke:first-run` and `smoke:studio` red on a locked screen, owed a re-run awake (LANDED M617). The proof is the
+  test Mac's whole `pnpm verify` at the landing tip, ordered by the PM.
 - **Built:** PB-1 publish (an agent's built folder kept as a version, its versions doors); PB-2 Share (one public door
   per Mac, Share's four doors); PB-3 the data service, its door and `vf.js`, carried on a published app's private
   serve when its version declares data (the previous boot's serve retired first; a private call with no login is
