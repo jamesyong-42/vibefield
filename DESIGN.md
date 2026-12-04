@@ -2323,16 +2323,18 @@ and the eased approaches. Lengths are in ink px.
   rows, a spark's status as Chat's list holds it, the tokens read again (a theme's turn), a sticker's bake landing,
   reduced motion turned, and the marks hidden or shown (the desk not drawing, a cover, the board out); while they are
   hidden they draw nothing and ask nothing.
-  *Amended 2026-12-04 (GP-8):* **the ink at work moves at about 30 a second.** While the only thing moving on screen
-  is the ink at work (a wet stretch running its stroke, its sheen, the foil's band), the marks ask the next frame
-  seven eighths of a thirtieth of a second after the last, so the desk draws about 30 a second for it whatever the
-  display. A gesture keeps about 60: an arrival, a departure, a pop, a crew's growing or withdrawing, a change of
-  ink, a shiver, a ring while it lasts, a dim easing with the hand, and a spark's live star. *Why:* work moves the
-  ink for as long as its agent works, and in the desk's frame every frame of it is a whole desk's (measured
-  2026-12-04: one agent reading on one object held about 28% of a core, more than any other piece of the window); a
-  wet stretch at 95 or 235 px a second reads at 30, where a gesture's curve does not. *Why seven eighths:* three
-  quarters of a thirtieth is exactly the third vsync of a 120 Hz display, and the pace would fall between 30 and 40;
-  seven eighths lies between its third and fourth.
+  *Amended 2026-12-04 (GP-8):* **the long motions move at about 30 a second.** While the only things moving on
+  screen are the two that last as long as their cause does, the ink at work (a wet stretch running its stroke, its
+  sheen, the foil's band) and a ring leaving a sticker that waits for you, the marks ask the next frame seven eighths
+  of a thirtieth of a second after the last, so the desk draws about 30 a second for them whatever the display. A
+  gesture keeps about 60: an arrival, a departure, a pop, a crew's growing or withdrawing, a change of ink, a shiver,
+  a dim easing with the hand, and a spark's live star. *Why:* work moves the ink for as long as its agent works, and
+  a ring is out for 2.2 of every 2.4 s for as long as its agent waits, which may be hours; in the desk's frame every
+  frame of either is a whole desk's (measured 2026-12-04: one agent reading on one object held about 28% of a core,
+  more than any other piece of the window). A wet stretch at 95 or 235 px a second and a ring growing 10 px a second
+  read at 30, where a gesture's curve does not. *Why seven eighths:* three quarters of a thirtieth is exactly the
+  third vsync of a 120 Hz display, and the pace would fall between 30 and 40; seven eighths lies between its third
+  and fourth.
 - **Reduced motion** (M6): fades only. A stroke and its sticker fade in and out where they stand (120ms `ease-out`,
   M6's fade, where the page set them at once), the ink holds still (no wet stretch, band, ring or shiver), and a spark's
   star is a still (§2.10).
