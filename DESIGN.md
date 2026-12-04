@@ -1153,6 +1153,11 @@ while it holds, and Chat its word). That is as the page James picked showed a ch
 failed. Reduced motion (M6): on the desk the star is a still, which changes with its status — a departure from "Motion"
 below, which keeps a face's blinks, because under reduced motion the at-work marks hold still (§6) and the star holds
 still with them.
+*Amended 2026-12-04 (GP-6e):* the at-work overlay's canvas is retired: the marks are drawn in the desk's own frame
+(§8 "At work on the mat", Where). The stage stands in the desk's box over the desk's canvas, still on a canvas of its
+own, under the peers, the bar and the line, and **the marks' pass drives it**: as the desk prepares its frame, the pass
+places each face and calls the stage's render, so the star and its line land in the same frame. A status change in
+Chat's list wakes the desk through the pass's door, where it woke the overlay.
 
 **Motion.** Reduced motion keeps the faces, their blinks and their status changes, and drops the hops,
 the shakes and the falling star (M6).
@@ -1634,6 +1639,12 @@ in it: drawn in the desk's frame, **the mark takes the mat's own light where it 
 points through the root mat's view block, as an object takes it, in place of 0.71. Under a flat, fully lit mat the
 pass and the overlay lit at full light agree; under a plate's shadow the mark darkens with the objects beside it. Until
 the layer switches over to the pass (the next slice), the overlay keeps the constant, and both are said here.
+*Amended 2026-12-04 (GP-6e):* the switch is made. The overlay is retired, and **0.71 with it**: the mark takes the mat's
+own light where it lies, and nothing stands in for the dapple, so the gap said above is closed. It composes inside the
+desk's own frame, premultiplied into the desk's target over every object as it composed over ICE's pass: ink, foil,
+paper and shadows as colour with alpha, the light as light with no alpha, added after the same tone map. The pass's own
+blend adds that light over the desk, where the window's compositor added it, so the compositor's 8-bit rounding of the
+layer is gone.
 
 ### 5.1 The material book — what the desk's materials mean (DK-D5; a stub)
 
@@ -2301,6 +2312,14 @@ and the eased approaches. Lengths are in ink px.
   spark at work that changes status wakes it, heard as Chat's list publishes, never polled (§2.10); and with no mark on
   screen it is not drawn at all. It draws again when the camera moves, in the desk's own frame, and nothing on it
   twinkles or sways then: its clock runs only while its work moves, for a pan is no work.
+  *Amended 2026-12-04 (GP-6e):* the overlay and its own loop are retired; the marks are drawn in the desk's frame (§8),
+  so they ask the desk for its frames. At rest they ask none: the desk sleeps with a mark on it. While a mark on screen
+  moves, or a dim eases, they ask the next frame three quarters of a sixtieth of a second after the last, so the desk
+  draws about 60 a second whatever the display; a ring, a chip's end or a star's rest asks one frame at its own time,
+  and the desk sleeps between. What arrives outside a frame wakes the desk once through the marks' door: a board's new
+  rows, a spark's status as Chat's list holds it, the tokens read again (a theme's turn), a sticker's bake landing,
+  reduced motion turned, and the marks hidden or shown (the desk not drawing, a cover, the board out); while they are
+  hidden they draw nothing and ask nothing.
 - **Reduced motion** (M6): fades only. A stroke and its sticker fade in and out where they stand (120ms `ease-out`,
   M6's fade, where the page set them at once), the ink holds still (no wet stretch, band, ring or shiver), and a spark's
   star is a still (§2.10).
@@ -6677,6 +6696,24 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   WGSL and their pass are built on it (the same rows, the same atlas, the same look, lit by the mat's own light, §5),
   drawn in the presented frame and the capture's still, not yet in the held desk's copy or the hand. The overlay above
   still draws them: the switch to the pass is the next slice, and until it lands both shaders exist.
+  *Amended 2026-12-04 (GP-6e):* the switch is made. **The marks are drawn in the desk's own frame**, by their pass in
+  ICE's (`hostPass`), over every object, the live insides and the rulers, under ICE's own marks and the drawer. The
+  overlay is retired with its canvas, its one context a window, its own loop and its one draw a frame, and so is the
+  reflector that placed it and its order: the pass places each object from the frame ICE drew it in, through that
+  frame's camera, so the marks are exact to the camera by construction, at the desk's own pixel density. It keeps off
+  the pencil at the brackets' own lock-on, as ICE draws them that frame, where the overlay kept the whole arrival wide;
+  and ICE's tape now lies over the ink, so the tape's gap (The stroke, below) is closed by the order. The pass is asked
+  of a desk at its first mark, never at its mount, and asked again of a desk remounted. In a held frame it draws in
+  the presented frame alone, over the composite, so the dimmed marks' gap (When not, below) stands. **The DOM form**
+  stands exactly where the pass cannot draw: while the pass is made (its pipeline compiles at the first mark, a frame
+  or two), refused, struck after its third fault, or ended (its device lost, the desk's card on its way); while the
+  root does not yet spell the marks' tokens; and in a window that can bake no sticker. With no WebGPU there is no desk,
+  so no mark. The forms switch on the pass's word, never a poll; "What a person sees" below names WebGL2 and its lost
+  context, and these are its cases now. **A capture shows the marks as the desk presented them**: a cover's still shows
+  them; a still of one object for sending, and a board's thumbnail, ask the capture for no marks and show none, as
+  they show none of the selection's. The witnesses: `atWorkDraws()` counts the pass's draws in presented frames; the
+  window holds no at-work context of its own, so its count (`atWorkContexts()`) retires; the live star's stage is
+  counted as before.
   **The stroke** (§2.3): 9 px for one agent, 8 each for two, 7 for three, about a half width apart, centred 17 off the
   edge for one; at most three. It starts under its own sticker and closes 9% of its length past its start (at most 56),
   and the hand shows: it bows off true (about 4, up to 8 at its deepest), cuts some corners short and swings wide on
