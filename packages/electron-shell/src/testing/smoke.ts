@@ -10591,22 +10591,37 @@ export async function runSmokeGodview(opts: {
     //      DESIGN.md §8 "The head", the package circle). Under a cover the pill
     //      is the desk's and hides with it, and Apps' door is the package
     //      circle at the head's left (the terminals' title bar while they are
-    //      maximized). Pressed the way a pointer presses it, it grows the pill's
-    //      sheet on its Apps shelf alone: the circle steps aside, on and
-    //      saying Close, and the pill's own sheet stays shut. Its first group,
-    //      Live, is field-app's own since FL-2: it stands, named "Live", once, in this
-    //      sheet only, past its reading and never "unavailable". (MA-4c, MA-D13 (a):
-    //      the screen's words are Apps; the inside names — `artifacts`, `data-shelf` —
-    //      stay.) The rung waits for Live to finish reading, says what it found, and folds
-    //      the sheet back with the sheet's own package, where the circle stood.
+    //      maximized). Pressed the way a pointer presses it, it grows its own
+    //      sheet on Apps: the circle steps aside, on and saying Close, and the
+    //      pill's own sheet stays shut. Live, field-app's own since FL-2, stands
+    //      as ONE region named "Live" in the whole page, inside this sheet's box,
+    //      past its reading and never "unavailable", and shows its one row,
+    //      "Publish a proxy or a folder" with Publish…, and its count. (MA-4c,
+    //      MA-D13 (a): the screen's words are Apps; the inside names —
+    //      `artifacts`, `data-shelf` — stay.) The rung waits for Live to finish
+    //      reading, says what it found, and folds the sheet back with the sheet's
+    //      own package, where the circle stood.
     //      Added 2026-10-31: HN B3's records claimed this witness of the row and
     //      no rung gave it (LANDED "HN B3", corrected at run 38b). Before 11h,
     //      which must stay last.
+    //      *Amended 2026-12-04 (AP-3's mend):* since A3 the circle's sheet is its
+    //      own in every view, the pill's holds Fields alone, and Live stands on
+    //      an island at the shelf's FOOT, no longer its first group. The rung
+    //      counted every element labelled "Live", so A3's labelled island (and a
+    //      serving app's dot, which said "Live") would have made it red: it now
+    //      counts REGIONS named Live (a `section` or `role="region"`, by its
+    //      accessible name), and the island carries no name. Since `988566006`
+    //      Live shows its one row in every catalog, never tiles, so the rung
+    //      reads that row, where its read of a quiet state passed on null.
     const hubInHead: Record<string, string> = {};
     /** Live's two passing words the rung must see it leave or never see (`LiveApps`'s;
      * DESIGN.md §9 "Apps"). */
     const LIVE_READING = "Loading live apps";
     const LIVE_UNAVAILABLE = "Live apps unavailable";
+    /** What Live shows once it has read, in every catalog since AP-3 (`LiveApps`'s; DESIGN.md §8
+     * "Artifacts — the Artifacts shelf's contents", as amended 2026-12-04): its one row, and its act. */
+    const LIVE_ROW = "Publish a proxy or a folder";
+    const LIVE_ACT = "Publish…";
     type HubBox = { x: number; y: number; w: number; h: number };
     type HubFacts = {
       view: string;
@@ -10615,12 +10630,18 @@ export async function runSmokeGodview(opts: {
       /** The pill's own sheet: its `data-open`, or "absent". */
       pill: string;
       shown: boolean;
-      /** The Hub's panel stands in the covered sheet's shelf. */
+      /** The region named Live stands in the covered sheet's box. */
       hub: boolean;
-      /** Hubs (Live) in the whole page: one while bound, never one in each sheet. */
+      /** Regions named Live in the whole page (a `section` or `role="region"` whose accessible name
+       * is "Live"): one while bound, never one in each sheet, never its island as well. */
       hubs: number;
-      /** The heading of Live's quiet state, or null while it shows its tiles. */
-      quiet: string | null;
+      /** What Live shows: its quiet state's heading while it has one, else its row's words; null
+       * when it shows neither. */
+      shows: string | null;
+      /** The act at its row's end, or null. */
+      act: string | null;
+      /** Its header's count ("‹n› shared" once it has read), or null. */
+      count: string | null;
       /** What a press at the circle's middle would land on: its class, or its tag (item 318). */
       top: string | null;
     };
@@ -10640,12 +10661,28 @@ export async function runSmokeGodview(opts: {
       const circle = document.querySelector(".vf-package-circle");
       const sheet = document.querySelector(".vf-head-sheet");
       const shelf = sheet === null ? null : sheet.querySelector('[data-shelf="artifacts"]');
+      // a region's accessible name as a reader computes it: its labelling elements' words, else its label
+      const nameOf = (el) => {
+        const by = el.getAttribute("aria-labelledby");
+        if (by !== null) {
+          return by
+            .split(" ")
+            .filter((id) => id !== "")
+            .map((id) => (document.getElementById(id)?.textContent ?? "").trim())
+            .join(" ")
+            .trim();
+        }
+        return (el.getAttribute("aria-label") ?? "").trim();
+      };
+      const lives = [...document.querySelectorAll('section, [role="region"]')].filter(
+        (el) => nameOf(el) === "Live",
+      );
+      const hubBox = shelf === null ? null : shelf.querySelector(".vf-head-hub");
+      const hub = hubBox === null ? null : (lives.find((el) => hubBox.contains(el)) ?? null);
       const quiet =
-        shelf === null
-          ? null
-          : shelf.querySelector('[aria-label="Live"] .vf-artifact-quiet .vf-ui-empty-state__title');
-      const hub =
-        shelf === null ? null : shelf.querySelector('.vf-head-hub [aria-label="Live"]');
+        hub === null ? null : hub.querySelector(".vf-artifact-quiet .vf-ui-empty-state__title");
+      const row = hub === null ? null : hub.querySelector(".vf-artifact-empty-row");
+      const words = (el) => (el === null || el === undefined ? null : (el.textContent ?? "").trim());
       const middle = box(circle === null ? null : circle.querySelector(".vf-package-button"));
       const top =
         middle === null
@@ -10667,8 +10704,10 @@ export async function runSmokeGodview(opts: {
         pill: document.querySelector(".vf-head-place")?.getAttribute("data-open") ?? "absent",
         shown: shelf !== null && shelf.hasAttribute("data-shown"),
         hub: hub !== null,
-        hubs: document.querySelectorAll('[aria-label="Live"]').length,
-        quiet: quiet === null ? null : (quiet.textContent ?? "").trim(),
+        hubs: lives.length,
+        shows: quiet !== null ? words(quiet) : words(row?.querySelector("span")),
+        act: words(row?.querySelector("button")),
+        count: words(hub?.querySelector(".vf-artifact-header span")),
         top: top === null ? null : (top.getAttribute("class") ?? top.tagName),
       };
     })()`;
@@ -10746,24 +10785,38 @@ export async function runSmokeGodview(opts: {
     }
     const sheetBox = grown.sheet.box;
     // The shelf settles: Live finishes reading its catalog. "Loading live apps" is a passage, so
-    // it is waited past; "Live apps unavailable" is a failure, never a state this rung accepts.
+    // it is waited past; "Live apps unavailable" is a failure, never a state this rung accepts,
+    // and a Live that shows neither its row nor an honest state is a failure too.
     const settleBy = Date.now() + 15_000;
     let shelf = grown;
-    while ((!shelf.hub || shelf.quiet === LIVE_READING) && Date.now() < settleBy) {
+    while (
+      (!shelf.hub || shelf.shows === null || shelf.shows === LIVE_READING) &&
+      Date.now() < settleBy
+    ) {
       await sleep(250);
       shelf = await hubFacts();
     }
-    if (!shelf.hub) throw new Error(`the Apps shelf has no Live: ${JSON.stringify(shelf)}`);
-    if (shelf.hubs !== 1) {
-      throw new Error(`${shelf.hubs} Lives in the page, not one: ${JSON.stringify(shelf)}`);
+    if (!shelf.hub) {
+      throw new Error(`the Apps shelf has no region named Live: ${JSON.stringify(shelf)}`);
     }
-    if (shelf.quiet === LIVE_READING || shelf.quiet === LIVE_UNAVAILABLE) {
+    if (shelf.hubs !== 1) {
+      throw new Error(
+        `${shelf.hubs} regions named Live in the page, not one: ${JSON.stringify(shelf)}`,
+      );
+    }
+    if (shelf.shows === LIVE_READING || shelf.shows === LIVE_UNAVAILABLE) {
       throw new Error(`Live did not read its catalog: ${JSON.stringify(shelf)}`);
     }
+    if (shelf.shows !== LIVE_ROW || shelf.act !== LIVE_ACT) {
+      throw new Error(
+        `Live shows neither "${LIVE_ROW}" with ${LIVE_ACT} nor an honest state: ${JSON.stringify(shelf)}`,
+      );
+    }
+    if (shelf.count === null || !/^\d+ shared$/u.test(shelf.count)) {
+      throw new Error(`Live's header does not count what it read: ${JSON.stringify(shelf)}`);
+    }
     hubInHead["the shelf"] =
-      shelf.quiet === null
-        ? "Live's tiles, once in the page"
-        : `Live says "${shelf.quiet}", once in the page`;
+      `Live, one region in the page: "${shelf.shows}" with ${shelf.act}, "${shelf.count}"`;
     // The sheet's own package ("Close  Esc"), where the circle stood, folds it into the circle.
     const packAt = await pressAt(".vf-head-sheet .vf-head-pack");
     await untilRenderer(
