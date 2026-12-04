@@ -20,7 +20,7 @@ export interface GlyphMeta {
   readonly role: string;
 }
 
-export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","session","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle"] as const;
+export const GLYPH_NAMES = ["plus","close","check","search","pencil","undo","reset","outward","link","return","backspace","ellipsis","start","resume","jump","duplicate","tape","lift","trash","pen","eraser","today","strike","underline","clear-marks","highlighter","minimize","maximize","restore","chevron","arrow","gear","person","sliders","canvas","agents","profiles","plugin","mesh","terminal","pulse","code","sun","moon","clipboard","package","capture","session","history","sidepanel","bug","globe","folder","keyboard","mic","scantext","snippets","prompt","sound","type-text","type-image","type-ref","message","key","question","exclaim","flame","missing","importing","document","layers","sparkle","star"] as const;
 export type GlyphName = (typeof GLYPH_NAMES)[number];
 
 export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
@@ -96,6 +96,7 @@ export const GLYPH_META: Readonly<Record<GlyphName, GlyphMeta>> = {
   document: {"label":"Document","group":"objects","role":"A card's type, a file (CS-D10 A); Studio catalog tile"},
   layers: {"label":"Layers","group":"studio","role":"Studio catalog tile"},
   sparkle: {"label":"Sparkle","group":"actions","role":"New spark, Chat's create on the line (⌘N, SP-1c); the catalog's callout; Settings → Sparks' rail at 18, and the row of the sparks you deleted at 16"},
+  star: {"label":"Star","group":"actions","role":"Favorites (Keep renamed): the app window's star after the name at 16, the card's at 15"},
 };
 
 export const GLYPHS: Readonly<Record<GlyphName, GlyphDrawing>> = {
@@ -171,4 +172,5 @@ export const GLYPHS: Readonly<Record<GlyphName, GlyphDrawing>> = {
   document: {"kind":"instrument","strokes":[["path",{"d":"M6 3h8l4 4v14H6Z"}],["path",{"d":"M14 3v5h5M9 12h6M9 16h6"}]],"fills":[]},
   layers: {"kind":"instrument","strokes":[["path",{"d":"M12 3l9 5-9 5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"}]],"fills":[]},
   sparkle: {"kind":"instrument","strokes":[["path",{"d":"M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9Z"}],["path",{"d":"M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z"}]],"fills":[]},
+  star: {"kind":"instrument","strokes":[["path",{"d":"M12 3.6 14.35 9.66 20.85 10.03 15.8 14.14 17.47 20.42 12 16.9 6.53 20.42 8.2 14.14 3.15 10.03 9.65 9.66Z"}]],"fills":[]},
 };

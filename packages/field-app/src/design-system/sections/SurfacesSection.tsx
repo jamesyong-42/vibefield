@@ -11,6 +11,11 @@ import {
   SessionStackPreview,
 } from "../../frame/apps/design-system";
 import { ShelfLiveIsland } from "../../frame/apps/ShelfIsland";
+import {
+  APP_WINDOW_PREVIEW_STATES,
+  AppWindowPreview,
+  type AppWindowPreviewState,
+} from "../../frame/apps/window/design-system";
 import { DEFAULT_DECK_APPEARANCE } from "../../godview/deck-appearance";
 import { godviewTerminalGroundStyle } from "../../godview/deck-theme";
 import { LoadingVeilView } from "../../hud/LoadingVeil";
@@ -300,6 +305,14 @@ export function SurfacesSection(): ReactElement {
         darkStage
       >
         <MadeAppsSpecimen />
+      </Specimen>
+
+      <Specimen
+        title="The app's window on the Mac — its strip, card, ⋯ and faces, over a plain page"
+        source="frame/apps/window/AppWindow.tsx · DESIGN.md §8, §9 The app's window"
+        darkStage
+      >
+        <AppWindowSpecimen />
       </Specimen>
 
       <div className="vf-ds-grid vf-ds-grid-3">
@@ -748,6 +761,26 @@ function ArtifactsSpecimen(): ReactElement {
           <LiveAppsPreview state={state} />
         </ShelfLiveIsland>
       </div>
+    </div>
+  );
+}
+
+/** IN-2 (2026-12-03) — the app's window: the shipping `AppWindowView` over `frame/apps/window/design-system.tsx`'s
+ * fixture frames, one per state; its presses go nowhere. */
+function AppWindowSpecimen(): ReactElement {
+  const [state, setState] = useState<AppWindowPreviewState>("strip");
+  return (
+    <div className="vf-ds-shelf-plate">
+      <div className="vf-ds-production-statebar">
+        <span>Production state</span>
+        <UiSegmentedControl
+          options={APP_WINDOW_PREVIEW_STATES}
+          value={state}
+          onChange={setState}
+          label="The app's window state"
+        />
+      </div>
+      <AppWindowPreview state={state} />
     </div>
   );
 }

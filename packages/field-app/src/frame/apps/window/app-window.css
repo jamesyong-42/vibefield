@@ -1,0 +1,551 @@
+/* IN-2 (2026-12-03) — the app's window on the Mac (DESIGN.md §8 "The app's window"): the strip, the card, ⋯, the
+   link-out ask and the faces. Every number is the record's, every colour a token; the page itself is another view. */
+
+/* the strip's own document (its mount marks it): transparent, so the page shows wherever the strip draws nothing */
+.vf-appwin-document,
+.vf-appwin-document body,
+.vf-appwin-document #root {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}
+
+.vf-appwin {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--vf-font-sans);
+  color: var(--vf-appwin-ink);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  --vf-appwin-ink: var(--vf-text-primary);
+  --vf-appwin-ink-3: var(--vf-text-tertiary);
+  --vf-appwin-hover: var(--vf-hairline-strong);
+}
+
+.vf-appwin button {
+  font-family: inherit;
+}
+
+/* the strip: ours, over the page, 38 tall; the Mac's lights stand at its left (the host draws them) */
+.vf-appwin-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  height: var(--vf-appwin-strip-h);
+  align-items: center;
+  justify-content: center;
+  background: var(--vf-appwin-ground);
+  box-shadow: inset 0 -1px 0 var(--vf-hairline);
+  color: var(--vf-appwin-ink);
+  -webkit-app-region: drag;
+}
+
+/* AW-D3 (a): the bands take the page's colour, and the ink reads on it (AW-D8 (a)) */
+.vf-appwin[data-band="page"] .vf-appwin-strip {
+  background: var(--vf-appwin-band);
+  box-shadow: 0 1px 0 var(--vf-appwin-band);
+}
+
+.vf-appwin[data-ink="light"] {
+  --vf-appwin-ink: var(--vf-appwin-band-light);
+  --vf-appwin-ink-3: var(--vf-appwin-band-light-quiet);
+  --vf-appwin-hover: var(--vf-appwin-band-light-hover);
+}
+
+.vf-appwin[data-ink="dark"] {
+  --vf-appwin-ink: var(--vf-appwin-band-dark);
+  --vf-appwin-ink-3: var(--vf-appwin-band-dark-quiet);
+  --vf-appwin-hover: var(--vf-appwin-band-dark-hover);
+}
+
+.vf-appwin-strip__middle {
+  display: flex;
+  min-width: 0;
+  max-width: calc(100% - 2 * var(--vf-appwin-lights-room));
+  align-items: center;
+  gap: 4px;
+}
+
+.vf-appwin-name {
+  display: flex;
+  min-width: 0;
+  height: 26px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: 600 13px / 26px var(--vf-font-sans);
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+
+.vf-appwin-name b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-appwin-name em {
+  flex: none;
+  color: var(--vf-appwin-ink-3);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.vf-appwin-name__chev {
+  flex: none;
+  color: var(--vf-appwin-ink-3);
+}
+
+/* the star (AW-D6 (a)): right after the name, an outline in the quiet ink; on, filled in the frame's ink (AW-D8 (a)) */
+.vf-appwin-star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--vf-appwin-ink-3);
+  -webkit-app-region: no-drag;
+}
+
+.vf-appwin-star[data-size="strip"] {
+  width: 26px;
+  height: 26px;
+}
+
+.vf-appwin-star[aria-pressed="true"] {
+  color: var(--vf-appwin-ink);
+}
+
+.vf-appwin-star[aria-pressed="true"] svg :is(path, circle, rect) {
+  fill: currentColor;
+}
+
+.vf-appwin-star[data-pop="true"] svg {
+  animation: vf-appwin-star-pop 380ms var(--vf-ease-pop);
+}
+
+@keyframes vf-appwin-star-pop {
+  0% {
+    transform: scale(0.72);
+  }
+  55% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.vf-appwin-more {
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.vf-appwin-name:hover,
+.vf-appwin[data-overlay="card"] .vf-appwin-name,
+.vf-appwin-more:hover,
+.vf-appwin[data-overlay="menu"] .vf-appwin-more,
+.vf-appwin-star[data-size="strip"]:hover {
+  background: var(--vf-appwin-hover);
+}
+
+/* an app's icon at a size: its dealt picture, else the fallback squircle (§2.9's exception) */
+.vf-appwin-icon {
+  display: grid;
+  width: var(--vf-appwin-icon);
+  height: var(--vf-appwin-icon);
+  flex: none;
+  place-items: center;
+}
+
+.vf-appwin-icon img {
+  width: 100%;
+  height: 100%;
+}
+
+.vf-appwin-icon .vf-apps-icon {
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--vf-appwin-icon) * 0.44);
+}
+
+/* a press outside an open card or ⋯ closes it */
+.vf-appwin-dismiss {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* the card, inside the window under the name (IN-D2 (c)) */
+.vf-appwin-card {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  z-index: 8;
+  width: 304px;
+  margin-left: -152px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--vf-appwin-menu);
+  box-shadow: var(--vf-shadow-appwin-card);
+  color: var(--vf-text-primary);
+  animation: vf-appwin-card-in 200ms var(--vf-ease-island);
+  transform-origin: 50% 0;
+  user-select: text;
+}
+
+@keyframes vf-appwin-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.vf-appwin-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vf-appwin-card__who {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.vf-appwin-card__who b {
+  overflow: hidden;
+  font: 600 14px / 18px var(--vf-font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-appwin-card__who span,
+.vf-appwin-card__line,
+.vf-appwin-card__foot {
+  color: var(--vf-text-tertiary);
+  font: 400 12px / 16px var(--vf-font-sans);
+}
+
+.vf-appwin-card__share {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.vf-appwin-card__need {
+  margin: 0;
+  color: var(--vf-text-secondary);
+  font: 400 13px / 18px var(--vf-font-sans);
+  text-align: center;
+}
+
+.vf-appwin-card__need b {
+  display: block;
+  color: var(--vf-text-primary);
+  font-weight: 600;
+}
+
+.vf-appwin-card__go {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--vf-foreground);
+  color: var(--vf-foreground-inverse);
+  font: 600 13px var(--vf-font-sans);
+}
+
+.vf-appwin-card__go:disabled {
+  opacity: 0.4;
+}
+
+.vf-appwin-card__line {
+  margin: 0;
+  text-align: center;
+}
+
+.vf-appwin-card__wait {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--vf-text-secondary);
+  font: 500 13px var(--vf-font-sans);
+}
+
+.vf-appwin-spin {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--vf-hairline-strong);
+  border-top-color: var(--vf-text-secondary);
+  border-radius: 50%;
+  animation: vf-appwin-spin 0.8s linear infinite;
+}
+
+@keyframes vf-appwin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* AW-D5 (a): the QR first */
+.vf-appwin-card__qr {
+  align-self: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--vf-qr-ground);
+  box-shadow: var(--vf-shadow-appwin-qr);
+}
+
+.vf-appwin-card__url {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  border-radius: 16px;
+  background: var(--vf-fill);
+}
+
+.vf-appwin-card__url span {
+  flex: 1;
+  overflow: hidden;
+  color: var(--vf-text-secondary);
+  font: 400 11.5px / 16px var(--vf-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-appwin-card__url button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--vf-appwin-menu);
+  box-shadow: 0 0 0 0.5px var(--vf-hairline-strong);
+  color: var(--vf-text-primary);
+  font: 600 12px var(--vf-font-sans);
+}
+
+.vf-appwin-card__acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.vf-appwin-card__acts button {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--vf-fill);
+  color: var(--vf-text-primary);
+  font: 600 13px var(--vf-font-sans);
+}
+
+.vf-appwin-card__foot {
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+/* ⋯: Reload ⌘R · Versions… · Open in Browser · Install as App… */
+.vf-appwin-menu {
+  position: absolute;
+  top: 36px;
+  right: 9px;
+  z-index: 8;
+  width: 218px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--vf-appwin-menu-glass);
+  box-shadow: var(--vf-shadow-appwin-menu);
+  backdrop-filter: blur(24px) saturate(1.8);
+  color: var(--vf-text-primary);
+}
+
+.vf-appwin-menu button {
+  display: flex;
+  width: 100%;
+  height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--vf-text-primary);
+  font: 400 13px / 24px var(--vf-font-sans);
+}
+
+.vf-appwin-menu button:enabled:hover {
+  background: var(--vf-select);
+  color: var(--vf-state-on-solid);
+}
+
+.vf-appwin-menu button:disabled {
+  color: var(--vf-text-faint);
+}
+
+.vf-appwin-menu kbd {
+  color: var(--vf-text-tertiary);
+  font: inherit;
+}
+
+.vf-appwin-menu hr {
+  height: 1px;
+  margin: 5px 10px;
+  border: 0;
+  background: var(--vf-hairline-strong);
+}
+
+/* a link out asks first: a sheet from under the strip */
+.vf-appwin-ask {
+  position: absolute;
+  top: var(--vf-appwin-strip-h);
+  left: 50%;
+  z-index: 9;
+  width: 300px;
+  margin-left: -150px;
+  padding: 18px 16px 14px;
+  border-radius: 0 0 14px 14px;
+  background: var(--vf-appwin-menu);
+  box-shadow: var(--vf-shadow-appwin-menu);
+  color: var(--vf-text-primary);
+  text-align: center;
+  animation: vf-appwin-ask-in 280ms var(--vf-ease-island);
+}
+
+@keyframes vf-appwin-ask-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+.vf-appwin-ask b {
+  display: block;
+  font: 600 13px / 18px var(--vf-font-sans);
+}
+
+.vf-appwin-ask p {
+  margin: 4px 0 14px;
+  color: var(--vf-text-secondary);
+  font: 400 12px / 16px var(--vf-font-sans);
+}
+
+.vf-appwin-ask div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.vf-appwin-ask button {
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--vf-fill);
+  color: var(--vf-text-primary);
+  font: 500 13px var(--vf-font-sans);
+}
+
+.vf-appwin-ask button.vf-appwin-ask__go {
+  background: var(--vf-select);
+  color: var(--vf-state-on-solid);
+}
+
+/* the faces: while the page is not shown, the app's icon at 92 over the window's ground and its words */
+.vf-appwin-face {
+  position: absolute;
+  inset: var(--vf-appwin-strip-h) 0 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--vf-appwin-ground);
+  color: var(--vf-text-secondary);
+  text-align: center;
+}
+
+.vf-appwin-face p {
+  margin: 0;
+}
+
+.vf-appwin-face__title {
+  color: var(--vf-text-primary);
+  font: 600 15px / 20px var(--vf-font-sans);
+}
+
+.vf-appwin-face__line {
+  font: 400 13px / 18px var(--vf-font-sans);
+}
+
+.vf-appwin-face button {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--vf-fill);
+  color: var(--vf-text-primary);
+  font: 600 13px var(--vf-font-sans);
+}
+
+/* one line for an act that did not go through, just under the strip (the host grows the view by its room) */
+.vf-appwin-toast {
+  position: absolute;
+  top: calc(var(--vf-appwin-strip-h) + 8px);
+  left: 50%;
+  z-index: 12;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: var(--vf-appwin-toast);
+  color: var(--vf-state-on-solid);
+  font: 500 13px / 18px var(--vf-font-sans);
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-appwin-card,
+  .vf-appwin-ask,
+  .vf-appwin-star[data-pop="true"] svg {
+    animation: none;
+  }
+}

@@ -863,6 +863,21 @@ export const DRAWINGS = {
     },
     hardware: { d: `${SPARK}M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8Z` },
   },
+  // IN-2 (2026-12-03, AW-D6 (a), AW-D7 (a)) — the star: Favorites, Keep renamed. Off it is this outline; on, the host
+  // fills it in its own ink (the glyph carries no state: the host says the fill, as it says the colour).
+  star: {
+    label: "Star",
+    group: "actions",
+    role: "Favorites (Keep renamed): the app window's star after the name at 16, the card's at 15",
+    instrument: {
+      s: P(
+        "M12 3.6 14.35 9.66 20.85 10.03 15.8 14.14 17.47 20.42 12 16.9 6.53 20.42 8.2 14.14 3.15 10.03 9.65 9.66Z",
+      ),
+    },
+    hardware: {
+      d: "M12 3.6 14.35 9.66 20.85 10.03 15.8 14.14 17.47 20.42 12 16.9 6.53 20.42 8.2 14.14 3.15 10.03 9.65 9.66Z",
+    },
+  },
 };
 
 export const GLYPH_NAMES = Object.keys(DRAWINGS);

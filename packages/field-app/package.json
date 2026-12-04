@@ -23,6 +23,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./app-window": "./src/frame/apps/window/mount.tsx",
     "./appearance": "./src/appearance/index.ts",
     "./dealt-icons": "./src/frame/apps/dealt-icons/host.ts",
     "./design-system": "./src/design-system/mount.tsx",

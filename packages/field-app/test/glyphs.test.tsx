@@ -48,8 +48,9 @@ describe("the glyph set", () => {
   it("has every name drawn, in one box, in currentColor and nothing else", () => {
     // SD-2 (DESIGN.md §13): `sound`, Settings → Sound's rail, was the 65th; CS-D10 A's three made 68; IK's three — the
     // words bar's marks — made 71; round two's `highlighter`, the Highlight act's, 72; SG-D1 A's `session` came and
-    // `panes` retired (2026-12-01), 72 still
-    expect(GLYPH_NAMES.length).toBe(72);
+    // `panes` retired (2026-12-01), 72 still; IN-2's `star`, Favorites (Keep renamed, 2026-12-03), 73
+    expect(GLYPH_NAMES.length).toBe(73);
+    expect(GLYPHS.star.kind).toBe("instrument");
     expect(GLYPH_NAMES).toContain("session");
     expect(GLYPH_NAMES).not.toContain("panes");
     expect(GLYPH_NAMES).toContain("sound");

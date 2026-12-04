@@ -486,6 +486,33 @@
   background: var(--vf-shelf-ground);
 }
 
+/* IN-2 — the app's window at its first size's proportion, under the state bar: a plain page where the app's page
+   stands (a view of its own in the product), the shipping frame over it */
+.vf-ds-appwin-stage {
+  position: relative;
+  width: min(100% - 40px, 900px);
+  height: 560px;
+  margin: 76px auto 24px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: var(--vf-shadow-dialog);
+}
+
+.vf-ds-appwin-page {
+  position: absolute;
+  inset: 38px 0 0;
+  background: var(--vf-ds-stage-light);
+}
+
+.dark .vf-ds-appwin-page {
+  background: var(--vf-ds-stage-dark);
+}
+
+.vf-ds-appwin-frame {
+  position: absolute;
+  inset: 0;
+}
+
 .vf-ds-production-statebar {
   position: absolute;
   z-index: 55;

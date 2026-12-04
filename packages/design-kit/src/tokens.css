@@ -564,6 +564,25 @@
   /* §6 the retract (M4): it goes back the way it came; a tutorial's Leave wears it (track SH) */
   --vf-ease-retract: cubic-bezier(0.4, 0, 1, 1);
 
+  /* §8 the app's window on the Mac (IN-2, 2026-12-03; AW-D2 (a)): its strip, 38 tall (main's APP_WINDOW.STRIP_HEIGHT
+     is its projection), the room the Mac's lights take at its left, the window's own ground before the page paints,
+     the card's and ⋯'s surfaces, and the inks a page's band takes (AW-D3 (a), AW-D8 (a)) */
+  --vf-appwin-strip-h: 38px;
+  --vf-appwin-lights-room: 78px;
+  --vf-appwin-ground: #ffffff;
+  --vf-appwin-menu: #ffffff;
+  --vf-appwin-menu-glass: rgb(247 247 249 / 97%);
+  --vf-appwin-toast: rgb(28 28 30 / 90%);
+  --vf-appwin-band-dark: rgb(0 0 0 / 88%);
+  --vf-appwin-band-dark-quiet: rgb(0 0 0 / 50%);
+  --vf-appwin-band-dark-hover: rgb(0 0 0 / 8%);
+  --vf-appwin-band-light: #ffffff;
+  --vf-appwin-band-light-quiet: rgb(255 255 255 / 62%);
+  --vf-appwin-band-light-hover: rgb(255 255 255 / 14%);
+  --vf-shadow-appwin-card: 0 0 0 0.5px rgb(0 0 0 / 8%), 0 18px 50px rgb(0 0 0 / 26%);
+  --vf-shadow-appwin-menu: 0 0 0 0.5px rgb(0 0 0 / 8%), 0 14px 40px rgb(0 0 0 / 24%);
+  --vf-shadow-appwin-qr: 0 0 0 0.5px rgb(0 0 0 / 12%), 0 2px 10px rgb(0 0 0 / 6%);
+
   /* §7 Interactive states — the engine's P4 union box wraps rounded cards
      (world px; the chrome reflector zoom-scales it — widgetlab App law) */
   --ic-selection-radius: 22px;
@@ -581,6 +600,13 @@
   --vf-project-ink-l: 0.74;
   /* §2.9 a made app's fallback tile by night (MA-4a): the page's dark tile, the initial drawn on it in the ink */
   --vf-app-fallback-tile: #232326;
+  /* §8 the app's window by night (IN-2): the window's ground and the card's and ⋯'s surfaces */
+  --vf-appwin-ground: #1c1c1e;
+  --vf-appwin-menu: #3a3a3e;
+  --vf-appwin-menu-glass: rgb(44 44 48 / 97%);
+  --vf-appwin-toast: rgb(58 58 62 / 94%);
+  --vf-shadow-appwin-card: 0 0 0 0.5px rgb(255 255 255 / 10%), 0 18px 50px rgb(0 0 0 / 50%);
+  --vf-shadow-appwin-menu: 0 0 0 0.5px rgb(255 255 255 / 10%), 0 14px 40px rgb(0 0 0 / 48%);
 
   /* §2.1 Ground */
   --vf-canvas-bg: #171717;

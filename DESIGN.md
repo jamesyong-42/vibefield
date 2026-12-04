@@ -2497,6 +2497,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     the window never holds `shell.open`. Until DS-9 the open, the tile's image and its capture reach
     the tailnet through the OS Tailscale app (AH's sanctioned interim), and the words for a desktop
     where it is not up are owed to James (§9 "Apps").
+    *Corrected 2026-12-03 (IN-2, AW-D2 (a), AT-D1 (b)): a made tile, and a live one, no longer opens in the system
+    browser. The answering home asks its shell for the app's window (`shell.openAppWindow`, where it asked
+    `shell.openLink`), and the window reaches the app through the page proxy (DS-9); §8 "The app's window". The local
+    road (a file in the browser, MA-D16) and a link elsewhere (Open in ‹host›) still open in the browser.*
   *Amended 2026-11-24 (MA-D16; James, in chat, after his own look at the shelf on a Mac that is not
   connected: "there are three kinds of ingested artifacts, ones with real html file, ones with only
   claude url, ones that has both. and we should design things differently based on whether user has
@@ -13414,6 +13418,51 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **Reduced motion** (M6): the zoom becomes a fade (140ms), and the drop and the peek appear in place.
     *Amended 2026-11-14 (item 419): an open folder fades in where it stands, in the same 140ms ("A folder, open").*
   - The desktop's half is §8 "Artifacts — the Artifacts shelf's contents", as amended 2026-11-05.
+- **The app's window — every open of an app on the Mac** (track IN, IN-2; *added 2026-12-03* from the ruled pages
+  *The App Window* (AW-D1…AW-D8, each (a)) and *Install as App* (IN-D1 (a), IN-D2 (c), IN-D3 (a)), with *The Apps
+  Track*'s AT-D1 (b)). An app opens beside VibeField in a window of its own, never in the browser. The window holds two
+  things: VibeField's **strip** over the app's **page**. The page is the app's own, at its real address, reached
+  through VibeField's own network (the page proxy, DS-9), with its storage apart from every other app's (a partition
+  per app, kept across launches). The strip is ours, and the page never touches it.
+  - **The strip, 38 tall** (`--vf-appwin-strip-h`; AW-D2 (a)). The Mac's own lights stand in it at 14 from the left
+    and 13 from the top (`--vf-appwin-lights-room` keeps 78 clear at each side). In its middle: the app's icon at 18,
+    its name (13/600) and a chevron turned down (11, the tertiary ink), all one button 26 tall, corners 8; then the
+    **star** right after it (AW-D6 (a)), a 26 button with `star` at 16. ⋯ (`ellipsis` at 18 in a 28 circle) stands 9
+    from the right. A shared app says **· Public** by its name (400, the tertiary ink); a private one says nothing.
+    A hover lays the band's hover fill under a button. The strip is the window's drag region; its buttons are not.
+  - **The bands take the page's colour** (AW-D3 (a)): the strip stands on the page's own colour (its `theme-color`,
+    else its body's computed background, read in an isolated world), and its ink follows for contrast (AW-D8 (a)):
+    light on a dark page, dark on a light one, by relative luminance (the crossing at 0.179). Until the page has
+    painted, and for a page whose colour cannot be read or is see-through, the strip stands on the window's own
+    ground (`--vf-appwin-ground`, white by day, #1C1C1E by night) with a hairline under it.
+  - **The star is Keep, renamed** (AW-D7 (a)). Off, an outline in the quiet ink; on, filled in the band's ink, with a
+    pop (scale .72 → 1.2 → 1, 380ms on the pop curve; none under Reduce Motion). It calls Keep's own door. It is
+    there only for an app that can be a favorite (a made app); a live app's window draws none.
+  - **The name opens the app's card** (AW-D1 (a)), drawn INSIDE the window under the name, over the page: an installed
+    app's window can hold no child window (IN-D2 (c)). 304 wide, 44 from the window's top, corners 14, padded 14 by 16,
+    on `--vf-appwin-menu` with `--vf-shadow-appwin-card`, rising from 6 above at .98 in 200ms on the island curve. Its
+    head: the icon at 36, the name (14/600) and "Made by ‹agent› · ‹desktop›" (12, tertiary). Share stands at its head
+    (AW-D4 (a): it asks nothing more): one button 32 tall in the primary ink with `globe`, and one line under it. Once
+    shared, the **QR code comes first** (AW-D5 (a); 136 square on a white plate padded 10, corners 16), then the link
+    in mono 11.5 with **Copy**, then **Send…** and **Stop sharing**. Its foot is the day it was made. A press outside
+    the card, or Escape, closes it.
+  - **⋯ holds** Reload ⌘R · Versions… · Open in Browser · Install as App… (IN-D1 (a)), a glass menu 218 wide 36 from
+    the top, rows 24 tall on 13/400, a press laying `--vf-select` under the row. A row whose door is not on this Mac
+    yet stands greyed (Versions… until Publish and Share's versions, Install as App… until the installer).
+  - **The faces.** While the page is not shown, the window says why over its own ground, under the strip: the icon at
+    92, the heading (15/600) and its line (13), and **Try Again** where it can help. "Opening on ‹desktop›…" waits 600ms
+    (`APP_WINDOW.OPENING_FACE_MS`) before it speaks.
+  - **A link out asks first**, as on the iPhone: a sheet 300 wide drops from under the strip (280ms, the island
+    curve), "Open ‹site› in your browser?" over "‹app› is opening a page outside VibeField.", **Cancel** and **Open in
+    Browser** (`--vf-select`). One ask at a time. The page cannot navigate the window off its own address, opens no
+    window of its own, takes no download and reaches no permission (IN-D3 (a)).
+  - **An act that did not go through** says so in one line on a dark capsule 8 under the strip, for 4 seconds.
+  - **Its habits.** One window per app: opening it again brings it forward. It keeps its size and place per app; the
+    first open is 1024 × 720. ⌘W or the red light closes it, and its page stays warm for 10 minutes. Closing
+    VibeField's own window leaves it; quitting closes it. The Dock tile stays VibeField's until Install as App gives it
+    its own (IN-D1 (a)). *Not built in IN-2:* full screen hiding the strip, and the size an app asks for in its
+    manifest.
+  - The catalog shows the strip, the card, ⋯, the ask and the faces (Surfaces, "The app's window").
 - **The phone's search — a glass sheet over the field** (track SE, ruled 2026-11-06 from the page *The Bands
   Meter*: SE-D3, SE-D4 and SE-D5 A, and UM-D28 A; the drawing is `draft/profile-meters/round4/src/p6-psearch.js` and
   `search.css`, its sheet with chips). The phone's one search, the Peek's phone shape (§8 "Search — the Peek"): what
@@ -14713,6 +14762,27 @@ proxy or partition. Tailscale is named where the step is Tailscale's.
   opens ‹app› again when it wakes."
 - **The mark.** A shared app or page wears the globe on its row and its tile (AP-D9 (a)); VoiceOver says it
   "Shared". A shared app stays open without a star (AT-D2 (a)): being shared is the reason.
+
+**The app's window** (track IN, IN-2; *added 2026-12-03*; where each stands is §8 "The app's window"). Favorites is
+Keep renamed (AW-D7 (a)): no word of the window says Keep. ‹app›, ‹desktop›, ‹agent› and ‹site› are as **Apps** says
+them.
+- **The strip.** The name's button is "‹app›: its card" to a screen reader. The star says **Add to Favorites**, then
+  **Remove from Favorites** (its tooltip too). ⋯ is **More**. A shared app says **· Public** by its name.
+- **The card.** "Made by ‹agent› · ‹desktop›" ("On ‹desktop›" when no agent is known); its foot is the day ("Dec 1,
+  2026"). **Share**, over "Anyone with the link can open it, from any phone or computer." Until sharing answers on this
+  Mac, **Share** is held and its line says "Sharing isn’t on this Mac yet. It comes with Publish and Share." While a
+  link is made, "Making its link…". Once for a Mac: "Once for ‹desktop›" over "Public links need one setting turned on
+  for your tailnet, in Tailscale.", **Turn on in Tailscale**, and "The card carries on by itself once it’s on."; HTTPS
+  off: **Turn on HTTPS in Tailscale**. Can't: "Public links can’t be made on ‹desktop› right now" over Tailscale's
+  own reason. Shared: **Copy**, **Send…**, **Stop sharing**, "Opens while ‹desktop› is awake." Stopped: "Stopped"
+  over "The old link and its QR code no longer open it."
+- **⋯.** **Reload** ⌘R · **Versions…** · **Open in Browser** · **Install as App…** (**Installing…**, **Installed**).
+- **The faces.** "Opening on ‹desktop›…"; "Can’t reach ‹desktop›" over "It isn’t answering."; with VibeField's own
+  network not up, "Can’t reach ‹desktop›" over "This Mac isn’t connected to your devices right now."; **Try Again**.
+- **The ask.** "Open ‹site› in your browser?" over "‹app› is opening a page outside VibeField.", **Cancel**, **Open in
+  Browser**.
+- **What did not go through.** "Couldn’t add ‹app› to Favorites." / "Couldn’t remove ‹app› from Favorites." ·
+  "Couldn’t share ‹app›." · "Couldn’t install ‹app›." · "Couldn’t open it in your browser."
 
 **The agents' words** (track AO, ruled 2026-10-27; AO-L8, no machinery on screen). One word per thing,
 in the Setup Assistant, Settings, History and the launcher alike. An **agent** is named by the
@@ -16286,19 +16356,24 @@ master are governed by `apps/desktop/packaging/icons/README.md`.
 *(2026-10-31, SP-1b: Chat's cell keeps `message`, and the New spark button takes `sparkle`, which is already among the 64.
 So the `kindle` that `thinking-roled-agents.md` §17 named is not added.)*
 
+*(2026-12-03, IN-2: **`star`** joins the set, the 73rd: Favorites, which is Keep renamed (AW-D6 (a), AW-D7 (a)), the app
+window's star after its name at 16 and the card's at 15. An Instrument glyph: a five-point star whose points are the
+design page's. Off it is the outline; on, its HOST fills it in the same ink (`fill: currentColor` on the host's rule),
+so the glyph carries no state. It is not among the phone's picks: the iPhone draws its own star.)*
+
 **Chosen 2026-09-24 (James, from the Field Glyphs page; `tooling/glyphs/picks.json` is the record).**
 Every functional icon the chrome draws — the line's create and the views track, the head's name
 pill and its chevron and package, the package circle, the 40px round buttons, the Settings rail, the
 agent rows, the plugins' toolbars (and the edge trays, until HN-8), the phone's composer and keypad, the swarm's
 marks, the desk's bar, the tools in hand and the wrapper around Godview's terminals — is one of
-**72 named glyphs** in one **24-unit box**,
+**73 named glyphs** in one **24-unit box**,
 optical centre at 12,12, live area 2 to 22, drawn in `currentColor` and nothing else. The host says
 the size and the colour, the way it says them for text (§2.4); a glyph never carries state (§2.5,
 I-5) and never a colour of its own. Two constructions, one set:
 
 | Construction | Glyphs | Law |
 |---|---|---|
-| **Instrument** (62) | everything not listed as Hardware | one 2-unit stroke, round caps and joins, 3-unit corners; solid dots only where a mark ends in one (the question and the failure) |
+| **Instrument** (63) | everything not listed as Hardware | one 2-unit stroke, round caps and joins, 3-unit corners; solid dots only where a mark ends in one (the question and the failure) |
 | **Hardware** (10) | close · check · search · rename (pencil) · return · backspace · more (ellipsis) · arrow · general (sliders) · keyboard | one solid silhouette as a single `evenodd` path — bodies and their holes, no masks, no filters — so the same geometry is a template asset on iOS |
 
 **One thing on the chrome is not a glyph: the paper card** (CS-D12 E, ruled by James 2026-11-09, *The
@@ -16327,7 +16402,7 @@ weight, scaled, never nine. **One drawing per meaning:** a chevron is drawn poin
 *turned* (90 down, 180 left, 270 up); the four cursor keys are one arrow turned; redo is undo
 *flipped*. The set, by group — actions: plus · close · check · search · pencil · undo · reset ·
 outward · link · return · backspace · ellipsis · start · resume · jump · duplicate · tape · lift · trash ·
-pen · eraser · today · strike · underline · clear-marks · highlighter · minimize · maximize · restore · sparkle; navigation: chevron · arrow; places and objects:
+pen · eraser · today · strike · underline · clear-marks · highlighter · minimize · maximize · restore · sparkle · star; navigation: chevron · arrow; places and objects:
 gear · person · sliders · canvas · agents · profiles · plugin · mesh · terminal · pulse · code · sun ·
 moon · clipboard · package · capture · session · history · sidepanel · bug · globe · folder · keyboard ·
 mic · scantext · snippets · prompt · sound · document · type-text · type-image · type-ref; signals: message · key · question · exclaim · flame · missing · importing;
