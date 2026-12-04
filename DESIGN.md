@@ -1086,6 +1086,41 @@ besides, never on every frame. Measured with `pnpm perf:gpu-pieces` (GP-0), Chat
 display: the renderer's and the GPU process's share of a core about halved, and the layer's pixels down by three
 quarters.
 
+*Amended 2026-12-03 (GP-5a2, the owner's ruling; GP-5a3):* **a spark's face is the same on every device.** The engine's
+hash, `h11` (sparks.js :207, `fract(sin(n·91.345 + 47.853)·43758.5453)`), takes the sine of arguments near 10⁴ and
+past, where GPUs round `sin` differently, and ×43758.5453 turns that into a different hash. So the same rows drew a
+different face on each GPU: the glint on another tip, the glow's noise moved, the points' wiggle bent another way, the
+props elsewhere. An Apple M1 Max and the stills' M4 differed on all 58 stills, the vendored engine's own WebGL2 as much
+as any port. Since GP-5a2 the kit's WebGPU face reduces that one sine precisely (by π/2 in three float32 parts through
+`fma`, then the GPU's own sine of the small remainder), and since GP-5a3 it takes the hash's argument as one
+`fma(n, 91.345, 47.853)`, rounded once, so a compiler that fuses the sum and one that does not hash alike. It draws the
+stills golden's face on any device. Every other line is the engine's, held within 1/255 of the vendored engine on the
+same machine. The vendored engine is unchanged, so where it still draws (WebGL2: the desk's at-work star, the hatch, the
+night), it draws its own GPU's face. The phone's Metal port follows.
+
+*Amended 2026-12-03 (GP-5b, the face on WebGPU):* **a live face draws on a canvas of its own, in its own box.** The
+canvas is half again the face's box (`FREE_FACE_ROOM`, framed or free), centred on it, so a hop or a prop is whole; it
+takes no pointer, and it scrolls, clips and is covered as any element of the page is, so no frame reads the page. **One
+WebGPU device, in one worker a window**, made when the first face needs it, draws every live face about 60 times a
+second: each face on screen stepped and written, one upload of all their rows, one pass a face on its own canvas, one
+submit. Each face's own observer says when it is on screen, and there is no frame while no live face is. Its ground is
+said to the worker when the face's own render reads a new one. At most 64 faces are live in a window; one more is a
+still. **A still is made by the same worker**: the face frozen at 0, drawn at its box times the pixel ratio (at most 2)
+on a target of its own and made a PNG off the main thread; the stills asked for together are drawn together, and the
+page shows each as a picture. The window keeps the last 256 by the key it always had, and a kept still is shown at once.
+While a still is on its way, or the worker first starts, a framed face holds its place as its disc in the inset fill.
+**Without WebGPU** — none in a worker, no canvas that can be handed to one, or the worker or its pipeline refused — a
+face is the flat star, said once in the log; there is no WebGL2 path for a face any more. A device that is lost is made
+again on a new worker, and every face moves to it and asks for its still again; a second loss within ten seconds leaves
+the flat star until the window reloads, said once. Reduced motion is the engine's own switch, set in the worker. A
+composition that wraps its faces in `SparkStage` keeps it, as a plain element that draws nothing. This supersedes, in
+"Still and live", "one small WebGL2 canvas draws it once", "drawn by one layer over the window" and "Without WebGL2";
+SP-1a's layer one per stage over its composition, its faces clipped to their scrollports and its stills' one canvas laid
+out out of sight; GP-1's one layer a composition sized to where its faces stand, and its ground read "a few times a
+second besides" (GP-1's 60 frames a second stands); and, for a spark's face on the Mac, the opening's "drawn in WebGL2"
+and "Where it lives in code"'s "where the window has WebGL2". The desk's at-work star, the hatch and the night keep the
+WebGL2 engine (item 550, SP-1c, ES).
+
 *Amended 2026-11-18 (item 550; James's pick `spark-form` free, 10:57:15Z, on *The Fourth Hand*):* **the desk is a stage
 while a spark works on it.** A spark at work on a desk object shows its own star there, free at 34 (the table above;
 its eyes 1.12× there, its points about 27 across), seated first where the agents' stickers sit, floating a little off
