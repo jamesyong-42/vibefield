@@ -117,7 +117,7 @@ URLs, because a relative path cannot resolve between checkouts.
 |---|---|---|
 | **The agent plane across three repositories** | [`docs/agent-plane/architecture.html`](agent-plane/architecture.html) | The umbrella: the ownership law, the system diagram across three repositories, the seams, the walls, the data domains, the identity spine, the laws, lifetimes, performance, status, and the map of every document. |
 | **Aggregation and integration in VibeField** | [`docs/agent-plane/system.html`](agent-plane/system.html) | Aggregation and integration in VibeField: fieldd's agent services and their graph, the floor's agent cell, the mirror and the fold, the live monitor backend and replicas, the audience cuts to windows/peers/phones, history and enrollment, the data domains and layout, the walls as enforced, and the sequences. |
-| **The doors** | [`docs/agent-plane/api.html`](agent-plane/api.html) | The doors: the conventions (contracts, scopes, locality, errors, subscriptions, tickets, audit), the catalogue of agent.*, agents.*, index.* and the agent-relevant terminal.*, the model board and window-only facts, `agent.reportShown`, what the last run left (`agent.lastRun` / `agent.lastRunForget`, LR 2026-10-15), the mesh store, each door mapped to the upstream API it wraps, and versioning. |
+| **The doors** | [`docs/agent-plane/api.html`](agent-plane/api.html) | The doors: the conventions (contracts, scopes, locality, errors, subscriptions, tickets, audit), the catalogue of agent.*, agents.*, index.*, the agent-relevant terminal.* and, since the Apps Track (2026-12-04), an app's and a page's artifact.* acts with a published app's versions and Share, the model board and window-only facts, `agent.reportShown`, what the last run left (`agent.lastRun` / `agent.lastRunForget`, LR 2026-10-15), the mesh store, each door mapped to the upstream API it wraps, and versioning. |
 | **Hosting puppeteer — the embedding seam** | puppeteer [`docs/host-integration.html`](https://github.com/vibefield/puppeteer/blob/main/docs/host-integration.html) | Hosting puppeteer: the embedding seam for any host — the AgentHost contract and its ingress half, constructing the runtime, what a host may import, the monitor contract and its versioning, the views' ports, distribution and profiles from the host's seat, continuity across host restarts, and the two reference hosts. |
 | **rosettad — the daemon protocol and embedding seam** | rosetta [`docs/daemon-api.html`](https://github.com/vibefield/rosetta/blob/main/docs/daemon-api.html) | rosettad for a host: the process model and supervision, enrollment and consent, the readiness vocabulary, the wire, the TypeScript client, identity across the seam, access control today and RO-1, versioning, and the two reference hosts. |
 
@@ -163,7 +163,11 @@ Design corpus (`draft/`, tracked on the local-only `dev-local` branch, never on 
   [upstream map](agent-plane/api.html#upstream), its six doors in api's catalogue, four under
   [index.*](agent-plane/api.html#cat-index) and two under [artifact.*](agent-plane/api.html#cat-artifact).
   **RULED 2026-11-05** (MA-D1…D13; D10 (b)); MA-1a declares the contracts; MA-3 reads the library and answers the
-  six doors, the export waiting on MA-3f (*2026-11-07:* rosetta 0.1.4 is pinned and has it)
+  six doors, the export waiting on MA-3f (*2026-11-07:* rosetta 0.1.4 is pinned and has it). *2026-12-04 (the Apps
+  Track, LANDED M607…M617):* api's [artifact.*](agent-plane/api.html#cat-artifact) section names four doors now
+  (`artifact.reveal` and `artifact.icon.deal` beside these two), and a published app's versions and Share are its
+  [artifact.versions · artifact.share.*](agent-plane/api.html#cat-publish); the umbrella's apps seam says which row is
+  an app and which a page.
 - `draft/design-00…design-04` — the governing specification in authority order. The agent plane defers to these for
   mechanics. **current, with fold-backs owed** (ROADMAP's records): the D1–D4 name fold-back (chopsticks and
   spaghetti → puppeteer and rosetta) and design-03's desk fold
