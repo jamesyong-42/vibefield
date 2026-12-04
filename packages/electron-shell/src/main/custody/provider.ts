@@ -28,6 +28,9 @@ import type { CodeIdentityCheck } from "./level";
 //     stale. The shell is one of a mark's two survivors (the floor is the other); a mark dies with both.
 //   · `shellSecret()` — the shell's own pairing secret, for an adopt-only probe that spawns nothing (the quit gate's
 //     look at a resident pair). It is the hand-off's `shell`; it is never sent to anyone, only MAC'd with.
+//   · `installedAppsSecret()` — IN-4 (ruling 2, 2026-12-04): the key main seals its installed apps' record with
+//     (installed-apps/seal.ts), under a label of its own (`CUSTODY.LABELS.installedApps`). Main's alone: it is in no
+//     hand-off and no daemon ever holds it.
 
 const MARK_NAME = new RegExp(CUSTODY.MARK_NAME, "u");
 
@@ -36,6 +39,7 @@ export interface CustodyProvider {
   verifyChild(pid: number): Promise<boolean>;
   noted(marks: Readonly<Record<string, number>>): void;
   shellSecret(): string;
+  installedAppsSecret(): string;
 }
 
 export interface CustodyProviderOptions {
@@ -96,5 +100,6 @@ export function createCustodyProvider(options: CustodyProviderOptions): CustodyP
       }
     },
     shellSecret: () => secrets()(CUSTODY.LABELS.shell),
+    installedAppsSecret: () => secrets()(CUSTODY.LABELS.installedApps),
   };
 }

@@ -3,6 +3,7 @@
 // the test's own, and a host whose loader is a file of the test's own. Nothing here runs codesign or touches a real
 // Applications folder; installed-apps-codesign.test.ts is the real signer's row.
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -21,6 +22,8 @@ import {
   appInstallKey,
   DESKTOP_APP_ID,
 } from "@vibefield/contracts";
+import { vi } from "vitest";
+import type { AppShim, AppShimServer, AppWindow } from "../src/main/installed-apps/host";
 import type { CodeSigner } from "../src/main/installed-apps/signer";
 import type { HostFacts } from "../src/main/installed-apps/writer";
 
@@ -142,4 +145,86 @@ export function rig(): Rig {
       rmSync(root, { recursive: true, force: true });
     },
   };
+}
+
+/** Wait for what a connection's judgement ends in (it reads the disk, so it is not a fixed number of turns). */
+export function until(check: () => void): Promise<void> {
+  return vi.waitFor(check, { timeout: 5_000, interval: 5 });
+}
+
+/** Electron's AppShimHost, its window and its server, as the host sees them. */
+export class FakeShim extends EventEmitter implements AppShim {
+  connected = true;
+  quits = 0;
+  requirements: string[] = [];
+  constructor(
+    readonly bundlePath: string,
+    private readonly satisfies: (requirement: string) => boolean,
+    readonly pid = 4242,
+  ) {
+    super();
+  }
+  satisfiesCodeRequirement(requirement: string): boolean {
+    this.requirements.push(requirement);
+    return this.satisfies(requirement);
+  }
+  isConnected(): boolean {
+    return this.connected;
+  }
+  quit(): void {
+    this.quits += 1;
+    this.connected = false;
+    this.emit("disconnected", {});
+  }
+}
+
+export class FakeWindow extends EventEmitter implements AppWindow {
+  destroyed = false;
+  shown = 0;
+  focused = 0;
+  reloads = 0;
+  readonly webContents = {
+    reload: () => {
+      this.reloads += 1;
+    },
+  };
+  isDestroyed(): boolean {
+    return this.destroyed;
+  }
+  show(): void {
+    this.shown += 1;
+  }
+  focus(): void {
+    this.focused += 1;
+  }
+  close(): void {
+    this.destroyed = true;
+    this.emit("closed");
+  }
+}
+
+export class FakeServer implements AppShimServer<FakeShim> {
+  started: string[] = [];
+  stopped = 0;
+  throws = false;
+  readonly #connected = new Set<(shim: FakeShim) => void>();
+  readonly #mismatch = new Set<(path: string) => void>();
+  start(name: string): void {
+    if (this.throws) throw new Error("another copy holds the name");
+    this.started.push(name);
+  }
+  stop(): void {
+    this.stopped += 1;
+  }
+  onConnected(listener: (shim: FakeShim) => void): () => void {
+    this.#connected.add(listener);
+    return () => this.#connected.delete(listener);
+  }
+  onVersionMismatch(listener: (path: string) => void): () => void {
+    this.#mismatch.add(listener);
+    return () => this.#mismatch.delete(listener);
+  }
+  connect(shim: FakeShim): void {
+    for (const listener of this.#connected) listener(shim);
+  }
 }

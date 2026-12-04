@@ -119,7 +119,9 @@ describe("OB custody — what a spawner hands fieldd", () => {
     }
     expect(CUSTODY.ENV).not.toBe(CUSTODY.NATIVE_ENV);
     expect(CUSTODY.STDIN).toBe("stdin");
-    expect(new Set(Object.values(CUSTODY.LABELS)).size).toBe(3);
+    // three for the hand-off, and the installed apps' seal key, the shell's own (IN-4, ruling 2)
+    expect(new Set(Object.values(CUSTODY.LABELS)).size).toBe(4);
+    expect(CUSTODY.LABELS.installedApps).toBe("vf/custody/v1/installed-apps");
   });
 });
 

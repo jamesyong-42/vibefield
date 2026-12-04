@@ -395,8 +395,18 @@ describe("Install as App: the app writer", () => {
     });
     await blind.load();
     expect(blind.records()).toEqual([]);
-    // an app it no longer knows is not its own: its name is taken
-    expect((await blind.install(refOf("Trip Planner"))).ok).toBe(false);
+    // an app it no longer knows is not its own: another thing's Install finds its name taken
+    expect(await blind.install(refOf("Trip Planner", OTHER_APP_ID))).toMatchObject({
+      ok: false,
+      refusal: "name-taken",
+    });
+    // and the same thing's Install writes it again in its place, the leftover to the Trash (ruling 2, R5)
+    expect(await blind.install(refOf("Trip Planner"))).toEqual({
+      ok: true,
+      state: { state: "installed", name: "Trip Planner" },
+    });
+    expect(listing(r.folder)).toEqual(["Trip Planner.app"]);
+    expect(r.trashed).toHaveLength(1);
   });
 
   it("finds its record by the app's real path, and nothing for a path it did not write", async () => {

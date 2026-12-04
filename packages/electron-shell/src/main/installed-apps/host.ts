@@ -20,7 +20,11 @@ import { type AppWriter, refOf } from "./writer";
 //
 // Any program running as the person can connect (Electron's own warning; EL7), so a connecting app gets a window only
 // when all four hold, and otherwise is told to quit, with a log line and no window:
-//   1. its bundle is one the writer's record names (by real path): a copy of it elsewhere is not VibeField's;
+//   1. its bundle is one the writer's record names (by real path): a copy of it elsewhere is not VibeField's. The
+//      record is a file the same user can write, so this step reads the entry's SEAL first (ruling 2, 2026-12-04:
+//      seal.ts): at custody's `sealed` level an entry whose seal does not hold is no entry, and the writer admits no
+//      entry outside its folder at any level. Without the seal a program of that user passes all four steps below by
+//      writing its own bundle's facts into the record;
 //   2. the running process satisfies `identifier "<the id VibeField gave it>" and cdhash H"<the hash it signed>"`:
 //      another program at its place fails it, and so does its own program after its Info.plist was changed;
 //   3. its host file is the one VibeField wrote (its sha256 is the record's): a changed resource is NOT seen by the
@@ -192,7 +196,9 @@ export class InstalledAppHost<S extends AppShim> {
     // judged against the record it was written for, before any repair rewrites it)
     await this.#o.writer.loaded();
     const record = await this.#o.writer.recordAt(shim.bundlePath);
-    if (record === undefined) return this.#refuse(shim, "unknown");
+    // ruling 2 (R2): the seal before anything else; an entry it does not cover is no entry
+    if (record === undefined || !this.#o.writer.trusted(record))
+      return this.#refuse(shim, "unknown");
     const requirement = codeRequirementOf(record);
     let satisfied = false;
     try {

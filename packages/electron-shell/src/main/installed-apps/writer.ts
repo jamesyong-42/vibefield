@@ -12,7 +12,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   APP_INSTALL,
   type AppInstallRef,
@@ -20,6 +20,7 @@ import {
   type AppInstallResult,
   type AppInstallState,
   appInstallKey,
+  InstalledAppHostFile,
   type InstalledAppRecord,
 } from "@vibefield/contracts";
 import { createNoopLogger, type Logger } from "@vibefield/logging";
@@ -35,6 +36,7 @@ import {
 } from "./bundle";
 import { type AppIconPort, faceCarriedBy, NO_APP_ICONS } from "./ports";
 import { readInstalledRecord, writeInstalledRecord } from "./record";
+import { type InstalledAppSeal, sealHolds, sealOf, UNSEALED } from "./seal";
 import type { CodeSigner } from "./signer";
 
 // IN-3 (2026-12-03; IN-D1 (a), IN-D2 (c)) — the app writer: writes, signs, renames, re-icons, repairs and trashes the
@@ -49,6 +51,10 @@ import type { CodeSigner } from "./signer";
 //    folder never shows half an app. A rewrite (a new name, a new icon, a moved or updated VibeField) puts the new
 //    bundle in place the same way and removes its own old copy; an uninstall goes to the system Trash, never a delete.
 //  - The record is written after every change, so a crash loses at most the act it was in.
+//  - IN-4 (ruling 2, 2026-12-04; EL7): the record is read as untrusted. An entry whose bundle is not directly in the
+//    folder is not an entry, at every level (R3); at custody's `sealed` level neither is one whose seal does not hold
+//    (R1, R2: seal.ts). Only the entries it admits are ever loaded, so nothing else is shown installed, opened, synced,
+//    repaired or removed. Every entry it writes is sealed again.
 
 export interface HostFacts {
   /** the running VibeField's bundle, its real path (`ElectronAppShimHostPath`) */
@@ -78,6 +84,8 @@ export interface AppWriterOptions {
   icons?: AppIconPort;
   /** the About panel's line (DESIGN.md §9, "Install as App") */
   about: string;
+  /** IN-4 (ruling 2): custody's level and, at `sealed`, the key every entry is sealed with (seal.ts). Absent: `files`. */
+  seal?: InstalledAppSeal;
   now?: () => number;
   logger?: Logger;
 }
@@ -92,6 +100,8 @@ class Refused extends Error {
 }
 
 const NAME_NUMBERS_MAX = 99;
+/** A host file is a few hundred bytes; a larger one is not read. */
+const HOST_FILE_MAX_BYTES = 16 * 1024;
 
 export class AppWriter {
   readonly #o: AppWriterOptions;
@@ -99,6 +109,9 @@ export class AppWriter {
   readonly #now: () => number;
   readonly #icons: AppIconPort;
   readonly #records = new Map<string, InstalledAppRecord>();
+  readonly #seal: InstalledAppSeal;
+  /** the record's entries read while custody's root could not be had: admitted at the first act once it can */
+  #held: InstalledAppRecord[] | null = null;
   readonly #busy = new Map<string, Busy>();
   readonly #listeners = new Set<Listener>();
   #chain: Promise<void> = Promise.resolve();
@@ -109,11 +122,13 @@ export class AppWriter {
     this.#log = options.logger ?? createNoopLogger();
     this.#now = options.now ?? Date.now;
     this.#icons = options.icons ?? NO_APP_ICONS;
+    this.#seal = options.seal ?? UNSEALED;
   }
 
-  /** The record read (`load`); a connection is judged against it, never before it. */
-  loaded(): Promise<void> {
-    return this.#loaded ?? this.load();
+  /** The record read (`load`) and admitted; a connection is judged against it, never before it. */
+  async loaded(): Promise<void> {
+    await (this.#loaded ?? this.load());
+    if (this.#held !== null) await this.#queue(null, null, () => this.#admitHeld());
   }
 
   /** Read the record; an app the person moved or deleted is forgotten (it is not VibeField's to look for). */
@@ -134,21 +149,90 @@ export class AppWriter {
           { dropped: read.dropped },
         );
       }
-      let gone = 0;
-      for (const record of read.apps) {
-        if (await this.#bundleAt(record.path)) this.#records.set(record.key, record);
-        else gone += 1;
-      }
-      if (gone > 0) {
+      if (this.#seal.level === "files") {
+        // R4: nothing to seal with at this level, and nothing a seal would protect (seal.ts)
         this.#log.info(
-          "desktop.apps.installed_gone",
-          "Installed apps no longer in their place were forgotten",
-          { gone },
+          "desktop.apps.unsealed",
+          "Installed apps are not sealed at this custody level; a program of this user could add one to the record",
         );
-        await this.#save();
       }
+      await this.#admit(read.apps);
     });
     return this.#loaded;
+  }
+
+  /** Take the entries the record holds: those whose bundle is in the folder (R3), whose seal holds at `sealed` (R1,
+   * R2), and whose bundle is still there. Nothing is decided while the seal's key cannot be had: the entries are held,
+   * untouched on disk, until an act finds it. */
+  async #admit(read: readonly InstalledAppRecord[]): Promise<void> {
+    const secret = this.#seal.level === "sealed" ? this.#seal.secret() : null;
+    if (this.#seal.level === "sealed" && secret === null) {
+      if (this.#held === null) {
+        this.#log.warn(
+          "desktop.apps.seal_unavailable",
+          "Installed apps cannot be read until custody's root is available",
+        );
+      }
+      this.#held = [...read];
+      return;
+    }
+    this.#held = null;
+    const folder = await realpath(this.#o.folder).catch(() => resolve(this.#o.folder));
+    let outside = 0;
+    let unsealed = 0;
+    let gone = 0;
+    for (const record of read) {
+      if (!(await this.#inFolder(record.path, folder))) outside += 1;
+      else if (secret !== null && !sealHolds(secret, record)) unsealed += 1;
+      else if (await this.#bundleAt(record.path)) this.#records.set(record.key, record);
+      else gone += 1;
+    }
+    if (outside > 0) {
+      this.#log.warn(
+        "desktop.apps.record_outside",
+        "Entries of the installed apps' record outside the apps folder are not VibeField's apps",
+        { outside },
+      );
+    }
+    if (unsealed > 0) {
+      // R2, R5: never repaired into sealed ones; the next Install of the same thing writes it again
+      this.#log.warn(
+        "desktop.apps.record_unsealed",
+        "Entries of the installed apps' record without a seal that holds are not VibeField's apps",
+        { unsealed },
+      );
+    }
+    if (gone > 0) {
+      this.#log.info(
+        "desktop.apps.installed_gone",
+        "Installed apps no longer in their place were forgotten",
+        { gone },
+      );
+      await this.#save();
+    }
+  }
+
+  async #admitHeld(): Promise<void> {
+    if (this.#held === null) return;
+    await this.#admit(this.#held);
+    for (const key of this.#records.keys()) this.#notify(key);
+  }
+
+  /** R3: an app VibeField wrote lies directly in its folder, by real path. One no longer there is judged by the place
+   * its entry names (it is then forgotten as gone). */
+  async #inFolder(path: string, folder: string): Promise<boolean> {
+    const real = await realpath(path).catch(() => null);
+    if (real === null) return dirname(path) === folder;
+    return real === path && dirname(real) === folder;
+  }
+
+  /** Whether an entry may be trusted now: at `sealed`, its seal holds (constant time); at `files`, it is admitted.
+   * The host asks it first of the entry an app connects as (R2). */
+  trusted(record: InstalledAppRecord): boolean {
+    if (this.#records.get(record.key) !== record) return false;
+    if (this.#seal.level === "files") return true;
+    const secret = this.#seal.secret();
+    return secret !== null && sealHolds(secret, record);
   }
 
   /** What the window's ⋯ shows for an app (the door adds `unavailable`). */
@@ -189,6 +273,11 @@ export class AppWriter {
     const key = keyOf(ref);
     return this.#queue(key, "installing", async () => {
       try {
+        await this.#admitHeld();
+        // at `sealed`, nothing is written that cannot be sealed
+        if (this.#seal.level === "sealed" && this.#seal.secret() === null) {
+          throw new Refused("unavailable");
+        }
         const existing = this.#records.get(key);
         if (existing !== undefined) {
           if (await this.#bundleAt(existing.path)) {
@@ -207,7 +296,7 @@ export class AppWriter {
         const written = await this.#writeStaged(ref, name, bundleId);
         const place = join(this.#o.folder, `${name}.app`);
         try {
-          if (await this.#exists(place)) throw new Refused("name-taken");
+          await this.#clearPlace(place, key);
           await rename(written.staging, place);
         } catch (error) {
           await this.#discard(written.staging);
@@ -232,6 +321,7 @@ export class AppWriter {
   remove(key: string, why: "person" | "app-gone"): Promise<AppInstallResult> {
     return this.#queue(key, "removing", async () => {
       try {
+        await this.#admitHeld();
         const record = this.#records.get(key);
         if (record === undefined) throw new Refused("not-installed");
         if (await this.#bundleAt(record.path)) {
@@ -263,6 +353,7 @@ export class AppWriter {
   sync(ref: AppInstallRef): Promise<void> {
     const key = keyOf(ref);
     return this.#queue(key, null, async () => {
+      await this.#admitHeld();
       const record = this.#records.get(key);
       if (record === undefined) return;
       if (!(await this.#bundleAt(record.path))) {
@@ -288,6 +379,7 @@ export class AppWriter {
    * names (an app running now is written again once it has quit). */
   repairAll(skip: (key: string) => boolean = () => false): Promise<void> {
     return this.#queue(null, null, async () => {
+      await this.#admitHeld();
       for (const record of [...this.#records.values()]) {
         if (skip(record.key) || !this.needsRepair(record)) continue;
         await this.#bringUpToDate(record, refOf(record)).catch((error: unknown) => {
@@ -330,7 +422,10 @@ export class AppWriter {
         record.title !== ref.title ||
         JSON.stringify(record.target) !== JSON.stringify(ref.target)
       ) {
-        this.#records.set(record.key, { ...record, title: ref.title, target: ref.target });
+        this.#records.set(
+          record.key,
+          this.#sealed({ ...record, title: ref.title, target: ref.target }),
+        );
         await this.#save();
       }
       return;
@@ -356,7 +451,7 @@ export class AppWriter {
     const old = join(this.#o.folder, `.${record.name}.${randomBytes(4).toString("hex")}.old.app`);
     try {
       // a name in the folder is one place: a new name must be free, the app's own is its own
-      if (name !== record.name && (await this.#exists(place))) throw new Refused("name-taken");
+      if (name !== record.name) await this.#clearPlace(place, record.key);
       await rename(record.path, old);
     } catch (error) {
       await this.#discard(written.staging);
@@ -442,7 +537,7 @@ export class AppWriter {
     place: string,
     written: { cdhash: string; hostFileDigest: string; iconDigest?: string },
   ): Promise<InstalledAppRecord> {
-    return {
+    return this.#sealed({
       key: keyOf(ref),
       target: ref.target,
       title: ref.title,
@@ -456,7 +551,17 @@ export class AppWriter {
       server: this.#o.host.server,
       ...(written.iconDigest === undefined ? {} : { iconDigest: written.iconDigest }),
       writtenAt: this.#now(),
-    };
+    });
+  }
+
+  /** R1: the entry as it is written, its seal made again over what it says now (none at `files`). */
+  #sealed(record: InstalledAppRecord): InstalledAppRecord {
+    const { seal: _old, ...entry } = record;
+    if (this.#seal.level === "files") return entry;
+    const secret = this.#seal.secret();
+    // custody's root never goes back once it was had (custody/root.ts), and every act asks for it first
+    if (secret === null) throw new Refused("unavailable");
+    return { ...entry, seal: sealOf(secret, entry) };
   }
 
   #hostFile(ref: Pick<AppInstallRef, "target">): string {
@@ -496,9 +601,39 @@ export class AppWriter {
       if (owner?.key === key) return name;
       if (owner !== undefined) continue;
       if (!(await this.#exists(place))) return name;
+      if (await this.#leftoverOf(place, key)) return name;
       if (n === 1) throw new Refused("name-taken");
     }
     throw new Refused("name-taken");
+  }
+
+  /** Make a free place of `place` for the app `key`: nothing there, or a leftover of the same thing, which goes to the
+   * Trash (R5: an app of a record before the seals, or one whose entry was lost). Anything else is `name-taken`. */
+  async #clearPlace(place: string, key: string): Promise<void> {
+    if (!(await this.#exists(place))) return;
+    if (!(await this.#leftoverOf(place, key))) throw new Refused("name-taken");
+    await this.#o.trash(place);
+    this.#log.info(
+      "desktop.apps.leftover_trashed",
+      "An earlier copy of the app, not in the record, went to the Trash before it was written again",
+    );
+  }
+
+  /** Whether the folder at `place` is an app written for the same thing, not in the record: a bundle (never a link)
+   * whose host file names this target. Who wrote it is not known, so it is only ever replaced by an Install of that
+   * same thing, to the Trash. */
+  async #leftoverOf(place: string, key: string): Promise<boolean> {
+    if ((await this.recordAt(place)) !== undefined) return false;
+    try {
+      const entry = await lstat(place);
+      if (entry.isSymbolicLink() || !entry.isDirectory()) return false;
+      const file = join(place, "Contents", "Resources", APP_INSTALL.HOST_FILE);
+      if ((await lstat(file)).size > HOST_FILE_MAX_BYTES) return false;
+      const parsed = InstalledAppHostFile.safeParse(JSON.parse(await readFile(file, "utf8")));
+      return parsed.success && appInstallKey(parsed.data.app) === key;
+    } catch {
+      return false;
+    }
   }
 
   async #folderReady(): Promise<void> {

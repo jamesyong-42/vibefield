@@ -1987,11 +1987,14 @@ export const CUSTODY = {
   NONCE_HEX: 32,
   /** the nonces fieldd remembers, to refuse one it has seen inside the window */
   NONCES_KEPT: 1024,
-  /** HKDF-SHA256 labels (`info = label 0x00 context`, 32 bytes out), one per secret of a `CustodyHandoff` */
+  /** HKDF-SHA256 labels (`info = label 0x00 context`, 32 bytes out): one per secret of a `CustodyHandoff`, and
+   * `installedApps`, the shell's own (IN-4, ruling 2, 2026-12-04): the key of the installed apps' record seals, never
+   * handed to a daemon */
   LABELS: {
     shell: "vf/custody/v1/shell",
     pairing: "vf/custody/v1/pairing",
     records: "vf/custody/v1/records",
+    installedApps: "vf/custody/v1/installed-apps",
   },
   /** the marks the floor holds at once; one more name is refused */
   MARKS_MAX: 64,

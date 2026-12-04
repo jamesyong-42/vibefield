@@ -2,109 +2,33 @@
 // its record names, whose running code is what it signed, whose host file and seal are its own; the app's menu bar; its
 // window closing ends it; an open of an installed app goes to its tile. Electron's shim, server and window are stand-ins
 // here; a probe on a copy of Electron 45.6.0 ran the real ones once (2026-12-04), outside this suite.
-import { EventEmitter } from "node:events";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_INSTALL, type AppInstallRef, appInstallKey } from "@vibefield/contracts";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { AppMenuItem } from "../src/main/app-menu-model";
 import { codeRequirementOf } from "../src/main/installed-apps/bundle";
-import {
-  type AppShim,
-  type AppShimServer,
-  type AppWindow,
-  InstalledAppHost,
-} from "../src/main/installed-apps/host";
+import { InstalledAppHost } from "../src/main/installed-apps/host";
 import { composeInstalledApps } from "../src/main/installed-apps/index";
 import { AppWriter } from "../src/main/installed-apps/writer";
-import { fakeSigner, keyOf, OTHER_APP_ID, type Rig, refOf, rig } from "./installed-apps-fakes";
-
-class FakeShim extends EventEmitter implements AppShim {
-  connected = true;
-  quits = 0;
-  requirements: string[] = [];
-  constructor(
-    readonly bundlePath: string,
-    private readonly satisfies: (requirement: string) => boolean,
-    readonly pid = 4242,
-  ) {
-    super();
-  }
-  satisfiesCodeRequirement(requirement: string): boolean {
-    this.requirements.push(requirement);
-    return this.satisfies(requirement);
-  }
-  isConnected(): boolean {
-    return this.connected;
-  }
-  quit(): void {
-    this.quits += 1;
-    this.connected = false;
-    this.emit("disconnected", {});
-  }
-}
-
-class FakeWindow extends EventEmitter implements AppWindow {
-  destroyed = false;
-  shown = 0;
-  focused = 0;
-  reloads = 0;
-  readonly webContents = {
-    reload: () => {
-      this.reloads += 1;
-    },
-  };
-  isDestroyed(): boolean {
-    return this.destroyed;
-  }
-  show(): void {
-    this.shown += 1;
-  }
-  focus(): void {
-    this.focused += 1;
-  }
-  close(): void {
-    this.destroyed = true;
-    this.emit("closed");
-  }
-}
-
-class FakeServer implements AppShimServer<FakeShim> {
-  started: string[] = [];
-  stopped = 0;
-  throws = false;
-  readonly #connected = new Set<(shim: FakeShim) => void>();
-  readonly #mismatch = new Set<(path: string) => void>();
-  start(name: string): void {
-    if (this.throws) throw new Error("another copy holds the name");
-    this.started.push(name);
-  }
-  stop(): void {
-    this.stopped += 1;
-  }
-  onConnected(listener: (shim: FakeShim) => void): () => void {
-    this.#connected.add(listener);
-    return () => this.#connected.delete(listener);
-  }
-  onVersionMismatch(listener: (path: string) => void): () => void {
-    this.#mismatch.add(listener);
-    return () => this.#mismatch.delete(listener);
-  }
-  connect(shim: FakeShim): void {
-    for (const listener of this.#connected) listener(shim);
-  }
-}
+import {
+  FakeServer,
+  FakeShim,
+  FakeWindow,
+  fakeSigner,
+  keyOf,
+  OTHER_APP_ID,
+  type Rig,
+  refOf,
+  rig,
+  until,
+} from "./installed-apps-fakes";
 
 let rigs: Rig[] = [];
 afterEach(() => {
   for (const r of rigs) r.cleanup();
   rigs = [];
 });
-
-/** Wait for what a connection's judgement ends in (it reads the disk, so it is not a fixed number of turns). */
-function until(check: () => void): Promise<void> {
-  return vi.waitFor(check, { timeout: 5_000, interval: 5 });
-}
 
 async function setup(options: { windowFails?: boolean; serverThrows?: boolean } = {}) {
   const r = rig();

@@ -115,6 +115,7 @@ import {
 } from "./installed-apps";
 import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
 import type { AppIconPort } from "./installed-apps/ports";
+import type { InstalledAppSeal } from "./installed-apps/seal";
 import {
   registerBrowserDataClear,
   registerBrowserProfiles,
@@ -3747,6 +3748,22 @@ async function main(
   // nothing; Windows and Linux are not offered it. An app's window in its own tile is IN-2's one window-making function
   // (the app window's), wired here in its place when it lands; until then an installed app gets no window and ends.
   const installedAppsLogger = logger.child({ component: "installed-apps" });
+  // IN-4 (ruling 2, 2026-12-04; EL7): at custody's `sealed` level the installed apps' record is sealed with a secret
+  // derived from custody's root for this user root (none while the root cannot be had); at `files`, unsealed
+  const installedAppsCustody = custody.forUserRoot(root);
+  const installedAppsSeal: InstalledAppSeal =
+    installedAppsCustody === undefined
+      ? { level: "files" }
+      : {
+          level: "sealed",
+          secret: () => {
+            try {
+              return installedAppsCustody.installedAppsSecret();
+            } catch {
+              return null;
+            }
+          },
+        };
   void startInstalledApps({
     platform: process.platform,
     harness: isSmokeLike(MODE),
@@ -3756,6 +3773,7 @@ async function main(
     execPath: process.execPath,
     windows: appWindowsUnbuilt(installedAppsLogger),
     icons: installedAppIcons,
+    seal: installedAppsSeal,
     // AT-D2 (a): this desktop's installed set, told to its own fieldd (the shell-main principal on loopback)
     staysOpen: staysOpenThroughFieldd(
       async (method, params) => (await ensureFieldd()).client.request(method, params),

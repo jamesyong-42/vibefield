@@ -116,6 +116,27 @@ describe("a user root's custody (C1)", () => {
     expect(derive).not.toHaveBeenCalled();
   });
 
+  // IN-4 (ruling 2, 2026-12-04): the installed apps' seal key, the shell's own: derived as the pair's are, under a label
+  // of its own, and never in the hand-off a daemon is given
+  it("the installed apps' secret is derived under its own label and the user root's path, and never handed off", () => {
+    const tree = vibefieldTree();
+    const userRoot = tree.userRoots[0]!;
+    const one = provider(userRoot);
+    const secret = one.installedAppsSecret();
+    expect(secret).toBe(fakeDerive(PLAIN_ROOT, CUSTODY.LABELS.installedApps, userRoot));
+    const handoff = one.handoff();
+    expect(Object.values(handoff)).not.toContain(secret);
+    expect(
+      createCustodyProvider({ root: () => PLAIN_ROOT, userRoot, own: OWN }).installedAppsSecret(),
+    ).toBe(deriveCustody(PLAIN_ROOT, CUSTODY.LABELS.installedApps, userRoot));
+    const locked = provider(userRoot, {
+      root: () => {
+        throw new Error("custody is unavailable");
+      },
+    });
+    expect(() => locked.installedAppsSecret()).toThrow("custody is unavailable");
+  });
+
   it("the child is asked about as fieldd's own binary, signed by the shell's own team", async () => {
     const tree = vibefieldTree();
     const isOurChild = vi.fn(async () => true);

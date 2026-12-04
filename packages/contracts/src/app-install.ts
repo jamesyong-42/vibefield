@@ -232,6 +232,10 @@ export const InstalledAppRecord = z
     server: z.string().min(1),
     iconDigest: Sha256Hex.optional(),
     writtenAt: z.number().int().nonnegative(),
+    /** IN-4 (ruling 2, 2026-12-04; EL7): at custody's `sealed` level, HMAC-SHA256 under the shell's installed-apps
+     * secret (`CUSTODY.LABELS.installedApps`) over the entry's key, real path, bundle id, cdhash, host file and loader
+     * digests and target. An entry without a seal that holds is not an entry there. Absent at `files`. */
+    seal: Sha256Hex.optional(),
   })
   .passthrough();
 export type InstalledAppRecord = z.infer<typeof InstalledAppRecord>;

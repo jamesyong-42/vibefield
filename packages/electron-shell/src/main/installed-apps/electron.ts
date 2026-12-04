@@ -13,6 +13,7 @@ import {
   unavailableInstalledApps,
 } from "./index";
 import type { AppIconPort } from "./ports";
+import type { InstalledAppSeal } from "./seal";
 import { codesignSigner } from "./signer";
 import { AppWriter } from "./writer";
 
@@ -72,6 +73,8 @@ export interface StartInstalledAppsInput {
   /** `process.execPath` */
   execPath: string;
   windows: AppWindowPort<ElectronAppShim>;
+  /** IN-4 (ruling 2): custody's level, and at `sealed` the record's seal key (seal.ts) */
+  seal: InstalledAppSeal;
   icons?: AppIconPort;
   staysOpen?: AppStaysOpenPort;
   logger?: Logger;
@@ -116,6 +119,7 @@ export async function startInstalledApps(input: StartInstalledAppsInput): Promis
     trash: (path) => shell.trashItem(path),
     ...(input.icons === undefined ? {} : { icons: input.icons }),
     about: APP_INSTALL_WORDS.about,
+    seal: input.seal,
     logger,
   });
   const host = new InstalledAppHost<ElectronAppShim>({
