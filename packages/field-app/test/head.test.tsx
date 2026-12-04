@@ -1489,7 +1489,10 @@ describe('the Apps shelf holds the islands, then Live on its own island (DESIGN.
     expect(box?.className).toBe("vf-head-hub");
     const island = liveIn(box)?.parentElement;
     expect(island?.matches('.vf-shelf-island[data-island="live"]')).toBe(true);
-    expect(island?.getAttribute("aria-label")).toBe("Live");
+    // AP-3's mend: a plain container, no region and no name — the Hub inside it is the region named Live
+    expect(island?.tagName).toBe("DIV");
+    expect(island?.hasAttribute("aria-label")).toBe(false);
+    expect(island?.hasAttribute("role")).toBe(false);
     // the box is pinned at the open sheet's width (`cqw`: the window's, with no container above the
     // head; the catalog's plate stages one) less the shelf's padding at each side
     const hub = ruleIn(HEAD_CSS, ".vf-head-hub");
@@ -1509,6 +1512,46 @@ describe('the Apps shelf holds the islands, then Live on its own island (DESIGN.
     // sheet's own `overflow: hidden` does — the query never sees the width shrink
     expect(narrowing).not.toContain("container-type");
     expect(narrowing).toContain("overflow-x: hidden;");
+  });
+
+  it("names ONE region Live on the page, the Hub's own, whatever the shelf holds: its island carries no name, and a serving app's dot says Serving (AP-3's mend; §9 \"The shelf's islands\", corrected 2026-12-04)", async () => {
+    giveClient();
+    mount({ open: "artifacts" });
+    // a live server serving (its dot), a second app with no dot, and the catalog's Hub
+    act(() => setArtifactCatalog([artifact("Docs", "active", 1), artifact("Notes", "offline", 2)]));
+    await settle();
+    /** A region's accessible name as a reader computes it: its labelling elements' words, else its label. */
+    const nameOf = (element: Element): string => {
+      const by = element.getAttribute("aria-labelledby");
+      if (by !== null)
+        return by
+          .split(/\s+/u)
+          .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+          .join(" ")
+          .trim();
+      return element.getAttribute("aria-label")?.trim() ?? "";
+    };
+    const regions = [...document.querySelectorAll('section, [role="region"]')].filter(
+      (element) => nameOf(element) === "Live",
+    );
+    expect(regions, "one region named Live").toHaveLength(1);
+    expect(regions[0]?.classList.contains("vf-artifact-panel"), "the Hub's own").toBe(true);
+    expect(regions[0]?.querySelector(".vf-artifact-header h2")?.textContent).toBe("Live");
+    expect(
+      shelf("artifacts")
+        ?.querySelector(".vf-head-hub")
+        ?.contains(regions[0] ?? null),
+    ).toBe(true);
+    // nothing else on the page is labelled Live: not the island, not a dot
+    expect(document.querySelectorAll('[aria-label="Live"]')).toHaveLength(1);
+    const dots = [...document.querySelectorAll(".vf-shelf-app__live")];
+    expect(dots, "the one live server's dot").toHaveLength(1);
+    expect(dots[0]?.getAttribute("role")).toBe("img");
+    expect(dots[0]?.getAttribute("aria-label")).toBe(SHELF_WORDS.serving);
+    expect(SHELF_WORDS.serving).toBe("Serving");
+    // the dot's word is said inside its own app's button, beside the app's name
+    const button = dots[0]?.closest(".vf-shelf-app__open");
+    expect(button?.querySelector(".vf-shelf-app__name")?.textContent).toBe("Docs");
   });
 
   it("draws no fade at the shelf's foot, so the Hub's buttons are never faded — Fields keeps the explorer's (ruling 9)", () => {

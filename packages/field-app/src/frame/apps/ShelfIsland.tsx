@@ -131,12 +131,14 @@ export function ShelfIsland({
 }
 
 /** Live's island (A3; AP-D5 (a)): the Hub, whole, on an island of its own at the shelf's foot — a live serve has no
- * project. The island is a container, so the Hub's own stylesheet answers the width it is drawn at. */
+ * project. The island is a container, so the Hub's own stylesheet answers the width it is drawn at. AP-3's mend
+ * (2026-12-04; §9 "The shelf's islands", corrected that day): it is a PLAIN container, no region and no name, because
+ * the Hub inside it is the region named "Live" (its header says so); a labelled island around it made two. */
 export function ShelfLiveIsland({ children }: { readonly children: ReactNode }): ReactElement {
   return (
-    <section className="vf-shelf-island" data-island="live" aria-label={SHELF_WORDS.live}>
+    <div className="vf-shelf-island" data-island="live">
       {children}
-    </section>
+    </div>
   );
 }
 

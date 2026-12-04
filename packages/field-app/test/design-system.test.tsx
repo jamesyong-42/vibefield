@@ -438,8 +438,13 @@ describe("design system page", { timeout: PAGE_BUDGET_MS }, () => {
       ).toEqual(["vf-shelf", "vf-shelf-island"]);
       expect(groups[0]?.getAttribute("aria-label"), plate).toBe("Apps and pages");
       expect(groups[0]?.querySelectorAll(".vf-shelf-island").length, plate).toBeGreaterThan(2);
-      expect(groups[1]?.getAttribute("aria-label"), plate).toBe("Live");
-      expect(groups[1]?.querySelector(".vf-artifact-panel"), plate).not.toBeNull();
+      // AP-3's mend: the island carries no name; the Hub inside it is the one region named Live
+      expect(groups[1]?.hasAttribute("aria-label"), plate).toBe(false);
+      expect(
+        groups[1]?.querySelector(".vf-artifact-panel")?.getAttribute("aria-label"),
+        plate,
+      ).toBe("Live");
+      expect(hub?.querySelectorAll('[aria-label="Live"]').length, plate).toBe(1);
     }
     const covered = headPlate("covered");
     expect(covered?.querySelector(".vf-head")?.hasAttribute("data-covered")).toBe(true);

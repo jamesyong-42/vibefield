@@ -104,7 +104,6 @@ export const SHELF_WORDS = {
   loose: "No project",
   /** a project the project list could not name (its key is never shown) */
   unnamed: "Project",
-  live: "Live",
   empty: "Nothing from your agents yet",
   emptyLine: "What your agents make and publish appears here.",
   unreadable: "Your agents' pages can't be read right now",
@@ -122,7 +121,9 @@ export const SHELF_WORDS = {
   removeFavorite: "Remove from Favorites",
   public: "Public",
   favorite: "Favorite",
-  serving: "Live",
+  /** a serving app's dot (AP-3's mend, 2026-12-04): what it means for its app. "Live" names one thing on the page, the
+   * Hub's region, which its own header names; the island around it carries no name (§9, corrected that day) */
+  serving: "Serving",
   showFewer: "Show fewer apps",
 } as const;
 
