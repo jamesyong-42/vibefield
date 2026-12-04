@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { IndexApp, indexAppPageSource } from "../src/agent-index";
+import { IndexApp, IndexAppsResult, indexAppPageSource } from "../src/agent-index";
 import { AppTarget } from "../src/app-target";
 import {
   ArtifactCatalogEntry,
@@ -11,6 +12,7 @@ import {
   ArtifactStatus,
   ArtifactView,
   LocalArtifactIntent,
+  madeAppFoldKey,
 } from "../src/artifacts";
 import { METHODS, reachableFromTailnet } from "../src/methods";
 import {
@@ -611,5 +613,173 @@ describe("PB-1 — a published app's session and project, on its row", () => {
     const bad = PublishedAppRecord.parse({ ...record, session: { rootSessionId: "ses-root" } });
     expect(bad.session).toBeUndefined();
     expect(bad.current).toBe(1);
+  });
+});
+
+// PB-8 (2026-12-04) — the page's wire shapes as goldens (EL9): the views and catalog entries of a page VibeField keeps,
+// a URL page and an app with its word and its icon; History's page source; the page tools. Each is read whole, and
+// each field PB-8 added is read tolerantly: one this build cannot read is none, never the row.
+describe("PB-8 — the fixtures, and the tolerant reader over each new field", () => {
+  const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
+  const fixture = (name: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
+  /** fieldd's derivation (`publishedPageId`, publish-service.ts), restated so the goldens pin it for every reader */
+  const pageIdOf = (artifactId: string) =>
+    createHash("sha256").update(`vibefield.page\n${artifactId}`, "utf8").digest("hex");
+  /** the fixtures' kept page and URL page */
+  const PAGE_IDS = {
+    kept: "01ARZ3NDEKTSV4RRFFQ69G5FB1",
+    link: "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+  } as const;
+  const withPublished = (raw: Record<string, unknown>, over: Record<string, unknown>) => ({
+    ...raw,
+    published: { ...(raw.published as object), ...over },
+  });
+
+  it("a page VibeField keeps: served like an app, declared a page, named by its target id, never dealt", () => {
+    const view = ArtifactView.parse(fixture("artifact-view.published-page"));
+    expect(view).toMatchObject({ kind: "folder", openable: true });
+    expect(view.url).toMatch(/^https:\/\//);
+    expect(view.published).toMatchObject({
+      kind: "page",
+      pageId: pageIdOf(view.artifactId),
+      projectKey: "r:01JF00000000000000000PROJ",
+      sessionId: "01JF0000000000000000000SES",
+    });
+    expect(view.icon).toBeUndefined();
+    expect(AppTarget.parse({ kind: "page", appId: view.published?.pageId })).toBeDefined();
+    const entry = ArtifactCatalogSlice.parse(fixture("artifact-catalog.published-page"))
+      .artifacts[0];
+    expect(entry?.published).toEqual({
+      version: 1,
+      versions: 1,
+      by: "agent",
+      kind: "page",
+      pageId: pageIdOf(PAGE_IDS.kept),
+      sessionId: "01JF0000000000000000000SES",
+      rootSessionId: "01JF000000000000000000ROOT",
+    });
+  });
+
+  it("a URL page: kind link, its link and no address, open everywhere", () => {
+    const view = ArtifactView.parse(fixture("artifact-view.link-page"));
+    expect(view).toMatchObject({
+      kind: "link",
+      link: "https://example.com/posts/the-quarter",
+      openable: true,
+      availability: "active",
+    });
+    expect(view.url).toBeUndefined();
+    expect(view.thumbnailUrl).toBeUndefined();
+    expect(view.icon).toBeUndefined();
+    expect(view.published).toMatchObject({ kind: "page", pageId: pageIdOf(view.artifactId) });
+    const entry = ArtifactCatalogSlice.parse(fixture("artifact-catalog.link-page")).artifacts[0];
+    expect(entry).toMatchObject({ kind: "link", link: view.link });
+    expect(entry?.url).toBeUndefined();
+  });
+
+  it("a published app: its declared kind, its icon word and the icon whose glyph is that word; absent kind is an app", () => {
+    const raw = fixture("artifact-view.published-app");
+    const view = ArtifactView.parse(raw);
+    expect(view.published).toMatchObject({ kind: "app", iconWord: "globe" });
+    expect(view.icon).toMatchObject({ pattern: "night", glyph: "globe" });
+    expect(view.published?.pageId).toBeUndefined();
+    const { kind: _kind, ...facts } = raw.published as Record<string, unknown>;
+    expect(ArtifactView.parse({ ...raw, published: facts }).published?.kind).toBeUndefined();
+  });
+
+  it("an unreadable kind, page id, icon word or link costs the field, never the row", () => {
+    const page = fixture("artifact-view.published-page");
+    for (const kind of ["widget", 7, null]) {
+      const read = ArtifactView.parse(withPublished(page, { kind }));
+      expect(read.published?.kind, String(kind)).toBeUndefined();
+      expect(read.published?.pageId).toBe(pageIdOf(PAGE_IDS.kept));
+    }
+    for (const pageId of ["short", "A".repeat(64), 64]) {
+      const read = ArtifactView.parse(withPublished(page, { pageId }));
+      expect(read.published?.pageId, String(pageId)).toBeUndefined();
+      expect(read.published?.kind).toBe("page");
+    }
+    const app = fixture("artifact-view.published-app");
+    for (const iconWord of ["Not A Word!", "", "x".repeat(41), 3]) {
+      const read = ArtifactView.parse(withPublished(app, { iconWord }));
+      expect(read.published?.iconWord, String(iconWord)).toBeUndefined();
+      expect(read.icon?.glyph).toBe("globe");
+    }
+    const link = fixture("artifact-view.link-page");
+    for (const bad of [
+      "http://example.com",
+      "javascript:alert(1)",
+      "https://user:pw@example.com",
+      9,
+    ]) {
+      const read = ArtifactView.parse({ ...link, link: bad });
+      expect(read.link, String(bad)).toBeUndefined();
+      expect(read.kind).toBe("link");
+    }
+    const entry = ArtifactCatalogSlice.parse(fixture("artifact-catalog.link-page")).artifacts[0];
+    expect(
+      ArtifactCatalogEntry.parse({ ...entry, link: "ftp://example.com" }).link,
+    ).toBeUndefined();
+    // the published facts' reader alone, as every row reads them
+    expect(
+      ArtifactPublishedFacts.parse({ version: 1, versions: 1, by: "agent", kind: "x" }).kind,
+    ).toBeUndefined();
+  });
+
+  it("the serve kind stays strict: a reader that does not know a kind refuses that row, which the catalog's reader drops alone", () => {
+    const link = fixture("artifact-view.link-page");
+    expect(ArtifactView.safeParse({ ...link, kind: "later" }).success).toBe(false);
+    // an older build's enum was proxy and folder: it refuses a link row the same way (the slice reader is per entry)
+    expect(ArtifactCatalogEntry.shape.kind.options).toEqual(["proxy", "folder", "link"]);
+  });
+
+  it("History's pages say their kind: file, url, or neither, as the door's join reads each row", () => {
+    const answer = IndexAppsResult.parse(fixture("index-apps.page-source"));
+    expect(answer.rows.map((row) => row.pageSource)).toEqual(["file", "url", undefined]);
+    for (const row of answer.rows) {
+      expect(row.pageSource).toBe(indexAppPageSource(row));
+      expect(row.foldKey).toBe(madeAppFoldKey(row));
+    }
+    const first = (fixture("index-apps.page-source").rows as object[])[0] as object;
+    for (const pageSource of ["later", 1, null]) {
+      const read = IndexApp.safeParse({ ...first, pageSource });
+      expect(read.success, String(pageSource)).toBe(true);
+      expect(read.data?.pageSource, String(pageSource)).toBeUndefined();
+    }
+  });
+
+  it("the page tools: a file, a folder and a URL in; one answer shape out, its target id fieldd's derivation", () => {
+    expect(PagePublishInput.parse(fixture("page-publish-input.file"))).toMatchObject({
+      file: "/Users/you/work/quarter/report.html",
+    });
+    expect(PagePublishInput.parse(fixture("page-publish-input.folder")).folder).toBeDefined();
+    expect(PagePublishInput.parse(fixture("page-publish-input.url")).url).toMatch(/^https:/);
+    expect(PageUpdateInput.parse(fixture("page-update-input.file")).id).toBe(PAGE_IDS.kept);
+    expect(PageUpdateInput.parse(fixture("page-update-input.url")).id).toBe(PAGE_IDS.link);
+    // two sources at once is no input
+    expect(
+      PagePublishInput.safeParse({
+        ...fixture("page-publish-input.file"),
+        ...fixture("page-publish-input.url"),
+      }).success,
+    ).toBe(false);
+    for (const name of [
+      "page-publish-output.file",
+      "page-publish-output.folder",
+      "page-publish-output.url",
+      "page-update-output.url",
+      "page-update-output.unchanged",
+    ]) {
+      const out = PagePublishOutput.parse(fixture(name));
+      expect(out.kind, name).toBe("page");
+      expect(out.pageId, name).toBe(pageIdOf(out.id));
+      // a URL page names its link and no address; a kept page its address once reported, never a link
+      if (out.source === "url") {
+        expect(out.state, name).toBe("link");
+        expect(out.link, name).toMatch(/^https:/);
+        expect(out.url, name).toBeUndefined();
+      } else expect(out.link, name).toBeUndefined();
+    }
   });
 });

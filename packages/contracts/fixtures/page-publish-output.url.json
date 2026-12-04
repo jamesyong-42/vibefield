@@ -1,0 +1,11 @@
+{
+  "//": "PB-8 — `page_publish`'s answer for a URL: a URL page, its state `link` and its `link`, no address.",
+  "id": "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+  "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
+  "name": "example.com",
+  "kind": "page",
+  "source": "url",
+  "version": 1,
+  "state": "link",
+  "link": "https://example.com/posts/the-quarter"
+}

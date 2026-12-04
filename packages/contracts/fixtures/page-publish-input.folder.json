@@ -1,0 +1,4 @@
+{
+  "//": "PB-8 — `page_publish` from a built folder (absolute, index.html at its root), kept and served as an app's version is, but a page: no data route, no icon, never installed.",
+  "folder": "/Users/you/work/handbook/dist"
+}

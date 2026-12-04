@@ -1,0 +1,34 @@
+{
+  "//": "PB-8 — a URL PAGE: published as a link to a site VibeField does not serve. Its serve kind is `link`; it carries its own https `link` and NO `url` (no address, no port, no preview, no icon). It is open on every device whatever its origin's state (`openable`, `availability` `active`): the Mac's `artifact.reveal` hands `link` to the person's browser, never an app window; the phone opens `link` in Safari. Its second version is its second URL (a republish replaces the URL shown); a URL page keeps one, so `versions` is 1. An older reader refuses the row on its `kind` (the catalog reader drops it, never its slice).",
+  "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+  "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FB2",
+  "title": "example.com",
+  "kind": "link",
+  "originDeviceId": "01J00000000000000000000001",
+  "originDeviceName": "studio",
+  "originBootId": "fieldd-a1b2c3d4e5f60718",
+  "originOnline": true,
+  "link": "https://example.com/posts/the-quarter",
+  "openable": true,
+  "advertisedAvailability": "active",
+  "availability": "active",
+  "availabilityAt": 1796340000003,
+  "editable": true,
+  "publishedAt": 1796330000100,
+  "updatedAt": 1796340000003,
+  "published": {
+    "version": 2,
+    "versions": 1,
+    "by": "agent",
+    "kind": "page",
+    "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
+    "sessionId": "01JF0000000000000000000SES",
+    "rootSessionId": "01JF000000000000000000ROOT",
+    "projectKey": "r:01JF00000000000000000PROJ",
+    "place": {
+      "device": "01J00000000000000000000001",
+      "placeId": "pl-quarter"
+    },
+    "ink": 4
+  }
+}

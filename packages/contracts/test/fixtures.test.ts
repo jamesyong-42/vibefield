@@ -389,6 +389,9 @@ import {
   ArtifactVersionShowParams,
   ArtifactVersionsParams,
   ArtifactVersionsResult,
+  PagePublishInput,
+  PagePublishOutput,
+  PageUpdateInput,
   PublishManifest,
   ShareBoard,
   ShareParams,
@@ -661,6 +664,14 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   "share-params": ShareParams,
   "share-view": ShareView,
   "share-board": ShareBoard,
+  // PB-8 (publish.ts; TS-only: the tool door's side is fieldd's room) — a page's two tools: `page_publish` from a file, a
+  // folder and a URL, `page_update` of a kept page and of a URL page, and their one answer shape. The views and the
+  // catalog entries of a page ride the `artifact-view` and `artifact-catalog` prefixes, History's page source the
+  // `index-apps` one. Their own rows: publish.test.ts.
+  "page-publish-input": PagePublishInput,
+  "page-update-input": PageUpdateInput,
+  "page-publish-output": PagePublishOutput,
+  "page-update-output": PagePublishOutput,
   // PB-2 — the public door's floor seam (mgmt.ts): routes replaced in place, and the node's Funnel status in three
   // states. field-native parses each (fixture_parity.rs `mesh_public_fixtures`); `serve-config.public*` is the door's
   // own add, open with one route and open and empty.

@@ -1,0 +1,27 @@
+{
+  "//": "PB-8 — a desktop's slice holding a page it keeps and serves, as `field.artifacts.v1` replicates it: the declared kind and the target id ride it; its project never does (each answering door joins it from the session).",
+  "v": 1,
+  "artifacts": [
+    {
+      "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB1",
+      "title": "The quarter, read",
+      "kind": "folder",
+      "originDeviceId": "01J00000000000000000000001",
+      "originBootId": "fieldd-a1b2c3d4e5f60718",
+      "url": "https://studio.tail1234.ts.net:17181",
+      "advertisedAvailability": "active",
+      "availabilityAt": 1796340000002,
+      "publishedAt": 1796330000000,
+      "updatedAt": 1796340000001,
+      "published": {
+        "version": 1,
+        "versions": 1,
+        "by": "agent",
+        "kind": "page",
+        "pageId": "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6",
+        "sessionId": "01JF0000000000000000000SES",
+        "rootSessionId": "01JF000000000000000000ROOT"
+      }
+    }
+  ]
+}

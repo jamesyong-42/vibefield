@@ -1,0 +1,11 @@
+{
+  "//": "PB-8 — `page_publish`'s answer for a file: its id (what `page_update` names), its target id, its kind and source, the version on show and its serve's state and address.",
+  "id": "01ARZ3NDEKTSV4RRFFQ69G5FB1",
+  "pageId": "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6",
+  "name": "The quarter, read",
+  "kind": "page",
+  "source": "file",
+  "version": 1,
+  "state": "active",
+  "url": "https://studio.tail1234.ts.net:17181"
+}

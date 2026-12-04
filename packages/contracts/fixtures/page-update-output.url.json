@@ -1,0 +1,11 @@
+{
+  "//": "PB-8 — `page_update`'s answer (the same shape as `page_publish`'s): a URL page's second URL, its version counted up.",
+  "id": "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+  "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
+  "name": "example.com",
+  "kind": "page",
+  "source": "url",
+  "version": 2,
+  "state": "link",
+  "link": "https://example.com/posts/the-quarter-revised"
+}

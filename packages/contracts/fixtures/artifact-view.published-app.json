@@ -1,0 +1,40 @@
+{
+  "//": "PB-8 — a published APP: `published.kind` `app` (absent reads the same: everything published before PB-8 is an app, and fieldd's writer leaves it absent today), the icon word its publish named (`iconWord`, `AppIconWord`'s rule), and the icon it was dealt at that publish, whose `glyph` is the word when DESIGN.md §13 holds a glyph of that name. `servedBy` names the desktop whose listener serves its picture.",
+  "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB3",
+  "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FB3",
+  "title": "Trip Planner",
+  "kind": "folder",
+  "originDeviceId": "01J00000000000000000000001",
+  "originDeviceName": "studio",
+  "originBootId": "fieldd-a1b2c3d4e5f60718",
+  "originOnline": true,
+  "url": "https://studio.tail1234.ts.net:17180",
+  "openable": true,
+  "advertisedAvailability": "active",
+  "availability": "active",
+  "availabilityAt": 1796340000004,
+  "editable": true,
+  "publishedAt": 1796330000200,
+  "updatedAt": 1796340000004,
+  "published": {
+    "version": 3,
+    "versions": 3,
+    "by": "agent",
+    "kind": "app",
+    "iconWord": "globe",
+    "sessionId": "01JF0000000000000000000SES",
+    "rootSessionId": "01JF000000000000000000ROOT",
+    "projectKey": "r:01JF00000000000000000PROJ",
+    "place": {
+      "device": "01J00000000000000000000001",
+      "placeId": "pl-quarter"
+    },
+    "ink": 4
+  },
+  "icon": {
+    "pattern": "night",
+    "palette": "saturn-blue",
+    "glyph": "globe",
+    "servedBy": "01J00000000000000000000001"
+  }
+}

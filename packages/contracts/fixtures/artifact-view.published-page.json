@@ -1,0 +1,34 @@
+{
+  "//": "PB-8 (2026-12-04; the person's ruling 1b: an app and a page are two kinds, declared at publish) — a PAGE published from one HTML file, kept and served by VibeField as a version: its serve kind is `folder` and it has its own address, like an app's; `published.kind` is `page` and `pageId` is its target id (`{kind: \"page\", appId: pageId}`, what its star, Recent and Share name: sha256 hex of `vibefield.page\\n<artifactId>`). A page is never dealt, so it carries no `icon`. Its project is joined at the answering door from the session that published it, as an app's is.",
+  "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB1",
+  "artifactKey": "01J00000000000000000000001:01ARZ3NDEKTSV4RRFFQ69G5FB1",
+  "title": "The quarter, read",
+  "kind": "folder",
+  "originDeviceId": "01J00000000000000000000001",
+  "originDeviceName": "studio",
+  "originBootId": "fieldd-a1b2c3d4e5f60718",
+  "originOnline": true,
+  "url": "https://studio.tail1234.ts.net:17181",
+  "openable": true,
+  "advertisedAvailability": "active",
+  "availability": "active",
+  "availabilityAt": 1796340000002,
+  "editable": true,
+  "publishedAt": 1796330000000,
+  "updatedAt": 1796340000001,
+  "published": {
+    "version": 1,
+    "versions": 1,
+    "by": "agent",
+    "kind": "page",
+    "pageId": "b0af409198d58b1bc1be08eab81d26822890205f1539d9bebf2afa343d9d49a6",
+    "sessionId": "01JF0000000000000000000SES",
+    "rootSessionId": "01JF000000000000000000ROOT",
+    "projectKey": "r:01JF00000000000000000PROJ",
+    "place": {
+      "device": "01J00000000000000000000001",
+      "placeId": "pl-quarter"
+    },
+    "ink": 4
+  }
+}

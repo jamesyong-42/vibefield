@@ -1,0 +1,11 @@
+{
+  "//": "PB-8 — `page_publish`'s answer for a built folder whose serve has not reported yet (`starting`, no address), with the dot-named entries it skipped.",
+  "id": "01ARZ3NDEKTSV4RRFFQ69G5FB4",
+  "pageId": "e9abae93f65abea82ebdd4c54350402455b9ebb6ec8b8ffbe15547c84126f941",
+  "name": "handbook",
+  "kind": "page",
+  "source": "file",
+  "version": 1,
+  "state": "starting",
+  "skipped": 2
+}

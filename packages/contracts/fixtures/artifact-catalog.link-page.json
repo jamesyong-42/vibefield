@@ -1,0 +1,27 @@
+{
+  "//": "PB-8 — a desktop's slice holding a URL page: an entry of kind `link` with its `link` and no `url`. A reader drops a `link` entry that carries a `url`, or no `link` it can read; another entry of the slice stands.",
+  "v": 1,
+  "artifacts": [
+    {
+      "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FB2",
+      "title": "example.com",
+      "kind": "link",
+      "originDeviceId": "01J00000000000000000000001",
+      "originBootId": "fieldd-a1b2c3d4e5f60718",
+      "advertisedAvailability": "active",
+      "availabilityAt": 1796340000003,
+      "publishedAt": 1796330000100,
+      "updatedAt": 1796340000003,
+      "published": {
+        "version": 2,
+        "versions": 1,
+        "by": "agent",
+        "kind": "page",
+        "pageId": "2b3cb2be832d48fdb6f9a66ac4d9a9485cbf42f6a2f3c5ec0d7fc6f77120bcf6",
+        "sessionId": "01JF0000000000000000000SES",
+        "rootSessionId": "01JF000000000000000000ROOT"
+      },
+      "link": "https://example.com/posts/the-quarter"
+    }
+  ]
+}

@@ -565,3 +565,51 @@ describe("PB-8 — the artifacts room's page rows", () => {
     expect(publishedPageId("01ARZ3NDEKTSV4RRFFQ69G5FAW")).not.toBe(a);
   });
 });
+
+// PB-8 (2026-12-04; EL9) — the goldens contracts pins, read on this side: the catalog's reader keeps a page's entry and
+// a URL page's entry whole (its narrow writer drops nothing PB-8 added), and the target id is this side's derivation.
+describe("PB-8 — the page goldens, read by fieldd", () => {
+  const golden = (name: string): { artifacts: Record<string, unknown>[] } =>
+    JSON.parse(
+      readFileSync(join(import.meta.dirname, `../../contracts/fixtures/${name}.json`), "utf8"),
+    );
+
+  for (const name of ["artifact-catalog.published-page", "artifact-catalog.link-page"]) {
+    it(`reads ${name} whole, and narrows it to itself`, () => {
+      const raw = golden(name);
+      const owner = String(raw.artifacts[0]?.originDeviceId);
+      const read = parseCatalogSlice(owner, raw);
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.dropped).toBe(0);
+      expect(read.entries).toEqual(raw.artifacts);
+      const entry = read.entries[0];
+      expect(entry?.published?.pageId).toBe(publishedPageId(entry?.artifactId ?? ""));
+    });
+  }
+
+  it("a URL page's own row, as this desktop projects it, has the golden view's fields", async () => {
+    const w = world();
+    await w.artifacts.start();
+    const out = await w.publish.publishPage({ url: LINK, caller: agent() });
+    const view = w.artifacts.artifacts().find((v) => v.artifactId === out.id);
+    const raw = JSON.parse(
+      readFileSync(
+        join(import.meta.dirname, "../../contracts/fixtures/artifact-view.link-page.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    const { "//": _note, ...fields } = raw;
+    // the golden's door joins a project from the session; this desktop's publish named none
+    const {
+      projectKey: _p,
+      place: _pl,
+      ink: _i,
+      sessionId: _s,
+      rootSessionId: _r,
+      ...facts
+    } = fields.published as Record<string, unknown>;
+    expect(Object.keys(view ?? {}).sort()).toEqual(Object.keys(fields).sort());
+    expect(Object.keys(view?.published ?? {}).sort()).toEqual(Object.keys(facts).sort());
+  });
+});

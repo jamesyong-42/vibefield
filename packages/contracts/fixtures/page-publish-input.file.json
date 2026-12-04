@@ -1,0 +1,5 @@
+{
+  "//": "PB-8 — `page_publish` from ONE HTML file (absolute, .html or .htm): VibeField keeps it alone as the version's index.html and serves it. Exactly one of file, folder or url.",
+  "file": "/Users/you/work/quarter/report.html",
+  "name": "The quarter, read"
+}
