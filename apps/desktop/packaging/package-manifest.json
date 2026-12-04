@@ -45,7 +45,7 @@
       "files": {
         "dist/main/index.cjs": {
           "count": 1,
-          "bytes": [3753437]
+          "bytes": [3755593]
         },
         "dist/main/sound-worker.cjs": {
           "count": 1,
@@ -145,11 +145,11 @@
         },
         "dist/renderer/assets/SparkFace-[hash].css": {
           "count": 1,
-          "bytes": [1831]
+          "bytes": [1743]
         },
         "dist/renderer/assets/SparkFace-[hash].js": {
           "count": 1,
-          "bytes": [9369]
+          "bytes": [12065]
         },
         "dist/renderer/assets/ThreadConversation-[hash].css": {
           "count": 1,
@@ -193,7 +193,7 @@
         },
         "dist/renderer/assets/chunk-[upstream-hash]-[hash].js": {
           "count": 5,
-          "bytes": [461007, 280962, 256309, 3224, 3098]
+          "bytes": [461007, 287695, 256309, 3224, 3098]
         },
         "dist/renderer/assets/client-[hash].js": {
           "count": 1,
@@ -329,7 +329,7 @@
         },
         "dist/renderer/assets/main-[hash].css": {
           "count": 1,
-          "bytes": [240981]
+          "bytes": [241336]
         },
         "dist/renderer/assets/main-[hash].js": {
           "count": 1,
@@ -433,7 +433,7 @@
         },
         "dist/renderer/assets/singleton-vibecook-ice-desk.js": {
           "count": 1,
-          "bytes": [10736]
+          "bytes": [10846]
         },
         "dist/renderer/assets/singleton-vibecook-ice.js": {
           "count": 1,
@@ -479,6 +479,10 @@
           "count": 2,
           "bytes": [331688, 1530]
         },
+        "dist/renderer/assets/stage-worker-[hash].js": {
+          "count": 1,
+          "bytes": [124505]
+        },
         "dist/renderer/assets/star-spark-[hash].js": {
           "count": 1,
           "bytes": [41122]
@@ -517,7 +521,7 @@
         },
         "dist/renderer/assets/update-flow-[hash].js": {
           "count": 1,
-          "bytes": [542852]
+          "bytes": [543146]
         },
         "dist/renderer/assets/use-account-[hash].js": {
           "count": 1,
@@ -545,11 +549,11 @@
         },
         "dist/renderer/assets/vitals-[hash].css": {
           "count": 1,
-          "bytes": [24159]
+          "bytes": [24514]
         },
         "dist/renderer/assets/vitals-[hash].js": {
           "count": 1,
-          "bytes": [46733]
+          "bytes": [46778]
         },
         "dist/renderer/assets/wizard-ui-[hash].css": {
           "count": 1,
@@ -565,11 +569,11 @@
         },
         "dist/renderer/assets/workspace-[hash].css": {
           "count": 1,
-          "bytes": [236876]
+          "bytes": [236607]
         },
         "dist/renderer/assets/workspace-[hash].js": {
           "count": 1,
-          "bytes": [1327282]
+          "bytes": [1331778]
         },
         "dist/renderer/index.html": {
           "count": 1,
@@ -581,12 +585,12 @@
         },
         "dist/testing/smoke.cjs": {
           "count": 1,
-          "bytes": [3575126],
+          "bytes": [3580756],
           "neverShip": ["testing-tree", "smoke-or-spike-entry"]
         }
       },
-      "bytes": 31869937,
-      "installedBytes": 32194560
+      "bytes": 32016955,
+      "installedBytes": 32342016
     },
     "packages/fieldd": {
       "name": "@vibefield/fieldd",
@@ -601,7 +605,7 @@
         },
         "dist/bin.cjs": {
           "count": 1,
-          "bytes": [10532962]
+          "bytes": [10533088]
         },
         "dist/files-host.cjs": {
           "count": 1,
@@ -628,7 +632,7 @@
           "bytes": [1299402]
         }
       },
-      "bytes": 28649644,
+      "bytes": 28649770,
       "installedBytes": 28672000
     },
     "plugins/browser-pane": {
@@ -666,8 +670,8 @@
     }
   },
   "totals": {
-    "files": 162,
-    "bytes": 62769417,
-    "installedBytes": 63127552
+    "files": 163,
+    "bytes": 62916561,
+    "installedBytes": 63275008
   }
 }
