@@ -26,6 +26,8 @@ import type {
 } from "@vibefield/rosetta-room";
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { GHOST_ROW_ACT, GHOST_ROW_LABEL } from "../account/link";
+import { SessionStackFace } from "../frame/apps/SessionStack";
+import { STACK_WORDS, type StackThing, stackCount } from "../frame/apps/session-stack";
 import { FOLDER_GONE } from "../godview/launcher-doors";
 import { OS_LABEL, OsMark } from "../godview/os-marks";
 import { hostKeyOf, type NewAgentAsk, type SessionTarget } from "./acts";
@@ -102,6 +104,47 @@ export interface HistoryHostState {
   readonly models: ReadonlyMap<string, HeldModels>;
   /** the clock a picker's age is said against (absent: the wall's) */
   readonly clock?: (() => number) | undefined;
+}
+
+/** A6 (2026-12-03; DESIGN.md §8 "What a session made, in the pane's other corner"; AP-D7 (a)) — what the chosen
+ * session made, for ④'s head: its things, newest first, and how one opens. */
+export interface HistoryMade {
+  /** the session it is of: rosetta's, the room's `SessionRow.id` */
+  readonly sessionId: string;
+  readonly things: readonly StackThing[];
+  readonly open: (thing: StackThing) => void;
+}
+
+/** ④'s head act for what a session made: the pile as its face, its rows the things, a row opening one. The room
+ * offers no slot at the conversation's foot, so the pile stands in its head (a foot slot is a petition, R12). */
+export function madeAct(
+  made: HistoryMade | null | undefined,
+  row: SessionRow,
+): RoomAct | undefined {
+  if (made === null || made === undefined || made.sessionId !== row.id) return undefined;
+  if (made.things.length === 0) return undefined;
+  const count = stackCount(made.things);
+  return {
+    key: "made-here",
+    label: `${STACK_WORDS.title}: ${count}`,
+    content: <SessionStackFace things={made.things} />,
+    menu: {
+      label: STACK_WORDS.title,
+      groups: [
+        {
+          key: "made",
+          title: `${STACK_WORDS.title} · ${count}`,
+          items: made.things.map((thing) => ({
+            key: thing.key,
+            mark: <SessionStackFace things={[thing]} />,
+            label: thing.title,
+            aside: thing.kind === "page" ? STACK_WORDS.page : STACK_WORDS.app,
+            ...(thing.opens ? { onSelect: () => made.open(thing) } : { disabled: true }),
+          })),
+        },
+      ],
+    },
+  };
 }
 
 export const NO_HOST_STATE: HistoryHostState = {
@@ -897,6 +940,7 @@ export function historyHostInputs(
   model: HistoryHostModel,
   state: HistoryHostState,
   acts: HistoryHostActs,
+  made: HistoryMade | null = null,
 ): RoomHostInputs {
   const project = (key: string) => model.projects.get(key);
   return {
@@ -982,11 +1026,14 @@ export function historyHostInputs(
       );
     },
     sessionActs: (row): RoomHeadActs | null => {
+      // A6: what the session made stands after its own act
+      const stack = madeAct(made, row);
       const session = model.sessions.get(row.root_session_id) ?? model.sessions.get(row.id);
-      if (session === undefined) return null;
+      if (session === undefined) return stack === undefined ? null : { acts: [stack] };
       const { act, reason } = sessionAct(model, session, acts);
+      const all = [...(act !== undefined ? [act] : []), ...(stack !== undefined ? [stack] : [])];
       return {
-        ...(act !== undefined ? { acts: [act] } : {}),
+        ...(all.length > 0 ? { acts: all } : {}),
         ...(reason !== undefined ? { reason } : {}),
       };
     },

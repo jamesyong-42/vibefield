@@ -8,10 +8,12 @@ import {
   type ProjectSummary,
 } from "@vibefield/contracts";
 import { projectInkHex } from "@vibefield/design-kit";
-import { type ReactElement, useMemo } from "react";
+import { type ReactElement, useMemo, useState } from "react";
 import { LiveApps } from "./LiveApps";
 import { MadeApps } from "./MadeApps";
 import type { MadeAppsClient } from "./made-apps";
+import { SessionStackView } from "./SessionStack";
+import { type StackThing, stackThings } from "./session-stack";
 import type { ShelfApp } from "./shelf";
 
 // THE CATALOG'S ADAPTER for the Apps shelf's islands (docs/UI_SYSTEM.md "Catalog fidelity"; A3,
@@ -512,4 +514,49 @@ export function LiveAppsPreview({
 }): ReactElement {
   const client = useMemo(() => liveAppsPreviewClient(state), [state]);
   return <LiveApps client={client} />;
+}
+
+// ── A6: a session's stack (AP-D7 (a); DESIGN.md §8 "What a session made, in the pane's other corner") ──────────────
+
+/** The stack plates' piles: one page, three things (two pages and an app), and many (past three: two and a count). */
+export const SESSION_STACK_PREVIEW_STATES = ["one", "three", "many"] as const;
+export type SessionStackPreviewState = (typeof SESSION_STACK_PREVIEW_STATES)[number];
+
+/** The things a plate's pile holds, read by the shipping reading (`stackThings`) over fixture rows and apps. */
+export function sessionStackFixture(state: SessionStackPreviewState): StackThing[] {
+  const pages = manyPages().slice(0, state === "one" ? 1 : state === "three" ? 2 : 6);
+  const apps: ShelfApp[] =
+    state === "one"
+      ? []
+      : [
+          {
+            key: "fixture-stack-app",
+            title: "Trip Planner",
+            at: hoursAgo(1.2),
+            favorite: false,
+            live: true,
+            public: false,
+            ink: 9,
+            open: NO_OPEN,
+          },
+        ];
+  const things = stackThings({ rows: pages, sources: [] }, apps);
+  // the catalog has no tailnet: its stills are its own pictures, as the shelf's plates draw theirs
+  return things.map((thing) => {
+    const row = pages.find((one) => one.appKey === thing.key);
+    return row?.preview === undefined ? thing : { ...thing, picture: fixtureStill(row) };
+  });
+}
+
+/** One stack plate: the SHIPPING `SessionStackView` over a fixture pile, folded or fanned; a press opens nothing. */
+export function SessionStackPreview({
+  state,
+  fanned = false,
+}: {
+  state: SessionStackPreviewState;
+  fanned?: boolean;
+}): ReactElement {
+  const things = useMemo(() => sessionStackFixture(state), [state]);
+  const [open, setOpen] = useState(fanned);
+  return <SessionStackView things={things} fanned={open} onFan={setOpen} onOpen={NO_OPEN} />;
 }

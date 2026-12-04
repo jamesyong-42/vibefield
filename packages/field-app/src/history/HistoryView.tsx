@@ -25,6 +25,8 @@ import {
 } from "react";
 import { useOffersConnect } from "../account/use-link-door";
 import { requestShellPresentation } from "../field/shell-presentation";
+import { openStackThing } from "../frame/apps/SessionStack";
+import { stackSessionIds, stackThings, useSessionStackRead } from "../frame/apps/session-stack";
 import { publishImportSign } from "../frame/import-sign-door";
 import {
   type JumpOutcome,
@@ -57,6 +59,7 @@ import { useHistoryHolding } from "./history-hold";
 import {
   type HistoryHostActs,
   type HistoryHostState,
+  type HistoryMade,
   historyHostInputs,
   NO_HOST_STATE,
   newTerminalWhy,
@@ -458,7 +461,27 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
     }),
     [deps, fieldd, noteRun, showSuggestions, failed, launch, offersConnect],
   );
-  const inputs = useMemo(() => historyHostInputs(model, hostState, acts), [model, hostState, acts]);
+  // A6 (AP-D7 (a)) — what the chosen session made, as a pile in ④'s head
+  const madeIds = useMemo(
+    () => (selection === null ? [] : stackSessionIds([selection.sessionId])),
+    [selection],
+  );
+  const madeRead = useSessionStackRead(fieldd, madeIds);
+  const made = useMemo<HistoryMade | null>(
+    () =>
+      selection === null || madeRead === null
+        ? null
+        : {
+            sessionId: selection.sessionId,
+            things: stackThings(madeRead),
+            open: (thing) => openStackThing(thing, madeRead, [], fieldd),
+          },
+    [selection, madeRead, fieldd],
+  );
+  const inputs = useMemo(
+    () => historyHostInputs(model, hostState, acts, made),
+    [model, hostState, acts, made],
+  );
 
   /* ── where the room opens ────────────────────────────────────────────── */
 

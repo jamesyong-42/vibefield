@@ -1,0 +1,219 @@
+/* A SESSION'S STACK (track AP, A6, 2026-12-03; DESIGN.md §8 "What a session made, in the pane's other corner"; AP-D7
+   (a)). The tool stickers' paper, tilt and pile, mirrored to the pane's bottom-LEFT corner (pane-stickers.css draws
+   the right): §2.8's sticker — the edge in `--vf-sticker-edge` in both themes (`--vf-pane-sticker-edge`), the cut
+   and the cast — an app as its icon in the 22 box (`--vf-pane-sticker-size`), a page as its preview cut to 30 × 19.
+   The newest nearest the corner, each later one over a third of the one before, to its right; pressed, they fan out
+   upright, 6 apart. Tokens only: no colour is named here. Its one move is a transition, still under reduced motion
+   and with Godview's animations off. */
+
+.vf-session-stack {
+  position: absolute;
+  z-index: 9;
+  bottom: 4px;
+  left: 7px;
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  pointer-events: none;
+}
+
+.vf-session-stack[data-fanned] {
+  gap: 6px;
+}
+
+.vf-session-stack__open,
+.vf-session-stack__thing {
+  display: inline-flex;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vf-godview-terminal-ink, currentcolor);
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vf-session-stack__thing[aria-disabled="true"] {
+  cursor: default;
+}
+
+.vf-session-stack__open:focus-visible,
+.vf-session-stack__thing:focus-visible,
+.vf-session-stack__fold:focus-visible {
+  outline: 2px solid var(--vf-select);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* one sticker: its paper turned by its place, the turn's foot near its lower left, as a hand sticks it */
+.vf-session-sticker {
+  position: relative;
+  display: inline-flex;
+  transform: rotate(var(--vf-session-sticker-tilt, 0deg));
+  transform-origin: 28% 86%;
+  transition: transform 200ms var(--vf-ease-pop);
+}
+
+@starting-style {
+  .vf-session-sticker {
+    transform: scale(1.55) rotate(14deg) translateY(-3px);
+    opacity: 0;
+  }
+}
+
+/* the pile at rest: each later sticker over a third of the one before, to its right */
+.vf-session-stack__pile {
+  display: inline-flex;
+  align-items: flex-end;
+}
+
+.vf-session-stack__pile > .vf-session-sticker + .vf-session-sticker {
+  margin-left: -7px;
+}
+
+/* fanned: upright and lifted 2 */
+.vf-session-stack[data-fanned] .vf-session-sticker {
+  transform: translateY(-2px);
+}
+
+.vf-session-stack__open:hover .vf-session-sticker,
+.vf-session-stack__thing:hover .vf-session-sticker {
+  transform: rotate(calc(var(--vf-session-sticker-tilt, 0deg) * 0.35)) translateY(-1px);
+}
+
+.vf-session-stack[data-fanned] .vf-session-stack__thing:hover .vf-session-sticker {
+  transform: translateY(-3px);
+}
+
+.vf-session-sticker__paper {
+  display: grid;
+  overflow: hidden;
+  box-sizing: content-box;
+  padding: var(--vf-pane-sticker-edge);
+  place-items: center;
+  border-radius: 5px;
+  background: var(--vf-sticker-edge);
+  box-shadow:
+    0 0 0 0.7px var(--vf-sticker-cut),
+    0 0.7px 0.8px var(--vf-sticker-shadow),
+    0.4px 1.5px 2px var(--vf-sticker-shadow);
+}
+
+/* a page: its preview's top, cut to 30 × 19 at corners of 2.5 */
+.vf-session-sticker[data-kind="page"] .vf-session-sticker__paper {
+  width: 30px;
+  height: 19px;
+}
+
+/* an app: its icon in the 22 box, the paper at corners of 6.5 */
+.vf-session-sticker[data-kind="app"] .vf-session-sticker__paper {
+  width: var(--vf-pane-sticker-size);
+  height: var(--vf-pane-sticker-size);
+  border-radius: 6.5px;
+}
+
+.vf-session-sticker__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2.5px;
+  object-fit: cover;
+  object-position: top;
+  user-select: none;
+}
+
+.vf-session-sticker[data-kind="app"] .vf-session-sticker__art {
+  border-radius: 22.5%;
+}
+
+/* no picture: its initial on the paper, in the count's ink */
+.vf-session-sticker__initial {
+  color: var(--vf-pane-sticker-ink);
+  font: 700 11px / 1 var(--vf-font-sans);
+}
+
+/* past three: the first two, and how many more, on the tool stickers' count paper */
+.vf-session-stack__more {
+  display: inline-grid;
+  box-sizing: border-box;
+  min-width: calc(var(--vf-pane-sticker-size) * 0.8);
+  height: calc(var(--vf-pane-sticker-size) * 0.8);
+  margin-left: 4px;
+  padding: 0 4px;
+  place-items: center;
+  align-self: center;
+  border-radius: 999px;
+  background: var(--vf-sticker-edge);
+  box-shadow:
+    0 0 0 0.7px var(--vf-sticker-cut),
+    0 0.7px 0.8px var(--vf-sticker-shadow);
+  color: var(--vf-pane-sticker-ink);
+  font: 700 9px / 1 var(--vf-font-sans);
+}
+
+/* the fan's fold: the count's paper, a chevron pointing back to the corner */
+.vf-session-stack__fold {
+  display: inline-grid;
+  width: calc(var(--vf-pane-sticker-size) * 0.8);
+  height: calc(var(--vf-pane-sticker-size) * 0.8);
+  margin: 0;
+  padding: 0;
+  place-items: center;
+  align-self: center;
+  border: 0;
+  border-radius: 999px;
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--vf-sticker-edge);
+  box-shadow:
+    0 0 0 0.7px var(--vf-sticker-cut),
+    0 0.7px 0.8px var(--vf-sticker-shadow);
+  color: var(--vf-pane-sticker-ink);
+}
+
+/* its words: the tool stickers' capsule (18 tall, corners of 5), above the pile at its left */
+.vf-session-stack__chip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: -2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: 18px;
+  max-width: 300px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--vf-godview-terminal-bg, var(--vf-godview-pane-ground));
+  box-shadow:
+    inset 0 0 0 1px
+    color-mix(in srgb, var(--vf-godview-terminal-ink, currentcolor) 14%, transparent),
+    0 4px 12px var(--vf-sticker-shadow);
+  color: color-mix(in srgb, var(--vf-godview-terminal-ink, currentcolor) 86%, transparent);
+  font: 500 10.5px / 18px var(--vf-font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.vf-session-stack__go {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-session-stack .vf-session-stack__pile .vf-session-sticker,
+  .vf-session-stack .vf-session-stack__thing .vf-session-sticker {
+    transition: none;
+  }
+}
+
+.vf-godview[data-godview-animations="off"] .vf-session-stack .vf-session-sticker {
+  transition: none;
+}

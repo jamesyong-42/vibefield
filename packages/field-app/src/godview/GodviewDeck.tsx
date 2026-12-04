@@ -125,6 +125,7 @@ import type {
 import type { MonitorPaneFacts } from "./monitor/useMonitorAgents";
 import { paneCardTarget } from "./pane-card-target";
 import { type DeckSession, describePane, type PaneFace } from "./pane-faces";
+import { PaneSessionStack } from "./pane-stickers/PaneSessionStack";
 import { PaneToolStickers } from "./pane-stickers/PaneToolStickers";
 import { RemotePaneState } from "./RemotePaneState";
 import { SeatPaneState } from "./SeatPaneState";
@@ -2102,6 +2103,8 @@ export function GodviewDeck({
             <StopPaneState pane={props.pane} sessionId={session.id} endRun={endRun} />
             {/* OB-D16 — the objects its agent holds on the desk, as their stickers in its bottom-right corner */}
             <PaneToolStickers pane={props.pane} sessionId={session.id} />
+            {/* A6 (AP-D7 (a)) — what its session made, as a pile in its bottom-left corner */}
+            <PaneSessionStack pane={props.pane} sessionId={session.id} />
           </ChromeBoundary>
         );
       },

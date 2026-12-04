@@ -1,14 +1,18 @@
 import type { ThemePreference } from "@vibefield/contracts";
 import { SegmentedControl as UiSegmentedControl, UnavailableState } from "@vibefield/design-kit";
-import { type ReactElement, useState } from "react";
+import { type CSSProperties, type ReactElement, useState } from "react";
 import {
   LiveAppsPreview,
   type LiveAppsPreviewState,
   MADE_APPS_PREVIEW_STATES,
   MadeAppsPreview,
   type MadeAppsPreviewState,
+  SESSION_STACK_PREVIEW_STATES,
+  SessionStackPreview,
 } from "../../frame/apps/design-system";
 import { ShelfLiveIsland } from "../../frame/apps/ShelfIsland";
+import { DEFAULT_DECK_APPEARANCE } from "../../godview/deck-appearance";
+import { godviewTerminalGroundStyle } from "../../godview/deck-theme";
 import { LoadingVeilView } from "../../hud/LoadingVeil";
 import { AppearanceSectionView } from "../../panels/AppearanceSection";
 import { ProfileMark } from "../../panels/agents/ProfilesView";
@@ -281,6 +285,14 @@ export function SurfacesSection(): ReactElement {
           <ArtifactsSpecimen />
         </Specimen>
       </div>
+
+      <Specimen
+        title="A session's stack — what it made, a pile in the pane's bottom-left corner"
+        source="frame/apps/SessionStack.tsx · DESIGN.md §8, §9"
+        darkStage
+      >
+        <SessionStackSpecimen />
+      </Specimen>
 
       <Specimen
         title="The Apps shelf's islands — Favorites, Recent, each project, at the sheet's width"
@@ -760,6 +772,25 @@ function MadeAppsSpecimen(): ReactElement {
       </div>
       <div className="vf-ds-shelf-stage">
         <MadeAppsPreview state={state} />
+      </div>
+    </div>
+  );
+}
+
+/** A session's stack (A6; DESIGN.md §8 "What a session made, in the pane's other corner"): the shipping
+ * `SessionStackView` over fixture piles — one, three and many, folded, then many fanned — each at a pane's
+ * bottom-left corner on a terminal's ground (the deck's own projection of its theme), never a copy. */
+function SessionStackSpecimen(): ReactElement {
+  const ground = godviewTerminalGroundStyle(DEFAULT_DECK_APPEARANCE, "dark") as CSSProperties;
+  return (
+    <div className="vf-ds-stack-plates">
+      {SESSION_STACK_PREVIEW_STATES.map((state) => (
+        <div key={state} className="vf-ds-stack-plate" data-state={state} style={ground}>
+          <SessionStackPreview state={state} />
+        </div>
+      ))}
+      <div className="vf-ds-stack-plate" data-state="many-fanned" style={ground}>
+        <SessionStackPreview state="many" fanned />
       </div>
     </div>
   );

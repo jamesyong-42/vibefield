@@ -1674,3 +1674,21 @@
   display: flex;
   justify-content: center;
 }
+
+/* A6 — a session's stack: each pile at a pane's bottom-left corner, on the terminal's ground the deck projects (the
+   plate's inline custom properties), tall enough for its capsule above it. The pile's own rules are its sheet's. */
+.vf-ds-stack-plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 22px;
+}
+
+.vf-ds-stack-plate {
+  position: relative;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--vf-godview-terminal-bg);
+  color: var(--vf-godview-terminal-ink);
+}
