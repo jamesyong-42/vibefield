@@ -63,11 +63,20 @@ export interface ShelfApp {
  * `artifact.*` doors (a live server, a served folder, a published app) is an APP, an icon in the grid; a row of
  * `index.apps.*` is a PAGE, a card (`shelfIslands`' `pages`). An app's row carries no project, so it stands under No
  * project. Its star and its last open are the door's join (`kept`, `openedAt`); its live dot is a live server (a
- * proxied port, not a served folder) serving right now; its globe is PB-2's `public`, read tolerantly. */
+ * proxied port, not a served folder) serving right now; its globe is PB-2's `public`, read tolerantly.
+ * *Corrected 2026-12-04 (PB-1, AP-D5 (a)):* a PUBLISHED app's row carries the project of the session that last
+ * published it (`published.projectKey` and its `ink`, joined by the answering door from that session's root, never a
+ * replicated row's word), so it stands on that project's island, its icons before the island's pages. A Live app,
+ * and an app published before the field (or while History could not name its session), carries none and stands
+ * under No project, as every app did before. */
 export function shelfAppOf(view: ArtifactView, open: () => unknown, picture?: string): ShelfApp {
+  const projectKey = view.published?.projectKey;
+  const ink = projectKey === undefined ? undefined : view.published?.ink;
   return {
     key: `app:${view.artifactKey}`,
     title: view.title,
+    ...(projectKey !== undefined ? { projectKey } : {}),
+    ...(ink !== undefined ? { ink } : {}),
     ...(picture !== undefined ? { picture } : {}),
     at: view.updatedAt,
     ...(view.openedAt !== undefined ? { openedAt: view.openedAt } : {}),

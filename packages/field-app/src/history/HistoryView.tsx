@@ -26,7 +26,12 @@ import {
 import { useOffersConnect } from "../account/use-link-door";
 import { requestShellPresentation } from "../field/shell-presentation";
 import { openStackThing } from "../frame/apps/SessionStack";
-import { stackSessionIds, stackThings, useSessionStackRead } from "../frame/apps/session-stack";
+import {
+  stackSessionIds,
+  stackThings,
+  useSessionStackApps,
+  useSessionStackRead,
+} from "../frame/apps/session-stack";
 import { publishImportSign } from "../frame/import-sign-door";
 import {
   type JumpOutcome,
@@ -467,16 +472,18 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
     [selection],
   );
   const madeRead = useSessionStackRead(fieldd, madeIds);
+  // PB-1 (2026-12-04) — and the apps it published, by the same rule as its pages
+  const madeApps = useSessionStackApps(fieldd, madeIds);
   const made = useMemo<HistoryMade | null>(
     () =>
       selection === null || madeRead === null
         ? null
         : {
             sessionId: selection.sessionId,
-            things: stackThings(madeRead),
-            open: (thing) => openStackThing(thing, madeRead, [], fieldd),
+            things: stackThings(madeRead, madeApps),
+            open: (thing) => openStackThing(thing, madeRead, madeApps, fieldd),
           },
-    [selection, madeRead, fieldd],
+    [selection, madeRead, madeApps, fieldd],
   );
   const inputs = useMemo(
     () => historyHostInputs(model, hostState, acts, made),

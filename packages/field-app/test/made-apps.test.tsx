@@ -1971,25 +1971,36 @@ describe("the catalog's made-apps plate (docs/UI_SYSTEM.md: the shipping view on
 
   it("mounts the shipping shelf in every state over its fixture client and fixture apps", async () => {
     await plate("many");
-    // Favorites, Recent, each project newest first by its pages (an app's row carries no project), then No project
-    // (AP-D5 (a))
+    // Favorites, Recent, each project newest first by its newest thing, then No project (AP-D5 (a)). *2026-12-04
+    // (PB-1):* a published app's row carries its publishing session's project, so Yen Budget stands on kyoto-trip's
+    // island, before its pages, and is newer than rosetta's pages
     expect(islandHeads()).toEqual([
       "Favorites",
       "Recent",
       "vibe-field",
-      "rosetta",
       "kyoto-trip",
+      "rosetta",
       "No project",
     ]);
+    const kyoto = [...(container?.querySelectorAll(".vf-shelf-island") ?? [])].find(
+      (island) => island.querySelector(".vf-shelf-island__head h3")?.textContent === "kyoto-trip",
+    );
+    // its head, its icons, then its pages
+    expect(kyoto?.children[1]?.getAttribute("aria-label")).toBe("kyoto-trip: apps");
+    expect(kyoto?.children).toHaveLength(3);
+    expect(
+      [...(kyoto?.querySelectorAll(".vf-shelf-app__name") ?? [])].map((one) => one.textContent),
+    ).toEqual(["Yen Budget"]);
     const stills = [...(container?.querySelectorAll<HTMLImageElement>(".vf-apps-well img") ?? [])];
     expect(stills.length).toBeGreaterThan(0);
     for (const still of stills) expect(still.getAttribute("src")).toMatch(/^data:image\/svg\+xml/u);
     expect(statusOf("Launch checklist")).toBe("mini · asleep");
-    // AP-3: the rows of the artifact doors stand as icons under No project; its nineteen fold past two rows of six
+    // AP-3: the rows of the artifact doors with no project stand as icons under No project; its eighteen fold past two
+    // rows of six
     const loose = container?.querySelector('.vf-shelf-island[data-island="loose"]');
     expect(loose?.hasAttribute("data-folded")).toBe(true);
-    expect(loose?.querySelectorAll(".vf-shelf-app")).toHaveLength(19);
-    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(7);
+    expect(loose?.querySelectorAll(".vf-shelf-app")).toHaveLength(18);
+    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(6);
     expect(loose?.querySelectorAll(".vf-shelf-app__live"), "two live servers").toHaveLength(2);
     expect(container?.querySelectorAll(".vf-shelf-globe").length).toBeGreaterThan(0);
     const favorites = container?.querySelector('.vf-shelf-island[data-island="favorites"]');

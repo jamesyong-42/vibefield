@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AGENT_CATALOG,
+  type ArtifactView,
   INDEX_APPS_SESSION_IDS_MAX,
   type IndexApp,
   type IndexAppsSource,
@@ -31,6 +32,7 @@ import {
   STACK,
   STACK_WORDS,
   type StackThing,
+  stackAppViews,
   stackChip,
   stackCount,
   stackPileName,
@@ -267,12 +269,39 @@ describe("<SessionStackView> — the pile, folded and fanned", () => {
   });
 });
 
+describe("the apps a session's pile holds (pure; PB-1, 2026-12-04)", () => {
+  it("keeps the rows whose published facts name one of its sessions, as the one that published them or its root", () => {
+    const views = [
+      appView(1, { version: 1, versions: 1, by: "agent", sessionId: "ses-root" }),
+      appView(2, {
+        version: 1,
+        versions: 1,
+        by: "agent",
+        sessionId: "ses-helper",
+        rootSessionId: "ses-root",
+      }),
+      appView(3, { version: 1, versions: 1, by: "agent", sessionId: "ses-other" }),
+      appView(4, { version: 1, versions: 1, by: "person" }),
+      appView(5),
+    ];
+    const titles = (ids: string[]) => stackAppViews(views, ids).map((view) => view.title);
+    expect(titles(["ses-root"])).toEqual(["App 1", "App 2"]);
+    expect(titles(["ses-helper"])).toEqual(["App 2"]);
+    expect(titles(["ses-other", "ses-root"])).toEqual(["App 1", "App 2", "App 3"]);
+    expect(titles([])).toEqual([]);
+  });
+});
+
 // ── 3. the controller ───────────────────────────────────────────────────────────────────────────
 
-function fakeClient(rows: IndexApp[]) {
+/** A window's client over the fold (`index.apps.*`) and, since PB-1, the `artifact.*` rows (`views`): each
+ * subscription by its method, so a pile's two feeds are counted apart. */
+function fakeClient(rows: IndexApp[], views: ArtifactView[] = []) {
   const requests: Array<{ method: string; params: Record<string, unknown> }> = [];
   const pings: Array<() => void> = [];
   const released = vi.fn();
+  const releasedViews = vi.fn();
+  const subscribed: string[] = [];
   const client: MadeAppsClient = {
     request: async (method, params) => {
       requests.push({ method, params });
@@ -280,12 +309,38 @@ function fakeClient(rows: IndexApp[]) {
       if (method === "artifact.open") return { state: "opened" };
       return {};
     },
-    subscribe: vi.fn(async (_method, _params, onEvent) => {
+    subscribe: vi.fn(async (method, _params, onEvent) => {
+      subscribed.push(method);
+      if (method === "artifact.subscribe") return { snapshot: views, unsubscribe: releasedViews };
       pings.push(() => onEvent({}));
       return { snapshot: null, unsubscribe: released };
     }),
   };
-  return { client, requests, pings, released };
+  return { client, requests, pings, released, releasedViews, subscribed };
+}
+
+/** A published app's row as `artifact.subscribe` sends it, its facts naming the session that published it. */
+function appView(index: number, published?: ArtifactView["published"]): ArtifactView {
+  const artifactId = `01J9ZZZZZZZZZZZZZZZZZZZZ${String(index).padStart(2, "0")}`;
+  return {
+    artifactId,
+    artifactKey: `${STUDIO}:${artifactId}`,
+    title: `App ${index}`,
+    kind: "folder",
+    originDeviceId: STUDIO,
+    originDeviceName: "studio",
+    originBootId: "boot-1",
+    originOnline: true,
+    url: "https://studio.example.ts.net:12000/",
+    advertisedAvailability: "active",
+    availability: "active",
+    availabilityAt: 500 * index,
+    publishedAt: 500 * index,
+    updatedAt: 500 * index,
+    openable: true,
+    editable: true,
+    ...(published !== undefined ? { published } : {}),
+  };
 }
 
 describe("<SessionStack> — a session's things over the window's client", () => {
@@ -303,7 +358,8 @@ describe("<SessionStack> — a session's things over the window's client", () =>
       { scope: "mesh", sessionIds: ["ses-root"], limit: STACK.LIMIT },
       { scope: "mesh", sessionIds: ["ses-other"], limit: STACK.LIMIT },
     ]);
-    expect(door.client.subscribe).toHaveBeenCalledTimes(1);
+    // one fold feed and (PB-1) one `artifact.*` feed, each shared by every pile on the window
+    expect(door.subscribed).toEqual(["index.apps.subscribe", "artifact.subscribe"]);
     expect($$(".vf-session-stack")).toHaveLength(2);
     await act(async () => door.pings[0]?.());
     await settle();
@@ -312,6 +368,48 @@ describe("<SessionStack> — a session's things over the window's client", () =>
     root = null;
     await settle();
     expect(door.released).toHaveBeenCalledTimes(1);
+    expect(door.releasedViews).toHaveBeenCalledTimes(1);
+  });
+
+  // PB-1 (2026-12-04; AP-D7 (a)) — a session's published apps stand on its pile beside its pages, by the fold's rule
+  it("holds the apps its session published, a delegated session's at its root, and none published before the field", async () => {
+    const door = fakeClient(
+      [page(1)],
+      [
+        appView(1, { version: 1, versions: 1, by: "agent", sessionId: "ses-root" }),
+        appView(2, {
+          version: 3,
+          versions: 3,
+          by: "agent",
+          sessionId: "ses-helper",
+          rootSessionId: "ses-root",
+        }),
+        appView(3, { version: 1, versions: 1, by: "agent", sessionId: "ses-other" }),
+        // published before the field, and a Live app: neither names a session
+        appView(4, { version: 1, versions: 1, by: "agent" }),
+        appView(5),
+      ],
+    );
+    mount(<SessionStack client={door.client} sessionIds={["ses-root"]} />);
+    await settle();
+    expect($(".vf-session-stack__open")?.getAttribute("aria-label")).toBe(
+      "Made in this session: 1 page · 2 apps",
+    );
+    // a press on one opens it as the shelf does: its own address, through the home
+    act(() => $(".vf-session-stack__open")?.click());
+    await settle();
+    const app = $$(".vf-session-stack__thing").find(
+      (one) => one.getAttribute("aria-label") === "App 2, an app. Open it",
+    );
+    expect(app, "the delegated session's app stands on its root's pile").toBeDefined();
+    act(() => app?.click());
+    await settle();
+    expect(door.requests.filter((one) => one.method === "artifact.reveal")).toEqual([
+      {
+        method: "artifact.reveal",
+        params: { artifactKey: `${STUDIO}:01J9ZZZZZZZZZZZZZZZZZZZZ02` },
+      },
+    ]);
   });
 
   it("keeps its own sessions' rows alone when a home from before sessionIds answers the whole fold", async () => {

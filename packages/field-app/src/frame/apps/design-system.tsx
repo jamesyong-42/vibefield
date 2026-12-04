@@ -314,7 +314,9 @@ const NO_OPEN = (): void => undefined;
 /** The apps the plates hand the shipping shelf (AP-3: rows of the `artifact.*` doors, as `artifact.subscribe` sends
  * them, their star and last open joined): past the No project island's two rows, a live one, a public one, two
  * favorites, two opened, one on a desktop that is away. An app's row carries no project, so every one stands under
- * No project. Their icons are the fallback squircle: no deal reaches the plates. */
+ * No project. Their icons are the fallback squircle: no deal reaches the plates.
+ * *2026-12-04 (PB-1):* Yen Budget is a published app whose door joined its publishing session's project
+ * (`published.projectKey`), so it stands on kyoto-trip's island before that project's pages. */
 function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[] {
   if (state !== "many" && state !== "night" && state !== "few") return [];
   const view = (
@@ -346,11 +348,27 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
   };
   // a live server on this Mac's port, serving: the icon's live dot
   const live = { kind: "proxy" } as const;
+  const kyoto = PROJECTS[2];
   if (state === "few") return [view(1, "Trip Planner", live)];
   return [
     view(1, "Trip Planner", { ...live, public: true, kept: true }),
     view(2, "Kyoto Map", { openedAt: hoursAgo(0.5) }),
-    view(3, "Yen Budget"),
+    view(
+      3,
+      "Yen Budget",
+      kyoto === undefined
+        ? {}
+        : {
+            published: {
+              version: 2,
+              versions: 2,
+              by: "agent",
+              sessionId: "ses-kyoto",
+              projectKey: kyoto.key,
+              ink: kyoto.ink,
+            },
+          },
+    ),
     view(4, "Mark Lab", { kept: true }),
     view(5, "Sound Lab", { openedAt: hoursAgo(3) }),
     view(6, "Usage", live),

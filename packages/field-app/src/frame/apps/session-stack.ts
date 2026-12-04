@@ -1,11 +1,14 @@
 import {
+  ArtifactView,
   INDEX_APPS_SESSION_IDS_MAX,
   type IndexApp,
   type IndexAppsResult,
   IndexAppsResult as IndexAppsResultSchema,
   type IndexAppsSource,
 } from "@vibefield/contracts";
+import { holdFeed } from "@vibefield/fieldd-client";
 import { useEffect, useMemo, useState } from "react";
+import { getRendererLogger } from "../../logging";
 import {
   type MadeAppsClient,
   madeAppAt,
@@ -13,12 +16,15 @@ import {
   madeAppInitial,
   madeAppLinkOf,
 } from "./made-apps";
-import type { ShelfApp } from "./shelf";
+import { type ShelfApp, shelfAppOf, shelfPictureOf } from "./shelf";
 
 // A SESSION'S STACK (track AP, A6, 2026-12-03; DESIGN.md §8 "What a session made, in the pane's other corner", §9 "A
 // session's stack"; AP-D7 (a)): what a session made — its pages, the fold's rows whose session or root is its own
 // (`index.apps.list`'s `sessionIds`), and the apps a later door hands in — as a pile of stickers. The reading alone:
 // which things, in what order, which stand at rest and what the words say. `SessionStack.tsx` draws it.
+// *PB-1 (2026-12-04):* the later door is here: a published app's row names the session that last published it
+// (`published.sessionId`, `rootSessionId`), and the pile holds the `artifact.*` rows that name its own by the same rule
+// as its pages (`stackAppViews`, `useSessionStackApps`).
 
 /** One thing on the pile: a page (a row of the fold) or an app (the shelf's port). */
 export interface StackThing {
@@ -148,6 +154,66 @@ export function stackSessionIds(ids: readonly (string | undefined | null)[]): st
   for (const id of ids)
     if (typeof id === "string" && id !== "" && !kept.includes(id)) kept.push(id);
   return kept.slice(0, INDEX_APPS_SESSION_IDS_MAX);
+}
+
+/** PB-1 (2026-12-04; AP-D7 (a)) — the apps a session's pile holds: the `artifact.*` rows whose published facts name one
+ * of its sessions, as the session that published them or its root (a delegated session's app stands at its root's
+ * foot, as the fold's rows do). The ids are the answering door's (a replicated row carries them, never a project). A
+ * Live app, an app published before the field, or one whose session History could not name when it was published,
+ * names none and stands in no pile. */
+export function stackAppViews(
+  views: readonly ArtifactView[],
+  sessionIds: readonly string[],
+): ArtifactView[] {
+  return views.filter((view) => {
+    const published = view.published;
+    if (published === undefined) return false;
+    return (
+      (published.sessionId !== undefined && sessionIds.includes(published.sessionId)) ||
+      (published.rootSessionId !== undefined && sessionIds.includes(published.rootSessionId))
+    );
+  });
+}
+
+/** An app of the pile opened as the shelf opens it: its own address through `artifact.reveal`, which the home records
+ * for Recent. A row with nothing to open asks nothing (the pile has no line to say why; the shelf's icon says it). */
+export function openStackApp(client: MadeAppsClient, view: ArtifactView): void {
+  if (!view.openable || view.url === undefined) return;
+  client
+    .request("artifact.reveal", { artifactKey: view.artifactKey })
+    .catch((cause: unknown) =>
+      getRendererLogger()
+        .child({ component: "apps.stack" })
+        .error("renderer.apps.stack_open_failed", "A session's stack could not open an app", cause),
+    );
+}
+
+/** The apps a session's pile holds over the window's client: the window's one `artifact.*` feed (`holdFeed`, the
+ * shelf's and Live's), read only while the pile names a session. None until it answers, and none it cannot read. */
+export function useSessionStackApps(
+  client: MadeAppsClient | null,
+  sessionIds: readonly string[],
+): readonly ShelfApp[] {
+  const key = sessionIds.join("\n");
+  const [views, setViews] = useState<{ client: MadeAppsClient | null; views: ArtifactView[] }>({
+    client: null,
+    views: [],
+  });
+  useEffect(() => {
+    if (client === null || key === "") return;
+    return holdFeed(client, "artifact.subscribe", {}, (next) => {
+      if (next.status !== "live") return;
+      const parsed = ArtifactView.array().safeParse(next.data);
+      // a list this build cannot read keeps what was drawn (the tolerant reader's rule)
+      if (parsed.success) setViews({ client, views: parsed.data });
+    });
+  }, [client, key]);
+  return useMemo(() => {
+    if (client === null || key === "" || views.client !== client) return [];
+    return stackAppViews(views.views, key.split("\n")).map((view) =>
+      shelfAppOf(view, () => openStackApp(client, view), shelfPictureOf(view)),
+    );
+  }, [client, key, views]);
 }
 
 /** What a stack's read holds: the rows and their desktops' standing, or null before the first answer (and while the

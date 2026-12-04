@@ -688,6 +688,55 @@ describe("an app's row as the shelf reads it (AP-3; the lead's ruling 1, R1)", (
     expect(app.projectKey).toBeUndefined();
   });
 
+  // PB-1 (2026-12-04; AP-D5 (a)) — a published app names the session that last published it, and its door joins that
+  // session's project: the app stands on the project's island, its icons before the island's pages
+  it("stands a published app on its session's project, with that project's pages; one with no project under No project", () => {
+    const projects = new Map([
+      [VIBE.key, VIBE.name],
+      [KYOTO.key, KYOTO.name],
+    ]);
+    const trips = shelfAppOf(
+      view(1, {
+        published: {
+          version: 2,
+          versions: 2,
+          by: "agent",
+          sessionId: "ses-1",
+          projectKey: KYOTO.key,
+          ink: KYOTO.ink,
+        },
+      }),
+      () => undefined,
+    );
+    expect(trips).toMatchObject({ projectKey: KYOTO.key, ink: KYOTO.ink });
+    // published before the field: the row names no session, so its door joined no project
+    const before = shelfAppOf(
+      view(2, { published: { version: 1, versions: 1, by: "agent" } }),
+      () => undefined,
+    );
+    expect(before.projectKey).toBeUndefined();
+    expect(before.ink).toBeUndefined();
+    // an ink with no project is not a project's
+    expect(
+      shelfAppOf(
+        view(4, { published: { version: 1, versions: 1, by: "agent", ink: 3 } }),
+        () => undefined,
+      ).ink,
+    ).toBeUndefined();
+    const islands = shelfIslands({
+      pages: [page(5, { projectKey: KYOTO.key, ink: KYOTO.ink })],
+      apps: [trips, before, shelfAppOf(view(3), () => undefined)],
+      projects,
+      favoriteOf: () => false,
+    });
+    expect(islands.map((one) => [one.title, one.apps.map((app) => app.title), one.count])).toEqual([
+      ["kyoto-trip", ["App 1"], "1 app · 1 page"],
+      ["No project", ["App 2", "App 3"], "2 apps"],
+    ]);
+    expect(islands[0]?.ink).toBe(KYOTO.ink);
+    expect(islands[0]?.pages.map((one) => one.title)).toEqual(["Page 5"]);
+  });
+
   it("wears the live dot for a live server serving now, never for a folder or a server that is not", () => {
     expect(shelfAppOf(view(1, { kind: "proxy" }), () => undefined).live).toBe(true);
     expect(

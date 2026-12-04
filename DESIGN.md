@@ -2580,7 +2580,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     serve has no project). An island with nothing in it is not drawn. *Amended 2026-12-04 (AP-3):* an app's row
     carries no project (neither a live serve nor PB-1's publish names one), so **every app stands on No project**,
     as a page with no project does (a favorite also in Favorites, an opened one also in Recent); Live at the foot
-    keeps only the Hub's controls for serving by hand (below).
+    keeps only the Hub's controls for serving by hand (below). *Amended 2026-12-04 (PB-1, AP-D5 (a)):* a published
+    app's row now names the agent session that last published it, and the door joins that session's project, so a
+    **published app stands on its project's island**, its icon before the island's pages. A live serve, and an app
+    published before that field (or while History could not name its session), still stand on No project.
   - **An island** is a card of its own on the sheet's grouped ground (`--vf-shelf-ground`: `#F2F2F7` at 94% by
     day, `#0C0C0E` at 94% by night): `#FFFFFF` by day and `#1C1C1E` by night (`--vf-shelf-island`, iOS's grouped
     colours), corners 24, padded 14 16 16, 12 between islands, its edge a 0.5 ring (`--vf-shelf-island-ring`: black
@@ -8959,7 +8962,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     page Apps and Pages: "the tool stickers' paper, tilt and pile, mirrored to the left corner"*). The apps and the
     pages a session made (the fold's rows whose session, or whose root, is the pane's: `index.apps.list`'s
     `sessionIds`) are a **pile of stickers** on the pane's bottom-LEFT corner, the tool stickers' mirror, so the two
-    corners speak one language: what it uses on the right, what it made on the left.
+    corners speak one language: what it uses on the right, what it made on the left. *Amended 2026-12-04 (PB-1):*
+    its apps are the published apps whose row names the session that last published them, or whose root is the
+    pane's, by the pages' rule; an app published before that field stands on no pile.
     - **The stickers.** The same paper as the tool stickers' (`--vf-sticker-edge`, the 1.5 edge
       `--vf-pane-sticker-edge`, the cut and the cast). An app is its icon at 22 (`--vf-pane-sticker-size`): its dealt
       picture, or §2.9's fallback squircle with its initial, the paper at corners of 6.5. A page is its preview cut

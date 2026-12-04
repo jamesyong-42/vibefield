@@ -20,6 +20,7 @@ import {
   stackThingName,
   stackThings,
   stackTilt,
+  useSessionStackApps,
   useSessionStackRead,
 } from "./session-stack";
 import type { ShelfApp } from "./shelf";
@@ -218,14 +219,17 @@ export function openStackThing(
 export function SessionStack({
   client,
   sessionIds,
-  apps = [],
+  apps: handed,
 }: {
   readonly client: MadeAppsClient | null;
   readonly sessionIds: readonly string[];
-  /** the shelf's port for apps (PB-1's door is another slice's): none until it lands */
+  /** the apps to hold in place of the window's own (a harness's); absent, the pile reads its session's published apps
+   * from the `artifact.*` rows (PB-1, 2026-12-04: `useSessionStackApps`) */
   readonly apps?: readonly ShelfApp[];
 }): ReactElement | null {
   const read = useSessionStackRead(client, sessionIds);
+  const own = useSessionStackApps(handed === undefined ? client : null, sessionIds);
+  const apps = handed ?? own;
   const [fanned, setFanned] = useState(false);
   const onFan = useCallback((next: boolean) => setFanned(next), []);
   if (client === null || read === null) return null;
