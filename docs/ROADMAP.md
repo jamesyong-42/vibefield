@@ -72,7 +72,7 @@
   *Corrected 2026-11-18: this line still read the heads of the morning of 2026-11-17 (main = origin/main
   `63c128fd7`, M340) after main moved to `8064bbdec` that day; it was not rewritten at that push.*
   *Marked 2026-12-04, at the Apps Track's records: these heads were not read again. Main's tip at the Apps Track's
-  land, and the ledger's last entry there (M617), are the land's: (hashes at the land).*
+  land, and the ledger's last entry there (M618, or the Swift plane's M619), are the land's: (hashes at the land).*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -2776,7 +2776,8 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
   which History's circle draws (IM-1), and `/api/status`'s `storage` and `memory`. 0.1.8 (#58 and #42, the
   release #59, `bf5b526de`) was pinned 11-21 (M495).
 - Upstream, track HR (read from the EL8s' own commits, 2026-11-29 and 11-30): rosetta 0.1.12 is PR #68's squash on
-  rosetta's main, tagged v0.1.12 and npm-v0.1.12 at `594be3cb5`, pinned on every plane (§2's HR block). Its
+  rosetta's main, tagged v0.1.12 and npm-v0.1.12 at `594be3cb5`, pinned on every plane (§2's HR block; *2026-12-04:*
+  the npm plane and rosettad moved to 0.1.13 at M618, the Swift plane's EL8 following, LANDED M618). Its
   follow-ups, each rosetta's: the Atlas check, waived for this release by James, first on its main; the gallery's own sheet;
   a stray copy of a transcript filed inside another session's folder, which can keep a chosen session out until it
   is removed (what History holds of that session stays).
