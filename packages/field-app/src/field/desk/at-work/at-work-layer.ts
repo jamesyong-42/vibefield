@@ -192,7 +192,7 @@ export interface AtWorkCells {
 
 export interface AtWorkPacked {
   /** the rows, `width` texels a row from the first; the caller's buffer when it handed one */
-  readonly data: Float32Array;
+  readonly data: Float32Array<ArrayBuffer>;
   /** texels a row (`AT_WORK_ROWS.texels`) and rows */
   readonly width: number;
   readonly height: number;
@@ -209,7 +209,7 @@ export interface AtWorkPacked {
 export function packAtWork(
   drawn: readonly Pick<AtWorkDrawnObject, "frame" | "marks" | "under">[],
   cells: AtWorkCells,
-  into?: Float32Array,
+  into?: Float32Array<ArrayBuffer>,
 ): AtWorkPacked {
   const R = AT_WORK_ROWS;
   const objects = Math.min(drawn.length, AT_WORK_GL.mostObjects);
@@ -729,7 +729,7 @@ const NO_SHAPE: AtWorkShape = { form: "dom", hidden: null, objects: [] };
 const NONE_STAGED: ReadonlySet<string> = new Set();
 
 /** One object's focus: whether it stands dimmed, the level it faded from and when (−∞: it stands where it is). */
-interface Focus {
+export interface AtWorkFocus {
   readonly dimmed: boolean;
   readonly from: number;
   readonly at: number;
@@ -741,19 +741,163 @@ const focusTarget = (dimmed: boolean): number => (dimmed ? AT_WORK_FOCUS.dimmed 
 const focusMs = (dimmed: boolean): number => (dimmed ? AT_WORK_FOCUS.inMs : AT_WORK_FOCUS.outMs);
 
 /** A focus's level at `now`: from where it was toward its target over the hand's time, on the island curve. */
-function focusLevel(f: Focus, now: number): number {
+function focusLevel(f: AtWorkFocus, now: number): number {
   const to = focusTarget(f.dimmed);
   const p = Math.min(Math.max((now - f.at) / focusMs(f.dimmed), 0), 1);
   return f.from + (to - f.from) * AT_WORK_EASE.island(p);
+}
+
+/** Item 550: the focus of object `key` at `now`, as the hand's pickup and put-back dim it (at once when `still`, the
+ * still DOM form), kept in `focus`. Shared since GP-6c (2026-12-03) by the overlay and the host pass. */
+export function atWorkFocusAt(
+  focus: Map<string, AtWorkFocus>,
+  key: string,
+  dimmed: boolean,
+  now: number,
+  still: boolean,
+): number {
+  const was = focus.get(key);
+  if (was === undefined || still) {
+    focus.set(key, { dimmed, from: focusTarget(dimmed), at: Number.NEGATIVE_INFINITY });
+    return focusTarget(dimmed);
+  }
+  if (was.dimmed !== dimmed) {
+    const next: AtWorkFocus = { dimmed, from: focusLevel(was, now), at: now };
+    focus.set(key, next);
+    return focusLevel(next, now);
+  }
+  return focusLevel(was, now);
+}
+
+/** Item 550: whether object `key`'s focus still moves at `now` (a frame must follow). Shared since GP-6c (2026-12-03). */
+export function atWorkFocusFading(
+  focus: ReadonlyMap<string, AtWorkFocus>,
+  key: string,
+  now: number,
+): boolean {
+  const f = focus.get(key);
+  return f !== undefined && now - f.at < focusMs(f.dimmed);
 }
 
 /** A view's size as the stage was last sized for it. */
 const sizeKey = (view: { readonly width: number; readonly height: number }): string =>
   `${view.width}x${view.height}`;
 
-/** A state whose live star asks for no frame: its stage cannot draw it, so it is a still. */
-const withoutStage = (state: AtWorkObjectState): AtWorkObjectState =>
+/** A state whose live star asks for no frame: its stage cannot draw it, so it is a still. Shared since GP-6c
+ * (2026-12-03): the host pass draws no stage, so every star it steps is a still. */
+export const atWorkWithoutStage = (state: AtWorkObjectState): AtWorkObjectState =>
   state.marks.stageLive ? { ...state, marks: { ...state.marks, stageLive: false } } : state;
+
+/** What the marks keep between frames: each object's model state, its focus, and its focus level as last drawn (a
+ * frame whose level moved draws). The overlay's, and since GP-6c (2026-12-03) the host pass's. */
+export interface AtWorkMemory {
+  readonly states: Map<string, AtWorkObjectState>;
+  readonly focus: Map<string, AtWorkFocus>;
+  readonly levels: Map<string, number>;
+}
+
+/** What one frame's step hands back: each object drawn, whether anything of the marks or their focus moved, and how
+ * many objects were stepped. */
+export interface AtWorkStepped {
+  readonly drawn: AtWorkDrawnObject[];
+  readonly moved: boolean;
+  readonly steps: number;
+}
+
+/** How a frame is stepped. */
+export interface AtWorkStepHow {
+  /** stepped as under reduced motion (the DOM form is still too): it asks for no frame it cannot show */
+  readonly still: boolean;
+  /** the focus stands at its level at once rather than easing to it (the still DOM form) */
+  readonly focusStill: boolean;
+  readonly inks: AtWorkInks;
+  readonly sparkStatus: (spark: SparkId) => SparkStatus | null;
+}
+
+/** Item 550: one frame's step of every placed object at `now` — its focus as the hand dims it, its model stepped
+ * (`stepAtWork`), whether it lies under the hand; a mark that has left let go, and an object the desk no longer places
+ * taken with its marks. The overlay's step, moved here whole (GP-6c, 2026-12-03) so the host pass steps as it does.
+ * PURE but for `memory`. */
+export function stepAtWorkPlaced(
+  memory: AtWorkMemory,
+  scene: Pick<AtWorkScene, "board" | "placed" | "zoom" | "hand">,
+  now: number,
+  how: AtWorkStepHow,
+): AtWorkStepped {
+  const { states, focus, levels } = memory;
+  const hand = scene.hand ?? null;
+  const drawn: AtWorkDrawnObject[] = [];
+  const placedKeys = new Set<string>();
+  let moved = false;
+  let steps = 0;
+  for (const p of scene.placed) {
+    placedKeys.add(p.key);
+    const object = scene.board.objects.get(p.key);
+    const prev = states.get(p.key);
+    if (object === undefined && prev === undefined) continue;
+    const f = atWorkFocusAt(focus, p.key, p.dimmed, now, how.focusStill);
+    if (levels.get(p.key) !== f) moved = true;
+    levels.set(p.key, f);
+    const landed = scene.board.landed.get(p.key);
+    const next = stepAtWork(prev, {
+      rows: object?.agents ?? [],
+      frame: p.frame,
+      zoom: scene.zoom,
+      now,
+      reducedMotion: how.still,
+      heldByYou: p.heldByYou,
+      inks: how.inks,
+      sparkStatus: how.sparkStatus,
+      ...(landed === undefined ? {} : { landed }),
+      fade: p.fade * f,
+    });
+    steps += 1;
+    if (prev === undefined || prev.moving || next.moving) moved = true;
+    const left = next.marks.strokes.length === 0 && next.marks.seats.length === 0;
+    if (object === undefined && left) {
+      states.delete(p.key);
+      focus.delete(p.key);
+      levels.delete(p.key);
+      continue;
+    }
+    states.set(p.key, next);
+    // the hand stands over it (in hand or flying home, the cover outlasting the dim as the desk comes back): its
+    // marks are covered where the hand's silhouette lies (2026-11-24)
+    drawn.push({
+      key: p.key,
+      frame: p.frame,
+      marks: next.marks,
+      under: hand !== null && !p.held,
+    });
+  }
+  // an object the desk no longer places (deleted, in another canvas) takes its marks with it
+  for (const key of [...states.keys()]) {
+    if (placedKeys.has(key)) continue;
+    states.delete(key);
+    focus.delete(key);
+    levels.delete(key);
+  }
+  return { drawn, moved, steps };
+}
+
+/** Item 550: the atlas's cells as the packing looks them up — a seed not read yet is a star still to come, never "no
+ * star" (the view touches the layer once it is read). Shared since GP-6c (2026-12-03) by the overlay and the host
+ * pass. */
+export function atWorkCellsOf(
+  atlas: AtWorkAtlas,
+  seedOf: (spark: SparkId) => number | null,
+): AtWorkCells {
+  return {
+    mark: (agent) => atlas.mark(agent),
+    count: (n) => atlas.count(n),
+    star: (spark) => {
+      const seed = seedOf(spark);
+      return seed === null ? undefined : atlas.star(spark, seed);
+    },
+    crewSeat: (mark, star) => atlas.crewSeat(mark, star),
+    face: (spark) => seedOf(spark) !== null,
+  };
+}
 
 /** Why the layer runs a frame: the desk's flush, its own rAF, its timer, or a touch outside any flush. */
 type RunWhy = "flush" | "frame" | "timer" | "touch";
@@ -762,9 +906,10 @@ export function createAtWorkLayer(seams: AtWorkLayerSeams): AtWorkLayer {
   const door = seams.context ?? WINDOW_CONTEXT;
   const kit = seams.stage ?? KIT_STAGE;
   const states = new Map<string, AtWorkObjectState>();
-  const focus = new Map<string, Focus>();
+  const focus = new Map<string, AtWorkFocus>();
   /** each object's focus level as last drawn: a frame whose level moved draws */
   const levels = new Map<string, number>();
+  const memory: AtWorkMemory = { states, focus, levels };
   const els = new Map<string, HTMLElement>();
   const written = new Map<string, string>();
   const widths = new Map<string, number>();
@@ -969,26 +1114,6 @@ export function createAtWorkLayer(seams: AtWorkLayerSeams): AtWorkLayer {
     if (context !== null) adopt(context);
   };
 
-  /** The focus of object `key` at `now`, as the hand's pickup and put-back dim it (at once in the still DOM form). */
-  const focusAt = (key: string, dimmed: boolean, now: number, still: boolean): number => {
-    const was = focus.get(key);
-    if (was === undefined || still) {
-      focus.set(key, { dimmed, from: focusTarget(dimmed), at: Number.NEGATIVE_INFINITY });
-      return focusTarget(dimmed);
-    }
-    if (was.dimmed !== dimmed) {
-      const next: Focus = { dimmed, from: focusLevel(was, now), at: now };
-      focus.set(key, next);
-      return focusLevel(next, now);
-    }
-    return focusLevel(was, now);
-  };
-
-  const focusFading = (key: string, now: number): boolean => {
-    const f = focus.get(key);
-    return f !== undefined && now - f.at < focusMs(f.dimmed);
-  };
-
   const releaseStage = (): void => {
     if (stageTimer !== null) seams.clearTimer(stageTimer);
     stageTimer = null;
@@ -1156,21 +1281,7 @@ export function createAtWorkLayer(seams: AtWorkLayerSeams): AtWorkLayer {
     if (canvas.width !== W) canvas.width = W;
     if (canvas.height !== H) canvas.height = H;
     // the cells first (a first sight bakes a mark, a crew run's first ask starts its star's bake), then the texels
-    const packed = packAtWork(
-      shown,
-      {
-        mark: (agent) => atlas.mark(agent),
-        count: (n) => atlas.count(n),
-        star: (spark) => {
-          const seed = seedOf(spark);
-          // a seed not read yet is a star still to come, never "no star": the view touches the layer once it is read
-          return seed === null ? undefined : atlas.star(spark, seed);
-        },
-        crewSeat: (mark, star) => atlas.crewSeat(mark, star),
-        face: (spark) => seedOf(spark) !== null,
-      },
-      rowsData,
-    );
+    const packed = packAtWork(shown, atWorkCellsOf(atlas, seedOf), rowsData);
     const texels = atlas.texels();
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0);
@@ -1257,57 +1368,13 @@ export function createAtWorkLayer(seams: AtWorkLayerSeams): AtWorkLayer {
     const hand = s.hand ?? null;
     // the DOM form is still: stepped as under reduced motion, it asks for no frame it cannot show
     const still = reduced || form === "dom";
-    const drawInks = inks ?? AT_WORK_DOM_INKS;
-    const drawn: AtWorkDrawnObject[] = [];
-    const placedKeys = new Set<string>();
-    let moved = false;
-    for (const p of s.placed) {
-      placedKeys.add(p.key);
-      const object = s.board.objects.get(p.key);
-      const prev = states.get(p.key);
-      if (object === undefined && prev === undefined) continue;
-      const f = focusAt(p.key, p.dimmed, now, form === "dom");
-      if (levels.get(p.key) !== f) moved = true;
-      levels.set(p.key, f);
-      const landed = s.board.landed.get(p.key);
-      const next = stepAtWork(prev, {
-        rows: object?.agents ?? [],
-        frame: p.frame,
-        zoom: s.zoom,
-        now,
-        reducedMotion: still,
-        heldByYou: p.heldByYou,
-        inks: drawInks,
-        sparkStatus: statusOf,
-        ...(landed === undefined ? {} : { landed }),
-        fade: p.fade * f,
-      });
-      counts.steps += 1;
-      if (prev === undefined || prev.moving || next.moving) moved = true;
-      const left = next.marks.strokes.length === 0 && next.marks.seats.length === 0;
-      if (object === undefined && left) {
-        states.delete(p.key);
-        focus.delete(p.key);
-        levels.delete(p.key);
-        continue;
-      }
-      states.set(p.key, next);
-      // the hand stands over it (in hand or flying home, the cover outlasting the dim as the desk comes back): its
-      // marks are covered where the hand's silhouette lies (2026-11-24)
-      drawn.push({
-        key: p.key,
-        frame: p.frame,
-        marks: next.marks,
-        under: hand !== null && !p.held,
-      });
-    }
-    // an object the desk no longer places (deleted, in another canvas) takes its marks with it
-    for (const key of [...states.keys()]) {
-      if (placedKeys.has(key)) continue;
-      states.delete(key);
-      focus.delete(key);
-      levels.delete(key);
-    }
+    const { drawn, moved, steps } = stepAtWorkPlaced(memory, s, now, {
+      still,
+      focusStill: form === "dom",
+      inks: inks ?? AT_WORK_DOM_INKS,
+      sparkStatus: statusOf,
+    });
+    counts.steps += steps;
     const view = viewOf(s);
     const shown = drawn.filter((d) => atWorkOnScreen(d.frame, d.marks, view));
     onScreen = shown.length;
@@ -1364,8 +1431,8 @@ export function createAtWorkLayer(seams: AtWorkLayerSeams): AtWorkLayer {
       if (state !== undefined) on.push(state);
     }
     // a live star asks for frames only while a stage draws it (or will, once the engine is here): else it is a still
-    const wake = atWorkBoardWake(stageWanted ? on : on.map(withoutStage), now);
-    const fading = shown.some((d) => focusFading(d.key, now));
+    const wake = atWorkBoardWake(stageWanted ? on : on.map(atWorkWithoutStage), now);
+    const fading = shown.some((d) => atWorkFocusFading(focus, d.key, now));
     // a mark that moves off screen asks no frame: the next flush that brings it on steps it on (its step capped)
     if ((wake.raf || fading) && onScreen > 0) {
       if (timer !== null) seams.clearTimer(timer);
