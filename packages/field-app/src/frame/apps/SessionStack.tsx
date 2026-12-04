@@ -10,6 +10,7 @@ import {
 import { getRendererLogger } from "../../logging";
 import { type MadeAppsClient, madeAppLinkOf, openMadeApp } from "./made-apps";
 import {
+  type SessionStackPublished,
   STACK_WORDS,
   type StackRead,
   type StackThing,
@@ -20,10 +21,9 @@ import {
   stackThingName,
   stackThings,
   stackTilt,
-  useSessionStackApps,
+  useSessionStackPublished,
   useSessionStackRead,
 } from "./session-stack";
-import type { ShelfApp } from "./shelf";
 import "./session-stack.css";
 
 // A SESSION'S STACK (track AP, A6, 2026-12-03; DESIGN.md §8 "What a session made, in the pane's other corner"; AP-D7
@@ -188,16 +188,21 @@ function openInBrowser(url: string): void {
 }
 
 /** Open a thing of the pile as the shelf opens it: a page by its open, a page held elsewhere by its link, an app by
- * its port's own open. */
+ * its port's own open. AP-7c (2026-12-04): a page its session published by its own open, as the shelf's card does. */
 export function openStackThing(
   thing: StackThing,
   read: StackRead,
-  apps: readonly ShelfApp[],
+  published: SessionStackPublished,
   client: MadeAppsClient,
   openLink: (url: string) => void = openInBrowser,
 ): void {
   if (thing.kind === "app") {
-    apps.find((app) => `app:${app.key}` === thing.key)?.open();
+    published.apps.find((app) => `app:${app.key}` === thing.key)?.open();
+    return;
+  }
+  const own = published.pages.find((page) => page.key === thing.key);
+  if (own !== undefined) {
+    void own.open();
     return;
   }
   const page = read?.rows.find((row) => row.appKey === thing.key);
@@ -219,27 +224,27 @@ export function openStackThing(
 export function SessionStack({
   client,
   sessionIds,
-  apps: handed,
+  published: handed,
 }: {
   readonly client: MadeAppsClient | null;
   readonly sessionIds: readonly string[];
-  /** the apps to hold in place of the window's own (a harness's); absent, the pile reads its session's published apps
-   * from the `artifact.*` rows (PB-1, 2026-12-04: `useSessionStackApps`) */
-  readonly apps?: readonly ShelfApp[];
+  /** what it published, to hold in place of the window's own (a harness's); absent, the pile reads its session's
+   * published rows from the `artifact.*` doors (PB-1, AP-7c, 2026-12-04: `useSessionStackPublished`) */
+  readonly published?: SessionStackPublished;
 }): ReactElement | null {
   const read = useSessionStackRead(client, sessionIds);
-  const own = useSessionStackApps(handed === undefined ? client : null, sessionIds);
-  const apps = handed ?? own;
+  const own = useSessionStackPublished(handed === undefined ? client : null, sessionIds);
+  const published = handed ?? own;
   const [fanned, setFanned] = useState(false);
   const onFan = useCallback((next: boolean) => setFanned(next), []);
   if (client === null || read === null) return null;
-  const things = stackThings(read, apps);
+  const things = stackThings(read, published);
   return (
     <SessionStackView
       things={things}
       fanned={fanned}
       onFan={onFan}
-      onOpen={(thing) => openStackThing(thing, read, apps, client)}
+      onOpen={(thing) => openStackThing(thing, read, published, client)}
     />
   );
 }

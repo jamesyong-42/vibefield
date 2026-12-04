@@ -29,7 +29,7 @@ import { openStackThing } from "../frame/apps/SessionStack";
 import {
   stackSessionIds,
   stackThings,
-  useSessionStackApps,
+  useSessionStackPublished,
   useSessionStackRead,
 } from "../frame/apps/session-stack";
 import { publishImportSign } from "../frame/import-sign-door";
@@ -472,18 +472,18 @@ export function HistoryView({ active }: { active: boolean }): ReactElement {
     [selection],
   );
   const madeRead = useSessionStackRead(fieldd, madeIds);
-  // PB-1 (2026-12-04) — and the apps it published, by the same rule as its pages
-  const madeApps = useSessionStackApps(fieldd, madeIds);
+  // PB-1 (2026-12-04) — and what it published, by the same rule as its pages; AP-7c, each by its declared kind
+  const madePublished = useSessionStackPublished(fieldd, madeIds);
   const made = useMemo<HistoryMade | null>(
     () =>
       selection === null || madeRead === null
         ? null
         : {
             sessionId: selection.sessionId,
-            things: stackThings(madeRead, madeApps),
-            open: (thing) => openStackThing(thing, madeRead, madeApps, fieldd),
+            things: stackThings(madeRead, madePublished),
+            open: (thing) => openStackThing(thing, madeRead, madePublished, fieldd),
           },
-    [selection, madeRead, madeApps, fieldd],
+    [selection, madeRead, madePublished, fieldd],
   );
   const inputs = useMemo(
     () => historyHostInputs(model, hostState, acts, made),

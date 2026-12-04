@@ -32,10 +32,10 @@ import {
   STACK,
   STACK_WORDS,
   type StackThing,
-  stackAppViews,
   stackChip,
   stackCount,
   stackPileName,
+  stackPublishedViews,
   stackSessionIds,
   stackShown,
   stackThingName,
@@ -177,7 +177,7 @@ describe("a session's stack (pure)", () => {
         ],
         sources: [SOURCE],
       },
-      [app],
+      { apps: [app], pages: [] },
     );
     expect(things.map((one) => one.title)).toEqual(["Page 3", "Trip Planner", "Page 2", "Page 1"]);
     expect(things.map((one) => one.opens)).toEqual([true, true, false, true]);
@@ -284,7 +284,7 @@ describe("the apps a session's pile holds (pure; PB-1, 2026-12-04)", () => {
       appView(4, { version: 1, versions: 1, by: "person" }),
       appView(5),
     ];
-    const titles = (ids: string[]) => stackAppViews(views, ids).map((view) => view.title);
+    const titles = (ids: string[]) => stackPublishedViews(views, ids).map((view) => view.title);
     expect(titles(["ses-root"])).toEqual(["App 1", "App 2"]);
     expect(titles(["ses-helper"])).toEqual(["App 2"]);
     expect(titles(["ses-other", "ses-root"])).toEqual(["App 1", "App 2", "App 3"]);
@@ -412,6 +412,51 @@ describe("<SessionStack> — a session's things over the window's client", () =>
     ]);
   });
 
+  // AP-7c (2026-12-04; the person's ruling 1b) — a published row is an app or a page by its DECLARED kind: a page its
+  // session published stands on the pile as a page, and a URL page (a `link` row, no address) opens by the same door
+  it("holds the pages its session published as pages, a URL page among them, and opens each through the reveal", async () => {
+    const pageFacts = (index: number) =>
+      ({
+        version: 1,
+        versions: 1,
+        by: "agent",
+        kind: "page",
+        pageId: hex64(index + 40),
+        sessionId: "ses-root",
+      }) as const;
+    const kept = { ...appView(6, pageFacts(6)), title: "Tide Tables" };
+    const { url: _none, ...served } = appView(7, pageFacts(7));
+    const site: ArtifactView = {
+      ...served,
+      title: "Temple Hours",
+      kind: "link",
+      link: "https://temples.example.jp/hours",
+    };
+    const door = fakeClient(
+      [page(1)],
+      [kept, site, appView(1, { version: 1, versions: 1, by: "agent", sessionId: "ses-root" })],
+    );
+    mount(<SessionStack client={door.client} sessionIds={["ses-root"]} />);
+    await settle();
+    expect($(".vf-session-stack__open")?.getAttribute("aria-label")).toBe(
+      "Made in this session: 3 pages · 1 app",
+    );
+    act(() => $(".vf-session-stack__open")?.click());
+    await settle();
+    const named = (label: string) =>
+      $$(".vf-session-stack__thing").find((one) => one.getAttribute("aria-label") === label);
+    expect(named("Tide Tables, a page. Open it"), "a kept page is a page").toBeDefined();
+    const url = named("Temple Hours, a page. Open it");
+    expect(url, "a URL page is a page, pressable with no address").toBeDefined();
+    expect(url?.getAttribute("aria-disabled")).toBeNull();
+    expect(named("App 1, an app. Open it")).toBeDefined();
+    act(() => url?.click());
+    await settle();
+    expect(door.requests.filter((one) => one.method === "artifact.reveal")).toEqual([
+      { method: "artifact.reveal", params: { artifactKey: site.artifactKey } },
+    ]);
+  });
+
   it("keeps its own sessions' rows alone when a home from before sessionIds answers the whole fold", async () => {
     const door = fakeClient([
       page(1),
@@ -456,10 +501,11 @@ describe("<SessionStack> — a session's things over the window's client", () =>
       public: false,
       open: appOpen,
     };
-    const things = stackThings(read, [app]);
+    const made = { apps: [app], pages: [] };
+    const things = stackThings(read, made);
     const titled = (title: string): StackThing =>
       things.find((one) => one.title === title) as StackThing;
-    openStackThing(titled("Page 1"), read, [app], door.client, openLink);
+    openStackThing(titled("Page 1"), read, made, door.client, openLink);
     await settle();
     expect(door.requests).toEqual([
       {
@@ -467,10 +513,10 @@ describe("<SessionStack> — a session's things over the window's client", () =>
         params: { appId: hex64(1), device: STUDIO, reveal: true },
       },
     ]);
-    openStackThing(titled("Page 2"), read, [app], door.client, openLink);
+    openStackThing(titled("Page 2"), read, made, door.client, openLink);
     expect(openLink).toHaveBeenCalledWith("https://claude.ai/public/artifacts/abc");
     expect(door.requests).toHaveLength(1);
-    openStackThing(titled("Trip Planner"), read, [app], door.client, openLink);
+    openStackThing(titled("Trip Planner"), read, made, door.client, openLink);
     expect(appOpen).toHaveBeenCalledTimes(1);
   });
 });

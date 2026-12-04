@@ -16,7 +16,14 @@ import {
   madeAppInitial,
   madeAppLinkOf,
 } from "./made-apps";
-import { type ShelfApp, shelfAppOf, shelfPictureOf } from "./shelf";
+import {
+  type ShelfApp,
+  type ShelfPublishedPage,
+  shelfAppOf,
+  shelfKindOf,
+  shelfPictureOf,
+  shelfPublishedPageOf,
+} from "./shelf";
 
 // A SESSION'S STACK (track AP, A6, 2026-12-03; DESIGN.md §8 "What a session made, in the pane's other corner", §9 "A
 // session's stack"; AP-D7 (a)): what a session made — its pages, the fold's rows whose session or root is its own
@@ -24,9 +31,11 @@ import { type ShelfApp, shelfAppOf, shelfPictureOf } from "./shelf";
 // which things, in what order, which stand at rest and what the words say. `SessionStack.tsx` draws it.
 // *PB-1 (2026-12-04):* the later door is here: a published app's row names the session that last published it
 // (`published.sessionId`, `rootSessionId`), and the pile holds the `artifact.*` rows that name its own by the same rule
-// as its pages (`stackAppViews`, `useSessionStackApps`).
+// as its pages (`stackPublishedViews`, `useSessionStackPublished`).
+// *AP-7c (2026-12-04; the person's ruling 1b):* a published row is an app or a page by its DECLARED kind
+// (`shelfKindOf`, the shelf's one rule), so a page its session published stands on the pile as a page, never as an app.
 
-/** One thing on the pile: a page (a row of the fold) or an app (the shelf's port). */
+/** One thing on the pile: a page (a row of the fold, or since AP-7c a page its publish declared) or an app. */
 export interface StackThing {
   /** unique on the pile: the page's app key, or the app's shelf key */
   readonly key: string;
@@ -124,6 +133,20 @@ export function stackPageOf(page: IndexApp, sources: readonly IndexAppsSource[])
   };
 }
 
+/** AP-7c (2026-12-04) — a page its publish declared, as its sticker reads it: a page's sticker, its picture its serve's
+ * still (a URL page has none: its initial on the paper), pressable while its row says it opens. */
+export function stackPublishedPageOf(page: ShelfPublishedPage): StackThing {
+  return {
+    key: page.key,
+    kind: "page",
+    title: page.title,
+    initial: madeAppInitial({ title: page.title, filename: "" }),
+    ...(page.picture !== undefined ? { picture: page.picture } : {}),
+    opens: page.view.openable,
+    at: page.at,
+  };
+}
+
 /** An app the shelf's port hands in, as its sticker reads it. */
 export function stackAppOf(app: ShelfApp): StackThing {
   return {
@@ -137,15 +160,27 @@ export function stackAppOf(app: ShelfApp): StackThing {
   };
 }
 
-/** The pile, newest first: the session's pages and apps together. */
+/** What a session published, split by its declared kind (`shelfKindOf`): its apps and its pages. */
+export interface SessionStackPublished {
+  readonly apps: readonly ShelfApp[];
+  readonly pages: readonly ShelfPublishedPage[];
+}
+
+/** Nothing published. */
+export const NO_STACK_PUBLISHED: SessionStackPublished = { apps: [], pages: [] };
+
+/** The pile, newest first: the session's pages and apps together — History's pages, then (AP-7c) the pages and the
+ * apps it published. */
 export function stackThings(
   read: Pick<IndexAppsResult, "rows" | "sources"> | null,
-  apps: readonly ShelfApp[] = [],
+  published: SessionStackPublished = NO_STACK_PUBLISHED,
 ): StackThing[] {
   const pages = read === null ? [] : read.rows.map((row) => stackPageOf(row, read.sources));
-  return [...pages, ...apps.map(stackAppOf)].sort(
-    (a, b) => b.at - a.at || (a.key < b.key ? -1 : 1),
-  );
+  return [
+    ...pages,
+    ...published.pages.map(stackPublishedPageOf),
+    ...published.apps.map(stackAppOf),
+  ].sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1));
 }
 
 /** The sessions a stack asks by: the session and its root, each once, at most what the door takes. */
@@ -156,12 +191,13 @@ export function stackSessionIds(ids: readonly (string | undefined | null)[]): st
   return kept.slice(0, INDEX_APPS_SESSION_IDS_MAX);
 }
 
-/** PB-1 (2026-12-04; AP-D7 (a)) — the apps a session's pile holds: the `artifact.*` rows whose published facts name one
- * of its sessions, as the session that published them or its root (a delegated session's app stands at its root's
- * foot, as the fold's rows do). The ids are the answering door's (a replicated row carries them, never a project). A
- * Live app, an app published before the field, or one whose session History could not name when it was published,
- * names none and stands in no pile. */
-export function stackAppViews(
+/** PB-1 (2026-12-04; AP-D7 (a)) — the published rows a session's pile holds: the `artifact.*` rows whose published
+ * facts name one of its sessions, as the session that published them or its root (a delegated session's app stands at
+ * its root's foot, as the fold's rows do). The ids are the answering door's (a replicated row carries them, never a
+ * project). A Live app, an app published before the field, or one whose session History could not name when it was
+ * published, names none and stands in no pile. AP-7c (2026-12-04): apps and pages alike; the pile splits them by their
+ * declared kind. */
+export function stackPublishedViews(
   views: readonly ArtifactView[],
   sessionIds: readonly string[],
 ): ArtifactView[] {
@@ -176,9 +212,11 @@ export function stackAppViews(
 }
 
 /** An app of the pile opened as the shelf opens it: its own address through `artifact.reveal`, which the home records
- * for Recent. A row with nothing to open asks nothing (the pile has no line to say why; the shelf's icon says it). */
+ * for Recent. A row with nothing to open asks nothing (the pile has no line to say why; the shelf's icon says it).
+ * AP-7c (2026-12-04): a published page opens by the same door, and the row's `openable` alone says whether it can (a
+ * URL page is openable with no `url`: its home opens its site in the person's browser). */
 export function openStackApp(client: MadeAppsClient, view: ArtifactView): void {
-  if (!view.openable || view.url === undefined) return;
+  if (!view.openable) return;
   client
     .request("artifact.reveal", { artifactKey: view.artifactKey })
     .catch((cause: unknown) =>
@@ -188,12 +226,13 @@ export function openStackApp(client: MadeAppsClient, view: ArtifactView): void {
     );
 }
 
-/** The apps a session's pile holds over the window's client: the window's one `artifact.*` feed (`holdFeed`, the
- * shelf's and Live's), read only while the pile names a session. None until it answers, and none it cannot read. */
-export function useSessionStackApps(
+/** What a session's pile holds of the published rows over the window's client: the window's one `artifact.*` feed
+ * (`holdFeed`, the shelf's and Live's), read only while the pile names a session, split by declared kind. None until it
+ * answers, and none it cannot read. */
+export function useSessionStackPublished(
   client: MadeAppsClient | null,
   sessionIds: readonly string[],
-): readonly ShelfApp[] {
+): SessionStackPublished {
   const key = sessionIds.join("\n");
   const [views, setViews] = useState<{ client: MadeAppsClient | null; views: ArtifactView[] }>({
     client: null,
@@ -209,10 +248,15 @@ export function useSessionStackApps(
     });
   }, [client, key]);
   return useMemo(() => {
-    if (client === null || key === "" || views.client !== client) return [];
-    return stackAppViews(views.views, key.split("\n")).map((view) =>
-      shelfAppOf(view, () => openStackApp(client, view), shelfPictureOf(view)),
-    );
+    if (client === null || key === "" || views.client !== client) return NO_STACK_PUBLISHED;
+    const mine = stackPublishedViews(views.views, key.split("\n"));
+    const apps = mine
+      .filter((view) => shelfKindOf({ door: "artifact", row: view }) === "app")
+      .map((view) => shelfAppOf(view, () => openStackApp(client, view), shelfPictureOf(view)));
+    const pages = mine
+      .filter((view) => shelfKindOf({ door: "artifact", row: view }) === "page")
+      .map((view) => shelfPublishedPageOf(view, () => openStackApp(client, view)));
+    return { apps, pages };
   }, [client, key, views]);
 }
 

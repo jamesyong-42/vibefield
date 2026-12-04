@@ -4,6 +4,7 @@ import {
   type IndexApp,
   type IndexAppsResult,
   type IndexAppsSource,
+  indexAppPageSource,
   type ProjectListResult,
   type ProjectSummary,
 } from "@vibefield/contracts";
@@ -14,7 +15,7 @@ import { MadeApps } from "./MadeApps";
 import type { MadeAppsClient } from "./made-apps";
 import { SessionStackView } from "./SessionStack";
 import { type StackThing, stackThings } from "./session-stack";
-import type { ShelfApp } from "./shelf";
+import { type ShelfApp, shelfPublishedPageOf } from "./shelf";
 
 // THE CATALOG'S ADAPTER for the Apps shelf's islands (docs/UI_SYSTEM.md "Catalog fidelity"; A3,
 // 2026-12-03): the SHIPPING `MadeApps` over a fixture client per state, and the apps port fed fixture
@@ -26,6 +27,9 @@ import type { ShelfApp } from "./shelf";
 // reading, the pages a desktop cannot write out yet (MA-4's witness; since MA-3f, one on an older
 // build), and a Mac that is not connected (MA-D16, 2026-11-24): the connect row, this Mac's own word
 // on its cards, and the three kinds of page by what a press opens.
+// AP-7c (2026-12-04): many and night (and so day and night) also hold the pages a publish declared — a page VibeField
+// keeps, on a project's island and on No project, and a URL page, on a project's island and on No project — beside
+// History's; History's URL pages say so (`pageSource`), as a home of this build answers them.
 
 export type MadeAppsPreviewState =
   | "many"
@@ -147,6 +151,13 @@ function fixtureApp(
   };
 }
 
+/** A History row as a home of this build answers it: its page source joined at the door (PB-8's `pageSource`). */
+function fixturePage(seed: number, facts: Parameters<typeof fixtureApp>[1]): IndexApp {
+  const row = fixtureApp(seed, facts);
+  const pageSource = indexAppPageSource(row);
+  return pageSource === undefined ? row : { ...row, pageSource };
+}
+
 const STUDIO_SOURCE: IndexAppsSource = {
   device: STUDIO,
   name: "studio",
@@ -261,7 +272,7 @@ function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
     case "unbuilt":
       return {
         rows: [
-          fixtureApp(8, {
+          fixturePage(8, {
             title: "Release notes, 0.9",
             at: hoursAgo(2),
             project: 0,
@@ -280,13 +291,13 @@ function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
       return {
         rows: [
           fixtureApp(10, { title: "Release notes, 0.9", at: hoursAgo(2), project: 0 }),
-          fixtureApp(11, {
+          fixturePage(11, {
             title: "Bundle size",
             at: hoursAgo(26),
             project: 0,
             hostedUrl: HOSTED,
           }),
-          fixtureApp(12, {
+          fixturePage(12, {
             title: "Palette study",
             at: hoursAgo(4 * 24),
             availability: "missing",
@@ -316,7 +327,11 @@ const NO_OPEN = (): void => undefined;
  * favorites, two opened, one on a desktop that is away. An app's row carries no project, so every one stands under
  * No project. Their icons are the fallback squircle: no deal reaches the plates.
  * *2026-12-04 (PB-1):* Yen Budget is a published app whose door joined its publishing session's project
- * (`published.projectKey`), so it stands on kyoto-trip's island before that project's pages. */
+ * (`published.projectKey`), so it stands on kyoto-trip's island before that project's pages.
+ * *2026-12-04 (AP-7c):* four rows are PAGES their publish declared (`published.kind: "page"`), so the shelf draws them
+ * as cards among History's: Tide Tables (kept and served, with its serve's still) on vibe-field, Shopping List (kept,
+ * no still yet) on No project, and two URL pages (`link` rows, VibeField serving nothing): Temple Hours on
+ * kyoto-trip, and Design Tokens on No project. */
 function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[] {
   if (state !== "many" && state !== "night" && state !== "few") return [];
   const view = (
@@ -348,8 +363,34 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
   };
   // a live server on this Mac's port, serving: the icon's live dot
   const live = { kind: "proxy" } as const;
+  const vibe = PROJECTS[0];
   const kyoto = PROJECTS[2];
   if (state === "few") return [view(1, "Trip Planner", live)];
+  // AP-7c — a page its publish declared, on a project's island or none
+  const page = (
+    index: number,
+    project: { key: string; ink: number } | undefined,
+  ): Pick<ArtifactView, "published"> => ({
+    published: {
+      version: 1,
+      versions: 1,
+      by: "agent",
+      kind: "page",
+      pageId: hex64(index + 60),
+      sessionId: `ses-page-${index}`,
+      ...(project !== undefined ? { projectKey: project.key, ink: project.ink } : {}),
+    },
+  });
+  // a URL page: a `link` row, no address of VibeField's, opened in the browser on every device
+  const urlPage = (
+    index: number,
+    title: string,
+    link: string,
+    project: { key: string; ink: number } | undefined,
+  ): ArtifactView => {
+    const { url: _served, ...row } = view(index, title, page(index, project));
+    return { ...row, kind: "link", link };
+  };
   return [
     view(1, "Trip Planner", { ...live, public: true, kept: true }),
     view(2, "Kyoto Map", { openedAt: hoursAgo(0.5) }),
@@ -392,6 +433,14 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
       "Sleep Log",
       "Garden Plan",
     ].map((title, index) => view(20 + index, title)),
+    view(40, "Tide Tables", {
+      ...page(40, vibe),
+      thumbnailUrl: fixtureInkStill(vibe?.ink ?? 0),
+      openedAt: hoursAgo(0.2),
+    }),
+    view(41, "Shopping List", page(41, undefined)),
+    urlPage(42, "Temple Hours", "https://temples.kyoto.example.jp/hours", kyoto),
+    urlPage(43, "Design Tokens", "https://tokens.example.com/vibefield/2026", undefined),
   ];
 }
 
@@ -425,8 +474,14 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * at the capture's 640 by 400 and a card on it. It is composed as a document and travels as an
  * address, as the product's previews do, so the well shows it exactly as it shows a capture. */
 function fixtureStill(app: IndexApp): string {
-  const ground = projectInkHex(app.ink ?? 0, "light");
-  const paper = projectInkHex((app.ink ?? 0) + 5, "dark");
+  return fixtureInkStill(app.ink ?? 0);
+}
+
+/** The same still by an ink alone: a published page's serve keeps one (its row's thumbnail), which the catalog, with
+ * no tailnet, draws itself. */
+function fixtureInkStill(ink: number): string {
+  const ground = projectInkHex(ink, "light");
+  const paper = projectInkHex(ink + 5, "dark");
   const picture = document.createElementNS(SVG_NS, "svg");
   picture.setAttribute("width", "640");
   picture.setAttribute("height", "400");
@@ -552,7 +607,8 @@ export function LiveAppsPreview({
 
 // ── A6: a session's stack (AP-D7 (a); DESIGN.md §8 "What a session made, in the pane's other corner") ──────────────
 
-/** The stack plates' piles: one page, three things (two pages and an app), and many (past three: two and a count). */
+/** The stack plates' piles: one page, three things (two pages and an app), and many (past three: two and a count;
+ * since AP-7c with a page its session published among them). */
 export const SESSION_STACK_PREVIEW_STATES = ["one", "three", "many"] as const;
 export type SessionStackPreviewState = (typeof SESSION_STACK_PREVIEW_STATES)[number];
 
@@ -574,7 +630,14 @@ export function sessionStackFixture(state: SessionStackPreviewState): StackThing
             open: NO_OPEN,
           },
         ];
-  const things = stackThings({ rows: pages, sources: [] }, apps);
+  // AP-7c — a page the session published, by the shelf's own reading of its row
+  const published =
+    state === "many"
+      ? fixtureShelfViews("many")
+          .filter((view) => view.title === "Tide Tables")
+          .map((view) => shelfPublishedPageOf(view, NO_OPEN))
+      : [];
+  const things = stackThings({ rows: pages, sources: [] }, { apps, pages: published });
   // the catalog has no tailnet: its stills are its own pictures, as the shelf's plates draw theirs
   return things.map((thing) => {
     const row = pages.find((one) => one.appKey === thing.key);
