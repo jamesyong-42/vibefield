@@ -18,21 +18,21 @@ import {
   SHIM_ENTITLEMENTS,
 } from "../src/main/installed-apps/bundle";
 
-const FOLD = `app:desk-1:${"a".repeat(64)}`;
+const KEY = `page:${"a".repeat(64)}`;
 
 describe("an installed app's id", () => {
-  it("is VibeField's own id, then the fold key's digest, the same every time", () => {
-    const id = bundleIdOf(FOLD, false);
+  it("is VibeField's own id, then its key's digest, the same every time", () => {
+    const id = bundleIdOf(KEY, false);
     expect(id).toMatch(
       new RegExp(`^${DESKTOP_APP_ID.replace(/\./g, "\\.")}\\.app\\.[0-9a-f]{32}$`),
     );
-    expect(bundleIdOf(FOLD, false)).toBe(id);
-    expect(bundleIdOf(`${FOLD}b`, false)).not.toBe(id);
+    expect(bundleIdOf(KEY, false)).toBe(id);
+    expect(bundleIdOf(`${KEY}b`, false)).not.toBe(id);
   });
 
   it("is another for a development build, so the two never stand for one another", () => {
-    expect(bundleIdOf(FOLD, true)).not.toBe(bundleIdOf(FOLD, false));
-    expect(bundleIdOf(FOLD, true).startsWith(APP_INSTALL.DEV_BUNDLE_ID_PREFIX)).toBe(true);
+    expect(bundleIdOf(KEY, true)).not.toBe(bundleIdOf(KEY, false));
+    expect(bundleIdOf(KEY, true).startsWith(APP_INSTALL.DEV_BUNDLE_ID_PREFIX)).toBe(true);
   });
 });
 
@@ -81,7 +81,7 @@ describe("an installed app's name in the folder", () => {
 describe("an installed app's Info.plist", () => {
   const spec = {
     name: "Trip <Planner> & Co",
-    bundleId: bundleIdOf(FOLD, false),
+    bundleId: bundleIdOf(KEY, false),
     hostPath: "/Applications/VibeField.app",
     hostBundleId: DESKTOP_APP_ID,
     server: APP_INSTALL.SERVER_NAME,
@@ -155,31 +155,26 @@ describe("an installed app's host file", () => {
     hostPath: "/Applications/VibeField.app",
     server: APP_INSTALL.SERVER_NAME,
   };
-  const page = { kind: "page" as const, foldKey: FOLD, appId: "a".repeat(64), device: "desk-1" };
+  const page = { kind: "page" as const, appId: "a".repeat(64) };
 
-  it("is the contract's shape, the same bytes for the same app and host", () => {
+  it("is the contract's shape, the same bytes for the same thing and host", () => {
     const text = hostFileOf({ ...host, target: page });
     expect(InstalledAppHostFile.parse(JSON.parse(text))).toMatchObject({
       host: { bundleId: DESKTOP_APP_ID },
       app: page,
     });
     expect(hostFileOf({ ...host, target: { ...page } })).toBe(text);
-    const { device: _device, ...here } = page;
-    expect(hostFileOf({ ...host, target: here })).not.toContain("device");
   });
 
-  it("names a published app by its id and its desktop, and never a window's extra field", () => {
-    const app = {
-      kind: "app" as const,
-      artifactId: "01HZ0000000000000000000000",
-      device: "desk-1",
-    };
+  it("names a thing by its kind and its id alone, never a field the window passes along", () => {
+    const app = { kind: "app" as const, artifactId: "01HZ0000000000000000000000" };
     const text = hostFileOf({
       ...host,
-      target: { ...app, icon: { pattern: "night" } } as typeof app,
+      target: { ...app, device: "desk-1", icon: { pattern: "night" } } as typeof app,
     });
     expect(InstalledAppHostFile.parse(JSON.parse(text)).app).toEqual(app);
     expect(text).not.toContain("icon");
+    expect(text).not.toContain("desk-1");
   });
 });
 

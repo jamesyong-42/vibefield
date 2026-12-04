@@ -13,6 +13,7 @@ import {
 import { join } from "node:path";
 import {
   APP_INSTALL,
+  type AppInstallRef,
   type AppInstallState,
   InstalledAppHostFile,
   InstalledAppsRecord,
@@ -21,15 +22,19 @@ import { afterEach, describe, expect, it } from "vitest";
 import { bundleIdOf } from "../src/main/installed-apps/bundle";
 import { AppWriter, type AppWriterOptions } from "../src/main/installed-apps/writer";
 import {
+  APP_ID,
+  ARTIFACT_ID,
+  appRefOf,
   contentHash,
   fakeSigner,
   keyOf,
   OTHER_APP_ID,
-  publishedRefOf,
   type Rig,
   refOf,
   rig,
 } from "./installed-apps-fakes";
+
+const FACE = { pattern: "night", palette: "prism" };
 
 let rigs: Rig[] = [];
 afterEach(() => {
@@ -191,7 +196,9 @@ describe("Install as App: the app writer", () => {
 
   it("writes the app's Mac icon when there is one, and names it in the Info.plist", async () => {
     const icon = new Uint8Array([105, 99, 110, 115, 1, 2, 3]);
-    const { r, writer } = setup({ icons: { macIcon: async () => icon } });
+    const { r, writer } = setup({
+      icons: { dealNow: async () => FACE, macIcon: async () => icon },
+    });
     await writer.install(refOf("Trip Planner"));
     const app = join(r.folder, "Trip Planner.app");
     expect([...readFileSync(join(app, "Contents", "Resources", "app.icns"))]).toEqual([...icon]);
@@ -203,6 +210,7 @@ describe("Install as App: the app writer", () => {
   it("writes an app without an icon when its icon cannot be had", async () => {
     const { r, writer } = setup({
       icons: {
+        dealNow: async () => FACE,
         macIcon: async () => {
           throw new Error("no picture");
         },
@@ -242,7 +250,9 @@ describe("Install as App: the app writer", () => {
 
   it("re-icons an app whose icon moved", async () => {
     let icon = new Uint8Array([1]);
-    const { r, signer, writer } = setup({ icons: { macIcon: async () => icon } });
+    const { r, signer, writer } = setup({
+      icons: { dealNow: async () => FACE, macIcon: async () => icon },
+    });
     await writer.install(refOf("Trip Planner"));
     icon = new Uint8Array([2]);
     await writer.sync(refOf("Trip Planner"));
@@ -396,10 +406,10 @@ describe("Install as App: the app writer", () => {
     expect(await writer.recordAt(join(r.folder, "Other.app"))).toBeUndefined();
   });
 
-  it("installs a published app as it installs a page, under an id of its own", async () => {
+  it("installs an app as it installs a page, under an id of its own", async () => {
     const { r, writer } = setup();
     const page = refOf("Trip Planner");
-    const app = publishedRefOf("Trip Planner");
+    const app = appRefOf("Trip Planner");
     await writer.install(page);
     expect(await writer.install(app)).toEqual({
       ok: true,
@@ -414,9 +424,7 @@ describe("Install as App: the app writer", () => {
       ),
     );
     expect(hostFile.app).toEqual(app.target);
-    expect(bundleIdOf(keyOf(), false)).not.toBe(
-      bundleIdOf("artifact:desk-1:01HZ0000000000000000000000", false),
-    );
+    expect(bundleIdOf(keyOf(), false)).not.toBe(bundleIdOf(`app:${ARTIFACT_ID}`, false));
   });
 
   it("refuses an install past the bound, and writes nothing", async () => {
@@ -429,12 +437,12 @@ describe("Install as App: the app writer", () => {
       mkdirSync(join(path, "Contents", "Resources"), { recursive: true });
       writeFileSync(join(path, "Contents", "Resources", APP_INSTALL.HOST_FILE), "{}\n");
       apps.push({
-        key: `app:desk-1:${hex}`,
-        target: { kind: "page", foldKey: `app:desk-1:${hex}`, appId: hex, device: "desk-1" },
+        key: `page:${hex}`,
+        target: { kind: "page", appId: hex },
         title: `App ${n}`,
         name: `App ${n}`,
         path: realpathSync(path),
-        bundleId: bundleIdOf(`app:desk-1:${hex}`, false),
+        bundleId: bundleIdOf(`page:${hex}`, false),
         cdhash: "0".repeat(40),
         hostFileDigest: "0".repeat(64),
         loaderDigest: r.host.loaderDigest,
@@ -461,5 +469,50 @@ describe("Install as App: the app writer", () => {
       state: { state: "available" },
     });
     expect(existsSync(join(r.folder, "One More.app"))).toBe(false);
+  });
+
+  it("deals a page when it is installed, and draws its tile from that face (ruling 1, R3)", async () => {
+    const dealt: unknown[] = [];
+    const drawn: unknown[] = [];
+    const { writer } = setup({
+      icons: {
+        dealNow: async (target) => {
+          dealt.push(target);
+          return FACE;
+        },
+        macIcon: async (face) => {
+          drawn.push(face);
+          return new Uint8Array([7]);
+        },
+      },
+    });
+    await writer.install({
+      ...refOf("Trip Planner"),
+      target: { kind: "page", appId: APP_ID, device: "x" },
+    });
+    // the deal is asked by the kind and the id alone
+    expect(dealt).toEqual([{ kind: "page", appId: APP_ID }]);
+    expect(drawn).toEqual([FACE]);
+  });
+
+  it("draws an app's tile from the face its row carries, dealing nothing", async () => {
+    const dealt: unknown[] = [];
+    const drawn: unknown[] = [];
+    const { writer } = setup({
+      icons: {
+        dealNow: async (target) => {
+          dealt.push(target);
+          return null;
+        },
+        macIcon: async (face) => {
+          drawn.push(face);
+          return new Uint8Array([8]);
+        },
+      },
+    });
+    const carried = { pattern: "warp", palette: "saturn-blue", glyph: "map" };
+    await writer.install({ ...appRefOf("Kyoto Map"), icon: carried } as AppInstallRef);
+    expect(dealt).toEqual([]);
+    expect(drawn).toEqual([carried]);
   });
 });

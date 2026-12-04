@@ -16,11 +16,10 @@ import {
 } from "../src/index";
 
 const APP = "a".repeat(64);
-const FOLD = `app:desk-1:${APP}`;
 
 const RECORD = {
-  key: FOLD,
-  target: { kind: "page", foldKey: FOLD, appId: APP },
+  key: `page:${APP}`,
+  target: { kind: "page", appId: APP },
   title: "Trip Planner",
   name: "Trip Planner",
   path: "/Users/someone/Applications/VibeField Apps/Trip Planner.app",
@@ -34,18 +33,15 @@ const RECORD = {
 };
 
 describe("Install as App's shapes", () => {
-  it("names an app by what it opens: a published app or a page, and its title", () => {
-    const page = { kind: "page", foldKey: FOLD, appId: APP };
-    const app = { kind: "app", artifactId: "01HZ0000000000000000000000", device: "desk-1" };
+  it("names the thing by the door its row comes from: an app or a page, and its title (ruling 1)", () => {
+    const page = { kind: "page", appId: APP };
+    const app = { kind: "app", artifactId: "01HZ0000000000000000000000" };
     expect(AppInstallRef.safeParse({ target: page, title: "Trip Planner" }).success).toBe(true);
-    expect(
-      AppInstallRef.safeParse({ target: { ...page, device: "desk-2" }, title: "x" }).success,
-    ).toBe(true);
     expect(AppInstallRef.safeParse({ target: app, title: "Trip Planner" }).success).toBe(true);
-    // a fold key is one of the three spellings; an id is rosetta's 64 hex or AH's ULID; a title is never blank
-    expect(AppInstallRef.safeParse({ target: { ...page, foldKey: "x" }, title: "t" }).success).toBe(
-      false,
-    );
+    // a field the window passes along rides with it
+    const carried = AppInstallRef.parse({ target: { ...page, device: "desk-2" }, title: "x" });
+    expect(carried.target).toMatchObject({ device: "desk-2" });
+    // an id is rosetta's 64 hex or AH's ULID; a title is never blank; there is no third kind
     expect(
       AppInstallRef.safeParse({ target: { ...page, appId: "A".repeat(64) }, title: "t" }).success,
     ).toBe(false);
@@ -53,17 +49,20 @@ describe("Install as App's shapes", () => {
       AppInstallRef.safeParse({ target: { ...app, artifactId: "x" }, title: "t" }).success,
     ).toBe(false);
     expect(
-      AppInstallRef.safeParse({ target: { kind: "app", artifactId: app.artifactId }, title: "t" })
+      AppInstallRef.safeParse({ target: { kind: "page", artifactId: app.artifactId }, title: "t" })
         .success,
+    ).toBe(false);
+    expect(
+      AppInstallRef.safeParse({ target: { kind: "made", appId: APP }, title: "t" }).success,
     ).toBe(false);
     expect(AppInstallRef.safeParse({ target: page, title: "   " }).success).toBe(false);
   });
 
-  it("keys a page by its fold key and a published app by its desktop and id", () => {
-    expect(appInstallKey({ kind: "page", foldKey: FOLD, appId: APP })).toBe(FOLD);
-    expect(
-      appInstallKey({ kind: "app", artifactId: "01HZ0000000000000000000000", device: "desk-1" }),
-    ).toBe("artifact:desk-1:01HZ0000000000000000000000");
+  it("keys the thing by its kind and its id", () => {
+    expect(appInstallKey({ kind: "page", appId: APP })).toBe(`page:${APP}`);
+    expect(appInstallKey({ kind: "app", artifactId: "01HZ0000000000000000000000" })).toBe(
+      "app:01HZ0000000000000000000000",
+    );
   });
 
   it("says each state ⋯ draws, and why there is no install", () => {
@@ -106,7 +105,7 @@ describe("Install as App's shapes", () => {
       v: 1,
       host: { bundleId: DESKTOP_APP_ID, path: "/Applications/VibeField.app" },
       server: APP_INSTALL.SERVER_NAME,
-      app: { kind: "page", foldKey: FOLD, appId: APP },
+      app: { kind: "page", appId: APP },
     };
     expect(InstalledAppHostFile.safeParse(file).success).toBe(true);
     expect(InstalledAppHostFile.safeParse({ ...file, v: 2 }).success).toBe(false);

@@ -33,6 +33,7 @@ import {
   sha256Hex,
   targetOf,
 } from "./bundle";
+import { type AppIconPort, faceCarriedBy, NO_APP_ICONS } from "./ports";
 import { readInstalledRecord, writeInstalledRecord } from "./record";
 import type { CodeSigner } from "./signer";
 
@@ -64,15 +65,6 @@ export interface HostFacts {
   /** a development build: its apps take APP_INSTALL.DEV_BUNDLE_ID_PREFIX */
   development: boolean;
 }
-
-/** IN-1's Mac icon file, builder icons' side (a port until it lands): the `.icns` bytes for an app, or null while it
- * has none. With none, the app is written without one and macOS draws its plain app icon. */
-export interface AppIconPort {
-  macIcon(ref: AppInstallRef): Promise<Uint8Array | null>;
-}
-
-/** No icon set yet: every app is written without an icon (IN-1 is builder icons'). */
-export const NO_APP_ICONS: AppIconPort = { macIcon: async () => null };
 
 export interface AppWriterOptions {
   /** the apps folder; made when the first app is written */
@@ -332,11 +324,13 @@ export class AppWriter {
     const nameMoved = !isNameOf(record.name, base);
     const icon = await this.#iconOf(ref);
     const iconDigest = icon === null ? undefined : sha256Hex(icon);
-    const appMoved =
-      JSON.stringify(targetOf(record.target)) !== JSON.stringify(targetOf(ref.target));
-    if (!nameMoved && iconDigest === record.iconDigest && !appMoved && !this.needsRepair(record)) {
-      if (record.title !== ref.title) {
-        this.#records.set(record.key, { ...record, title: ref.title });
+    if (!nameMoved && iconDigest === record.iconDigest && !this.needsRepair(record)) {
+      // the bundle holds the kind and the id alone: a new title, or a field the window passes along, is the record's
+      if (
+        record.title !== ref.title ||
+        JSON.stringify(record.target) !== JSON.stringify(ref.target)
+      ) {
+        this.#records.set(record.key, { ...record, title: ref.title, target: ref.target });
         await this.#save();
       }
       return;
@@ -450,7 +444,7 @@ export class AppWriter {
   ): Promise<InstalledAppRecord> {
     return {
       key: keyOf(ref),
-      target: targetOf(ref.target),
+      target: ref.target,
       title: ref.title,
       name,
       path: await realpath(place),
@@ -474,9 +468,12 @@ export class AppWriter {
     });
   }
 
+  /** The app's Mac icon (ruling 1, R3): the face its row carries (an app's), else the face builder icons deals now (a
+   * page is dealt only when it is installed), drawn as a Mac icon file. */
   async #iconOf(ref: AppInstallRef): Promise<Uint8Array | null> {
     try {
-      return await this.#icons.macIcon(ref);
+      const face = faceCarriedBy(ref) ?? (await this.#icons.dealNow(targetOf(ref.target)));
+      return face === null ? null : await this.#icons.macIcon(face);
     } catch (error) {
       this.#log.warn(
         "desktop.apps.icon_failed",

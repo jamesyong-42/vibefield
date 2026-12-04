@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { APP_INSTALL, type AppInstallTarget } from "@vibefield/contracts";
+import { APP_INSTALL } from "@vibefield/contracts";
+import type { AppTarget } from "./ports";
 
 // IN-3 (2026-12-03; IN-D2 (c)) — what an installed app's bundle holds, as text: pure, so every byte the writer puts on
 // disk is decided here and tested here. The bundle is the one checks C1 and C3 read and ran on this Mac (Claude's own
@@ -128,7 +129,7 @@ export interface HostFileSpec {
   hostBundleId: string;
   hostPath: string;
   server: string;
-  target: AppInstallTarget;
+  target: AppTarget;
 }
 
 /** The host file (contracts `InstalledAppHostFile`), one line of JSON in a fixed key order. */
@@ -141,17 +142,12 @@ export function hostFileOf(spec: HostFileSpec): string {
   })}\n`;
 }
 
-/** The fields of a target that name the app, in a fixed order: what the host file and a comparison read (a window's
- * passthrough fields never reach the disk). */
-export function targetOf(target: AppInstallTarget): AppInstallTarget {
+/** The fields of a target that name the thing, its kind and its id (ruling 1): what the host file holds (a window's
+ * passthrough fields never reach the app's bundle). */
+export function targetOf(target: AppTarget): AppTarget {
   return target.kind === "app"
-    ? { kind: "app", artifactId: target.artifactId, device: target.device }
-    : {
-        kind: "page",
-        foldKey: target.foldKey,
-        appId: target.appId,
-        ...(target.device === undefined ? {} : { device: target.device }),
-      };
+    ? { kind: "app", artifactId: target.artifactId }
+    : { kind: "page", appId: target.appId };
 }
 
 export function sha256Hex(bytes: string | Uint8Array): string {

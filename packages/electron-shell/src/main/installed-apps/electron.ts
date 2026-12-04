@@ -12,8 +12,9 @@ import {
   staysOpenUnbuilt,
   unavailableInstalledApps,
 } from "./index";
+import type { AppIconPort } from "./ports";
 import { codesignSigner } from "./signer";
-import { type AppIconPort, AppWriter } from "./writer";
+import { AppWriter } from "./writer";
 
 // IN-3 and IN-4 (2026-12-03) — Install as App, composed on Electron: the shim server is `app.startAppShimServer`, a
 // launch is LaunchServices' (`shell.openPath`), an uninstall is the system Trash (`shell.trashItem`). The only file of

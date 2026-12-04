@@ -27,22 +27,21 @@ import type { HostFacts } from "../src/main/installed-apps/writer";
 export const APP_ID = "a".repeat(64);
 export const OTHER_APP_ID = "b".repeat(64);
 
-/** A page (a made app) with this title, by its app id on its desktop. */
-export function refOf(title: string, appId = APP_ID, device = "desk-1"): AppInstallRef {
-  return { target: { kind: "page", foldKey: `app:${device}:${appId}`, appId, device }, title };
+/** A page (`index.apps.*`'s row, a made app) with this title, by its app id. */
+export function refOf(title: string, appId = APP_ID): AppInstallRef {
+  return { target: { kind: "page", appId }, title };
 }
 
-/** A published app (an AH artifact) with this title. */
-export function publishedRefOf(
-  title: string,
-  artifactId = "01HZ0000000000000000000000",
-): AppInstallRef {
-  return { target: { kind: "app", artifactId, device: "desk-1" }, title };
+export const ARTIFACT_ID = "01HZ0000000000000000000000";
+
+/** An app (`artifact.*`'s row) with this title, by its artifact id. */
+export function appRefOf(title: string, artifactId = ARTIFACT_ID): AppInstallRef {
+  return { target: { kind: "app", artifactId }, title };
 }
 
-/** The install key of the app `refOf` names (its title never moves it). */
-export function keyOf(appId = APP_ID, device = "desk-1"): string {
-  return appInstallKey(refOf("x", appId, device).target);
+/** The install key of the page `refOf` names (its title never moves it). */
+export function keyOf(appId = APP_ID): string {
+  return appInstallKey(refOf("x", appId).target);
 }
 
 function filesOf(root: string): string[] {

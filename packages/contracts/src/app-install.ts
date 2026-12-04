@@ -1,12 +1,6 @@
 import { z } from "zod";
-import {
-  ARTIFACT_LIMITS,
-  ArtifactId,
-  MADE_APP_FOLD_KEY_CHARS,
-  MadeAppFoldKey,
-  MadeAppId,
-} from "./artifacts";
-import { DESKTOP_APP_ID, MESH_CONTROL_LIMITS } from "./registries";
+import { ARTIFACT_LIMITS, ArtifactId, MadeAppId } from "./artifacts";
+import { DESKTOP_APP_ID } from "./registries";
 
 // IN-3 and IN-4 (2026-12-03; IN-D1 (a), IN-D2 (c), IN-D3 (a), AT-D2 (a)) — Install as App on the Mac. An installed app
 // is a small Mac app of its own in the person's `~/Applications/VibeField Apps`: Electron's own app-shim loader as its
@@ -55,49 +49,36 @@ export type CodeHashHex = z.infer<typeof CodeHashHex>;
 
 const Sha256Hex = z.string().regex(/^[0-9a-f]{64}$/);
 
-/** What an installed app opens, by the shelf's two shapes (AP-D1 (a)): an `app`, published and kept by VibeField (an
- * AH artifact, PB-1: its id and the desktop that owns it), or a `page` an agent presented (a made app: its fold key,
- * the person's identity of it that Keep keys by, and the app on its desktop, what `artifact.open` takes). Main hands
- * it back to the window's one open door as it was given; it never opens anything itself. */
-export const AppInstallTarget = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("app"),
-      artifactId: ArtifactId,
-      device: z.string().min(1).max(MESH_CONTROL_LIMITS.OWNER_CHARS),
-    })
-    .passthrough(),
-  z
-    .object({
-      kind: z.literal("page"),
-      foldKey: MadeAppFoldKey,
-      appId: MadeAppId,
-      device: z.string().min(1).max(MESH_CONTROL_LIMITS.OWNER_CHARS).optional(),
-    })
-    .passthrough(),
+/** The thing an installed app stands for, by the door its row comes from (the lead's ruling 1, 2026-12-04, R1 and R2;
+ * AP-D1 (a) of Apps and Pages): an `app` is a row of the `artifact.*` doors (`ArtifactView`, by its `artifactId`), a
+ * `page` a row of `index.apps.*` (`IndexApp`, a made app, by its `appId`). Both can be installed. This is publish's
+ * `AppTarget` (PB-1/PB-2's union), declared here under the same name and NOT exported, until that one is under this
+ * file: then this declaration goes and the import comes. Main hands the target back to the window's one open door as
+ * it was given (a passthrough field the window adds rides along in main's record); the app's key, its bundle id and
+ * its host file read the kind and the id alone. */
+const AppTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("app"), artifactId: ArtifactId }).passthrough(),
+  z.object({ kind: z.literal("page"), appId: MadeAppId }).passthrough(),
 ]);
-export type AppInstallTarget = z.infer<typeof AppInstallTarget>;
 
-/** The app a window holds, as the strip and the shelf know it: what it opens and its title. */
+/** The app a window holds, as the strip and the shelf know it: what it is and its title. A page's dealt face (R3) is
+ * the installer's to ask for; an app's row may pass its own `icon` along (passthrough). */
 export const AppInstallRef = z
   .object({
-    target: AppInstallTarget,
+    target: AppTarget,
     title: z.string().trim().min(1).max(ARTIFACT_LIMITS.TITLE_CHARS),
   })
   .passthrough();
 export type AppInstallRef = z.infer<typeof AppInstallRef>;
 
-/** An installed app's one key, the same on every start: a page's fold key, or `artifact:<device>:<artifactId>` for a
- * published app (AH's `artifactKey`, prefixed so it never reads as a fold key). Its sha256 names the app's bundle id. */
-export function appInstallKey(target: AppInstallTarget): string {
-  return target.kind === "page" ? target.foldKey : `artifact:${target.device}:${target.artifactId}`;
+/** An installed app's one key, the same on every start: its kind and its id (`app:<artifactId>`, `page:<appId>`). Its
+ * sha256 names the app's bundle id. */
+export function appInstallKey(target: AppInstallRef["target"]): string {
+  return target.kind === "app" ? `app:${target.artifactId}` : `page:${target.appId}`;
 }
 
-/** The longest key `appInstallKey` spells. */
-export const APP_INSTALL_KEY_CHARS = Math.max(
-  MADE_APP_FOLD_KEY_CHARS,
-  "artifact:".length + MESH_CONTROL_LIMITS.OWNER_CHARS + 1 + 26,
-);
+/** The longest key `appInstallKey` spells: `page:` and 64 hex. */
+export const APP_INSTALL_KEY_CHARS = "page:".length + 64;
 
 /** Why Install as App is not offered: `platform`, not on this system (VibeField's Windows and Linux builds install
  * nothing yet); `build`, a build with no app writer (a test harness's run). */
@@ -207,7 +188,7 @@ export const InstalledAppHostFile = z
     v: z.literal(1),
     host: z.object({ bundleId: z.string().min(1), path: z.string().min(1) }).passthrough(),
     server: z.string().min(1),
-    app: AppInstallTarget,
+    app: AppTarget,
   })
   .passthrough();
 export type InstalledAppHostFile = z.infer<typeof InstalledAppHostFile>;
@@ -226,7 +207,7 @@ export type InstalledAppHostFile = z.infer<typeof InstalledAppHostFile>;
 export const InstalledAppRecord = z
   .object({
     key: z.string().min(1).max(APP_INSTALL_KEY_CHARS),
-    target: AppInstallTarget,
+    target: AppTarget,
     title: z.string().min(1).max(ARTIFACT_LIMITS.TITLE_CHARS),
     name: z
       .string()
