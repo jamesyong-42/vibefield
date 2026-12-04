@@ -7,6 +7,7 @@ import {
   MadeAppId,
   MadeAppPreview,
 } from "./artifacts";
+import { DealtIcon } from "./dealt-icons";
 import { isAbsoluteDesktopPath } from "./paths";
 import { PlaceFactsList, PlaceRef, ProjectKey } from "./project-places";
 import {
@@ -1466,6 +1467,9 @@ export type IndexAppsSource = z.infer<typeof IndexAppsSource>;
  *    project's deal index (`ProjectSummary.ink`), the fallback icon's colour (MA-D10 (b)).
  *  - kept, hidden: the person's merged intent for the fold key, joined at this door (slice 3h; absent until then).
  *  - openable: the app has a verified copy, is not hidden, and its desktop can export it.
+ *  - icon: A2 (2026-12-03), the app's dealt icon (`DealtIcon`, dealt-icons.ts), joined at THIS door from the person's
+ *    synced deals and this desktop's drawn pictures, never replicated. Absent: not dealt yet, or a deal this build
+ *    cannot read; a reader draws today's icon. A replicated row that carries one is read as carrying none.
  * *Corrected 2026-11-13 (James, 01:29:54Z: Hide dropped):* `hidden` is retired: no door sets it, and `openable` is a
  * verified copy on a desktop that can export it.
  *  - openedAt (A3, 2026-12-03; AP-D8 (a), Recent is what you opened last): the person's last open of the app from any
@@ -1485,6 +1489,7 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
     /** Retired 2026-11-13 (Hide dropped): never set. */
     hidden: z.literal(true).optional(),
     openable: z.boolean(),
+    icon: DealtIcon.optional().catch(undefined),
   })
   .passthrough();
 export type IndexApp = z.infer<typeof IndexApp>;

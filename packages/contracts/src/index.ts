@@ -12,6 +12,7 @@ export * from "./app-install";
 export * from "./artifacts";
 export * from "./compose";
 export * from "./custody";
+export * from "./dealt-icons";
 export * from "./desk-kinds";
 export * from "./devices";
 export * from "./doclane";

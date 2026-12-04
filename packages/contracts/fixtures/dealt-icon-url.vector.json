@@ -1,0 +1,63 @@
+{
+  "//": "A2 (2026-12-03) \u2014 where a dealt picture is (`dealtIconUrl`, dealt-icons.ts): the previews serve's root, `icons/v<ENGINE>/`, the variant (`<pattern>.<palette>`, and `.<glyph>` when it wears one) and the size's file. A base that is not a root https URL in AH's port range, or a size that is not served, derives nothing (null). `sizeFor` is `dealtIconSizeFor`: the smallest served size at or above what is shown, else the largest. Every reader derives the same address from these.",
+  "engine": 1,
+  "sizes": [64, 128, 256, 512],
+  "cases": [
+    {
+      "previewsBase": "https://studio.tail1234.ts.net:14211/",
+      "face": {
+        "pattern": "wormhole",
+        "palette": "saturn-blue"
+      },
+      "px": 128,
+      "url": "https://studio.tail1234.ts.net:14211/icons/v1/wormhole.saturn-blue/128.png"
+    },
+    {
+      "previewsBase": "https://studio.tail1234.ts.net:14211",
+      "face": {
+        "pattern": "contour",
+        "palette": "champagne"
+      },
+      "px": 64,
+      "url": "https://studio.tail1234.ts.net:14211/icons/v1/contour.champagne/64.png"
+    },
+    {
+      "previewsBase": "https://mini.tail1234.ts.net:19999/",
+      "face": {
+        "pattern": "mobius",
+        "palette": "golden-rings",
+        "glyph": "globe"
+      },
+      "px": 512,
+      "url": "https://mini.tail1234.ts.net:19999/icons/v1/mobius.golden-rings.globe/512.png"
+    },
+    {
+      "previewsBase": "https://studio.tail1234.ts.net:14211/previews/",
+      "face": {
+        "pattern": "night",
+        "palette": "prism"
+      },
+      "px": 128,
+      "url": null
+    },
+    {
+      "previewsBase": "http://studio.tail1234.ts.net:14211/",
+      "face": {
+        "pattern": "night",
+        "palette": "prism"
+      },
+      "px": 128,
+      "url": null
+    },
+    {
+      "previewsBase": "https://studio.tail1234.ts.net:14211/",
+      "face": {
+        "pattern": "night",
+        "palette": "prism"
+      },
+      "px": 100,
+      "url": null
+    }
+  ],
+  "sizeFor": [[1, 64], [64, 64], [65, 128], [180, 256], [256, 256], [257, 512], [2048, 512]]
+}

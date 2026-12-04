@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import {
   ARTIFACT_PREVIEW_LIMITS,
   type CallerContext,
+  DEALT_ICON,
   SHELL_PROVIDER_METHODS,
   type ShellClientProviderMethod,
   ShellDialogPickFileParams,
@@ -10,6 +11,8 @@ import {
   ShellDialogPickFolderResult,
   ShellDialogSaveFileParams,
   ShellDialogSaveFileResult,
+  ShellIconsDrawParams,
+  ShellIconsDrawResult,
   type ShellInternalProviderMethod,
   ShellOpenExternalParams,
   ShellOpenExternalResult,
@@ -162,6 +165,13 @@ const METHOD_CONTRACTS: Record<ShellProviderMethod, MethodContract> = {
     input: ShellOpenMadeAppParams,
     output: ShellOpenMadeAppResult,
     deadlineMs: OPEN_EXTERNAL_DEADLINE_MS,
+  },
+  // A2 (2026-12-03) — one dealt icon drawn in main's hidden window (internal; only the
+  // dealt-icon service dispatches it). Every size of one set is one call.
+  "shell.icons.draw": {
+    input: ShellIconsDrawParams,
+    output: ShellIconsDrawResult,
+    deadlineMs: DEALT_ICON.DRAW_DEADLINE_MS,
   },
 };
 

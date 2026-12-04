@@ -1,0 +1,8 @@
+{
+  "//": "A2 (2026-12-03) \u2014 `shell.icons.draw`: draw one picture, every size of one set, into main's own folder (no bytes ride the call).",
+  "face": {
+    "pattern": "equipotential",
+    "palette": "malachite"
+  },
+  "set": "served"
+}

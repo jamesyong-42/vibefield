@@ -40,6 +40,10 @@
     "artifacts",
     "made-previews"
   ],
+  "ARTIFACT_DEALT_ICONS_DIR": [
+    "artifacts",
+    "dealt-icons"
+  ],
   "AUDIT_DIR": [
     "audit"
   ],

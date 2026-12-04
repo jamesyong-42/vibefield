@@ -1,0 +1,6 @@
+{
+  "//": "A2 (2026-12-03) \u2014 one app's deal as the settings document keeps it under `madeApps.dealt`, keyed by the sha256 of its fold key (`DealtIconDeal`).",
+  "pattern": "print",
+  "palette": "oxblood",
+  "at": 1793836806000
+}

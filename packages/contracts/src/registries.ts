@@ -777,6 +777,25 @@ export const MADE_APP_LIMITS = {
   OPENED: 64,
 } as const;
 
+/** A2 (2026-12-03; AP-D2 (a), AP-D3 (a)) — an app's dealt icon: one of the deck's patterns in one of its palettes
+ * (dealt-icons.ts), drawn by a Mac and served beside the previews. TS-only: no native reader.
+ *  - ENGINE: the drawing's version. It is in every picture's path, so a picture's address never changes its bytes
+ *    and a new engine draws every picture again under a new path.
+ *  - SIZES: the served squares, in pixels: a reader asks for the smallest one at or above what it shows
+ *    (`dealtIconSizeFor`).
+ *  - MAC_SIZES: the Mac icon file's drawings (IN-1), on the Mac's own icon grid: Electron main's alone, never served.
+ *  - DIR: the folder under the previews serve's root that holds the served pictures.
+ *  - DRAW_DEADLINE_MS: how long one drawing (every size of one picture) may take in the shell before it is a failure.
+ *  - DRAW_RETRY_MS: how long a picture whose drawing failed waits before this desktop asks for it again. */
+export const DEALT_ICON = {
+  ENGINE: 1,
+  SIZES: [64, 128, 256, 512],
+  MAC_SIZES: [16, 32, 64, 128, 256, 512, 1024],
+  DIR: "icons",
+  DRAW_DEADLINE_MS: 20_000,
+  DRAW_RETRY_MS: 10 * 60_000,
+} as const;
+
 /** MA-1a (MA-L10, honest states) — `artifact.open`'s refusals, INDEX_TICKET's pattern: `UnavailableDetails.service`
  * and the states a reader branches on (`MadeAppOpenRefusal`, artifacts.ts). Each is a contract string, never a
  * sentence, and names the desktop it is about (`device`) when the open was forwarded there.
@@ -2767,6 +2786,11 @@ export const LAYOUT = {
    * live-artifact previews. After each capture fieldd hard-links the JPEG from ARTIFACT_PREVIEWS_DIR into
    * `made-previews/<previewId>/thumbnail.jpg` (`fs.link`, never a read), and removes a hidden app's link. */
   ARTIFACT_MADE_PREVIEWS_DIR: ["artifacts", "made-previews"],
+  /** A2 (2026-12-03) — where Electron main writes the dealt icons it draws (`shell.icons.draw`):
+   * `dealt-icons/v<ENGINE>/<variant>/<px>.png` for the served squares, and `.../<variant>/mac/<px>.png` for the Mac
+   * icon file's drawings (IN-1). Main's own folder, never served: fieldd hard-links the served squares into
+   * `made-previews/icons/v<ENGINE>/<variant>/` (`fs.link`, never a read), as it links a preview. */
+  ARTIFACT_DEALT_ICONS_DIR: ["artifacts", "dealt-icons"],
   AUDIT_DIR: ["audit"],
   PLUGINS_INSTALLED_DIR: ["plugins", "installed"],
   /** Item 431 — fieldd's plugin files under the data root, spelled here once: its install

@@ -1165,6 +1165,11 @@ export const SHELL_INTERNAL_PROVIDER_METHODS = [
   // page's digest, never a path, so main opens one file of one folder it
   // derives itself and nothing a caller could spell.
   "shell.openMadeApp",
+  // A2 (2026-12-03) — draw one dealt icon (`ShellIconsDrawParams`, dealt-icons.ts)
+  // in main's own hidden window and write it under ARTIFACT_DEALT_ICONS_DIR.
+  // Internal: only fieldd's dealt-icon service dispatches it, naming a deal it
+  // holds; no bytes ride it (EL2), and fieldd links what it serves.
+  "shell.icons.draw",
 ] as const;
 export const SHELL_PROVIDER_METHODS = [
   ...SHELL_CLIENT_PROVIDER_METHODS,

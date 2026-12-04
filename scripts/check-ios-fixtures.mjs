@@ -523,6 +523,9 @@ const requiredMirrors = [
       "index-apps.mesh.json",
       // item 588 (2026-11-19): each row's preview state, as the About reads it
       "index-apps.preview-states.json",
+      // A2 (2026-12-03): each row's dealt icon, and where its picture is (the kit derives the same address)
+      "index-apps.dealt-icons.json",
+      "dealt-icon-url.vector.json",
       "error-data.apps-export-unbuilt.json",
       "error-data.apps-not-kept.json",
       "error-data.apps-reading.json",
