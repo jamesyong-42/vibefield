@@ -11,6 +11,11 @@
 // It writes the PNGs and, for the side-by-side against the overlay's GLSL (risk R7 of the slice's design), the exact
 // rows, block and atlas the pass uploaded, beside the bare still's bytes, into `AT_WORK_STILLS_OUT` (default:
 // `.vibefield-still/at-work`, gitignored). Host-bound and out of CI, as every still here: `pnpm still` runs it.
+// R7: once `scripts/at-work-overlay.mjs` has drawn those jobs with the GLSL (Electron, offscreen), the next run lays each
+// overlay over the bare still as the window's compositor does and sets it beside the pass's still: three-ups (old | new
+// | difference × 16) and their numbers. The overlay is drawn twice: at its shipped mean light (0.71) and at full light,
+// the gobo a still's mat reads with no plate — so the light, the one intended difference, is told apart from the port.
+// The two will not be equal (the compositor's own 8 bits; f32 against the GL's), and the run says by how much.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -335,6 +340,117 @@ describe("the at-work marks' host pass, drawn on Dawn through ICE's still door (
       }
       const golden = JSON.parse(readFileSync(GOLDEN, "utf8")) as Record<string, string>;
       expect(sha(marked.rgba), `the ${theme} still against its golden`).toBe(golden[theme]);
+    },
+  );
+});
+
+/** One overlay laid over the bare still as the window's compositor lays a premultiplied layer, in 8 bits: c + d(1 − a). */
+function composite(bare: Uint8Array, overlay: Uint8Array): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(bare.length);
+  for (let k = 0; k < bare.length; k += 4) {
+    const keep = (255 - (overlay[k + 3] ?? 0)) / 255;
+    for (let c = 0; c < 3; c += 1)
+      out[k + c] = Math.round((overlay[k + c] ?? 0) + (bare[k + c] ?? 0) * keep);
+    out[k + 3] = 255;
+  }
+  return out;
+}
+
+/** Two stills' differences: the largest channel's, the pixels past 1, 2 and 8, the mean over the pixels that differ. */
+function difference(a: Uint8Array, b: Uint8Array) {
+  let max = 0;
+  let past1 = 0;
+  let past2 = 0;
+  let past8 = 0;
+  let differ = 0;
+  let sum = 0;
+  for (let k = 0; k < a.length; k += 4) {
+    let most = 0;
+    for (let c = 0; c < 3; c += 1)
+      most = Math.max(most, Math.abs((a[k + c] ?? 0) - (b[k + c] ?? 0)));
+    max = Math.max(max, most);
+    if (most > 0) {
+      differ += 1;
+      sum += most;
+    }
+    if (most > 1) past1 += 1;
+    if (most > 2) past2 += 1;
+    if (most > 8) past8 += 1;
+  }
+  return { max, past1, past2, past8, differ, mean: differ === 0 ? 0 : sum / differ };
+}
+
+/** old | new | |old − new| × 16, side by side. */
+function threeUp(width: number, height: number, old: Uint8Array, now: Uint8Array) {
+  const rgba = new Uint8Array(width * 3 * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const k = (y * width + x) * 4;
+      const row = y * width * 3;
+      for (let c = 0; c < 4; c += 1) {
+        rgba[(row + x) * 4 + c] = old[k + c] ?? 0;
+        rgba[(row + width + x) * 4 + c] = now[k + c] ?? 0;
+        rgba[(row + 2 * width + x) * 4 + c] =
+          c === 3 ? 255 : Math.min(255, Math.abs((old[k + c] ?? 0) - (now[k + c] ?? 0)) * 16);
+      }
+    }
+  }
+  return { width: width * 3, height, rgba };
+}
+
+/** What the overlay's run says it drew: each job's sha-256 and its host. */
+const OVERLAY_DRAWN = join(OUT, "overlay-drawn.json");
+const overlayDrawn = existsSync(OVERLAY_DRAWN)
+  ? (JSON.parse(readFileSync(OVERLAY_DRAWN, "utf8")) as {
+      readonly electron: string;
+      readonly chrome: string;
+      readonly renderer: string;
+      readonly jobs: Readonly<Record<string, string>>;
+    })
+  : null;
+
+describe("R7 — the pass beside the overlay's GLSL, drawn from the same rows (GP-6c)", () => {
+  it.each(["light", "dark"] as const)(
+    "sets the %s still beside the overlay laid over the bare still: the port close, the light the difference",
+    (theme) => {
+      if (overlayDrawn === null) {
+        console.info(
+          `R7 (${theme}): no overlay drawn in ${OUT} — run scripts/at-work-overlay.mjs, then this again`,
+        );
+        return;
+      }
+      const bare = readFileSync(join(OUT, `${theme}-bare.rgba`));
+      const now = readFileSync(join(OUT, `${theme}-marks.rgba`));
+      const width = SIZE.width * DPR;
+      const height = SIZE.height * DPR;
+      const numbers: Record<string, ReturnType<typeof difference>> = {};
+      for (const variant of ["shipped", "lit"] as const) {
+        const name = `${theme}-overlay-${variant}`;
+        // the overlay must be the very job this run wrote, never a stale one
+        const job = readFileSync(join(OUT, `${name}.json`), "utf8");
+        expect(overlayDrawn.jobs[name], `${name} drawn from this run's job`).toBe(
+          createHash("sha256").update(job).digest("hex"),
+        );
+        const old = composite(bare, readFileSync(join(OUT, `${name}.rgba`)));
+        numbers[variant] = difference(old, now);
+        writeFileSync(
+          join(OUT, `${theme}-r7-${variant}.png`),
+          stillPng(threeUp(width, height, old, now)),
+        );
+      }
+      writeFileSync(
+        join(OUT, `${theme}-r7.json`),
+        JSON.stringify(
+          { theme, host: gpu.host, overlay: overlayDrawn, numbers, size: { width, height } },
+          null,
+          2,
+        ),
+      );
+      console.info(`R7 (${theme}): ${JSON.stringify(numbers)}`);
+      // the light is the one intended difference: at full light the overlay is nearer the pass than at its constant
+      expect(must(numbers.lit ?? null, "lit").past8).toBeLessThanOrEqual(
+        must(numbers.shipped ?? null, "shipped").past8,
+      );
     },
   );
 });
