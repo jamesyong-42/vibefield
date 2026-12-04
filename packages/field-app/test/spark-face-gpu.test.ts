@@ -46,7 +46,7 @@ const hasWord = (text: string, word: string): boolean =>
 
 describe("GP-5a — the spark face's WGSL is the engine's shader", () => {
   it("names every number Engine.render sets: the rows and palettes as buffers, the rest from the target's slot", () => {
-    const set = [...ENGINE.matchAll(/gl\.uniform\w+\(P\.u\.(\w+)/gu)].map(([, name]) => name);
+    const set = [...ENGINE.matchAll(/gl\.uniform\w+\(P\.u\.(\w+)/gu)].map(([, name]) => name ?? "");
     const declared = [...`${glsl("VS")}\n${glsl("FS")}`.matchAll(/uniform \w+ ([^;]+);/gu)].flatMap(
       ([, names]) => (names ?? "").split(",").map((name) => name.trim().replace(/\[.*$/u, "")),
     );
