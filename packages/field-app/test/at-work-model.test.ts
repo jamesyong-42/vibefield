@@ -48,6 +48,7 @@ import {
   type AtWorkStroke,
   atWorkBand,
   atWorkBarClear,
+  atWorkBoardGesture,
   atWorkBoardWake,
   atWorkChipAt,
   atWorkInkScale,
@@ -1123,6 +1124,59 @@ describe("rest — a frame only while a mark moves", () => {
     const asleep = hold(land([row("a", "needs-you", 1)]), [row("a", "needs-you", 1)], 16, 2_300);
     const open = hold(land([row("b", "open", 1)]), [row("b", "open", 1)], 16, 2_300);
     expect(atWorkBoardWake([open, asleep], 2_300)).toEqual({ raf: false, at: 2_400 });
+  });
+});
+
+describe('the ink at work is no gesture (DESIGN.md §6 "At rest", GP-8)', () => {
+  it("moves while its agent reads or acts, and once landed and settled nothing on the mark makes a gesture", () => {
+    for (const work of ["reading", "acting"] as const) {
+      const state = hold(land([row("a", work, 1)]), [row("a", work, 1)], 16, 3_000);
+      expect(state.moving, work).toBe(true);
+      expect(state.gesture, work).toBe(false);
+      expect(atWorkBoardWake([state], 3_000)).toEqual({ raf: true, at: 3_000 });
+      expect(atWorkBoardGesture([state], 3_000), work).toBe(false);
+    }
+  });
+
+  it("is a gesture while a mark arrives, and while it leaves", () => {
+    const arriving = stepAtWork(undefined, at([row("a", "reading", 1)], 0));
+    expect(arriving.moving).toBe(true);
+    expect(arriving.gesture).toBe(true);
+    const settled = hold(arriving, [row("a", "reading", 1)], 16, 3_000);
+    expect(settled.gesture).toBe(false);
+    const leaving = stepAtWork(settled, at([], 3_016));
+    expect(leaving.moving).toBe(true);
+    expect(leaving.gesture).toBe(true);
+    expect(atWorkBoardGesture([leaving], 3_016)).toBe(true);
+  });
+
+  it("is a gesture while a ring lasts and at a timer's time, and none between rings", () => {
+    const open = hold(land([row("a", "open", 1)]), [row("a", "open", 1)], 16, 1_000);
+    const asked = [row("a", "needs-you", 2)];
+    const first = hold(open, asked, 1_000, 1_100);
+    expect(first.gesture).toBe(true);
+    const between = hold(first, asked, 1_116, 3_300);
+    expect(between.moving).toBe(false);
+    expect(between.gesture).toBe(false);
+    expect(atWorkBoardGesture([between], 3_300)).toBe(false);
+    // the ring's own time has come: its frame is a gesture's
+    expect(atWorkBoardGesture([between], 3_400)).toBe(true);
+  });
+
+  it("is a gesture for the board while a spark's live star is on its stage, and when one of two marks makes one", () => {
+    const chat = chatList("reviewing");
+    const on = { sparkStatus: chat.sparkStatus };
+    const own = [row("own", "open", 1, { spark: SPARK })];
+    const rest = hold(land(own, 0, on), own, 16, 1_000, on);
+    chat.set("thinking");
+    const touched = stepAtWork(rest, at(own, 1_016, on));
+    expect(touched.gesture).toBe(false);
+    expect(touched.marks.stageLive).toBe(true);
+    expect(atWorkBoardGesture([touched], 1_016)).toBe(true);
+    const reading = hold(land([row("a", "reading", 1)]), [row("a", "reading", 1)], 16, 3_000);
+    const arriving = stepAtWork(undefined, at([row("b", "reading", 1)], 3_000));
+    expect(atWorkBoardGesture([reading], 3_000)).toBe(false);
+    expect(atWorkBoardGesture([reading, arriving], 3_000)).toBe(true);
   });
 });
 

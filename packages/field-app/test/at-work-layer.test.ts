@@ -58,6 +58,7 @@ import {
 } from "../src/field/desk/at-work/at-work-ink";
 import {
   AT_WORK_FOCUS,
+  AT_WORK_INK_PACE,
   AT_WORK_LAYER,
   AT_WORK_PACE,
   type AtWorkCells,
@@ -520,6 +521,36 @@ describe("the layer runs no loop: what moves outside a frame wakes the desk (DES
     const wakes = desk.counts.deskWakes;
     layer.touch();
     expect(desk.counts.deskWakes).toBe(wakes + 1);
+    layer.dispose();
+  });
+
+  it("asks the next frame at the ink's pace while only the ink at work moves, and at the gesture's while anything else does (GP-8)", () => {
+    const { c, seams } = harness();
+    const layer = createAtWorkLayer(seams);
+    mounted(layer);
+    expect(AT_WORK_PACE).toBe(12.5);
+    expect(AT_WORK_INK_PACE).toBeCloseTo((7 / 8) * (1000 / 30), 9);
+    // between a 120 Hz display's third vsync and its fourth, and under a 60 Hz display's second
+    expect(AT_WORK_INK_PACE).toBeGreaterThan(3 * (1000 / 120) + 2);
+    expect(AT_WORK_INK_PACE).toBeLessThan(4 * (1000 / 120) - 2);
+    // a mark already at work when the feed began: it lands, and its ink runs
+    const reading = sceneOf(boardOf({ [KEY]: [row("r1", "reading")] }));
+    let last = passFrame(layer, reading, c.now);
+    while (c.now < 3_000) {
+      c.now += 16;
+      last = passFrame(layer, reading, c.now);
+    }
+    expect(last.due).toBe(c.now + AT_WORK_INK_PACE);
+    // a second agent arrives on it: a gesture, at its pace, until it has settled
+    const joined = sceneOf(boardOf({ [KEY]: [row("r1", "reading"), row("r2", "acting")] }, false));
+    c.now += 16;
+    last = passFrame(layer, joined, c.now);
+    expect(last.due).toBe(c.now + AT_WORK_PACE);
+    while (c.now < 8_000) {
+      c.now += 16;
+      last = passFrame(layer, joined, c.now);
+    }
+    expect(last.due).toBe(c.now + AT_WORK_INK_PACE);
     layer.dispose();
   });
 

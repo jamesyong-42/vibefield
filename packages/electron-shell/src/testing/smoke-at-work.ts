@@ -15,9 +15,10 @@
 //           past its stroke's widest wobble: the window's own capture there is brighter than with the board cleared;
 //   REST  — the M5 row, with the wind stilled: an open mark settled, then 3 s looked at every 50 ms — the desk asleep
 //           at every look, its steps, the steps its timer started, its submits, the pass's draws and the layer's
-//           frames grown by 0; then a reading row is drawn in the desk's frames, paced: its draws grow, and the pass's
-//           draws and the desk's submits stay at the pass's pace (one a 12.5 ms at most, and a slack; the desk's steps
-//           are the engine's own and are printed, not judged). Every delta is printed, and a red names its counter;
+//           frames grown by 0; then a reading row is drawn in the desk's frames at the INK's pace (GP-8): once its turn
+//           has settled its draws grow, and the pass's draws and the desk's submits stay at about 30 a second (one a
+//           29.17 ms at most, and a slack; the desk's steps are the engine's own and are printed, not judged). Every
+//           delta is printed, and a red names its counter;
 //   RING  — a needs-you row over 5 s: the pass draws its rings, the desk's own timer woke it for them at least twice
 //           (a ring every 2.4 s) and it fell asleep between them;
 //   COVER — a cover up for 2 s over a reading row: the pass draws nothing, the verdict "cover";
@@ -54,10 +55,12 @@ export const AT_WORK_SMOKE = {
   settleMs: 2_000,
   restMs: 3_000,
   lookMs: 50,
-  /** a reading row's window after REST: the pass draws at its pace (field-app's `AT_WORK_PACE`, 0.75 of a 60 Hz frame),
-   * its draws and the desk's submits at most one a pace and the slack */
+  /** a reading row's window after REST, taken once its turn has settled: the ink at work is drawn at its own pace
+   * (GP-8; field-app's `AT_WORK_INK_PACE`, seven eighths of a thirtieth of a second), the pass's draws and the desk's
+   * submits at most one a pace and the slack */
+  inkSettleMs: 700,
   movingMs: 1_000,
-  paceMs: 12.5,
+  paceMs: (7 / 8) * (1_000 / 30),
   paceSlack: 6,
   /** RING: the window, and the desk's own timer wakes and sleeps it holds (a ring every 2.4 s) */
   ringMs: 5_000,
@@ -210,9 +213,9 @@ export function judgeRest(looks: readonly RestLook[]): string[] {
   return problems;
 }
 
-/** REST, then: a reading row is drawn in the desk's frames at the pass's pace — its draws grow, and neither the pass's
- * draws nor the desk's submits pass one a pace (and the slack). What is PRESENTED is what costs, so that is what is
- * held (GP-6f, 2026-12-04). The desk's steps are said, never judged: they are the engine's own (ICE's loop steps on
+/** REST, then: a reading row is drawn in the desk's frames at the ink's pace (GP-8: about 30 a second) — its draws grow,
+ * and neither the pass's draws nor the desk's submits pass one a pace (and the slack). What is PRESENTED is what costs,
+ * so that is what is held (GP-6f, 2026-12-04). The desk's steps are said, never judged: they are the engine's own (ICE's loop steps on
  * every display frame until three quiet steps in a row, and a pass due again within a pace never lets it count three:
  * 120 steps for 60 draws a second on a 120 Hz display). */
 export function judgeMoving(a: RestLook, b: RestLook, ms: number): string[] {
@@ -621,10 +624,11 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     }
     looks.push(await look());
     row("REST", judgeRest(looks));
-    // a reading row: drawn in the desk's frames at the pass's pace
+    // a reading row: once its turn has settled, drawn in the desk's frames at the ink's pace
+    await mark([rowOf(run, "reading", next())]);
+    await sleep(AT_WORK_SMOKE.inkSettleMs);
     const a = await look();
     const movedAt = Date.now();
-    await mark([rowOf(run, "reading", next())]);
     await sleep(AT_WORK_SMOKE.movingMs);
     const b = await look();
     row("REST", judgeMoving(a, b, Date.now() - movedAt));

@@ -24,6 +24,7 @@ import {
   type AtWorkMarks,
   type AtWorkObjectState,
   type AtWorkStar,
+  atWorkBoardGesture,
   atWorkBoardWake,
   type ScreenFrame,
   stepAtWork,
@@ -106,10 +107,19 @@ export const AT_WORK_LAYER = {
   perSecond: 60,
   /** …the next at this share of the period after the last, so a 120 Hz display draws every second vsync */
   lead: 0.75,
+  /** GP-8 (2026-12-04; DESIGN.md §6 "At rest"): while all that moves is the ink at work, about this many a second… */
+  inkPerSecond: 30,
+  /** …the next at this share of ITS period. Three quarters of a thirtieth is exactly a 120 Hz display's third vsync,
+   * and the pace would fall between 30 and 40; seven eighths lies between its third and its fourth, and under a 60 Hz
+   * display's second */
+  inkLead: 0.875,
 } as const;
 
-/** GP-6c: how long after a frame a moving mark asks for the next, ms: `0.75 × (1000 / 60)`, 12.5. */
+/** GP-6c: how long after a frame a mark making a GESTURE asks for the next, ms: `0.75 × (1000 / 60)`, 12.5. */
 export const AT_WORK_PACE = AT_WORK_LAYER.lead * (1000 / AT_WORK_LAYER.perSecond);
+
+/** GP-8: how long after a frame the ink at work asks for the next, ms: `0.875 × (1000 / 30)`, about 29.17. */
+export const AT_WORK_INK_PACE = AT_WORK_LAYER.inkLead * (1000 / AT_WORK_LAYER.inkPerSecond);
 
 /** Item 550 (2026-11-18): while anything is in hand every other object's marks dim with the out-of-focus desk, at the
  * hand's own pace as the desk's blur and dim go (ICE's `HOLD`): over 560 ms as it is picked up and back over 440 ms as
@@ -594,9 +604,10 @@ export function stepAtWorkPlaced(
 }
 
 /** GP-6c, GP-6e (2026-12-04): when the marks on screen next ask the desk for a frame after one drawn at `now` — the
- * next at `AT_WORK_PACE` while one moves or a dim eases (a live star moves only while a stage draws it, `staged`), else
- * the next timed change (a ring, a chip's end, a bud), else Infinity: a still mark, or none on screen, costs no frame.
- * The pass's `due` and the DOM form's registered wake. PURE but for `memory`. */
+ * next at `AT_WORK_PACE` while one makes a gesture or a dim eases (a live star moves only while a stage draws it,
+ * `staged`), at `AT_WORK_INK_PACE` while all that moves is the ink at work (GP-8), else the next timed change (a
+ * ring, a chip's end, a bud), else Infinity: a still mark, or none on screen, costs no frame. The pass's `due` and the
+ * DOM form's registered wake. PURE but for `memory`. */
 export function atWorkDue(
   memory: AtWorkMemory,
   shown: readonly AtWorkDrawnObject[],
@@ -610,8 +621,9 @@ export function atWorkDue(
     return [staged ? state : atWorkWithoutStage(state)];
   });
   const wake = atWorkBoardWake(on, now);
-  if (wake.raf || shown.some((d) => atWorkFocusFading(memory.focus, d.key, now)))
-    return now + AT_WORK_PACE;
+  const dimming = shown.some((d) => atWorkFocusFading(memory.focus, d.key, now));
+  if (dimming || (wake.raf && atWorkBoardGesture(on, now))) return now + AT_WORK_PACE;
+  if (wake.raf) return now + AT_WORK_INK_PACE;
   return wake.at ?? Number.POSITIVE_INFINITY;
 }
 
