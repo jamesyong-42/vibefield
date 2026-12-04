@@ -1,32 +1,35 @@
-// Item 550 (2026-11-18) — AT WORK ON THE MAT, IN THE PRODUCT (smoke:canvas; DESIGN.md §8 "At work on the mat", §6 "At
-// work on the mat" and M5, §2.10 "the desk is a stage"). No agent feeds a smoke's applier, so the rows hand the
-// window's at-work store a fixture through the page's smoke-only door (`?atWorkFixture=1`:
-// `__vfDesk.atWorkFixture(objects, sparks)`, the board this mount shows, as the applier publishes a feed's) on one of
-// the seeded objects, its spark lent a face seed and a status as Chat's list would hold them (a smoke's window reads no
-// spark of its own), and read the layer back through the desk door (`__vfDesk.atWork()`). While a fixture stands the
-// store takes no write of the applier's own (a feed's snapshot, its end, a reconnect): each is held back and counted
-// (`atWork().held`), and the count is printed, never judged, so no row is judged on a board the applier replaced:
-//   DRAW  — a reading row is drawn within two frames: the draws grow, the GL form, its object on screen, the window's
-//           ONE at-work context, and none before the row (the context is the first mark's, never the mount's or the
-//           read's). By night an acting row's light lies on the bare mat past its stroke's widest wobble: the window's
-//           own capture there is brighter than with the layer hidden (the light composed over a desk the layer cannot
-//           read);
+// Item 550 (2026-11-18); GP-6e (2026-12-04) — AT WORK ON THE MAT, IN THE PRODUCT (smoke:canvas; DESIGN.md §8 "At work
+// on the mat", §6 "At work on the mat" and M5, §2.10 "the desk is a stage"). The marks are drawn by their pass in the
+// desk's own frame (ICE's host pass); a spark's live star on its own stage over the desk. No agent feeds a smoke's
+// applier, so the rows hand the window's at-work store a fixture through the page's smoke-only door
+// (`?atWorkFixture=1`: `__vfDesk.atWorkFixture(objects, sparks)`, the board this mount shows, as the applier publishes
+// a feed's) on one of the seeded objects, its spark lent a face seed and a status as Chat's list would hold them (a
+// smoke's window reads no spark of its own), and read the layer back through the desk door (`__vfDesk.atWork()`) and
+// the desk's rest (`__vfDesk.rest()`). While a fixture stands the store takes no write of the applier's own (a feed's
+// snapshot, its end, a reconnect): each is held back and counted (`atWork().held`), and the count is printed, never
+// judged, so no row is judged on a board the applier replaced:
+//   DRAW  — the desk is asked for the marks' pass at the first mark, never before it; the first mark is never a blank
+//           (within two frames of its row it is shown, in the DOM form while the pass is being made); the pass is ready
+//           within its bound; then a row's change is drawn in the desk's own frame within two frames: the pass's
+//           draws grow, the pass's form, its object on screen. By night an acting row's light lies on the bare mat
+//           past its stroke's widest wobble: the window's own capture there is brighter than with the board cleared;
 //   REST  — the M5 row, with the wind stilled: an open mark settled, then 3 s looked at every 50 ms — the desk asleep
-//           at every look, its steps and its submits grown by 0, the overlay's draws, rAFs and timers grown by 0; then
-//           a reading row draws on the overlay's own frames while the desk's steps stay where they were (the
-//           reflector's `always` adds no flush of its own). Every delta is printed, and a red names its counter;
-//   RING  — a needs-you row over 5 s: the desk's steps grow by 0, the overlay's draws by more, and its timer woke it at
-//           least twice (a ring every 2.4 s, the layer asleep between);
-//   COVER — a cover up for 2 s over a reading row: the overlay draws nothing, its verdict "cover";
+//           at every look, its steps, the steps its timer started, its submits, the pass's draws and the layer's
+//           frames grown by 0; then a reading row is drawn in the desk's frames, paced: its draws grow, and the desk's
+//           steps stay at the pass's pace (one a 12.5 ms at most, and a slack). Every delta is printed, and a red names
+//           its counter;
+//   RING  — a needs-you row over 5 s: the pass draws its rings, the desk's own timer woke it for them at least twice
+//           (a ring every 2.4 s) and it fell asleep between them;
+//   COVER — a cover up for 2 s over a reading row: the pass draws nothing, the verdict "cover";
 //   STAGE — a spark's own reading row, its status lent: its live star is drawn on the desk's stage while it reads; then
 //           open, and nobody touches it: from the desk's 8 s ambient and a slack on, no stage frame over 1 s, and the
 //           stage let go;
-//   DOM   — the page loaded again with `?atWorkGl=0` (the layer's context made with no WebGL2): one `.vf-atwork-frame`
-//           a marked object, each stroke a computed width above 0 in a colour that is not transparent, no GL draw and
-//           no context; then the page loaded back with its own doors.
+//   DOM   — the page loaded again with `?atWorkPass=0` (no desk asked for the pass): one `.vf-atwork-frame` a marked
+//           object, each stroke a computed width above 0 in a colour that is not transparent, the pass never asked
+//           and nothing drawn by it; then the page loaded back with its own doors.
 // And in the GPU-less modes (`atWorkGpuLessRows`, smoke:canvas:no-gpu and smoke:canvas:no-webgpu): the layer hidden
-// with the desk ("desk"), drawing nothing, making no context, and no `.vf-atwork` element visible beside the card.
-// `--at-work` beside `--smoke-canvas` runs these rows alone after the boot.
+// with the desk ("desk"), drawing nothing, the pass never asked, no stage, and no `.vf-atwork` element visible beside
+// the card. `--at-work` beside `--smoke-canvas` runs these rows alone after the boot.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
@@ -39,19 +42,24 @@ export const AT_WORK_FLAG = "--at-work";
 
 /** Item 550 (2026-11-18): the rows' numbers (DESIGN.md §6 "At work on the mat", §8). */
 export const AT_WORK_SMOKE = {
-  /** the page's smoke-only doors (field-app's `AT_WORK_FIXTURE`, `AT_WORK_GL_SWITCH`), restated: the shell imports no
-   * field-app module */
+  /** the page's smoke-only doors (field-app's `AT_WORK_FIXTURE`, `AT_WORK_PASS_SWITCH`), restated: the shell imports
+   * no field-app module */
   fixtureDoor: "atWorkFixture",
-  glDoor: "atWorkGl",
-  /** a mark is drawn within this many frames of its row */
+  passDoor: "atWorkPass",
+  /** a mark is shown, and once the pass is ready a row's change drawn, within this many frames of its row */
   drawFrames: 2,
+  /** the pass's pipeline is made at the first mark: ready within this bound, read every `lookMs` */
+  readyMs: 5_000,
   /** M5: the mark's settle, then the window, read every `lookMs` */
   settleMs: 2_000,
   restMs: 3_000,
   lookMs: 50,
-  /** a reading row's window after REST: the overlay draws, the desk does not step */
+  /** a reading row's window after REST: the pass draws at its pace (field-app's `AT_WORK_PACE`, 0.75 of a 60 Hz frame),
+   * the desk's steps at most one a pace and the slack */
   movingMs: 1_000,
-  /** RING: the window, and the timer wakes it holds (a ring every 2.4 s) */
+  paceMs: 12.5,
+  paceSlack: 6,
+  /** RING: the window, and the desk's own timer wakes and sleeps it holds (a ring every 2.4 s) */
   ringMs: 5_000,
   ringTimers: 2,
   /** COVER: how long the cover stands */
@@ -74,77 +82,104 @@ export const AT_WORK_SMOKE = {
   sparkStatus: "reviewing",
 } as const;
 
-/** The page's at-work doors on smoke:canvas's own load (the fixture), and on the DOM row's (the fixture, WebGL2
- * declined). */
+/** The page's at-work doors on smoke:canvas's own load (the fixture), and on the DOM row's (the fixture, no desk asked
+ * for the pass). */
 export const AT_WORK_DOORS = { [AT_WORK_SMOKE.fixtureDoor]: "1" } as const;
 export const AT_WORK_DOM_DOORS = {
   [AT_WORK_SMOKE.fixtureDoor]: "1",
-  [AT_WORK_SMOKE.glDoor]: "0",
+  [AT_WORK_SMOKE.passDoor]: "0",
 } as const;
 
 /** The layer's record as the desk door reads it (field-app's `AtWorkLayerRecord`, the fields the rows judge). */
 export interface AtWorkRecordSeen {
+  /** "pass" or "dom" */
   readonly form: string;
   readonly why: string | null;
+  /** the pass's door's word: "unasked" before the first mark asks it, then "pending", "ready", "refused", "struck",
+   * "ended" */
+  readonly pass: string;
   readonly hidden: string | null;
   readonly objects: number;
   readonly onScreen: number;
-  readonly contexts: number;
   readonly stageContexts: number;
-  readonly rafs: number;
-  readonly timers: number;
-  readonly deferred: number;
-  readonly moving: boolean;
+  /** frames presented to the layer (the pass's and the DOM form's steps) */
+  readonly frames: number;
 }
 
-/** `__vfDesk.atWork()`: the layer's record, and the window-wide counts. */
+/** `__vfDesk.atWork()`: the layer's record, and the window-wide counts (the pass's draws in presented frames). */
 export interface AtWorkSeen {
   readonly record: AtWorkRecordSeen | null;
   readonly draws: number;
   readonly stageFrames: number;
   readonly renders: number;
-  readonly contexts: number;
   readonly stageContexts: number;
   /** the applier's writes the fixture held back from the store: said, never judged */
   readonly held: number;
 }
 
-/** DRAW: within two frames of its row the mark is drawn, in the GL form, its object on screen, the window's one context
- * made by it — none before it. */
-export function judgeDraw(before: AtWorkSeen, after: AtWorkSeen): string[] {
+/** DRAW, the first mark: the pass asked by it and never before; within two frames of its row the mark shown (the DOM
+ * form while the pass is being made: never a blank). */
+export function judgeFirstMark(before: AtWorkSeen, shown: AtWorkSeen): string[] {
   const problems: string[] = [];
-  if (before.contexts !== 0)
-    problems.push(`the window held ${before.contexts} at-work context(s) before its first mark`);
-  if (after.draws <= before.draws)
-    problems.push(`the mark was not drawn within ${AT_WORK_SMOKE.drawFrames} frames of its row`);
-  const record = after.record;
+  if (before.record !== null && before.record.pass !== "unasked")
+    problems.push(
+      `the desk was asked for the marks' pass before its first mark (${before.record.pass})`,
+    );
+  const record = shown.record;
   if (record === null) return [...problems, "the layer kept no record"];
-  if (record.form !== "gl")
-    problems.push(`the mark stood in the ${record.form} form (${record.why})`);
-  if (record.onScreen !== 1) problems.push(`${record.onScreen} marked objects on screen, not 1`);
-  if (after.contexts !== 1)
-    problems.push(`${after.contexts} at-work contexts after the mark, not 1`);
+  if (record.pass === "unasked") problems.push("the first mark did not ask the desk for the pass");
+  if (record.objects !== 1)
+    problems.push(
+      `${record.objects} marked objects ${AT_WORK_SMOKE.drawFrames} frames after the row, not 1 (a blank)`,
+    );
   return problems;
 }
 
-/** DRAW's light: the pixel past the stroke's widest wobble is brighter with the layer than without it. */
+/** DRAW, the pass made: ready within its bound, in its form. */
+export function judgeReady(ready: AtWorkSeen | null, waitedMs: number): string[] {
+  const record = ready?.record ?? null;
+  if (record === null) return ["the layer kept no record"];
+  if (record.pass !== "ready" || record.form !== "pass")
+    return [
+      `the pass was ${record.pass} and the mark in the ${record.form} form (${record.why}) after ${waitedMs} ms`,
+    ];
+  return [];
+}
+
+/** DRAW, a row's change: drawn in the desk's own frame within two frames — the pass's draws grown, its form, its
+ * object on screen. */
+export function judgeDraw(before: AtWorkSeen, after: AtWorkSeen): string[] {
+  const problems: string[] = [];
+  if (after.draws <= before.draws)
+    problems.push(`the row was not drawn within ${AT_WORK_SMOKE.drawFrames} frames of it`);
+  const record = after.record;
+  if (record === null) return [...problems, "the layer kept no record"];
+  if (record.form !== "pass")
+    problems.push(`the mark stood in the ${record.form} form (${record.why})`);
+  if (record.onScreen !== 1) problems.push(`${record.onScreen} marked objects on screen, not 1`);
+  return problems;
+}
+
+/** DRAW's light: the pixel past the stroke's widest wobble is brighter with the mark than with the board cleared. */
 export function judgeGlow(lit: number | null, bare: number | null): string[] {
   if (lit === null || bare === null) return ["the light's pixel could not be captured"];
   return lit - bare >= AT_WORK_SMOKE.glowLeast
     ? []
     : [
-        `the ink's light did not reach the bare mat: ${lit.toFixed(1)} with the layer, ${bare.toFixed(1)} without (the three channels summed; at least ${AT_WORK_SMOKE.glowLeast} brighter)`,
+        `the ink's light did not reach the bare mat: ${lit.toFixed(1)} with the mark, ${bare.toFixed(1)} without (the three channels summed; at least ${AT_WORK_SMOKE.glowLeast} brighter)`,
       ];
 }
 
-/** One look of the M5 row: the desk at rest, and the overlay's counters. */
+/** One look of the M5 row: the desk at rest (its steps, the steps its own timer started, its sleeps, its submits), and
+ * the marks' counters (the pass's draws, the frames presented to the layer). */
 export interface RestLook {
   readonly asleep: boolean;
   readonly steps: number;
+  readonly timed: number;
+  readonly sleeps: number;
   readonly submits: number;
   readonly draws: number;
-  readonly rafs: number;
-  readonly timers: number;
+  readonly frames: number;
 }
 
 /** The counters' growth from the first look to the last, by name. */
@@ -154,43 +189,51 @@ export function restDeltas(looks: readonly RestLook[]): Readonly<Record<string, 
   if (first === undefined || last === undefined) return {};
   return {
     steps: last.steps - first.steps,
+    timed: last.timed - first.timed,
+    sleeps: last.sleeps - first.sleeps,
     submits: last.submits - first.submits,
     draws: last.draws - first.draws,
-    rafs: last.rafs - first.rafs,
-    timers: last.timers - first.timers,
+    frames: last.frames - first.frames,
   };
 }
 
-/** REST (M5): the desk asleep at every look; its steps and submits, and the overlay's draws, rAFs and timers, grown by
- * none. A red names its counter. */
+/** REST (M5): the desk asleep at every look; its steps, the steps its timer started, its submits, the pass's draws and
+ * the layer's frames grown by none (its sleeps are said, not judged). A red names its counter. */
 export function judgeRest(looks: readonly RestLook[]): string[] {
   if (looks.length < 2) return ["REST took fewer than two looks"];
   const problems: string[] = [];
   const awake = looks.filter((look) => !look.asleep).length;
   if (awake > 0) problems.push(`the desk was awake at ${awake} of ${looks.length} looks`);
   for (const [name, grew] of Object.entries(restDeltas(looks)))
-    if (grew !== 0) problems.push(`${name} grew by ${grew} at rest with a mark on the board`);
+    if (name !== "sleeps" && grew !== 0)
+      problems.push(`${name} grew by ${grew} at rest with a mark on the board`);
   return problems;
 }
 
-/** REST, then: a reading row moves the overlay on its own frames, and the desk does not step for it. */
-export function judgeMovingAlone(a: RestLook, b: RestLook): string[] {
+/** REST, then: a reading row is drawn in the desk's frames at the pass's pace — its draws grow, and the desk steps at
+ * most once a pace (and the slack) for it. */
+export function judgeMoving(a: RestLook, b: RestLook, ms: number): string[] {
   const problems: string[] = [];
-  if (b.draws <= a.draws) problems.push("a reading row drew nothing while the desk slept");
-  if (b.steps !== a.steps)
-    problems.push(`the desk stepped ${b.steps - a.steps} time(s) for the overlay's motion`);
+  if (b.draws <= a.draws) problems.push("a reading row drew nothing");
+  const most = Math.ceil(ms / AT_WORK_SMOKE.paceMs) + AT_WORK_SMOKE.paceSlack;
+  if (b.steps - a.steps > most)
+    problems.push(
+      `the desk stepped ${b.steps - a.steps} time(s) in ${ms} ms for a reading row, past the pass's pace (${most})`,
+    );
   return problems;
 }
 
-/** RING: the ring draws on the layer's own timer while the desk sleeps. */
+/** RING: the pass draws the rings, the desk's own timer waking it for them and the desk asleep between. */
 export function judgeRing(a: RestLook, b: RestLook): string[] {
   const problems: string[] = [];
-  if (b.steps !== a.steps)
-    problems.push(`the desk stepped ${b.steps - a.steps} time(s) for a needs-you ring`);
   if (b.draws <= a.draws) problems.push("the needs-you ring drew nothing");
-  if (b.timers - a.timers < AT_WORK_SMOKE.ringTimers)
+  if (b.timed - a.timed < AT_WORK_SMOKE.ringTimers)
     problems.push(
-      `the layer's timer woke it ${b.timers - a.timers} time(s) in ${AT_WORK_SMOKE.ringMs} ms, under ${AT_WORK_SMOKE.ringTimers}`,
+      `the desk's timer woke it ${b.timed - a.timed} time(s) in ${AT_WORK_SMOKE.ringMs} ms, under ${AT_WORK_SMOKE.ringTimers}`,
+    );
+  if (b.sleeps - a.sleeps < AT_WORK_SMOKE.ringTimers)
+    problems.push(
+      `the desk fell asleep ${b.sleeps - a.sleeps} time(s) between the rings in ${AT_WORK_SMOKE.ringMs} ms, under ${AT_WORK_SMOKE.ringTimers}`,
     );
   return problems;
 }
@@ -199,7 +242,7 @@ export function judgeRing(a: RestLook, b: RestLook): string[] {
 export function judgeCover(a: AtWorkSeen, b: AtWorkSeen): string[] {
   const problems: string[] = [];
   if (b.draws !== a.draws)
-    problems.push(`the overlay drew ${b.draws - a.draws} time(s) under the cover`);
+    problems.push(`the pass drew ${b.draws - a.draws} time(s) under the cover`);
   if (b.record?.hidden !== "cover")
     problems.push(`under the cover the layer's verdict was ${JSON.stringify(b.record?.hidden)}`);
   return problems;
@@ -237,7 +280,7 @@ export function alphaOf(colour: string): number {
   return numbers.length === 3 ? 1 : 0;
 }
 
-/** DOM: one frame a marked object, each stroke wide and coloured, no GL draw, no context. */
+/** DOM: one frame a marked object, each stroke wide and coloured, the pass never asked and nothing drawn by it. */
 export function judgeDom(dom: DomSeen, a: AtWorkSeen, b: AtWorkSeen, marked: number): string[] {
   const problems: string[] = [];
   if (dom.frames !== marked)
@@ -248,12 +291,14 @@ export function judgeDom(dom: DomSeen, a: AtWorkSeen, b: AtWorkSeen, marked: num
     if (alphaOf(stroke.colour) <= 0) problems.push(`stroke ${i} has no colour (${stroke.colour})`);
   }
   if (b.record?.form !== "dom") problems.push(`the layer stood in the ${b.record?.form} form`);
-  if (b.draws !== a.draws) problems.push(`the DOM form drew ${b.draws - a.draws} GL frame(s)`);
-  if (b.contexts !== 0) problems.push(`${b.contexts} WebGL2 context(s) with WebGL2 declined`);
+  if (b.record?.pass !== "unasked")
+    problems.push(`the desk was asked for the pass with it declined (${b.record?.pass})`);
+  if (b.draws !== a.draws)
+    problems.push(`the pass drew ${b.draws - a.draws} time(s) with it declined`);
   return problems;
 }
 
-/** The GPU-less modes: hidden with the desk, drawing nothing, no context, nothing of it visible. */
+/** The GPU-less modes: hidden with the desk, drawing nothing, the pass never asked, no stage, nothing of it visible. */
 export function judgeGpuLess(took: boolean | null, seen: AtWorkSeen, visible: number): string[] {
   const problems: string[] = [];
   if (took !== true) problems.push(`the fixture was not taken (${JSON.stringify(took)})`);
@@ -261,8 +306,10 @@ export function judgeGpuLess(took: boolean | null, seen: AtWorkSeen, visible: nu
     problems.push(`the layer's verdict was ${JSON.stringify(seen.record?.hidden)}, not "desk"`);
   if (seen.draws !== 0)
     problems.push(`the layer drew ${seen.draws} time(s) on a desk that does not draw`);
-  if (seen.contexts !== 0)
-    problems.push(`${seen.contexts} at-work context(s) on a desk that does not draw`);
+  if (seen.record !== null && seen.record.pass !== "unasked")
+    problems.push(
+      `the desk was asked for the marks' pass (${seen.record.pass}) where it does not draw`,
+    );
   if (seen.stageContexts !== 0) problems.push(`${seen.stageContexts} stage context(s)`);
   if (visible > 0) problems.push(`${visible} visible .vf-atwork element(s) beside the card`);
   return problems;
@@ -279,10 +326,11 @@ const LOOK = `(() => {
   return {
     asleep: r.asleep,
     steps: r.steps,
+    timed: r.timed,
+    sleeps: r.sleeps,
     submits: d.submits()?.total ?? -1,
     draws: a.draws,
-    rafs: a.record?.rafs ?? -1,
-    timers: a.record?.timers ?? -1,
+    frames: a.record?.frames ?? -1,
   };
 })()`;
 
@@ -348,13 +396,6 @@ const BARE_AT = (x: number, y: number): string => `(() => {
   if (${x} < r.left + 2 || ${y} < r.top + 2 || ${x} > r.right - 2 || ${y} > r.bottom - 2) return false;
   const under = document.elementFromPoint(${x}, ${y});
   return d.pick({ x: ${x} - r.left, y: ${y} - r.top }) === null && under !== null && el.contains(under);
-})()`;
-
-/** The at-work layer shown or hidden by its own style (the light's comparison), waited two frames. */
-const LAYER_SHOWN = (shown: boolean): string => `(async () => {
-  for (const el of document.querySelectorAll(".vf-atwork")) el.style.visibility = ${shown ? '""' : '"hidden"'};
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  return true;
 })()`;
 
 const READ_DOM = `(() => {
@@ -490,17 +531,33 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
   };
   const run = "run-at-work-1";
   const own = "run-at-work-spark";
-  /** the DOM row loaded the page again with WebGL2 declined: it is loaded back on its own doors after */
+  /** the DOM row loaded the page again with the pass declined: it is loaded back on its own doors after */
   let declined = false;
 
   try {
-    // ── DRAW: the first mark is drawn within two frames, the window's one context its own ─────────────────────────
+    // ── DRAW: the first mark asks for the pass and is never a blank; a row's change drawn in the desk's frame ────────
     const before = await read();
     await mark([rowOf(run, "reading", next())]);
     await js(FRAMES(AT_WORK_SMOKE.drawFrames));
+    const shown = await read();
+    row("DRAW", judgeFirstMark(before, shown));
+    const askedAt = Date.now();
+    let ready: AtWorkSeen | null = null;
+    while (Date.now() - askedAt < AT_WORK_SMOKE.readyMs) {
+      ready = await read();
+      if (ready.record?.pass !== "pending") break;
+      await sleep(AT_WORK_SMOKE.lookMs);
+    }
+    const readyMs = Date.now() - askedAt;
+    row("DRAW", judgeReady(ready, readyMs));
+    const changed = await read();
+    await mark([rowOf(run, "acting", next())]);
+    await js(FRAMES(AT_WORK_SMOKE.drawFrames));
     const after = await read();
-    row("DRAW", judgeDraw(before, after));
-    say(`SMOKE_CANVAS_AT_WORK_DRAW ${JSON.stringify({ object: target.type, before, after })}`);
+    row("DRAW", judgeDraw(changed, after));
+    say(
+      `SMOKE_CANVAS_AT_WORK_DRAW ${JSON.stringify({ object: target.type, before, shown, readyMs, changed, after })}`,
+    );
     // its light by night: past the stroke's widest wobble the bare mat is lit, and not without the layer
     await theme("dark");
     await mark([rowOf(run, "acting", next())]);
@@ -526,16 +583,22 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
       row("DRAW", ["no bare mat beside the marked object to read its light on"]);
     } else {
       const lit = await captured(point.x, point.y);
-      await js(LAYER_SHOWN(false));
+      // the board cleared: the mark leaves, and the desk draws its frame without it
+      await fixture(null);
+      const leftAt = Date.now();
+      while (Date.now() - leftAt < AT_WORK_SMOKE.readyMs) {
+        if (((await read()).record?.objects ?? 0) === 0) break;
+        await sleep(AT_WORK_SMOKE.lookMs);
+      }
+      await js(FRAMES(AT_WORK_SMOKE.drawFrames));
       const bare = await captured(point.x, point.y);
-      await js(LAYER_SHOWN(true));
       row("DRAW", judgeGlow(lit, bare));
       say(`SMOKE_CANVAS_AT_WORK_LIGHT ${JSON.stringify({ point, lit, bare })}`);
     }
     await shoot("item-550-at-work-night.png");
     await theme(theme0);
 
-    // ── REST (M5): the wind stilled, an open mark settled — nothing moves, nothing draws ─────────────────────────
+    // ── REST (M5): the wind stilled, an open mark settled — nothing moves, nothing draws ─────────────────────────────
     // (the store cleared first, so the open row lands as a feed's first does: already at work, never arriving)
     await js(`globalThis.__vfDesk.ambient("still")`);
     await fixture(null);
@@ -550,12 +613,13 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     }
     looks.push(await look());
     row("REST", judgeRest(looks));
-    // a reading row: the overlay moves on its own frames, and the desk does not step for it
+    // a reading row: drawn in the desk's frames at the pass's pace
     const a = await look();
+    const movedAt = Date.now();
     await mark([rowOf(run, "reading", next())]);
     await sleep(AT_WORK_SMOKE.movingMs);
     const b = await look();
-    row("REST", judgeMovingAlone(a, b));
+    row("REST", judgeMoving(a, b, Date.now() - movedAt));
     const rest = {
       looks: looks.length,
       deltas: restDeltas(looks),
@@ -564,7 +628,7 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     };
     say(`SMOKE_CANVAS_AT_WORK_REST ${JSON.stringify(rest)}`);
 
-    // ── RING: needs you, on the layer's own timer ─────────────────────────────────────────────────────────────────
+    // ── RING: needs you, on the desk's own timer ─────────────────────────────────────────────────────────────────────
     await mark([rowOf(run, "needs-you", next())]);
     await sleep(300);
     const r0 = await look();
@@ -573,7 +637,7 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     row("RING", judgeRing(r0, r1));
     say(`SMOKE_CANVAS_AT_WORK_RING ${JSON.stringify({ deltas: restDeltas([r0, r1]) })}`);
 
-    // ── COVER: nothing drawn under a cover ────────────────────────────────────────────────────────────────────────
+    // ── COVER: nothing drawn under a cover ───────────────────────────────────────────────────────────────────────────
     await mark([rowOf(run, "reading", next())]);
     await sleep(300);
     await js(`globalThis.vibefield.view.set("godview")`);
@@ -585,7 +649,7 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     await js(`globalThis.vibefield.view.set("canvas")`);
     await sleep(600);
 
-    // ── STAGE: a spark's live star on the desk's stage, let go after the ambient ──────────────────────────────────
+    // ── STAGE: a spark's live star on the desk's stage, let go after the ambient ─────────────────────────────────────
     await mark([rowOf(own, "reading", next(), { spark: AT_WORK_SMOKE.spark })]);
     await sleep(300);
     const s0 = await read();
@@ -604,7 +668,7 @@ export async function atWorkRows(d: AtWorkRowsDriver): Promise<string[]> {
     await fixture(null);
     await js(`globalThis.__vfDesk.ambient(${JSON.stringify(ambient0)})`);
 
-    // ── DOM: WebGL2 declined, over a drawing desk ─────────────────────────────────────────────────────────────────
+    // ── DOM: the pass declined, over a drawing desk ──────────────────────────────────────────────────────────────────
     declined = true;
     await d.reload(AT_WORK_DOM_DOORS);
     target = await objectOf();

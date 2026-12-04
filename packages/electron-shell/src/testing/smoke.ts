@@ -1494,7 +1494,7 @@ export async function runSmokeCanvas(opts: {
         }
       };
       // item 550 (2026-11-18): at work on the mat (testing/smoke-at-work.ts); its DOM row loads the page again with
-      // WebGL2 declined, then back on these doors
+      // the marks' pass declined (GP-6e, 2026-12-04), then back on these doors
       const runAtWork = async (): Promise<void> => {
         try {
           problems.push(
@@ -1748,10 +1748,11 @@ export async function runSmokeCanvas(opts: {
         } catch (error) {
           problems.push(`DK-16 FAULTS: ${error instanceof Error ? error.message : String(error)}`);
         }
-        // item 550 (2026-11-18): at work on the mat — a fixture row drawn on a seeded object within two frames, its
-        // light on the bare mat by night, nothing drawn at rest with the wind stilled, the ring on its own timer,
-        // nothing under a cover, a spark's live star let go after the ambient, and the DOM form over a drawing desk
-        // with WebGL2 declined (testing/smoke-at-work.ts) — before the pad's rows move the camera
+        // item 550 (2026-11-18); GP-6e (2026-12-04): at work on the mat — the pass asked at the first mark, a row
+        // drawn in the desk's own frame within two frames, its light on the bare mat by night, nothing drawn at rest
+        // with the wind stilled, the ring on the desk's own timer, nothing under a cover, a spark's live star let go
+        // after the ambient, and the DOM form over a drawing desk with the pass declined (testing/smoke-at-work.ts) —
+        // before the pad's rows move the camera
         await runAtWork();
         // DK-8: VibeField's own kind — drawn, picked, a line typed through the desk's one editor, the board
         // saved; then the retry row REPLACES the renderer (a reload) and the pad's line must come back with it
