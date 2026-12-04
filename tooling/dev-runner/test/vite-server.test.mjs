@@ -55,6 +55,8 @@ test("product, Studio, and browser catalog share one dependency optimizer graph"
       "index.html",
       // VT-2: the Vitals window's document, a production window of its own
       "vitals.html",
+      // AP-2: the dealt icons' drawing document, main's hidden window
+      "dealt-icons.html",
       // IN-2: an app's window's strip, another
       "app-window.html",
       "studio-product.html",
@@ -106,8 +108,15 @@ test("the production renderer and browser catalog have disjoint build outputs", 
   const productionInputs = Object.keys(production.build.rollupOptions.input);
   const singletonInputs = productionInputs.filter((name) => name.startsWith("singleton-"));
   assert.ok(singletonInputs.length > 0, "the production renderer emits host singleton chunks");
-  // VT-2: and the Vitals window's document, the second the product build carries; IN-2's app-window strip the third
-  assert.deepEqual(productionInputs, ["main", "vitals", "app-window", ...singletonInputs]);
+  // VT-2: and the Vitals window's document, the second the product build carries; AP-2's dealt icons' drawing
+  // document the third; IN-2's app-window strip the fourth
+  assert.deepEqual(productionInputs, [
+    "main",
+    "vitals",
+    "dealt-icons",
+    "app-window",
+    ...singletonInputs,
+  ]);
   assert.equal(
     production.build.rollupOptions.input.vitals,
     join(workspacePaths.repoRoot, "packages/electron-shell/src/renderer-host/vitals.html"),

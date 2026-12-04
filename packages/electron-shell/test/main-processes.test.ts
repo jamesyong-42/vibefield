@@ -40,6 +40,11 @@ interface Census {
 
 /** Main's process makers, as read on 2026-11-19 at this commit. */
 const SITES: Record<string, Census> = {
+  // IN-3 (read 2026-12-04): Install as App's two system tools, each bounded by a timeout and given no input.
+  // host-facts.ts asks `/usr/bin/plutil` for the running bundle's id, once at start; signer.ts is the one runner of
+  // `/usr/bin/codesign` (the ad hoc signature of an app it wrote, and its verification), never the `security` tool.
+  "installed-apps/host-facts.ts": { imports: ["execFile"], calls: ["execFile default"] },
+  "installed-apps/signer.ts": { imports: ["execFile"], calls: ["execFile default"] },
   "live-surfaces/ios-simulator-producer.ts": {
     imports: ["execFile"],
     calls: ["execFile default"],

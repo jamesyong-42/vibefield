@@ -52,11 +52,13 @@ describe("deriveCustody — a user root's secrets from the shell's root", () => 
     expect(deriveCustody(root, CUSTODY.LABELS.shell, userRoot)).toBe(derived);
   });
 
-  it("gives each label its own secret, and each user root its own three", () => {
+  it("gives each label its own secret, and each user root its own four", () => {
     const labels = Object.values(CUSTODY.LABELS);
     const mine = labels.map((label) => deriveCustody(root, label, userRoot));
     const theirs = labels.map((label) => deriveCustody(root, label, `${userRoot}0`));
-    expect(new Set([...mine, ...theirs]).size).toBe(6);
+    // four labels since IN-4 (2026-12-04): the shell's, the pair's two, and the installed apps' seal
+    expect(labels).toHaveLength(4);
+    expect(new Set([...mine, ...theirs]).size).toBe(8);
     const otherRoot = Buffer.alloc(32, 0xb4);
     expect(deriveCustody(otherRoot, CUSTODY.LABELS.shell, userRoot)).not.toBe(mine[0]);
   });
