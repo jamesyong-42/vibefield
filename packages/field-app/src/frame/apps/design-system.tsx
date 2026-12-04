@@ -311,38 +311,55 @@ function fixtureAnswer(state: MadeAppsPreviewState): IndexAppsResult {
 /** A plate's app press reaches nothing. */
 const NO_OPEN = (): void => undefined;
 
-/** The apps the plates hand the shelf's port (PB-1's door is another builder's): the home project past its two
- * rows, a live one, a public one, a favorite and two opened. Their icons are the fallback squircle: no deal reaches
- * the plates. */
-function fixtureShelfApps(state: MadeAppsPreviewState): readonly ShelfApp[] {
+/** The apps the plates hand the shipping shelf (AP-3: rows of the `artifact.*` doors, as `artifact.subscribe` sends
+ * them, their star and last open joined): past the No project island's two rows, a live one, a public one, two
+ * favorites, two opened, one on a desktop that is away. An app's row carries no project, so every one stands under
+ * No project. Their icons are the fallback squircle: no deal reaches the plates. */
+function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[] {
   if (state !== "many" && state !== "night" && state !== "few") return [];
-  const app = (
+  const view = (
     index: number,
     title: string,
-    project: number | undefined,
-    over: Partial<ShelfApp> = {},
-  ): ShelfApp => {
-    const one = project === undefined ? undefined : PROJECTS[project];
+    over: Partial<ArtifactView> & { readonly public?: true } = {},
+  ): ArtifactView => {
+    const artifactId = `01J3QH5XX6M8QPK7R2B4F9C1${String(index).padStart(2, "0")}`;
+    const at = hoursAgo(4 + index);
     return {
-      key: `fixture-app-${index}`,
+      artifactId,
+      artifactKey: `device-a:${artifactId}`,
       title,
-      ...(one !== undefined ? { projectKey: one.key, ink: one.ink } : {}),
-      at: hoursAgo(4 + index),
-      favorite: false,
-      live: false,
-      public: false,
-      open: NO_OPEN,
+      kind: "folder",
+      originDeviceId: "device-a",
+      originDeviceName: "Studio Mac",
+      originBootId: "boot-a",
+      originOnline: true,
+      url: "https://studio-mac.example.ts.net:12000/",
+      advertisedAvailability: "active",
+      availability: "active",
+      availabilityAt: at,
+      publishedAt: at,
+      updatedAt: at,
+      openable: true,
+      editable: true,
       ...over,
     };
   };
-  if (state === "few") return [app(1, "Trip Planner", 2, { live: true })];
+  // a live server on this Mac's port, serving: the icon's live dot
+  const live = { kind: "proxy" } as const;
+  if (state === "few") return [view(1, "Trip Planner", live)];
   return [
-    app(1, "Trip Planner", 2, { live: true, public: true, favorite: true }),
-    app(2, "Kyoto Map", 2, { openedAt: hoursAgo(0.5) }),
-    app(3, "Yen Budget", 2),
-    app(4, "Mark Lab", 0, { favorite: true }),
-    app(5, "Sound Lab", 0, { openedAt: hoursAgo(3) }),
-    app(6, "Usage", 0, { live: true }),
+    view(1, "Trip Planner", { ...live, public: true, kept: true }),
+    view(2, "Kyoto Map", { openedAt: hoursAgo(0.5) }),
+    view(3, "Yen Budget"),
+    view(4, "Mark Lab", { kept: true }),
+    view(5, "Sound Lab", { openedAt: hoursAgo(3) }),
+    view(6, "Usage", live),
+    view(7, "Night Sky", {
+      originOnline: false,
+      originDeviceName: "Office Mac",
+      availability: "offline",
+      openable: false,
+    }),
     ...[
       "Habit Garden",
       "Focus Timer",
@@ -356,8 +373,7 @@ function fixtureShelfApps(state: MadeAppsPreviewState): readonly ShelfApp[] {
       "Weather",
       "Sleep Log",
       "Garden Plan",
-      "Chores",
-    ].map((title, index) => app(20 + index, title, undefined)),
+    ].map((title, index) => view(20 + index, title)),
   ];
 }
 
@@ -425,7 +441,7 @@ export function MadeAppsPreview({
   state?: MadeAppsPreviewState;
 }): ReactElement {
   const client = useMemo(() => madeAppsPreviewClient(state), [state]);
-  const apps = useMemo(() => fixtureShelfApps(state), [state]);
+  const catalog = useMemo(() => fixtureShelfViews(state), [state]);
   const shelf = (
     <MadeApps
       key={state}
@@ -433,7 +449,7 @@ export function MadeAppsPreview({
       now={MADE_APPS_FIXTURE_NOW}
       locale="en-US"
       previewSrc={(app) => (app.preview === undefined ? undefined : fixtureStill(app))}
-      apps={apps}
+      catalog={catalog}
       {...(state === "unconnected" ? { connect: NO_ACT, openLink: NO_ACT } : {})}
     />
   );

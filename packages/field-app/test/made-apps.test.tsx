@@ -1971,25 +1971,31 @@ describe("the catalog's made-apps plate (docs/UI_SYSTEM.md: the shipping view on
 
   it("mounts the shipping shelf in every state over its fixture client and fixture apps", async () => {
     await plate("many");
-    // Favorites, Recent, each project newest first, then No project (AP-D5 (a))
+    // Favorites, Recent, each project newest first by its pages (an app's row carries no project), then No project
+    // (AP-D5 (a))
     expect(islandHeads()).toEqual([
       "Favorites",
       "Recent",
       "vibe-field",
-      "kyoto-trip",
       "rosetta",
+      "kyoto-trip",
       "No project",
     ]);
     const stills = [...(container?.querySelectorAll<HTMLImageElement>(".vf-apps-well img") ?? [])];
     expect(stills.length).toBeGreaterThan(0);
     for (const still of stills) expect(still.getAttribute("src")).toMatch(/^data:image\/svg\+xml/u);
     expect(statusOf("Launch checklist")).toBe("mini · asleep");
-    // the apps the port hands in stand as icons; No project's thirteen fold past two rows of six
+    // AP-3: the rows of the artifact doors stand as icons under No project; its nineteen fold past two rows of six
     const loose = container?.querySelector('.vf-shelf-island[data-island="loose"]');
     expect(loose?.hasAttribute("data-folded")).toBe(true);
-    expect(loose?.querySelectorAll(".vf-shelf-app")).toHaveLength(13);
-    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(1);
+    expect(loose?.querySelectorAll(".vf-shelf-app")).toHaveLength(19);
+    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(7);
+    expect(loose?.querySelectorAll(".vf-shelf-app__live"), "two live servers").toHaveLength(2);
     expect(container?.querySelectorAll(".vf-shelf-globe").length).toBeGreaterThan(0);
+    const favorites = container?.querySelector('.vf-shelf-island[data-island="favorites"]');
+    expect(
+      [...(favorites?.querySelectorAll(".vf-shelf-app__name") ?? [])].map((one) => one.textContent),
+    ).toEqual(["Trip Planner", "Mark Lab"]);
 
     await plate("few");
     expect(container?.querySelectorAll(".vf-apps-well .vf-apps-icon")).toHaveLength(2);

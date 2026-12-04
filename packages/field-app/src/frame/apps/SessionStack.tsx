@@ -222,7 +222,7 @@ export function SessionStack({
 }: {
   readonly client: MadeAppsClient | null;
   readonly sessionIds: readonly string[];
-  /** the shelf's port for apps (PB-1's door is another builder's): none until it lands */
+  /** the shelf's port for apps (PB-1's door is another slice's): none until it lands */
   readonly apps?: readonly ShelfApp[];
 }): ReactElement | null {
   const read = useSessionStackRead(client, sessionIds);

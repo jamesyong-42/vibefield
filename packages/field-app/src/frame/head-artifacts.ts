@@ -59,6 +59,8 @@ export function setArtifactCatalog(raw: unknown): void {
       });
     return;
   }
+  catalog = parsed.data;
+  for (const fn of catalogListeners) fn();
   const words = artifactsDotWords(unavailableSources(parsed.data));
   if (words === current) return;
   current = words;
@@ -68,7 +70,29 @@ export function setArtifactCatalog(raw: unknown): void {
 /** Test seam + boot reset — the feed owns this in the running app. */
 export function resetArtifactCatalog(): void {
   current = null;
+  catalog = null;
   for (const fn of listeners) fn();
+  for (const fn of catalogListeners) fn();
+}
+
+// AP-3 (2026-12-04; the lead's ruling 1, R1/R4): the whole list too, for the Apps shelf's APPS — the same one
+// subscription the dot reads, so the shelf asks nothing more. Null until the first good list (and where no daemon is
+// asked): the shelf then draws no app.
+let catalog: readonly ArtifactView[] | null = null;
+const catalogListeners = new Set<() => void>();
+
+function subscribeArtifactCatalog(fn: () => void): () => void {
+  catalogListeners.add(fn);
+  return () => catalogListeners.delete(fn);
+}
+
+function readArtifactCatalog(): readonly ArtifactView[] | null {
+  return catalog;
+}
+
+/** The window's apps (rows of the `artifact.*` doors, their star and last open joined at the door), or null. */
+export function useArtifactCatalog(): readonly ArtifactView[] | null {
+  return useSyncExternalStore(subscribeArtifactCatalog, readArtifactCatalog);
 }
 
 function subscribeArtifactsDot(fn: () => void): () => void {

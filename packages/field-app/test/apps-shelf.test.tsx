@@ -10,6 +10,9 @@
  *      Favorites, a public one its globe; the apps a port hands in wear icons that fold past two rows, with the expand
  *   3. its stylesheet: the page's numbers, in tokens
  *
+ * AP-3 (2026-12-04; the lead's ruling 1, R1/R4): the APPS are rows of the `artifact.*` doors (`ArtifactView`), read by
+ * `shelfAppOf`, under No project (a row carries none); a press reveals one, and its menu stars it by target.
+ *
  * Every door is a FAKE: fieldd's handlers are MA-3e's and A3's own record (`openedAt`) is fieldd's tests'.
  */
 import { readFileSync } from "node:fs";
@@ -17,6 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AGENT_CATALOG,
+  type ArtifactView,
   type IndexApp,
   type IndexAppsResult,
   type IndexAppsSource,
@@ -30,6 +34,9 @@ import {
   SHELF,
   SHELF_WORDS,
   type ShelfApp,
+  shelfAppClosedWords,
+  shelfAppErrorWords,
+  shelfAppOf,
   shelfCount,
   shelfIslands,
   shelfMakerId,
@@ -47,6 +54,8 @@ let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
 afterEach(() => {
+  asked = [];
+  answers = {};
   if (root !== null) act(() => root?.unmount());
   root = null;
   container?.remove();
@@ -104,6 +113,38 @@ function shelfApp(index: number, over: Partial<ShelfApp> = {}): ShelfApp {
   };
 }
 
+/** A row of the `artifact.*` doors as `artifact.subscribe` sends it: a served folder on this Mac, openable. */
+function view(
+  index: number,
+  over: Partial<ArtifactView> & { readonly public?: true } = {},
+): ArtifactView {
+  const artifactId = `01J9ZZZZZZZZZZZZZZZZZZZZ${String(index).padStart(2, "0")}`;
+  return {
+    artifactId,
+    artifactKey: `${STUDIO}:${artifactId}`,
+    title: `App ${index}`,
+    kind: "folder",
+    originDeviceId: STUDIO,
+    originDeviceName: "studio",
+    originBootId: "boot-1",
+    originOnline: true,
+    url: "https://studio.example.ts.net:12000/",
+    advertisedAvailability: "active",
+    availability: "active",
+    availabilityAt: hoursAgo(index),
+    publishedAt: hoursAgo(index),
+    updatedAt: hoursAgo(index),
+    openable: true,
+    editable: true,
+    ...over,
+  };
+}
+
+/** Every act the fake client was asked, in order (the feed's reads left out). */
+let asked: Array<{ method: string; params: Record<string, unknown> }> = [];
+/** What the fake answers an act with, by method: a value, or a thrown error. */
+let answers: Record<string, (params: Record<string, unknown>) => unknown> = {};
+
 const SOURCE: IndexAppsSource = {
   device: STUDIO,
   name: "studio",
@@ -115,7 +156,7 @@ const SOURCE: IndexAppsSource = {
 
 function client(rows: IndexApp[]): MadeAppsClient {
   return {
-    async request(method): Promise<unknown> {
+    async request(method, params): Promise<unknown> {
       if (method === "index.apps.list")
         return { rows, sources: [SOURCE] } satisfies IndexAppsResult;
       if (method === "project.list")
@@ -139,6 +180,9 @@ function client(rows: IndexApp[]): MadeAppsClient {
           sources: [],
           groupingVersion: 1,
         };
+      asked.push({ method, params });
+      const answer = answers[method];
+      if (answer !== undefined) return answer(params);
       return new Promise(() => undefined);
     },
     subscribe: async () => ({ snapshot: null, unsubscribe: () => undefined }),
@@ -153,12 +197,22 @@ async function settle(): Promise<void> {
   }
 }
 
-async function mount(rows: IndexApp[], apps: readonly ShelfApp[] = []): Promise<void> {
+async function mount(rows: IndexApp[], catalog: readonly ArtifactView[] = []): Promise<void> {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  const fake = client(rows);
   await act(async () => {
-    root?.render(<MadeApps client={client(rows)} now={NOW} locale="en-US" apps={apps} />);
+    root?.render(<MadeApps client={fake} now={NOW} locale="en-US" catalog={catalog} />);
+  });
+  await settle();
+}
+
+/** The same shelf handed a newer list (as `artifact.subscribe` sends one), its client kept. */
+async function remount(rows: IndexApp[], catalog: readonly ArtifactView[]): Promise<void> {
+  const fake = client(rows);
+  await act(async () => {
+    root?.render(<MadeApps client={fake} now={NOW} locale="en-US" catalog={catalog} />);
   });
   await settle();
 }
@@ -335,56 +389,147 @@ describe("<MadeApps> — the islands, the cards and the icons (A3)", () => {
     expect(island("recent")?.querySelector(".vf-apps-tile small")?.textContent).toBe("vibe-field");
   });
 
-  it("stands the apps a port hands it as icons: the live dot, the globe, a press that opens; past two rows the expand", async () => {
-    const opened = vi.fn();
-    const apps = Array.from({ length: 14 }, (_, index) =>
-      shelfApp(index + 1, {
-        live: index === 0,
-        public: index === 1,
-        ...(index === 0 ? { open: opened } : {}),
+  it("stands the apps of the artifact doors as icons under No project: a live server's dot, the globe, a press that reveals; past two rows the expand", async () => {
+    answers["artifact.reveal"] = () => ({ opened: true });
+    const catalog = Array.from({ length: 14 }, (_, index) =>
+      view(index + 1, {
+        ...(index === 0 ? { kind: "proxy" as const } : {}),
+        ...(index === 1 ? { public: true as const } : {}),
       }),
     );
-    await mount([page(1)], apps);
-    const project = island("project", "vibe-field");
-    expect(iconsIn(project)).toHaveLength(14);
-    expect(project?.querySelector(".vf-shelf-island__count")?.textContent).toBe("14 apps · 1 page");
-    expect(project?.querySelectorAll(".vf-shelf-app__live")).toHaveLength(1);
-    expect(project?.querySelectorAll(".vf-shelf-app .vf-shelf-globe")).toHaveLength(1);
+    const { projectKey: _project, ink: _ink, ...loosePage } = page(1);
+    await mount([loosePage], catalog);
+    const loose = island("loose");
+    expect(loose?.querySelector("h3")?.textContent).toBe(SHELF_WORDS.loose);
+    expect(iconsIn(loose)).toHaveLength(14);
+    expect(loose?.querySelector(".vf-shelf-island__count")?.textContent).toBe("14 apps · 1 page");
+    expect(
+      loose?.querySelectorAll(".vf-shelf-app__live"),
+      "a live server, never a folder",
+    ).toHaveLength(1);
+    expect(loose?.querySelectorAll(".vf-shelf-app .vf-shelf-globe")).toHaveLength(1);
     // no picture dealt yet: §2.9's fallback squircle with the initial
-    expect(project?.querySelector(".vf-shelf-app__icon .vf-apps-icon")?.textContent).toBe("A");
+    expect(loose?.querySelector(".vf-shelf-app__icon .vf-apps-icon")?.textContent).toBe("A");
     await act(async () => {
-      project?.querySelector<HTMLButtonElement>(".vf-shelf-app__open")?.click();
+      loose?.querySelector<HTMLButtonElement>(".vf-shelf-app__open")?.click();
     });
-    expect(opened).toHaveBeenCalledTimes(1);
+    await settle();
+    expect(asked).toEqual([
+      { method: "artifact.reveal", params: { artifactKey: catalog[0]?.artifactKey } },
+    ]);
     // two rows of six stand; the rest wait behind the expand, which says how many
-    expect(project?.hasAttribute("data-folded")).toBe(true);
-    expect(project?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(2);
-    const expand = project?.querySelector<HTMLButtonElement>(".vf-shelf-island__expand");
+    expect(loose?.hasAttribute("data-folded")).toBe(true);
+    expect(loose?.querySelectorAll(".vf-shelf-app[data-more]")).toHaveLength(2);
+    const expand = loose?.querySelector<HTMLButtonElement>(".vf-shelf-island__expand");
     expect(expand?.getAttribute("aria-label")).toBe(shelfShowAll(14));
     expect(expand?.getAttribute("aria-expanded")).toBe("false");
     await act(async () => expand?.click());
-    expect(project?.hasAttribute("data-folded")).toBe(false);
-    expect(project?.hasAttribute("data-rose")).toBe(true);
+    expect(loose?.hasAttribute("data-folded")).toBe(false);
+    expect(loose?.hasAttribute("data-rose")).toBe(true);
     expect(expand?.getAttribute("aria-label")).toBe(SHELF_WORDS.showFewer);
     await act(async () => expand?.click());
-    expect(project?.hasAttribute("data-folded")).toBe(true);
+    expect(loose?.hasAttribute("data-folded")).toBe(true);
   });
 
   it("draws no expand on an island of twelve apps or fewer", async () => {
     await mount(
       [],
-      Array.from({ length: 12 }, (_, index) => shelfApp(index + 1)),
+      Array.from({ length: 12 }, (_, index) => view(index + 1)),
     );
-    expect(island("project", "vibe-field")?.querySelector(".vf-shelf-island__expand")).toBeNull();
+    expect(island("loose")?.querySelector(".vf-shelf-island__expand")).toBeNull();
   });
 
-  it("narrows the apps a port hands in by the same search the door answers the pages with", async () => {
+  it("puts a starred app in Favorites and an opened one in Recent, as the door joined them", async () => {
+    await mount(
+      [],
+      [
+        view(1, { title: "Trip Planner", kept: true }),
+        view(2, { title: "Kyoto Map", openedAt: hoursAgo(0.5) }),
+      ],
+    );
+    expect(iconsIn(island("favorites"))).toEqual(["Trip Planner"]);
+    expect(iconsIn(island("recent"))).toEqual(["Kyoto Map"]);
+    expect(iconsIn(island("loose"))).toEqual(["Trip Planner", "Kyoto Map"]);
+  });
+
+  it("says why an app with nothing to open opened nothing, and asks nothing", async () => {
+    const away = view(1, {
+      title: "Night Sky",
+      originOnline: false,
+      originDeviceName: "Office Mac",
+      availability: "offline",
+      openable: false,
+    });
+    await mount([], [away]);
+    await act(async () => {
+      island("loose")?.querySelector<HTMLButtonElement>(".vf-shelf-app__open")?.click();
+    });
+    expect(asked).toEqual([]);
+    expect(container?.querySelector('[role="alert"]')?.textContent).toContain(
+      shelfAppClosedWords(away),
+    );
+  });
+
+  it("stars an app from its menu by target, once at the home; the answer stands until a newer list, and Esc closes the menu", async () => {
+    answers["artifact.mark"] = (params) => ({ target: params.target, kept: params.kept });
+    const one = view(1, { title: "Trip Planner" });
+    await mount([], [one]);
+    const opener = island("loose")?.querySelector<HTMLButtonElement>(".vf-shelf-app__open");
+    expect(opener?.getAttribute("aria-haspopup")).toBe("menu");
+    await act(async () => {
+      opener?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    const menu = container?.querySelector<HTMLElement>(".vf-shelf-app__menu");
+    expect(menu?.getAttribute("role")).toBe("menu");
+    expect(menu?.textContent).toBe(SHELF_WORDS.addFavorite);
+    await act(async () => {
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container?.querySelector(".vf-shelf-app__menu"), "Esc closes it").toBeNull();
+    await act(async () => {
+      opener?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    await act(async () => {
+      container?.querySelector<HTMLButtonElement>('.vf-shelf-app__menu [role="menuitem"]')?.click();
+    });
+    await settle();
+    expect(asked).toEqual([
+      {
+        method: "artifact.mark",
+        params: { target: { kind: "app", artifactId: one.artifactId }, kept: true },
+      },
+    ]);
+    expect(
+      iconsIn(island("favorites")),
+      "the home's answer, over the list it was answered over",
+    ).toEqual(["Trip Planner"]);
+    // a newer list is the truth from then on: here it says the star is gone
+    await remount([], [{ ...one }]);
+    expect(island("favorites")).toBeUndefined();
+  });
+
+  it("says a refused star in Favorites' words", async () => {
+    answers["artifact.mark"] = () => {
+      throw { kind: "RESOURCE_EXHAUSTED" };
+    };
+    await mount([], [view(1, { title: "Trip Planner" })]);
+    const opener = island("loose")?.querySelector<HTMLButtonElement>(".vf-shelf-app__open");
+    await act(async () => {
+      opener?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    await act(async () => {
+      container?.querySelector<HTMLButtonElement>('.vf-shelf-app__menu [role="menuitem"]')?.click();
+    });
+    await settle();
+    expect(container?.querySelector('[role="alert"]')?.textContent).toContain(
+      shelfAppErrorWords({ kind: "RESOURCE_EXHAUSTED" }, "add", "Trip Planner"),
+    );
+  });
+
+  it("narrows the apps by the same search the door answers the pages with", async () => {
     vi.useFakeTimers();
     try {
-      await mount(
-        [page(1)],
-        [shelfApp(1, { title: "Trip Planner" }), shelfApp(2, { title: "Kyoto Map" })],
-      );
+      await mount([page(1)], [view(1, { title: "Trip Planner" }), view(2, { title: "Kyoto Map" })]);
       const field = container?.querySelector<HTMLInputElement>('input[type="search"]');
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
       await act(async () => {
@@ -397,6 +542,60 @@ describe("<MadeApps> — the islands, the cards and the icons (A3)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("an app's row as the shelf reads it (AP-3; the lead's ruling 1, R1)", () => {
+  it("is an icon named by its target, under no project, its star and last open the door's join", () => {
+    const open = () => undefined;
+    const app = shelfAppOf(view(3, { kept: true, openedAt: 77 }), open, "blob:picture");
+    expect(app).toMatchObject({
+      key: `app:${STUDIO}:01J9ZZZZZZZZZZZZZZZZZZZZ03`,
+      title: "App 3",
+      favorite: true,
+      openedAt: 77,
+      live: false,
+      public: false,
+      picture: "blob:picture",
+      target: { kind: "app", artifactId: "01J9ZZZZZZZZZZZZZZZZZZZZ03" },
+    });
+    expect(app.projectKey).toBeUndefined();
+  });
+
+  it("wears the live dot for a live server serving now, never for a folder or a server that is not", () => {
+    expect(shelfAppOf(view(1, { kind: "proxy" }), () => undefined).live).toBe(true);
+    expect(
+      shelfAppOf(view(1, { kind: "proxy", availability: "starting" }), () => undefined).live,
+    ).toBe(false);
+    expect(shelfAppOf(view(1), () => undefined).live).toBe(false);
+  });
+
+  it("reads PB-2's public tolerantly: only `true` wears the globe", () => {
+    expect(shelfAppOf(view(1, { public: true }), () => undefined).public).toBe(true);
+    expect(shelfAppOf({ ...view(1), public: "yes" } as ArtifactView, () => undefined).public).toBe(
+      false,
+    );
+  });
+
+  it("says a closed app's reason and a failed act in the shelf's words", () => {
+    const away = {
+      title: "Night Sky",
+      availability: "offline" as const,
+      originDeviceName: "Office Mac",
+      originOnline: false,
+    };
+    expect(shelfAppClosedWords(away)).toBe(
+      "Night Sky is on Office Mac, which isn't reachable right now.",
+    );
+    expect(shelfAppClosedWords({ ...away, originOnline: true, availability: "starting" })).toBe(
+      "Night Sky is still starting. Try again in a moment.",
+    );
+    expect(shelfAppErrorWords({ kind: "NOT_FOUND" }, "open", "Usage")).toBe(
+      "Usage is no longer in Apps.",
+    );
+    expect(shelfAppErrorWords({}, "remove", "Usage")).toBe(
+      "Couldn't remove Usage from Favorites. Try again.",
+    );
   });
 });
 

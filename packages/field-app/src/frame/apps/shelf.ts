@@ -1,4 +1,9 @@
-import { AGENT_CATALOG_READERS, type IndexApp } from "@vibefield/contracts";
+import {
+  AGENT_CATALOG_READERS,
+  ArtifactMarkTargetResult,
+  type ArtifactView,
+  type IndexApp,
+} from "@vibefield/contracts";
 import { madeAppAt } from "./made-apps";
 
 // THE SHELF'S ISLANDS (track AP, A3, 2026-12-03; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
@@ -6,8 +11,8 @@ import { madeAppAt } from "./made-apps";
 // each head says. Nothing here is drawn (`ShelfIsland.tsx`, `MadeApps.tsx` and `MadeAppTile.tsx` draw it).
 // - AP-D1 (a), two shapes by what a thing is: a row of the fold (`index.apps.list`) is a PAGE, an agent's artifact or
 //   an HTML file, and wears a card; an APP runs (a live serve, an agent's publish) and wears an icon. Nothing on the
-//   wire says which: the shelf reads it from the door a row comes from. The apps reach the islands through a port
-//   (`ShelfApp`, PB-1's door is another builder's), and Live keeps the Hub on its own island (HeadView).
+//   wire says which: the shelf reads it from the door a row comes from. AP-3 (2026-12-04; the lead's ruling 1): an APP
+//   is a row of the `artifact.*` doors (`shelfAppOf`), and Live keeps the Hub on its own island (HeadView).
 // - AP-D5 (a), the order: Favorites, Recent, then one island per project, newest first by its newest thing, then the
 //   things with no project. An island with nothing in it is not drawn.
 // - AP-D6 (a): Favorites holds the favorite apps, then the favorite pages in a row of their own. AW-D7 (a): the star
@@ -15,8 +20,15 @@ import { madeAppAt } from "./made-apps";
 // - AP-D8 (a): Recent is what the person opened last on any device (`openedAt`, the home's record), newest first,
 //   favorites left out.
 
-/** An app as the shelf draws it: an icon in an island's grid (AP-D1 (a)). Until PB-1's door lands the shelf is handed
- * none (`NO_SHELF_APPS`); the catalog's fixture hands some. */
+/** The thing a star or an open names (the lead's ruling 1, R1): an APP by its `artifactId`, a PAGE by its `appId`.
+ * `AppTarget`'s shape, declared here, the Mac shelf's port file, until PB-1's contracts are under this one (the mark
+ * door's own name for it is contracts' `ArtifactMarkTarget`). */
+export type AppTarget =
+  | { readonly kind: "app"; readonly artifactId: string }
+  | { readonly kind: "page"; readonly appId: string };
+
+/** An app as the shelf draws it: an icon in an island's grid (AP-D1 (a) of Apps and Pages). Since AP-3 (2026-12-04)
+ * the window's own apps reach it from the `artifact.*` doors (`shelfAppOf`); the catalog's fixture hands some. */
 export interface ShelfApp {
   /** its key on the shelf, unique among the apps */
   readonly key: string;
@@ -36,12 +48,31 @@ export interface ShelfApp {
   readonly public: boolean;
   /** its dealt picture's address (A2), absent until the deal reaches it: the fallback squircle stands */
   readonly picture?: string;
-  /** what a press does */
-  readonly open: () => void;
+  /** what its star names (ruling 1, R4): with one, its menu offers Add to Favorites; without, no menu */
+  readonly target?: AppTarget;
+  /** what a press does; a promise that rejects is said in the shelf's words */
+  readonly open: () => unknown;
 }
 
-/** The apps the shelf holds before PB-1's door exists: none, honestly. */
-export const NO_SHELF_APPS: readonly ShelfApp[] = [];
+/** AP-3 (2026-12-04; the lead's ruling 1, R1) — the Mac shelf's one reading of what shape a thing wears: a row of the
+ * `artifact.*` doors (a live server, a served folder, a published app) is an APP, an icon in the grid; a row of
+ * `index.apps.*` is a PAGE, a card (`shelfIslands`' `pages`). An app's row carries no project, so it stands under No
+ * project. Its star and its last open are the door's join (`kept`, `openedAt`); its live dot is a live server (a
+ * proxied port, not a served folder) serving right now; its globe is PB-2's `public`, read tolerantly. */
+export function shelfAppOf(view: ArtifactView, open: () => unknown, picture?: string): ShelfApp {
+  return {
+    key: `app:${view.artifactKey}`,
+    title: view.title,
+    ...(picture !== undefined ? { picture } : {}),
+    at: view.updatedAt,
+    ...(view.openedAt !== undefined ? { openedAt: view.openedAt } : {}),
+    favorite: view.kept === true,
+    live: view.kind === "proxy" && view.availability === "active",
+    public: (view as Readonly<Record<string, unknown>>)["public"] === true,
+    target: { kind: "app", artifactId: view.artifactId },
+    open,
+  };
+}
 
 /** The shelf's numbers (DESIGN.md §8, A3): six icons across and two rows before the expand; Recent's one row of
  * apps; how many pages Recent's row holds; the cards' two widths. */
@@ -70,12 +101,68 @@ export const SHELF_WORDS = {
   emptyLine: "What your agents make and publish appears here.",
   unreadable: "Your agents' pages can't be read right now",
   addFavorite: "Add to Favorites",
+  /** an app's menu, opened by a secondary click or the keyboard's menu key */
+  appMenu: "App actions",
   removeFavorite: "Remove from Favorites",
   public: "Public",
   favorite: "Favorite",
   serving: "Live",
   showFewer: "Show fewer apps",
 } as const;
+
+/** AP-3's port for an app's dealt picture (AP-2's dealt icons: `ArtifactView.icon` turned into an address): none until
+ * it is wired, so §2.9's fallback squircle stands. */
+export function noShelfPicture(_view: ArtifactView): string | undefined {
+  return undefined;
+}
+
+/** Why an app's press opened nothing, before anything is asked (§9 "The shelf's islands"): its desktop is away, it is
+ * starting, or it cannot be opened right now. */
+export function shelfAppClosedWords(
+  view: Pick<ArtifactView, "title" | "availability" | "originDeviceName" | "originOnline">,
+): string {
+  if (!view.originOnline || view.availability === "offline")
+    return `${view.title} is on ${view.originDeviceName}, which isn't reachable right now.`;
+  if (view.availability === "starting")
+    return `${view.title} is still starting. Try again in a moment.`;
+  return `${view.title} can't be opened right now.`;
+}
+
+/** A failed open of an app, or a failed star on an app or a page (§9 "The shelf's islands"): in Favorites' words. */
+export function shelfAppErrorWords(
+  error: unknown,
+  act: "open" | "add" | "remove",
+  title: string,
+): string {
+  const kind =
+    typeof error === "object" && error !== null && "kind" in error
+      ? String((error as { kind: unknown }).kind)
+      : "";
+  if (kind === "NOT_FOUND") return `${title} is no longer in Apps.`;
+  if (act === "open") {
+    if (kind === "FORBIDDEN_SCOPE" || kind === "UNAUTHORIZED" || kind === "PRECONDITION_FAILED")
+      return "This window can't open apps yet.";
+    return `Couldn't open ${title}. Try again.`;
+  }
+  if (kind === "FORBIDDEN_SCOPE" || kind === "UNAUTHORIZED")
+    return "This window can't change Favorites yet.";
+  if (act === "add" && kind === "RESOURCE_EXHAUSTED")
+    return `Favorites holds as many as VibeField keeps. Remove one to add ${title}.`;
+  if (act === "add") return `Couldn't add ${title} to Favorites. Try again.`;
+  return `Couldn't remove ${title} from Favorites. Try again.`;
+}
+
+/** AP-3 — star an app or a page, or take its star off, ONCE at the home: `artifact.mark {target, kept}`. Whether it is
+ * a favorite once the home answers; an answer this build cannot read is taken as the ask. */
+export async function markShelfFavorite(
+  client: { request(method: string, params: Record<string, unknown>): Promise<unknown> },
+  target: AppTarget,
+  favorite: boolean,
+): Promise<boolean> {
+  const raw = await client.request("artifact.mark", { target, kept: favorite });
+  const answer = ArtifactMarkTargetResult.safeParse(raw);
+  return answer.success ? answer.data.kept : favorite;
+}
 
 /** "Show all ‹n› apps" (§9). */
 export function shelfShowAll(total: number): string {

@@ -1555,6 +1555,21 @@ describe('MA-4c, as A3 reshapes it — the islands above Live (DESIGN.md §8 "Ar
     });
   });
 
+  it("hands the islands the window's apps, the one list the dot reads: each row an icon under No project (AP-3)", async () => {
+    const door = appsDoor();
+    act(() => setHeadAppsClient(door.client));
+    act(() => setArtifactCatalog([artifact("Docs", "active", 0), artifact("Board", "active", 1)]));
+    mount({ open: "artifacts" });
+    await settle();
+    const made = madeIn(shelf("artifacts")?.querySelector<HTMLElement>(".vf-head-hub"));
+    const loose = made?.querySelector('.vf-shelf-island[data-island="loose"]');
+    expect(
+      [...(loose?.querySelectorAll(".vf-shelf-app__name") ?? [])].map((one) => one.textContent),
+    ).toEqual(["Docs", "Board"]);
+    act(() => setArtifactCatalog([artifact("Docs", "active", 0)]));
+    expect(made?.querySelectorAll(".vf-shelf-app")).toHaveLength(1);
+  });
+
   it("is the shelf's: it asks only while the shelf shows, and lets go once the sheet's fold ends, as Live does", async () => {
     vi.useFakeTimers();
     const door = appsDoor();

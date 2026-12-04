@@ -37,7 +37,12 @@ import {
   SHEET_FOLD_MS,
   useLingering,
 } from "./HeadView";
-import { useArtifactsDot, useHeadAppsClient, useHeadOffersConnect } from "./head-artifacts";
+import {
+  useArtifactCatalog,
+  useArtifactsDot,
+  useHeadAppsClient,
+  useHeadOffersConnect,
+} from "./head-artifacts";
 import type { HeadCanvas } from "./head-canvas";
 import { useFindStep } from "./Peek";
 import type { ViewKeys } from "./views";
@@ -204,6 +209,8 @@ export function Head({
   // The Apps shelf's islands and Live: asked over the window's own client, which the head's feed
   // hands in; none where no daemon is asked (the catalog, the tests).
   const appsClient = useHeadAppsClient();
+  // AP-3: the window's apps, the one list the dot reads, for the shelf's icons
+  const appCatalog = useArtifactCatalog();
   // MA-D16: while this Mac is not connected the made group offers the link (§8 "Asking again", a row)
   const offersConnect = useHeadOffersConnect();
   const artifactsHeld = useLingering(shelf === "artifacts", SHEET_FOLD_MS);
@@ -507,7 +514,11 @@ export function Head({
             </SurfaceErrorBoundary>
           ),
           made: (
-            <MadeApps client={appsClient} {...(offersConnect ? { connect: openConnect } : {})} />
+            <MadeApps
+              client={appsClient}
+              catalog={appCatalog}
+              {...(offersConnect ? { connect: openConnect } : {})}
+            />
           ),
         };
 

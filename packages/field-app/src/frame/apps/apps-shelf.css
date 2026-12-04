@@ -146,10 +146,33 @@
 }
 
 .vf-shelf-app {
+  position: relative;
   display: flex;
   width: 100%;
   min-width: 0;
   justify-content: center;
+}
+
+/* AP-3 (2026-12-04): an app's menu, the frame's solid menu (menu.css), under its icon — centred on it, and held to the
+   island's edge in the first and the sixth column, since the shelf clips what passes its sides. */
+.vf-shelf-app__menu {
+  position: absolute;
+  z-index: 3;
+  top: 66px;
+  left: 50%;
+  min-width: 176px;
+  transform: translateX(-50%);
+}
+
+.vf-shelf-app:nth-child(6n + 1) .vf-shelf-app__menu {
+  left: 0;
+  transform: none;
+}
+
+.vf-shelf-app:nth-child(6n) .vf-shelf-app__menu {
+  right: 0;
+  left: auto;
+  transform: none;
 }
 
 .vf-shelf-app__open {

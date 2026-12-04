@@ -2557,10 +2557,15 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     serve published by hand (Live's Proxy and Folder) and an agent's publish (PB-1). A **page** is made to be looked
     at: every made app the fold answers (`index.apps.list`), an agent's artifact or an HTML file. An app wears an
     icon and a page a card. Nothing on the wire says which: the shelf reads it from the door a row comes from, so a
-    page that is published as an app changes shape once.
+    page that is published as an app changes shape once. *Amended 2026-12-04 (AP-3; the lead's ruling 1, R1 and R4):*
+    an app is a row of the `artifact.*` doors (`artifact.subscribe`, the one list the package's dot reads), a page a
+    row of `index.apps.*`; every island holds both. A page an agent later publishes is a new app with a row of its
+    own, and the page stays a card: the "changes shape once" above is not built.
   - **The order** (AP-D5 (a)): the search field, then **Favorites**, then **Recent**, then one island per project,
     newest first by its newest thing, then **No project** for what has none, then **Live** at the foot (a live
-    serve has no project). An island with nothing in it is not drawn.
+    serve has no project). An island with nothing in it is not drawn. *Amended 2026-12-04 (AP-3):* an app's row
+    carries no project (neither a live serve nor PB-1's publish names one), so **every app stands on No project**,
+    as a page with no project does; Live at the foot keeps the Hub for publishing and removing them.
   - **An island** is a card of its own on the sheet's grouped ground (`--vf-shelf-ground`: `#F2F2F7` at 94% by
     day, `#0C0C0E` at 94% by night): `#FFFFFF` by day and `#1C1C1E` by night (`--vf-shelf-island`, iOS's grouped
     colours), corners 24, padded 14 16 16, 12 between islands, its edge a 0.5 ring (`--vf-shelf-island-ring`: black
@@ -2579,7 +2584,14 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     64 while there is more to swipe, over its left 48 once it has been swiped.
   - **The icon** is the app's dealt picture (A2) at iOS's corner (22.5% of its side), and until the deal reaches
     it §2.9's fallback squircle. A serving app wears its **live dot** at the icon's top right: 12, `--vf-green`,
-    3 outside the corner, ringed 2 in the island.
+    3 outside the corner, ringed 2 in the island. *Amended 2026-12-04 (AP-3):* the dot is a **live server**
+    serving now (a proxied port, `kind: "proxy"`, active); a served folder or a published app is always there when
+    its desktop is, so it wears none. A press opens the app's own address in the browser, as the Hub's Open does
+    (`artifact.reveal`; The App Window's own window replaces it, IN-2); an app with nothing to open says why
+    in the shelf's alert and asks nothing (§9). **An app's menu** opens on a secondary click or the keyboard's
+    menu key: the frame's solid menu (`menu.css`), 176 wide at least, 6 under the icon and centred on it, held to
+    the island's edge in the first and the sixth column. It holds one row, Add to Favorites or Remove from
+    Favorites; Esc, a press outside or the row closes it and gives the focus back to the icon.
   - **The card** is the page's preview at 16:10, corners 14 (11 on a card under 200), on the canvas ground with
     the hairline ring, and under it, 8 below (6 small), its title at 15/19 600 on a project's row and 13/16 in
     Favorites and Recent, two lines at most, its fact line at 12 (11 small) in the tertiary ink (the day on a
@@ -2603,9 +2615,12 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   - **Recent** (AP-D8 (a)): what you opened last, on any of your devices, newest first, favorites left out: one
     row of apps, six at most, and one row of cards. Its count says when ("Opened lately"). A thing never opened is
     not in it: it waits on its project's island, which rises to the top as the newest. The home keeps the open
-    (`IndexApp.openedAt`, the settings document's `madeApps.opened`); a live serve's open is not kept yet.
-  - **Live** keeps the Hub whole on its island: its header, its tiles, Publish… and its acts. *Its serves are apps
-    and are to wear icons; they keep the Hub's tiles until the deal reaches them (A2).*
+    (`IndexApp.openedAt`, the settings document's `madeApps.opened`). *Amended 2026-12-04 (AP-3):* an app's open
+    and its star are kept there too, under the app's own key, and joined onto its row at the door
+    (`ArtifactView.openedAt`, `.kept`); the home records an app's open when it reveals it, or when a door that
+    opened it itself says so (`artifact.mark {target, opened}`).
+  - **Live** keeps the Hub whole on its island: its header, its tiles, Publish… and its acts. *Amended 2026-12-04
+    (AP-3):* its serves wear icons on No project above; the Hub stays where they are published, copied and removed.
   - **Search** ("Search apps and pages") narrows every island but Live to what matches, by the door's own `q`.
   - **The sheet** is the circle's in every view (§8 "The head", as amended this day): 544 × 600 from x 96, its
     ground the shelf's grouped grey, the islands 16 from its sides. The made group's own head, its periods and
@@ -14536,7 +14551,14 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   "Public", a favorite page's star "Favorite", a serving app's dot "Live". With nothing from the agents the
   islands say "Nothing from your agents yet" over "What your agents make and publish appears here." (Live, below
   them, says its own); a search that finds nothing, "Nothing matches “‹q›”"; a reading that failed, "Your agents'
-  pages can't be read right now", with **Try again**.
+  pages can't be read right now", with **Try again**. *Added 2026-12-04 (AP-3; the lead's ruling 1, R4):* an app's
+  menu is named "App actions". An app with nothing to open says "‹title› is on ‹desktop›, which isn't reachable
+  right now." when its desktop is away, "‹title› is still starting. Try again in a moment." while it starts, and
+  else "‹title› can't be opened right now."; an open that failed, "Couldn't open ‹title›. Try again.", or "This
+  window can't open apps yet." when the window may not. A star refused says it in Favorites' words: "Favorites
+  holds as many as VibeField keeps. Remove one to add ‹title›." at the bound, "This window can't change Favorites
+  yet.", "Couldn't add ‹title› to Favorites. Try again." and "Couldn't remove ‹title› from Favorites. Try again.";
+  a thing gone, "‹title› is no longer in Apps."
 - **A session's stack** (*added 2026-12-03, track AP, A6; where it stands is §8 "What a session made, in the pane's
   other corner"*). The pile's words say what it holds, pages first: "3 pages · 1 app · made here", "1 page · made
   here". Folded, the pile is named "Made in this session: 3 pages · 1 app" with the hint "Show them"; fanned, its

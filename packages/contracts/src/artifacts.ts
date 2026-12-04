@@ -610,8 +610,8 @@ export const ArtifactMarkParams = z
 export type ArtifactMarkParams = z.infer<typeof ArtifactMarkParams>;
 
 /** AP-3 (2026-12-04; the lead's ruling 1, R1/R2): the thing a mark names, an APP (a row of the `artifact.*` doors, by its
- * `artifactId`) or a PAGE (a row of `index.apps.*`, by its `appId`). It is `AppTarget`'s shape (pb1's union, exported
- * from contracts under that neutral name once pb1's contracts are under this one; `ShareTarget` is its alias); until
+ * `artifactId`) or a PAGE (a row of `index.apps.*`, by its `appId`). It is `AppTarget`'s shape (PB-1's union, exported
+ * from contracts under that neutral name once PB-1's contracts are under this one; `ShareTarget` is its alias); until
  * then the mark door names it here. A page named by `appId` alone is found in the home's fold; `device` (optional)
  * says which desktop's copy when two hold it. */
 export const ArtifactMarkTarget = z.discriminatedUnion("kind", [

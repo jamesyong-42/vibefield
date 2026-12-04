@@ -1,4 +1,4 @@
-import type { IndexApp, IndexAppsSource } from "@vibefield/contracts";
+import type { ArtifactView, IndexApp, IndexAppsSource } from "@vibefield/contracts";
 import {
   EmptyState,
   InlineNotice,
@@ -43,10 +43,14 @@ import {
 } from "./made-apps";
 import { ShelfIsland } from "./ShelfIsland";
 import {
-  NO_SHELF_APPS,
+  markShelfFavorite,
+  noShelfPicture,
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
+  shelfAppClosedWords,
+  shelfAppErrorWords,
+  shelfAppOf,
   shelfIslands,
   shelfMakerId,
   shelfNoMatch,
@@ -102,9 +106,12 @@ export interface MadeAppsProps {
   /** opens a hosted link in the person's browser (the window's own policy; a test's or the catalog's
    * records it) */
   readonly openLink?: (url: string) => void;
-  /** A3's port for the APPS (AP-D1 (a)): an agent's publish (PB-1) is another builder's door, so the shelf is
-   * handed its apps, each with its own open; none until that door lands (`NO_SHELF_APPS`), some in the catalog. */
-  readonly apps?: readonly ShelfApp[];
+  /** The APPS (AP-3, 2026-12-04; the lead's ruling 1, R1): the window's rows of the `artifact.*` doors (a live serve,
+   * a served folder, a published app), each an icon, with its star and last open joined at the door. Null or absent:
+   * none (no daemon asked, or no list read yet). */
+  readonly catalog?: readonly ArtifactView[] | null;
+  /** AP-3's port for an app's dealt picture (AP-2's dealt icons): none until it is wired (`noShelfPicture`). */
+  readonly pictureOf?: (view: ArtifactView) => string | undefined;
   /** A3's port for a page's globe (AP-D9 (a)): PB-2's `public` on its row, read tolerantly (`shelfPagePublic`), so
    * nothing wears it before PB-2 shares a page. */
   readonly isPublic?: (page: IndexApp) => boolean;
@@ -144,6 +151,13 @@ interface VersionsStep {
   readonly read: MadeAppVersionsRead | "failed" | null;
 }
 
+/** The home's answer to a star on an app, and the list it was answered over. */
+interface AppMark {
+  readonly kept: boolean;
+  readonly over: readonly ArtifactView[] | null;
+}
+
+const NO_APP_MARKS: ReadonlyMap<string, AppMark> = new Map();
 const NO_ACTS: ReadonlyMap<string, Held> = new Map();
 const NO_MARKS: ReadonlyMap<string, Mark> = new Map();
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -161,7 +175,8 @@ export function MadeApps({
   previewSrc = madeAppImageUrl,
   connect,
   openLink = openInBrowser,
-  apps: shelfApps = NO_SHELF_APPS,
+  catalog = null,
+  pictureOf = noShelfPicture,
   isPublic = shelfPagePublic,
 }: MadeAppsProps): ReactElement {
   const alone = connect !== undefined;
@@ -170,6 +185,9 @@ export function MadeApps({
   const { feed, projects, retry, refresh } = useMadeAppsFeed(client, q);
   const [acts, setActs] = useState<ReadonlyMap<string, Held>>(NO_ACTS);
   const [marks, setMarks] = useState<ReadonlyMap<string, Mark>>(NO_MARKS);
+  // AP-3: the home's answer to this window's last star on an app, by its artifactId, over the list it was answered
+  // over: it stands until a newer list lands (the door sends one when the star moves)
+  const [appMarks, setAppMarks] = useState<ReadonlyMap<string, AppMark>>(NO_APP_MARKS);
   const [busy, setBusy] = useState<ReadonlySet<string>>(NO_KEYS);
   const [notice, setNotice] = useState<Noticed | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -381,6 +399,44 @@ export function MadeApps({
     }
   };
 
+  // AP-3 (the lead's ruling 1, R4) — an APP's open: this desktop opens the row's own address in the browser
+  // (`artifact.reveal`, as the Hub does), and the home records the open for Recent. A row with nothing to open says why
+  // before anything is asked.
+  async function openApp(view: ArtifactView): Promise<void> {
+    const key = `app:${view.artifactKey}`;
+    if (!view.openable || view.url === undefined) {
+      setError(shelfAppClosedWords(view));
+      return;
+    }
+    if (!begin(key)) return;
+    setError(null);
+    try {
+      await client.request("artifact.reveal", { artifactKey: view.artifactKey });
+    } catch (failure) {
+      if (mounted.current) setError(shelfAppErrorWords(failure, "open", view.title));
+    } finally {
+      finish(key);
+    }
+  }
+
+  // AP-3 — an APP's star, from its menu: `artifact.mark` by target, once at the home
+  const favoriteApp = async (app: ShelfApp, favorite: boolean) => {
+    const target = app.target;
+    if (target?.kind !== "app" || !begin(app.key)) return;
+    setError(null);
+    const over = catalog;
+    try {
+      const kept = await markShelfFavorite(client, target, favorite);
+      if (!mounted.current) return;
+      setAppMarks((current) => new Map(current).set(target.artifactId, { kept, over }));
+    } catch (failure) {
+      if (mounted.current)
+        setError(shelfAppErrorWords(failure, favorite ? "add" : "remove", app.title));
+    } finally {
+      finish(app.key);
+    }
+  };
+
   const showVersions = async (app: IndexApp) => {
     setError(null);
     setNotice(null);
@@ -487,12 +543,23 @@ export function MadeApps({
   }
 
   const reading = madeAppsFeedReadingLines(feed, here);
-  // The apps the port hands in narrow by the same search the door answers the pages with.
+  // AP-3 — the APPS: each row of the `artifact.*` doors an icon, its star this window's answer while it stands over
+  // the list it was answered over, else the row's own (joined at the door). They narrow by the same search the door
+  // answers the pages with, read here.
   const needle = q.toLowerCase();
-  const shownApps =
-    q === "" ? shelfApps : shelfApps.filter((app) => app.title.toLowerCase().includes(needle));
+  const shownApps = (catalog ?? [])
+    .filter((view) => q === "" || view.title.toLowerCase().includes(needle))
+    .map((view) => {
+      const app = shelfAppOf(view, () => openApp(view), pictureOf(view));
+      const mark = appMarks.get(view.artifactId);
+      return mark !== undefined && mark.over === catalog ? { ...app, favorite: mark.kept } : app;
+    });
   const favoriteOf = (app: IndexApp): boolean => markOf(app)?.kept ?? app.kept === true;
   const islands = shelfIslands({ pages: apps, apps: shownApps, projects, favoriteOf });
+  const appActs = {
+    onFavorite: (app: ShelfApp, favorite: boolean) => void favoriteApp(app, favorite),
+    busy: (app: ShelfApp) => busy.has(app.key),
+  };
   const nothing = feed.phase === "live" && islands.length === 0 && reading.length === 0;
 
   /** One page's card, as an island draws it: its fact line is the day on a project's row and the project in
@@ -580,7 +647,7 @@ export function MadeApps({
         />
       )}
       {islands.map((island) => (
-        <ShelfIsland key={island.key} island={island} renderPage={card(island)} />
+        <ShelfIsland key={island.key} island={island} renderPage={card(island)} appActs={appActs} />
       ))}
     </section>
   );

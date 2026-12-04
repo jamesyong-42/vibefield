@@ -24,6 +24,7 @@ import {
   shelfRowFade,
   shelfShowAll,
 } from "./shelf";
+import "../menu.css";
 
 // AN ISLAND (A3, 2026-12-03; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as amended that day): one card
 // of the shelf on the sheet's grouped ground — its head (the glyph, the name, the count, and past two rows of apps the
@@ -44,13 +45,23 @@ function IslandGlyph({ island }: { readonly island: ShelfIslandModel }): ReactEl
   );
 }
 
+/** What the shelf does with an app beside its own open (AP-3, the lead's ruling 1, R4): stars it or takes its star
+ * off. */
+export interface ShelfAppActs {
+  readonly onFavorite?: (app: ShelfApp, favorite: boolean) => void;
+  /** an act on this app is in flight: its menu waits */
+  readonly busy?: (app: ShelfApp) => boolean;
+}
+
 export function ShelfIsland({
   island,
   renderPage,
+  appActs = {},
 }: {
   readonly island: ShelfIslandModel;
   /** one page's card, as the shelf draws it, at the island's width for cards */
   readonly renderPage: (page: ShelfIslandModel["pages"][number], small: boolean) => ReactNode;
+  readonly appActs?: ShelfAppActs;
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const [rose, setRose] = useState(false);
@@ -92,7 +103,7 @@ export function ShelfIsland({
       {island.apps.length === 0 ? null : (
         <ul className="vf-shelf-apps" aria-label={`${island.title}: apps`}>
           {island.apps.map((app, index) => (
-            <ShelfAppIcon key={app.key} app={app} more={folds && index >= foldAt} />
+            <ShelfAppIcon key={app.key} app={app} more={folds && index >= foldAt} acts={appActs} />
           ))}
         </ul>
       )}
@@ -163,22 +174,54 @@ export function ShelfRow({
 
 /** An app on the shelf (AP-D1 (a)): its icon at 60 — the dealt picture (A2), and until the deal reaches it §2.9's
  * fallback squircle — its live dot while it serves, the globe when it is public (AP-D9 (a)), and its name under it,
- * two lines at most. A press opens it. */
+ * two lines at most. A press opens it. AP-3 (ruling 1, R4): an app the shelf can star opens its menu on a secondary
+ * click or the keyboard's menu key, under its icon — Add to Favorites, or Remove from Favorites — and Esc, a press
+ * outside or a choice closes it. */
 export function ShelfAppIcon({
   app,
   more = false,
+  acts = {},
 }: {
   readonly app: ShelfApp;
   /** it stands past the fold's two rows: hidden while the island is folded */
   readonly more?: boolean;
+  readonly acts?: ShelfAppActs;
 }): ReactElement {
+  const [menu, setMenu] = useState(false);
+  const root = useRef<HTMLLIElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const item = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const stars = app.target !== undefined && acts.onFavorite !== undefined;
+  useEffect(() => {
+    if (!menu) return;
+    item.current?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent): void => {
+      if (event.target instanceof Node && root.current?.contains(event.target) === true) return;
+      setMenu(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [menu]);
+  const close = (): void => {
+    setMenu(false);
+    opener.current?.focus({ preventScroll: true });
+  };
   return (
-    <li className="vf-shelf-app" {...(more ? { "data-more": "" } : {})}>
+    <li ref={root} className="vf-shelf-app" {...(more ? { "data-more": "" } : {})}>
       <button
+        ref={opener}
         type="button"
         className="vf-shelf-app__open"
         title={`Open ${app.title}`}
-        onClick={app.open}
+        {...(stars ? { "aria-haspopup": "menu" as const, "aria-expanded": menu } : {})}
+        {...(menu ? { "aria-controls": menuId } : {})}
+        onClick={() => void app.open()}
+        onContextMenu={(event) => {
+          if (!stars) return;
+          event.preventDefault();
+          setMenu(true);
+        }}
       >
         <span className="vf-shelf-app__icon">
           {app.picture === undefined ? (
@@ -202,6 +245,36 @@ export function ShelfAppIcon({
         </span>
         <span className="vf-shelf-app__name">{app.title}</span>
       </button>
+      {menu && stars ? (
+        <div
+          id={menuId}
+          className="vf-menu vf-shelf-app__menu"
+          role="menu"
+          aria-label={SHELF_WORDS.appMenu}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }}
+        >
+          <button
+            ref={item}
+            type="button"
+            role="menuitem"
+            className="vf-menu-row"
+            disabled={acts.busy?.(app) === true}
+            onClick={() => {
+              close();
+              acts.onFavorite?.(app, !app.favorite);
+            }}
+          >
+            <span className="vf-menu-label">
+              {app.favorite ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
+            </span>
+          </button>
+        </div>
+      ) : null}
     </li>
   );
 }
