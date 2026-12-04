@@ -575,6 +575,11 @@ export const SETTINGS_DOC_SECTIONS = {
    * deletes it. One register per key, merged in Loro's order and never by the clock. A writer adds at most
    * MADE_APP_LIMITS.INTENTS keys. Outside the undo stack, as the install-set is. */
   MADE_APPS_KEPT: "madeApps.kept",
+  /** A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any device) — the apps a person opened: the sha256 of
+   * a fold key, as `madeApps.kept` keys it → the clock of its last open in epoch ms, the home's, written when
+   * `artifact.open` answers there. One register per key, merged in Loro's order. A writer keeps at most
+   * MADE_APP_LIMITS.OPENED keys and drops the oldest past it. Outside the undo stack, as the kept apps are. */
+  MADE_APPS_OPENED: "madeApps.opened",
 } as const;
 
 export const GrantDecision = z

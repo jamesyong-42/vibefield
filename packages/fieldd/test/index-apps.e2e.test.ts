@@ -678,15 +678,38 @@ describe("MA-3e — the made apps across two real daemons", () => {
     expect(
       (await auditRecords(B.daemon)).filter((record) => record.action === "artifact.made.open"),
     ).toEqual([]);
-    // A's own window serves the same app, and the page is already there: no second export
-    const local = await (await windowOn(A)).attempt("artifact.open", { appId });
-    expect(local.ok, "A's own open answers").toBe(true);
-    expect(exportsOf(A)).toHaveLength(1);
-
     // keep is the person's intent, the home's to write (slice 3h, the short path: a row of the settings
     // document, keyed by the fold key's sha256)
     const foldKey = madeAppFoldKey({ device: "dev-a", appId, kind: "claude-code" });
     const digest = createHash("sha256").update(foldKey, "utf8").digest("hex");
+    // A3 (AP-D8 (a)): the HOME records the person's open under the fold key's digest, and B's fold row says
+    // when it was opened (A, which answered the carried open for B's daemon, is no home of it: unit-tested)
+    const openedOn = (desk: Desk): unknown =>
+      desk.daemon.settingsDoc.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED).get(digest);
+    const recorded = await settle(() => typeof openedOn(B) === "number", 5_000);
+    expect(recorded, "B, the home, recorded the open").toBe(true);
+    // the reader hears the write once it is persisted: the row follows within the settle
+    let rowOpenedAt: number | undefined;
+    const carried = await settleAsync(async () => {
+      const listed = await win.attempt("index.apps.list", { scope: "mesh" });
+      rowOpenedAt = listed.ok
+        ? IndexAppsResult.parse(listed.result).rows.find((one) => one.foldKey === foldKey)?.openedAt
+        : undefined;
+      return rowOpenedAt !== undefined;
+    }, 5_000);
+    expect(carried, "B's fold row carries the open").toBe(true);
+    expect(rowOpenedAt, "the open B's settings hold").toBe(openedOn(B));
+    // A's own window serves the same app, and the page is already there: no second export
+    const beforeOwn = Date.now();
+    const local = await (await windowOn(A)).attempt("artifact.open", { appId });
+    expect(local.ok, "A's own open answers").toBe(true);
+    expect(exportsOf(A)).toHaveLength(1);
+    const own = await settle(() => {
+      const at = openedOn(A);
+      return typeof at === "number" && at >= beforeOwn;
+    }, 5_000);
+    expect(own, "A, the home of its own window's open, recorded it").toBe(true);
+
     const marked = await win.attempt("artifact.mark", { foldKey, kept: true });
     expect(marked, "B keeps it").toEqual({
       ok: true,

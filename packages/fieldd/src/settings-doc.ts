@@ -127,6 +127,13 @@ import { SystemDocFile } from "./system-doc-file";
 // the install-set's). A key is one register, merged in Loro's order and never
 // by the clock. A writer adds at most MADE_APP_LIMITS.INTENTS readable keys; a
 // merged document past it is read whole (a kept app only stays up).
+//
+// A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any device) —
+// THE OPENED APPS: a second root map, `madeApps.opened`, keyed as the kept
+// apps are → the clock of the app's last open, written by the home when
+// `artifact.open` answers there. Same origin, same discipline. A writer keeps
+// at most MADE_APP_LIMITS.OPENED keys and drops the oldest in the same
+// transaction; a merged document past it is read whole (Recent shows fewer).
 
 export interface SettingsDocConfig {
   dataDir: string;
@@ -487,6 +494,51 @@ export class SettingsDocService extends EventEmitter {
     const map = this.doc.getMap(S.MADE_APPS_KEPT);
     if (kept) map.set(key, at);
     else map.delete(key);
+    this.doc.commit({ origin: `${ORIGIN_MADE_APPS}${by}` });
+    await this.persistNow();
+    this.emit("changed", { section: "madeApps" });
+    return "written";
+  }
+
+  // --- A3: the opened apps (SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED) ---------
+
+  /** The opened apps now, each key a fold key's sha256 → the clock of its last open, read synchronously: call only
+   * once `ready()` has resolved. A key or a value it cannot read is skipped, never fatal. */
+  openedAppsNow(): Map<string, number> {
+    const out = new Map<string, number>();
+    const opened = this.doc.getMap(S.MADE_APPS_OPENED);
+    for (const key of opened.keys()) {
+      const at = opened.get(key);
+      if (!Sha256Hex.safeParse(key).success) continue;
+      if (typeof at !== "number" || !Number.isSafeInteger(at) || at < 0) continue;
+      out.set(key, at);
+    }
+    return out;
+  }
+
+  async openedApps(): Promise<Map<string, number>> {
+    await this.ready();
+    return this.openedAppsNow();
+  }
+
+  /** Say an app was opened at `at`, its key a fold key's sha256. Past MADE_APP_LIMITS.OPENED the oldest opens are
+   * dropped in the same transaction, so this write is never refused. "unchanged": the key already holds `at`. */
+  async setOpened(key: string, at: number, by: string): Promise<"written" | "unchanged"> {
+    await this.ready();
+    if (!Sha256Hex.safeParse(key).success) throw new TypeError("an opened app's key is a sha256");
+    if (!Number.isSafeInteger(at) || at < 0) throw new TypeError("an open's clock is epoch ms");
+    const now = this.openedAppsNow();
+    if (now.get(key) === at) return "unchanged";
+    now.set(key, at);
+    const map = this.doc.getMap(S.MADE_APPS_OPENED);
+    map.set(key, at);
+    const over = now.size - MADE_APP_LIMITS.OPENED;
+    if (over > 0) {
+      const oldest = [...now]
+        .filter(([other]) => other !== key)
+        .sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+      for (const [other] of oldest.slice(0, over)) map.delete(other);
+    }
     this.doc.commit({ origin: `${ORIGIN_MADE_APPS}${by}` });
     await this.persistNow();
     this.emit("changed", { section: "madeApps" });

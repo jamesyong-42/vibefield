@@ -57,7 +57,7 @@ describe("the install-set entry (§16.6) — the PA-32 stamps", () => {
     ).toBe(false);
   });
 
-  it("names one root section per field, apart from P7's whole-entry section, and MA-3h's kept apps", () => {
+  it("names one root section per field, apart from P7's whole-entry section, MA-3h's kept apps and A3's opened apps", () => {
     const sections = [
       SETTINGS_DOC_SECTIONS.INSTALL_SET,
       SETTINGS_DOC_SECTIONS.INSTALL_SET_PLUGINS,
@@ -67,6 +67,8 @@ describe("the install-set entry (§16.6) — the PA-32 stamps", () => {
       // MK-2d (E10's R1): the grow-only removal keys
       SETTINGS_DOC_SECTIONS.INSTALL_SET_REMOVALS,
       SETTINGS_DOC_SECTIONS.MADE_APPS_KEPT,
+      // A3 (2026-12-03): Recent's opens, a map of their own beside the kept apps
+      SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED,
     ];
     expect(new Set(sections).size).toBe(sections.length);
     // Loro refuses a root container name holding "/" or NUL.

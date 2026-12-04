@@ -10372,6 +10372,25 @@ export async function bootstrap(
         () => ({ outcome: "succeeded" }),
       );
     };
+    // A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any
+    // device): the HOME records the person's open once it answers, under the
+    // app's fold key, in the settings document every desktop shares
+    // (`madeApps.opened`). An open that reached this desktop from a peer is
+    // the home's to record, never the origin's, so it is recorded once. The
+    // write never holds the answer back, and a failed one is logged, never
+    // the open's failure.
+    const recordOpened = (ctx: CallerContext, device: string, appId: string): void => {
+      if (ctx.principal.kind === "peer-fieldd") return;
+      const foldKey = appsMesh?.foldKeyOf(device, appId);
+      if (foldKey === undefined) return;
+      void keptApps
+        .opened(foldKey, ctx.clientKind === "shell-main" ? "shell" : "apps")
+        .catch((error: unknown) =>
+          logger.warn("fieldd.made_apps.opened_write_failed", "An app's open was not recorded", {
+            error: error instanceof Error ? error.name : String(error),
+          }),
+        );
+    };
     api.register("artifact.open", async (ctx, params): Promise<ArtifactOpenResult> => {
       admitApps(ctx, "artifact.open", true);
       const parsed = ArtifactOpenParams.safeParse(params ?? {});
@@ -10398,6 +10417,7 @@ export async function bootstrap(
           () => api.openMadeApp({ appId: local.appId, digest: local.digest }),
           () => ({ outcome: "succeeded" }),
         );
+        recordOpened(ctx, devices.currentDeviceId(), appId);
         return { state: "local", reach: local.reach };
       }
       const answer = await audit.required(
@@ -10410,6 +10430,7 @@ export async function bootstrap(
       // URL is the one its own listener reported (made-app-service validates it)
       if (reveal === true && revealsFor(ctx) && answer.url !== undefined)
         await revealMade(ctx, appId, answer.url);
+      recordOpened(ctx, devices.currentDeviceId(), appId);
       return answer;
     });
     // FL-2a — open a LIVE app (DESIGN.md §8 "Artifacts"). The panel is the window's since FL-2 and
@@ -10511,6 +10532,7 @@ export async function bootstrap(
       const answer: ArtifactOpenResult = bound && url !== undefined ? { ...rest, url } : rest;
       if (reveal && asked.success && revealsFor(ctx) && answer.url !== undefined)
         await revealMade(ctx, asked.data.appId, answer.url);
+      if (asked.success) recordOpened(ctx, device, asked.data.appId);
       return answer;
     });
     mesh.on("reconciled", emitHealth);

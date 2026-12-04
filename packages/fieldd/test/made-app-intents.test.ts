@@ -122,3 +122,66 @@ describe("MA-3h — the kept apps over the settings document", () => {
     expect(intents.of(NATIVE)).toBeUndefined();
   });
 });
+
+describe("A3 — the opened apps over the settings document (AP-D8 (a), Recent is what you opened last)", () => {
+  it("records an open by the fold key's digest at the writer's clock, and answers it beside the keep", async () => {
+    const settings = settingsOn(tempDataDir());
+    let clock = 2_000;
+    const intents = await intentsOn(settings, () => clock);
+    await intents.opened(HOSTED, "test");
+    expect(intents.of(HOSTED)).toEqual({ openedAt: 2_000 });
+    const stored = JSON.stringify(settings.hostDoc().toJSON());
+    expect(stored, "no fold key, no URL").not.toContain("claude.ai");
+    await intents.mark(HOSTED, true, "test");
+    clock = 3_000;
+    await intents.opened(HOSTED, "test");
+    expect(intents.of(HOSTED), "the newest open, and the keep").toEqual({
+      kept: true,
+      openedAt: 3_000,
+    });
+    const opened = settings.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED);
+    opened.set(madeAppKeptKey(NATIVE), "yesterday");
+    settings.hostDoc().commit();
+    settings.hostOwner().merged?.();
+    expect(intents.of(NATIVE), "a clock it cannot read is no open").toBeUndefined();
+  });
+
+  it("is read at open, and keeps at most MADE_APP_LIMITS.OPENED, dropping the oldest", async () => {
+    const dataDir = tempDataDir();
+    const first = settingsOn(dataDir);
+    expect((await first.openedApps()).size, "none before").toBe(0);
+    const map = first.hostDoc().getMap(SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED);
+    for (let n = 0; n < MADE_APP_LIMITS.OPENED; n += 1) {
+      map.set(n.toString(16).padStart(64, "0"), 100 + n);
+    }
+    first.hostDoc().commit();
+    await first.setOpened(madeAppKeptKey(NATIVE), 9_000, "test");
+    const after = first.openedAppsNow();
+    expect(after.size, "bounded").toBe(MADE_APP_LIMITS.OPENED);
+    expect(after.has("0".padStart(64, "0")), "the oldest went").toBe(false);
+    expect(after.get(madeAppKeptKey(NATIVE))).toBe(9_000);
+    await first.dispose();
+
+    const intents = await intentsOn(settingsOn(dataDir));
+    expect(intents.of(NATIVE), "read at open").toEqual({ openedAt: 9_000 });
+  });
+
+  it("tells the fold when an open moves, and never made-app-service, whose serves an open does not decide", async () => {
+    const a = settingsOn(tempDataDir());
+    const b = settingsOn(tempDataDir());
+    const reader = await intentsOn(b);
+    const heard: string[] = [];
+    reader.on(() => heard.push("service"));
+    reader.onChanged(() => heard.push("fold"));
+    await reader.opened(NATIVE, "test");
+    expect(heard, "a local open").toEqual(["fold"]);
+
+    await (await intentsOn(a, () => 5_000)).opened(HOSTED, "test");
+    b.hostDoc().import(a.hostDoc().export({ mode: "update" }));
+    b.hostOwner().merged?.();
+    expect(heard, "a merged open").toEqual(["fold", "fold"]);
+    expect(reader.of(HOSTED)).toEqual({ openedAt: 5_000 });
+    await reader.opened(NATIVE, "test");
+    expect(heard, "the same clock again: nothing moved").toHaveLength(2);
+  });
+});

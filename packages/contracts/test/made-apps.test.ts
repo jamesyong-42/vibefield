@@ -467,6 +467,20 @@ describe("the fold key: one spelling, composed by every daemon, compared by ever
     expect(parses(MadeAppFoldKey, `${longest}a`)).toBe(false);
   });
 
+  it("A3: carries the person's last open as a number joined at the door, and reads one it cannot read as none", () => {
+    const opened = IndexAppsResult.parse(fixture("index-apps.opened"));
+    expect(opened.rows.map((served) => served.openedAt)).toEqual([1793923200000, undefined]);
+    for (const served of opened.rows) expect(served.foldKey).toBe(madeAppFoldKey(served));
+    const first = (fixture("index-apps.opened") as { rows: object[] }).rows[0] as object;
+    for (const unreadable of [-1, 1.5, "yesterday", null]) {
+      const read = IndexApp.safeParse({ ...first, openedAt: unreadable });
+      expect(read.success, String(unreadable)).toBe(true);
+      expect(read.data?.openedAt, String(unreadable)).toBeUndefined();
+    }
+    expect(MADE_APP_LIMITS.OPENED).toBeGreaterThan(0);
+    expect(MADE_APP_LIMITS.OPENED).toBeLessThanOrEqual(MADE_APP_LIMITS.INTENTS);
+  });
+
   it("keeps the fold's goldens whole through the parse (no fact quietly dropped)", () => {
     const fold = IndexAppsResult.parse(fixture("index-apps.fold"));
     const served = fold.rows[0]!;
@@ -625,6 +639,7 @@ describe("MADE_APP_LIMITS and MADE_APP_OPEN are pinned (a move is a deliberate e
       PUBLISH_CAPTURES: 24,
       CAPTURE_SERVE_WAIT_MS: 10_000,
       REDRAW_FLOOR_MS: 600_000,
+      OPENED: 64,
     });
   });
 

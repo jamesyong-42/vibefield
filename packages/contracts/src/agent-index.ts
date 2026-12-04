@@ -1467,7 +1467,11 @@ export type IndexAppsSource = z.infer<typeof IndexAppsSource>;
  *  - kept, hidden: the person's merged intent for the fold key, joined at this door (slice 3h; absent until then).
  *  - openable: the app has a verified copy, is not hidden, and its desktop can export it.
  * *Corrected 2026-11-13 (James, 01:29:54Z: Hide dropped):* `hidden` is retired: no door sets it, and `openable` is a
- * verified copy on a desktop that can export it. */
+ * verified copy on a desktop that can export it.
+ *  - openedAt (A3, 2026-12-03; AP-D8 (a), Recent is what you opened last): the person's last open of the app from any
+ *    of their devices, epoch ms on the home's clock, joined at this door from the settings document's
+ *    `madeApps.opened` as `kept` is from `madeApps.kept`. Absent: no open is kept for it. Never a replicated row's
+ *    fact; one this build cannot read is none. */
 export const IndexApp = IndexCatalogApp.omit({ projectId: true })
   .extend({
     appKey: z.string().min(1),
@@ -1477,6 +1481,7 @@ export const IndexApp = IndexCatalogApp.omit({ projectId: true })
     place: PlaceRef.optional(),
     ink: z.number().int().nonnegative().optional(),
     kept: z.literal(true).optional(),
+    openedAt: z.number().int().nonnegative().optional().catch(undefined),
     /** Retired 2026-11-13 (Hide dropped): never set. */
     hidden: z.literal(true).optional(),
     openable: z.boolean(),

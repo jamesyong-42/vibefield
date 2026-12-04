@@ -470,7 +470,7 @@ function refusalOf(call: () => unknown): RpcCallError | undefined {
 }
 
 /** The merged intent, by fold key, with its change listeners. */
-function intentsOf(entries: Array<[string, { kept?: true }]>) {
+function intentsOf(entries: Array<[string, { kept?: true; openedAt?: number }]>) {
   const map = new Map(entries);
   const listeners = new Set<() => void>();
   const reader: MadeAppIntentReader = {
@@ -482,7 +482,7 @@ function intentsOf(entries: Array<[string, { kept?: true }]>) {
   };
   return {
     reader,
-    set(foldKey: string, intent: { kept?: true } | undefined) {
+    set(foldKey: string, intent: { kept?: true; openedAt?: number } | undefined) {
       if (intent === undefined) map.delete(foldKey);
       else map.set(foldKey, intent);
       for (const listener of listeners) listener();
@@ -1057,6 +1057,45 @@ describe("AppsMesh — the fold (MA-D4)", () => {
       "App kept",
       "App plain",
     ]);
+  });
+
+  // A3 (2026-12-03; AP-D8 (a), Recent is what you opened last): the person's last open is joined at this door from the
+  // same reader as Keep, and never taken from a row; the home finds the fold key it records an open under.
+  it("A3: joins the last open beside the keep, follows it at once, and never takes one from a row", async () => {
+    const a = owner("dev-a");
+    const opened = app("dev-a", "opened", 300);
+    const told = app("dev-a", "told", 200, { openedAt: 77 } as unknown as Partial<IndexCatalogApp>);
+    a.apps.upsert([opened, told]);
+    const intent = intentsOf([[madeAppFoldKey(opened), { kept: true, openedAt: 1_234 }]]);
+    const w = world("dev-a", [a], []);
+    const { mesh } = appsMesh(w, a, { intents: intent.reader, exportReady: () => true });
+    const page = mesh.list({ scope: "local" }, windowCtx);
+    expect(page.rows.map((row) => [row.title, row.kept ?? null, row.openedAt ?? null])).toEqual([
+      ["App opened", true, 1_234],
+      ["App told", null, null], // a row's own openedAt is no fact of this door's
+    ]);
+    intent.set(madeAppFoldKey(told), { openedAt: 2_000 });
+    expect(mesh.list({ scope: "local" }, windowCtx).rows.map((row) => row.openedAt)).toEqual([
+      1_234, 2_000,
+    ]);
+  });
+
+  it("A3: names the fold key of an app on this desktop or a peer's replica, and none for one neither holds", async () => {
+    const a = owner("dev-a");
+    const b = owner("dev-b");
+    const mine = app("dev-a", "mine", 100);
+    const theirs = app("dev-b", "theirs", 200, { nativeId: "review" });
+    a.apps.upsert([mine]);
+    b.apps.upsert([theirs]);
+    const w = world("dev-a", [a, b], [{ deviceId: "dev-b", online: true }]);
+    const { mesh } = appsMesh(w, a);
+    const settled = await settle(() => mesh.replica("dev-b")?.length === 1);
+    expect(mesh.foldKeyOf("dev-a", mine.appId)).toBe(madeAppFoldKey(mine));
+    expect(mesh.foldKeyOf("dev-b", theirs.appId), `settled: ${settled}`).toBe(
+      madeAppFoldKey({ ...theirs, device: "dev-b" }),
+    );
+    expect(mesh.foldKeyOf("dev-a", theirs.appId)).toBeUndefined();
+    expect(mesh.foldKeyOf("dev-c", mine.appId)).toBeUndefined();
   });
 
   it("openable asks the SERVING desktop whether it exports, and no desktop exports by default (rosetta 0.1.3)", async () => {

@@ -83,9 +83,11 @@ export interface AppsLocalSource {
 
 /** The person's merged keep intent, by fold key (the lead's ruling on L8; slice 3h). Until 3h it is empty: no app is
  * kept. *Hide dropped 2026-11-13 (James, 01:29:54Z): no app is hidden.* *3h, 2026-11-13: the daemon's reader is
- * `MadeAppKeptIntents` (made-app-intents.ts), the settings document's kept map.* */
+ * `MadeAppKeptIntents` (made-app-intents.ts), the settings document's kept map.* *A3, 2026-12-03: it also answers
+ * the person's last open (`openedAt`, the settings document's `madeApps.opened`), which the door joins onto the row as
+ * it joins `kept`.* */
 export interface MadeAppIntentReader {
-  of(foldKey: string): { kept?: true } | undefined;
+  of(foldKey: string): { kept?: true; openedAt?: number } | undefined;
   /** the merged intent moved; the answer is how to stop listening */
   onChanged?(listener: () => void): () => void;
 }
@@ -491,6 +493,18 @@ export class AppsMesh extends EventEmitter {
     return this.#peers.get(device)?.copy.rows();
   }
 
+  /** A3 — the fold key of app `appId` on `device`, read from this desktop's own table or that desktop's replica (the
+   * row stamped with the desktop it was read from, as the fold stamps it); undefined when neither holds it. What the
+   * home records an open under (`MadeAppKeptIntents.opened`). */
+  foldKeyOf(device: string, appId: string): string | undefined {
+    const rows =
+      device === this.#opts.roster.currentDeviceId()
+        ? this.#opts.local.table.rows()
+        : this.#peers.get(device)?.copy.rows();
+    const row = rows?.find((candidate) => candidate.appId === appId);
+    return row === undefined ? undefined : madeAppFoldKey({ ...row, device });
+  }
+
   // ── the fold ──
 
   /** DS-L8 — no local answer before the first walk: the library is still being read, said in the apps' words. */
@@ -570,10 +584,11 @@ export class AppsMesh extends EventEmitter {
   /** The door's row: the serving row's columns (never rosetta's project id, never a path: EL2), then the fold's and
    * this door's own. A column this door owns is never taken from a row, whoever sent it: the project is joined here
    * (PJ-4, as ProjectDoors' `keyed` drops a row's stale key) and Keep is the person's intent, never a row's fact (the
-   * lead's ruling on L8). A replicated row that carries one, or the retired `hidden`, is read as carrying none. */
+   * lead's ruling on L8). A replicated row that carries one, or the retired `hidden`, is read as carrying none. So is
+   * the person's last open (A3), joined here from the same reader. */
   #rowOf(
     fold: Fold,
-    intent: { kept?: true } | undefined,
+    intent: { kept?: true; openedAt?: number } | undefined,
     join: AppProjectJoin | undefined,
   ): IndexApp {
     const {
@@ -586,6 +601,7 @@ export class AppsMesh extends EventEmitter {
       place: _place,
       ink: _ink,
       kept: _kept,
+      openedAt: _openedAt,
       hidden: _hidden,
       appKey: _appKey,
       foldKey: _foldKey,
@@ -603,6 +619,7 @@ export class AppsMesh extends EventEmitter {
       ...(join?.place !== undefined ? { place: join.place } : {}),
       ...(join?.ink !== undefined ? { ink: join.ink } : {}),
       ...(intent?.kept === true ? { kept: true as const } : {}),
+      ...(intent?.openedAt !== undefined ? { openedAt: intent.openedAt } : {}),
       openable: fold.serving.availability === "captured" && this.#exportReady(fold.serving.device),
     };
   }

@@ -771,6 +771,10 @@ export const MADE_APP_LIMITS = {
   /** Item 588: an open draws its app again at most once in this window after its page was last drawn (a page's look
    * can change as it runs). A page whose drawing failed is drawn at its next open, never held by it. */
   REDRAW_FLOOR_MS: 10 * 60_000,
+  /** A3 (2026-12-03; AP-D8 (a), Recent is what you opened last): the apps whose last open the settings document keeps
+   * (`SETTINGS_DOC_SECTIONS.MADE_APPS_OPENED`). A writer past it drops the oldest open, so the document stays small;
+   * Recent shows far fewer. */
+  OPENED: 64,
 } as const;
 
 /** MA-1a (MA-L10, honest states) — `artifact.open`'s refusals, INDEX_TICKET's pattern: `UnavailableDetails.service`

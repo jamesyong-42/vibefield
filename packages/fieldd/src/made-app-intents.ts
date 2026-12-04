@@ -18,6 +18,11 @@ import type { SettingsDocService } from "./settings-doc";
 //  - A write past MADE_APP_LIMITS.INTENTS is refused RESOURCE_EXHAUSTED, not retryable, and writes nothing (`full`
 //    says so before the daemon audits). Stopping is never refused.
 // Hide was dropped (James, 2026-11-13): nothing here hides an app, and an answer's `hidden` is always false.
+// A3 (2026-12-03; AP-D8 (a), Recent is what you opened last, on any device): the same object keeps the person's last
+// open of each app (the settings document's `madeApps.opened`, keyed as Keep is), which the home writes when
+// `artifact.open` answers there (`opened`) and index-apps-mesh joins onto the row (`of(...).openedAt`). The mesh's
+// listeners (`onChanged`) hear a move of either map; made-app-service's (`on`) only the kept map's, as an open decides
+// no serve.
 
 /** A kept app's key in the settings document: the fold key's sha256, 64 lowercase hex. */
 export function madeAppKeptKey(foldKey: string): string {
@@ -44,11 +49,13 @@ export class MadeAppKeptIntents {
   readonly #settings: SettingsDocService;
   readonly #now: () => number;
   readonly #log: Logger;
+  readonly #keptListeners = new Set<() => void>();
   readonly #listeners = new Set<() => void>();
   readonly #onSettings = (event: { section: string }): void => {
     if (event.section === "madeApps") this.#refresh();
   };
   #kept = new Map<string, number>();
+  #opened = new Map<string, number>();
 
   private constructor(settings: SettingsDocService, options: MadeAppKeptIntentsOptions) {
     this.#settings = settings;
@@ -63,26 +70,46 @@ export class MadeAppKeptIntents {
   ): Promise<MadeAppKeptIntents> {
     const intents = new MadeAppKeptIntents(settings, options);
     intents.#kept = await settings.keptApps();
+    intents.#opened = await settings.openedApps();
     settings.on("changed", intents.#onSettings);
     return intents;
   }
 
-  /** The merged intent for one fold key: kept, or none. */
-  of(foldKey: string): { kept: true } | undefined {
-    return this.#kept.has(madeAppKeptKey(foldKey)) ? { kept: true } : undefined;
+  /** The merged intent for one fold key: kept, and its last open (A3), or none. */
+  of(foldKey: string): { kept?: true; openedAt?: number } | undefined {
+    const key = madeAppKeptKey(foldKey);
+    const kept = this.#kept.has(key);
+    const openedAt = this.#opened.get(key);
+    if (!kept && openedAt === undefined) return undefined;
+    return {
+      ...(kept ? { kept: true as const } : {}),
+      ...(openedAt !== undefined ? { openedAt } : {}),
+    };
   }
 
-  /** made-app-service's reader: called whenever the kept apps moved. */
+  /** A3 — the person opened an app (the home's `artifact.open` answered it): its last open is now, in this desktop's
+   * replica. Never refused for room (the oldest open past MADE_APP_LIMITS.OPENED is dropped). */
+  async opened(foldKey: string, by: string): Promise<void> {
+    await this.#settings.setOpened(madeAppKeptKey(foldKey), this.#now(), by);
+    this.#refresh();
+  }
+
+  /** made-app-service's reader: called whenever the kept apps moved (an open alone never calls it: it decides no
+   * serve). */
   on(listener: () => void): () => void {
+    this.#keptListeners.add(listener);
+    return () => {
+      this.#keptListeners.delete(listener);
+    };
+  }
+
+  /** index-apps-mesh's reader: called whenever the kept apps or the opened apps moved (A3: an open moves the fold's
+   * rows, so a shown shelf re-pages). */
+  onChanged(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => {
       this.#listeners.delete(listener);
     };
-  }
-
-  /** index-apps-mesh's reader: the same listeners. */
-  onChanged(listener: () => void): () => void {
-    return this.on(listener);
   }
 
   /** Whether a mark would be refused by the bound: a new keep past MADE_APP_LIMITS.INTENTS. */
@@ -101,16 +128,23 @@ export class MadeAppKeptIntents {
 
   dispose(): void {
     this.#settings.off("changed", this.#onSettings);
+    this.#keptListeners.clear();
     this.#listeners.clear();
   }
 
   #refresh(): void {
     const next = this.#settings.keptAppsNow();
-    if (next.size === this.#kept.size && [...next.keys()].every((key) => this.#kept.has(key))) {
-      return;
-    }
+    const opened = this.#settings.openedAppsNow();
+    const keptSame =
+      next.size === this.#kept.size && [...next.keys()].every((key) => this.#kept.has(key));
+    const openedSame =
+      opened.size === this.#opened.size &&
+      [...opened].every(([key, at]) => this.#opened.get(key) === at);
+    if (keptSame && openedSame) return;
     this.#kept = next;
-    for (const listener of [...this.#listeners]) {
+    this.#opened = opened;
+    const told = keptSame ? [...this.#listeners] : [...this.#keptListeners, ...this.#listeners];
+    for (const listener of told) {
       try {
         listener();
       } catch (error) {
