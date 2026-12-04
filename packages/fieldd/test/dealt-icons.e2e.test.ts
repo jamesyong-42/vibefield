@@ -173,6 +173,13 @@ describe("AP-2 — an app dealt by its own desktop, drawn by the shell, served u
       }),
     );
     expect(answer.icon).toEqual(served.icon);
+    // and main asks it as its installer will (IN-1's `fielddDealer`, on main's own connection)
+    const fromMain = ArtifactIconDealResult.parse(
+      await world.shell.call("artifact.icon.deal", {
+        target: { kind: "app", artifactId: ARTIFACT_ID },
+      }),
+    );
+    expect(fromMain.icon).toEqual(served.icon);
     expect(draws(world.shell), "one drawing, never two").toHaveLength(1);
   });
 
