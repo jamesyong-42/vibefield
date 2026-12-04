@@ -13278,6 +13278,39 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       there is no jiggle and no drag.
     - A group's head is its name at 20/650 with its count at 13 in the tertiary ink.
     - The foot says what is true (§9).
+    - *Amended 2026-12-03 (A3; AP-D1 (a), AP-D4 (a), AP-D5 (a), AP-D6 (a), AP-D8 (a), AP-D9 (a), ruled on the pages
+      Apps and Pages and The Apps Track):* the shelf stands on **islands**, the numbers the ruled page's
+      (`AppsIsland`, `AppsCardChrome`; the phone's alone, so no CSS token). The ground is iOS's grouped grey by day
+      and black by night (`systemGroupedBackground`); each island is the paper (`ChromePalette.paper`: white by day,
+      `#1C1C1E` by night), 14 from the screen's sides, 12 apart and 14 under the search field, corners 28, padded 14
+      at its top and 16 at its sides and foot, edged by a 0.5 hairline of black at 4% by day and white at 8% by night,
+      and by day lifted by two shadows (0 1 2 at 4%, 0 6 18 at 5%). Its head is 28 tall and 12 over what it holds: a
+      20 glyph in the secondary ink, its name at 17/650, its count at 13 in the tertiary ink at its right end ("2 apps
+      · 3 pages"; Recent's "Opened lately"). The order is **Favorites** (a filled star; the favorite apps, then one row
+      of the favorite pages), **Recent** (a clock; what this account opened last on any device, favorites left out:
+      one row of four apps and a row of up to six pages; nothing opened, no island), then **each project**, newest
+      first (its folder drawn in its project's ink at 25% and stroked in it), then **No project**. An island's apps
+      stand four across as before, **two rows at most**: past eight, a 28 round on the fill at the head's right end
+      holds a 14 chevron turned down, and opens the rest in place (turned up, it folds them again). An island's pages
+      are **one row of cards you swipe**, 14 under its apps, 12 apart, bleeding to the island's edges and padded back,
+      fading where the edge cuts it (over its last 60 at the right while more is to swipe, over 44 at the left once
+      swiped). The projects' folders, and their open panel (item 419's), went with AP-D5 (a). The field reads
+      "Search apps and pages".
+      - **A page's card**: its preview at 16:10, aspect-filled from its top, corners 14 (11 under 200 wide), edged
+        by the separator's hairline; 150 wide in Favorites and Recent, 248 on a project's island. Under it its title
+        at 15/600 (13 on a small card), two lines at most, 8 under (6), and one line at 12 (11) in the tertiary ink:
+        its day ("Today", "Yesterday", "Nov 28") on its project's island, its project in Favorites and Recent. At the
+        preview's bottom left, 8 in (6), its **seal**: its maker's mark (the catalog's mark key, `AgentGlyph`) at 64%
+        on die-cut white paper 28 (24), corners 30%, tilted 5° back, a file's `document` glyph when no agent made it.
+        A favorite page outside Favorites wears a white 14 star on a 24 round of black at 55%, 7 in from the top
+        right. *Drawn in the paper's ink, never its maker's colour: the catalog carries no colour (AR-L1).*
+      - **The globe** (AP-D9 (a)): a public app or page wears a white round sticker tilted 8° back holding the globe
+        at 68% in iOS's indigo (its light look in both themes): on an icon 36% of its side, never under 15, standing
+        8% of the side past its bottom right corner; on a card 26 (22), 7 in (5) from the preview's bottom right.
+        Private wears nothing.
+      - **Which is which** (AP-D1 (a)): every row the phone reads today is a made app, which PB-1's nouns call a page,
+        so it wears a card. An app wears an icon; its icon is its dealt picture once the Mac serves it (A2's `icon`,
+        the squircle cut in its pixels, never clipped again), else as below.
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
@@ -14461,7 +14494,10 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   reads "Pull down for your apps" (the ruled page's words), and past it "Release for your apps". A new one says **New
   app** and its name. A burst of new apps within 4 s is one drop that counts them, its words "‹n› new apps".
   *Ruled 2026-11-12 (James, 03:38:38Z, the PM board): kept.* VoiceOver says search's dot as "a new app".
-- **The groups.** The phone's are **Recent**, **Kept** and **Projects**. Search's strip is **Apps**, with **All
+- **The groups.** *Amended 2026-12-03 (A3, AP-D5 (a), AW-D7 (a)): the phone's islands are **Favorites**, **Recent**,
+  each project by its name, and **No project**; the shelf's field says "Search apps and pages"; a long press offers
+  **Add to Favorites** or **Remove from Favorites** where it said Keep.* The phone's are **Recent**, **Kept** and
+  **Projects**. Search's strip is **Apps**, with **All
   apps**, and search's placeholder is **Search**: the bar's field said "Search sessions", a word no line here held.
   *Amended 2026-11-06 (the lead's ruling 24, ‹for James›): recent searches retire from search; the sheet's one
   Recent is MA-D7's apps strip.* The shelf's field says "Search apps" (the page's). The desktop's
@@ -14482,7 +14518,10 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   *Hide from Apps dropped 2026-11-13 (James, 01:29:54Z).*
   An app's link out asks "Open ‹site› in Safari?", its line "‹app› is opening a page outside VibeField.", with
   **Open in Safari** and **Cancel**, and only after your touch (item 523, 2026-11-17).
-- **Keep's words.** A keep or a stop that did not go through says why, in a sentence, never a code. On the
+- **Keep's words.** *Amended 2026-12-03 (A3, AW-D7 (a): Keep is the star, Favorites): on the phone they say
+  "Favorites aren't ready yet.", "You have as many favorites as VibeField holds. Remove one to add ‹app›.",
+  "Couldn't add ‹app› to Favorites." and "Couldn't remove ‹app› from Favorites."* A keep or a stop that did not go
+  through says why, in a sentence, never a code. On the
   desktop: when keeping cannot be saved yet, "Keeping apps isn't ready yet."; a window without permission, "This
   window can't keep apps yet."; and when you already keep the most VibeField holds, "You're keeping as many apps
   as VibeField holds. Stop keeping one to keep ‹app›." On the phone: when a keep fails, "Couldn't keep ‹app›.";
