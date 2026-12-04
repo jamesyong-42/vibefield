@@ -128,12 +128,17 @@ export class AppDataDoor {
     return this.#port;
   }
 
-  /** The app API route for one app's serve (`ServeConfig.appApi`), or undefined before the door listens or for an id
-   * the route cannot carry. The same app and door make the same route for the whole boot. */
-  routeFor(appId: string, door: "private" | "public" = "private"): ServeAppApi | undefined {
-    if (this.#port === undefined || !APP_ID.test(appId)) return undefined;
+  /** The app API route for a published app's serve (`ServeConfig.appApi`), by its `artifactId`, or undefined before
+   * the door listens or for an id the route cannot carry. The same app and door make the same route for the whole
+   * boot, and another route at the next boot: a serve whose id carries it must have its previous boot's serve retired
+   * (app-data-plane.ts, "the hook, and its trap"). */
+  routeFor(artifactId: string, door: "private" | "public" = "private"): ServeAppApi | undefined {
+    if (this.#port === undefined || !APP_ID.test(artifactId)) return undefined;
     const letter = DOOR_LETTER[door];
-    return { targetPort: this.#port, pathSecret: `${letter}.${appId}.${this.#mac(letter, appId)}` };
+    return {
+      targetPort: this.#port,
+      pathSecret: `${letter}.${artifactId}.${this.#mac(letter, artifactId)}`,
+    };
   }
 
   async close(): Promise<void> {

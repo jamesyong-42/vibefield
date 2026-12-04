@@ -18,34 +18,46 @@ import { canonicalTailnetDnsName } from "./device-service";
 // says which apps this Mac serves. Kept apart from daemon.ts so the daemon's part is a construction, a mount, a start
 // and a stop step.
 //
-// WHICH APPS CARRY THE ROUTE: a published app (PB-1, an AH artifact whose source is a version VibeField keeps). A page
-// an agent showed (a made app) keeps no data of its own (AP-D1 (a): "one file, with no data of its own"), and its serve
-// carries no `/.vibefield/v1`: the route's secret is per fieldd boot, so a serve that carried it would be declared again
-// at every boot for nothing. "Make it an app" publishes a page, and then it carries one.
+// WHICH THINGS CARRY THE ROUTE (the lead's ruling 1 of 2026-12-04, R1): an APP, a row of the `artifact.*` doors, and of
+// those a PUBLISHED one (PB-1: an AH artifact served from a version VibeField keeps, its `vibefield.app.json` naming its
+// collections). Its document is keyed by its `artifactId`. A PAGE (`IndexApp`, a "made app" in the code) keeps no data
+// of its own (AP-D1 (a)), and its serve carries no `/.vibefield/v1`: the route's secret is per fieldd boot, so a serve
+// that carried it would be declared again at every boot for nothing. A page an agent publishes is a new app, with its
+// own row, and its serve carries the route.
+//
+// THE HOOK, AND ITS TRAP: the route rides a published app's private serve as `ServeConfig.appApi`, read from
+// `door.routeFor(artifactId)` where AH builds the serve's spec and its canonical config (never written into the app's
+// persisted intent: the secret is per boot). Because the secret is part of the config, the serve's id moves at every
+// fieldd boot. AH retires only the ids it recorded and the floor outlives fieldd, so the hook needs, in the same
+// change, AH retiring the previous boot's `artifact-<artifactId>-*` serve (persist the id it last placed and retire it
+// at boot, or sweep the ids the node lists that are not current, as the made-app service's `#sweepStrays` does), or the
+// new add fails CONFLICT on the app's port and the old serve stays for life.
 
 /** The file an app declares itself in, at its served folder's root (DR-D3 (a), PB's manifest). */
 const MANIFEST_FILE = "vibefield.app.json";
 const MANIFEST_CACHE = 64;
 
-/** One app this Mac serves, as the registry that serves it knows it (PB-1's, for a published app). */
+/** One published app this Mac serves, as PB-1's registry knows it (`PublishService.servedApp`, with the port from its
+ * kept intent and the public origin from the share service). */
 export interface ServedAppFacts {
-  /** Its lasting key across Macs and versions: a published app's id (the manifest's `id` is the `artifactId`). */
+  /** Its lasting key across Macs and versions: its `artifactId` (the manifest's `id` is the `artifactId`). */
   key: string;
   name?: string;
   /** The version on show (1, 2, 3…). */
   version?: number;
   /** The folder its version on show is served from: its `vibefield.app.json` is read there. */
   folder: string;
-  /** The port its listener answers at on this Mac, for life. */
-  listenPort: number;
+  /** The port its listener answers at on this Mac, for life; absent while it has none, and then no page's origin is
+   * its own. */
+  listenPort?: number;
   /** Its public door's origin while it is shared (PB-2, `https://<this Mac>`); absent otherwise. */
   publicOrigin?: string;
 }
 
-/** THE PORT PB-1 FILLS: the app a serve's route names (`AppDataDoor.routeFor(appId)`, the id its serve carries in
- * `appApi`), or undefined. */
+/** THE PORT PB-1 FILLS: the published app a serve's route names (`AppDataDoor.routeFor(artifactId)`, the id its serve
+ * carries in `appApi`), or undefined for anything else, a page included. */
 export interface ServedApps {
-  app(appId: string): ServedAppFacts | undefined;
+  app(artifactId: string): ServedAppFacts | undefined;
 }
 
 /** Until PB-1's registry answers, no app this Mac serves carries the route, and a call that reaches the door anyway is
@@ -99,7 +111,10 @@ export function servedAppDataApps(opts: {
         ...(facts.version !== undefined ? { version: facts.version } : {}),
         ...(manifest !== undefined ? { manifest } : {}),
         origins: {
-          private: self === undefined ? [] : [`https://${self}:${facts.listenPort}`],
+          private:
+            self === undefined || facts.listenPort === undefined
+              ? []
+              : [`https://${self}:${facts.listenPort}`],
           public: facts.publicOrigin === undefined ? [] : [facts.publicOrigin],
         },
       };

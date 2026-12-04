@@ -58,6 +58,9 @@ describe("PB-3 — the apps this Mac serves", () => {
     // shared (PB-2): the public door's origin joins
     facts.publicOrigin = "https://studio.tail1234.ts.net";
     expect(apps.describe(APP)?.origins.public).toEqual(["https://studio.tail1234.ts.net"]);
+    // a published app with no port yet: no page's origin is its own
+    delete facts.listenPort;
+    expect(apps.describe(APP)?.origins.private).toEqual([]);
   });
 
   it("reads the manifest again when its file changes, and an app without one, or a broken one, declares nothing", () => {
