@@ -481,6 +481,39 @@ async fn serve_subscribe_refused_honestly_when_mesh_down() {
     daemon.shutdown().await;
 }
 
+/// PB-2 — the public door's three floor doors are behind the node gate like every serve door: with no node,
+/// `serve.update`, `funnel.status` and `funnel.subscribe` are each refused with the unit's real state, and the stream
+/// is never half-open. (No tailnet in CI: the live Funnel answers are NOT seen here; `mgmt::mesh::tests` pins their
+/// shape over truffle's own types.)
+#[tokio::test]
+async fn the_public_door_doors_are_refused_honestly_when_mesh_down() {
+    let (_dir, daemon) = boot().await;
+    let mut c = TestClient::connect(&daemon).await;
+    c.hello(&daemon, 1).await;
+    for (id, method, params) in [
+        (
+            2,
+            "native.mesh.serve.update",
+            json!({"serveId": "artifact-public-door", "publicRoutes": []}),
+        ),
+        (3, "native.mesh.funnel.status", json!({})),
+        (4, "native.mesh.funnel.subscribe", json!({})),
+    ] {
+        c.send(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
+            .await;
+        let resp = c.recv().await;
+        assert_eq!(
+            resp["error"]["data"]["kind"], "UNAVAILABLE",
+            "{method}: {resp}"
+        );
+        assert_eq!(
+            resp["error"]["data"]["details"]["service"], "mesh-gateway",
+            "{method}"
+        );
+    }
+    daemon.shutdown().await;
+}
+
 /// D36 (W3, DR-3a) — the three `native.mesh.fileTransfer.*` verbs are ANSWERED
 /// on the real default floor, and ahead of its node gate: the floor does not
 /// pull by a named root, so each answers `file-transfer-unsupported`, a

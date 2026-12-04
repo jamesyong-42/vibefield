@@ -10,7 +10,7 @@
 //! line before any forwarded event).
 
 use crate::contracts::{MeshFailure, MeshMode, MeshNotUpDetails, MeshStartParams};
-use crate::registries::{mesh_control_limits, stores};
+use crate::registries::{mesh_control_limits, mesh_public, stores};
 use crate::services::mesh::{
     AuthKey, JsonStore, LinkFacts, MeshNode, StartOptions, FAILURE_BRING_UP,
     FAILURE_LOGGING_REQUIRED, FAILURE_SIDECAR_EXITED, FAILURE_SIDECAR_MISSING,
@@ -21,11 +21,13 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tokio::sync::broadcast;
+use truffle_core::network::NetworkError;
 use truffle_core::proxy::{
-    ProxyConfig, ProxyEvent, ProxyHeader, ProxyRoute, ProxyStatus, ProxyTarget,
+    ProxyConfig, ProxyEvent, ProxyHeader, ProxyRoute, ProxyStatus, ProxyTarget, ProxyUpdate,
 };
 use truffle_core::session::PeerEvent;
 use truffle_core::synced_store::StoreEvent;
+use truffle_core::{FunnelState, FunnelStatus, NodeError};
 
 use super::{err, ok, send};
 
@@ -145,8 +147,10 @@ pub async fn handle(
     //
     // READS are untouched: `self`, `peers.list` and `store.get` are how the
     // capture is completed in the first place.
-    if matches!(method, "native.mesh.serve.add" | "native.mesh.store.set")
-        && state.mesh.mode() == Some(MeshMode::Capture)
+    if matches!(
+        method,
+        "native.mesh.serve.add" | "native.mesh.serve.update" | "native.mesh.store.set"
+    ) && state.mesh.mode() == Some(MeshMode::Capture)
     {
         send(
             tx,
@@ -293,6 +297,28 @@ pub async fn handle(
             return;
         }
         "native.mesh.serve.add" => serve_add(state, &node, params, id).await,
+        // PB-2 (PB-D5 (a)) — the public door's routes, replaced whole in place (truffle 0.7.31 `proxy().update`)
+        "native.mesh.serve.update" => serve_update(state, &node, params, id).await,
+        // PB-2 — whether this node may open a public door at all, as truffle reads it from control
+        "native.mesh.funnel.status" => match node.funnel().status().await {
+            Ok(status) => ok(id, funnel_status_json(&status)),
+            Err(e) => map_public_err(state, id, &e),
+        },
+        "native.mesh.funnel.subscribe" => {
+            // subscribe BEFORE the read (truffle's own advice): a change during the read replays after it
+            let rx = node.funnel().subscribe();
+            let snapshot = match node.funnel().status().await {
+                Ok(status) => funnel_status_json(&status),
+                Err(e) => {
+                    send(tx, map_public_err(state, id, &e));
+                    return;
+                }
+            };
+            let sub_id = state.sub_id();
+            send(tx, ok(id, json!({"subId": sub_id, "snapshot": snapshot})));
+            spawn_funnel_forwarder(tx.clone(), sub_id, rx);
+            return;
+        }
         "native.mesh.serve.remove" => {
             let Some(serve_id) = params
                 .get("serveId")
@@ -835,8 +861,26 @@ fn map_node_err(state: &Arc<DaemonState>, id: Option<Value>, msg: &str) -> Value
     if msg.contains("not running") || msg.contains("NotRunning") {
         return unavailable(state, id);
     }
-    if msg.contains("[PROXY_NOT_FOUND]") || msg.contains("proxy not found") {
+    if msg.contains("[PROXY_NOT_FOUND]")
+        || msg.contains("proxy not found")
+        || msg.contains("[NOT_FOUND] proxy")
+    {
         return err(id, "NOT_FOUND", -32003, "serve not found", false, None);
+    }
+    // PB-2 — the engine's refusals of a public serve (truffle 0.7.31, RFC 033), each by its stable code: the caller
+    // reads the code, the message stays the engine's
+    if let Some(code) = PUBLIC_REFUSAL_CODES
+        .iter()
+        .find(|code| msg.contains(&format!("[{code}]")))
+    {
+        return err(
+            id,
+            "PRECONDITION_FAILED",
+            -32005,
+            msg,
+            false,
+            Some(json!({ "code": code })),
+        );
     }
     if msg.contains("[STATIC_ROOT_INVALID]") {
         return err(
@@ -849,6 +893,155 @@ fn map_node_err(state: &Arc<DaemonState>, id: Option<Value>, msg: &str) -> Value
         );
     }
     err(id, "INTERNAL", -32000, msg, false, None)
+}
+
+/// PB-2 — the codes truffle 0.7.31 names when it refuses a public serve or its routes (RFC 033): `INVALID_FUNNEL`
+/// (no TLS, a port Funnel does not serve, an allow list, a non-loopback backend), the sidecar's four answers from
+/// control, and the route bound.
+const PUBLIC_REFUSAL_CODES: [&str; 7] = [
+    "INVALID_FUNNEL",
+    "FUNNEL_HTTPS_OFF",
+    "FUNNEL_NOT_GRANTED",
+    "FUNNEL_PORT_NOT_ALLOWED",
+    "FUNNEL_UNAVAILABLE",
+    "TOO_MANY_ROUTES",
+    "TARGET_NOT_LOOPBACK",
+];
+
+/// PB-2 — a public door's error: a node that cannot open one or change its routes (a sidecar below protocol 15, which
+/// the core names `Unsupported`) is UNAVAILABLE `{service: "mesh", state: "public-unsupported"}`, not retryable until
+/// the floor moves; anything else is read as every serve error is.
+fn map_public_err(state: &Arc<DaemonState>, id: Option<Value>, e: &NodeError) -> Value {
+    if matches!(e, NodeError::Network(NetworkError::Unsupported(_))) {
+        return err(
+            id,
+            "UNAVAILABLE",
+            -32006,
+            "this node cannot open a public door",
+            false,
+            Some(json!({
+                "service": mesh_public::SERVICE,
+                "state": mesh_public::STATE_UNSUPPORTED,
+            })),
+        );
+    }
+    map_node_err(state, id, &e.to_string())
+}
+
+/// PB-2 — truffle's Funnel status in the contract's spelling (`NativeMeshFunnelStatus`): built field by field rather
+/// than serialized, so the wire is ours whatever the core's serde says.
+fn funnel_status_json(status: &FunnelStatus) -> Value {
+    let (state, reason) = match &status.state {
+        FunnelState::Ready => ("ready", None),
+        FunnelState::NeedsHttps => ("needsHttps", None),
+        FunnelState::NeedsGrant => ("needsGrant", None),
+        FunnelState::Unavailable(reason) => ("unavailable", Some(reason.as_str())),
+    };
+    let mut out = json!({ "state": state, "ports": status.ports });
+    if let Some(url) = status.enable_url.as_deref().filter(|url| !url.is_empty()) {
+        out["enableUrl"] = json!(url);
+    }
+    if let Some(text) = status.text.as_deref() {
+        out["text"] = json!(text);
+    }
+    if let Some(reason) = reason.filter(|reason| !reason.is_empty()) {
+        out["reason"] = json!(reason);
+    }
+    out
+}
+
+/// PB-2 — each change to the node's Funnel access, whole, as `native.mesh.funnel.delta`. A lagged receiver goes on to
+/// the next status (each frame is the whole state); a closed one (the node gone) ends the stream.
+fn spawn_funnel_forwarder(tx: Tx, sub_id: String, mut rx: broadcast::Receiver<FunnelStatus>) {
+    tokio::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(status) => {
+                    let note = json!({
+                        "jsonrpc": "2.0",
+                        "method": "native.mesh.funnel.delta",
+                        "params": {"subId": sub_id, "payload": funnel_status_json(&status)},
+                    });
+                    if tx.send(OutMsg::Line(note.to_string())).is_err() {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
+    });
+}
+
+/// PB-2 (PB-D5 (a)) — `native.mesh.serve.update`: the public door's whole route table, replaced in place. Only a serve
+/// this floor added with `target.kind: "public"` changes this way; every other keeps remove-then-add.
+async fn serve_update(
+    state: &Arc<DaemonState>,
+    node: &Arc<MeshNode>,
+    params: &Value,
+    id: Option<Value>,
+) -> Value {
+    let Some(serve_id) = params
+        .get("serveId")
+        .and_then(Value::as_str)
+        .filter(|serve_id| !serve_id.is_empty())
+    else {
+        return err(
+            id,
+            "PRECONDITION_FAILED",
+            -32005,
+            "serveId required",
+            false,
+            None,
+        );
+    };
+    let Some(declared) = params.get("publicRoutes") else {
+        return err(
+            id,
+            "PRECONDITION_FAILED",
+            -32005,
+            "publicRoutes required",
+            false,
+            None,
+        );
+    };
+    let routes = match parse_public_routes(declared) {
+        Ok(routes) => routes,
+        Err(msg) => return err(id, "PRECONDITION_FAILED", -32005, &msg, false, None),
+    };
+    match state.mesh.serve_config(serve_id).await {
+        Some(record) if serve_kind(&record) == Some("public") => {}
+        Some(_) => {
+            return err(
+                id,
+                "PRECONDITION_FAILED",
+                -32005,
+                "only a public serve's routes change in place",
+                false,
+                Some(json!({ "code": "NOT_PUBLIC" })),
+            )
+        }
+        None => return err(id, "NOT_FOUND", -32003, "serve not found", false, None),
+    }
+    let count = routes.len();
+    let update = ProxyUpdate {
+        routes,
+        // named, as every config literal here is: a public serve forwards no allow, header or grant (RFC 033)
+        allow: vec![],
+        headers: vec![],
+        accept_app_capabilities: vec![],
+    };
+    match node.proxy().update(serve_id, update).await {
+        Ok(_) => ok(id, json!({ "serveId": serve_id, "routes": count })),
+        Err(e) => map_public_err(state, id, &e),
+    }
+}
+
+fn serve_kind(record: &Value) -> Option<&str> {
+    record
+        .get("target")
+        .and_then(|target| target.get("kind"))
+        .and_then(Value::as_str)
 }
 
 /// UA-P-4 — `gated` is the floor's own `login_allow`, non-empty (see below for
@@ -1048,7 +1241,33 @@ async fn serve_add(
         Ok(headers) => headers,
         Err(msg) => return err(id, "PRECONDITION_FAILED", -32005, &msg, false, None),
     };
-    let routes = params.get("routes").cloned().unwrap_or(Value::Null);
+    // PB-2 — a public serve's whole surface is its `publicRoutes` (they ride the input's `routes` to the public arm);
+    // a `routes` list there, or `publicRoutes` on any other kind, is refused rather than read as the other
+    let public = target.get("kind").and_then(Value::as_str) == Some("public");
+    let routes = match (public, params.get("routes"), params.get("publicRoutes")) {
+        (true, Some(_), _) => {
+            return err(
+                id,
+                "PRECONDITION_FAILED",
+                -32005,
+                "a public serve takes publicRoutes, never routes",
+                false,
+                None,
+            )
+        }
+        (false, _, Some(_)) => {
+            return err(
+                id,
+                "PRECONDITION_FAILED",
+                -32005,
+                "publicRoutes are only for a public serve",
+                false,
+                None,
+            )
+        }
+        (true, None, declared) => declared.cloned().unwrap_or_else(|| json!([])),
+        (false, declared, None) => declared.cloned().unwrap_or(Value::Null),
+    };
     let allow_globs: Vec<String> = allow
         .as_array()
         .map(|a| {
@@ -1134,6 +1353,7 @@ async fn serve_add(
                 }),
             )
         }
+        Err(e) if public => map_public_err(state, id, &e),
         Err(e) => map_node_err(state, id, &e.to_string()),
     }
 }
@@ -1237,8 +1457,9 @@ pub struct ServeConfigInput<'a> {
     pub path_secret: Option<&'a str>,
     /// Which door `path_secret` proves to: its segment rides the target beside the secret.
     pub secret_door: SecretDoor,
-    /// TM-2 — the declared path routes of a `kind: "routes"` serve. Ignored by
-    /// every other target kind, so the product and artifact shapes are
+    /// TM-2 — the declared path routes of a `kind: "routes"` serve, and (PB-2) the
+    /// `publicRoutes` of a `kind: "public"` one, which `serve_add` hands here. Ignored
+    /// by every other target kind, so the product and artifact shapes are
     /// byte-for-byte what they were.
     pub routes: &'a Value,
     /// MA-3f (DR-D11 (a)) — response headers on every response of a folder serve: a made app's
@@ -1360,6 +1581,74 @@ fn parse_cell_routes(routes: &Value) -> Result<Vec<ProxyRoute>, String> {
             // names the field so, and the next one truffle adds stays a build failure rather
             // than a silent default.
             headers: vec![],
+        });
+    }
+    Ok(out)
+}
+
+/// PB-2 — how many characters a public key has: `mesh_public::KEY_PATTERN`'s count, pinned to it by a test.
+const PUBLIC_KEY_CHARS: usize = 26;
+
+/// PB-2 (PB-D5 (a), PB-L18) — the public door's route table, parsed into truffle [`ProxyRoute`]s.
+///
+/// DELIBERATELY NARROWER than any other route here, for `parse_cell_routes`' reason and one more: these routes face
+/// the whole internet. Each names a prefix `/s/<key>` (the key lowercase base32, `PUBLIC_KEY_CHARS` long, no trailing
+/// slash, which never matched in the pinned engine) and an absolute FOLDER, with at most the made app's fallback and
+/// its response headers. No route can name a backend URL, so the public door reaches no listener of this Mac (fieldd's
+/// product door included); no route takes an allow list (a public visitor has no login); a prefix appears once. The
+/// key is the gate (PB-L18): the floor never logs a route.
+fn parse_public_routes(routes: &Value) -> Result<Vec<ProxyRoute>, String> {
+    let Some(list) = routes.as_array() else {
+        return Err("publicRoutes must be a list".into());
+    };
+    if list.len() as u64 > mesh_public::ROUTES_MAX {
+        return Err(format!(
+            "a public door holds at most {} routes",
+            mesh_public::ROUTES_MAX
+        ));
+    }
+    let mut seen = HashSet::with_capacity(list.len());
+    let mut out = Vec::with_capacity(list.len());
+    for entry in list {
+        let prefix = entry
+            .get("prefix")
+            .and_then(Value::as_str)
+            .ok_or("a public route needs a prefix")?;
+        let key = prefix
+            .strip_prefix(mesh_public::ROUTE_PREFIX)
+            .ok_or("a public route's prefix is /s/ and its key")?;
+        if key.len() != PUBLIC_KEY_CHARS
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
+        {
+            return Err("a public route's key is 26 characters of lowercase base32".into());
+        }
+        if !seen.insert(prefix) {
+            return Err("a public route's prefix appears once".into());
+        }
+        let dir = entry
+            .get("dir")
+            .and_then(Value::as_str)
+            .ok_or("a public route needs a dir")?;
+        if !std::path::Path::new(dir).is_absolute() {
+            return Err("a public route's dir must be an absolute path".into());
+        }
+        let fallback = match entry.get("fallback") {
+            None => None,
+            Some(value) if value.as_str() == Some("/index.html") => Some("/index.html".to_string()),
+            Some(_) => return Err("a public route's fallback must be /index.html".into()),
+        };
+        out.push(ProxyRoute {
+            prefix: prefix.into(),
+            target_url: None,
+            dir: Some(dir.into()),
+            fallback,
+            // only meaningful with a target URL (truffle); a folder route is served under its prefix
+            strip_prefix: false,
+            allow: vec![],
+            // the app's own policy, on its own route: two shared apps never share one
+            headers: parse_serve_headers(entry.get("headers"))?,
         });
     }
     Ok(out)
@@ -1615,7 +1904,47 @@ pub fn build_serve_config(input: ServeConfigInput<'_>) -> Result<ProxyConfig, St
                 headers,
             })
         }
-        _ => Err("target.kind must be port|dir|routes".into()),
+        // PB-2 (PB-D5 (a)) — the Mac's ONE public door: a Funnel serve on MESH_PUBLIC's port, TLS, with no allow list,
+        // whose whole surface is its public routes (an empty table is the door open, answering 404 to every path).
+        // The floor composes it: a caller may name the port only as the door's own, and nothing else of the listener.
+        Some("public") => {
+            if path_secret.is_some() {
+                return Err("pathSecret is not supported for public serves".into());
+            }
+            if !preview_routes.is_empty() {
+                return Err("previewDir is not supported for public serves".into());
+            }
+            if !tls {
+                return Err("a public serve is always TLS".into());
+            }
+            if allow.iter().any(|glob| !glob.trim().is_empty()) {
+                return Err(
+                    "a public serve takes no allow list: a public visitor has no tailnet login"
+                        .into(),
+                );
+            }
+            let door_port = u16::try_from(mesh_public::LISTEN_PORT)
+                .map_err(|_| "the public door's port is out of range".to_string())?;
+            let listen_port = parse_listen_port(door_port)?;
+            if listen_port != door_port {
+                return Err(format!("a public serve listens on {door_port}"));
+            }
+            Ok(ProxyConfig {
+                id: serve_id.into(),
+                name: name.into(),
+                listen_port,
+                target: ProxyTarget::default(), // no backend: routes only, an empty table opens empty
+                announce: false,                // the same law as the other arms
+                tls: true,
+                allow_non_loopback: false,
+                funnel: true,
+                allow: vec![],
+                routes: parse_public_routes(declared_routes)?,
+                accept_app_capabilities: vec![], // a public visitor has no grants
+                headers: vec![],                 // each route carries its own app's policy
+            })
+        }
+        _ => Err("target.kind must be port|dir|routes|public".into()),
     }
 }
 
@@ -1953,6 +2282,210 @@ mod tests {
         ProxyHeader {
             name: name.into(),
             value: value.into(),
+        }
+    }
+
+    // ---- PB-2: the public door ----
+
+    #[cfg(unix)]
+    const KEPT_DIR: &str = "/var/lib/vibefield/artifacts/published/01/abc";
+    #[cfg(windows)]
+    const KEPT_DIR: &str = r"C:\ProgramData\vibefield\artifacts\published\01\abc";
+    const KEY: &str = "abcdefghijklmnopqrstuvwxyz";
+
+    fn public_route(key: &str) -> Value {
+        json!({
+            "prefix": format!("/s/{key}"),
+            "dir": KEPT_DIR,
+            "fallback": "/index.html",
+            "headers": [{"name": "Referrer-Policy", "value": "no-referrer"}],
+        })
+    }
+
+    #[test]
+    fn the_key_length_is_the_contract_pattern() {
+        assert_eq!(
+            mesh_public::KEY_PATTERN,
+            format!("^[a-z2-7]{{{PUBLIC_KEY_CHARS}}}$")
+        );
+        assert_eq!(KEY.len(), PUBLIC_KEY_CHARS);
+    }
+
+    /// The door opens empty: Funnel on 443, TLS, no allow list, no backend, no route.
+    #[test]
+    fn a_public_serve_opens_empty_on_the_door_port() {
+        let target = json!({"kind": "public"});
+        let routes = json!([]);
+        let cfg = build_serve_config(ServeConfigInput {
+            routes: &routes,
+            ..serve_input("artifact-public-door", &target)
+        })
+        .expect("an empty public door builds");
+        assert!(cfg.funnel && cfg.tls && !cfg.allow_non_loopback && !cfg.announce);
+        assert_eq!(u64::from(cfg.listen_port), mesh_public::LISTEN_PORT);
+        assert!(cfg.routes.is_empty() && cfg.allow.is_empty() && cfg.headers.is_empty());
+        assert_eq!(cfg.target.port, 0);
+    }
+
+    /// Each shared app is one folder route under its key, carrying its own policy.
+    #[test]
+    fn a_public_route_is_a_folder_under_its_key_with_its_own_headers() {
+        let target = json!({"kind": "public"});
+        let routes = json!([public_route(KEY)]);
+        let cfg = build_serve_config(ServeConfigInput {
+            routes: &routes,
+            listen_port: Some(443),
+            ..serve_input("artifact-public-door", &target)
+        })
+        .expect("a routed public door builds");
+        let route = &cfg.routes[0];
+        assert_eq!(route.prefix, format!("/s/{KEY}"));
+        assert_eq!(route.dir.as_deref(), Some(KEPT_DIR));
+        assert!(route.target_url.is_none() && route.allow.is_empty());
+        assert_eq!(route.fallback.as_deref(), Some("/index.html"));
+        assert_eq!(
+            route.headers,
+            vec![header("Referrer-Policy", "no-referrer")]
+        );
+    }
+
+    /// Nothing of the listener is the caller's to widen: no allow, no other port, no plain HTTP, no secret, no
+    /// preview, no serve-level header.
+    #[test]
+    fn a_public_serve_refuses_every_widening() {
+        let target = json!({"kind": "public"});
+        let routes = json!([]);
+        let base = || ServeConfigInput {
+            routes: &routes,
+            ..serve_input("artifact-public-door", &target)
+        };
+        for (what, input) in [
+            (
+                "allow",
+                ServeConfigInput {
+                    allow: vec!["*@example.com".into()],
+                    ..base()
+                },
+            ),
+            (
+                "port",
+                ServeConfigInput {
+                    listen_port: Some(8443),
+                    ..base()
+                },
+            ),
+            (
+                "tls",
+                ServeConfigInput {
+                    tls: Some(false),
+                    ..base()
+                },
+            ),
+            (
+                "preview",
+                ServeConfigInput {
+                    preview_dir: Some(PREVIEW_1_DIR),
+                    ..base()
+                },
+            ),
+            (
+                "headers",
+                ServeConfigInput {
+                    headers: vec![header("Referrer-Policy", "no-referrer")],
+                    ..base()
+                },
+            ),
+            (
+                "secret",
+                ServeConfigInput {
+                    path_secret: Some("s3cret"),
+                    ..base()
+                },
+            ),
+        ] {
+            assert!(build_serve_config(input).is_err(), "{what} was accepted");
+        }
+    }
+
+    /// A route names a key under /s/ and a folder, nothing else.
+    #[test]
+    fn public_routes_are_read_strictly() {
+        assert!(parse_public_routes(&json!([])).expect("empty").is_empty());
+        let good = parse_public_routes(&json!([public_route(KEY)])).expect("one route");
+        assert_eq!(good.len(), 1);
+        let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        for bad in [
+            json!({"prefix": "/s/abc"}),
+            json!([{"prefix": format!("/s/{KEY}/"), "dir": KEPT_DIR}]),
+            json!([{"prefix": format!("/s/{upper}"), "dir": KEPT_DIR}]),
+            json!([{"prefix": format!("/t/{KEY}"), "dir": KEPT_DIR}]),
+            json!([{"prefix": format!("/s/{KEY}"), "dir": "relative/dir"}]),
+            json!([{"prefix": format!("/s/{KEY}")}]),
+            json!([{"prefix": format!("/s/{KEY}"), "dir": KEPT_DIR, "fallback": "/404.html"}]),
+            json!([public_route(KEY), public_route(KEY)]),
+        ] {
+            assert!(parse_public_routes(&bad).is_err(), "{bad} was accepted");
+        }
+        let many: Vec<Value> = (0..=mesh_public::ROUTES_MAX).map(|_| json!({})).collect();
+        assert!(parse_public_routes(&json!(many))
+            .expect_err("past the bound")
+            .contains("at most"));
+    }
+
+    /// The public routes ride a public serve alone: no other arm reads them.
+    #[test]
+    fn the_other_arms_are_unchanged_by_the_public_one() {
+        let target = json!({"kind": "dir", "path": PUB_DIR});
+        let cfg = build_serve_config(serve_input("artifact-folder", &target)).expect("a folder");
+        assert!(!cfg.funnel);
+        let unknown = json!({"kind": "funnel"});
+        assert!(build_serve_config(serve_input("x", &unknown))
+            .expect_err("an unknown kind")
+            .contains("public"));
+    }
+
+    #[test]
+    fn the_funnel_status_is_the_contract_shape() {
+        let ready = FunnelStatus {
+            state: FunnelState::Ready,
+            ports: vec![443, 8443, 10000],
+            enable_url: None,
+            text: None,
+        };
+        assert_eq!(
+            funnel_status_json(&ready),
+            json!({"state": "ready", "ports": [443, 8443, 10000]})
+        );
+        let grant = FunnelStatus {
+            state: FunnelState::NeedsGrant,
+            ports: vec![],
+            enable_url: Some("https://login.tailscale.com/f/funnel?node=n1".into()),
+            text: Some("Funnel is not enabled on your tailnet.".into()),
+        };
+        assert_eq!(
+            funnel_status_json(&grant),
+            json!({
+                "state": "needsGrant",
+                "ports": [],
+                "enableUrl": "https://login.tailscale.com/f/funnel?node=n1",
+                "text": "Funnel is not enabled on your tailnet.",
+            })
+        );
+        let down = FunnelStatus {
+            state: FunnelState::Unavailable("control unreachable".into()),
+            ports: vec![],
+            enable_url: None,
+            text: None,
+        };
+        assert_eq!(
+            funnel_status_json(&down)["reason"],
+            json!("control unreachable")
+        );
+        // each answer parses as the contract's NativeMeshFunnelStatus
+        for status in [&ready, &grant, &down] {
+            let parsed: crate::contracts::NativeMeshFunnelStatus =
+                serde_json::from_value(funnel_status_json(status)).expect("the contract shape");
+            let _ = parsed;
         }
     }
 
