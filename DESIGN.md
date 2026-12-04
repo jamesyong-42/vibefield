@@ -13468,6 +13468,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         (the Mac's well wears the fallback squircle there).
         *(Owed, as before: search's strip, the pull's pour and the drop draw History's pages as their preview's crop in
         a squircle, the page's own picture and never a dealt icon, and take no published page.)*
+        *Amended 2026-12-04 (PB-8b, the maker on a published row):* a published page's row now names the agent that
+        published the version on show (`published.provider`, the catalog's id, the word a History page's `provider`
+        is), so its seal is its maker's mark, drawn and said exactly as a History page's ("Made by ‹agent›"), through
+        the same one rule. A row that names none (the person's publish, an older home, a word the phone cannot read)
+        keeps the file's `document` and the words above, "Made by an agent" or "A file".
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
