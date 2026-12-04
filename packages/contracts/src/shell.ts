@@ -1175,6 +1175,12 @@ export const SHELL_INTERNAL_PROVIDER_METHODS = [
   // Internal: only those two doors dispatch it, for a URL fieldd validated. Main loads it on the app's own partition,
   // through the page proxy (DS-9); a window never holds `shell.open`.
   "shell.openAppWindow",
+  // IN-3 (2026-12-04) — an installed copy follows the thing it stands for
+  // (`ShellAppsRetitledParams`, `ShellAppsGoneParams`, app-install.ts): its title
+  // moved, or it was removed. Internal: only fieldd's installed-apps follower
+  // dispatches them, for a thing this desktop has installed.
+  "shell.apps.retitled",
+  "shell.apps.gone",
 ] as const;
 export const SHELL_PROVIDER_METHODS = [
   ...SHELL_CLIENT_PROVIDER_METHODS,

@@ -191,6 +191,35 @@ export const SystemShellAppsInstalledResult = z
   .passthrough();
 export type SystemShellAppsInstalledResult = z.infer<typeof SystemShellAppsInstalledResult>;
 
+/** IN-3 (2026-12-04) — an installed copy follows the thing it stands for. fieldd tells its LOCAL shell two facts about
+ * a thing THIS desktop has installed (`apps.installed` holds this desktop's key for it), over the shell provider's
+ * internal channel (fieldd dispatches them; no client reaches them):
+ *  - `shell.apps.retitled {target, title}`: the thing's title is now `title`. Main brings the installed copy up to date
+ *    (`InstalledApps.appChanged`): a moved title renames it, and the same title moves nothing. fieldd tells each
+ *    installed thing's title once after a shell registers and again whenever it moves; a thing it cannot match to any
+ *    row is told nothing.
+ *  - `shell.apps.gone {target}`: the thing was REMOVED, so its installed copy goes to the Trash
+ *    (`InstalledApps.appRemoved`), never deleted. Strict: told only for this desktop's own removal of its own app (an
+ *    unpublish, the person's or an agent's), never because a desktop is unreachable, asleep or unlinked, a list has not
+ *    loaded, fieldd just started, or a row failed to parse. Another desktop's app is never told gone in this build: its
+ *    replicated catalog entry carries no tombstone, and an origin that could not read its own record publishes a slice
+ *    without the app, the same as one whose person removed it. A page is never gone: nothing removes one.
+ * Both answer `{heard: true}` once main has acted; a shell with no installer (a harness, another system) hears and
+ * does nothing. */
+export const ShellAppsRetitledParams = z
+  .object({ target: AppTarget, title: z.string().trim().min(1).max(ARTIFACT_LIMITS.TITLE_CHARS) })
+  .passthrough();
+export type ShellAppsRetitledParams = z.infer<typeof ShellAppsRetitledParams>;
+
+export const ShellAppsGoneParams = z.object({ target: AppTarget }).passthrough();
+export type ShellAppsGoneParams = z.infer<typeof ShellAppsGoneParams>;
+
+export const ShellAppsToldResult = z.object({ heard: z.literal(true) }).passthrough();
+export type ShellAppsToldResult = z.infer<typeof ShellAppsToldResult>;
+
+/** How long main may take to act on one (a removal checks the copy's code hash before it trashes it). */
+export const SHELL_APPS_TOLD_DEADLINE_MS = 30_000;
+
 /** The host file (APP_INSTALL.HOST_FILE) inside an installed app: the VibeField that runs it and the app it is. It is
  * sealed by the app's signature, and main compares it with its record before it gives the app a window. */
 export const InstalledAppHostFile = z

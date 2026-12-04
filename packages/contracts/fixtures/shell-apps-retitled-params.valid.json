@@ -1,0 +1,8 @@
+{
+  "//": "IN-3 (2026-12-04) — fieldd tells its shell an installed app's title is now this one.",
+  "target": {
+    "kind": "app",
+    "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  },
+  "title": "Trip Planner"
+}

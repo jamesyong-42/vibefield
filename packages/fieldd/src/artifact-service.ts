@@ -339,6 +339,8 @@ export class ArtifactService {
   readonly #removeErrors = new Set<string>();
   readonly #previewErrors = new Set<string>();
   readonly #listeners = new Set<(statuses: ArtifactStatus[]) => void>();
+  /** IN-3 — told at this desktop's own removal of one of its apps (`unpublish`), and at nothing else */
+  readonly #removedListeners = new Set<(artifactId: string) => void>();
   readonly #catalogListeners = new Set<(artifacts: ArtifactView[]) => void>();
   /** Last validated public slices. Peer removal deliberately does not erase a
    * row: DeviceService supplies liveness and a future retirement policy owns
@@ -543,6 +545,7 @@ export class ArtifactService {
       const current = this.#findForUnpublish(params);
       if (current === undefined) return { removed: false };
       if (current.desired === "absent") {
+        this.#tellRemoved(current.artifactId);
         await this.#reconcile();
         return { removed: true };
       }
@@ -557,9 +560,32 @@ export class ArtifactService {
       const entries = new Map(this.#entries);
       entries.set(next.artifactId, next);
       this.#commit(entries);
+      // IN-3 — the removal is durable now (the intent says absent): an installed copy of it may follow
+      this.#tellRemoved(next.artifactId);
       await this.#reconcile();
       return { removed: true };
     }, true);
+  }
+
+  /** IN-3 (2026-12-04) — told when this desktop REMOVES one of its own apps: an unpublish, the person's or an agent's,
+   * once its intent says absent. The one fact that says an app is gone. Never said at a start, for an intent this
+   * desktop could not read, or for another desktop's app (its replicated slice carries no tombstone: an origin that
+   * could not read its own record publishes a slice without the app, the same as one whose person removed it). */
+  onRemoved(fn: (artifactId: string) => void): () => void {
+    this.#removedListeners.add(fn);
+    return () => this.#removedListeners.delete(fn);
+  }
+
+  #tellRemoved(artifactId: string): void {
+    for (const fn of [...this.#removedListeners]) {
+      try {
+        fn(artifactId);
+      } catch (error) {
+        this.#logger.warn("fieldd.artifacts.removed_listener_failed", "A removal listener threw", {
+          error: errorName(error),
+        });
+      }
+    }
   }
 
   /** PB-1 — publish, or re-point, a published app at one of its kept versions (`KeptArtifactParams`): a folder artifact

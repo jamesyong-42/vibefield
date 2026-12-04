@@ -13,6 +13,11 @@ import {
   InstalledAppHostFile,
   InstalledAppRecord,
   InstalledAppsRecord,
+  SHELL_CLIENT_PROVIDER_METHODS,
+  SHELL_INTERNAL_PROVIDER_METHODS,
+  ShellAppsGoneParams,
+  ShellAppsRetitledParams,
+  ShellAppsToldResult,
 } from "../src/index";
 
 const APP = "a".repeat(64);
@@ -144,5 +149,33 @@ describe("Install as App's shapes", () => {
           expect(words).toContain("Trip Planner");
       }
     }
+  });
+});
+
+// IN-3 (2026-12-04) — an installed copy follows the thing it stands for: fieldd tells its shell a title moved, or the
+// thing was removed, on the shell's internal channel.
+describe("the two facts fieldd tells its shell about an installed thing", () => {
+  it("are internal methods, never a client's", () => {
+    for (const method of ["shell.apps.retitled", "shell.apps.gone"] as const) {
+      expect(SHELL_INTERNAL_PROVIDER_METHODS).toContain(method);
+      expect(SHELL_CLIENT_PROVIDER_METHODS as readonly string[]).not.toContain(method);
+    }
+  });
+
+  it("name the thing by its target, a title only for a retitle, and answer that main heard", () => {
+    const app = { kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" };
+    expect(ShellAppsRetitledParams.parse({ target: app, title: " Trip Planner " }).title).toBe(
+      "Trip Planner",
+    );
+    expect(ShellAppsRetitledParams.safeParse({ target: app, title: "  " }).success).toBe(false);
+    expect(ShellAppsRetitledParams.safeParse({ target: app }).success).toBe(false);
+    expect(ShellAppsGoneParams.parse({ target: { kind: "page", appId: APP } }).target.kind).toBe(
+      "page",
+    );
+    expect(
+      ShellAppsGoneParams.safeParse({ key: `page:${APP}` }).success,
+      "a key is no target",
+    ).toBe(false);
+    expect(ShellAppsToldResult.safeParse({ heard: false }).success).toBe(false);
   });
 });

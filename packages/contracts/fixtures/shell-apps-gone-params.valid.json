@@ -1,0 +1,7 @@
+{
+  "//": "IN-3 (2026-12-04) — fieldd tells its shell an app this desktop installed was removed: its installed copy goes to the Trash.",
+  "target": {
+    "kind": "app",
+    "artifactId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  }
+}

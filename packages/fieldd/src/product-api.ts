@@ -593,6 +593,23 @@ export class ProductApi extends EventEmitter {
     return this.shellProvider.provides("shell.icons.draw");
   }
 
+  /** IN-3 (2026-12-04) — tell the shell an installed thing's title moved, or that it was removed
+   * (`shell.apps.retitled`, `shell.apps.gone`). Internal: only fieldd's installed-apps follower enters. */
+  tellInstalledApp(
+    method: "shell.apps.retitled" | "shell.apps.gone",
+    params:
+      | import("@vibefield/contracts").ShellAppsRetitledParams
+      | import("@vibefield/contracts").ShellAppsGoneParams,
+  ): Promise<import("@vibefield/contracts").ShellAppsToldResult> {
+    return this.shellProvider.callInternal(method, params) as Promise<
+      import("@vibefield/contracts").ShellAppsToldResult
+    >;
+  }
+
+  installedAppsTellable(): boolean {
+    return this.shellProvider.provides("shell.apps.gone");
+  }
+
   /** Item 588 (2026-11-19): told when a shell newly registers, so a capture owed while none could draw is drawn.
    * Internal, like the capture door; answers its own stop. */
   onShellRegistered(listener: () => void): () => void {

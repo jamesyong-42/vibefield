@@ -1197,6 +1197,54 @@ function captureCalls(shell: { notifications: { method: string; params?: unknown
   );
 }
 
+// IN-3 (2026-12-04) — the one fact that says an app is gone: THIS desktop removes one of its own apps. A peer that goes
+// offline, a peer whose slice comes without the app, a peer whose slice is removed, a replay, and a fresh start over
+// the same intents never say it (apps-installed-follow.test.ts is what the fact moves).
+describe("ArtifactService (IN-3) — onRemoved is this desktop's own removal and nothing else", () => {
+  it("is told once at an unpublish here, and never for a peer offline, a peer's slice without the app, or a restart", async () => {
+    const dataDir = makeDataDir();
+    const bridge = new FakeBridge();
+    const catalog = new FakeCatalog();
+    catalog.setDevices([
+      deviceInfo("dev-self", { self: true, bootId: "boot-self" }),
+      deviceInfo("peer-a"),
+    ]);
+    const svc = service(dataDir, bridge, { catalog });
+    const removed: string[] = [];
+    svc.onRemoved((artifactId) => removed.push(artifactId));
+    await svc.start();
+    await svc.publish(proxy(A));
+    catalog.push("peer-a", { v: 1, artifacts: [catalogEntry("peer-a", B)] });
+    await until(() => svc.artifacts().some((view) => view.artifactId === B));
+
+    // the peer goes offline, its slice comes without its app, then the slice is removed and the store replays
+    catalog.setDevices(
+      catalog.deviceRows.map((device) =>
+        device.deviceId === "peer-a" ? { ...device, online: false } : device,
+      ),
+    );
+    catalog.push("peer-a", { v: 1, artifacts: [] });
+    await until(() => !svc.artifacts().some((view) => view.artifactId === B));
+    catalog.remove("peer-a");
+    catalog.replay();
+    // a publish here says nothing either
+    await svc.publish(proxy("01ARZ3NDEKTSV4RRFFQ69G5FAX"));
+    expect(removed, "nothing of a peer's says gone").toEqual([]);
+
+    await svc.unpublish({ artifactId: A });
+    expect(removed).toEqual([A]);
+    await svc.dispose();
+
+    // a fresh start over the same intents (A absent and being cleaned up) says nothing
+    const again = service(dataDir, new FakeBridge(), { catalog: new FakeCatalog() });
+    const heard: string[] = [];
+    again.onRemoved((artifactId) => heard.push(artifactId));
+    await again.start();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(heard).toEqual([]);
+  });
+});
+
 describe("ArtifactService (AP-2, 2026-12-04) — an app's dealt icon rides its own catalog entry", () => {
   it("joins the icon into this desktop's entry and its view, and republishes when the icon moves", async () => {
     const dataDir = makeDataDir();

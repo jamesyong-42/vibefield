@@ -135,6 +135,13 @@ import {
 import { SystemShellAppsInstalledParams, SystemShellAppsInstalledResult } from "../src/app-install";
 import { AppWindowAct, AppWindowFrame, ShellOpenAppWindowParams } from "../src/app-window";
 import {
+  ShellAppsGoneParams,
+  ShellAppsRetitledParams,
+  ShellAppsToldResult,
+  SystemShellAppsInstalledParams,
+  SystemShellAppsInstalledResult,
+} from "../src/app-install";
+import {
   ArtifactCatalogSlice,
   ArtifactMarkParams,
   ArtifactMarkResult,
@@ -569,6 +576,10 @@ const SCHEMA_BY_PREFIX: Record<string, ZodTypeAny> = {
   // AT-D2 (a) (IN-3, 2026-12-04) — the shell's installed apps, a whole set per desktop (TS-only: fieldd and the shell)
   "system-shell-apps-installed-params": SystemShellAppsInstalledParams,
   "system-shell-apps-installed-result": SystemShellAppsInstalledResult,
+  // IN-3 (2026-12-04) — the two facts fieldd tells its shell about a thing this desktop installed, and main's answer
+  "shell-apps-retitled-params": ShellAppsRetitledParams,
+  "shell-apps-gone-params": ShellAppsGoneParams,
+  "shell-apps-told-result": ShellAppsToldResult,
   // AL-11 — when fieldd relaunched the app (fieldd's alone, TS-only)
   "shell-relaunch-log": ShellRelaunchLog,
   // AL-12 — how a shell last left the pair, kept for Diagnostics' "Last exit" (TS-only: fieldd and the window)

@@ -3,7 +3,11 @@ import {
   ARTIFACT_PREVIEW_LIMITS,
   type CallerContext,
   DEALT_ICON,
+  SHELL_APPS_TOLD_DEADLINE_MS,
   SHELL_PROVIDER_METHODS,
+  ShellAppsGoneParams,
+  ShellAppsRetitledParams,
+  ShellAppsToldResult,
   type ShellClientProviderMethod,
   ShellDialogPickFileParams,
   ShellDialogPickFileResult,
@@ -182,6 +186,18 @@ const METHOD_CONTRACTS: Record<ShellProviderMethod, MethodContract> = {
     input: ShellOpenAppWindowParams,
     output: ShellOpenAppWindowResult,
     deadlineMs: OPEN_EXTERNAL_DEADLINE_MS,
+  },
+  // IN-3 (2026-12-04) — an installed copy follows the thing it stands for (internal; only the installed-apps
+  // follower dispatches them, for a thing this desktop installed). A removal checks the copy before it trashes it.
+  "shell.apps.retitled": {
+    input: ShellAppsRetitledParams,
+    output: ShellAppsToldResult,
+    deadlineMs: SHELL_APPS_TOLD_DEADLINE_MS,
+  },
+  "shell.apps.gone": {
+    input: ShellAppsGoneParams,
+    output: ShellAppsToldResult,
+    deadlineMs: SHELL_APPS_TOLD_DEADLINE_MS,
   },
 };
 

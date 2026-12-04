@@ -75,6 +75,14 @@ export class AppsInstalled {
     return this.#installed.get(installedDigest(target)) ?? new Set();
   }
 
+  /** IN-3 (2026-12-04) — the digests (`installedDigest`) installed on one desktop: what the installed-apps follower
+   * matches its rows against. */
+  digestsOn(device: string): ReadonlySet<string> {
+    const out = new Set<string>();
+    for (const [digest, devices] of this.#installed) if (devices.has(device)) out.add(digest);
+    return out;
+  }
+
   /** Called whenever the installed keys moved. */
   on(listener: () => void): () => void {
     this.#listeners.add(listener);

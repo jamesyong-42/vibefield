@@ -303,6 +303,7 @@ import {
   resolveSyncIntent,
 } from "./app-preferences";
 import { AppsInstalled } from "./apps-installed";
+import { InstalledAppsFollow } from "./apps-installed-follow";
 import { ArtifactService, type ArtifactServiceHealth } from "./artifact-service";
 import {
   type AuditMutation,
@@ -1496,6 +1497,8 @@ export async function bootstrap(
   let appsMesh: AppsMesh | null = null;
   // AP-2 (2026-12-03) — the dealt icons, opened beside the apps mesh and disposed with it
   let dealtIconsRef: DealtIconService | null = null;
+  // IN-3 (2026-12-04) — the installed copies' follower, built beside the artifact service and disposed with it
+  let installedFollowRef: InstalledAppsFollow | null = null;
   const requireApps = (): AppsMesh => {
     if (appsMesh === null)
       throw new RpcCallError("UNAVAILABLE", "the made apps are not up yet", true, {
@@ -10175,6 +10178,29 @@ export async function bootstrap(
     publish.onChanged(() => void shares.sync());
     // AP-2 — an app published, removed or come up: deal what is owed and draw what is missing
     artifacts.onChanged(() => dealtIcons.reconsider());
+    // IN-3 (2026-12-04) — an installed copy follows the thing it stands for: for each thing THIS desktop installed
+    // (`apps.installed`), its shell is told its title once a shell registers and whenever it moves, and told it is
+    // gone only when this desktop removes one of its own apps (an unpublish). A row that vanishes (a desktop asleep or
+    // unreachable, a list not loaded, a fresh start, a row unread) says nothing, and a page is never gone.
+    const installedFollow = new InstalledAppsFollow({
+      installed: appsInstalled,
+      device: () => devicesForAgents?.currentDeviceId() ?? null,
+      rows: () => [
+        ...artifacts.artifacts().map((view) => ({
+          target: { kind: "app" as const, artifactId: view.artifactId },
+          title: view.title,
+        })),
+        ...(appsMesh?.pageTitles() ?? []),
+      ],
+      tell: (method, params) => api.tellInstalledApp(method, params),
+      tellable: () => api.installedAppsTellable(),
+      logger: logger.child({ component: "apps.installed.follow" }),
+    });
+    installedFollowRef = installedFollow;
+    artifacts.onRemoved((artifactId) => installedFollow.removed({ kind: "app", artifactId }));
+    artifacts.onCatalogChanged(() => installedFollow.reconsider());
+    appsMesh?.on("change", () => installedFollow.reconsider());
+    api.onShellRegistered(() => installedFollow.shellRegistered());
 
     // MA-3e — the made-app service (made-app-service.ts, 3b): a made app is
     // served only when a person opens it, at its own origin for life, beside
@@ -10368,6 +10394,7 @@ export async function bootstrap(
         indexMesh?.dispose(); // DS-6 — the replicas are written before the links go
         appsMesh?.dispose(); // MA-3e — and the made apps' replicas, the same way
         dealtIconsRef?.dispose(); // AP-2 — and the dealt icons beside them
+        installedFollowRef?.dispose(); // IN-3
         federatedSubs.dispose(); // before peers: a dying link must not trigger recovery
         peers.dispose();
         indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -10477,6 +10504,7 @@ export async function bootstrap(
       indexMesh?.dispose();
       appsMesh?.dispose(); // MA-3e
       dealtIconsRef?.dispose(); // AP-2
+      installedFollowRef?.dispose(); // IN-3
       federatedSubs.dispose();
       peers.dispose();
       indexServe?.dispose(); // SP-3 — stop re-aiming rosettad's serve before the mesh goes
@@ -11586,6 +11614,7 @@ export async function bootstrap(
               () => {
                 appsMesh?.dispose();
                 dealtIconsRef?.dispose(); // AP-2
+                installedFollowRef?.dispose(); // IN-3
               },
             ],
             // before peers: a dying link must not trigger recovery

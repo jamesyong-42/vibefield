@@ -536,6 +536,18 @@ export class AppsMesh extends EventEmitter {
     });
   }
 
+  /** IN-3 (2026-12-04) — every page this desktop can show (the mesh scope's fold) and its title as the fold serves it:
+   * what an installed page's copy is named after. Before the local library is read, none (a page not listed is never
+   * gone: it is only not matched). */
+  pageTitles(): { target: { kind: "page"; appId: string }; title: string }[] {
+    if (!this.#opts.local.ready) return [];
+    const folds = this.#folded("mesh", this.#devicesInScope("mesh", undefined));
+    return folds.map((fold) => ({
+      target: { kind: "page" as const, appId: fold.serving.appId },
+      title: fold.serving.title,
+    }));
+  }
+
   /** A page's dealt icon, the face alone: nothing serves a page's picture, so it never names `servedBy`. */
   #pageIcon(fold: Fold): DealtIcon | undefined {
     const icon = this.#opts.icons?.of({ kind: "page", appId: fold.serving.appId });
