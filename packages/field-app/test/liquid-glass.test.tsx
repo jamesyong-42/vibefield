@@ -28,6 +28,8 @@ import {
 import { act, type CSSProperties, type ReactElement, type ReactNode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GlassFramePlate, GlassTierPlate } from "../src/design-system/GlassPreview";
+import { HeadPlaceView } from "../src/frame/HeadView";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -324,6 +326,23 @@ const wait = (ms: number): void => {
   act(() => vi.advanceTimersByTime(ms));
 };
 
+/** The border box the layout gives each element at mount, by id, as a browser answers `offsetWidth`/`offsetHeight`
+ * (happy-dom lays nothing out, so an element not named here is 0 × 0). */
+const laidOut = new Map<string, readonly [number, number]>();
+function standLayout(): void {
+  laidOut.clear();
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return laidOut.get(this.id)?.[0] ?? 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return laidOut.get(this.id)?.[1] ?? 0;
+  });
+}
+
 describe("a wearer (use-glass-lens.ts): bent only while it stands still", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -334,6 +353,7 @@ describe("a wearer (use-glass-lens.ts): bent only while it stands still", () => 
       supports: (property: string, value?: string) =>
         supports && property === "backdrop-filter" && value === "url(#a)",
     });
+    standLayout();
     host = document.createElement("div");
     document.body.append(host);
   });
@@ -375,6 +395,58 @@ describe("a wearer (use-glass-lens.ts): bent only while it stands still", () => 
     wait(GLASS_SETTLE_MS);
     expect(lensOn("pill")).toBe("url(#vf-glass-lens-140x40r20-14-3-40-1_4)");
     expect(filters()).toEqual(["vf-glass-lens-140x40r20-14-3-40-1_4"]);
+  });
+
+  // LG-1g — a piece that mounts at a size is not moving: it wears its lens from its first frame, and the settle is
+  // for a size that has moved since
+  it("wears the lens for the size it mounts at from its first frame, before any timer runs", () => {
+    laidOut.set("line", [300, 52]);
+    mount(<Wearer id="line" />);
+    expect(lensOn("line")).toBe("url(#vf-glass-lens-300x52r20-14-3-40-1_4)");
+    expect(filters()).toEqual(["vf-glass-lens-300x52r20-14-3-40-1_4"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("leaves that lens on when the observer first reports the size it was just given, and arms no timer", () => {
+    laidOut.set("line", [300, 52]);
+    mount(<Wearer id="line" />);
+    resize($("line"), 300, 52);
+    expect(lensOn("line")).toBe("url(#vf-glass-lens-300x52r20-14-3-40-1_4)");
+    expect(vi.getTimerCount()).toBe(0);
+    // a fractional border box that rounds to the lens's size is that size
+    resize($("line"), 300.4, 51.6);
+    expect(lensOn("line")).toBe("url(#vf-glass-lens-300x52r20-14-3-40-1_4)");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(encoded).toBe(1);
+  });
+
+  it("still takes a mounted lens off at once on a real change of size, and puts the new one on after the settle", () => {
+    laidOut.set("pill", [120, 40]);
+    mount(<Wearer id="pill" />);
+    resize($("pill"), 120, 40);
+    expect(lensOn("pill")).toBe("url(#vf-glass-lens-120x40r20-14-3-40-1_4)");
+    resize($("pill"), 140, 40);
+    expect(lensOn("pill")).toBeNull();
+    expect(filters()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(1);
+    wait(GLASS_SETTLE_MS - 1);
+    expect(lensOn("pill")).toBeNull();
+    wait(1);
+    expect(lensOn("pill")).toBe("url(#vf-glass-lens-140x40r20-14-3-40-1_4)");
+  });
+
+  it("gives a piece mounted at no size its lens by the settle, once it has one", () => {
+    mount(<Wearer id="line" />);
+    expect(lensOn("line")).toBeNull();
+    expect(lensSvgs()).toHaveLength(0);
+    // the observer's first report: still no size, so nothing to wear after the settle either
+    resize($("line"), 0, 0);
+    wait(GLASS_SETTLE_MS);
+    expect(lensOn("line")).toBeNull();
+    resize($("line"), 300, 52);
+    expect(lensOn("line")).toBeNull();
+    wait(GLASS_SETTLE_MS);
+    expect(lensOn("line")).toBe("url(#vf-glass-lens-300x52r20-14-3-40-1_4)");
   });
 
   it("shares one lens between wearers of one size", () => {
@@ -564,8 +636,7 @@ describe("the catalog's liquid glass (docs/UI_SYSTEM.md: the shipping pieces and
     document.body.innerHTML = "";
   });
 
-  it("stands the four shipping pieces over its busy ground, each wearing the kit's class — never a copy of their markup or CSS", async () => {
-    const { GlassFramePlate, GlassTierPlate } = await import("../src/design-system/GlassPreview");
+  it("stands the four shipping pieces over its busy ground, each wearing the kit's class — never a copy of their markup or CSS", () => {
     host = document.createElement("div");
     document.body.append(host);
     mount(
@@ -612,8 +683,7 @@ describe("where the four pieces wear it (DESIGN.md §5: the name pill closed onl
     document.body.innerHTML = "";
   });
 
-  it("puts the glass on the name pill while it is closed and takes it off while it is the open sheet", async () => {
-    const { HeadPlaceView } = await import("../src/frame/HeadView");
+  it("puts the glass on the name pill while it is closed and takes it off while it is the open sheet", () => {
     host = document.createElement("div");
     document.body.append(host);
     const pill = (): Element | null => document.querySelector(".vf-head-place");

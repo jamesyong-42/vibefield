@@ -1418,7 +1418,9 @@ the page, so the lens is made in CSS.
   process at 2.5% of a core against 2.8% for the Line tier's 24 blur, and five maps made in 21 ms, once.
 - **A piece that is moving is not bent.** While its size changes (the name pill's 600ms growth into its sheet and back,
   a path that changes width) a piece wears the Line tier, and the lens for its settled size goes on once that size has
-  held still for 120ms. The name pill's open sheet keeps the sheet tier: an open panel is rows to be read, not a lens.
+  held still for 120ms. A piece wears its lens from its first frame, at the size it mounts at; the settle is for a piece
+  whose size has moved (LG-1g). The name pill's open sheet keeps the sheet tier: an open panel is rows to be read, not
+  a lens.
 - **No glass on glass.** A wearer inside another wearer keeps the Line tier.
 - **Three fallbacks, in CSS, needing no script.** The material's base is the Line tier (its night top light the token
   `--vf-glass-top-light`, white at 6%), so a piece with no lens yet, or
