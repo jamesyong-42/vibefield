@@ -409,8 +409,14 @@ overrides:
   # EL8 commit: these rows, preflight's PIN_EXPECTATIONS, the lock's rosetta sha
   # (`pnpm siblings:pin rosetta`), and minimumReleaseAgeExclude for a version
   # published this week.
-  "@vibefield/rosetta-protocol": 0.1.12
-  "@vibefield/rosetta-room": 0.1.12
+  # EL8 2026-12-04: 0.1.13 (tags v0.1.13 and npm-v0.1.13 at a9f256ac8, rosetta PR #71): the publish's icon word
+  # (RO-41). The Artifact tool's `icon` (and the older `favicon` where the request names no `icon`) is kept on the
+  # publication and answered on the library entry as `icon: string | null`, the artifact's latest named word.
+  # Projection schema 30 → 31 and Claude Code's normalizer 40 → 41: a schema 30 projection fails closed and is
+  # rebuilt from its ledger at the first start (fieldd's rosettad supervisor runs the rebuild; a record of stores
+  # rebuilds each store itself). Protocol 30 does not move, and nothing of the Swift client moves.
+  "@vibefield/rosetta-protocol": 0.1.13
+  "@vibefield/rosetta-room": 0.1.13
   # puppeteer — EXACT registry pins since 2026-10-26 (RD-5's exit for its npm
   # plane; packages ask for "*"). 0.2.3 was published from the tag v0.2.3
   # (ee785ec1, the commit npm's SLSA provenance names for every package) under
@@ -638,6 +644,10 @@ minimumReleaseAgeExclude:
   # EL8 2026-12-04: reviewed ICE 0.24.0 (published 2026-12-04T05:56:30Z, inside the release-age window, which ends
   # 2026-12-05T05:56:30Z; a one-row commit drops this row then). 0.23.0's row was dropped before this event.
   - '@vibecook/ice@0.24.0'
+  # EL8 2026-12-04: rosetta 0.1.13, published this day (npm-v0.1.13 = a9f256ac8), inside pnpm's default window of
+  # 1,440 minutes. The two rows may be dropped once the registry dates them a day old, in a commit of their own.
+  - '@vibefield/rosetta-protocol@0.1.13'
+  - '@vibefield/rosetta-room@0.1.13'
   # EL8 2026-11-17: reviewed mille 0.3.6 (tag v0.3.6 = 85c35e7d, published 2026-11-12). (Corrected 2026-11-18,
   # item 531: this said "inside the window". The registry dates 0.3.6 at 2026-11-12T06:40:04Z, read 2026-11-18:
   # five days before the EL8, and this file sets no minimumReleaseAge, so pnpm 11.13.1's default of 1440 minutes

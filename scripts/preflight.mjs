@@ -258,16 +258,18 @@ const PIN_EXPECTATIONS = [
   // to the line's end like ice's row, so a prerelease never passes for the release.
   // 0.1.12 since 2026-11-30 (v0.1.12 = 594be3cb, rosetta PR #68: stores of sources with filters, the split, turns,
   // the conversation view, ranged media), its rosettad built from the same revision.
+  // 0.1.13 since 2026-12-04 (v0.1.13 = a9f256ac, rosetta PR #71: the publish's icon word, projection schema 31), its
+  // rosettad built from the same revision. The kit's row below moves in its own EL8, the commit after.
   {
     file: "pnpm-workspace.yaml",
-    re: /"@vibefield\/rosetta-protocol":\s*0\.1\.12\s*$/m,
-    label: '"@vibefield/rosetta-protocol": 0.1.12',
+    re: /"@vibefield\/rosetta-protocol":\s*0\.1\.13\s*$/m,
+    label: '"@vibefield/rosetta-protocol": 0.1.13',
     package: "@vibefield/rosetta-protocol",
   },
   {
     file: "pnpm-workspace.yaml",
-    re: /"@vibefield\/rosetta-room":\s*0\.1\.12\s*$/m,
-    label: '"@vibefield/rosetta-room": 0.1.12',
+    re: /"@vibefield\/rosetta-room":\s*0\.1\.13\s*$/m,
+    label: '"@vibefield/rosetta-room": 0.1.13',
     package: "@vibefield/rosetta-room",
   },
   // The kit pins release.swift independently (DECISIONS RD). The dev overlay renders it nil.
