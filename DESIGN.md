@@ -13350,7 +13350,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         asleep desktop is. Search's strip and the pull's pour still draw pages as their preview's crop: owed.*
         *Amended again 2026-12-04 (AP-3): an app's **live dot** is read from its own row: green while it serves
         (`active` on a desktop that answers), the t4 mark while its desktop does not answer (§2.4's "the live dot
-        asleep"), none while it starts, is being removed or cannot serve.*
+        asleep"), none while it starts, is being removed or cannot serve. VoiceOver says an app's icon by its name,
+        then its marks: a serving app's dot "Serving" (never "Live", the Mac Hub's region alone), its globe "Public"
+        (§9's shelf words); the asleep mark says nothing.*
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
