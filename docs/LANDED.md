@@ -72408,7 +72408,7 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   `w2` passes, at the base and at the tip, when the run is handed the rig identity its suite's own script makes
   (`make-rig-identity.sh`, with `/usr/bin/openssl`; no keychain and no `security` tool); without it it says the
   identity was not made. One more row, W1 and W3, fails when its suite runs alone, at the base as at the tip, and
-  passes in the whole bundle. *Corrected 2026-12-04 (the records' third pass):* this line was marked BEING BUILT.
+  passes in the whole bundle. *Corrected 2026-12-04 (the records' third pass):* this line was marked as still being built.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
@@ -72651,7 +72651,7 @@ this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README an
   until it is published again. Tests: contracts' and fieldd's publish rows and `index-apps.e2e` over a real daemon
   (the join by the root, none for an app published before the field, no path on any row), the tool plane's whole
   file (20), field-app's apps-shelf, session-stack and made-apps, the kit's FieldProduct and FieldHome rows. Not seen
-  running. *Corrected 2026-12-04 (the records' third pass):* this line was marked BEING BUILT.
+  running. *Corrected 2026-12-04 (the records' third pass):* this line was marked as still being built.
 
 ## EL8: rosetta 0.1.13 — the publish's icon word, and the projection schema moves 30 to 31 (M618)
 
@@ -72695,8 +72695,10 @@ from it and, for the first start, from the source.
   - **The words a person reads.** On the format-2 path: History's room is open over the stores already served, a
     rebuilding store's sessions absent until it joins; History's first-reading hold does not stand once a project is
     listed; History's import sign reads the status as during any reading (what it says while a store rebuilds was not
-    worked through here); Godview's pane launcher lists what the index holds, under it its search readiness's line
-    ("History is being read", or "History is catching up · ‹n› of ‹m› sessions read"). On the format-1 path:
+    worked through here); Godview's pane launcher lists what the index holds, and under the rows the line its search
+    readiness in `index.status` gives ("History is being read" or "History is catching up", with "‹n› of ‹m›
+    sessions read" when it has a count; nothing when ready), which of them a rebuilding store yields not worked
+    through here. On the format-1 path:
     History's room has no answer and gives fieldd's words under its own ("The agent index is rebuilding: …");
     Godview's pane launcher lists no past session and says "History is being read" (a `rebuilding` refusal reads as
     building); Chat's thread reads it as coming back by itself. Nothing here says a rebuilt data root can be read by
