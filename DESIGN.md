@@ -13355,6 +13355,33 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     - ··· holds Reload · Keep (or Stop keeping) · Versions · Open on ‹desktop› · Open in ‹host› (when it has a
       hosted link) · About this app. A live app adds Copy link. *Hide dropped 2026-11-13 (James, 01:29:54Z).*
     - A page-only app says so in a glass note above the row, never over the page's own head.
+    - *Amended 2026-12-03 (A4; The App Window, AW-D1 (a), AW-D3 (a), AW-D5 (a), AW-D6 (a), AW-D7 (a), AW-D8 (a), and
+      PB-D8 (a)): the row is the frame as ruled (the kit's `AppsFrameChrome`; the phone's alone, so no CSS token).*
+      - **The capsule** holds the name's button (12 in; its icon 30, its name, its desktop line) and, at its end, 7 in,
+        a 36 **star** button with a 20 star (AW-D6 (a)). The name opens the app's card. A shared app's desktop line
+        reads "Public · ‹desktop›" after the globe at 11; a private one says its desktop alone.
+      - **The star** is Keep renamed (AW-D7 (a)): it calls the keep door, turns at once, and stands until the door's
+        next page agrees, or turns back with Favorites' words in a glass note over the row. Off it is an outline in
+        the band's tertiary ink; on it is filled in the band's ink (AW-D8 (a)), popping from 0.72 through 1.2 to 1
+        over 380ms (none under Reduce Motion). VoiceOver says "Add to Favorites" or "Remove from Favorites".
+      - **⋯** holds Reload (while a page stands) · Versions · Open on ‹desktop› · Open in ‹host› (with a hosted link) ·
+        About this app. Keep left it for the star. Versions and Open on ‹desktop› stand only once their doors answer
+        the phone; until then they are not in it (MA-6's gate: nothing inert lands).
+      - **The bands** (AW-D3 (a)): while the page stands, the status bar's band takes the page's theme colour (its
+        background without one) and the band behind the row its background, as its web view reports them; the row's
+        ink follows the band behind it for contrast (white ink where it reads better than black). The status bar's
+        own ink is the system's: not yet set by the band.
+      - **The fold**: a scroll down of more than 3 past 40 folds the row to the pill (30 tall, padded 14, its name at
+        13/600), and the page then ends 59 above the foot; a scroll up of more than 6, the page's top (under 10) or a
+        tap on the pill brings the row back, on the bar's spring (`AppBar.motion`).
+      - **The app's card** (AW-D1 (a)), a sheet: its icon at 44 (the globe on it while shared), its name at 17/600
+        over "Made by ‹agent› · ‹desktop›" at 13, Share at its head, and its project and day at its foot. Share is the
+        Mac's (PB-D8 (a)): the phone asks its home, which asks the app's Mac (`artifact.share.*`), and the card draws
+        the answer. Off: a 50 Share button and "Anyone with the link can open it, from any phone or computer." (the
+        press asks nothing more, AW-D4 (a)). Shared: the QR code first (AW-D5 (a)), 196 on white, made on the phone
+        from the Mac's text; the link with Copy; Send… (the system's share sheet) and Stop sharing; "Opens while
+        ‹desktop› is awake." Stopped: "Stopped" over "The old link and its QR code no longer open it.", and Share
+        again. The once-only Tailscale step, the wait, a Mac that cannot make links and one asleep are §9's.
   - **Warm:** the last app stays loaded for **10 minutes** after you leave it. It is the one web view
     (`PHONE_BUDGET.WEB_VIEWS`), released before the next is taken, and it heads Recent with a ring that says it
     opens at once: 2 in the bar's ink, 2.5 out from the squircle. Opening another replaces it. In the background the
@@ -14513,6 +14540,15 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   the PM board): kept.* *Added 2026-11-19 (item 588b):* "Your desktop", and "Another desktop" for a desktop the
   phone cannot name, are capitalised only where they stand alone. Inside a sentence they are words, not a name, and
   read lower-case: "…the next time VibeField is open on your desktop". A desktop's own name stays as it is.
+- **The card's words** (A4, 2026-12-03; The App Window's card and its honest states): **Share**, "Anyone with the
+  link can open it, from any phone or computer."; **Copy** (then **Copied**), **Send…**, **Stop sharing**, "Opens while
+  ‹desktop› is awake." (asleep: "Opens when ‹desktop› wakes."); "Stopped" over "The old link and its QR code no longer
+  open it."; "Once for ‹desktop›" over "Public links go through Tailscale Funnel, which your tailnet turns on in
+  Tailscale." (or HTTPS's line), **Turn on in Tailscale** (**Turn on HTTPS in Tailscale**) and "The card carries on by
+  itself once it's on."; "Waiting for Tailscale…" with **Cancel**; "Public links can't be made on ‹desktop› right
+  now" with Tailscale's own reason; "Can't reach ‹desktop›"; and from a home before PB-2, "Sharing from this phone
+  isn't ready yet" over "Update VibeField on ‹desktop›." The card's head says "Made by ‹agent› · ‹desktop›"; the
+  capsule's name button is said "‹app›: its card".
 - **The acts.** An app's acts are **Open**, **Keep** (or **Stop keeping**), **Versions**, **About this app**,
   **Reload**, **Open on ‹desktop›**, **Open in ‹host›** (only with a hosted link) and, for a live app, **Copy link**.
   *Hide from Apps dropped 2026-11-13 (James, 01:29:54Z).*
