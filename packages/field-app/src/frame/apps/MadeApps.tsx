@@ -51,14 +51,19 @@ import {
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
+  type ShelfPage,
+  type ShelfPublishedPage,
   shelfAppClosedWords,
   shelfAppErrorWords,
   shelfAppOf,
   shelfIslands,
+  shelfKindOf,
   shelfMakerId,
   shelfNoMatch,
   shelfPagePublic,
   shelfPictureOf,
+  shelfPublishedPageOf,
+  shelfPublishedPageStateOf,
 } from "./shelf";
 import "./made-apps.css";
 import "./apps-shelf.css";
@@ -91,6 +96,11 @@ import "./apps-shelf.css";
 // - Keep asks `artifact.mark` once by the fold key. The home's answer stands until the next
 //   reading lands; until slice 3h the door refuses, and the group says so. (Hide was dropped,
 //   James 2026-11-13.)
+// - AP-7c (2026-12-04; the person's ruling 1b): the window's `artifact.*` rows are split by their
+//   DECLARED kind (`shelfKindOf`), never by the door: an app is an icon, and a page its publish
+//   declared stands with History's pages as a card on its project's island. A published page opens
+//   as an app does, by `artifact.reveal` (its window; a URL page's site in the person's browser), and
+//   its star names its page target.
 
 export interface MadeAppsProps {
   readonly client: MadeAppsClient;
@@ -110,9 +120,9 @@ export interface MadeAppsProps {
   /** opens a hosted link in the person's browser (the window's own policy; a test's or the catalog's
    * records it) */
   readonly openLink?: (url: string) => void;
-  /** The APPS (AP-3, 2026-12-04; the lead's ruling 1, R1): the window's rows of the `artifact.*` doors (a live serve,
-   * a served folder, a published app), each an icon, with its star and last open joined at the door. Null or absent:
-   * none (no daemon asked, or no list read yet). */
+  /** The window's rows of the `artifact.*` doors (AP-3, 2026-12-04), with their star and last open joined at the door:
+   * each an icon, or since AP-7c a card when its publish declared a page (`shelfKindOf`). Null or absent: none (no
+   * daemon asked, or no list read yet). */
   readonly catalog?: readonly ArtifactView[] | null;
   /** an app's dealt picture (AP-2's dealt icons): the row's own address (`shelfPictureOf`), or a fixture's */
   readonly pictureOf?: (view: ArtifactView) => string | undefined;
@@ -405,10 +415,10 @@ export function MadeApps({
 
   // AP-3 (the lead's ruling 1, R4) — an APP's open: this desktop opens the row's own address in the browser
   // (`artifact.reveal`, as the Hub does), and the home records the open for Recent. A row with nothing to open says why
-  // before anything is asked.
-  async function openApp(view: ArtifactView): Promise<void> {
-    const key = `app:${view.artifactKey}`;
-    if (!view.openable || view.url === undefined) {
+  // before anything is asked. AP-7c (2026-12-04): a published page opens by the same door, under its own key, and the
+  // row's `openable` alone says whether it can (a URL page is openable with no `url`: its home opens its site)
+  async function openApp(view: ArtifactView, key = `app:${view.artifactKey}`): Promise<void> {
+    if (!view.openable) {
       setError(shelfAppClosedWords(view));
       return;
     }
@@ -438,6 +448,25 @@ export function MadeApps({
         setError(shelfAppErrorWords(failure, favorite ? "add" : "remove", app.title));
     } finally {
       finish(app.key);
+    }
+  };
+
+  // AP-7c — a published PAGE's star, from its card's menu: `artifact.mark` by its page target, once at the home; the
+  // answer stands over the list it was answered over, as an app's does
+  const favoritePage = async (page: ShelfPublishedPage, favorite: boolean) => {
+    const target = page.target;
+    if (target === undefined || !begin(page.key)) return;
+    setError(null);
+    const over = catalog;
+    try {
+      const kept = await markShelfFavorite(client, target, favorite);
+      if (!mounted.current) return;
+      setAppMarks((current) => new Map(current).set(page.view.artifactId, { kept, over }));
+    } catch (failure) {
+      if (mounted.current)
+        setError(shelfAppErrorWords(failure, favorite ? "add" : "remove", page.title));
+    } finally {
+      finish(page.key);
     }
   };
 
@@ -583,15 +612,37 @@ export function MadeApps({
   // the list it was answered over, else the row's own (joined at the door). They narrow by the same search the door
   // answers the pages with, read here.
   const needle = q.toLowerCase();
-  const shownApps = (catalog ?? [])
-    .filter((view) => q === "" || view.title.toLowerCase().includes(needle))
+  const matching = (catalog ?? []).filter(
+    (view) => q === "" || view.title.toLowerCase().includes(needle),
+  );
+  // this window's last star over a row, while it stands over the list it was answered over
+  const markedOver = (view: ArtifactView): boolean | undefined => {
+    const mark = appMarks.get(view.artifactId);
+    return mark !== undefined && mark.over === catalog ? mark.kept : undefined;
+  };
+  const shownApps = matching
+    .filter((view) => shelfKindOf({ door: "artifact", row: view }) === "app")
     .map((view) => {
       const app = shelfAppOf(view, () => openApp(view), pictureOf(view));
-      const mark = appMarks.get(view.artifactId);
-      return mark !== undefined && mark.over === catalog ? { ...app, favorite: mark.kept } : app;
+      const marked = markedOver(view);
+      return marked === undefined ? app : { ...app, favorite: marked };
+    });
+  // AP-7c — the pages their publish declared, cards beside History's
+  const shownPublished = matching
+    .filter((view) => shelfKindOf({ door: "artifact", row: view }) === "page")
+    .map((view) => {
+      const page = shelfPublishedPageOf(view, () => openApp(view, `page:${view.artifactKey}`));
+      const marked = markedOver(view);
+      return marked === undefined ? page : { ...page, favorite: marked };
     });
   const favoriteOf = (app: IndexApp): boolean => markOf(app)?.kept ?? app.kept === true;
-  const islands = shelfIslands({ pages: apps, apps: shownApps, projects, favoriteOf });
+  const islands = shelfIslands({
+    pages: apps,
+    apps: shownApps,
+    projects,
+    favoriteOf,
+    published: shownPublished,
+  });
   const appActs = {
     onFavorite: (app: ShelfApp, favorite: boolean) => void favoriteApp(app, favorite),
     onCopy: copyApp,
@@ -601,11 +652,44 @@ export function MadeApps({
   };
   const nothing = feed.phase === "live" && islands.length === 0 && reading.length === 0;
 
+  /** A published page's card (AP-7c): a page's card, its desktop the row's origin (this Mac's own word while it is
+   * the field's one desktop), its menu the star alone, its press its own open. */
+  const publishedCard = (island: ShelfIslandModel, page: ShelfPublishedPage, small: boolean) => {
+    const { view } = page;
+    const day = page.at > 0 ? madeAppDayWords(page.at, clock, locale) : null;
+    const project = page.projectKey === undefined ? undefined : projects.get(page.projectKey);
+    const facts = small ? (project ?? day ?? "") : (day ?? "");
+    const target = page.target;
+    return (
+      <MadeAppTile
+        key={page.key}
+        app={{ title: page.title, filename: "", ink: page.ink }}
+        facts={facts}
+        desktop={alone && view.editable ? here : view.originDeviceName}
+        state={shelfPublishedPageStateOf(page)}
+        muted={page.muted}
+        imageUrl={page.picture}
+        day={day}
+        previewNote={null}
+        kept={page.favorite}
+        small={small}
+        showStar={island.kind !== "favorites"}
+        makerId={undefined}
+        isPublic={page.public}
+        busy={busy.has(page.key)}
+        onOpen={() => void page.open()}
+        onKeep={target === undefined ? undefined : () => void favoritePage(page, !page.favorite)}
+      />
+    );
+  };
+
   /** One page's card, as an island draws it: its fact line is the day on a project's row and the project in
    * Favorites and Recent; a favorite wears its star outside Favorites. */
-  const card = (island: ShelfIslandModel) => (app: IndexApp, small: boolean) => {
+  const card = (island: ShelfIslandModel) => (page: ShelfPage, small: boolean) => {
+    if (page.from === "published") return publishedCard(island, page, small);
+    const app = page.row;
     const source = sourceOf(app);
-    const kept = favoriteOf(app);
+    const kept = page.favorite;
     const imageUrl = previewSrc(app, sources);
     const at = madeAppAt(app);
     const day = at > 0 ? madeAppDayWords(at, clock, locale) : null;

@@ -6,8 +6,9 @@ import {
   artifactDealtIconUrl,
   dealtIconSizeFor,
   type IndexApp,
+  type PublishedKind,
 } from "@vibefield/contracts";
-import { madeAppAt } from "./made-apps";
+import { type MadeAppLink, type MadeAppState, madeAppAt, madeAppHost } from "./made-apps";
 
 // THE SHELF'S ISLANDS (track AP, A3, 2026-12-03; DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", as
 // amended that day; §9 "The shelf's islands"). The reading alone: which island holds what, in what order, and what
@@ -16,6 +17,10 @@ import { madeAppAt } from "./made-apps";
 //   an HTML file, and wears a card; an APP runs (a live serve, an agent's publish) and wears an icon. Nothing on the
 //   wire says which: the shelf reads it from the door a row comes from. AP-3 (2026-12-04; the lead's ruling 1): an APP
 //   is a row of the `artifact.*` doors (`shelfAppOf`), and Live keeps the Hub on its own island (HeadView).
+//   *Overturned 2026-12-04 (AP-7c; the person's ruling 1b: an app and a page are two kinds, declared at publish):* the
+//   shape follows the DECLARED kind, never the door, by ONE rule (`shelfKindOf`): an `artifact.*` row its publish
+//   declared a page (`published.kind: "page"`, or a URL page's `link` row) is a card beside History's pages
+//   (`shelfPublishedPageOf`); every other `artifact.*` row is an app, an icon.
 // - AP-D5 (a), the order: Favorites, Recent, then one island per project, newest first by its newest thing, then the
 //   things with no project. An island with nothing in it is not drawn.
 // - AP-D6 (a): Favorites holds the favorite apps, then the favorite pages in a row of their own. AW-D7 (a): the star
@@ -59,6 +64,28 @@ export interface ShelfApp {
   readonly open: () => unknown;
 }
 
+/** A row as the shelf meets it, with the door it came from: History's fold (`index.apps.*`) or the artifact catalog
+ * (`artifact.*`). */
+export type ShelfRow =
+  | { readonly door: "index.apps"; readonly row: IndexApp }
+  | { readonly door: "artifact"; readonly row: Pick<ArtifactView, "kind" | "published"> };
+
+/** AP-7c (2026-12-04; the person's ruling 1b: an app and a page are two different things, and which one a thing is is
+ * DECLARED when it is published) — THE ONE RULE of what a thing on the shelf is, so what it wears: a `page` wears a
+ * card, an `app` an icon (DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", the two shapes, as amended that
+ * day). The Mac shelf (`MadeApps.tsx`), a session's pile and History's pile (`session-stack.ts`) ask it of every row.
+ * - Every row of History's fold is a page: the ruling's default publishes every artifact History finds as a page, its
+ *   `pageSource` saying whether VibeField serves its file or it is a URL page. Declared by that default, not read
+ *   from the door: no row there is ever installed or dealt.
+ * - An `artifact.*` row is a page when its publish declared one (`published.kind: "page"`), and a URL page's row
+ *   (`kind: "link"`) is a page and only that, even when its published facts could not be read. Everything else there
+ *   is an app: a published app (`kind` absent or `"app"`: everything published before the field was one), and a live
+ *   server or a served folder made by hand (the lead's default: they are apps). */
+export function shelfKindOf(thing: ShelfRow): PublishedKind {
+  if (thing.door === "index.apps") return "page";
+  return thing.row.kind === "link" || thing.row.published?.kind === "page" ? "page" : "app";
+}
+
 /** AP-3 (2026-12-04; the lead's ruling 1, R1) — the Mac shelf's one reading of what shape a thing wears: a row of the
  * `artifact.*` doors (a live server, a served folder, a published app) is an APP, an icon in the grid; a row of
  * `index.apps.*` is a PAGE, a card (`shelfIslands`' `pages`). An app's row carries no project, so it stands under No
@@ -89,6 +116,119 @@ export function shelfAppOf(view: ArtifactView, open: () => unknown, picture?: st
     target: { kind: "app", artifactId: view.artifactId },
     open,
   };
+}
+
+/** What every page on the shelf says of itself, whichever door it came from: what the islands lay out by. */
+interface ShelfPageFacts {
+  /** its key on the shelf, unique among the pages */
+  readonly key: string;
+  readonly title: string;
+  /** its project (`ProjectKey`) and that project's ink */
+  readonly projectKey?: string;
+  readonly ink?: number;
+  /** when it was made, published or last changed, epoch ms: the island's order */
+  readonly at: number;
+  /** when the person last opened it, on any device (AP-D8 (a)) */
+  readonly openedAt?: number;
+  /** a favorite (AW-D7 (a)) */
+  readonly favorite: boolean;
+}
+
+/** A page of History's fold, as the islands hold it: the row itself, which the shelf's card draws. */
+export interface ShelfHistoryPage extends ShelfPageFacts {
+  readonly from: "history";
+  readonly row: IndexApp;
+}
+
+/** AP-7c (2026-12-04) — a page its publish declared (`shelfKindOf`): a page VibeField keeps and serves (a `folder`
+ * row with `published.kind: "page"`), or a URL page (a `link` row). It stands with History's pages, a card. */
+export interface ShelfPublishedPage extends ShelfPageFacts {
+  readonly from: "published";
+  readonly view: ArtifactView;
+  /** shared through PB's public door (AP-D9 (a)) */
+  readonly public: boolean;
+  /** what its star and its open name: `{kind: "page", appId: published.pageId}`; absent when the row's page id could
+   * not be read, so it takes no star */
+  readonly target?: AppTarget;
+  /** a URL page's site: its link and the link's host, which its card's face names */
+  readonly link?: MadeAppLink;
+  /** its serve's still (the row's thumbnail), never a URL page's */
+  readonly picture?: string;
+  /** its desktop is away: its card stands greyed */
+  readonly muted: boolean;
+  /** what a press does; a promise that rejects is said in the shelf's words */
+  readonly open: () => unknown;
+}
+
+/** A page on an island: History's, or one its publish declared. */
+export type ShelfPage = ShelfHistoryPage | ShelfPublishedPage;
+
+/** A URL page's site as its card names it and a press opens it (`link` on its row), or undefined with none a browser
+ * may be handed. */
+export function shelfLinkOf(view: Pick<ArtifactView, "kind" | "link">): MadeAppLink | undefined {
+  if (view.kind !== "link" || view.link === undefined) return undefined;
+  const host = madeAppHost(view.link);
+  return host === undefined ? undefined : { url: view.link, host };
+}
+
+/** AP-7c — a published page as the shelf lays it out (`shelfKindOf` said page): its project is its publishing
+ * session's (`published.projectKey`, joined by the answering door as an app's is), its star and open its page target,
+ * its picture its serve's still (none for a URL page, which shows its site instead). */
+export function shelfPublishedPageOf(view: ArtifactView, open: () => unknown): ShelfPublishedPage {
+  const projectKey = view.published?.projectKey;
+  const ink = projectKey === undefined ? undefined : view.published?.ink;
+  const pageId = view.published?.pageId;
+  const link = shelfLinkOf(view);
+  return {
+    from: "published",
+    key: `page:${view.artifactKey}`,
+    title: view.title,
+    ...(projectKey !== undefined ? { projectKey } : {}),
+    ...(ink !== undefined ? { ink } : {}),
+    at: view.updatedAt,
+    ...(view.openedAt !== undefined ? { openedAt: view.openedAt } : {}),
+    favorite: view.kept === true,
+    public: (view as Readonly<Record<string, unknown>>)["public"] === true,
+    ...(pageId !== undefined ? { target: { kind: "page", appId: pageId } as const } : {}),
+    ...(link !== undefined ? { link } : {}),
+    ...(link === undefined && view.thumbnailUrl !== undefined
+      ? { picture: view.thumbnailUrl }
+      : {}),
+    muted:
+      view.kind !== "link" &&
+      (!view.originOnline || view.availability === "offline" || view.availability === "unknown"),
+    view,
+    open,
+  };
+}
+
+const restingPage = (
+  word: string | null,
+  opens: boolean,
+  why: MadeAppState["why"] = null,
+): MadeAppState => ({ tone: "muted", word, opens, why });
+
+/** AP-7c — a published page's card's state (DESIGN.md §9 "The shelf's islands", as amended 2026-12-04): a URL page
+ * goes to its site (MA-D16's link line); a kept page at rest says nothing after its desktop's name, and one a press
+ * cannot open now says one word, its alert an app's words (`shelfAppClosedWords`). */
+export function shelfPublishedPageStateOf(page: ShelfPublishedPage): MadeAppState {
+  const { view } = page;
+  if (page.link !== undefined)
+    return { tone: "muted", word: null, opens: false, why: null, link: page.link };
+  const closed = { title: shelfAppClosedWords(view), detail: null };
+  if (page.muted) return restingPage("not answering", false, closed);
+  switch (view.availability) {
+    case "starting":
+      return restingPage("starting", false, closed);
+    case "removing":
+      return restingPage("removing", false, closed);
+    case "error":
+      return { tone: "error", word: "failed", opens: false, why: closed };
+    case "active":
+      return view.openable ? restingPage(null, true) : restingPage("can't open", false, closed);
+    default:
+      return restingPage("can't open", false, closed);
+  }
 }
 
 /** The shelf's numbers (DESIGN.md §8, A3): six icons across and two rows before the expand; Recent's one row of
@@ -244,7 +384,8 @@ export interface ShelfIslandModel {
   /** what its head says at its right */
   readonly count: string;
   readonly apps: readonly ShelfApp[];
-  readonly pages: readonly IndexApp[];
+  /** History's pages and, since AP-7c, the pages their publish declared, newest first together */
+  readonly pages: readonly ShelfPage[];
 }
 
 const newest =
@@ -252,19 +393,37 @@ const newest =
   (a: T, b: T) =>
     at(b) - at(a);
 
-/** The islands, in their order (AP-D5 (a)). `favoriteOf` says whether a page is a favorite (its row's `kept`, or this
- * window's last mark over it). */
+/** The islands, in their order (AP-D5 (a)). `favoriteOf` says whether a page of History is a favorite (its row's
+ * `kept`, or this window's last mark over it). AP-7c (2026-12-04): `published`, the pages their publish declared, stand
+ * with History's pages on every island, each by its own facts. */
 export function shelfIslands(input: {
   readonly pages: readonly IndexApp[];
   readonly apps: readonly ShelfApp[];
   readonly projects: ReadonlyMap<string, string>;
   readonly favoriteOf: (page: IndexApp) => boolean;
+  readonly published?: readonly ShelfPublishedPage[];
 }): ShelfIslandModel[] {
-  const { pages, apps, projects, favoriteOf } = input;
+  const { apps, projects, favoriteOf, published = [] } = input;
+  const pages: ShelfPage[] = [
+    ...input.pages.map(
+      (row): ShelfHistoryPage => ({
+        from: "history",
+        key: row.appKey,
+        title: row.title,
+        ...(row.projectKey !== undefined ? { projectKey: row.projectKey } : {}),
+        ...(row.ink !== undefined ? { ink: row.ink } : {}),
+        at: madeAppAt(row),
+        ...(row.openedAt !== undefined ? { openedAt: row.openedAt } : {}),
+        favorite: favoriteOf(row),
+        row,
+      }),
+    ),
+    ...published,
+  ];
   const islands: ShelfIslandModel[] = [];
 
   const favoriteApps = apps.filter((app) => app.favorite);
-  const favoritePages = pages.filter(favoriteOf);
+  const favoritePages = pages.filter((page) => page.favorite);
   if (favoriteApps.length + favoritePages.length > 0)
     islands.push({
       kind: "favorites",
@@ -280,7 +439,7 @@ export function shelfIslands(input: {
     .sort(newest((app) => app.openedAt ?? 0))
     .slice(0, SHELF.RECENT_APPS);
   const recentPages = pages
-    .filter((page) => page.openedAt !== undefined && !favoriteOf(page))
+    .filter((page) => page.openedAt !== undefined && !page.favorite)
     .sort(newest((page) => page.openedAt ?? 0))
     .slice(0, SHELF.RECENT_PAGES);
   if (recentApps.length + recentPages.length > 0)
@@ -296,9 +455,9 @@ export function shelfIslands(input: {
   // each project's things, newest first; the islands by their newest thing
   const byProject = new Map<
     string,
-    { apps: ShelfApp[]; pages: IndexApp[]; ink?: number; at: number }
+    { apps: ShelfApp[]; pages: ShelfPage[]; ink?: number; at: number }
   >();
-  const loose = { apps: [] as ShelfApp[], pages: [] as IndexApp[] };
+  const loose = { apps: [] as ShelfApp[], pages: [] as ShelfPage[] };
   const into = (key: string | undefined, ink: number | undefined, at: number) => {
     if (key === undefined) return undefined;
     let group = byProject.get(key);
@@ -311,13 +470,12 @@ export function shelfIslands(input: {
     return group;
   };
   for (const app of apps) (into(app.projectKey, app.ink, app.at) ?? loose).apps.push(app);
-  for (const page of pages)
-    (into(page.projectKey, page.ink, madeAppAt(page)) ?? loose).pages.push(page);
+  for (const page of pages) (into(page.projectKey, page.ink, page.at) ?? loose).pages.push(page);
   const projectIslands = [...byProject]
     .sort((a, b) => b[1].at - a[1].at || (a[0] < b[0] ? -1 : 1))
     .map(([key, group]): ShelfIslandModel => {
       const groupApps = [...group.apps].sort(newest((app) => app.at));
-      const groupPages = [...group.pages].sort(newest(madeAppAt));
+      const groupPages = [...group.pages].sort(newest((page) => page.at));
       return {
         kind: "project",
         key: `project:${key}`,
@@ -332,7 +490,7 @@ export function shelfIslands(input: {
 
   if (loose.apps.length + loose.pages.length > 0) {
     const looseApps = [...loose.apps].sort(newest((app) => app.at));
-    const loosePages = [...loose.pages].sort(newest(madeAppAt));
+    const loosePages = [...loose.pages].sort(newest((page) => page.at));
     islands.push({
       kind: "loose",
       key: "loose",

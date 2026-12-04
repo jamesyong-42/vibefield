@@ -103,7 +103,9 @@ export function LiveApps({ client }: { client: MadeAppsClient }): ReactElement {
   }, [client, subscriptionEpoch]);
 
   const artifacts = catalog.phase === "live" ? catalog.artifacts : [];
-  const count = artifacts.length;
+  // AP-7c (2026-12-04; DESIGN.md §8, Live as amended that day) — "‹n› shared" counts what VibeField serves in the
+  // tailnet: a URL page (a `link` row) serves nothing there, so it is not counted
+  const count = artifacts.filter((artifact) => artifact.kind !== "link").length;
 
   const beginPending = useCallback((operation: string): boolean => {
     if (pendingRef.current !== null) return false;

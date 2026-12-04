@@ -1,4 +1,3 @@
-import type { IndexApp } from "@vibefield/contracts";
 import { projectInk, StatusDot } from "@vibefield/design-kit";
 import { FieldGlyph } from "@vibefield/design-kit/glyphs";
 import {
@@ -12,6 +11,7 @@ import {
 import {
   MADE_APP_OPENING_LATE_MS,
   MADE_APP_PREVIEW_RETRY_DELAYS_MS,
+  type MadeAppLink,
   type MadeAppState,
   madeAppHost,
   madeAppInitial,
@@ -41,9 +41,25 @@ import { SHELF_WORDS } from "./shelf";
 // the title, the fact line (the day on a project's row, the project in Favorites and Recent) and where a press goes.
 // Its menu's chip shows under the pointer and the focus, in the star's corner. Keep is the star, renamed (AW-D7 (a)):
 // the menu says Add to Favorites or Remove from Favorites (identifiers stay `keep` until the one rename).
+// AP-7c (2026-12-04; DESIGN.md §8 as amended that day): the card draws a page whichever door it came from — a row of
+// History's fold, or a page its publish declared (`shelfPublishedPageOf`), which hands its face's few facts — and a
+// URL PAGE (a press that goes to a link: History's `pageSource: "url"`, or a published `link` row) wears the smallest
+// honest face, §13's `link` over its site's host, never a preview or the fallback squircle (a DRAFT, owed to the
+// person). A menu row whose act the card was not handed is not drawn.
+
+/** What a card's face is drawn from: a row of History's fold, or the few facts a published page hands (AP-7c). */
+export interface MadeCardFace {
+  readonly title: string;
+  /** the file's name, the initial's second source */
+  readonly filename: string;
+  /** its project's ink, for the fallback squircle */
+  readonly ink?: number | undefined;
+  /** a hosted link its menu offers as "Open in ‹host›" */
+  readonly hostedUrl?: string | undefined;
+}
 
 export interface MadeAppTileProps {
-  readonly app: IndexApp;
+  readonly app: MadeCardFace;
   /** the fact line: the day on a project's row, the project in Favorites and Recent */
   readonly facts: string;
   /** its desktop's name (`madeAppDesktop`) */
@@ -70,8 +86,10 @@ export interface MadeAppTileProps {
   /** an act of the group is under way: the tile's acts wait */
   readonly busy: boolean;
   readonly onOpen: () => void;
-  readonly onKeep: () => void;
-  readonly onVersions: () => void;
+  /** its star's act; absent, the menu has no star row (a published page whose target could not be read) */
+  readonly onKeep?: (() => void) | undefined;
+  /** its Versions step; absent, no Versions row (a published page's versions are its window's) */
+  readonly onVersions?: (() => void) | undefined;
 }
 
 export function MadeAppTile({
@@ -108,6 +126,9 @@ export function MadeAppTile({
     close();
     act();
   };
+  const opensHosted = host !== undefined && app.hostedUrl !== undefined;
+  const hasMenu =
+    previewNote !== null || onKeep !== undefined || onVersions !== undefined || opensHosted;
   return (
     <li
       className="vf-apps-tile"
@@ -122,7 +143,7 @@ export function MadeAppTile({
         onClick={onOpen}
         title={day === null ? says : `${says} · ${day}`}
       >
-        <MadeAppWell app={app} imageUrl={imageUrl}>
+        <MadeAppWell app={app} imageUrl={imageUrl} link={state.link}>
           <ShelfSeal makerId={makerId} />
           {showStar && kept ? <ShelfFavoriteDisc /> : null}
           {isPublic ? <ShelfGlobe /> : null}
@@ -152,25 +173,31 @@ export function MadeAppTile({
           )}
         </span>
       </button>
-      <details className="vf-apps-menu" ref={menu}>
-        <summary aria-label={`Actions for ${app.title}`} title="App actions">
-          •••
-        </summary>
-        <div>
-          {previewNote !== null && <p className="vf-apps-menu__note">{previewNote}</p>}
-          <button type="button" onClick={shut(onKeep)} disabled={busy}>
-            {kept ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
-          </button>
-          <button type="button" onClick={shut(onVersions)} disabled={busy}>
-            Versions
-          </button>
-          {host !== undefined && app.hostedUrl !== undefined && (
-            <a href={app.hostedUrl} target="_blank" rel="noreferrer" onClick={close}>
-              Open in {host}
-            </a>
-          )}
-        </div>
-      </details>
+      {hasMenu ? (
+        <details className="vf-apps-menu" ref={menu}>
+          <summary aria-label={`Actions for ${app.title}`} title="App actions">
+            •••
+          </summary>
+          <div>
+            {previewNote !== null && <p className="vf-apps-menu__note">{previewNote}</p>}
+            {onKeep !== undefined ? (
+              <button type="button" onClick={shut(onKeep)} disabled={busy}>
+                {kept ? SHELF_WORDS.removeFavorite : SHELF_WORDS.addFavorite}
+              </button>
+            ) : null}
+            {onVersions !== undefined ? (
+              <button type="button" onClick={shut(onVersions)} disabled={busy}>
+                Versions
+              </button>
+            ) : null}
+            {opensHosted && (
+              <a href={app.hostedUrl} target="_blank" rel="noreferrer" onClick={close}>
+                Open in {host}
+              </a>
+            )}
+          </div>
+        </details>
+      ) : null}
     </li>
   );
 }
@@ -198,19 +225,24 @@ function attemptUrl(url: string, attempt: number): string {
 }
 
 /** The card's well: the preview with its two retries, then — or before a preview — the fallback; and over it, the
- * stickers the card hands in (the seal, the star, the globe). */
+ * stickers the card hands in (the seal, the star, the globe). AP-7c (2026-12-04): a URL page's well (`link`) holds its
+ * site instead, never a preview or the fallback. */
 export function MadeAppWell({
   app,
   imageUrl,
+  link,
   children,
 }: {
-  readonly app: IndexApp;
+  readonly app: MadeCardFace;
   readonly imageUrl: string | undefined;
+  readonly link?: MadeAppLink | undefined;
   readonly children?: ReactNode;
 }): ReactElement {
   return (
-    <span className="vf-apps-well">
-      {imageUrl === undefined ? (
+    <span className="vf-apps-well" {...(link !== undefined ? { "data-link": "" } : {})}>
+      {link !== undefined ? (
+        <MadeAppSite host={link.host} />
+      ) : imageUrl === undefined ? (
         <MadeAppFallbackIcon initial={madeAppInitial(app)} ink={app.ink} />
       ) : (
         <MadeAppPreview key={imageUrl} app={app} url={imageUrl} />
@@ -220,9 +252,21 @@ export function MadeAppWell({
   );
 }
 
+/** A URL page's face (AP-7c, 2026-12-04; DESIGN.md §8 "The card", a draft): §13's `link` over its site's host, in the
+ * secondary ink, the host one line that ends in an ellipsis. The card's own name says the title; the face says where
+ * it goes. */
+function MadeAppSite({ host }: { readonly host: string }): ReactElement {
+  return (
+    <span className="vf-apps-site" aria-hidden="true">
+      <FieldGlyph name="link" size={22} className="vf-apps-site__glyph" />
+      <span className="vf-apps-site__host">{host}</span>
+    </span>
+  );
+}
+
 /** The preview image (an `<img>`, no referrer). A failed load is asked again after each of
  * `MADE_APP_PREVIEW_RETRY_DELAYS_MS`; past them the fallback stands. */
-function MadeAppPreview({ app, url }: { app: IndexApp; url: string }): ReactElement {
+function MadeAppPreview({ app, url }: { app: MadeCardFace; url: string }): ReactElement {
   const [attempt, setAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const [exhausted, setExhausted] = useState(false);

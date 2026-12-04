@@ -13,6 +13,10 @@
  * AP-3 (2026-12-04; the lead's ruling 1, R1/R4): the APPS are rows of the `artifact.*` doors (`ArtifactView`), read by
  * `shelfAppOf`, under No project (a row carries none); a press reveals one, and its menu stars it by target.
  *
+ * AP-7c (2026-12-04; the person's ruling 1b): the shape follows the DECLARED kind (`shelfKindOf`): an `artifact.*` row
+ * its publish declared a page is a card among History's pages, on its project's island; a URL page's card shows its
+ * site, and every page opens by its own door (a published one by the reveal, with no address for a URL page).
+ *
  * Every door is a FAKE: fieldd's handlers are MA-3e's and A3's own record (`openedAt`) is fieldd's tests'.
  */
 import { readFileSync } from "node:fs";
@@ -39,8 +43,11 @@ import {
   shelfAppOf,
   shelfCount,
   shelfIslands,
+  shelfKindOf,
   shelfMakerId,
   shelfPagePublic,
+  shelfPublishedPageOf,
+  shelfPublishedPageStateOf,
   shelfRowFade,
   shelfShowAll,
 } from "../src/frame/apps/shelf";
@@ -771,6 +778,219 @@ describe("an app's row as the shelf reads it (AP-3; the lead's ruling 1, R1)", (
     expect(shelfAppErrorWords({}, "remove", "Usage")).toBe(
       "Couldn't remove Usage from Favorites. Try again.",
     );
+  });
+});
+
+// ── AP-7c: an app and a page, by their declared kind ─────────────────────────────────────────────
+
+/** A row its publish declared a page (`published.kind: "page"`), naming its session's project when given one. */
+function pageView(
+  index: number,
+  over: Partial<ArtifactView> & { readonly public?: true } = {},
+  project?: { key: string; ink: number },
+): ArtifactView {
+  return view(index, {
+    title: `Published ${index}`,
+    published: {
+      version: 1,
+      versions: 1,
+      by: "agent",
+      kind: "page",
+      pageId: hex64(index + 50),
+      sessionId: `ses-p${index}`,
+      ...(project !== undefined ? { projectKey: project.key, ink: project.ink } : {}),
+    },
+    ...over,
+  });
+}
+
+/** A URL page's row: a `link` row, its site and no address of VibeField's, openable on every device. */
+function linkView(
+  index: number,
+  link: string,
+  project?: { key: string; ink: number },
+): ArtifactView {
+  const { url: _served, ...row } = pageView(index, { title: `Site ${index}` }, project);
+  return { ...row, kind: "link", link };
+}
+
+describe("AP-7c — one rule says what a thing is, by its declared kind", () => {
+  it("makes every row of History's fold a page, an artifact row a page only when its publish declared one, and the rest apps", () => {
+    expect(shelfKindOf({ door: "index.apps", row: page(1) })).toBe("page");
+    expect(shelfKindOf({ door: "artifact", row: pageView(1) })).toBe("page");
+    // a URL page is a page and only that, even when its published facts could not be read
+    const { published: _lost, ...site } = linkView(2, "https://example.com/");
+    expect(shelfKindOf({ door: "artifact", row: site })).toBe("page");
+    // a published app (kind "app", or none: everything published before the field was one), and the Hub's serves
+    expect(
+      shelfKindOf({
+        door: "artifact",
+        row: view(3, { published: { version: 1, versions: 1, by: "agent", kind: "app" } }),
+      }),
+    ).toBe("app");
+    expect(
+      shelfKindOf({
+        door: "artifact",
+        row: view(4, { published: { version: 1, versions: 1, by: "agent" } }),
+      }),
+    ).toBe("app");
+    expect(shelfKindOf({ door: "artifact", row: view(5) })).toBe("app");
+    expect(shelfKindOf({ door: "artifact", row: view(6, { kind: "proxy" }) })).toBe("app");
+  });
+
+  it("reads a published page: its project, its page target, its star and open, its still — and a URL page's site", () => {
+    const open = () => undefined;
+    const kept = shelfPublishedPageOf(
+      pageView(1, { kept: true, openedAt: 70, thumbnailUrl: "https://studio/thumb.jpg" }, KYOTO),
+      open,
+    );
+    expect(kept).toMatchObject({
+      from: "published",
+      key: `page:${STUDIO}:01J9ZZZZZZZZZZZZZZZZZZZZ01`,
+      title: "Published 1",
+      projectKey: KYOTO.key,
+      ink: KYOTO.ink,
+      favorite: true,
+      openedAt: 70,
+      picture: "https://studio/thumb.jpg",
+      target: { kind: "page", appId: hex64(51) },
+      muted: false,
+    });
+    expect(kept.link).toBeUndefined();
+    const site = shelfPublishedPageOf(linkView(2, "https://temples.example.jp/hours"), open);
+    expect(site.link).toEqual({
+      url: "https://temples.example.jp/hours",
+      host: "temples.example.jp",
+    });
+    expect(site.picture, "a URL page shows its site, never a still").toBeUndefined();
+    expect(site.projectKey).toBeUndefined();
+    // a page id that could not be read takes no star
+    const lost = pageView(3);
+    const { pageId: _gone, ...facts } = lost.published ?? { version: 1, versions: 1, by: "agent" };
+    expect(shelfPublishedPageOf({ ...lost, published: facts }, open).target).toBeUndefined();
+  });
+
+  it("says where a published page's press goes: its site, its desktop at rest, or one word when it cannot open now", () => {
+    const of = (row: ArtifactView) => shelfPublishedPageStateOf(shelfPublishedPageOf(row, () => 0));
+    expect(of(linkView(1, "https://example.com/a")).link?.host).toBe("example.com");
+    expect(of(pageView(2))).toMatchObject({ tone: "muted", word: null, opens: true });
+    const away = of(
+      pageView(3, { originOnline: false, availability: "offline", originDeviceName: "Office Mac" }),
+    );
+    expect(away).toMatchObject({ word: "not answering", opens: false });
+    expect(away.why?.title).toBe("Published 3 is on Office Mac, which isn't reachable right now.");
+    expect(of(pageView(4, { availability: "starting" })).word).toBe("starting");
+    expect(of(pageView(5, { availability: "error" }))).toMatchObject({
+      tone: "error",
+      word: "failed",
+    });
+    expect(of(pageView(6, { openable: false })).word).toBe("can't open");
+  });
+
+  it("stands a published page among History's pages on its project's island, after the island's apps, and one with none on No project", () => {
+    const projects = new Map([
+      [VIBE.key, VIBE.name],
+      [KYOTO.key, KYOTO.name],
+    ]);
+    const islands = shelfIslands({
+      pages: [page(5, { projectKey: KYOTO.key, ink: KYOTO.ink })],
+      apps: [shelfApp(1, { projectKey: KYOTO.key, ink: KYOTO.ink, at: hoursAgo(9) })],
+      projects,
+      favoriteOf: () => false,
+      published: [
+        shelfPublishedPageOf(pageView(2, { updatedAt: hoursAgo(1) }, KYOTO), () => 0),
+        shelfPublishedPageOf(linkView(3, "https://example.com/"), () => 0),
+      ],
+    });
+    expect(
+      islands.map((one) => [
+        one.title,
+        one.apps.map((app) => app.title),
+        one.pages.map((it) => it.title),
+        one.count,
+      ]),
+    ).toEqual([
+      ["kyoto-trip", ["App 1"], ["Published 2", "Page 5"], "1 app · 2 pages"],
+      ["No project", [], ["Site 3"], "1 page"],
+    ]);
+  });
+
+  it("draws a published page and a URL page as CARDS, never icons, and opens each through the reveal", async () => {
+    answers["artifact.reveal"] = () => ({ opened: true });
+    const kept = pageView(1, {}, VIBE);
+    const site = linkView(2, "https://temples.example.jp/hours");
+    await mount([page(3)], [kept, site, view(4, { title: "Trip Planner" })]);
+    expect(iconsIn(container ?? undefined)).toEqual(["Trip Planner"]);
+    expect(cardsIn(island("project", "vibe-field"))).toEqual(["Published 1", "Page 3"]);
+    expect(cardsIn(island("loose"))).toEqual(["Site 2"]);
+    // the URL page's card: no preview and no squircle, its site's host on its face and in its third line
+    const card = island("loose")?.querySelector(".vf-apps-tile");
+    expect(card?.querySelector(".vf-apps-well img")).toBeNull();
+    expect(card?.querySelector(".vf-apps-icon")).toBeNull();
+    expect(card?.querySelector(".vf-apps-site__host")?.textContent).toBe("temples.example.jp");
+    expect(card?.querySelector('.vf-apps-status[data-link="true"]')?.textContent).toContain(
+      "temples.example.jp",
+    );
+    // its menu: the star alone (no Versions, no Install), and no page anywhere says Install
+    const rows = [...(card?.querySelectorAll(".vf-apps-menu button, .vf-apps-menu a") ?? [])].map(
+      (row) => row.textContent,
+    );
+    expect(rows).toEqual([SHELF_WORDS.addFavorite]);
+    expect(container?.textContent).not.toMatch(/install/iu);
+    await act(async () => card?.querySelector<HTMLButtonElement>(".vf-apps-tile__open")?.click());
+    await act(async () =>
+      island("project", "vibe-field")
+        ?.querySelector<HTMLButtonElement>(".vf-apps-tile__open")
+        ?.click(),
+    );
+    await settle();
+    expect(asked).toEqual([
+      { method: "artifact.reveal", params: { artifactKey: site.artifactKey } },
+      { method: "artifact.reveal", params: { artifactKey: kept.artifactKey } },
+    ]);
+  });
+
+  it("stars a published page by its page target, once at the home", async () => {
+    answers["artifact.mark"] = (params) => ({
+      target: params["target"],
+      kept: params["kept"] === true,
+    });
+    const one = pageView(1, { title: "Tide Tables" });
+    await mount([], [one]);
+    const card = island("loose")?.querySelector(".vf-apps-tile");
+    await act(async () => card?.querySelector<HTMLButtonElement>(".vf-apps-menu button")?.click());
+    await settle();
+    expect(asked).toEqual([
+      {
+        method: "artifact.mark",
+        params: { target: { kind: "page", appId: hex64(51) }, kept: true },
+      },
+    ]);
+    expect(cardsIn(island("favorites")), "the home's answer stands").toEqual(["Tide Tables"]);
+  });
+
+  it("says a published page's press that cannot open in an app's words, and asks nothing", async () => {
+    await mount(
+      [],
+      [pageView(1, { openable: false, originOnline: false, availability: "offline" })],
+    );
+    await act(async () =>
+      container?.querySelector<HTMLButtonElement>(".vf-apps-tile__open")?.click(),
+    );
+    expect(asked).toEqual([]);
+    expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
+      "Published 1 is on studio, which isn't reachable right now.",
+    );
+  });
+
+  it("draws History's URL page (pageSource url) with its site on its face, whatever its availability says", async () => {
+    const link = "https://claude.ai/public/artifacts/7d0c";
+    await mount([
+      page(1, { availability: "unknown", openable: false, hostedUrl: link, pageSource: "url" }),
+    ]);
+    const card = container?.querySelector(".vf-apps-tile");
+    expect(card?.querySelector(".vf-apps-site__host")?.textContent).toBe("claude.ai");
+    expect(card?.querySelector(".vf-apps-icon")).toBeNull();
   });
 });
 

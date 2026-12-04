@@ -262,6 +262,51 @@
   color: var(--vf-apps-ink);
 }
 
+/* A URL page's face (AP-7c, 2026-12-04; DESIGN.md §8 "The card", as amended that day: a draft, owed to the person):
+   no preview and no squircle, §13's `link` at 22 over its site's host at 13/16 500, both in the secondary ink, 6
+   apart, the host one line held 16 in from the well's sides and ending in an ellipsis; on a small card 18 and 11/14,
+   4 apart and 12 in. */
+.vf-apps-site {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  justify-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  color: var(--vf-text-secondary);
+}
+
+.vf-apps-site__glyph {
+  width: 22px;
+  height: 22px;
+}
+
+.vf-apps-site__host {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-site {
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-site__glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.vf-apps-tile[data-size="small"] .vf-apps-site__host {
+  font-size: 11px;
+  line-height: 14px;
+}
+
 /* A greyed tile dims its image alone (above, as the Hub's muted preview is), never the squircle:
    its initial is held to §2.9's 3:1 floor for a mark, and the dot and the word say the state. */
 

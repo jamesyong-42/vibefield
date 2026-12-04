@@ -406,14 +406,19 @@ function pageless(availability: IndexApp["availability"]): boolean {
  * It is a layer and not a branch of `madeAppStateOf` because the phone's port is held to that
  * reading byte for byte (`made-app-goldens.test.ts`, the kit's `MadeAppFacts`), and the phone's
  * shelf does not change with this. One of an app's versions is never judged here: it is its own
- * page, never the app's link. */
+ * page, never the app's link.
+ * *AP-7c (2026-12-04):* a row whose `pageSource` is `url` is a URL PAGE (PB-8) and goes to its link
+ * too, whatever its availability says; the card draws its site on its face (`MadeAppTile`). */
 export function madeAppTileStateOf(
   app: IndexApp,
   source: IndexAppsSource | undefined,
   act: MadeAppAct | undefined,
   desktop: string,
 ): MadeAppState {
-  const link = pageless(app.availability) ? madeAppLinkOf(app) : undefined;
+  // AP-7c (2026-12-04; PB-8's `pageSource`, History's default made explicit) — a URL page says so on its row; a home
+  // from before the field leaves it to the availability, as before
+  const urlPage = app.pageSource === "url" || pageless(app.availability);
+  const link = urlPage ? madeAppLinkOf(app) : undefined;
   if (link !== undefined) return { tone: "muted", word: null, opens: false, why: null, link };
   return madeAppStateOf(app, source, act, desktop);
 }
