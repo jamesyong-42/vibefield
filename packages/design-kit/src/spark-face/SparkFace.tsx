@@ -117,15 +117,20 @@ export function SparkFace({
   });
 
   // live: its own canvas, handed to the window's worker. Past 64 live faces, or for a canvas that cannot be handed
-  // over, it is a still. A new seed or frame, or a new generation after a lost device, is a fresh canvas: a canvas
-  // handed over is never handed again.
+  // over, it is a still, until it is live again on another canvas (a new seed, frame or generation, or live again
+  // after a rest). A new seed or frame, or a new generation after a lost device, is a fresh canvas: a canvas handed
+  // over is never handed again.
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<LiveFaceHandle | null>(null);
   /** the ground the worker has for it: said again only when its render reads another */
   const said = useRef<SparkRgb | null>(null);
-  const [refused, setRefused] = useState(false);
+  const attempt = `${stage.generation}:${seed}:${framed ? "framed" : "free"}`;
+  const [refusedAt, setRefusedAt] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
-  const lives = live && rendering === "auto" && stage.phase !== "flat" && !refused;
+  const lives = live && rendering === "auto" && stage.phase !== "flat" && refusedAt !== attempt;
+  useLayoutEffect(() => {
+    if (!live) setRefusedAt(null);
+  }, [live]);
   // a new status or size moves the face it has; read by the mount, which they do not remount
   const statusNow = useRef(status);
   const sizeNow = useRef(size);
@@ -137,7 +142,7 @@ export function SparkFace({
     sizeNow.current = size;
     handle.current?.size(size);
   }, [size]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new generation is a fresh canvas (its key) to hand over
+  // `attempt` (a new generation, seed or frame) is a fresh canvas, its key, to hand over
   useLayoutEffect(() => {
     const drawn = canvas.current;
     if (!lives || !drawn || !box.current) return;
@@ -150,7 +155,7 @@ export function SparkFace({
       cut: ground,
     });
     if (!face) {
-      setRefused(true);
+      setRefusedAt(attempt);
       return;
     }
     said.current = ground;
@@ -173,7 +178,7 @@ export function SparkFace({
       handle.current = null;
       setMoving(false);
     };
-  }, [lives, client, stage.generation, seed, framed]);
+  }, [lives, client, attempt, seed, framed]);
   useLayoutEffect(() => {
     if (cut === null || !handle.current || sameRgb(said.current, cut)) return;
     said.current = cut;
@@ -226,13 +231,7 @@ export function SparkFace({
       }
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
-      {lives ? (
-        <canvas
-          key={`${stage.generation}:${seed}:${framed ? "framed" : "free"}`}
-          ref={canvas}
-          className="vf-spark-face-live"
-        />
-      ) : null}
+      {lives ? <canvas key={attempt} ref={canvas} className="vf-spark-face-live" /> : null}
       {drawn === "still" && picture ? (
         <img className="vf-spark-face-picture" src={picture} alt="" draggable={false} />
       ) : null}

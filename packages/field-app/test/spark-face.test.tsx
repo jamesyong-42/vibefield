@@ -359,8 +359,9 @@ describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
         state = { ...state, ...next };
         for (const listener of listeners) listener();
       },
-      full(): void {
-        room = 0;
+      /** how many more faces it moves */
+      room(more: number): void {
+        room = mounts.filter((mount) => !mount.left).length + more;
       },
     };
   }
@@ -453,14 +454,21 @@ describe("the face on WebGPU (GP-5b, 2026-12-03; DESIGN.md §2.10)", () => {
     expect(drawn.querySelector("canvas")).toBe(fake.mounts[1]?.canvas);
   });
 
-  it("is a still past the window's 64 live faces", async () => {
+  it("is a still past the window's 64 live faces, until it is live again after a rest", async () => {
     const fake = fakeClient();
-    fake.full();
-    const drawn = await draw(on(fake, { seed: 7, status: "running", size: 40, live: true }));
+    fake.room(0);
+    const props: SparkFaceProps = { seed: 7, status: "running", size: 40, live: true };
+    const drawn = await draw(on(fake, props));
     expect(drawn.querySelector("canvas")).toBeNull();
     expect(fake.asked.map(({ face }) => face.seed)).toEqual([7]);
     await act(async () => fake.asked[0]?.answer("blob:still-7"));
     expect(drawn.dataset.drawn).toBe("still");
+    // a face leaves the window's 64; this one rests, then works again, and moves
+    fake.room(1);
+    await act(async () => root?.render(on(fake, { ...props, status: "success", live: false })));
+    await act(async () => root?.render(on(fake, props)));
+    expect(fake.mounts).toHaveLength(1);
+    expect(drawn.querySelector("canvas")).toBe(fake.mounts[0]?.canvas);
   });
 
   it("shows a still as a picture, waiting while it is on its way, and a kept one at once", async () => {
