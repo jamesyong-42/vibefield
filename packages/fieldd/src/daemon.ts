@@ -10298,8 +10298,9 @@ export async function bootstrap(
       await madeAppsRef.start();
       // PB-1 — re-point any published app whose serve is not on its version (a crash between the record and the serve)
       await publish.start();
-      // PB-2 — the door adopted (it outlives this process on the floor) or reopened with the kept shares' table
-      await shares.start();
+      // PB-2 — the door adopted (it outlives this process on the floor) or reopened with the kept shares' table. Not
+      // awaited: its first pass asks the floor (the serve list, the Funnel status), and the boot waits on no mesh ask
+      void shares.start();
       madeAppsRef.on("previews-changed", () => void shares.sync());
       if (fatalReason || native.superseded || native.closed)
         throw new Error(fatalReason ?? "native link closed during service initialization");
