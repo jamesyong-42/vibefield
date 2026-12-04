@@ -55,7 +55,9 @@
   display: inline-flex;
   transform: rotate(var(--vf-session-sticker-tilt, 0deg));
   transform-origin: 28% 86%;
-  transition: transform 200ms var(--vf-ease-pop);
+  transition:
+    transform 200ms var(--vf-ease-pop),
+    opacity 120ms ease;
 }
 
 @starting-style {
