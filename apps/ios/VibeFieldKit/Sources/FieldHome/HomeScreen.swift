@@ -1664,6 +1664,11 @@ public struct HomeScreen: View {
     Binding(get: { appsDoor.zoomKey != nil }, set: { if !$0 { leaveApp() } })
   }
 
+  /// The catalog's label for the agent that made `app` (R23b), for the card's maker line.
+  private func appsAgentLabel(_ app: IndexAppRow) -> String? {
+    app.provider.flatMap { (link?.catalog ?? .empty).entry(for: AgentProvider(rawValue: $0))?.label }
+  }
+
   private func appsAbout(_ app: IndexAppRow) -> AppsAbout {
     AppsAbout.of(
       app, agent: app.provider.flatMap { (link?.catalog ?? .empty).entry(for: AgentProvider(rawValue: $0))?.label },
@@ -1677,11 +1682,19 @@ public struct HomeScreen: View {
     if let app = appsZoomApp {
       let sources = apps.reading.sources
       let desktop = MadeAppFacts.desktop(MadeAppFacts.source(of: app, in: sources), here: Self.appsHere)
+      let about = appsAbout(app)
+      let shareDoor = appsOpenDoor
       AppsOpenScreen(
         app: app, phase: appOpen.phase, honest: AppsHonest.of(app, sources: sources, here: Self.appsHere),
-        about: appsAbout(app), desktop: desktop, opens: appsOpensHere, mesh: mesh,
+        about: about, desktop: desktop, opens: appsOpensHere, mesh: mesh,
         onFall: { appOpen.pageFell(app, $0, desktop: desktop) },
-        onClose: { leaveApp() }
+        onClose: { leaveApp() },
+        // A4: the star is Keep renamed (AW-D7 (a)); the card asks the home, which asks the app's Mac (PB-D8 (a))
+        onStar: { await apps.mark(app, kept: $0) },
+        makeShare: {
+          AppsShareModel(door: AppsHomeShareDoor(door: shareDoor), target: AppsShareTarget.of(app, sources: sources))
+        },
+        agent: appsAgentLabel(app), foot: about.cardFoot
       )
       .environment(\.appsIconSource, appsIconSource)
       .appsZoomDestination(sourceID: app.appKey, in: appsZoom, reduced: reduceMotion)

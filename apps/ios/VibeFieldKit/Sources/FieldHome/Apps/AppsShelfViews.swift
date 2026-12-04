@@ -507,8 +507,10 @@ struct AppsCard: ViewModifier {
   }
 }
 
-/// What an app zooms to: its icon at 92 over its state's words, its one act, and the glass row at rest. Since MA-5b-1
-/// the open app stands on it too (`AppsOpenScreen`): its face above the row, and the page itself while it serves.
+/// What an app zooms to: its icon at 92 over its state's words, its one act, and the glass row. Since MA-5b-1 the open
+/// app stands on it too (`AppsOpenScreen`): its face above the row, and the page itself while it serves.
+/// A4 (2026-12-03): the row is the frame as ruled (`AppsFrame.swift`): the name opens the app's card, the star stands
+/// after it, ⋯ holds the verbs, the bands take the page's colours, and a scroll down folds the row to a pill.
 struct AppsAppScreen: View {
   let app: IndexAppRow
   let honest: AppsHonest
@@ -521,35 +523,87 @@ struct AppsAppScreen: View {
   var page: AnyView?
   /// MA-5b-1 — ···'s Reload, while a page stands.
   var onReload: (() -> Void)?
+  /// A4 — the star: Keep renamed (AW-D7 (a)), through the keep door; what to say when the home did not take it.
+  var onStar: (@MainActor (Bool) async -> String?)?
+  /// A4 — the app's card's share, made when the card opens (PB-D8 (a): the phone asks the Mac).
+  var makeShare: (@MainActor () -> AppsShareModel)?
+  /// A4 — the card's maker line and its foot.
+  var agent: String?
+  var foot: String = ""
+  /// A4 — the page's own colours at its edges (AW-D3 (a)), and whether a scroll down has folded the row.
+  var colors = AppsPageColors()
+  var folded = false
+  var onUnfold: (() -> Void)?
+  /// A4 — ⋯'s doors that answer nothing yet.
+  var doors = AppsFrameDoors.notYet
 
   @Environment(\.openURL) private var openURL
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showsAbout = false
+  /// The card's share while the card stands.
+  @State private var card: AppsShareModel?
+  /// The star as last pressed, until the door's next page agrees; nil: the row's own.
+  @State private var pressed: Bool?
+  /// What the last press the home did not take says, until the next.
+  @State private var starWords: String?
 
   private static let titleSize: CGFloat = 20
   private static let detailSize: CGFloat = 15
   private static let actSize: CGFloat = 16
   private static let gap: CGFloat = 14
 
+  private var isPage: Bool { face?.isPage == true && page != nil }
+  private var starOn: Bool { pressed ?? app.kept }
+  private var isPublic: Bool { app.isPublic || (card?.card.isPublic ?? false) }
+  /// AW-D3 (a): the bands while the page stands, else the paper.
+  private var topBand: Color { band(colors.topBand) }
+  private var bottomBand: Color { band(colors.bottomBand) }
+
+  private func band(_ color: UIColor?) -> Color {
+    guard isPage, let color else { return ChromePalette.paper }
+    return Color(uiColor: color)
+  }
+  /// The row's ink follows the bottom band; with no band of the page's, the phone's own look.
+  private var rowScheme: ColorScheme? {
+    guard isPage, let band = colors.bottomBand else { return nil }
+    return AppsBandInk.scheme(on: band)
+  }
+
   var body: some View {
     ZStack(alignment: .bottom) {
-      ChromePalette.paper.ignoresSafeArea()
-      if face?.isPage == true, let page {
-        // P3: the page's layout ends above the row, so the row never covers the page's own controls.
+      bottomBand.ignoresSafeArea()
+      if isPage, let page {
+        // P3: the page's layout ends above the row (above the pill once folded), so the row never covers the
+        // page's own controls.
         page
-          .padding(.bottom, AppsGlassRow.height + AppsGlassRow.side)
+          .padding(.bottom, folded ? AppsFrameChrome.foldedFoot : AppsGlassRow.height + AppsGlassRow.side)
       } else {
         state
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .padding(.horizontal, AppsGlassRow.side)
+          .background(ChromePalette.paper)
       }
-      row
+      frame
         .padding(.horizontal, AppsGlassRow.side)
         .padding(.bottom, AppsGlassRow.side)
     }
+    .overlay(alignment: .top) {
+      // the status bar's band, the page's top colour (AW-D3 (a))
+      topBand.frame(height: 0).ignoresSafeArea(edges: .top)
+    }
     .ignoresSafeArea(.container, edges: .bottom)
+    .animation(reduceMotion ? nil : AppBar.motion, value: folded)
+    .onChange(of: app.kept) { _, kept in
+      if pressed == kept { pressed = nil }
+    }
     .sheet(isPresented: $showsAbout) {
       AppsAboutSheet(about: about)
         .presentationDetents([.medium])
+    }
+    .sheet(item: $card) { share in
+      AppsAppCard(app: app, agent: agent, desktop: desktop, foot: foot, share: share)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
   }
 
@@ -594,6 +648,39 @@ struct AppsAppScreen: View {
     }
   }
 
+  /// The row, or the pill it folds to, and over it what a press the home did not take says.
+  private var frame: some View {
+    ZStack(alignment: .bottom) {
+      row
+        .opacity(folded ? 0 : 1)
+        .scaleEffect(folded && !reduceMotion ? 0.97 : 1, anchor: .bottom)
+        .offset(y: folded && !reduceMotion ? 10 : 0)
+        .allowsHitTesting(!folded)
+        .accessibilityHidden(folded)
+      pill
+        .opacity(folded ? 1 : 0)
+        .scaleEffect(folded || reduceMotion ? 1 : 0.9, anchor: .bottom)
+        .offset(y: folded || reduceMotion ? 0 : 8)
+        .allowsHitTesting(folded)
+        .accessibilityHidden(!folded)
+    }
+    .overlay(alignment: .top) {
+      if let starWords {
+        Text(starWords)
+          .font(ChromeType.sans(13))
+          .foregroundStyle(ChromePalette.ink)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 14)
+          .padding(.vertical, 8)
+          .liquidGlassCapsule(interactive: false)
+          .offset(y: -(AppsGlassRow.height / 2 + 26))
+      }
+    }
+    .environment(\.colorScheme, rowScheme ?? colorSchemeNow)
+  }
+
+  @Environment(\.colorScheme) private var colorSchemeNow
+
   private var row: some View {
     HStack(spacing: AppsGlassRow.capsuleGap) {
       Button(action: onClose) {
@@ -608,10 +695,8 @@ struct AppsAppScreen: View {
       capsule
 
       Menu {
-        if let onReload { Button("Reload", action: onReload) }
-        Button("About this app") { showsAbout = true }
-        if let act = honest.act {
-          Button(act.word) { open(act) }
+        ForEach(verbs, id: \.self) { verb in
+          Button(verb.word) { perform(verb) }
         }
       } label: {
         Image(systemName: "ellipsis")
@@ -624,29 +709,104 @@ struct AppsAppScreen: View {
     .frame(height: AppsGlassRow.height)
   }
 
+  /// The capsule (AW-D1 (a), AW-D6 (a)): the name's button, which opens the card, then the star at its end.
   private var capsule: some View {
-    HStack(spacing: 8) {
-      AppIconView(app: app, side: AppsGlassRow.capsuleIcon)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(app.title)
-          .font(ChromeType.sans(AppsGlassRow.nameSize, .semibold))
-          .foregroundStyle(ChromePalette.ink)
-          .lineLimit(1)
-        HStack(spacing: 4) {
-          // The row carries no platform yet: "a plain screen, never a guess" (DeviceMark).
-          DeviceMark(os: .unknown, size: AppsGlassRow.osMark)
-          Text(desktop)
-            .font(ChromeType.sans(AppsGlassRow.desktopSize))
-            .lineLimit(1)
+    HStack(spacing: 0) {
+      Button(action: openCard) {
+        HStack(spacing: 8) {
+          AppIconView(app: app, side: AppsGlassRow.capsuleIcon)
+          VStack(alignment: .leading, spacing: 1) {
+            Text(app.title)
+              .font(ChromeType.sans(AppsGlassRow.nameSize, .semibold))
+              .foregroundStyle(ChromePalette.ink)
+              .lineLimit(1)
+            HStack(spacing: 4) {
+              if isPublic {
+                // a shared app says Public by its desktop; a private one says nothing (AW, ruled 12-02)
+                AppsMarkStroke(name: .globe, size: AppsGlassRow.osMark, weight: 2.2)
+                Text("\(AppsShareWords.publicWord) · \(desktop)")
+                  .font(ChromeType.sans(AppsGlassRow.desktopSize))
+                  .lineLimit(1)
+              } else {
+                // The row carries no platform yet: "a plain screen, never a guess" (DeviceMark).
+                DeviceMark(os: .unknown, size: AppsGlassRow.osMark)
+                Text(desktop)
+                  .font(ChromeType.sans(AppsGlassRow.desktopSize))
+                  .lineLimit(1)
+              }
+            }
+            .foregroundStyle(ChromePalette.inkTertiary)
+          }
+          Spacer(minLength: 0)
         }
-        .foregroundStyle(ChromePalette.inkTertiary)
+        .padding(.leading, AppsFrameChrome.nameLead)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
       }
-      Spacer(minLength: 0)
+      .buttonStyle(.plain)
+      .accessibilityLabel("\(app.title): its card")
+      .disabled(makeShare == nil)
+
+      if onStar != nil {
+        AppsStarButton(on: starOn) { pressStar() }
+      }
     }
-    .padding(.horizontal, 12)
+    .padding(.trailing, onStar == nil ? 0 : AppsFrameChrome.starTrail)
     .frame(maxWidth: .infinity)
     .frame(height: AppsGlassRow.height)
     .liquidGlassCapsule(interactive: false)
+  }
+
+  /// The folded row (§8: "a small title pill, 30 tall with the name at 13/600"): a tap brings the row back.
+  private var pill: some View {
+    Button {
+      onUnfold?()
+    } label: {
+      Text(app.title)
+        .font(ChromeType.sans(AppsFrameChrome.pillName, .semibold))
+        .foregroundStyle(ChromePalette.ink)
+        .lineLimit(1)
+        .padding(.horizontal, AppsFrameChrome.pillPad)
+        .frame(height: AppsFrameChrome.pillHeight)
+        .liquidGlassCapsule(interactive: false)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(app.title)
+  }
+
+  private var verbs: [AppsFrameVerb] {
+    AppsFrameVerb.of(
+      page: onReload != nil, versions: doors.versions, openOn: doors.openOn ? desktop : nil,
+      hosted: honest.act?.host)
+  }
+
+  private func perform(_ verb: AppsFrameVerb) {
+    switch verb {
+    case .reload: onReload?()
+    case .about: showsAbout = true
+    case .openIn: if let act = honest.act { open(act) }
+    case .versions, .openOn: break
+    }
+  }
+
+  private func openCard() {
+    guard let makeShare else { return }
+    card = makeShare()
+  }
+
+  /// One press, sent once; the star turns at once and stands until the door's next page agrees, or turns back with
+  /// its words if the home did not take it.
+  private func pressStar() {
+    guard let onStar else { return }
+    let next = !starOn
+    pressed = next
+    starWords = nil
+    Task { @MainActor in
+      if let words = await onStar(next) {
+        pressed = nil
+        starWords = words
+      }
+    }
   }
 
   private func open(_ act: AppsHonest.Act) {

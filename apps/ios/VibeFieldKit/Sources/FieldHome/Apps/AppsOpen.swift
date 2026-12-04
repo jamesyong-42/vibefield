@@ -65,6 +65,16 @@ struct AppsAbout: Equatable {
       noPreview: app.preview == nil ? noPreviewLine(app.previewState, desktop: inSentence) : nil)
   }
 
+  /// A4: the card's foot (The App Window's card): its project and its day, "Kyoto trip · Dec 1, 2026", or its day alone.
+  var cardFoot: String { cardFoot() }
+
+  func cardFoot(locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    var style = Date.FormatStyle(locale: locale, timeZone: timeZone).month(.abbreviated).day().year()
+    style.timeZone = timeZone
+    let day = Date(timeIntervalSince1970: TimeInterval(at) / 1000).formatted(style)
+    return [project, day].compactMap { $0 }.joined(separator: " · ")
+  }
+
   /// Item 588 (2026-11-19): the line for an app with no preview, by its state, with `desktop` as a sentence names it.
   /// A word not heard says what no state says, so it never promises a drawing.
   static func noPreviewLine(_ state: MadeAppPreviewState?, desktop: String) -> String {

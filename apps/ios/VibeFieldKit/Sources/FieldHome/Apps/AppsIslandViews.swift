@@ -389,7 +389,7 @@ struct AppsRowFadeMask: View {
   }
 
   /// Opaque, going clear over the page's lengths at each end that fades.
-  static func stops(_ fade: AppsRowFade, width: CGFloat) -> [Gradient.Stop] {
+  nonisolated static func stops(_ fade: AppsRowFade, width: CGFloat) -> [Gradient.Stop] {
     let width = max(width, 1)
     let edge = AppsIsland.fadeEdge / width
     let left: [Gradient.Stop] =

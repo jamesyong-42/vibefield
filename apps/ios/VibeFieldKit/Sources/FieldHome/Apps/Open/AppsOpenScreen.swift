@@ -7,8 +7,11 @@ import SwiftUI
 // page fills the screen and its layout ends above the row (P3). Every state that is not a serving page keeps the honest
 // screen, in §9's words. A build without the web host (a Release build without SP-4d's relay) never serves, so it draws
 // the honest screen as before 5b.
-// Not yet, said: the row's fold on scroll (5b-2), the warm page kept for ten minutes (5b-3), "Opening on ‹desktop›…"
-// held over the page until its first paint, and ···'s Keep, Versions, Open on ‹desktop› and Copy link.
+// A4 (2026-12-03): the row is the ruled frame (`AppsAppScreen`): the name opens the app's card with Share at its head,
+// the star stands after it, the bands take the page's own colours and a scroll down folds the row to a pill. The page
+// reports its colours and its scroll here.
+// Not yet, said: "Opening on ‹desktop›…" held over the page until its first paint; ⋯'s Versions and Open on ‹desktop›
+// wait for their doors (`AppsFrameDoors`).
 
 struct AppsOpenScreen: View {
   let app: IndexAppRow
@@ -23,15 +26,23 @@ struct AppsOpenScreen: View {
   let mesh: MeshModel
   let onFall: (AppsPageFall) -> Void
   let onClose: () -> Void
+  /// A4 — the star through the keep door, and the card's share, its maker line and its foot.
+  var onStar: (@MainActor (Bool) async -> String?)?
+  var makeShare: (@MainActor () -> AppsShareModel)?
+  var agent: String?
+  var foot: String = ""
 
   @State private var reloads = 0
+  @State private var colors = AppsPageColors()
+  @State private var fold = AppsRowFold()
 
   var body: some View {
     let face = AppsOpenFace.of(phase, appKey: app.appKey, row: honest, opens: opens)
     let reload: (() -> Void)? = face.isPage ? { reloads += 1 } : nil
     AppsAppScreen(
       app: app, honest: face.honest ?? honest, about: about, desktop: desktop, onClose: onClose, face: face,
-      page: page(face), onReload: reload)
+      page: page(face), onReload: reload, onStar: onStar, makeShare: makeShare, agent: agent, foot: foot,
+      colors: colors, folded: face.isPage && fold.folded, onUnfold: { fold.unfold() })
   }
 
   private func page(_ face: AppsOpenFace) -> AnyView? {
@@ -39,7 +50,8 @@ struct AppsOpenScreen: View {
       guard case .page(let url, let policy) = face else { return nil }
       return AnyView(
         AppsWebPage(
-          url: url, policy: policy, appId: app.appId, title: app.title, mesh: mesh, reloads: reloads, onFall: onFall
+          url: url, policy: policy, appId: app.appId, title: app.title, mesh: mesh, reloads: reloads, onFall: onFall,
+          onColors: { colors = $0 }, onScroll: { fold.scrolled(to: $0) }
         )
         .id(url))
     #else

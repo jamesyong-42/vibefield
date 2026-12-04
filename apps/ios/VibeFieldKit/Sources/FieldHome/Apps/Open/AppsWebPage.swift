@@ -22,6 +22,10 @@
     /// ···'s Reload: each new number loads the page again.
     let reloads: Int
     let onFall: (AppsPageFall) -> Void
+    /// A4 — the page's own colours at its edges as its web view reports them (AW-D3 (a)).
+    var onColors: @MainActor (AppsPageColors) -> Void = { _ in }
+    /// A4 — how far the page has scrolled down, for the row's fold.
+    var onScroll: @MainActor (CGFloat) -> Void = { _ in }
 
     @Environment(\.openURL) private var openURL
     @State private var host: FieldWebAppHost?
@@ -37,7 +41,7 @@
         if let host {
           AppsWebView(
             webView: host.webView, began: { linkOut.began() },
-            lifted: { linkOut.lifted(at: ContinuousClock().now) })
+            lifted: { linkOut.lifted(at: ContinuousClock().now) }, colors: onColors, scrolled: onScroll)
         }
       }
       .task(id: loads) { await load() }
@@ -106,20 +110,65 @@
     }
   }
 
-  /// The host's own web view, placed as it is: SwiftUI never makes another. It wears the one touch watcher.
+  /// The host's own web view, placed as it is: SwiftUI never makes another. It wears the one touch watcher, and is
+  /// watched for its colours and its scroll (A4).
   private struct AppsWebView: UIViewRepresentable {
     let webView: WKWebView
     let began: () -> Void
     let lifted: () -> Void
+    let colors: @MainActor (AppsPageColors) -> Void
+    let scrolled: @MainActor (CGFloat) -> Void
+
+    func makeCoordinator() -> AppsWebViewWatch { AppsWebViewWatch() }
 
     func makeUIView(context: Context) -> WKWebView {
       for watcher in webView.gestureRecognizers ?? [] where watcher is AppsTouchWatcher {
         webView.removeGestureRecognizer(watcher)
       }
       webView.addGestureRecognizer(AppsTouchWatcher.make(began: began, lifted: lifted))
+      context.coordinator.watch(webView, colors: colors, scrolled: scrolled)
       return webView
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: AppsWebViewWatch) {
+      coordinator.stop()
+    }
+  }
+
+  /// A4 — what the frame reads of the page, by key-value observation only: its theme colour and the colour under it
+  /// (AW-D3 (a)), and its scroll's offset (the row's fold). Nothing of the page's content is read.
+  @MainActor
+  final class AppsWebViewWatch {
+    private var watches: [NSKeyValueObservation] = []
+
+    func watch(
+      _ webView: WKWebView, colors: @escaping @MainActor (AppsPageColors) -> Void,
+      scrolled: @escaping @MainActor (CGFloat) -> Void
+    ) {
+      stop()
+      let report: @MainActor (WKWebView) -> Void = { view in
+        colors(AppsPageColors(top: view.themeColor, bottom: view.underPageBackgroundColor))
+      }
+      report(webView)
+      watches.append(
+        webView.observe(\.themeColor, options: [.new]) { view, _ in
+          MainActor.assumeIsolated { report(view) }
+        })
+      watches.append(
+        webView.observe(\.underPageBackgroundColor, options: [.new]) { view, _ in
+          MainActor.assumeIsolated { report(view) }
+        })
+      watches.append(
+        webView.scrollView.observe(\.contentOffset, options: [.new]) { scroll, _ in
+          MainActor.assumeIsolated { scrolled(scroll.contentOffset.y + scroll.adjustedContentInset.top) }
+        })
+    }
+
+    func stop() {
+      for watch in watches { watch.invalidate() }
+      watches = []
+    }
   }
 #endif
