@@ -2671,6 +2671,10 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     seal with §13's `document` in the secondary ink.
     *Amended 2026-12-04 (AP-7c):* a published page's row names no agent (its `published.by` says only an agent or the
     person), so its seal wears `document` until a row names one.
+    *Amended 2026-12-04 (PB-8b):* the row now names it: `published.provider`, the agent that published the version on
+    show, in the catalog's words a History page's `provider` speaks. A published page wears that agent's seal, read by
+    the one reading History's pages use (`shelfMakerId`); a person's publish, or a row from before the field, names
+    none and wears `document`.
   - **The globe** (AP-D9 (a)): a public thing wears a globe sticker at its picture's bottom right, on the seal's
     paper turned −8°, `globe` in `--vf-public` (`#5856D6`, indigo, one value in both themes): on an icon 36% of its side, never
     under 15, standing 8% of it outside the corner; on a card 26 (22 small), 7 in. Private wears nothing. Until

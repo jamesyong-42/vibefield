@@ -653,7 +653,8 @@ export function MadeApps({
   const nothing = feed.phase === "live" && islands.length === 0 && reading.length === 0;
 
   /** A published page's card (AP-7c): a page's card, its desktop the row's origin (this Mac's own word while it is
-   * the field's one desktop), its menu the star alone, its press its own open. */
+   * the field's one desktop), its seal its publishing agent's (PB-8b), its menu the star alone, its press its own
+   * open. */
   const publishedCard = (island: ShelfIslandModel, page: ShelfPublishedPage, small: boolean) => {
     const { view } = page;
     const day = page.at > 0 ? madeAppDayWords(page.at, clock, locale) : null;
@@ -674,7 +675,7 @@ export function MadeApps({
         kept={page.favorite}
         small={small}
         showStar={island.kind !== "favorites"}
-        makerId={undefined}
+        makerId={page.maker}
         isPublic={page.public}
         busy={busy.has(page.key)}
         onOpen={() => void page.open()}

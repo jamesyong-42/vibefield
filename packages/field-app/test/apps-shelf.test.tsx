@@ -24,9 +24,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   AGENT_CATALOG,
-  type ArtifactView,
+  AGENT_CATALOG_READERS,
+  ArtifactView,
   type IndexApp,
-  type IndexAppsResult,
+  IndexAppsResult,
   type IndexAppsSource,
 } from "@vibefield/contracts";
 import { act } from "react";
@@ -981,6 +982,85 @@ describe("AP-7c — one rule says what a thing is, by its declared kind", () => 
     expect(container?.querySelector('[role="alert"]')?.textContent).toBe(
       "Published 1 is on studio, which isn't reachable right now.",
     );
+  });
+
+  // PB-8b (2026-12-04; AP-D4 (a)) — a published page names the agent that published it, in a History page's own word,
+  // so the one seal reading serves both; a person's publish names none
+  it("seals a published page with its publishing agent's mark by the one seal reading, and a person's with `document`", async () => {
+    const maker = AGENT?.id;
+    const byAgent = pageView(1, {
+      title: "Tide Tables",
+      published: {
+        version: 1,
+        versions: 1,
+        by: "agent",
+        kind: "page",
+        pageId: hex64(51),
+        ...(maker !== undefined ? { provider: maker } : {}),
+      },
+    });
+    const byPerson = pageView(2, {
+      title: "Shopping List",
+      published: { version: 1, versions: 1, by: "person", kind: "page", pageId: hex64(52) },
+    });
+    expect(shelfPublishedPageOf(byAgent, () => 0).maker).toBe(maker);
+    expect(shelfPublishedPageOf(byPerson, () => 0).maker).toBeUndefined();
+    // a maker the catalog does not name is none, as on a History page
+    const stranger = pageView(3, {
+      published: { version: 1, versions: 1, by: "agent", kind: "page", provider: "nobody-we-know" },
+    });
+    expect(shelfPublishedPageOf(stranger, () => 0).maker).toBeUndefined();
+    await mount([], [byAgent, byPerson]);
+    const cardOf = (title: string) =>
+      [...(container?.querySelectorAll(".vf-apps-tile") ?? [])].find(
+        (one) => one.querySelector("strong")?.textContent === title,
+      );
+    expect(
+      cardOf("Tide Tables")?.querySelector(".vf-shelf-seal__mark"),
+      "its agent's mark",
+    ).not.toBeNull();
+    expect(cardOf("Shopping List")?.querySelector(".vf-shelf-seal__mark")).toBeNull();
+    expect(
+      cardOf("Shopping List")?.querySelector(".vf-shelf-seal svg"),
+      "`document`",
+    ).not.toBeNull();
+  });
+
+  it("reads the contract fixtures by the one rule: the declared pages and every History row are pages, the rest apps; and the pages' seals name their maker", () => {
+    const fixture = (name: string): unknown =>
+      JSON.parse(readFileSync(join(PACKAGE_ROOT, "../contracts/fixtures", name), "utf8"));
+    const viewOf = (name: string) => ArtifactView.parse(fixture(name));
+    const kinds = Object.fromEntries(
+      [
+        "artifact-view.published-page.json",
+        "artifact-view.link-page.json",
+        "artifact-view.published-app.json",
+        "artifact-view.valid.json",
+      ].map((name) => [name, shelfKindOf({ door: "artifact", row: viewOf(name) })]),
+    );
+    expect(kinds).toEqual({
+      "artifact-view.published-page.json": "page",
+      "artifact-view.link-page.json": "page",
+      "artifact-view.published-app.json": "app",
+      "artifact-view.valid.json": "app",
+    });
+    const history = IndexAppsResult.parse(fixture("index-apps.page-source.json")).rows;
+    expect(history.length).toBeGreaterThan(0);
+    for (const row of history)
+      expect(shelfKindOf({ door: "index.apps", row }), row.title).toBe("page");
+    // the two pages carry their maker (PB-8b): the seal names the agent the catalog names, the word a History page
+    // of the same agent wears
+    for (const name of ["artifact-view.published-page.json", "artifact-view.link-page.json"]) {
+      const view = viewOf(name);
+      const maker = shelfPublishedPageOf(view, () => 0).maker;
+      expect(maker, name).toBe(view.published?.provider);
+      expect(
+        maker === undefined ? undefined : AGENT_CATALOG_READERS.entry(maker),
+        name,
+      ).toBeDefined();
+      const sameAgent = history.find((row) => row.provider === view.published?.provider);
+      expect(sameAgent === undefined ? undefined : shelfMakerId(sameAgent), name).toBe(maker);
+    }
   });
 
   it("draws History's URL page (pageSource url) with its site on its face, whatever its availability says", async () => {

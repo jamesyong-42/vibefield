@@ -331,7 +331,10 @@ const NO_OPEN = (): void => undefined;
  * *2026-12-04 (AP-7c):* four rows are PAGES their publish declared (`published.kind: "page"`), so the shelf draws them
  * as cards among History's: Tide Tables (kept and served, with its serve's still) on vibe-field, Shopping List (kept,
  * no still yet) on No project, and two URL pages (`link` rows, VibeField serving nothing): Temple Hours on
- * kyoto-trip, and Design Tokens on No project. */
+ * kyoto-trip, and Design Tokens on No project.
+ * *2026-12-04 (PB-8b):* a published page names the agent that published it (`published.provider`), so Tide Tables and
+ * Temple Hours wear their agent's seal, the second agent's on Temple Hours; Shopping List and Design Tokens a person
+ * published, so they name none and wear `document`. */
 function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[] {
   if (state !== "many" && state !== "night" && state !== "few") return [];
   const view = (
@@ -366,18 +369,21 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
   const vibe = PROJECTS[0];
   const kyoto = PROJECTS[2];
   if (state === "few") return [view(1, "Trip Planner", live)];
-  // AP-7c — a page its publish declared, on a project's island or none
+  // AP-7c — a page its publish declared, on a project's island or none; PB-8b — published by an agent, whose catalog
+  // id (`maker`) names its seal, or, with no maker, by the person (no session either)
   const page = (
     index: number,
     project: { key: string; ink: number } | undefined,
+    maker?: string,
   ): Pick<ArtifactView, "published"> => ({
     published: {
       version: 1,
       versions: 1,
-      by: "agent",
-      kind: "page",
       pageId: hex64(index + 60),
-      sessionId: `ses-page-${index}`,
+      kind: "page",
+      ...(maker === undefined
+        ? { by: "person" as const }
+        : { by: "agent" as const, provider: maker, sessionId: `ses-page-${index}` }),
       ...(project !== undefined ? { projectKey: project.key, ink: project.ink } : {}),
     },
   });
@@ -387,8 +393,9 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
     title: string,
     link: string,
     project: { key: string; ink: number } | undefined,
+    maker?: string,
   ): ArtifactView => {
-    const { url: _served, ...row } = view(index, title, page(index, project));
+    const { url: _served, ...row } = view(index, title, page(index, project, maker));
     return { ...row, kind: "link", link };
   };
   return [
@@ -434,12 +441,12 @@ function fixtureShelfViews(state: MadeAppsPreviewState): readonly ArtifactView[]
       "Garden Plan",
     ].map((title, index) => view(20 + index, title)),
     view(40, "Tide Tables", {
-      ...page(40, vibe),
+      ...page(40, vibe, AGENT?.id),
       thumbnailUrl: fixtureInkStill(vibe?.ink ?? 0),
       openedAt: hoursAgo(0.2),
     }),
     view(41, "Shopping List", page(41, undefined)),
-    urlPage(42, "Temple Hours", "https://temples.kyoto.example.jp/hours", kyoto),
+    urlPage(42, "Temple Hours", "https://temples.kyoto.example.jp/hours", kyoto, OTHER_AGENT?.id),
     urlPage(43, "Design Tokens", "https://tokens.example.com/vibefield/2026", undefined),
   ];
 }

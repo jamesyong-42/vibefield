@@ -154,6 +154,10 @@ export interface ShelfPublishedPage extends ShelfPageFacts {
   readonly link?: MadeAppLink;
   /** its serve's still (the row's thumbnail), never a URL page's */
   readonly picture?: string;
+  /** PB-8b (2026-12-04) — its seal's maker: the agent that published the version on show (`published.provider`), read
+   * by the one seal reading History's pages use (`shelfMakerId`); absent for a person's publish or an older row, so
+   * the seal wears `document` */
+  readonly maker?: string;
   /** its desktop is away: its card stands greyed */
   readonly muted: boolean;
   /** what a press does; a promise that rejects is said in the shelf's words */
@@ -179,6 +183,8 @@ export function shelfPublishedPageOf(view: ArtifactView, open: () => unknown): S
   const ink = projectKey === undefined ? undefined : view.published?.ink;
   const pageId = view.published?.pageId;
   const link = shelfLinkOf(view);
+  // PB-8b — the maker alone, never `published` whole: its `kind` is the declared app or page, not an agent's kind
+  const maker = shelfMakerId({ provider: view.published?.provider });
   return {
     from: "published",
     key: `page:${view.artifactKey}`,
@@ -194,6 +200,7 @@ export function shelfPublishedPageOf(view: ArtifactView, open: () => unknown): S
     ...(link === undefined && view.thumbnailUrl !== undefined
       ? { picture: view.thumbnailUrl }
       : {}),
+    ...(maker !== undefined ? { maker } : {}),
     muted:
       view.kind !== "link" &&
       (!view.originOnline || view.availability === "offline" || view.availability === "unknown"),
@@ -360,7 +367,8 @@ export function shelfCount(apps: number, pages: number): string {
 }
 
 /** What a page's seal wears (AP-D4 (a)): its agent's catalog id, the provider's, else the kind's; none when the
- * catalog names neither (R23b: read through the catalog, never compared to a literal). */
+ * catalog names neither (R23b: read through the catalog, never compared to a literal). The ONE seal reading: History's
+ * pages hand their row; a published page (PB-8b, 2026-12-04) hands `{provider: published.provider}` alone. */
 export function shelfMakerId(page: Pick<IndexApp, "provider" | "kind">): string | undefined {
   if (page.provider !== undefined && AGENT_CATALOG_READERS.entry(page.provider) !== undefined)
     return page.provider;
