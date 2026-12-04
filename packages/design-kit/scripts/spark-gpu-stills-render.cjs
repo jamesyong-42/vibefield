@@ -1,15 +1,18 @@
-// GP-5a (2026-12-03) — spark-gpu-stills-check.mjs's renderer, the Electron main it runs. One hidden, offscreen window
-// of its own (a profile under its work directory) draws each case's rows two ways, as spark-stills-render.cjs draws a
-// still: the vendored engine's WebGL2 (`Engine`, `{ max: 1, preserve: true }`, the page's pixel ratio set to the
-// job's scale) fed the exact rows through a stand-in buddy, and the kit's WebGPU renderer
-// (`src/spark-face/gpu/face-renderer.ts`, bundled by the driver). Both read back premultiplied RGBA, 8 bits a channel,
-// top row first. The WebGPU side draws each case alone (one face, one target, one frame), and, for the stills, every
-// case again in ONE frame, each on a target of its own through the renderer's per-target slots.
+// GP-5a and GP-5a2 (2026-12-03) — spark-gpu-stills-check.mjs's renderer, the Electron main it runs. One hidden,
+// offscreen window of its own (a profile under its work directory) draws each case's rows three ways, as
+// spark-stills-render.cjs draws a still:
+// - the vendored engine's WebGL2 (`Engine`, `{ max: 1, preserve: true }`, the page's pixel ratio set to the job's
+//   scale), fed the exact rows through a stand-in buddy;
+// - the kit's shipped WebGPU renderer (`src/spark-face/gpu/face-renderer.ts`, bundled by the driver);
+// - the same renderer with only h11's line the engine's (the driver's second bundle, check (b)'s variant).
+// All three read back premultiplied RGBA, 8 bits a channel, top row first. The WebGPU sides draw each case alone (one
+// face, one target, one frame); for the stills the shipped renderer also draws every case in ONE frame, each on a
+// target of its own through its per-target slots.
 //
-// The job (written by the driver, never by hand): `$SPARK_GPU_WORK/job.json` = { engine: sparks.js's path, bundle:
-// the renderer's bundle, scale, cut, slots: whether to draw the one-frame pass, watchdogMs, cases: [{ id, box, time,
-// rows }] }. The answer: `$SPARK_GPU_WORK/drawn.json` = { electron, chrome, webgl, adapter, cases: [{ id, width,
-// height, gpu, engine }], slots: [base64 per case] }. Run alone it does nothing useful:
+// The job (written by the driver, never by hand): `$SPARK_GPU_WORK/job.json` = { engine: sparks.js's path, bundles:
+// { shipped, engineHash }, scale, cut, slots: whether to draw the one-frame pass, watchdogMs, cases: [{ id, box,
+// time, rows }] }. The answer: `$SPARK_GPU_WORK/drawn.json` = { electron, chrome, webgl, adapter, cases: [{ id,
+// width, height, shipped, variant, engine }], slots: [base64 per case] }. Run alone it does nothing useful:
 // `node packages/design-kit/scripts/spark-gpu-stills-check.mjs` runs it.
 "use strict";
 
@@ -54,7 +57,9 @@ async function installRig({ scale, cut }) {
   const errors = [];
   device.addEventListener("uncapturederror", (event) => errors.push(event.error.message));
   const FORMAT = "rgba8unorm";
-  const faces = await window.SparkFaceGpu.createSparkFaceGpu(device, FORMAT, PALETTES);
+  // the shipped renderer, and (b)'s variant (h11 the engine's own line), on the same device
+  const shipped = await window.SparkFaceGpu.createSparkFaceGpu(device, FORMAT, PALETTES);
+  const variant = await window.SparkFaceGpuEngineHash.createSparkFaceGpu(device, FORMAT, PALETTES);
 
   const base64 = (bytes) => {
     let text = "";
@@ -64,8 +69,9 @@ async function installRig({ scale, cut }) {
   };
   const side = (box) => Math.round(box * scale);
 
-  /** Draws `list` in ONE frame: one write, then each case on a target of its own; returns each picture's bytes. */
-  async function drawGpu(list) {
+  /** Draws `list` with `faces` in ONE frame: one write, then each case on a target of its own; returns each picture's
+   * bytes. */
+  async function drawGpu(faces, list) {
     const rows = new Float32Array(list.length * 128);
     for (const [index, face] of list.entries()) rows.set(face.rows, index * 128);
     faces.write(rows, list.length);
@@ -153,12 +159,19 @@ async function installRig({ scale, cut }) {
 
   window.sparkRig = {
     async one(face) {
-      const [gpu] = await drawGpu([face]);
+      const [ours] = await drawGpu(shipped, [face]);
+      const [theirs] = await drawGpu(variant, [face]);
       const drawn = drawEngine(face);
-      return { width: gpu.width, height: gpu.height, gpu: gpu.bytes, engine: drawn };
+      return {
+        width: ours.width,
+        height: ours.height,
+        shipped: ours.bytes,
+        variant: theirs.bytes,
+        engine: drawn,
+      };
     },
     async slots(list) {
-      return (await drawGpu(list)).map((picture) => picture.bytes);
+      return (await drawGpu(shipped, list)).map((picture) => picture.bytes);
     },
   };
   const info = adapter.info ?? {};
@@ -193,7 +206,8 @@ async function main() {
   const run = (code) => page.webContents.executeJavaScript(code);
   // the vendored engine as the window loads it (one IIFE that sets window.Sparklings), then the renderer's bundle
   await run(readFileSync(job.engine, "utf8"));
-  await run(readFileSync(job.bundle, "utf8"));
+  await run(readFileSync(job.bundles.shipped, "utf8"));
+  await run(readFileSync(job.bundles.engineHash, "utf8"));
   const host = await run(`(${installRig})(${JSON.stringify({ scale: job.scale, cut: job.cut })})`);
   const cases = [];
   for (const face of job.cases) {

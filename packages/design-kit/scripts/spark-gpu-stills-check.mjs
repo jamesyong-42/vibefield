@@ -1,33 +1,36 @@
 #!/usr/bin/env node
-// GP-5a (2026-12-03) — the spark face's WebGPU renderer held to the engine's own stills. The face's shader is ported to
-// WGSL (`src/spark-face/gpu/face-shader.ts`) and drawn by `face-renderer.ts`; this check draws the rows golden's 58
-// still cases with it at the phone's @3x and compares each picture with the engine's own WebGL2 PNG
-// (`fixtures/spark-stills/`), as the phone's SparkStarStillTests compares SparkStar.metal's: both premultiplied, sRGB,
-// 8 bits a channel, and within the bound ruled for that port (IOS-12e, 2026-11-06): at least 99.5% of a still's pixels
-// within 6/255 on every channel, a mean |Δ| of at most 1/255, every pixel past 32/255 counted.
+// GP-5a and GP-5a2 (2026-12-03) — the spark face's WebGPU renderer held to the engine. The face's shader is ported to
+// WGSL (`src/spark-face/gpu/face-shader.ts`) and drawn by `face-renderer.ts`. This check holds two things:
+// (a) THE SHIPPED SHADER AGAINST THE STILLS GOLDEN. The rows golden's 58 still cases are drawn at the phone's @3x and
+//     compared with the engine's own WebGL2 PNGs (`fixtures/spark-stills/`) as the phone's SparkStarStillTests
+//     compares SparkStar.metal's: both premultiplied, sRGB, 8 bits a channel, within the bound ruled for that port
+//     (IOS-12e, 2026-11-06). At least 99.5% of a still's pixels within 6/255 on every channel, a mean |Δ| of at most
+//     1/255, every pixel past 32/255 counted. Since GP-5a2 the shader reduces the hash's sine precisely, so (a) no
+//     longer rests on how this host's GPU rounds that sine: it depends on no fact of the host.
+// (b) EVERYTHING ELSE IS THE ENGINE'S. The same shader with ONLY h11's line swapped back for the engine's own is
+//     drawn beside this host's own WebGL2 engine, in the same window and from the same rows: worst channel |Δ| at
+//     most 1/255. The variant is made here, at bundle time, by one exact replacement that throws unless its text is
+//     found once; it is never shipped and never exported. (b) depends on this host's engine and nothing else.
+// The stills are drawn a third way to catch a slot bug: every case as one face on a target of its own in ONE frame,
+// through the shipped renderer's per-target slots, each byte-equal to the case drawn alone.
 //
-// Per case it reports the largest channel |Δ|, how many pixels differ by more than 1, 2 and 8, the mean, the share
-// within 6, the count past 32 and the verdict. Beside the verdict, two readings that locate a difference:
-// - `engine`: the vendored engine's WebGL2, drawn in the same window from the same rows, against the same PNG. The
-//   stills are host-bound (drawn on the manifest's host); where the engine itself misses its own PNG here, the host
-//   moved the pixels, not the port;
-// - `port`: the WebGPU picture against that same-window engine picture, the port alone on one GPU.
-// The stills are drawn a second way to catch a slot bug: every case as one face on a target of its own in ONE frame,
-// through the renderer's per-target slots; each must be byte-equal to the case drawn alone.
-//
-// `--live` draws the rows golden's moving cases instead (live, the status change, reduced motion: rows at
-// t = n / 60): the engine fed the exact rows and the renderer, both at the same t, in the same window. No golden: a
-// report, its worst three as pictures.
+// Per case and reading the report gives the largest channel |Δ|, how many pixels differ by more than 1, 2 and 8, the
+// mean, the share within 6, the count past 32 and the verdict. The readings are `golden` (a), `faithful` (b),
+// `engine` (this host's engine against the PNGs: what this host's GPU does to the engine's own pixels) and `slot`.
+// `--live` draws the rows golden's moving cases (live, the status change, reduced motion: rows at t = n / 60) for
+// (b), with `shipped` (the shipped shader against the same engine) beside it as a reading.
 //
 // Host-bound and out of CI, like spark-stills-golden.mjs: Electron with a GPU, a hidden offscreen window of its own
-// under a profile of the run's own (`spark-gpu-stills-render.cjs`). The renderer's TypeScript reaches the page as a
-// bundle made by the workspace's esbuild (electron-shell's).
-//   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir>          the stills; exit 0 when every
-//                                                                                     case is inside the bound and
-//                                                                                     every slot picture is its own
-//   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir> --live   the moving report
-// Writes `<dir>/report.json` (or `live-report.json`) and the worst cases' three-up pictures: the reference, the
-// renderer's, the difference × 16.
+// under a profile of the run's own (`spark-gpu-stills-render.cjs`). The renderer's TypeScript reaches the page as
+// bundles made by the workspace's esbuild (electron-shell's).
+//   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir>          the stills: exit 0 when (a)
+//                                                                                     holds for every case and every
+//                                                                                     slot picture is its own
+//   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir> --live   the moving cases: exit 0 when
+//                                                                                     (b) holds for every case
+// Writes `<dir>/report.json` (or `live-report.json`) and the worst cases' three-up pictures: for the stills the five
+// worst by (a) (the PNG, the shipped renderer's, |Δ| × 16), for `--live` the three worst by (b) (the engine's, the
+// variant's, |Δ| × 16).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -54,6 +57,14 @@ export const SPARK_GPU_BOUND = Object.freeze({ within: 6, share: 0.995, mean: 1,
 /** The engine's own cut (`Engine.cut`, sparks.js :1156): a face names its own in row 31. */
 const ENGINE_CUT = [1, 1, 1];
 const WORST_PICTURES = { stills: 5, live: 3 };
+/** (b)'s bound: the variant against this host's engine, the largest channel |Δ| of 255. */
+const FAITHFUL_MAX = 1;
+/** The shipped h11 line, and the engine's own (sparks.js :207 in WGSL): (b)'s variant swaps the first for the
+ * second. */
+const SHIPPED_HASH =
+  "fn h11(n: f32) -> f32 { return fract(sinPrecise(n * 91.345 + 47.853) * 43758.5453); }";
+const ENGINE_HASH =
+  "fn h11(n: f32) -> f32 { return fract(sin(n * 91.345 + 47.853) * 43758.5453); }";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -182,17 +193,34 @@ function threeUp(width, height, pictures) {
   return encodePng(out, wide, height);
 }
 
-/** The renderer and its shader as one script for the page: the workspace's own esbuild (electron-shell's). */
-async function bundleRenderer() {
+/** The renderer and its shader as one script for the page: the workspace's own esbuild (electron-shell's). With
+ * `engineHash`, (b)'s variant: face-shader.ts as loaded with its h11 line swapped for the engine's, once, or the
+ * bundle throws. */
+async function bundleRenderer({ engineHash }) {
   const esbuild = createRequire(join(REPO, "packages/electron-shell/package.json"))("esbuild");
+  const swapHash = {
+    name: "engine-hash",
+    setup(build) {
+      build.onLoad({ filter: /face-shader\.ts$/u }, (args) => {
+        const text = readFileSync(args.path, "utf8");
+        const found = text.split(SHIPPED_HASH).length - 1;
+        if (found !== 1)
+          throw new Error(
+            `face-shader.ts holds the shipped h11 line ${found} times, not once: (b)'s variant cannot be made`,
+          );
+        return { contents: text.replace(SHIPPED_HASH, ENGINE_HASH), loader: "ts" };
+      });
+    },
+  };
   const built = await esbuild.build({
     entryPoints: [RENDERER_TS],
     bundle: true,
     format: "iife",
-    globalName: "SparkFaceGpu",
+    globalName: engineHash ? "SparkFaceGpuEngineHash" : "SparkFaceGpu",
     platform: "browser",
     target: "es2022",
     write: false,
+    plugins: engineHash ? [swapHash] : [],
   });
   return built.outputFiles[0].text;
 }
@@ -250,13 +278,17 @@ async function check({ out, live }) {
   if (electron === null)
     throw new Error("no Electron resolves from apps/desktop: install the workspace first");
   const work = mkdtempSync(join(tmpdir(), "spark-gpu-stills-"));
-  const bundle = join(work, "face-renderer.js");
-  writeFileSync(bundle, await bundleRenderer());
+  const bundles = {
+    shipped: join(work, "face-renderer.js"),
+    engineHash: join(work, "face-renderer-engine-hash.js"),
+  };
+  writeFileSync(bundles.shipped, await bundleRenderer({ engineHash: false }));
+  writeFileSync(bundles.engineHash, await bundleRenderer({ engineHash: true }));
   writeFileSync(
     join(work, "job.json"),
     JSON.stringify({
       engine: ENGINE,
-      bundle,
+      bundles,
       scale,
       cut: ENGINE_CUT,
       slots: !live,
@@ -279,11 +311,16 @@ async function check({ out, live }) {
   mkdirSync(out, { recursive: true });
   const rows = [];
   const pictures = new Map();
+  const faithfulOf = (picture, reference) => {
+    const { numbers, diff } = measure(picture, reference);
+    return { numbers: { ...numbers, inBound: numbers.max <= FAITHFUL_MAX }, diff };
+  };
   drawn.cases.forEach((picture, index) => {
     const face = cases[index];
     if (picture.id !== face.id)
       throw new Error(`case ${index} came back as ${picture.id}, not ${face.id}`);
-    const gpu = Buffer.from(picture.gpu, "base64");
+    const shipped = Buffer.from(picture.shipped, "base64");
+    const variant = Buffer.from(picture.variant, "base64");
     const engine = Buffer.from(picture.engine.bytes, "base64");
     const { width, height } = picture;
     if (picture.engine.width !== width || picture.engine.height !== height)
@@ -291,8 +328,7 @@ async function check({ out, live }) {
         `${face.id}: the engine drew ${picture.engine.width}×${picture.engine.height}, the renderer ${width}×${height}`,
       );
     const row = { id: face.id, width, height };
-    const port = measure(gpu, engine);
-    row.port = port.numbers;
+    const faithful = faithfulOf(variant, engine);
     if (pngs) {
       const entry = pngs.get(face.id);
       const png = readFileSync(join(KIT, entry.file));
@@ -304,53 +340,68 @@ async function check({ out, live }) {
           `${face.id}: the PNG is ${decoded.width}×${decoded.height}, the renderer drew ${width}×${height}`,
         );
       const golden = premultiply(decoded.rgba);
-      const against = measure(gpu, golden);
+      const against = measure(shipped, golden);
       row.golden = against.numbers;
+      row.faithful = faithful.numbers;
       row.engine = measure(engine, golden).numbers;
-      pictures.set(face.id, { width, height, reference: golden, gpu, diff: against.diff });
-      const slot = drawn.slots[index];
-      row.slot = measure(Buffer.from(slot, "base64"), gpu).numbers;
+      row.slot = measure(Buffer.from(drawn.slots[index], "base64"), shipped).numbers;
+      pictures.set(face.id, {
+        width,
+        height,
+        reference: golden,
+        drawn: shipped,
+        diff: against.diff,
+      });
     } else {
-      pictures.set(face.id, { width, height, reference: engine, gpu, diff: port.diff });
+      row.faithful = faithful.numbers;
+      row.shipped = measure(shipped, engine).numbers;
+      pictures.set(face.id, {
+        width,
+        height,
+        reference: engine,
+        drawn: variant,
+        diff: faithful.diff,
+      });
     }
     rows.push(row);
   });
 
-  const verdictOf = (row) => (pngs ? row.golden : row.port);
+  const verdictOf = (row) => (pngs ? row.golden : row.faithful);
   const worst = [...rows]
     .sort((a, b) => verdictOf(b).mean - verdictOf(a).mean || verdictOf(b).max - verdictOf(a).max)
     .slice(0, pngs ? WORST_PICTURES.stills : WORST_PICTURES.live);
   for (const row of worst) {
-    const { width, height, reference, gpu, diff } = pictures.get(row.id);
+    const { width, height, reference, drawn: picture, diff } = pictures.get(row.id);
     writeFileSync(
       join(out, `${live ? "live-" : ""}worst-${row.id}.png`),
-      threeUp(width, height, [overGrey(reference), overGrey(gpu), diff]),
+      threeUp(width, height, [overGrey(reference), overGrey(picture), diff]),
     );
   }
-  const inside = rows.filter((row) => verdictOf(row).inBound).length;
-  const slotsEqual = pngs ? rows.filter((row) => row.slot.max === 0).length : null;
-  const largest = (key) => Math.max(...rows.map((row) => row[key]?.max ?? 0));
+  const of = (key) => rows.map((row) => row[key]);
+  const reading = (key) => ({
+    inside: of(key).filter((numbers) => numbers.inBound).length,
+    worstMax: Math.max(...of(key).map((numbers) => numbers.max)),
+    worstMean: Math.max(...of(key).map((numbers) => numbers.mean)),
+    worstWithin6: Math.min(...of(key).map((numbers) => numbers.within6)),
+    over1: of(key).reduce((sum, numbers) => sum + numbers.over1, 0),
+  });
   const summary = {
     cases: rows.length,
-    inside,
-    worstMax: Math.max(...rows.map((row) => verdictOf(row).max)),
-    worstMean: Math.max(...rows.map((row) => verdictOf(row).mean)),
-    worstWithin6: Math.min(...rows.map((row) => verdictOf(row).within6)),
-    portMax: largest("port"),
     ...(pngs
       ? {
-          engineInside: rows.filter((row) => row.engine.inBound).length,
-          engineMax: largest("engine"),
-          slotsEqual,
+          a: reading("golden"),
+          b: reading("faithful"),
+          engine: reading("engine"),
+          slotsEqual: rows.filter((row) => row.slot.max === 0).length,
         }
-      : {}),
+      : { b: reading("faithful"), shipped: reading("shipped") }),
     worst: worst.map((row) => row.id),
   };
   const report = {
     "//": live
-      ? "GP-5a: the rows golden's moving cases drawn by the vendored engine's WebGL2 and by the kit's WebGPU renderer in one window; `port` = renderer against engine, premultiplied, 8 bits a channel."
-      : "GP-5a: the rows golden's stills drawn by the kit's WebGPU renderer against the engine's PNGs (`golden`, the verdict), the same-window engine against the same PNGs (`engine`), the renderer against that engine (`port`), and the one-frame per-target draw against the case drawn alone (`slot`).",
-    bound: SPARK_GPU_BOUND,
+      ? "GP-5a2 (b): the rows golden's moving cases. `faithful`: the shader with only h11's line the engine's, against this host's vendored engine (WebGL2) drawn in the same window, inside when its largest channel |Δ| is at most 1. `shipped`: the shipped shader against the same engine, a reading. Premultiplied, 8 bits a channel."
+      : "GP-5a2: the rows golden's stills. `golden` (a, the verdict): the shipped shader against the engine's PNGs, within the phone's port's bound. `faithful` (b): the shader with only h11's line the engine's, against this host's engine drawn in the same window, inside when its largest channel |Δ| is at most 1. `engine`: this host's engine against the PNGs. `slot`: the one-frame per-target draw against the case drawn alone.",
+    bound: { golden: SPARK_GPU_BOUND, faithful: { max: FAITHFUL_MAX } },
     host: {
       electron: drawn.electron,
       chrome: drawn.chrome,
@@ -382,7 +433,14 @@ if (isMain) {
   console.log(
     `spark gpu stills: drawn on ${report.host.adapter.description || report.host.adapter.architecture} (WebGL: ${report.host.webgl}); work kept at ${work}`,
   );
-  if (live) process.exit(0);
-  const red = summary.inside !== summary.cases || summary.slotsEqual !== summary.cases;
+  const said = (name, { inside }) => `${name} ${inside} of ${summary.cases} inside`;
+  if (live) {
+    console.log(`spark gpu stills: ${said("(b) faithful", summary.b)}`);
+    process.exit(summary.b.inside === summary.cases ? 0 : 1);
+  }
+  console.log(
+    `spark gpu stills: ${said("(a) golden", summary.a)}; ${said("(b) faithful", summary.b)}; slots ${summary.slotsEqual} of ${summary.cases} their own`,
+  );
+  const red = summary.a.inside !== summary.cases || summary.slotsEqual !== summary.cases;
   process.exit(red ? 1 : 0);
 }

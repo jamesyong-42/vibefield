@@ -18,6 +18,9 @@
 // - vector-and-scalar forms of min, max, clamp and smoothstep take the scalar splatted (WGSL has no mixed forms);
 // - the fragment shader takes a derivative inside the frosted style's branch, as the GLSL does: the uniformity
 //   diagnostic is off for it (GLSL ES checks nothing there, and the derivative is the same instruction).
+//
+// One difference is chosen, not forced (GP-5a2, 2026-12-03): the hash h11's sine is reduced precisely (sinPrecise,
+// beside h11), so every device draws the face the stills golden holds. Every other line is the engine's.
 
 /** The face's WGSL: `vs` and `fs`, bind group 0 = uData, the target's slot, uPal, uDeep (`face-renderer.ts`). */
 export const SPARK_FACE_WGSL = /* wgsl */ `
@@ -38,6 +41,11 @@ struct Target {
 // sparks.js :205–206: the constants, and the program's two globals; the uniforms as the GLSL names them
 const PI: f32 = 3.14159265;
 const TAU: f32 = 6.2831853;
+// GP-5a2: sinPrecise's constants: 2/π, and π/2 in three float32 parts (π/2 rounded, then each part's remainder)
+const TWO_OVER_PI: f32 = 0.6366197466850281;
+const PIO2_1: f32 = 1.5707963705062866;
+const PIO2_2: f32 = -4.371138828673793e-8;
+const PIO2_3: f32 = -1.7763568394002505e-15;
 var<private> px: f32;
 var<private> pb: i32;
 var<private> vId: u32;
@@ -52,8 +60,27 @@ fn D(i: i32) -> vec4f { return uData[vId * 32u + u32(i)]; }
 // GLSL's mod(x, y)
 fn gmod(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
 
-// :207
-fn h11(n: f32) -> f32 { return fract(sin(n * 91.345 + 47.853) * 43758.5453); }
+// GP-5a2 (2026-12-03): sin(x) with x reduced by π/2 exactly enough that every device agrees: k = round(x·2/π), the
+// remainder x − k·π/2 taken through fma in three float32 parts of π/2, then the GPU's own sin or cos of the
+// remainder (|r| ≤ π/4, where every GPU's is accurate) by k's quadrant. Accurate to a few float32 steps while
+// |x| < 2²⁴·π/2.
+fn sinPrecise(x: f32) -> f32 {
+  let k = round(x * TWO_OVER_PI);
+  var r = fma(-k, PIO2_1, x);
+  r = fma(-k, PIO2_2, r);
+  r = fma(-k, PIO2_3, r);
+  let q = i32(k) & 3;
+  if (q == 0) { return sin(r); }
+  if (q == 1) { return cos(r); }
+  if (q == 2) { return -sin(r); }
+  return -cos(r);
+}
+// :207, its sine reduced (GP-5a2, 2026-12-03). The engine's sin(n·91.345 + 47.853) takes arguments near 10⁴ and
+// past (n is a seed, a point, a noise cell); there a GPU's sin is off by up to 10⁻³, and GPUs round it differently,
+// so after ×43758.5453 the hash differs from device to device: the glint's tip, the glow's noise, the points' wiggle
+// and the props move. The stills golden was drawn where that sine is all but exact; reduced here, every device draws
+// the golden's face.
+fn h11(n: f32) -> f32 { return fract(sinPrecise(n * 91.345 + 47.853) * 43758.5453); }
 // :208–209
 fn vn(p: vec2f) -> f32 { let i = floor(p); var f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h11(i.x + i.y * 57.), h11(i.x + 1. + i.y * 57.), f.x), mix(h11(i.x + (i.y + 1.) * 57.), h11(i.x + 1. + (i.y + 1.) * 57.), f.x), f.y); }
