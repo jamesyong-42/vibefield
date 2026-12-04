@@ -392,7 +392,9 @@ function watchRatio(turned: () => void): void {
   arm();
 }
 
-function windowEnv(): SparkStageEnv {
+/** What the window's one client reaches of the window. The parity check's worker run takes it whole but for the
+ * worker's maker, which a bundle of its own cannot name by `import.meta.url`. */
+export function sparkStageWindowEnv(): SparkStageEnv {
   return {
     supported: () =>
       typeof navigator === "object" &&
@@ -420,7 +422,7 @@ let windowClient: SparkStageClient | undefined;
 
 /** The window's one client, made the first time a face asks. */
 export function sparkStageClient(): SparkStageClient {
-  windowClient ??= createSparkStageClient(windowEnv());
+  windowClient ??= createSparkStageClient(sparkStageWindowEnv());
   return windowClient;
 }
 

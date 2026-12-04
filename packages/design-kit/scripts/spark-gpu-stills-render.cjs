@@ -8,11 +8,19 @@
 // All three read back premultiplied RGBA, 8 bits a channel, top row first. The WebGPU sides draw each case alone (one
 // face, one target, one frame); for the stills the shipped renderer also draws every case in ONE frame, each on a
 // target of its own through its per-target slots.
+// GP-5b, the worker run (`mode: "worker"`): the page also takes the faces' client (`stage-client.ts`, bundled as
+// `window.SparkStageRig`) with the window's own env but for the worker's maker, which makes the faces' worker from the
+// job's worker bundle. Three live faces are mounted on canvases of their own and shown; once the client says ready
+// and a second has passed, the page is captured and each canvas's pixels that are not the bare page are counted.
+// Then the 58 stills are asked of the client (its PNGs) and each case is drawn alone by the shipped renderer here.
 //
 // The job (written by the driver, never by hand): `$SPARK_GPU_WORK/job.json` = { engine: sparks.js's path, bundles:
 // { shipped, engineHash }, scale, cut, slots: whether to draw the one-frame pass, watchdogMs, cases: [{ id, box,
 // time, rows }] }. The answer: `$SPARK_GPU_WORK/drawn.json` = { electron, chrome, webgl, adapter, cases: [{ id,
-// width, height, shipped, variant, engine }], slots: [base64 per case] }. Run alone it does nothing useful:
+// width, height, shipped, variant, engine }], slots: [base64 per case] }. The worker run's job adds `mode`, the
+// `client` and `worker` bundles and `live` (the faces); its answer is { electron, chrome, webgl, adapter, format,
+// worker: { pictures: [base64 PNG or null per case], said, live: { state, rects, lit } }, direct: [{ width, height,
+// bytes } per case] }. Run alone it does nothing useful:
 // `node packages/design-kit/scripts/spark-gpu-stills-check.mjs` runs it.
 "use strict";
 
@@ -37,7 +45,7 @@ setTimeout(() => {
 }, job.watchdogMs).unref();
 
 /** Runs in the page, serialized: sets up the engine, the device and the renderer, and installs `window.sparkRig`. */
-async function installRig({ scale, cut }) {
+async function installRig({ scale, cut, worker }) {
   // the job's scale, said to the engine as the window's pixel ratio (Engine.resize reads it, capped at dprCap)
   Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => scale });
   const canvas = document.createElement("canvas");
@@ -158,6 +166,10 @@ async function installRig({ scale, cut }) {
   }
 
   window.sparkRig = {
+    async direct(face) {
+      const [ours] = await drawGpu(shipped, [face]);
+      return ours;
+    },
     async one(face) {
       const [ours] = await drawGpu(shipped, [face]);
       const [theirs] = await drawGpu(variant, [face]);
@@ -174,8 +186,67 @@ async function installRig({ scale, cut }) {
       return (await drawGpu(shipped, list)).map((picture) => picture.bytes);
     },
   };
+  if (worker) {
+    // GP-5b: the product's client, the window's own env but for the worker's maker
+    const url = URL.createObjectURL(new Blob([worker], { type: "text/javascript" }));
+    const { createSparkStageClient, sparkStageWindowEnv } = window.SparkStageRig;
+    const said = [];
+    const client = createSparkStageClient({
+      ...sparkStageWindowEnv(),
+      worker: () => new Worker(url, { type: "module" }),
+      log: (event, message) => said.push(`${event}: ${message}`),
+    });
+    const ready = () =>
+      new Promise((resolve, reject) => {
+        const look = () => {
+          const { phase } = client.state();
+          if (phase === "ready") resolve();
+          else if (phase === "flat") reject(new Error(`the faces are flat: ${said.join("; ")}`));
+        };
+        client.subscribe(look);
+        look();
+      });
+    window.sparkRig.worker = {
+      async live(faces) {
+        let left = 16;
+        const canvases = faces.map((face) => {
+          const side = face.size * 1.5;
+          const canvas = document.createElement("canvas");
+          canvas.style.cssText = `position: fixed; inset-block-start: 16px; inset-inline-start: ${left}px; inline-size: ${side}px; block-size: ${side}px;`;
+          left += side + 16;
+          document.body.append(canvas);
+          const handle = client.mountFace(canvas, face);
+          if (!handle) throw new Error(`the client would not mount the face of seed ${face.seed}`);
+          handle.show();
+          return canvas;
+        });
+        await ready();
+        // a second of the worker's frames
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return {
+          state: client.state(),
+          rects: canvases.map((canvas) => {
+            const { x, y, width, height } = canvas.getBoundingClientRect();
+            return { x, y, width, height };
+          }),
+        };
+      },
+      async stills(cases) {
+        const pictures = await Promise.all(
+          cases.map(({ seed, status, size, framed, cut: ground }) =>
+            client.picture({ seed, status, size, framed, cut: ground }),
+          ),
+        );
+        const out = [];
+        for (const picture of pictures)
+          out.push(picture ? base64(new Uint8Array(await picture.arrayBuffer())) : null);
+        return { pictures: out, said };
+      },
+    };
+  }
   const info = adapter.info ?? {};
   return {
+    format: navigator.gpu.getPreferredCanvasFormat(),
     webgl,
     adapter: {
       vendor: info.vendor,
@@ -208,6 +279,43 @@ async function main() {
   await run(readFileSync(job.engine, "utf8"));
   await run(readFileSync(job.bundles.shipped, "utf8"));
   await run(readFileSync(job.bundles.engineHash, "utf8"));
+  if (job.mode === "worker") {
+    await run(readFileSync(job.bundles.client, "utf8"));
+    const worker = readFileSync(job.bundles.worker, "utf8");
+    const host = await run(
+      `(${installRig})(${JSON.stringify({ scale: job.scale, cut: job.cut, worker })})`,
+    );
+    const live = await run(`window.sparkRig.worker.live(${JSON.stringify(job.live)})`);
+    // the page as it is shown, and in each live canvas the pixels that are not the bare page
+    const image = await page.webContents.capturePage();
+    const { width } = image.getSize();
+    const bitmap = image.toBitmap();
+    const bare = [bitmap[0], bitmap[1], bitmap[2]];
+    live.lit = live.rects.map((rect) => {
+      let lit = 0;
+      for (let y = Math.ceil(rect.y); y < Math.floor(rect.y + rect.height); y++)
+        for (let x = Math.ceil(rect.x); x < Math.floor(rect.x + rect.width); x++) {
+          const at = (y * width + x) * 4;
+          if (bare.some((channel, index) => Math.abs(bitmap[at + index] - channel) > 8)) lit += 1;
+        }
+      return lit;
+    });
+    const stills = await run(`window.sparkRig.worker.stills(${JSON.stringify(job.cases)})`);
+    const direct = [];
+    for (const face of job.cases)
+      direct.push(await run(`window.sparkRig.direct(${JSON.stringify(face)})`));
+    writeFileSync(
+      join(work, "drawn.json"),
+      JSON.stringify({
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        ...host,
+        worker: { ...stills, live },
+        direct,
+      }),
+    );
+    return;
+  }
   const host = await run(`(${installRig})(${JSON.stringify({ scale: job.scale, cut: job.cut })})`);
   const cases = [];
   for (const face of job.cases) {

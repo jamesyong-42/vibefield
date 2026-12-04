@@ -21,6 +21,14 @@
 // `engine` (this host's engine against the PNGs: what this host's GPU does to the engine's own pixels) and `slot`.
 // `--live` draws the rows golden's moving cases (live, the status change, reduced motion: rows at t = n / 60) for
 // (b), with `shipped` (the shipped shader against the same engine) beside it as a reading.
+// `--worker` (GP-5b) drives the product's path end to end: a page that takes the faces' client (`stage-client.ts`)
+// with the window's own env but for the worker's maker, which hands it the faces' worker (`stage-worker.ts`) bundled
+// here. It mounts three live faces, each on a canvas of its own, and asks for the 58 still cases; the worker draws
+// them on its own device and answers PNGs. Each is held to the direct renderer's picture of the same rows at the same
+// box and pixel ratio (the stage's cap, 2): every channel within 1/255. The worker's Buddy is dealt as the rows golden
+// deals one (mulberry32 on the face's seed from its construction, at bundle time only), so its rows are the golden's;
+// the vendored engine and the product's worker are unchanged. The live faces are held to have drawn: each one's
+// canvas, in a capture of the page, is not the bare page.
 //
 // Host-bound and out of CI, like spark-stills-golden.mjs: Electron with a GPU, a hidden offscreen window of its own
 // under a profile of the run's own (`spark-gpu-stills-render.cjs`). The renderer's TypeScript reaches the page as
@@ -30,9 +38,12 @@
 //                                                                                     slot picture is its own
 //   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir> --live   the moving cases: exit 0 when
 //                                                                                     (b) holds for every case
-// Writes `<dir>/report.json` (or `live-report.json`) and the worst cases' three-up pictures: for the stills the five
-// worst by (a) (the PNG, the shipped renderer's, |Δ| × 16), for `--live` the three worst by (b) (the engine's, the
-// variant's, |Δ| × 16).
+//   node packages/design-kit/scripts/spark-gpu-stills-check.mjs --out <dir> --worker the product's worker: exit 0
+//                                                                                     when every still is within 1
+//                                                                                     and every live face drew
+// Writes `<dir>/report.json` (or `live-report.json`, `worker-report.json`) and the worst cases' three-up pictures: for
+// the stills the five worst by (a) (the PNG, the shipped renderer's, |Δ| × 16), for `--live` the three worst by (b)
+// (the engine's, the variant's, |Δ| × 16), for `--worker` the three worst (the direct renderer's, the worker's, |Δ| × 16).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -43,13 +54,15 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import { encodePng } from "../../../scripts/capture-godview-diff.mjs";
 import { ensureElectronBinary } from "../../../scripts/electron-binary.mjs";
-import { freeFaceRoom } from "./spark-rows-golden.mjs";
+import { freeFaceRoom, mulberry32 } from "./spark-rows-golden.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 const KIT = join(SCRIPTS, "..");
 const REPO = join(KIT, "../..");
 const ENGINE = join(KIT, "src/spark-face/vendor/sparks.js");
 const RENDERER_TS = join(KIT, "src/spark-face/gpu/face-renderer.ts");
+const STAGE_CLIENT_TS = join(KIT, "src/spark-face/gpu/stage-client.ts");
+const STAGE_WORKER_TS = join(KIT, "src/spark-face/gpu/stage-worker.ts");
 const ROWS = join(KIT, "fixtures/spark-rows.golden.json");
 const MANIFEST = join(KIT, "fixtures/spark-stills.manifest.json");
 const ELECTRON_MAIN = join(SCRIPTS, "spark-gpu-stills-render.cjs");
@@ -58,7 +71,17 @@ const ELECTRON_MAIN = join(SCRIPTS, "spark-gpu-stills-render.cjs");
 export const SPARK_GPU_BOUND = Object.freeze({ within: 6, share: 0.995, mean: 1, named: 32 });
 /** The engine's own cut (`Engine.cut`, sparks.js :1156): a face names its own in row 31. */
 const ENGINE_CUT = [1, 1, 1];
-const WORST_PICTURES = { stills: 5, live: 3 };
+const WORST_PICTURES = { stills: 5, live: 3, worker: 3 };
+/** The pixel ratio the worker run draws at: the stage's cap (`STAGE_RATIO_CAP`), said to the page as its own. */
+const WORKER_RATIO = 2;
+/** The worker run's live faces: a list row's, a thread head's, and a free face (DESIGN.md §2.10's table). */
+const WORKER_LIVE = [
+  { seed: 4211, status: "thinking", size: 48, framed: true, cut: [1, 1, 1] },
+  { seed: 7, status: "running", size: 40, framed: true, cut: [1, 1, 1] },
+  { seed: 1, status: "hello", size: 64, framed: false, cut: [0, 0, 0] },
+];
+/** A live face drew: at least this many of its canvas's pixels in the page's capture are not the bare page. */
+const LIT_PIXELS = 64;
 /** (b)'s bound: the variant against this host's engine, the largest channel |Δ| of 255. */
 const FAITHFUL_MAX = 1;
 /** The shipped h11 line (GP-5a2's reduced sine, GP-5a3's one fma), and the engine's own (sparks.js :207 in WGSL):
@@ -224,6 +247,67 @@ export async function bundleRenderer({ engineHash }) {
     target: "es2022",
     write: false,
     plugins: engineHash ? [swapHash] : [],
+  });
+  return built.outputFiles[0].text;
+}
+
+/** The page's side of the faces' worker (`stage-client.ts`) as one script, `window.SparkStageRig`. */
+export async function bundleStageClient() {
+  const esbuild = createRequire(join(REPO, "packages/electron-shell/package.json"))("esbuild");
+  const built = await esbuild.build({
+    stdin: {
+      contents: `export { createSparkStageClient, sparkStageWindowEnv } from ${JSON.stringify(STAGE_CLIENT_TS)};`,
+      resolveDir: SCRIPTS,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "iife",
+    globalName: "SparkStageRig",
+    platform: "browser",
+    target: "es2022",
+    define: { "process.env.NODE_ENV": '"production"' },
+    // the window env names its worker by `import.meta.url`, which a bundle of its own has not: the page hands its own
+    logOverride: { "empty-import-meta": "silent" },
+    write: false,
+  });
+  return built.outputFiles[0].text;
+}
+
+/** The engine's Buddy, dealt as the rows golden deals one: `Math.random` is mulberry32 on the face's seed from its
+ * construction. Appended to the vendored engine in the worker run's bundle alone. */
+function dealBuddies(dealer) {
+  const sparklings = window.Sparklings;
+  const { Buddy } = sparklings;
+  sparklings.Buddy = class extends Buddy {
+    constructor(options = {}) {
+      Math.random = dealer(options.seed);
+      super(options);
+    }
+  };
+}
+
+/** The faces' worker (`stage-worker.ts`) as one script, its vendored engine inlined behind the worker's own dynamic
+ * import, its Buddy dealt (above). */
+export async function bundleStageWorker() {
+  const esbuild = createRequire(join(REPO, "packages/electron-shell/package.json"))("esbuild");
+  const dealt = {
+    name: "dealt-buddy",
+    setup(build) {
+      // esbuild reads the filter as a Go regular expression: no JavaScript flags
+      build.onLoad({ filter: /vendor\/sparks\.js$/ }, (args) => ({
+        contents: `${readFileSync(args.path, "utf8")}\n;(${dealBuddies})(${mulberry32});\n`,
+        loader: "js",
+      }));
+    },
+  };
+  const built = await esbuild.build({
+    entryPoints: [STAGE_WORKER_TS],
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es2022",
+    write: false,
+    plugins: [dealt],
   });
   return built.outputFiles[0].text;
 }
@@ -421,6 +505,132 @@ async function check({ out, live }) {
   return { report, work };
 }
 
+/** GP-5b: the product's worker path, its 58 stills against the direct renderer's, and its live faces drawn. */
+async function checkWorker({ out }) {
+  const golden = JSON.parse(readFileSync(ROWS, "utf8"));
+  if (golden.engine.sha256 !== sha256(readFileSync(ENGINE)))
+    throw new Error("the rows golden is not the vendored engine's: it is regenerated first");
+  const room = freeFaceRoom();
+  const cases = golden.stills.map(({ id, seed, status, size, framed, cut, rows }) => ({
+    id,
+    seed,
+    status,
+    size,
+    framed,
+    cut,
+    box: framed ? size : size * room,
+    time: 0,
+    rows,
+  }));
+  const electron = ensureElectronBinary(REPO);
+  if (electron === null)
+    throw new Error("no Electron resolves from apps/desktop: install the workspace first");
+  const work = mkdtempSync(join(tmpdir(), "spark-gpu-worker-"));
+  const bundles = {
+    shipped: join(work, "face-renderer.js"),
+    engineHash: join(work, "face-renderer-engine-hash.js"),
+    client: join(work, "stage-client.js"),
+    worker: join(work, "stage-worker.js"),
+  };
+  writeFileSync(bundles.shipped, await bundleRenderer({ engineHash: false }));
+  writeFileSync(bundles.engineHash, await bundleRenderer({ engineHash: true }));
+  writeFileSync(bundles.client, await bundleStageClient());
+  writeFileSync(bundles.worker, await bundleStageWorker());
+  writeFileSync(
+    join(work, "job.json"),
+    JSON.stringify({
+      mode: "worker",
+      engine: ENGINE,
+      bundles,
+      scale: WORKER_RATIO,
+      cut: ENGINE_CUT,
+      slots: false,
+      watchdogMs: 8 * 60_000,
+      cases,
+      live: WORKER_LIVE,
+    }),
+  );
+  const env = { ...process.env, SPARK_GPU_WORK: work };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const run = spawnSync(electron.binary, [ELECTRON_MAIN], {
+    env,
+    stdio: "inherit",
+    timeout: 10 * 60_000,
+  });
+  if (run.status !== 0)
+    throw new Error(`the renderer exited ${run.status ?? run.signal}; its work is kept at ${work}`);
+  const drawn = JSON.parse(readFileSync(join(work, "drawn.json"), "utf8"));
+
+  mkdirSync(out, { recursive: true });
+  const rows = [];
+  const pictures = new Map();
+  cases.forEach((face, index) => {
+    const direct = drawn.direct[index];
+    const png = drawn.worker.pictures[index];
+    const row = { id: face.id, width: direct.width, height: direct.height };
+    if (png === null) {
+      rows.push({ ...row, worker: null });
+      return;
+    }
+    const decoded = decodePng(Buffer.from(png, "base64"));
+    if (decoded.width !== direct.width || decoded.height !== direct.height)
+      throw new Error(
+        `${face.id}: the worker drew ${decoded.width}×${decoded.height}, the renderer ${direct.width}×${direct.height}`,
+      );
+    const reference = Buffer.from(direct.bytes, "base64");
+    const picture = premultiply(decoded.rgba);
+    const { numbers, diff } = measure(picture, reference);
+    row.worker = { ...numbers, inBound: numbers.max <= FAITHFUL_MAX };
+    rows.push(row);
+    pictures.set(face.id, { width: direct.width, height: direct.height, reference, picture, diff });
+  });
+  const measured = rows.filter((row) => row.worker !== null);
+  const worst = [...measured]
+    .sort((a, b) => b.worker.max - a.worker.max || b.worker.mean - a.worker.mean)
+    .slice(0, WORST_PICTURES.worker);
+  for (const row of worst) {
+    const { width, height, reference, picture, diff } = pictures.get(row.id);
+    writeFileSync(
+      join(out, `worker-worst-${row.id}.png`),
+      threeUp(width, height, [overGrey(reference), overGrey(picture), diff]),
+    );
+  }
+  const live = drawn.worker.live.lit.map((lit, index) => ({
+    ...WORKER_LIVE[index],
+    rect: drawn.worker.live.rects[index],
+    lit,
+    drew: lit >= LIT_PIXELS,
+  }));
+  const summary = {
+    cases: rows.length,
+    answered: measured.length,
+    inside: measured.filter((row) => row.worker.inBound).length,
+    worstMax: Math.max(0, ...measured.map((row) => row.worker.max)),
+    worstMean: Math.max(0, ...measured.map((row) => row.worker.mean)),
+    over1: measured.reduce((sum, row) => sum + row.worker.over1, 0),
+    live: live.map(({ seed, status, size, lit, drew }) => ({ seed, status, size, lit, drew })),
+    phase: drawn.worker.live.state.phase,
+    worst: worst.map((row) => row.id),
+  };
+  const report = {
+    "//": "GP-5b: the product's worker path. `worker`: each still the faces' worker made (a PNG, through the page's client) against the direct renderer's picture of the same rows at the same box and pixel ratio, premultiplied, 8 bits a channel; inside when its largest channel |Δ| is at most 1. `live`: each live face's canvas in a capture of the page, its pixels that are not the bare page.",
+    bound: { worker: { max: FAITHFUL_MAX }, live: { lit: LIT_PIXELS } },
+    host: {
+      electron: drawn.electron,
+      chrome: drawn.chrome,
+      webgl: drawn.webgl,
+      adapter: drawn.adapter,
+      format: drawn.format,
+    },
+    said: drawn.worker.said,
+    summary,
+    live,
+    cases: rows,
+  };
+  writeFileSync(join(out, "worker-report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  return { report, work };
+}
+
 const isMain = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const at = process.argv.indexOf("--out");
@@ -428,6 +638,19 @@ if (isMain) {
   if (!out) {
     console.error("spark gpu stills: --out <dir> names where the report and the pictures go");
     process.exit(2);
+  }
+  if (process.argv.includes("--worker")) {
+    const { report, work } = await checkWorker({ out });
+    const { summary } = report;
+    console.log(`spark gpu stills (worker): ${JSON.stringify(summary)}`);
+    console.log(
+      `spark gpu stills (worker): drawn on ${report.host.adapter.description || report.host.adapter.architecture} in ${report.host.format}; work kept at ${work}`,
+    );
+    const green =
+      summary.answered === summary.cases &&
+      summary.inside === summary.cases &&
+      summary.live.every((face) => face.drew);
+    process.exit(green ? 0 : 1);
   }
   const live = process.argv.includes("--live");
   const { report, work } = await check({ out, live });
