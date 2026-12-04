@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { homedir, networkInterfaces, release, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  APP_INSTALL,
   APP_PREFERENCE_KEYS,
   AppPreferences,
   CONTRACTS_VERSION,
@@ -96,6 +97,8 @@ import {
 } from "./fieldd-handle-coordinator";
 import { FielddLink } from "./fieldd-link";
 import { HandPictures } from "./hand-pictures";
+import { type InstalledApps, unavailableInstalledApps } from "./installed-apps";
+import { appWindowsUnbuilt, startInstalledApps } from "./installed-apps/electron";
 import {
   registerBrowserDataClear,
   registerBrowserProfiles,
@@ -325,6 +328,10 @@ const DESKTOP_BOOT_ID = `desktop-${randomBytes(8).toString("hex")}`;
 /** AL-5 (AL-D8) — fieldd relaunched this app after an unplanned exit that left sessions: the menu bar alone (macOS). */
 const BACKGROUND_RELAUNCH =
   process.platform === "darwin" && process.argv.includes(SHELL_BACKGROUND_RELAUNCH_ARG);
+/** IN-4 (2026-12-03) — an installed app started this VibeField (its tile was opened while VibeField was not running):
+ * it starts quietly, without its own window, and the app gets its window when it connects. */
+const LAUNCHED_BY_INSTALLED_APP =
+  process.platform === "darwin" && process.argv.includes(APP_INSTALL.LAUNCH_ARG);
 const DEVELOPMENT_EXTENSION = desktopDevelopmentExtension();
 
 let supervisor: FielddSupervisor | null = null;
@@ -382,6 +389,12 @@ let themeOwner: ThemeOwner | null = null;
 let screenshotTool: ScreenshotTool | null = null;
 let screenshotShortcut: ScreenshotShortcutController | null = null;
 let primaryWindowOpener: (() => Promise<Electron.BrowserWindow>) | null = null;
+/** IN-3, IN-4 (2026-12-03) — Install as App's one door (installed-apps/index.ts): the window's ⋯ asks it for an app's
+ * state and its two presses, and the window's open door asks `openInstalled` first. Unavailable until main() builds it
+ * and after teardown. */
+let installedApps: InstalledApps = unavailableInstalledApps(
+  process.platform === "darwin" ? "build" : "platform",
+);
 const shellDisposers = new Set<() => void>();
 const getSupervisor = () => supervisor;
 const registry = new WindowRegistry();
@@ -439,6 +452,9 @@ function disposeShellState(): Promise<void> {
   screenshotShortcut?.dispose();
   screenshotShortcut = null;
   primaryWindowOpener = null;
+  // IN-4 — the shim server stops with the shell; the installed apps end with VibeField's process
+  installedApps.dispose();
+  installedApps = unavailableInstalledApps("build");
   for (const dispose of shellDisposers) dispose();
   shellDisposers.clear();
   // EY-1 (7b): every run's engine is main's direct child and ends with the shell, before custody goes
@@ -3608,6 +3624,33 @@ async function main(
   });
   if (observedSnapshots.hasPreferences) applyPreferences(observedSnapshots.preferences);
 
+  // IN-3, IN-4 (2026-12-03; IN-D1 (a), IN-D2 (c)) — Install as App: the app writer and the server the installed apps
+  // connect to, started before the window so an app that started VibeField is answered at once. A harness installs
+  // nothing; Windows and Linux are not offered it. An app's window in its own tile is IN-2's one window-making function
+  // (the app window's), wired here in its place when it lands; until then an installed app gets no window and ends.
+  const installedAppsLogger = logger.child({ component: "installed-apps" });
+  void startInstalledApps({
+    platform: process.platform,
+    harness: isSmokeLike(MODE),
+    packaged: app.isPackaged,
+    userRoot: root,
+    home: homedir(),
+    execPath: process.execPath,
+    windows: appWindowsUnbuilt(installedAppsLogger),
+    logger: installedAppsLogger,
+  })
+    .then((door) => {
+      // a shell torn down while the door started never keeps it
+      if (primaryWindowOpener === null) {
+        door.dispose();
+        return;
+      }
+      installedApps = door;
+    })
+    .catch((error: unknown) => {
+      logger.error("desktop.apps.start_failed", "Install as App could not start", error);
+    });
+
   if (statusItemForced && trayController !== null) {
     // AL-5 (AL-D8) — relaunched by fieldd after an unplanned exit that left sessions: no window, no Dock icon, the
     // status item the one presence (the lease's record raises the notice when the pair is attached)
@@ -3619,7 +3662,15 @@ async function main(
     );
   } else {
     statusItemForced = false;
-    await revealPrimaryWindow();
+    if (LAUNCHED_BY_INSTALLED_APP) {
+      // IN-4 — only the app was asked for: VibeField stays without its window (its Dock icon brings it)
+      logger.info(
+        "desktop.lifecycle.started_for_installed_app",
+        "Started by an installed app: no window of VibeField's own until one is asked for",
+      );
+    } else {
+      await revealPrimaryWindow();
+    }
   }
   await DEVELOPMENT_EXTENSION?.onHostReady();
 }
@@ -3826,6 +3877,8 @@ if (!hasInstanceLock) {
         await revealPrimaryWindow();
       },
       keepAliveWithoutWindows: staysResident,
+      // IN-4 — a second start an installed app asked for reveals nothing: the app connects by itself
+      quietSecondInstance: (argv) => argv.includes(APP_INSTALL.LAUNCH_ARG),
       onQuitRequested: () => {
         // VT-2: the Vitals window goes first, so the quit never waits on a window that holds nothing
         vitals?.closeWindow();

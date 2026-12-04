@@ -10,9 +10,10 @@ import {
 // The Electron adapter for app-menu-model (tray-native's shape): translate the
 // template, hand it to Menu, and hold nothing. Every decision — which items
 // exist, which accelerator is live, what the checkmark says — was made in the
-// pure module and is tested there.
+// pure module and is tested there. IN-4 (2026-12-03): an installed app's menu bar
+// (installed-apps/menu.ts) is translated by the same `menuTemplate`.
 
-function template(items: readonly AppMenuItem[]): MenuItemConstructorOptions[] {
+export function menuTemplate(items: readonly AppMenuItem[]): MenuItemConstructorOptions[] {
   return items.map((item) => ({
     // exactOptionalPropertyTypes: an explicit `undefined` is not the same as an
     // absent key to Electron's builder, so every optional is spread or omitted.
@@ -29,7 +30,7 @@ function template(items: readonly AppMenuItem[]): MenuItemConstructorOptions[] {
     ...(item.enabled !== undefined ? { enabled: item.enabled } : {}),
     ...(item.checked !== undefined ? { checked: item.checked } : {}),
     ...(item.click !== undefined ? { click: item.click } : {}),
-    ...(item.submenu !== undefined ? { submenu: template(item.submenu) } : {}),
+    ...(item.submenu !== undefined ? { submenu: menuTemplate(item.submenu) } : {}),
   }));
 }
 
@@ -51,7 +52,7 @@ export function installAppMenu(
   const apply = (patch: Partial<AppMenuState>): void => {
     state = { ...state, ...patch };
     Menu.setApplicationMenu(
-      Menu.buildFromTemplate(template(buildAppMenu(platform, state, actions))),
+      Menu.buildFromTemplate(menuTemplate(buildAppMenu(platform, state, actions))),
     );
   };
   apply({});

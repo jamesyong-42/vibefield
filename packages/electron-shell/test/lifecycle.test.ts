@@ -84,6 +84,27 @@ describe("Electron lifecycle routing", () => {
     expect(h.openPrimaryWindow).toHaveBeenCalledTimes(2);
   });
 
+  it("reveals nothing for a second start an installed app asked for (IN-4)", async () => {
+    const openPrimaryWindow = vi.fn(async () => {});
+    installLifecycle({
+      registry: new WindowRegistry(),
+      getSupervisor: () => null,
+      openPrimaryWindow,
+      keepAliveWithoutWindows: () => true,
+      onQuitRequested: vi.fn(),
+      disposeShell: vi.fn(),
+      logger: logger(),
+      closeLogging: async () => {},
+      quietSecondInstance: (argv) => argv.includes("--vibefield-app-launch"),
+    });
+    electron.emit("second-instance", {}, ["/Applications/VibeField.app", "--vibefield-app-launch"]);
+    await Promise.resolve();
+    expect(openPrimaryWindow).not.toHaveBeenCalled();
+    electron.emit("second-instance", {}, ["/Applications/VibeField.app"]);
+    await Promise.resolve();
+    expect(openPrimaryWindow).toHaveBeenCalledTimes(1);
+  });
+
   it("stays resident only when a platform escape path is usable", () => {
     install(() => true);
     electron.emit("window-all-closed");

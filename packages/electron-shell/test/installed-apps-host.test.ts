@@ -1,0 +1,360 @@
+// IN-4 (2026-12-03) — the window in its app (installed-apps/host.ts): VibeField gives a window only to a connecting app
+// its record names, whose running code is what it signed, whose host file and seal are its own; the app's menu bar; its
+// window closing ends it; an open of an installed app goes to its tile. Electron's shim, server and window are stand-ins
+// here; a probe on a copy of Electron 45.6.0 ran the real ones once (2026-12-04), outside this suite.
+import { EventEmitter } from "node:events";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { APP_INSTALL, type AppInstallRef, appInstallKey } from "@vibefield/contracts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AppMenuItem } from "../src/main/app-menu-model";
+import { codeRequirementOf } from "../src/main/installed-apps/bundle";
+import {
+  type AppShim,
+  type AppShimServer,
+  type AppWindow,
+  InstalledAppHost,
+} from "../src/main/installed-apps/host";
+import { composeInstalledApps } from "../src/main/installed-apps/index";
+import { AppWriter } from "../src/main/installed-apps/writer";
+import { fakeSigner, keyOf, OTHER_APP_ID, type Rig, refOf, rig } from "./installed-apps-fakes";
+
+class FakeShim extends EventEmitter implements AppShim {
+  connected = true;
+  quits = 0;
+  requirements: string[] = [];
+  constructor(
+    readonly bundlePath: string,
+    private readonly satisfies: (requirement: string) => boolean,
+    readonly pid = 4242,
+  ) {
+    super();
+  }
+  satisfiesCodeRequirement(requirement: string): boolean {
+    this.requirements.push(requirement);
+    return this.satisfies(requirement);
+  }
+  isConnected(): boolean {
+    return this.connected;
+  }
+  quit(): void {
+    this.quits += 1;
+    this.connected = false;
+    this.emit("disconnected", {});
+  }
+}
+
+class FakeWindow extends EventEmitter implements AppWindow {
+  destroyed = false;
+  shown = 0;
+  focused = 0;
+  reloads = 0;
+  readonly webContents = {
+    reload: () => {
+      this.reloads += 1;
+    },
+  };
+  isDestroyed(): boolean {
+    return this.destroyed;
+  }
+  show(): void {
+    this.shown += 1;
+  }
+  focus(): void {
+    this.focused += 1;
+  }
+  close(): void {
+    this.destroyed = true;
+    this.emit("closed");
+  }
+}
+
+class FakeServer implements AppShimServer<FakeShim> {
+  started: string[] = [];
+  stopped = 0;
+  throws = false;
+  readonly #connected = new Set<(shim: FakeShim) => void>();
+  readonly #mismatch = new Set<(path: string) => void>();
+  start(name: string): void {
+    if (this.throws) throw new Error("another copy holds the name");
+    this.started.push(name);
+  }
+  stop(): void {
+    this.stopped += 1;
+  }
+  onConnected(listener: (shim: FakeShim) => void): () => void {
+    this.#connected.add(listener);
+    return () => this.#connected.delete(listener);
+  }
+  onVersionMismatch(listener: (path: string) => void): () => void {
+    this.#mismatch.add(listener);
+    return () => this.#mismatch.delete(listener);
+  }
+  connect(shim: FakeShim): void {
+    for (const listener of this.#connected) listener(shim);
+  }
+}
+
+let rigs: Rig[] = [];
+afterEach(() => {
+  for (const r of rigs) r.cleanup();
+  rigs = [];
+});
+
+/** Wait for what a connection's judgement ends in (it reads the disk, so it is not a fixed number of turns). */
+function until(check: () => void): Promise<void> {
+  return vi.waitFor(check, { timeout: 5_000, interval: 5 });
+}
+
+async function setup(options: { windowFails?: boolean; serverThrows?: boolean } = {}) {
+  const r = rig();
+  rigs.push(r);
+  const signer = fakeSigner();
+  const writer = new AppWriter({
+    folder: r.folder,
+    recordFile: r.recordFile,
+    host: r.host,
+    signer,
+    trash: (path) => r.trash(path),
+    about: "a",
+  });
+  await writer.load();
+  const server = new FakeServer();
+  server.throws = options.serverThrows === true;
+  const windows: Array<{ ref: AppInstallRef; shim: FakeShim; window: FakeWindow }> = [];
+  const menus: Array<{ shim: FakeShim; items: AppMenuItem[] }> = [];
+  const launched: string[] = [];
+  const host = new InstalledAppHost<FakeShim>({
+    writer,
+    server,
+    serverName: APP_INSTALL.SERVER_NAME,
+    windows: {
+      open: async (ref, extra) => {
+        if (options.windowFails === true) return null;
+        const window = new FakeWindow();
+        windows.push({ ref, shim: extra.appShim, window });
+        return window;
+      },
+    },
+    signer,
+    launch: async (path) => {
+      launched.push(path);
+      return "";
+    },
+    setMenu: (shim, items) => menus.push({ shim, items }),
+  });
+  return { r, signer, writer, server, host, windows, menus, launched };
+}
+
+/** A shim of the app the writer installed, as the system would start it: its running code is what was signed. */
+async function installedShim(
+  s: Awaited<ReturnType<typeof setup>>,
+  title = "Trip Planner",
+  appId?: string,
+): Promise<FakeShim> {
+  const ref = appId === undefined ? refOf(title) : refOf(title, appId);
+  await s.writer.install(ref);
+  const record = s.writer.record(appInstallKey(ref.target));
+  if (record === undefined) throw new Error("not installed");
+  const requirement = codeRequirementOf(record);
+  return new FakeShim(join(s.r.folder, `${record.name}.app`), (asked) => asked === requirement);
+}
+
+describe("IN-4: the window in its app", () => {
+  it("starts the server under VibeField's name for it", async () => {
+    const s = await setup();
+    expect(s.host.start()).toBe(true);
+    expect(s.server.started).toEqual([APP_INSTALL.SERVER_NAME]);
+    s.host.stop();
+    expect(s.server.stopped).toBe(1);
+  });
+
+  it("says it cannot serve when the server does not start, and opens nothing in a tile", async () => {
+    const s = await setup({ serverThrows: true });
+    expect(s.host.start()).toBe(false);
+    await s.writer.install(refOf("Trip Planner"));
+    expect(await s.host.open(refOf("Trip Planner"))).toBe(false);
+    expect(s.launched).toEqual([]);
+  });
+
+  it("gives an app it wrote its window, inside the app, with the app's own menu bar", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    expect(s.windows[0]?.shim).toBe(shim);
+    expect(s.windows[0]?.ref).toEqual(refOf("Trip Planner"));
+    expect(shim.quits).toBe(0);
+    expect(s.host.running(keyOf())).toBe(true);
+    // the menu bar: the app's name first, then File, Edit, View with Reload, Window; nothing of VibeField's
+    const menu = s.menus[0]?.items ?? [];
+    expect(menu.map((item) => item.label ?? item.role)).toEqual([
+      "Trip Planner",
+      "File",
+      "editMenu",
+      "View",
+      "windowMenu",
+    ]);
+    expect(menu[0]?.submenu?.map((item) => item.role ?? item.type)).toEqual([
+      "about",
+      "separator",
+      "hide",
+      "hideOthers",
+      "unhide",
+      "separator",
+      "quit",
+    ]);
+    const reload = menu[3]?.submenu?.[0];
+    expect(reload?.label).toBe("Reload");
+    reload?.click?.();
+    expect(s.windows[0]?.window.reloads).toBe(1);
+  });
+
+  it("refuses an app its record does not name", async () => {
+    const s = await setup();
+    s.host.start();
+    const stranger = new FakeShim(join(s.r.folder, "Stranger.app"), () => true);
+    s.server.connect(stranger);
+    await until(() => expect(stranger.quits).toBe(1));
+    expect(stranger.quits).toBe(1);
+    expect(s.windows).toEqual([]);
+  });
+
+  it("refuses an app at its place whose running code is not what VibeField signed", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    const impostor = new FakeShim(shim.bundlePath, () => false);
+    s.server.connect(impostor);
+    await until(() => expect(impostor.quits).toBe(1));
+    expect(impostor.quits).toBe(1);
+    expect(impostor.requirements[0]).toMatch(
+      new RegExp(
+        `^identifier "${APP_INSTALL.BUNDLE_ID_PREFIX.replace(/\./g, "\\.")}[0-9a-f]{32}" and cdhash H"[0-9a-f]{40}"$`,
+      ),
+    );
+    expect(s.windows).toEqual([]);
+  });
+
+  it("refuses an app whose host file changed after it was written", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    writeFileSync(join(shim.bundlePath, "Contents", "Resources", APP_INSTALL.HOST_FILE), "{}\n");
+    s.server.connect(shim);
+    await until(() => expect(shim.quits).toBe(1));
+    expect(shim.quits).toBe(1);
+    expect(s.windows).toEqual([]);
+  });
+
+  it("refuses an app whose bundle on disk no longer verifies (a resource changed after signing)", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    writeFileSync(join(shim.bundlePath, "Contents", "Resources", "app.icns"), "another picture");
+    s.server.connect(shim);
+    await until(() => expect(shim.quits).toBe(1));
+    expect(shim.quits).toBe(1);
+    expect(s.windows).toEqual([]);
+  });
+
+  it("refuses a second process of an app already running", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    const twin = new FakeShim(shim.bundlePath, () => true, 4343);
+    s.server.connect(twin);
+    await until(() => expect(twin.quits).toBe(1));
+    expect(twin.quits).toBe(1);
+    expect(shim.quits).toBe(0);
+    expect(s.windows).toHaveLength(1);
+  });
+
+  it("ends the app when its window closes, and forgets it when it is gone", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    s.windows[0]?.window.close();
+    expect(shim.quits).toBe(1);
+    expect(s.host.running(keyOf())).toBe(false);
+  });
+
+  it("ends an app that got no window: it never stands in the Dock empty", async () => {
+    const s = await setup({ windowFails: true });
+    s.host.start();
+    const shim = await installedShim(s);
+    s.server.connect(shim);
+    await until(() => expect(shim.quits).toBe(1));
+  });
+
+  it("brings the app's window forward when its tile is pressed", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    shim.emit("activate", {}, true);
+    await until(() => expect(s.windows[0]?.window.focused).toBe(1));
+    expect(s.windows).toHaveLength(1);
+    expect(s.windows[0]?.window.shown).toBe(1);
+  });
+
+  it("opens an installed app in its tile: launched when it is not running, brought forward when it is", async () => {
+    const s = await setup();
+    s.host.start();
+    const shim = await installedShim(s);
+    expect(await s.host.open(refOf("Trip Planner"))).toBe(true);
+    expect(s.launched).toEqual([s.writer.record(keyOf())?.path]);
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    expect(await s.host.open(refOf("Trip Planner"))).toBe(true);
+    expect(s.launched).toHaveLength(1);
+    expect(s.windows[0]?.window.focused).toBe(1);
+    // an app not installed opens as any app does
+    expect(await s.host.open(refOf("Other", OTHER_APP_ID))).toBe(false);
+  });
+
+  it("composes the door: Install opens the new app in its tile, Remove ends it and trashes it", async () => {
+    const s = await setup();
+    const told: boolean[] = [];
+    const door = composeInstalledApps({
+      writer: s.writer,
+      host: s.host,
+      staysOpen: { installed: async (_ref, installed) => void told.push(installed) },
+      setTimer: () => () => undefined,
+    });
+    const ref = refOf("Trip Planner");
+    expect(door.state(ref)).toEqual({ state: "available" });
+    expect(await door.installApp(ref)).toEqual({
+      ok: true,
+      state: { state: "installed", name: "Trip Planner" },
+    });
+    await until(() => expect(s.launched).toHaveLength(1));
+    const record = s.writer.record(appInstallKey(ref.target));
+    if (record === undefined) throw new Error("not installed");
+    const shim = new FakeShim(
+      join(s.r.folder, "Trip Planner.app"),
+      (asked) => asked === codeRequirementOf(record),
+    );
+    s.server.connect(shim);
+    await until(() => expect(s.windows).toHaveLength(1));
+    expect(await door.removeApp(ref)).toEqual({ ok: true, state: { state: "available" } });
+    expect(shim.quits).toBe(1);
+    expect(s.r.trashed).toHaveLength(1);
+    expect(told).toEqual([true, false]);
+    // a malformed ask is refused, never thrown
+    expect(
+      await door.installApp({ target: { kind: "page" } } as unknown as AppInstallRef),
+    ).toMatchObject({
+      ok: false,
+      refusal: "failed",
+    });
+    door.dispose();
+    expect(s.server.stopped).toBe(1);
+  });
+});

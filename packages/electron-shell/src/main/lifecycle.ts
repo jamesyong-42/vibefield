@@ -95,6 +95,10 @@ export function installLifecycle(opts: {
    * recovers nothing, and a bundle born from then on starts held. It stops nothing. Late-bound by the caller, like
    * `getQuitGate`; absent = nothing to hold. */
   holdPairs?: () => void;
+  /** IN-4 (2026-12-03) — a second start that only an installed app asked for (its `ElectronAppShimHostArguments`): the
+   * app connects to this VibeField by itself, so the primary window is not revealed for it. Absent = every second start
+   * reveals it. */
+  quietSecondInstance?: (argv: readonly string[]) => boolean;
   /** AL-3 — a session was born during the quit and the person kept the app: give it back (the update abort's restore:
    * the registry's shutdown cancelled, the tray's `quitting` cleared, the primary window reopened). */
   onQuitAborted?: () => void;
@@ -130,7 +134,14 @@ export function installLifecycle(opts: {
     onTeardownError: (error) =>
       logger.error("desktop.lifecycle.teardown_failed", "Electron shell teardown failed", error),
   });
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event: unknown, argv: unknown) => {
+    if (opts.quietSecondInstance?.(Array.isArray(argv) ? (argv as string[]) : []) === true) {
+      logger.info(
+        "desktop.lifecycle.second_instance_quiet",
+        "A second start for an installed app was routed; the app connects by itself",
+      );
+      return;
+    }
     logger.info("desktop.lifecycle.second_instance_received", "A second app instance was routed");
     void opts.openPrimaryWindow().catch((error) => {
       logger.error(
