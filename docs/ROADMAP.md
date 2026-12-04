@@ -2053,13 +2053,18 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   (a stage draws about 60 a second, reads a face's ground on change, Chat's layer as wide as its faces: the renderer
   −31%, the GPU process −35%, the layer's pixels −75% with a thread open), LG-1 (the liquid glass on the line, the
   package circle, the closed name pill and the Peek's circle, at the Line tier's cost).
-- In build, not landed: GP-5a (the star's shader in WGSL and a WebGPU renderer, equal to the engine within 1 of 255
-  on this Mac) → GP-5b (a canvas a live face on one device in a worker; stills made off the main thread; the flat
-  star without WebGPU). GP-6 (ICE's host pass, petition I63: designed; I63-a…c building in the lane's ICE clone) →
-  an ICE release → the EL8 → the at-work layer's port (its shader to WGSL, its overlay canvas and its reflector
-  retired).
-- Next after those: the lab's desk scene (the at-work marks, before and after the port); the night's and the hatch's
-  engine (`star-spark.js`) last.
+- Landed 12-04 (M606): GP-5 (the star's shader in WGSL with a hash every device rounds alike; a canvas a live face
+  on one WebGPU device in a worker; stills made by it; the flat star without WebGPU: the main thread −50%, the
+  layer's pixels −97%, the processor in all a little MORE), GP-6 (ICE 0.24.0's host pass, petition I63, by the EL8
+  of 12-04; the desk's at-work marks drawn in the desk's own frame, the WebGL2 overlay retired), GP-6f (a token's
+  colour read in the built stylesheet's spellings: the marks and the cards' press had stood without their colours
+  in every build), GP-7 (GitHub's `verify`: the catalog's test rows mount one section each; fieldd's race), and the
+  lab's `desk` scene.
+- **Next, by what M606 measured:** a mark at work is now the window's dearest GPU piece (about 28% of a core above
+  the floor for one agent reading on one object; §9). Its mend is upstream: ICE's kept copy of the resting desk
+  (I63-d), and a loop that does not step on display frames where nothing is due.
+- After it: the marks in ICE's copy and hand targets; the night's and the hatch's engine (`star-spark.js`) and the
+  desk's at-work star onto the WebGPU engine; the phone's Metal port takes the precise hash.
 
 ## 3 Next — queued, in order
 
@@ -2573,7 +2578,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 **Gates (to the fixer's docket, each re-checked)**
 - `pnpm siblings:pin` writes a lock layout biome refuses · a fresh-lane smoke exits 1 in 22 s with no reason line · the smoke shot directory is shared by every lane · `capture:godview` timed out once in four.
 - The sibling 5 s waits need a read now that item 77 placed its own: AttachmentOverTheDoorTests :618 and :352, AttachLogTests :203, LanesOverTheDoorTests :262 (`apps/ios/VibeFieldKit/Tests/FieldTerminalTests/`) — item 77's review.
-- smoke:canvas is red at main on a desktop: MORE and AT WORK's eight in every run on two Macs (2026-11-30: a test Mac with its screen unlocked and its display held on; James's Mac unlocked with the display on for the control, locked with it off for the later runs), NOTE and HN-3 coming and going; DK-11 once, on WO's line, claimed by nobody — LANDED "WO (mend C)".
+- smoke:canvas is red at main on a desktop: MORE in every run on two Macs (2026-11-30: a test Mac with its screen unlocked and its display held on; James's Mac unlocked with the display on for the control, locked with it off for the later runs), NOTE and HN-3 coming and going; DK-11 once, on WO's line, claimed by nobody — LANDED "WO (mend C)". **AT WORK's eight closed at M606 (2026-12-04):** their cause was a colour reader that refused the built stylesheet's eight hex digits (GP-6f); green in the lane's gates since. HN-3 was red in 3 of the lane's 4 canvas runs of 2026-12-04.
 - DOWN-GONE read another document across a window's reload once (a test Mac, WO's tip before C4): not found; the row reads `across` since C5 — LANDED "WO (mend C)".
 - DROP (smoke:canvas) reads the desk's pick once, before the tick that fills its spatial index: on James's Mac seen only with the display off (3 of 3 runs: WO's tip once, BP's line twice, 2026-11-30), never with it on (0 of 2: WO's line once, main once); once on a test Mac before WO mend C; the mend is a wait for the pick to answer the note, and with it a `?.` in DOWN-GONE's reading (two uncaught lines in the smoke's own log) — LANDED "WO (mend C)".
 - smoke:phone (row 33) and smoke:profile's seed (row 31) are changed by WO mend C and not run — LANDED "WO (mend C)".
@@ -2593,8 +2598,14 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - `.github/workflows/verify.yml`'s step name still says "Build rosettad and the Ghosttea renderer from their pinned siblings".
 - DESIGN.md's own owed lines: the catalog's replica specimens (the catalog slice: it mounts the shipping view) and §8's uninstall words, doc first.
 - Code comments (code lanes): `GodviewDeck.tsx:2327` (re-locate the audit's second line, cited as :2360 at the audit's base) · `terminal-pool.ts:620` (0.13.7, no `prepare()`) · `smoke.ts:9213` (DS-4e's path) · `lab-switches.ts:22` · `plugin-sdk/src/canvas.ts:5-7` · `window-policy.ts:15` · `build-widget.ts:7` · `HomeScreen.swift:20-22` · `TESTFLIGHT.md:212`.
-- GP: the lab has no scene for the at-work layer (its catalog plate stood in its DOM form in the lab's window); GP-1's
-  figures are one Mac's, an M1 Max at 120 Hz, read with other lanes building beside the run (paired, every row clear).
+- GP: every figure is one Mac's, an M1 Max at 120 Hz, read with other lanes building beside the run (paired, every row
+  clear unless said). The desk scene's desk is light (three notes): a busy desk under a moving mark was not measured.
+  The old-against-new read of the marks used a scratch scene of the old overlay on main (the lane's `control`,
+  branch `gp/scratch-overlay-lab`, never landed). ICE's loop steps on every display frame while a host pass is due
+  within a pace (120 steps for 60 draws on this display). The at-work stills on Dawn are drawn and not blessed. The
+  cards' printed stock and lamp, on in a build since GP-6f, have not been looked at by eye in a build.
+  `minimumReleaseAgeExclude` keeps `'@vibecook/ice@0.24.0'` until 2026-12-05T05:56:30Z: a one-row commit drops it.
+  GP-7's mend of GitHub's `verify` is proven only by GitHub's own run after the push.
 - LG: a wearer snaps from the Line tier to its lens when a size change settles (the name pill eases its tint, the
   line and the circles do not); `docs/UI_SYSTEM.md`'s catalog list names the liquid glass's plates since LG-1g.
 - `smoke:capture-webrtc` was red on main's product code and on lane gp alike on 2026-12-04, with James at the Mac
@@ -2715,7 +2726,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | HR — one road for agent history | LANDED 2026-11-30 (HR-D1…D31 ruled 11-26, none open: at the lean, in James's own words (HR-D8 neither option put to him, HR-D10 not the lean) and on the page (HR-D28 (b)); HR-Q1…Q34 at the leans): HR-V0…V5, V5b, V7, V8 and the three EL8s, M587…M601 (`94f2c25e3f` … `1d3766ea66`); HR-V6 designed and held (§2's HR block) | `thinking-history-refactor.md` and `history-refactor/seams.md` (filed under `draft/` at the land); DESIGN.md §8/§9; DECISIONS HR | HR-V6 at James's word that the phone runs HR-V7's build · the ceiling's follow-ups · rosetta's Atlas check · the corners in §9 |
 | SG — the session mark | LANDED 2026-12-01 (SG-D1 A, SG-D2 (a), SG-D3 (a), ruled on the page *The Session Mark*): SG-1…SG-5, M602 | DESIGN.md §13 "The session family", "The session act"; DECISIONS SG | the empty pane launcher's resume from the host (puppeteer-views, then its EL8) · the phone's video play disc (§6) |
 | DV — where agents live | LANDED 2026-12-01 (DV-D1…DV-D4 A, ruled on the page *Where Agents Live*): DV-1…DV-6, M603 | DESIGN.md §8 "The Devices map — the frame's third popup", "By machine", "The phone's corner"; DECISIONS DV | the two-desktop run · *The Device Mark*'s forms through the `machine` seam · the column's pills past the room · the phone's sheet map (§6) |
-| GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605) | DESIGN.md §2.10; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | GP-5 (the star on WebGPU) · GP-6 (the at-work marks in ICE's frame, petition I63) |
+| GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605); GP-5, GP-6, GP-7 landed 12-04 (M606) | DESIGN.md §2.10, §8; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | what a mark at work costs (GP-D5: ICE's I63-d) · the night's and the hatch's engine |
 | LG — the liquid glass | BUILT; LG-1 landed 12-03 (M605) | DESIGN.md §5 "The liquid glass"; DECISIONS LG | James's eye on it in the app; the tint and the settle's snap |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
@@ -2851,15 +2862,20 @@ D-1 and D-10, he ruled A the same morning (DECISIONS' compact row). What stays o
 16. **The liquid glass's look (LG-1, M605).** Built at starting numbers: the tint 46% by day and 52% by night, the lens's
    blur 3, saturation 1.4, a 14 px rim. By night much more colour comes through than the Line tier's 94% let. Lean: look
    at it in the app over a real desk, then move the two tints; nothing else.
-17. **A face at rest (GP-1, M605).** A thread's head keeps one live face drawing 60 times a second for as long as the
-   thread stands, about 4.5% of a core in the renderer and 7.5% in the GPU process, the spark asleep or not. Lean: a
-   face whose status is at rest draws 30 a second, as the phone does in Low Power Mode; the faces at work keep 60.
-18. **Faces without WebGPU (GP-5b, in build).** The star on WebGPU keeps no WebGL2 path for faces: a window without
-   WebGPU shows the flat star, as a window without WebGL2 does today. Lean: yes, as the desk already needs WebGPU.
-19. **One face on every device (GP-5a, in build).** The engine's shader hash takes a `sin` at arguments near 10⁴, which
-   GPUs round differently: this M1 Max and the M4 test Mac draw a spark's glint, glow noise, wiggle and props
-   differently from the same rows, in the WebGL2 engine and the phone's Metal port alike (it is why the stills' goldens
-   are host-bound). The WebGPU port can reduce that `sin` precisely and then draws the golden's face on any host (58 of
-   58 stills inside the bound on this Mac, in the builder's experiment). **RULED 2026-12-03 (James, typed: "i agrre
-   with the lean"):** yes in the WebGPU port (GP-5a2, in build) and then in the phone's; the vendored engine's file
-   stays byte for byte. Kept here until GP-5 lands and DECISIONS' GP row takes it.
+17. **A face at rest (GP-1, M605; GP-5, M606).** A thread's head keeps one live face drawing 60 times a second for as
+   long as the thread stands, the spark asleep or not. Since GP-5 that is the worker's work: the main thread is nearly
+   free of it, and the GPU process still holds about 9% of a core for it. Lean: a face whose status is at rest draws
+   30 a second, as the phone does in Low Power Mode; the faces at work keep 60.
+18. **Faces without WebGPU (GP-5b, M606).** The star on WebGPU keeps no WebGL2 path for faces: a window without
+   WebGPU shows the flat star, as a window without WebGL2 did. Built so. Lean: keep it, as the desk already needs
+   WebGPU.
+19. **What a mark at work may cost (GP-6, M606; DECISIONS GP-D5).** One agent reading on one desk object holds about
+   28% of a core above the floor on this Mac (the renderer 12, the GPU process 16) for as long as it reads: a moving
+   mark redraws the whole desk about 60 times a second. The old overlay held about 19%; the still DOM form a built
+   app showed until GP-6f held nothing. Lean, in order: ICE keeps a copy of the resting desk so a moving mark is a
+   blit and the marks (I63-d, upstream); until it ships, the ink moves at 30 a second (DESIGN.md §6 first), about
+   half the cost; and the loop stops stepping on display frames where nothing is due.
+20. **The cards' print and the marks' motion in a built app (GP-6f, M606).** A built app now shows what a development
+   run always showed: the hand's cards on their printed stock with a lamp on the one picked up, and the at-work marks
+   moving. Both had been off in every build by one reader's bug. Lean: look at a packaged build once; nothing to rule
+   unless the look is wrong.

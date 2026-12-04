@@ -71876,6 +71876,8 @@ control worktree of main on Electron 43.1.1 beside it. The comments at source da
 
 **2026-12-03 (James's day; 2026-12-04 by UTC) · on local main: `8bff05d03` and `fdfe1a1d8` (GP-0, the lab), `6c77a9bbc` (GP-1),
 `23c12e7a8`…`b1029e767` (LG-1a…LG-1g) and these records, a fast-forward of `3f0738e0e` (M604). NOT pushed.**
+> **Correction (2026-12-04, at M606's records):** "NOT pushed" was true when this was written and for an hour after. VF-PM pushed it
+> the same night: push 174, 2026-12-04 04:30:12Z, `origin/main` at `6faba42c49f9`.
 Asked by James in one session on 2026-12-03, after a day's research with him on Electron and Apple's glass: "there are
 many pieces in our ui that renders with webgpu and they are scattered in many places … i'm thinking about combine them
 into one top chrome layer webgpu canvas to reduce gpu resouce usage"; then "any ideas on further optimize these", and
@@ -71952,3 +71954,133 @@ cherry-pick), with a control worktree at GP-0 beside it as the base arm of every
   ruling of 2026-12-03, so every device draws one face, ROADMAP §9; then a canvas a live face on one device in a
   worker) and GP-6 (a host pass in ICE, petition I63, for the desk's at-work marks: designed, its ICE slices building
   in the lane's own clone).
+
+## GP — the spark's faces on WebGPU in a worker, the desk's at-work marks in the desk's own frame (ICE 0.24.0, I63), and CI's verify mended (M606)
+
+**2026-12-04 · on local main: `f4db400af` (the EL8 to ICE 0.24.0), `950d97da2`…`1f2a54747` (GP-5a, GP-5a2, GP-5a3),
+`7b7286be4`…`1e89532d5` and `c0f0d6912` (GP-5b), `6fae26c2a` and `3b6613686` (GP-5c), `1d65b4550` (GP-0), `ecb7a255d` and
+`c8f394ad4` (GP-7), `4f57157bf`…`5cd0f2621` (GP-6c), `9100010e6`…`10a002021` (GP-6e), `eb4bdb3e7`…`f7cf35f35` (GP-6f),
+`71df83519` (GP-6g) and these records, a fast-forward of `6faba42c49f9` (M605). The push is VF-PM's, after the test Mac's whole verify; its
+number is its own record.**
+The rest of James's ask of 2026-12-03 ("now help me implement this and measure before after performance, you land the
+critical works, and let opus subagents work on other tasks in parallel"), after M605's first part: the star on WebGPU
+(his "port spark engine into offscreen WebGPU") and the at-work marks in the canvas engine (his "i think they should
+belong to canvas engine"). On the star's host-dependence he typed "i agrre with the lean" (GP-D4). The lane:
+`/Volumes/SamsungRed/lanes/gp` (branch `gp/land`); the lead landed the joins, the measurements and the mends, and
+eight Opus builders built the slices, a worktree each, joined by cherry-pick.
+
+- **ICE 0.24.0, petition I63, a host's pass** (upstream, public). Designed and built in the lane's own clone by two
+  builders: a host's own drawing inside the desk's frame, over every object and the rulers, under the desk's marks
+  and the drawer, on the desk's device with the root slot's mat, told each target's camera, size and clock, woken and
+  paced by its own `due`, struck after three throws, ended with the desk
+  (`DeskLayerHandle.hostPass(program)`). VF-PM opened pull request #18, merged it (`7718900d796c`) and cut the
+  release (`79fe36ca100e`; ICE main and `v0.24.0` at `d43480ed2c5f`) from a packet a third builder derived from
+  0.23.0's, under James's standing word on upstream releases; `@vibecook/ice@0.24.0` stands on npm since
+  2026-12-04T05:56:30Z (James, typed to VF-PM at 05:57Z: "ice published"). Deferred there and said: I63-d, a kept
+  copy of the desk under a moving host mark.
+- **The EL8** (`f4db400af`, one commit): the pin in its three places (preflight's expectation, the overrides row with
+  its dated note, `minimumReleaseAgeExclude`), `siblings.lock.json`, the lock by install, fieldd's 13 ICE1 probe
+  fixtures regenerated, ROADMAP's ICE rows. `pnpm check:deps` one copy each; `pnpm still` 20 of 20 byte for byte.
+  **Owed: a one-row commit that drops `'@vibecook/ice@0.24.0'` from `minimumReleaseAgeExclude` after
+  2026-12-05T05:56:30Z.**
+- **GP-5, the spark's faces on WebGPU** (DESIGN.md §2.10, amended first). The engine's shader translated to WGSL
+  function for function (`packages/design-kit/src/spark-face/gpu/`), a renderer that draws any number of faces from
+  one buffer of rows, and ONE worker with ONE low-power device a window, made at the first face that needs it: each
+  LIVE face has a small canvas of its own in its own box (1.5 times the box, so a hop or a prop is whole), drawn by
+  the worker about 60 times a second while it is on screen; stills are drawn by the same worker, come back as
+  pictures and are kept by key (256). The WebGL2 stage, its window-sized layer, its per-frame page reads and the
+  stills' canvas retired; `vendor/sparks.js` is byte for byte and its CPU side runs in the worker. Without WebGPU, an
+  OffscreenCanvas or the worker, a face is the flat star, said once in the log; a lost device is a new generation,
+  twice in ten seconds the flat star. At most 64 faces are live in a window.
+  - **One face on every device (GP-D4).** The shader's hash took a `sin` near 10⁴, which GPUs round differently (it
+    is why the stills' goldens were host-bound). The port reduces that `sin` precisely and makes its argument one
+    `fma`: the same rows draw the same face on any device. 58 of 58 golden stills inside the bound on this Mac; no
+    second host was read. The WebGL2 engine (the night, the hatch, the desk's at-work star) and the phone's Metal port
+    still differ host to host.
+  - **Measured** against main (GP-1's stage) on the display, Chat with a thread open, five rounds, every row clear
+    of the null arm (`perf/ab-faces-2-shown`): the main thread 22.6 to 10.3 ms a second (−50%), script 9.0 to 1.2
+    (−85%), the layer 1.03 to 0.03 megapixels (−97%); the renderer PROCESS 5.07% to 5.68% of a core (+0.6, the
+    worker is in it) and the GPU process 7.50% to 8.99% (+1.5). So it frees the main thread and the memory, and costs
+    a little MORE processor in all. Said to James as that.
+  - **GP-5c, found by the measurement.** The first paired run read the GPU process at −83% with no canvas on the
+    page: the page had thrown (React's "Maximum update depth exceeded"). A face read its ground from its OWN box,
+    which wears the opaque fill while it waits for a still; with stills now asynchronous the ground flipped between
+    the fill and the real surface, each keying a different still, in layout effects without end. A face reads its
+    ground from behind its box and keeps the picture it shows while the next is made. The unit fakes had keyed stills
+    by seed and status alone. `1d65b4550`: the lab refuses a launch whose page threw or lost its scene.
+- **GP-6, the desk's at-work marks in the desk's own frame** (DESIGN.md §8, §5, §6, §2.10, amended first). The
+  marks' shader in WGSL over storage rows and their pass (`at-work-wgsl.ts`, `at-work-pass.ts`), asked of the desk at
+  its first mark (`at-work-desk.ts`), drawn inside ICE's frame, paced by their own `due`, woken by the pass's door;
+  the WebGL2 overlay canvas, its own frame loop, its reflector's placement and the GLSL retired. The mark takes the
+  mat's own light where it lies (the constant 0.71 retired with the overlay). The DOM form stands where the pass
+  cannot draw. A spark's live star keeps its own WebGL2 stage over the desk (the design's option A).
+  - **R7, old against new**: at full light the pass is the overlay to 2 levels of 255 by day and 6 by night, none
+    past 8; at the overlay's shipped 0.71 the old mark is about 4.5 levels darker, which is the change meant.
+  - **GP-6f, found by the landing gates.** The canvas smoke's AT WORK rows had been red at main in every run since
+    2026-11-30 (ROADMAP §6), the mark "in the dom form". With the marks in the desk's frame the layer's record said
+    why: the pass was ready and "the root does not spell the marks' tokens yet". The marks and the cards' press read
+    their colours off the root's tokens as text, and the reader (`colourOf`) knew hex of three and six digits and the
+    rgb function alone; the BUILT stylesheet is minified and spells a colour with an alpha as eight hex digits
+    (`--vf-sticker-cut` is `#0000001f` there, `--vf-card-press-deboss` `#14240e29`). So in a build the marks stood in
+    their DOM form for good, and the cards' press had no colours: no printed stock and no lamp. `colourOf` reads four
+    and eight digits. **A person will see this in a packaged app: the hand's cards get their printed stock and a
+    picked-up card its lamp, as a development run shows them. Not yet looked at by eye in a build.** How long it
+    stood was not read (the marks have read an alpha token since 550b, 2026-11-25; the press since item 403,
+    2026-11-13). Two of the switch's smoke rows held guesses about the engine and were corrected with tests: a desk
+    with no device answers `ended` to the pass (harmless); and a reading row is held on what is PRESENTED (the pass's
+    draws and the desk's submits), since ICE's loop steps on every display frame until three quiet steps in a row.
+  - **What a mark at work costs, measured** (the lab's `desk` scene, GP-6e, read apart by GP-6g's `&marks=`; on the
+    display, 1440×900 at 2×, 120 Hz). One root, three rounds (`perf/desk-2-shown`): a blank window took the main
+    thread 25 ms a second, the renderer 5.3% of a core and the GPU process 2.9%; the desk with three notes and NO
+    mark the same (26, 5.4%, 2.8%); the three marks in their DOM form the same (25, 4.9%, 2.7%); ONE reading mark
+    drawn by its pass 114 ms, 17.3% and 17.7%; all three with a spark's live star 135 ms, 19.5% and 21.0%.
+    Old against new, paired, five rounds (`perf/ab-desk-1-shown`; the base arm is a scratch scene on main, never
+    landed: the OLD overlay at the window's size over the plate's stand-in mat, with the reader's fix so it engages
+    in a build): for one reading mark the main thread 53.9 to 109.2 ms a second (+103%), the renderer 10.5% to 17.7%
+    (+7.2 points), the GPU process 16.9% to 18.5% (inside the null arm); for all three with the star the main thread
+    65.6 to 141.3 (+97%), the renderer 12.5% to 20.3% (+5.1), the GPU process 28.8% to 21.6% (−8.0) by day and 32.9%
+    to 21.9% (−11.3) by night. **So in the desk's frame the marks take the GPU process no more for one mark and a
+    quarter to a third less with a live star (one WebGL2 context fewer), the renderer about half as much again and
+    the main thread twice; in all, about the overlay's processor on this light desk.** The cause is the one the
+    design named as its risk (probe P1): a moving mark redraws the whole desk about 60 times a second, and ICE's
+    loop steps on every display frame meanwhile. NOT measured: a busy desk, where the pass's cost grows with the
+    desk and the overlay's did not. And either form is dear: one agent reading on one object holds about 28% of a
+    core above the floor by its pass (the overlay about 19%) for as long as it reads, where a built app's still DOM
+    form held nothing. It is now the window's dearest GPU piece (DECISIONS GP-D5, ROADMAP §9).
+- **GP-7, GitHub's `verify`, red at main since 2026-12-01.** Read at source from the two failed runs' logs: four
+  rows of `design-system.test.tsx` each rendered the WHOLE catalog page in happy-dom (42,152 elements, about 850 MB,
+  computed-style walks that grow with the square of the page) and passed 120 s on GitHub's runner; each row now mounts
+  the one section it reads. `agent-index-search.test.ts`'s red was a real race (a fresh root's enrollment reload
+  landing in a row's request window): the row waits for the ready's own seed. **Not proven until GitHub's own run
+  after the push.**
+- **Ran at the landed code tip `71df83519`:** `pnpm verify` whole (`logs/verify-8.log`: exit 0 in 336 s, the Mac's
+  1-minute load 56 at its start, no sleep). The landing gates (`pnpm gate:landing`), the whole list at `d98e3d045`
+  (`logs/gate-4`, 08:45–09:14Z; the three commits after it are a smoke picture's place, a comment and the lab's scene
+  arms): 15 ok (`still` 20 of 20, `smoke`, `smoke:canvas:no-gpu`, `smoke:canvas:no-webgpu`, `smoke:kind-faults`,
+  `smoke:plugin-restart`, `smoke:plugin`, `smoke:godview:no-record`, `smoke:chat-night`, `smoke:first-run`,
+  `smoke:terminal-door`, `smoke:terminal-direct`, `smoke:bundled`, `smoke:market`, `smoke:capture-webrtc`).
+  `smoke:canvas` RED at two problems, both main's own: MORE (every run at main, ROADMAP §6) and HN-3 (comes and goes
+  at main; 3 of the lane's 4 runs this day); **every AT WORK row green, for the first time since the rows were
+  written**, and green again alone at `71df83519` (`logs/at-work-look-2.log`; its night picture, the mark standing,
+  looked at: `perf/at-work-look/item-550-at-work-night.png`). `smoke:pages` BLIND (no engine source set, as at
+  M604). `smoke:godview` red once at a focus row ("the shell's pane focused again", input at the Mac 19 s before the
+  run) and green alone at `71df83519` (`logs/gate-5`). `smoke:studio` RED, and red on main's own
+  code as well: twice in the lane's runs at two different waits (09:10Z "the product to apply Studio's canvas ground
+  timed out"; 10:09Z "Studio's native show notification timed out after 45000ms"), then back to back at 10:46Z on the
+  control at `6faba42c4` and on the lane at `71df83519`, both at the second problem, the Mac's load 27 and nobody at
+  it for 85 minutes (`logs/studio-ab-control`, `studio-ab-lane`). It was green in the lane's run of 08:15Z
+  (`logs/gate-2`) and at M605. Not the lane's; not placed further.
+- **Reds on the way, each placed or said:** the whole verify at `10a002021` was red once at fieldd's
+  `secret-store-child.test.ts` ("keeps a profile's server values whole when the keychain does not answer"), with
+  another lane's Xcode and cargo builds beside it (the Mac's 1-minute load 57 to 147); the row alone passed 3 of 3 and
+  the whole verify was green on the next run at the same tip (`logs/verify-5.log`, `verify-6.log`). The lane touched
+  nothing it reads. One before it at `c0f0d6912` was red at fieldd's suite too, under a load of 338, its row not found
+  in the log (`verify-4.log`). And the whole verify at `d98e3d045` was red at field-app's suite, the lane's own: the
+  press's no-hex row (`ui-system-boundaries.test.ts`) at a comment GP-6f had written, mended in `f7cf35f35`; that
+  run's log holds no row of the suite at all (it ends inside vitest's start, under a load of 201), so whether it also
+  died for a reason of its own is not known (`verify-7.log`).
+- **Not done, said so nobody waits:** the marks in ICE's copy and hand targets (a held frame draws them in the
+  presented frame only); the sticker atlas as the star's texture; ICE's I63-d; the night's and the hatch's engine
+  (`star-spark.js`) and the desk's at-work star stay on WebGL2; the phone's Metal port has not taken the precise hash;
+  the at-work stills on Dawn (`at-work.dawn.test.ts`) are drawn and NOT blessed as goldens; petition I63's row in
+  `draft/petitions/README.md` is not written by this lane (the lane commits no `draft/`).
