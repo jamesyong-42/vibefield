@@ -1138,6 +1138,44 @@ describe('the ink at work is no gesture (DESIGN.md §6 "At rest", GP-8)', () => 
     }
   });
 
+  it("is no gesture while the ink eases from one work to the next: a turn from open to reading, reading to acting, and to rest", () => {
+    const open = hold(land([row("a", "open", 1)]), [row("a", "open", 1)], 16, 1_000);
+    expect(open.moving).toBe(false);
+    // the turn: the ink's speed, wet, sheen and glow ease to reading's over about two seconds
+    const turned = stepAtWork(open, at([row("a", "reading", 2)], 1_016));
+    expect(agentOf(turned, "a").settled).toBe(false);
+    expect(turned.moving).toBe(true);
+    expect(turned.gesture).toBe(false);
+    let state = turned;
+    for (let t = 1_032; t <= 1_700; t += 16) {
+      state = stepAtWork(state, at([row("a", "reading", 2)], t));
+      expect(state.gesture, `reading, ${t}`).toBe(false);
+    }
+    expect(agentOf(state, "a").settled).toBe(false);
+    for (let t = 1_716; t <= 2_400; t += 16) {
+      state = stepAtWork(state, at([row("a", "acting", 3)], t));
+      expect(state.gesture, `acting, ${t}`).toBe(false);
+    }
+    for (let t = 2_416; t <= 6_000; t += 16) {
+      state = stepAtWork(state, at([row("a", "paused", 4)], t));
+      if (t < 2_480) continue; // the pause's own quieting is a seat's, below
+      if (!state.moving) break;
+    }
+    expect(state.moving).toBe(false);
+  });
+
+  it("is a gesture while a sticker lifts to ask, until its seat has settled", () => {
+    const open = hold(land([row("a", "open", 1)]), [row("a", "open", 1)], 16, 1_000);
+    const asking = stepAtWork(open, at([row("a", "needs-you", 2)], 1_016));
+    expect(agentOf(asking, "a").seatSettled).toBe(false);
+    expect(asking.gesture).toBe(true);
+    // the lift and the ask have eased in: the ring is out and nothing else moves
+    const out = hold(asking, [row("a", "needs-you", 2)], 1_032, 2_000);
+    expect(agentOf(out, "a").seatSettled).toBe(true);
+    expect(out.moving).toBe(true);
+    expect(out.gesture).toBe(false);
+  });
+
   it("is a gesture while a mark arrives, and while it leaves", () => {
     const arriving = stepAtWork(undefined, at([row("a", "reading", 1)], 0));
     expect(arriving.moving).toBe(true);

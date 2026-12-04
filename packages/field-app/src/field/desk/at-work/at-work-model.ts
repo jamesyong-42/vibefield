@@ -457,6 +457,9 @@ export interface AtWorkAgent {
   readonly shiver: number;
   /** every eased value stood at its target after this step */
   readonly settled: boolean;
+  /** GP-8 (2026-12-04): the SEAT's eased values stood at their targets (the ask, the lift, the quiet, the seat's
+   * place): what is still easing, if anything, is the ink's own (its glow, wet, speed and sweep), a long motion */
+  readonly seatSettled: boolean;
 }
 
 /** One object's marks, and what the model keeps for its next frame. */
@@ -654,6 +657,7 @@ function born(
     opacity: whole,
     shiver: 0,
     settled: false,
+    seatSettled: false,
   };
 }
 
@@ -837,16 +841,18 @@ function stepAgent(a: Mut<AtWorkAgent>, input: AtWorkInput, dt: number, to: Targ
     a.rank = approach(a.rank, to.rank, dt, T.seat, EPS.unit);
     a.off = approach(a.off, to.off, dt, T.seat, EPS.unit);
   }
-  a.settled =
-    a.glow === glowTo &&
-    a.wet === target.wet &&
-    a.speed === target.speed &&
-    a.sweep === target.sweep &&
+  a.seatSettled =
     a.ask === askTo &&
     a.lift === target.ring &&
     a.quiet === quietTo &&
     a.rank === to.rank &&
     a.off === to.off;
+  a.settled =
+    a.seatSettled &&
+    a.glow === glowTo &&
+    a.wet === target.wet &&
+    a.speed === target.speed &&
+    a.sweep === target.sweep;
 
   a.shiver = 0;
   const t = a.tFail === null ? Number.POSITIVE_INFINITY : now - a.tFail;
@@ -1019,7 +1025,8 @@ function agentGesture(a: AtWorkAgent, now: number, rm: boolean): boolean {
   if (!a.present) return a.tOut !== null && !a.done;
   if (rm) return now - a.tIn < M.drawMs / 2;
   if (now - a.tIn < Math.max(M.drawMs, M.popMs)) return true;
-  if (!a.settled) return true;
+  // a sticker's lift, its ask, a pause's quieting, a seat's move: short eases, each a gesture
+  if (!a.seatSettled) return true;
   const crewing = a.crewWant === 1 ? M.crewGrowMs : M.crewWithdrawMs;
   if (a.tCrew <= now && now - a.tCrew < crewing) return true;
   if (a.row.state === "failed" && a.tFail !== null && now - a.tFail < M.shiverMs) return true;
@@ -1027,13 +1034,13 @@ function agentGesture(a: AtWorkAgent, now: number, rm: boolean): boolean {
 }
 
 /** Whether one of the two LONG motions runs on this agent's mark (GP-8): the ink at work (the wet stretch, its sheen
- * and the foil's band move with the marks' clock for as long as the work does, and while they ease to rest after it),
- * or a ring out from a sticker that waits for you (drawn while it lasts, 2.2 of every 2.4 s; between rings a timer
- * wakes the layer, `wakeAt`). Each lasts as long as its cause, so its frames follow at the slower pace. Never under
- * reduced motion. */
+ * and the foil's band move with the marks' clock for as long as the work does; and its glow, wet, speed and sweep
+ * ease from one work to the next and to rest, about two seconds at every turn of a busy agent's row), or a ring out
+ * from a sticker that waits for you (drawn while it lasts, 2.2 of every 2.4 s; between rings a timer wakes the layer,
+ * `wakeAt`). Each lasts as long as its cause, so its frames follow at the slower pace. Never under reduced motion. */
 function longMotion(a: AtWorkAgent, eff: AtWorkState | null, now: number, rm: boolean): boolean {
   if (!a.present || rm) return false;
-  if (a.speed > 0 || a.wet > 0 || a.sweep > 0) return true;
+  if (!a.settled || a.speed > 0 || a.wet > 0 || a.sweep > 0) return true;
   return eff === "needs-you" && a.tNeeds !== null && ringInto(a, now) < AT_WORK_RING_LIFE_MS;
 }
 
