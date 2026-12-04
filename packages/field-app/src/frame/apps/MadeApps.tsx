@@ -44,7 +44,7 @@ import {
 import { ShelfIsland } from "./ShelfIsland";
 import {
   markShelfFavorite,
-  noShelfPicture,
+  shelfPictureOf,
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
@@ -110,7 +110,7 @@ export interface MadeAppsProps {
    * a served folder, a published app), each an icon, with its star and last open joined at the door. Null or absent:
    * none (no daemon asked, or no list read yet). */
   readonly catalog?: readonly ArtifactView[] | null;
-  /** AP-3's port for an app's dealt picture (AP-2's dealt icons): none until it is wired (`noShelfPicture`). */
+  /** an app's dealt picture (AP-2's dealt icons): the row's own address (`shelfPictureOf`), or a fixture's */
   readonly pictureOf?: (view: ArtifactView) => string | undefined;
   /** A3's port for a page's globe (AP-D9 (a)): PB-2's `public` on its row, read tolerantly (`shelfPagePublic`), so
    * nothing wears it before PB-2 shares a page. */
@@ -176,7 +176,7 @@ export function MadeApps({
   connect,
   openLink = openInBrowser,
   catalog = null,
-  pictureOf = noShelfPicture,
+  pictureOf = shelfPictureOf,
   isPublic = shelfPagePublic,
 }: MadeAppsProps): ReactElement {
   const alone = connect !== undefined;

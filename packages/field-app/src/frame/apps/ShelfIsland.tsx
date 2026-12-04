@@ -11,12 +11,14 @@ import {
   useState,
 } from "react";
 import { ProjectMark } from "../../godview/work-column/WorkMarks";
+import { DealtAppIcon } from "./dealt-icons/DealtAppIcon";
 import { FavoriteStar } from "./FavoriteStar";
 import { MadeAppFallbackIcon } from "./MadeAppTile";
 import { madeAppInitial } from "./made-apps";
 import { ShelfGlobe } from "./ShelfMarks";
 import {
   SHELF,
+  SHELF_APP_ICON,
   SHELF_WORDS,
   type ShelfApp,
   type ShelfIslandModel,
@@ -224,20 +226,16 @@ export function ShelfAppIcon({
         }}
       >
         <span className="vf-shelf-app__icon">
-          {app.picture === undefined ? (
-            <MadeAppFallbackIcon
-              initial={madeAppInitial({ title: app.title, filename: "" })}
-              ink={app.ink}
-            />
-          ) : (
-            <img
-              src={app.picture}
-              alt=""
-              draggable={false}
-              decoding="async"
-              referrerPolicy="no-referrer"
-            />
-          )}
+          <DealtAppIcon
+            url={app.picture}
+            size={SHELF_APP_ICON}
+            fallback={
+              <MadeAppFallbackIcon
+                initial={madeAppInitial({ title: app.title, filename: "" })}
+                ink={app.ink}
+              />
+            }
+          />
           {app.live ? (
             <span className="vf-shelf-app__live" role="img" aria-label={SHELF_WORDS.serving} />
           ) : null}

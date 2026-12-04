@@ -2,6 +2,8 @@ import {
   AGENT_CATALOG_READERS,
   type AppTarget,
   ArtifactMarkTargetResult,
+  artifactDealtIconUrl,
+  dealtIconSizeFor,
   type ArtifactView,
   type IndexApp,
 } from "@vibefield/contracts";
@@ -107,10 +109,14 @@ export const SHELF_WORDS = {
   showFewer: "Show fewer apps",
 } as const;
 
-/** AP-3's port for an app's dealt picture (AP-2's dealt icons: `ArtifactView.icon` turned into an address): none until
- * it is wired, so §2.9's fallback squircle stands. */
-export function noShelfPicture(_view: ArtifactView): string | undefined {
-  return undefined;
+/** An app's icon on the shelf, in CSS px (DESIGN.md §8, the shelf's islands). */
+export const SHELF_APP_ICON = 60;
+
+/** An app's dealt picture on the shelf (AP-2's dealt icons): the address its row derives, at the served size that
+ * covers the icon at two device pixels a point. Undefined until the app's origin serves one, so §2.9's fallback
+ * squircle stands; the catalog and tests hand their own. */
+export function shelfPictureOf(view: ArtifactView): string | undefined {
+  return artifactDealtIconUrl(view, dealtIconSizeFor(SHELF_APP_ICON * 2));
 }
 
 /** Why an app's press opened nothing, before anything is asked (§9 "The shelf's islands"): its desktop is away, it is
