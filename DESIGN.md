@@ -8914,6 +8914,31 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       image, its declared slots painted from the object's props (the phone's finish, the pad's accent). A built-in
       kind's art lives with its window half (`agent-kinds/stickers`). A kind whose art is not served wears its paper
       alone.
+  - **What a session made, in the pane's other corner** (*added 2026-12-03, track AP, A6; AP-D7 (a), ruled on the
+    page Apps and Pages: "the tool stickers' paper, tilt and pile, mirrored to the left corner"*). The apps and the
+    pages a session made (the fold's rows whose session, or whose root, is the pane's: `index.apps.list`'s
+    `sessionIds`) are a **pile of stickers** on the pane's bottom-LEFT corner, the tool stickers' mirror, so the two
+    corners speak one language: what it uses on the right, what it made on the left.
+    - **The stickers.** The same paper as the tool stickers' (`--vf-sticker-edge`, the 1.5 edge
+      `--vf-pane-sticker-edge`, the cut and the cast). An app is its icon at 22 (`--vf-pane-sticker-size`): its dealt
+      picture, or §2.9's fallback squircle with its initial, the paper at corners of 6.5. A page is its preview cut
+      to 30 × 19, the page's top, at corners of 2.5 on paper at corners of 5; a page with no preview is the paper
+      with its initial in `--vf-pane-sticker-ink`. Each is turned by its place, −5°, 4°, −3°, 6°, as a hand sticks
+      them.
+    - **Where:** 7 in from the left side and 4 up from the foot, over the terminal's last rows; the newest nearest
+      the corner, each later one over a third of the one before, to its right; past three, the first two and a count
+      (**+2**) on the tool stickers' count paper. Nothing is reserved for it. A pane with nothing made wears none;
+      another desktop's pane wears its session's too, since the fold is the whole mesh's.
+    - **Touch:** pointing at the pile, or focusing it, shows its words above it in the tool stickers' capsule:
+      **3 pages · 1 app · made here**. **Pressing it fans it**: every sticker stands apart, 6 apart, upright and
+      lifted 2, over 200ms on the pop curve (none under reduced motion or with Godview's animations off), each a
+      button named for what it is, its words in the capsule as it is pointed at (**Release notes · page ↗**).
+      Pressing a sticker opens it, as the shelf opens it (a page by its open, a page held elsewhere by its link);
+      Esc, a press outside the pile, or pressing the fanned pile's foot again folds it.
+    - **History's conversation** wears the same pile in ④'s head, among the session's acts, since the room offers
+      its host no slot at the conversation's foot (a slot there is a petition to rosetta-room's host inputs, R12):
+      the pile is the act's face and pressing it opens its rows, **Made in this session**, one per thing — its
+      sticker, its title and what it is — and a row opens it.
   - **A run a Stop has not stopped** (track ST, ST-D4 (a); ruled by James on the board: the place
     at `ds-d4-place`, Accept, 2026-10-31 06:16:32Z, and the look at `ds-d4-look`, "Accept all
     three", 06:29:00Z, as VF-PM proposed them at 06:16Z and in the convention read of 06:26Z).
@@ -14470,6 +14495,12 @@ is not plain ASCII in its `xn--` form, so a look-alike never reads as the name i
   islands say "Nothing from your agents yet" over "What your agents make and publish appears here." (Live, below
   them, says its own); a search that finds nothing, "Nothing matches “‹q›”"; a reading that failed, "Your agents'
   pages can't be read right now", with **Try again**.
+- **A session's stack** (*added 2026-12-03, track AP, A6; where it stands is §8 "What a session made, in the pane's
+  other corner"*). The pile's words say what it holds, pages first: "3 pages · 1 app · made here", "1 page · made
+  here". Folded, the pile is named "Made in this session: 3 pages · 1 app" with the hint "Show them"; fanned, its
+  foot "Fold them". A sticker is named "‹title›, a page" or "‹title›, an app", with "Open it"; its capsule says
+  "‹title› · page ↗". A page that cannot open here and holds no link stands in the pile but takes no press, and its
+  name says so: "‹title›, a page that can't open here". History's act is named **Made in this session**, and its rows say "Page" or "App" after the title.
 - **Install as App** (*added 2026-12-03, IN-3 and IN-4; IN-D1 (a), IN-D2 (c). Each is a draft until it is ruled.*
   The rows of the window's ⋯ that say them are §8's "The app window"; the code's one copy is
   contracts `APP_INSTALL_WORDS`.) An installed app is a Mac app of its own in **VibeField Apps**, a folder in your

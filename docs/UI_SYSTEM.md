@@ -87,6 +87,10 @@ The catalog currently mounts these shipping views directly:
   ground; the Hub's plate stands on Live's own island (`ShelfLiveIsland`, the shipping one). The
   catalog's CSS may not own a `.vf-shelf-*` rule either, and the head's plates and the live head
   stand the package circle at the head's left, where A3 put Apps' one door
+- *added 2026-12-03 (track AP, A6):* a session's stack — the shipping `SessionStackView` over fixture
+  piles read by the shipping `stackThings` (`frame/apps/design-system.tsx`): one page, three things,
+  many past the count, and many fanned, each at a pane's bottom-left corner on the terminal ground
+  the deck projects from its theme. A press opens nothing on a plate
 - Godview stage, monitor registry, tuning panel, unavailable terminal deck, and the complete
   swarm-circle state matrix — and, since GV-D1 (2026-10-11), Godview's head: the shipping
   `GodviewHeadView`, which the shipping monitor mounts, so every Godview specimen wears it and no
