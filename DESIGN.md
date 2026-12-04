@@ -1629,6 +1629,11 @@ plate: **0.71**, in both lights, the night applied by the theme's night as the r
 no token; as this section states the front's light). That constant stands in for the palm's dapple, which the overlay
 cannot sample, until ICE's host-marks hook (item 553) lets the mark lie inside ICE's pass: so the mark never lies in
 full sun beside a mat in shade, and the gap is said (§8).
+*Amended 2026-12-03 (GP-6c):* the hook stands, ICE's host pass (petition I63), and the marks have a pass of their own
+in it: drawn in the desk's frame, **the mark takes the mat's own light where it lies**, the gobo read at each of its
+points through the root mat's view block, as an object takes it, in place of 0.71. Under a flat, fully lit mat the
+pass and the overlay lit at full light agree; under a plate's shadow the mark darkens with the objects beside it. Until
+the layer switches over to the pass (the next slice), the overlay keeps the constant, and both are said here.
 
 ### 5.1 The material book — what the desk's materials mean (DK-D5; a stub)
 
@@ -6667,6 +6672,11 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
   the open extent itself: a browser pane's extent is its page and head, which leave out its border, so a stroke round
   the extent ran over the pane's own border and its sticker sat on the head. A kind that shows one page of a spread
   in hand keeps the shown page as its frame.
+  *Amended 2026-12-03 (GP-6c):* the host-marks hook exists: ICE's host pass (petition I63), a host's own drawing inside
+  the desk's frame, over every object, the live insides and the rulers and under ICE's marks and the drawer. The marks'
+  WGSL and their pass are built on it (the same rows, the same atlas, the same look, lit by the mat's own light, §5),
+  drawn in the presented frame and the capture's still, not yet in the held desk's copy or the hand. The overlay above
+  still draws them: the switch to the pass is the next slice, and until it lands both shaders exist.
   **The stroke** (§2.3): 9 px for one agent, 8 each for two, 7 for three, about a half width apart, centred 17 off the
   edge for one; at most three. It starts under its own sticker and closes 9% of its length past its start (at most 56),
   and the hand shows: it bows off true (about 4, up to 8 at its deepest), cuts some corners short and swings wide on
