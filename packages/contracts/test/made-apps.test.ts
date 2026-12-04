@@ -664,10 +664,12 @@ describe("MADE_APP_LIMITS and MADE_APP_OPEN are pinned (a move is a deliberate e
 });
 
 describe("a made app never rides the live artifacts' view (H2)", () => {
-  it("leaves ArtifactView's kind the two live words, and refuses a third", () => {
-    expect(ArtifactView.shape.kind.options).toEqual(["proxy", "folder"]);
-    expect(ArtifactCatalogEntry.shape.kind.options).toEqual(["proxy", "folder"]);
-    expect(ArtifactStatus.shape.kind.options).toEqual(["proxy", "folder"]);
+  // PB-8 (2026-12-04) — the view gained a third word, "link": a URL page an agent PUBLISHED (a page declared at its
+  // publish, kept as a link). What History finds still never rides it: those rows stay on `index.apps.*`.
+  it("leaves ArtifactView's kind the two live words and a published URL page's, and refuses any other", () => {
+    expect(ArtifactView.shape.kind.options).toEqual(["proxy", "folder", "link"]);
+    expect(ArtifactCatalogEntry.shape.kind.options).toEqual(["proxy", "folder", "link"]);
+    expect(ArtifactStatus.shape.kind.options).toEqual(["proxy", "folder", "link"]);
     const view = fixture("artifact-view.valid") as object;
     expect(parses(ArtifactView, view)).toBe(true);
     expect(parses(ArtifactView, { ...view, kind: "made" })).toBe(false);
