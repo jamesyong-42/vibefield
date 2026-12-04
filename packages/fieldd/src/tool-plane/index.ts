@@ -216,9 +216,15 @@ export function instructionsFor(caller: DoorCaller): string {
   const list = listFor(caller);
   if (list.length === 0)
     return "VibeField has not named this session, so it holds none of VibeField's tools yet.";
-  const words = [...new Set(list.map((t) => toolRow(t.name)?.family))]
-    .filter((f): f is ToolFamily => f !== undefined)
-    .map((f) => ROOM_WORDS[f]);
+  const families = [...new Set(list.map((t) => toolRow(t.name)?.family))].filter(
+    (f): f is ToolFamily => f !== undefined,
+  );
+  // the pages room's words close the list (PB-1, 2026-12-04): they end in "… the user hands you", and a room after
+  // them read as the user's ("… the user hands you and publish apps …")
+  const words = [
+    ...families.filter((f) => f !== "pages"),
+    ...families.filter((f) => f === "pages"),
+  ].map((f) => ROOM_WORDS[f]);
   const rooms =
     words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
   const desk = list.some((t) => toolRow(t.name)?.family === "object") ? ` ${DESK_WORDS}` : "";

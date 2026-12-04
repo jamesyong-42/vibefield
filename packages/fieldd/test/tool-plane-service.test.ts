@@ -298,6 +298,16 @@ const PAGES_ROWS = [
   "browser_close",
 ];
 
+/** PB-1 (2026-12-04) — the artifacts room's five rows, every agent's, after the pages' in catalog order (PB-D3 (a): an
+ * agent publishes and never shares, so no row of it shares). */
+const ARTIFACTS_ROWS = [
+  "artifacts_list",
+  "artifact_preview",
+  "artifact_publish",
+  "artifact_update",
+  "artifact_unpublish",
+];
+
 /** The fact a refusal leads with: an isError result carries no structuredContent, so a validating client keeps it. */
 const factOf = (answer: { result: { content: { text: string }[] } }) =>
   /^[a-z-]+/.exec(answer.result.content[0]?.text ?? "")?.[0];
@@ -310,7 +320,8 @@ describe("the tool plane in fieldd (MT-0)", () => {
       h.ask(d.laneId, { id: 1, method: "tools/list", params: { _meta: META } });
     await h.settle();
     // CP-1's six reads, since CP-2 its six acting rows (start, watch, talk), since CP-3 the person's two, since OB-3b
-    // the desk's eight, and since EY-2 (2b) the pages room's 29, in catalog order
+    // the desk's eight, since EY-2 (2b) the pages room's 29, and since PB-1 (2026-12-04) the artifacts room's five, in
+    // catalog order
     expect(names(h.answers(1001)[0])).toEqual([
       "agents_available",
       "agent_spawn",
@@ -335,6 +346,7 @@ describe("the tool plane in fieldd (MT-0)", () => {
       "ask_user",
       "notify",
       ...PAGES_ROWS,
+      ...ARTIFACTS_ROWS,
     ]);
     expect(h.answers(1001)[0].result.tools[0].annotations).toEqual({
       readOnlyHint: true,
@@ -342,7 +354,8 @@ describe("the tool plane in fieldd (MT-0)", () => {
       idempotentHint: true,
       openWorldHint: false,
     });
-    // MT-D11: telling the person is every agent's; asking is a spark's. The pages are every agent's (MT-D2).
+    // MT-D11: telling the person is every agent's; asking is a spark's. The pages are every agent's (MT-D2), and so is
+    // publishing (PB-D3 (a)).
     expect(names(h.answers(1002)[0])).toEqual([
       "history_search",
       "history_read",
@@ -357,6 +370,7 @@ describe("the tool plane in fieldd (MT-0)", () => {
       "object_release",
       "notify",
       ...PAGES_ROWS,
+      ...ARTIFACTS_ROWS,
     ]);
     for (const lane of [1003, 1004, 1005, 1006]) {
       expect(names(h.answers(lane)[0]), String(lane)).toEqual([]);
@@ -469,12 +483,14 @@ describe("the tool plane in fieldd (MT-0)", () => {
     const pane = h.answers(1005)[0].result.instructions as string;
     expect(spark).toContain("see which agents you can start");
     expect(spark).toContain("Every call is recorded.");
-    // EY-2 (2b): the pages room is the last room every agent holds, so its words close the list
+    // EY-2 (2b): the pages room's words close the list. *2026-12-04 (PB-1):* the artifacts room now comes after the
+    // pages in the catalog, and "… or the user hands you and publish apps …" read as if the user published; the plane
+    // keeps the pages' words last, so they still close the list and the artifacts room's come before them.
     expect(run).toContain(
-      "search and read History, list the user's projects, see and place objects on the user's desk, work the objects you placed or the user handed you, reach the user and use the browser pages you open or the user hands you, under your Agent Profiles.",
+      "search and read History, list the user's projects, see and place objects on the user's desk, work the objects you placed or the user handed you, reach the user, publish apps from built folders and use the browser pages you open or the user hands you, under your Agent Profiles.",
     );
     expect(spark).toContain(
-      "reach the user and use the browser pages you open or the user hands you, under your Agent Profiles.",
+      "reach the user, publish apps from built folders and use the browser pages you open or the user hands you, under your Agent Profiles.",
     );
     // EY-2 (2026-11-24): the desk's sentences promise an undo and an object_open first; a page has neither, so a caller
     // holding the pages room is told so, after them
@@ -733,6 +749,7 @@ describe("the door places a plain run by the one rule (TU-1, Q3; critique 6)", (
       "object_release",
       "notify",
       ...PAGES_ROWS,
+      ...ARTIFACTS_ROWS,
     ]);
   });
 });
