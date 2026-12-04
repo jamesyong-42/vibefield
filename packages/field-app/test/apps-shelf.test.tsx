@@ -572,9 +572,9 @@ describe("an app's row as the shelf reads it (AP-3; the lead's ruling 1, R1)", (
 
   it("reads PB-2's public tolerantly: only `true` wears the globe", () => {
     expect(shelfAppOf(view(1, { public: true }), () => undefined).public).toBe(true);
-    expect(shelfAppOf({ ...view(1), public: "yes" } as ArtifactView, () => undefined).public).toBe(
-      false,
-    );
+    expect(
+      shelfAppOf({ ...view(1), public: "yes" } as unknown as ArtifactView, () => undefined).public,
+    ).toBe(false);
   });
 
   it("says a closed app's reason and a failed act in the shelf's words", () => {

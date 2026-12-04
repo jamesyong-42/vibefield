@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppTarget } from "../src/app-target";
 import {
   ArtifactCatalogEntry,
   ArtifactStatus,
@@ -14,7 +15,6 @@ import {
   ServeConfig,
 } from "../src/mgmt";
 import {
-  AppTarget,
   ArtifactPublishInput,
   ArtifactVersionsResult,
   cameThroughPublicDoor,
