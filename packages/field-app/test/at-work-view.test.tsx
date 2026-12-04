@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 /**
  * Item 550 (2026-11-18) — THE AT-WORK MARK's markup (DESIGN.md §8 "At work on the mat", §9 "The desk's at-work
- * words"). The DOM form — no WebGL2, or a lost context — is still and NEVER A BLANK: every object agents are at work on
- * wears a CSS stroke in its ink (Godview's colour for its project, the neutral pearl's token for none), nested as the
- * GL strokes are, and each seat a sticker carrying `AgentIcon` (an unknown agent its letter) or the paper "+N". In the
- * GL form the canvas draws the strokes and the stickers, and the DOM keeps only the chips and a spark's star. A chip
- * is the peers' label chip, composed: the agent's mark and name, the project's folder mark in Godview's colour at the
- * theme's tint and its name, then the word — in the chrome's ink, behind one switch. Beside the visual layer (which is
- * `aria-hidden`), the NAMES: a visually hidden list of every one, and one polite live region that says each newly
- * urgent one once. A spark's star, its line and its chip wear its status as Chat's list holds it (DESIGN.md §2.10):
- * when that status moves and nothing else does, the star's word and its chip follow, and the mount touches the
- * sleeping overlay once (§6 "At rest", M5); the mount counts its renders on the layer's counter and lets its layer go
- * with it. Red first: each row says what the view must do.
+ * words"). The DOM form — wherever the marks' pass cannot draw — is still and NEVER A BLANK: every object agents are at
+ * work on wears a CSS stroke in its ink (Godview's colour for its project, the neutral pearl's token for none), nested
+ * as the pass's strokes are, and each seat a sticker carrying `AgentIcon` (an unknown agent its letter) or the paper
+ * "+N". In the pass's form the desk's own frame draws the strokes and the stickers, and the DOM keeps only the chips and
+ * a spark's star (GP-6e, 2026-12-04). A chip is the peers' label chip, composed: the agent's mark and name, the
+ * project's folder mark in Godview's colour at the theme's tint and its name, then the word — in the chrome's ink,
+ * behind one switch. Beside the visual layer (which is `aria-hidden`), the NAMES: a visually hidden list of every one,
+ * and one polite live region that says each newly urgent one once. A spark's star, its line and its chip wear its
+ * status as Chat's list holds it (DESIGN.md §2.10): when that status moves and nothing else does, the star's word and
+ * its chip follow, and the mount touches the sleeping desk once (§6 "At rest", M5); the mount counts its renders on the
+ * layer's counter and lets its layer go with it. Red first: each row says what the view must do.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -188,7 +188,7 @@ const view = (
 
 /** A spark's own star seat in a drawn object's shape. */
 const starOf = (drawn: AtWorkDrawnObject) =>
-  atWorkShapeOf([drawn], "gl", null).objects[0]?.seats.find((seat) => seat.form === "star");
+  atWorkShapeOf([drawn], "pass", null).objects[0]?.seats.find((seat) => seat.form === "star");
 
 const chipText = (host: HTMLElement): string | null | undefined =>
   host.querySelector(".vf-atwork-chip__text")?.textContent;
@@ -277,12 +277,12 @@ describe("the DOM form — still, and never a blank", () => {
   });
 });
 
-describe("the GL form keeps the DOM to its chips and stars", () => {
-  it("renders no frame and no sticker (the canvas draws them), but the chip of a run that needs you", () => {
-    const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "gl");
+describe("the pass's form keeps the DOM to its chips and stars", () => {
+  it("renders no frame and no sticker (the desk's frame draws them), but the chip of a run that needs you", () => {
+    const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "pass");
     expect(host.querySelector(".vf-atwork-frame")).toBeNull();
     expect(host.querySelector(".vf-atwork-sticker")).toBeNull();
-    expect(host.querySelector(".vf-atwork__gl")).not.toBeNull();
+    expect(host.querySelector(".vf-atwork__stage")).not.toBeNull();
     expect(chipText(host)).toBe(`${FIRST.label} · vibe-field · Needs you`);
     // 7 right of the seat's rim, 11 over its centre
     expect(host.querySelector<HTMLElement>(".vf-atwork-chip")?.style.transform).toMatch(
@@ -292,17 +292,17 @@ describe("the GL form keeps the DOM to its chips and stars", () => {
 
   it("shows a just-failed run's chip, and a spark's own star as a still", () => {
     const failed = drawnOf([row("r1", "open")], [row("r1", "failed")]);
-    const host = view([row("r1", "failed")], "gl", failed);
+    const host = view([row("r1", "failed")], "pass", failed);
     expect(chipText(host)).toBe(`${FIRST.label} · Failed`);
     expect(host.querySelector('[data-atwork-chip="failed"]')).not.toBeNull();
-    const spark = view([row("s1", "reading", { spark: SPARK })], "gl");
+    const spark = view([row("s1", "reading", { spark: SPARK })], "pass");
     expect(spark.querySelector('[data-atwork-seat="star"]')).not.toBeNull();
   });
 });
 
 describe("the chip on the line's glass is the peers' label chip, with its marks (DESIGN.md §8, §9)", () => {
   it("composes the peers' chip — its recipe, its night light — and only places it", () => {
-    const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "gl");
+    const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "pass");
     const chip = host.querySelector<HTMLElement>(".vf-atwork-chip");
     expect(chip?.classList.contains("vf-peer__chip")).toBe(true);
     const css = sourceOf("at-work.css");
@@ -318,7 +318,7 @@ describe("the chip on the line's glass is the peers' label chip, with its marks 
 
   it("leads with the agent's mark, and puts the project's folder mark in Godview's colour at the theme's tint", () => {
     for (const theme of ["dark", "light"] as const) {
-      const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "gl", undefined, theme);
+      const host = view([row("r1", "needs-you", IN_VIBE_FIELD)], "pass", undefined, theme);
       const mark = host.querySelector(".vf-atwork-chip__mark svg, .vf-atwork-chip__mark span");
       expect(mark).not.toBeNull();
       const folder = host.querySelector<SVGElement>('.vf-atwork-chip [data-glyph="folder"]');
@@ -332,16 +332,16 @@ describe("the chip on the line's glass is the peers' label chip, with its marks 
   it("says a crew run's spark, a spark's own chip and an unknown agent as §9 sets them — never a handle", () => {
     const crew = view(
       [row("r1", "needs-you", { agent: SECOND.id, startedBy: SPARK, ...IN_VIBE_FIELD })],
-      "gl",
+      "pass",
     );
     expect(chipText(crew)).toBe(`${SECOND.label} · vibe-field · Vela's crew · Needs you`);
     const own = [row("s1", "needs-you", { spark: SPARK })];
     const asking = holding("asking");
-    const spark = view(own, "gl", drawnOf(own, null, FRAME, asking), "dark", asking);
+    const spark = view(own, "pass", drawnOf(own, null, FRAME, asking), "dark", asking);
     expect(chipText(spark)).toBe("Vela · spark · Asking you");
     expect(spark.querySelector(".vf-atwork-chip [data-glyph='folder']")).toBeNull();
     // an agent this build has no row for is said by its id itself, as the window names it (`agentLabel`)
-    const unknown = view([row("r9", "needs-you", { agent: "zephyr" })], "gl");
+    const unknown = view([row("r9", "needs-you", { agent: "zephyr" })], "pass");
     expect(chipText(unknown)).toBe("zephyr · Needs you");
     expect(unknown.textContent).not.toContain("handle");
     expect(unknown.textContent).not.toContain("An agent");
@@ -351,7 +351,7 @@ describe("the chip on the line's glass is the peers' label chip, with its marks 
     expect(AT_WORK_CHIP_INKS).toBe(false);
     const host = view(
       [row("r1", "needs-you", IN_VIBE_FIELD), row("r2", "needs-you", { agent: SECOND.id })],
-      "gl",
+      "pass",
     );
     expect(host.querySelectorAll(".vf-atwork-chip__word")).toHaveLength(2);
     expect(host.querySelectorAll("[data-ink]")).toHaveLength(0);
@@ -498,12 +498,12 @@ describe("a spark's status is Chat's: it moves alone, and its star's word and it
     expect(rest.marks.stageLive).toBe(false);
     expect(after.marks.stageLive).toBe(true);
     // its line and its chip say the status its star wears
-    const was = view(still, "gl", drawn(rest), "dark", reading);
+    const was = view(still, "pass", drawn(rest), "dark", reading);
     expect(was.querySelector("[data-atwork-names] li")?.textContent).toBe(
       "Vela on Q3 plan: Reading",
     );
     expect(was.querySelector(".vf-atwork-chip")).toBeNull();
-    const now = view(still, "gl", drawn(after), "dark", asking);
+    const now = view(still, "pass", drawn(after), "dark", asking);
     expect(now.querySelector("[data-atwork-names] li")?.textContent).toBe(
       "Vela on Q3 plan: Asking you",
     );
@@ -514,12 +514,12 @@ describe("a spark's status is Chat's: it moves alone, and its star's word and it
   it("wears its still, with no word, while Chat's list does not hold the spark", () => {
     const drawn = drawnOf(rows);
     expect(starOf(drawn)?.face).toBeNull();
-    const host = view(rows, "gl", drawn);
+    const host = view(rows, "pass", drawn);
     expect(host.querySelector("[data-atwork-names] li")?.textContent).toBe("Vela on Q3 plan");
     expect(host.querySelector(".vf-atwork-chip")).toBeNull();
   });
 
-  it("touches the sleeping overlay once for the change, and never for a publish that moves no spark here", async () => {
+  it("touches the sleeping desk once for the change, and never for a publish that moves no spark here", async () => {
     const { useAtWorkSparkWake } = await import("../src/field/desk/at-work/AtWorkOnTheMat");
     let touches = 0;
     const layer = {
@@ -571,7 +571,7 @@ describe("a spark's status is Chat's: it moves alone, and its star's word and it
     const { root } = mountRoot(<Wake known={NONE_KNOWN} />);
     act(() => root.render(<Wake known={knownAt("ready")} />));
     expect(touches).toBe(1);
-    // its spark's status moves in Chat: nothing the overlay draws here moved
+    // its spark's status moves in Chat: nothing the marks draw here moved
     act(() => root.render(<Wake known={knownAt("stuck")} />));
     expect(touches).toBe(1);
   });

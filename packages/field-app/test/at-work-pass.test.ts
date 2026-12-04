@@ -14,6 +14,11 @@
  *     none, a needs-you mark at rest asks its next ring's time, a mark off screen asks none;
  *   THE ATLAS is uploaded once per revision and remade on a new size;
  *   THE CAMERA: the placement's port of `frameOnScreen` and ICE's export agree number for number.
+ * GP-6e (2026-12-04), the switch: a presented frame while the layer stands hidden draws nothing and asks nothing, and a
+ * capture then draws what that frame drew (nothing); each presented frame is handed back to the layer (`present`),
+ * whose live star keeps the frames coming; the pass steps the layer's memory; only the presented frame's draws are
+ * counted (`atWorkDraws`); and THE MASK: the shader's `pencilMask`, ported, holds no ink on ICE's brackets at any point
+ * of their lock-on, at the band this frame's marks give.
  */
 import { frameOnScreen, type HostFrame, selectionGeometry } from "@vibecook/ice/desk";
 import { DAY_LIGHT, type MarkFrame, type MatPass } from "@vibecook/ice/desk/kit";
@@ -25,9 +30,14 @@ import {
   neutralInkOf,
   starlightInkOf,
 } from "../src/field/desk/at-work/at-work-ink";
-import { AT_WORK_MOTION, screenFrameOf } from "../src/field/desk/at-work/at-work-model";
 import {
   AT_WORK_PACE,
+  type AtWorkPresented,
+  atWorkDraws,
+  atWorkMemory,
+} from "../src/field/desk/at-work/at-work-layer";
+import { AT_WORK, AT_WORK_MOTION, screenFrameOf } from "../src/field/desk/at-work/at-work-model";
+import {
   AT_WORK_PASS,
   type AtWorkPassSeams,
   atWorkHostPass,
@@ -37,11 +47,12 @@ import type { AtWorkRow } from "../src/field/desk/at-work/at-work-rows";
 import {
   AT_WORK_NO_PENCIL,
   AT_WORK_ROWS,
-  atWorkPencilOf,
+  AT_WORK_SHADER,
+  type AtWorkPencil,
   atWorkShaderColours,
 } from "../src/field/desk/at-work/at-work-shader";
 import type { AtWorkBoard } from "../src/field/desk/at-work/at-work-store";
-import { AtWorkUniforms } from "../src/field/desk/at-work/at-work-wgsl";
+import { AT_WORK_WGSL, AtWorkUniforms } from "../src/field/desk/at-work/at-work-wgsl";
 
 type MarksInput = NonNullable<HostFrame["marks"]>;
 
@@ -254,7 +265,7 @@ interface Fixture {
   inks: AtWorkInks | null;
 }
 
-async function harness(opts: { bake?: boolean } = {}) {
+async function harness(opts: { bake?: boolean; seams?: Partial<AtWorkPassSeams> } = {}) {
   const { device, made } = fakeDevice();
   const mat = fakeMat(device);
   const { atlas, state } = stubAtlas(opts);
@@ -277,6 +288,7 @@ async function harness(opts: { bake?: boolean } = {}) {
     sparkSeed: () => null,
     sparkStatus: () => null,
     reducedMotion: () => false,
+    ...opts.seams,
   };
   const program = atWorkHostPass(seams);
   const pass = await program.create(device, "bgra8unorm", mat);
@@ -489,11 +501,12 @@ describe("the pencil's band comes from the desk's own marks, at their lock-on (G
       expect(pencil.box).toEqual([F.cx, F.cy, g.X, g.Y]);
       expect(pencil.turn).toEqual([Math.cos(F.angle), Math.sin(F.angle), g.R, 0]);
     }
-    // at rest it is the overlay's own band: 6 out, its corner the frame's + 6
+    // at rest the brackets stand 6 out, their corner the frame's + 6
     const rest = atWorkPencilOfMarks(
       marksOf({ objects: [{ frame: F, style: "brackets", t: 1, alpha: 1, knobs: false }] }),
     );
-    expect(rest).toEqual(atWorkPencilOf(F));
+    expect(rest.box).toEqual([F.cx, F.cy, F.hx + 6, F.hy + 6]);
+    expect(rest.turn).toEqual([Math.cos(F.angle), Math.sin(F.angle), F.r + 6, 0]);
   });
 
   it("follows the selection most present while one fades out and the next locks on", () => {
@@ -643,5 +656,179 @@ describe("placement's camera is ICE's frameOnScreen (GP-6c V2)", () => {
       { x: 1_200, y: -800, zoom: 2.2 },
     ])
       expect(screenFrameOf(f, cam)).toEqual(frameOnScreen(f, cam));
+  });
+});
+
+// ———————————————————————————————————————————————————————————————— the switch (GP-6e)
+
+describe("the pass in the desk's frame, wired to the layer (GP-6e)", () => {
+  it("draws nothing and asks nothing while the layer stands hidden, and a capture then draws what that frame drew", async () => {
+    let hidden = false;
+    const { pass, frame } = await harness({ seams: { hidden: () => hidden } });
+    expect(pass.prepare(ENCODER, frame({ now: 1_000 }))).toBe(AT_WORK_ROWS.pieces + 1);
+    hidden = true;
+    expect(pass.prepare(ENCODER, frame({ now: 1_016 }))).toBe(0);
+    expect(pass.due?.(1_016)).toBe(Number.POSITIVE_INFINITY);
+    expect(pass.prepare(ENCODER, frame({ target: "capture", capture: { marks: true } }))).toBe(0);
+    hidden = false;
+    expect(pass.prepare(ENCODER, frame({ now: 1_032 }))).toBe(AT_WORK_ROWS.pieces + 1);
+  });
+
+  it("hands each presented frame back to the layer — its objects, its view, its clock — and never a capture", async () => {
+    const seen: AtWorkPresented[] = [];
+    const { pass, frame } = await harness({
+      seams: {
+        present: (presented) => {
+          seen.push(presented);
+          return false;
+        },
+      },
+    });
+    pass.prepare(ENCODER, frame({ now: 1_000 }));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.now).toBe(1_000);
+    expect(seen[0]?.view).toEqual({ width: VIEW.width, height: VIEW.height });
+    expect(seen[0]?.hand).toBeNull();
+    expect(seen[0]?.drawn.map((d) => [d.key, d.frame.cx, d.frame.cy])).toEqual([[KEY, 400, 300]]);
+    pass.prepare(ENCODER, frame({ target: "capture", now: 1_000, capture: { marks: true } }));
+    expect(seen).toHaveLength(1);
+  });
+
+  it("keeps asking for frames while the layer's stage draws a live star, and asks none once it does not", async () => {
+    let staged = true;
+    let status: "reviewing" | "asking" = "reviewing";
+    const { pass, fx, frame } = await harness({
+      seams: {
+        sparkSeed: () => 7,
+        sparkStatus: () => status,
+        present: () => staged,
+      },
+    });
+    // a spark's own run on the object, open and landed: its work does not move, so its star is a still and at rest
+    fx.board = boardOf([{ ...row("s1", "open"), spark: "sp-vela0001" }]);
+    pass.prepare(ENCODER, frame({ now: 1_000 }));
+    pass.prepare(ENCODER, frame({ now: 20_000 }));
+    expect(pass.due?.(20_000)).toBe(Number.POSITIVE_INFINITY);
+    // its status moves in Chat's list: its star is live for the ambient, its frames asked while the stage draws it
+    status = "asking";
+    pass.prepare(ENCODER, frame({ now: 20_100 }));
+    expect(pass.due?.(20_100)).toBe(20_100 + AT_WORK_PACE);
+    // the stage gone (lost, or none to be had): the live star is a still, and its frames are not asked for it
+    staged = false;
+    pass.prepare(ENCODER, frame({ now: 20_116 }));
+    expect(pass.due?.(20_116)).not.toBe(20_116 + AT_WORK_PACE);
+  });
+
+  it("steps the layer's memory, a new epoch dropping what it kept", async () => {
+    const memory = atWorkMemory();
+    const { pass, fx, frame } = await harness({ seams: { memory } });
+    pass.prepare(ENCODER, frame());
+    expect([...memory.states.keys()]).toEqual([KEY]);
+    expect(memory.epoch).toBe(0);
+    const kept = memory.states.get(KEY);
+    fx.board = boardOf([row("r1", "open")], true, 1);
+    pass.prepare(ENCODER, frame({ now: 1_016 }));
+    expect(memory.epoch).toBe(1);
+    // stepped afresh, never from the state the old epoch kept
+    expect(memory.states.get(KEY)).not.toBe(kept);
+  });
+
+  it("counts the presented frame's draws on the smokes' witness, never a capture's", async () => {
+    const { pass, frame } = await harness();
+    const before = atWorkDraws();
+    pass.prepare(ENCODER, frame());
+    pass.draw(recordingPass([]));
+    expect(atWorkDraws()).toBe(before + 1);
+    pass.prepare(ENCODER, frame({ target: "capture", capture: { marks: true } }));
+    pass.draw(recordingPass([]));
+    expect(atWorkDraws()).toBe(before + 1);
+  });
+});
+
+// ———————————————————————————————————————————————————————————————— the mask
+
+/** WGSL's `smoothstep`. */
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** The shader's `sdRoundBox`, ported. */
+function sdRoundBox(px: number, py: number, bx: number, by: number, corner: number): number {
+  const r = Math.min(corner, Math.min(bx, by));
+  const qx = Math.abs(px) - bx + r;
+  const qy = Math.abs(py) - by + r;
+  return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
+}
+
+/** The shader's `pencilMask`, ported: 1 where the marks may lie, 0 in the band along the pencil. */
+function pencilMask(px: number, py: number, pencil: AtWorkPencil, aaCss: number): number {
+  const [bx0, by0, bx, by] = pencil.box;
+  if (bx <= 0) return 1;
+  const [c, s, corner, travel] = pencil.turn;
+  const wx = px - bx0;
+  const wy = py - by0;
+  const d = sdRoundBox(c * wx + s * wy, -s * wx + c * wy, bx, by, corner);
+  const h = 0.5 * AT_WORK_SHADER.pencilBand;
+  const outer = travel + h;
+  const inBand = smoothstep(-h - aaCss, -h, d) * (1 - smoothstep(outer, outer + aaCss, d));
+  return 1 - inBand;
+}
+
+describe("the marks never cover the pencil (DESIGN.md §7)", () => {
+  it("the port is the shader's own mask", () => {
+    for (const line of [
+      "let r = min(r0, min(b.x, b.y));",
+      "let q = abs(p) - b + r;",
+      "return min(max(q.x, q.y), 0.0) + length(max(q, vec2f(0.0))) - r;",
+      "let l = vec2f(c.x * w.x + c.y * w.y, -c.y * w.x + c.x * w.y);",
+      "let d = sdRoundBox(l, aw.pencilBox.zw, aw.pencilTurn.z);",
+      "let h = 0.5 * PENCIL_BAND;",
+      "let outer = aw.pencilTurn.w + h;",
+      "let inBand = smoothstep(-h - aaCss, -h, d) * (1.0 - smoothstep(outer, outer + aaCss, d));",
+    ])
+      expect(AT_WORK_WGSL).toContain(line);
+  });
+
+  it("holds no ink on ICE's brackets at any point of their lock-on, where the stroke at its deepest wobble would lie", () => {
+    /** the pencil's line, 1.5 px, and the stroke's deepest wobble (DESIGN.md §8 "The stroke": up to 8) */
+    const PENCIL_HALF = 0.75;
+    const DEEPEST = 8;
+    /** at a pixel density of 2 (the shader's `aaCss`) */
+    const AA = 0.75;
+    const { hw, gap } = AT_WORK.stroke;
+    const FRAME: MarkFrame = { cx: 400, cy: 300, hx: 120, hy: 80, angle: 0, r: 10 };
+    for (const angle of [0, 0.3]) {
+      const frame: MarkFrame = { ...FRAME, angle };
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      let onPencil = 0;
+      let inked = 0;
+      let underInk = 0;
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        // the band this frame's marks give: ICE's brackets where they stand at this point of their lock-on
+        const pencil = atWorkPencilOfMarks(
+          marksOf({ objects: [{ frame, style: "brackets", t, alpha: 1, knobs: false }] }),
+        );
+        const g = selectionGeometry(frame, t, 1);
+        for (let y = -(frame.hy + 20); y <= frame.hy + 20; y += 0.5) {
+          for (let x = -(frame.hx + 20); x <= frame.hx + 20; x += 0.5) {
+            const line = sdRoundBox(x, y, g.X, g.Y, g.R);
+            if (Math.abs(line) > PENCIL_HALF) continue;
+            onPencil += 1;
+            const px = frame.cx + cos * x - sin * y;
+            const py = frame.cy + sin * x + cos * y;
+            // sufficient: nothing of the marks lies on the pencil
+            if (pencilMask(px, py, pencil, AA) !== 0) inked += 1;
+            // needed: unmasked, the stroke at its deepest wobble in would lie there (zoom 1: an ink px a screen px)
+            const ink = sdRoundBox(x, y, frame.hx + gap, frame.hy + gap, frame.r + gap) + DEEPEST;
+            if (Math.abs(ink) <= hw) underInk += 1;
+          }
+        }
+      }
+      expect(onPencil).toBeGreaterThan(1_000);
+      expect(inked).toBe(0);
+      expect(underInk).toBeGreaterThan(0);
+    }
   });
 });

@@ -13,16 +13,16 @@ import {
 
 // THE AT-WORK MARK'S ELEMENTS (item 550, 2026-11-18; DESIGN.md §8 "At work on the mat"). What React renders for the
 // marks, and where each element stands, from the model's marks: the DOM form's frame per object (a CSS stroke in the
-// ink, nested as the GL strokes are, still) and its stickers (a chip with `AgentIcon`), and in both forms each spark's
-// star (a still in its spark's status as Chat reads it, hidden while the layer's live stage draws it, DESIGN.md §2.10
-// "the desk is a stage") and each chip on the line's glass. React renders the SHAPE — it moves only when an element
-// comes or goes — and the layer writes the PLACEMENTS imperatively each frame (`at-work-layer.ts`), as the peers'
-// controller writes theirs; the catalog hands the same placements to the shipping view (`AtWorkPreview.tsx`). PURE: no
-// DOM, no GL.
+// ink, nested as the pass's strokes are, still) and its stickers (a chip with `AgentIcon`), and in both forms each
+// spark's star (a still in its spark's status as Chat reads it, hidden while the layer's live stage draws it, DESIGN.md
+// §2.10 "the desk is a stage") and each chip on the line's glass. React renders the SHAPE — it moves only when an
+// element comes or goes — and the layer writes the PLACEMENTS imperatively each frame (`at-work-layer.ts`), as the
+// peers' controller writes theirs; the catalog hands the same placements to the shipping view (`AtWorkPreview.tsx`).
+// PURE: no DOM, no GPU.
 
 const NO_TONE: InkTone = { linear: [0, 0, 0], encoded: [0, 0, 0] };
 
-/** The inks the DOM form draws with when the root spells none the GL form can read: their CSS alone (a token's
+/** The inks the DOM form draws with when the root spells none the pass can read: their CSS alone (a token's
  * `var()`), so the DOM form is never a blank. */
 export const AT_WORK_DOM_INKS: AtWorkInks = {
   neutral: {
@@ -43,8 +43,9 @@ export const AT_WORK_DOM_INKS: AtWorkInks = {
   },
 };
 
-/** Which form draws: the GL marks, or the DOM's still CSS stroke and chips. */
-export type AtWorkForm = "gl" | "dom";
+/** Which form draws: the marks' pass in the desk's own frame (GP-6e, 2026-12-04), or the DOM's still CSS stroke and
+ * chips. */
+export type AtWorkForm = "pass" | "dom";
 
 /** One object as React renders its elements (positions are written by the layer, never rendered). */
 export interface AtWorkShapeObject {

@@ -1552,9 +1552,10 @@ describe("UI system ownership boundaries", () => {
   it("keeps the at-work mark's fixture an ADAPTER — the product's model and placements over fixture rows, never its markup (item 550)", () => {
     // The strokes, stickers, chips and names are the shipping view; the catalog stands in what the desk supplies — an
     // object's frame through a fixture camera, the rows the feed would carry, the statuses Chat's list would hold —
-    // and marks and places them by the product's own model, placements and words. Never the mark's own classes,
-    // never a stylesheet, never the desk's doors, the store the applier feeds, Chat's list, the reflector or the
-    // controller.
+    // and marks and places them by the product's own model, placements and words. Its live plate lays the fixture on a
+    // desk of its own (`DeskPreview`) through the shipping keeper and pass, its board the fixture's (GP-6e,
+    // 2026-12-04). Never the mark's own classes, never a stylesheet, never the product desk's doors, the store the
+    // applier feeds, Chat's list or the controller.
     const fixture = source("design-system/AtWorkPreview.tsx");
     expect(fixture).toMatch(/<AtWorkView\s/u);
     for (const model of [
@@ -1565,6 +1566,9 @@ describe("UI system ownership boundaries", () => {
       "atWorkNamesOf(",
       "atWorkChipOf(",
       "createAtWorkLayer(",
+      "createAtWorkDesk(",
+      "atWorkHostPass",
+      "<DeskPreview",
     ])
       expect(fixture).toContain(model);
     expect(fixture).not.toMatch(/className="vf-atwork/u);
@@ -1577,7 +1581,7 @@ describe("UI system ownership boundaries", () => {
       /\batWorkStore\b/u,
       /\bsparkEntryNow\b/u,
       /\buseSparksReading\b/u,
-      /\bcreateAtWorkReflector\b/u,
+      /\bsubscribeDesk\b/u,
       /<AtWorkOnTheMat\s/u,
     ])
       expect(fixture).not.toMatch(door);
@@ -2053,8 +2057,8 @@ describe("UI system ownership boundaries", () => {
     // DESIGN.md first (§2.9's neutral pearl, §2.10's starlight, §5's casts), projected into tokens.css, read from the
     // root (`readAtWorkInks`, `atWorkShaderColours`) once per theme; a project's ink is the view SDK's (`oklchToHex`
     // over Godview's deal). Any spelling means what it means for the Setup Assistant (item 136): no hex, no colour
-    // function, and in the stylesheet no named black or white. The shader's own spelling of a colour (GLSL
-    // `vec3(…)` floats) is held by its module's row, test/at-work-shader.test.ts (the press's precedent, item 403).
+    // function, and in the stylesheet no named black or white. The shader's own spelling of a colour (WGSL
+    // `vec3f(…)` floats) is held by its module's row, test/at-work-shader.test.ts (the press's precedent, item 403).
     const atWork = join(PACKAGE_ROOT, "src", "field", "desk", "at-work");
     const files = readdirSync(atWork).filter((name) => /\.(?:ts|tsx|css)$/u.test(name));
     expect(files).toEqual(

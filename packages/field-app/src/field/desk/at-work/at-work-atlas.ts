@@ -26,7 +26,7 @@ import type { Rgb01 } from "./at-work-ink";
 //   outline is the face-less star's alpha (G), the eyes where the two differ (R). Its tone is its palette's first
 //   colour leaning to its third and fifth.
 //
-// Cells are appended in a grid `cols` wide; the layer uploads `texels()` as an RG8 texture whenever its revision
+// Cells are appended in a grid `cols` wide; the pass uploads `texels()` as an RG8 texture whenever its revision
 // moves. Nothing here holds a colour of its own: a mark is coverage (the canvas's default fill, never read as a
 // colour), and a star's tone is its palette's, which the engine carries as data. Where the window has no 2D canvas
 // (or no Path2D) it can bake nothing (`canBake`), and the layer keeps to its DOM form.
@@ -80,7 +80,7 @@ export interface AtWorkAtlasTexels {
 }
 
 export interface AtWorkAtlas {
-  /** whether this window can bake a cell at all (a 2D canvas and Path2D): without, the GL form cannot draw a sticker */
+  /** whether this window can bake a cell at all (a 2D canvas and Path2D): without, the pass cannot draw a sticker */
   canBake(): boolean;
   /** the cell carrying agent `agent`'s mark, baked on first sight; null where this window cannot draw one */
   mark(agent: string): number | null;

@@ -45,13 +45,12 @@ import { setSurfaceGraceForTest, surfaceGraceMs } from "../../surfaces/pool";
 import {
   type AtWorkLayerRecord,
   type AtWorkLentSpark,
-  atWorkContexts,
   atWorkDraws,
   atWorkRecord,
   atWorkRenders,
   atWorkStageContexts,
   atWorkStageFrames,
-  declineAtWorkGl,
+  declineAtWorkPass,
   lendAtWorkSparks,
 } from "./at-work/at-work-layer";
 import { type AtWorkStore, atWorkStore } from "./at-work/at-work-store";
@@ -458,18 +457,18 @@ export interface VfDeskDoor {
     readonly renders: number;
     readonly said: PresenceSaid | null;
   };
-  /** Item 550 (2026-11-18) — at work on the mat, a read: the layer's record as it last drew (its form, GL or the
-   * DOM's, and why; its verdict; the objects it keeps and those on screen; its contexts; its steps, rAFs and timers;
-   * the draws held a frame; its element writes and renders), the draws window-wide (none at rest or under a cover),
-   * the frames a spark's live star was drawn on its stage (none 8 s after the last touch), the view's renders
-   * (never per frame), the window's at-work WebGL2 contexts: the overlay's (made on the first mark, never by
-   * this read) and its live-star stages', and the applier's writes a smoke's fixture held back. */
+  /** Item 550 (2026-11-18) — at work on the mat, a read: the layer's record as it last presented (its form, the pass's
+   * or the DOM's, and why; the pass's door's word; its verdict; the objects it keeps and those on screen; its frames,
+   * steps and touches; the DOM form's next wake; its element writes and renders), the pass's draws window-wide (none at
+   * rest or under a cover), the frames a spark's live star was drawn on its stage (none 8 s after the last touch), the
+   * view's renders (never per frame), the live-star stages' WebGL2 contexts, and the applier's writes a smoke's fixture
+   * held back. GP-6e (2026-12-04): the marks hold no context of their own — they are drawn in the desk's frame — so the
+   * overlay's context count retired. */
   atWork(): {
     readonly record: AtWorkLayerRecord | null;
     readonly draws: number;
     readonly stageFrames: number;
     readonly renders: number;
-    readonly contexts: number;
     readonly stageContexts: number;
     /** the applier's writes held back from the at-work store while a smoke's fixture stood (`atWorkFixture`),
      * window-wide: none in the packaged app */
@@ -588,9 +587,9 @@ const pickOf = (
 
 /** Install `window.__vfDesk` for one mount; the returned undo removes it if it is still this one's. */
 export function installDeskDoor(desk: MountedDesk, platesSet: () => boolean): () => void {
-  // item 550 (2026-11-18): a smoke's page loaded with `?atWorkGl=0` witnesses the at-work layer's DOM form over a
-  // drawing desk (its context then made with no WebGL2)
-  if (atWorkGlRefused()) declineAtWorkGl();
+  // GP-6e (2026-12-04): a smoke's page loaded with `?atWorkPass=0` witnesses the at-work marks' DOM form over a
+  // drawing desk (no desk asked for the marks' pass)
+  if (atWorkPassRefused()) declineAtWorkPass();
   const words = desk.words ?? plainWords;
   const { handle, engine } = desk;
   let ambient: AmbientMode = "idle";
@@ -792,7 +791,6 @@ export function installDeskDoor(desk: MountedDesk, platesSet: () => boolean): ()
       draws: atWorkDraws(),
       stageFrames: atWorkStageFrames(),
       renders: atWorkRenders(),
-      contexts: atWorkContexts(),
       stageContexts: atWorkStageContexts(),
       held: atWorkHeld,
     }),
@@ -988,14 +986,14 @@ function atWorkFixtureAsked(): boolean {
   );
 }
 
-/** Item 550 (2026-11-18): the smokes' URL door for the at-work layer's DOM form (`?atWorkGl=0`): the window's
- * at-work context is made with no WebGL2, as a window that has none. */
-export const AT_WORK_GL_SWITCH = "atWorkGl";
+/** GP-6e (2026-12-04): the smokes' URL door for the at-work marks' DOM form (`?atWorkPass=0`): no desk of the window is
+ * asked for the marks' pass, as a desk whose pass was refused. */
+export const AT_WORK_PASS_SWITCH = "atWorkPass";
 
-function atWorkGlRefused(): boolean {
+function atWorkPassRefused(): boolean {
   return (
     typeof location !== "undefined" &&
-    new URLSearchParams(location.search).get(AT_WORK_GL_SWITCH) === "0"
+    new URLSearchParams(location.search).get(AT_WORK_PASS_SWITCH) === "0"
   );
 }
 

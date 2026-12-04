@@ -10,7 +10,7 @@ import type { AtWorkRow } from "./at-work-rows";
 import type { AtWorkBoard } from "./at-work-store";
 
 // THE AT-WORK MARK'S WORDS (item 550, 2026-11-18; DESIGN.md §9 "The desk's at-work words", §8 "At work on the mat",
-// §2.10). A GL mark has no name, so who is at work on the desk, on what, and how, is said in words: a visually hidden
+// §2.10). A drawn mark has no name, so who is at work on the desk, on what, and how, is said in words: a visually hidden
 // list per board, live (polite) only when a run needs you or failed, and the chip on the line's glass beside a seat
 // that needs you or just failed. State is said here and never by colour (DESIGN.md §2.5); the chip's words take no
 // state ink unless the switch below gives them theirs. ‹name› is the agent's catalog label, looked up by id and never

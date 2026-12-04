@@ -4,7 +4,9 @@
  * mat"; docs/UI_SYSTEM.md: the catalog mounts the shipping view with a fixture adapter). An agent's browser pane wears
  * the at-work mark as any object does, round its own silhouette, head included: the plates hold one of it reading and
  * one acting, by the plates' own pattern — the shipping `AtWorkView` over fixture rows, marked by the product's model on
- * a pane's frame (not the note's), named as the bar names the kind ("Browser").
+ * a pane's frame (not the note's), named as the bar names the kind ("Browser"). The live plate lays its fixtures on a
+ * desk of its own, whose objects are notes and whose hand is the person's: a pane's plate and the hand's are stills
+ * alone, never among its picks (GP-6e, 2026-12-04).
  */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -41,11 +43,11 @@ function plate(state: string): HTMLElement {
 }
 
 describe("the plates of a live page at work", () => {
-  it("are among the still plates and the live plate's picks", () => {
+  it("are among the still plates, and stills alone: the live desk's objects are notes", () => {
     expect(AT_WORK_PLATES as readonly string[]).toContain(READING);
     expect(AT_WORK_PLATES as readonly string[]).toContain(ACTING);
-    expect(AT_WORK_LIVE_PLATES as readonly string[]).toContain(READING);
-    expect(AT_WORK_LIVE_PLATES as readonly string[]).toContain(ACTING);
+    expect(AT_WORK_LIVE_PLATES as readonly string[]).not.toContain(READING);
+    expect(AT_WORK_LIVE_PLATES as readonly string[]).not.toContain(ACTING);
   });
 
   it("frame a pane, not the note, and name it as the bar names its kind", () => {
@@ -72,9 +74,9 @@ describe("the plates of a live page at work", () => {
 const IN_HAND = "A page in your hand — another behind it";
 
 describe("the plate of a page in your hand (DESIGN.md §8 When not; 2026-11-24)", () => {
-  it("is among the still plates and the live plate's picks", () => {
+  it("is among the still plates, and a still alone: the live desk's hand is the person's own", () => {
     expect(AT_WORK_PLATES as readonly string[]).toContain(IN_HAND);
-    expect(AT_WORK_LIVE_PLATES as readonly string[]).toContain(IN_HAND);
+    expect(AT_WORK_LIVE_PLATES as readonly string[]).not.toContain(IN_HAND);
   });
 
   it("shows the held page's own mark, and the object behind it covered: its frame at none in the DOM form", () => {

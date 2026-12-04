@@ -1,9 +1,11 @@
-import { deskTheme } from "@vibecook/ice/desk/objects";
+import type { Entity } from "@vibecook/ice";
+import { NOTE_TYPE } from "@vibecook/ice/desk/objects";
 import { AGENT_CATALOG, type SparkId } from "@vibefield/contracts";
 import { SegmentedControl } from "@vibefield/design-kit/primitives";
 import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import {
   type ReactElement,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { AtWorkView } from "../field/desk/at-work/AtWorkView";
+import { createAtWorkDesk } from "../field/desk/at-work/at-work-desk";
 import { type AtWorkInks, readAtWorkInks } from "../field/desk/at-work/at-work-ink";
 import { AT_WORK_FOCUS, createAtWorkLayer } from "../field/desk/at-work/at-work-layer";
 import {
@@ -20,15 +23,15 @@ import {
   screenFrameOf,
   stepAtWork,
 } from "../field/desk/at-work/at-work-model";
+import { atWorkHostPass } from "../field/desk/at-work/at-work-pass";
 import type { AtWorkProject, AtWorkRow } from "../field/desk/at-work/at-work-rows";
-import { AT_WORK_NO_PENCIL, atWorkPencilOf } from "../field/desk/at-work/at-work-shader";
 import {
   AT_WORK_DOM_INKS,
   type AtWorkDrawnObject,
   atWorkPlacementsOf,
   atWorkShapeOf,
 } from "../field/desk/at-work/at-work-shape";
-import type { AtWorkBoard } from "../field/desk/at-work/at-work-store";
+import type { AtWorkBoard, AtWorkStore } from "../field/desk/at-work/at-work-store";
 import {
   type AtWorkChipParts,
   type AtWorkChipState,
@@ -37,25 +40,28 @@ import {
   atWorkNamesOf,
 } from "../field/desk/at-work/at-work-words";
 import { rootToken } from "../frame/cards/press/press-colours";
+import { DeskPreview, type PreviewDesk } from "./DeskPreview";
 
-// AT WORK ON THE MAT IN THE CATALOG (item 550, 2026-11-18; DESIGN.md §8 "At work on the mat", its witnesses). The
-// SHIPPING view (`AtWorkView`) over fixture rows, its marks made by the product's own model (`stepAtWork`) and its
-// elements placed by the product's own placements (`atWorkShapeOf`, `atWorkPlacementsOf`), through a fixture camera
-// (`screenFrameOf`), on a stand-in for the LIT MAT (`--vf-mat-ground`): the desk draws the mat on the GPU, so each
-// plate lays its ground where it lies, as the peers' plates do. The plates are the DOM form — every state, a crew
-// sticker, the LOD bands — still; the live plate is the shipping GL layer (`createAtWorkLayer`, the window's one
-// context) over the same fixtures, moving, with reduced motion and both lights, and the one plate of a selection: the
-// band the overlay keeps clear for ICE's pencil, which only the GL form masks (the catalog draws no brackets of its
-// own). The names and the chips are the product's words (`atWorkNamesOf`, `atWorkChipOf`). A spark's status is Chat's
-// (DESIGN.md §2.10), so each fixture says what Chat's list holds of its sparks at each moment, and the model, the
-// layer and the words read it there, as the mount reads Chat's list.
+// AT WORK ON THE MAT IN THE CATALOG (item 550, 2026-11-18; GP-6e, 2026-12-04; DESIGN.md §8 "At work on the mat", its
+// witnesses). The SHIPPING view (`AtWorkView`) over fixture rows, its marks made by the product's own model
+// (`stepAtWork`) and its elements placed by the product's own placements (`atWorkShapeOf`, `atWorkPlacementsOf`),
+// through a fixture camera (`screenFrameOf`), on a stand-in for the LIT MAT (`--vf-mat-ground`): the desk draws the mat
+// on the GPU, so each plate lays its ground where it lies, as the peers' plates do. The plates are the DOM form —
+// every state, a crew sticker, the LOD bands — still. THE LIVE DESK (GP-6e) is the shipping marks on a desk of the
+// catalog's own (`DeskPreview`, ICE's desk on a fixture engine): notes laid on its board, a fixture board of their rows,
+// and the product's layer, its keeper and its pass (`createAtWorkLayer`, `createAtWorkDesk`, `atWorkHostPass`) drawing
+// the marks in the desk's own frame, moving, with reduced motion and both lights — and the one plate of a selection,
+// ICE's own brackets, which the pass keeps clear. The names and the chips are the product's words (`atWorkNamesOf`,
+// `atWorkChipOf`). A spark's status is Chat's (DESIGN.md §2.10), so each fixture says what Chat's list holds of its
+// sparks at each moment, and the model, the layer and the words read it there, as the mount reads Chat's list.
 // A LIVE PAGE AT WORK (item 550b, 2026-11-24): an agent's browser pane wears the mark round its own silhouette, head
 // included (the pane kind's `frame`), so two plates stand a pane's frame in for the note's, named as the bar names the
 // kind, reading and acting; the page itself is the desk's to draw, so the plate lays only its mat, as every plate does.
 // A PAGE IN YOUR HAND (item 550, 2026-11-24; DESIGN.md §8 When not): a pane lifted to browse, its own mark grey and
 // still, and a Simulator behind it, dimmed, its marks covered where the pane lies: the DOM form hides its frame whole
-// and keeps its sticker, which stands past the pane's edge; the live plate's GL form masks its stroke by the pixel. The
-// pane is not drawn here either: the cover's edge is the held pane's silhouette, where its own stroke runs.
+// and keeps its sticker, which stands past the pane's edge. The pane is not drawn here either: the cover's edge is the
+// held pane's silhouette, where its own stroke runs. The live desk lays notes alone, and a hand is the person's own
+// (drag its note): the pane's plates and the hand's are the stills'.
 
 /** The plate's size and the fixture object, world units = CSS px at zoom 1. */
 const PLATE = { width: 420, height: 230 } as const;
@@ -179,10 +185,26 @@ export const AT_WORK_PLATES = [
 ] as const;
 export type AtWorkPlateState = (typeof AT_WORK_PLATES)[number];
 
-/** The live plate's picks: every still's fixture, and the selection, which only the GL form keeps clear for. */
+/** The stills a live desk cannot lay: a pane (its notes are notes) and a hand (the person's own, by a drag). */
+const STILLS_ALONE = [
+  "Paused — your hand on it",
+  "A page at work — reading",
+  "A page at work — acting",
+  "A page in your hand — another behind it",
+] as const;
+type StillAlone = (typeof STILLS_ALONE)[number];
+
+/** The live desk's picks: every still's fixture it can lay, and the selection, ICE's own brackets, which the pass keeps
+ * clear. */
 const SELECTED = "Selected — the band ICE's pencil lies in";
-export const AT_WORK_LIVE_PLATES = [...AT_WORK_PLATES, SELECTED] as const;
-export type AtWorkLivePlateState = (typeof AT_WORK_LIVE_PLATES)[number];
+export const AT_WORK_LIVE_PLATES = [
+  ...AT_WORK_PLATES.filter(
+    (state): state is Exclude<AtWorkPlateState, StillAlone> =>
+      !(STILLS_ALONE as readonly string[]).includes(state),
+  ),
+  SELECTED,
+] as const;
+export type AtWorkLivePlateState = Exclude<AtWorkPlateState, StillAlone> | typeof SELECTED;
 
 const three = [
   row("run-a", agentAt(0), "acting"),
@@ -190,7 +212,7 @@ const three = [
   row("run-c", agentAt(2), "open", { project: { name: "ledger", seq: 11 } }),
 ];
 
-const FIXTURES: Readonly<Record<AtWorkLivePlateState, AtWorkFixture>> = {
+const FIXTURES: Readonly<Record<AtWorkPlateState | typeof SELECTED, AtWorkFixture>> = {
   Open: one("open"),
   Reading: one("reading"),
   Acting: one("acting"),
@@ -428,23 +450,77 @@ export function AtWorkPlate({
 
 const MOTIONS = ["Full motion", "Reduced motion"] as const;
 
-/** The live plate: the shipping GL layer over one fixture at a time, arriving afresh at each pick. */
-export function AtWorkLivePlate({ dark }: { dark: boolean }): ReactElement {
-  const [state, setState] = useState<AtWorkLivePlateState>("Reading");
-  const [motion, setMotion] = useState<(typeof MOTIONS)[number]>("Full motion");
-  /** Chat's statuses as the fixture holds them now: the layer reads them as it steps */
-  const statusesNow = useRef<Statuses>(NO_STATUSES);
+/** The fixture desk's board, as the store's own door is read: its board now, and told when it changes. */
+function fixtureBoards(): {
+  readonly boards: Pick<AtWorkStore, "current" | "subscribe">;
+  readonly publish: (board: AtWorkBoard) => void;
+} {
+  let now: AtWorkBoard = boardOf([], 0, false);
+  const listeners = new Set<() => void>();
+  return {
+    boards: {
+      current: () => now,
+      subscribe(fn) {
+        listeners.add(fn);
+        return () => {
+          listeners.delete(fn);
+        };
+      },
+    },
+    publish(board) {
+      now = board;
+      for (const fn of [...listeners]) fn();
+    },
+  };
+}
+
+/** One note on the live desk: its fixture key, its rect in world units (CSS px at zoom 1, the camera at the origin)
+ * and the rows it begins with. */
+interface LiveNote {
+  readonly key: string;
+  readonly at: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  readonly rows: readonly AtWorkRow[];
+}
+
+/** The fixture note's rect: the plates' note, its centre and its size, laid square on the desk's board. */
+const NOTE_AT = {
+  x: OBJECT.cx - OBJECT.hx,
+  y: OBJECT.cy - OBJECT.hy,
+  w: OBJECT.hx * 2,
+  h: OBJECT.hy * 2,
+} as const;
+
+/** The live desk: the shipping layer, its keeper and its pass over notes laid on a desk of the catalog's own, each
+ * pick a fresh desk whose marks arrive. `changes` move the first note's rows (and Chat's statuses) in time. */
+function AtWorkLiveDesk({
+  notes,
+  statuses,
+  changes = [],
+  zoom,
+  reduced,
+  selected,
+  dark,
+  label,
+  onForm,
+}: {
+  readonly notes: readonly LiveNote[];
+  readonly statuses: Statuses;
+  readonly changes?: readonly AtWorkChange[];
+  readonly zoom?: number | undefined;
+  readonly reduced: boolean;
+  readonly selected?: boolean | undefined;
+  readonly dark: boolean;
+  readonly label: string;
+  readonly onForm?: (form: "pass" | "dom") => void;
+}): ReactElement {
+  /** Chat's statuses as the fixture holds them now: the layer reads them as the marks step */
+  const statusesNow = useRef(statuses);
   const layer = useMemo(
     () =>
       createAtWorkLayer({
         now: () => performance.now(),
-        frameStamp: () => null,
-        requestFrame: (fn) => requestAnimationFrame(() => fn()),
-        cancelFrame: (handle) => cancelAnimationFrame(handle as number),
         setTimer: (fn, ms) => setTimeout(fn, ms),
         clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-        // no desk steps here: the layer's own loop draws every frame it moves
-        deskAwake: () => false,
         token: rootToken,
         sparkSeed: seedOf,
         sparkStatus: (spark) => statusesNow.current.get(spark) ?? null,
@@ -452,76 +528,97 @@ export function AtWorkLivePlate({ dark }: { dark: boolean }): ReactElement {
     [],
   );
   const shape = useSyncExternalStore(layer.subscribe, layer.shape, layer.shape);
-  /** each pick is a fresh feed (a new epoch): the marks arrive */
-  const epoch = useRef(0);
-  useEffect(
-    () => () => {
-      layer.drop();
-      layer.dispose();
+  /** the board as the desk keys it (each note's durable key), once the notes are laid */
+  const [board, setBoard] = useState<AtWorkBoard>(() => boardOf([], 0, false));
+  useEffect(() => () => layer.dispose(), [layer]);
+  useEffect(() => layer.setReducedMotion(reduced), [layer, reduced]);
+  useEffect(() => layer.setTheme(dark ? "dark" : "light"), [layer, dark]);
+  useEffect(() => onForm?.(shape.form), [onForm, shape.form]);
+  const onDesk = useCallback(
+    ({ engine, handle }: PreviewDesk): (() => void) => {
+      const store = engine.docs.current()?.store;
+      const laid: { readonly note: LiveNote; readonly e: Entity; readonly key: string }[] = [];
+      for (const note of notes) {
+        const e = engine.ops.spawnWidget(NOTE_TYPE, { ...note.at, undoable: false });
+        const key = store?.keyOf(e);
+        if (typeof key === "string") laid.push({ note, e, key });
+      }
+      const first = laid[0];
+      if (first !== undefined && selected === true) engine.ops.setSelection([first.e]);
+      if (first !== undefined && zoom !== undefined) {
+        // about the first note's centre, where the camera at the origin shows it
+        const { x, y, w, h } = first.note.at;
+        engine.ops.zoomTo(zoom, { x: x + w / 2, y: y + h / 2 });
+      }
+      const fixture = fixtureBoards();
+      const publish = (rows: readonly AtWorkRow[]): void => {
+        const objects = laid.map(({ note, key }, at) => ({
+          ref: "fixture",
+          key,
+          agents: at === 0 ? rows : note.rows,
+        }));
+        const next: AtWorkBoard = {
+          docId: "fixture",
+          objects: new Map(objects.map((object) => [object.key, object])),
+          // each pick is a fresh feed: the marks arrive
+          landed: new Map(),
+          epoch: 0,
+        };
+        setBoard(next);
+        fixture.publish(next);
+      };
+      statusesNow.current = statuses;
+      publish(first?.note.rows ?? []);
+      const mounted = { engine, handle, docId: "fixture" };
+      const desk = createAtWorkDesk({
+        layer,
+        now: () => performance.now(),
+        program: atWorkHostPass,
+        store: fixture.boards,
+        current: () => mounted,
+        subscribe: () => () => {},
+      });
+      const off = desk.attach();
+      const timers = changes.map((change, index, all) =>
+        setTimeout(
+          () => {
+            statusesNow.current = change.statuses ?? statusesNow.current;
+            publish(change.rows);
+          },
+          900 + all.slice(0, index + 1).reduce((sum, c) => sum + c.afterMs, 0),
+        ),
+      );
+      return () => {
+        for (const timer of timers) clearTimeout(timer);
+        off();
+      };
     },
-    [layer],
+    [layer, notes, statuses, changes, zoom, selected],
   );
-  useEffect(() => {
-    const fixture = FIXTURES[state];
-    const zoom = fixture.zoom ?? 1;
-    const { frame, behind } = framesOf(fixture);
-    const reduced = motion === "Reduced motion" || fixture.reduced === true;
-    // item 550 (2026-11-24): with an object behind the hand, the fixture's own object is the one in hand
-    const placedOf = () => [
-      {
-        key: KEY,
-        frame,
-        heldByYou: fixture.heldByYou === true,
-        fade: 1,
-        dimmed: false,
-        held: behind !== null,
-      },
-      ...(behind === null
-        ? []
-        : [
-            {
-              key: BEHIND_KEY,
-              frame: behind,
-              heldByYou: false,
-              fade: 1,
-              dimmed: true,
-              held: false,
-            },
-          ]),
-    ];
-    const scene = (rows: readonly AtWorkRow[], at: number) => ({
-      board: boardOf(rows, at, false, fixture.behind),
-      placed: placedOf(),
-      hand: behind === null ? null : frame,
-      zoom,
-      view: PLATE,
-      // the theme's own light on the mat, and a sole selection's brackets at rest round the object
-      light: deskTheme(dark ? "dark" : "light").matLight,
-      pencil: fixture.selected === true ? atWorkPencilOf(frame) : AT_WORK_NO_PENCIL,
-      theme: dark ? "dark" : "light",
-    });
-    layer.setReducedMotion(reduced);
-    epoch.current += 1;
-    const at = epoch.current;
-    statusesNow.current = fixture.statuses ?? NO_STATUSES;
-    layer.show(scene(fixture.rows, at));
-    const timers = (fixture.next ?? []).map((change, index, all) =>
-      setTimeout(
-        () => {
-          statusesNow.current = change.statuses ?? statusesNow.current;
-          layer.show(scene(change.rows, at));
-        },
-        900 + all.slice(0, index + 1).reduce((sum, c) => sum + c.afterMs, 0),
-      ),
-    );
-    return () => {
-      for (const timer of timers) clearTimeout(timer);
-    };
-  }, [layer, state, motion, dark]);
+  const sources = sourcesOf(statuses);
+  return (
+    <DeskPreview dark={dark} background="var(--vf-canvas-bg)" label={label} onDesk={onDesk}>
+      <AtWorkView
+        shape={shape}
+        names={atWorkNamesOf(board, sources)}
+        chipOf={chipsOver(board, sources)}
+        seedOf={seedOf}
+        theme={dark ? "dark" : "light"}
+        refOf={layer.ref}
+        stageRef={layer.host}
+      />
+    </DeskPreview>
+  );
+}
+
+/** The live plate: the shipping marks on a desk of the catalog's own, one fixture at a time, arriving afresh at each
+ * pick. */
+export function AtWorkLivePlate({ dark }: { dark: boolean }): ReactElement {
+  const [state, setState] = useState<AtWorkLivePlateState>("Reading");
+  const [motion, setMotion] = useState<(typeof MOTIONS)[number]>("Full motion");
+  const [form, setForm] = useState<"pass" | "dom">("dom");
   const fixture = FIXTURES[state];
-  const board = boardOf(lastRowsOf(fixture), 0, true, fixture.behind);
-  const sources = sourcesOf(lastStatusesOf(fixture), fixture);
-  const form = shape.form === "gl" ? "GL" : "DOM";
+  const notes = useMemo(() => [{ key: KEY, at: NOTE_AT, rows: fixture.rows }], [fixture]);
   return (
     <div className="vf-ds-atwork-live">
       <div className="vf-ds-atwork-live__controls">
@@ -541,16 +638,19 @@ export function AtWorkLivePlate({ dark }: { dark: boolean }): ReactElement {
         />
       </div>
       <div className="vf-ds-atwork-plate" data-state={state} style={PLATE}>
-        <AtWorkView
-          shape={shape}
-          names={atWorkNamesOf(board, sources)}
-          chipOf={chipsOver(board, sources)}
-          seedOf={seedOf}
-          theme={dark ? "dark" : "light"}
-          refOf={layer.ref}
-          glRef={layer.host}
+        <AtWorkLiveDesk
+          key={`${state}-${motion}`}
+          notes={notes}
+          statuses={fixture.statuses ?? NO_STATUSES}
+          {...(fixture.next === undefined ? {} : { changes: fixture.next })}
+          zoom={fixture.zoom}
+          reduced={motion === "Reduced motion" || fixture.reduced === true}
+          selected={fixture.selected}
+          dark={dark}
+          label={`At work: ${state}`}
+          onForm={setForm}
         />
-        <span className="vf-ds-board-caption">{`${state} · ${form} form`}</span>
+        <span className="vf-ds-board-caption">{`${state} · ${form === "pass" ? "the pass" : "DOM form"}`}</span>
       </div>
     </div>
   );

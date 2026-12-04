@@ -8,7 +8,7 @@ import type { ScreenFrame } from "./at-work-model";
 //    over the geometry the hand drew) is carried by the same pose instead, its offset from the extent kept, as ICE's
 //    `heldCamera` places the object: the rect's centre lands at P + R(angle)·(rect − extent)·s.
 //  - THE OBJECT IN HAND COVERS WHAT LIES BEHIND IT. It stands over the whole desk, so every other object's marks are
-//    masked out of its silhouette: by the pixel in the GL form (the shader's `handMask`), by an element's centre for a
+//    masked out of its silhouette: by the pixel in the pass's form (the shader's `handMask`), by an element's centre for a
 //    seat, a star and a chip, and by the frame's reach for the DOM form's frame, which cannot be masked by the pixel.
 
 /** The hand's pose as ICE publishes it: the shown extent's centre and half extents on screen, CSS px, and its scale. */

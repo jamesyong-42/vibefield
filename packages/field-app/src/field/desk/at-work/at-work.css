@@ -19,9 +19,9 @@
   visibility: hidden;
 }
 
-/* THE GL FORM: the window's one canvas, taken into this box by the layer (dpr ≤ 2; display:none with no mark on
-   screen) */
-.vf-atwork__gl {
+/* THE LIVE STAR'S STAGE: its canvas, made into this box by the layer while a spark's live star is on it (DESIGN.md §2.10);
+   the marks themselves are drawn in the desk's own frame (GP-6e, 2026-12-04) */
+.vf-atwork__stage {
   position: absolute;
   inset: 0;
 }
@@ -121,7 +121,7 @@
   letter-spacing: -0.01em;
 }
 
-/* a crew run's printed star at the sticker's top right (one sheet in the GL form; a still beside it here) */
+/* a crew run's printed star at the sticker's top right (one sheet in the pass's form; a still beside it here) */
 .vf-atwork-sticker__crew {
   position: absolute;
   top: -7px;

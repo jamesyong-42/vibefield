@@ -31,16 +31,16 @@ import "./at-work.css";
 
 // THE AT-WORK MARK — the markup (item 550, 2026-11-18; DESIGN.md §8 "At work on the mat", §9 "The desk's at-work
 // words"). Controller-free, so the catalog mounts this exact markup over fixture rows: the layer in the desk's own box
-// (`.vf-atwork`, below the peers, the bar and the line), the GL form's canvas host, and the DOM's elements — in the DOM
-// form (no WebGL2, or a lost context) each object's frame as a CSS stroke in its ink, nested as the GL strokes are, and
-// its stickers as chips carrying `AgentIcon` (an unknown agent its letter, as on the foil), still and never a blank; in
-// both forms each spark's star (a still, wearing its status as Chat's list holds it, §2.10) and each chip on the
-// line's glass — the peers' label chip, composed, never a copy: the agent's mark and name (a spark's face, in the
-// status its star wears), the project's folder mark in its colour at the theme's lightness (§2.9) and its name, then
-// the word. Beside the layer, outside its `aria-hidden`, the names: a visually hidden list per board, and a
-// polite live region that says each newly urgent name once. No colour is written here: an ink is the model's (the
-// toolkit's colour for a project, a token's `var()` for the rest), a folder mark's the toolkit's. In the product the
-// layer writes each element's place imperatively (`at-work-layer.ts`); a fixture passes `placed`.
+// (`.vf-atwork`, below the peers, the bar and the line), the live star's stage box, and the DOM's elements — in the DOM
+// form (wherever the marks' pass cannot draw, GP-6e) each object's frame as a CSS stroke in its ink, nested as the
+// pass's strokes are, and its stickers as chips carrying `AgentIcon` (an unknown agent its letter, as on the foil),
+// still and never a blank; in both forms each spark's star (a still, wearing its status as Chat's list holds it,
+// §2.10) and each chip on the line's glass — the peers' label chip, composed, never a copy: the agent's mark and name (a
+// spark's face, in the status its star wears), the project's folder mark in its colour at the theme's lightness (§2.9)
+// and its name, then the word. Beside the layer, outside its `aria-hidden`, the names: a visually hidden list per
+// board, and a polite live region that says each newly urgent name once. No colour is written here: an ink is the
+// model's (the toolkit's colour for a project, a token's `var()` for the rest), a folder mark's the toolkit's. In the
+// product the layer writes each element's place imperatively (`at-work-layer.ts`); a fixture passes `placed`.
 
 /** What the view is told beside the shape: the words, the faces and, in the product, the binder. */
 export interface AtWorkViewProps {
@@ -56,12 +56,12 @@ export interface AtWorkViewProps {
   readonly refOf?: (id: string) => Ref<HTMLDivElement>;
   /** a fixture's places, by element id (the catalog); the product's layer writes them */
   readonly placed?: ReadonlyMap<string, AtWorkPlacement>;
-  /** the GL form's canvas host: an element React keeps empty, the layer's canvas taken into it */
-  readonly glRef?: Ref<HTMLDivElement>;
+  /** the live star's stage box: an element React keeps empty, the layer's stage canvas made into it */
+  readonly stageRef?: Ref<HTMLDivElement>;
 }
 
 /** The sticker's numbers in ink px, for the DOM form's stickers (DESIGN.md §2.8: the mark 15 on 4.1 of foil, the 1.6
- * paper edge, the cut 0.7 beyond it), from the atlas the GL form cuts them by. */
+ * paper edge, the cut 0.7 beyond it), from the atlas the pass cuts them by. */
 const STICKER_VARS = {
   "--vf-atwork-mark": String(AT_WORK_STICKER.scale * AT_WORK_ATLAS.units),
   "--vf-atwork-foil": String(AT_WORK_STICKER.foil),
@@ -316,7 +316,7 @@ export function AtWorkView({
   theme,
   refOf,
   placed,
-  glRef,
+  stageRef,
 }: AtWorkViewProps): ReactElement {
   const dom = shape.form === "dom";
   const placeOf = (id: string): AtWorkPlacement | undefined => placed?.get(id);
@@ -330,7 +330,7 @@ export function AtWorkView({
         style={STICKER_VARS}
         {...(shape.hidden === null ? {} : { "data-hidden": shape.hidden })}
       >
-        <div ref={glRef} className="vf-atwork__gl" />
+        <div ref={stageRef} className="vf-atwork__stage" />
         {dom
           ? shape.objects.map((object) => {
               const id = atWorkIds.object(object.key);

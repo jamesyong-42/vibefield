@@ -2,39 +2,42 @@ import { type ComposeOptions, defineStruct } from "@vibecook/ice/desk/engine";
 import { kitWgsl, type ShaderText } from "@vibecook/ice/desk/kit";
 import { AT_WORK_ATLAS, AT_WORK_STICKER } from "./at-work-atlas";
 import { AT_WORK } from "./at-work-model";
-import { AT_WORK_ROWS, AT_WORK_SHADER, glslFloat } from "./at-work-shader";
+import { AT_WORK_ROWS, AT_WORK_SHADER, shaderFloat } from "./at-work-shader";
 
 /**
- * THE AT-WORK SHADER IN WGSL (GP-6c V1, 2026-12-03; DESIGN.md §8 "At work on the mat", §5 "The ink's light"). The marks
- * drawn by the desk's host pass (`at-work-pass.ts`, ICE petition I63) inside ICE's own frame, on ICE's device.
+ * THE AT-WORK SHADER (GP-6c V1, 2026-12-03; GP-6e, 2026-12-04; DESIGN.md §8 "At work on the mat", §5 "The ink's
+ * light"). The marks drawn by the desk's host pass (`at-work-pass.ts`, ICE petition I63) inside ICE's own frame, on
+ * ICE's device: the marker stroke with its tooth, wet ink, gloss, flecks and the hand's wobble; the die-cut foil sticker
+ * with one 1.6 px paper edge, the 0.7 px cut, its shadow and its iridescence; a crew sticker's one sheet (a smooth union
+ * with the printed star, a channel of bare paper and a fillet); the printed star's eyes, lit by night; a spark's free
+ * star's soft shadow; and a spark's starlight line, which is the marker in the starlight ink. It was ported from the
+ * overlay's GLSL, the same maths in the same order; the GLSL retired with the overlay at the switch (GP-6e).
  *
- * TWO SHADERS, FOR NOW. This is a port of `at-work-shader.ts`'s `AT_WORK_VS` and `AT_WORK_FS`, which the overlay still
- * draws with: the layer switches over to the host pass in the next slice (V3), and the GLSL retires with its WebGL2
- * path then. Until it does, both stand, and a change to the look is made in both.
+ * HOW IT DRAWS. One instanced draw a frame of 4-vertex strips (`triangle-strip`, the corner `(vertex & 1, vertex >> 1)`),
+ * no vertex buffer. Instances `[0, objects × 8)` are each object's BAND: eight quads (four edges, four corners) covering
+ * only the strokes' reach and glow, `quadReach` ink px either side of the strokes' centre lines, never the object's
+ * middle. The instances after them are the SEATS: one quad per sticker, count or star, `seatReach` ink px round its
+ * centre. Every quad lies in its object's own turn and hands the fragment its ink-px coordinate there, so the hand's
+ * wobble, the tooth and the flecks are taken in the stroke's own coordinates (τ along it, x across it), never the
+ * screen's: a pan never crawls (DESIGN.md §8). The rows are a storage `array<vec4f>` read by index (`row(r, t)` =
+ * `rows[r · ROW_TEXELS + t]`, `at-work-shader.ts`'s table); the uniforms are ONE struct, `AtWorkUniforms` (`aw`);
+ * `gmod` is a flooring `mod` (WGSL's `%` truncates); `hash12` and `value_noise` are the kit's (`mat.wgsl`), composed
+ * through `kitWgsl`.
  *
- * THE SAME MATHS IN THE SAME ORDER. Every function below carries the lines of `at-work-shader.ts` it ports. What
- * differs is WGSL's, never the look's:
- * - the rows are a storage `array<vec4f>` read by index (`row(r, t)` = `rows[r · ROW_TEXELS + t]`) where the GLSL
- *   fetched texels of an RGBA32F texture; `packAtWork` writes them unchanged;
- * - the vertex and instance are WGSL's builtins; the draw is the GLSL's own 4-vertex strip an instance
- *   (`triangle-strip`, the corner `(vertex & 1, vertex >> 1)`), the pass's topology;
- * - the GLSL's uniforms are ONE struct, `AtWorkUniforms` (`aw`); its `out` and `inout` parameters are returned vectors
- *   or `ptr<function, …>`; its `mod` is `gmod` (WGSL's `%` truncates, GLSL's `mod` floors), its ternaries `select` or
- *   `if`, its `atan(y, x)` `atan2`;
- * - its `hash12` and `valueNoise` are the kit's `hash12` and `value_noise`, the same maths number for number
- *   (`mat.wgsl`): composed through `kitWgsl`, a second declaration of either would not compile.
+ * HOW IT COMPOSES (DESIGN.md §5). Premultiplied, blended one / one-minus-src-alpha into the desk's own target. Ink, foil,
+ * paper and shadows are colour with alpha; the ink's light is added with no alpha of its own, after a tone map
+ * g / (1 + 0.45 g). A seat's quad lies over its band's, so a sticker's paper covers the ink's light, and its shadow dims
+ * that light by its own 38% at most.
  *
- * ONE INTENDED DIFFERENCE: THE LIGHT (DESIGN.md §5, amended 2026-12-03). The GLSL lit every mark at one constant gobo,
- * the lit mat's mean light 0.71 (`AT_WORK_MEAN_LIGHT`). Here each fragment reads the mat's own: the kit's `lit_gobo` at
- * the fragment's world point, through the root slot's view block `u` and its gobo, composed with the kit's `view` and
- * `light` pieces, as an object reads it. The world point is found from THIS target's camera in `aw.camera`, never `u`'s:
- * in a held frame the root view block holds the hand's camera (ICE's hand-off, "TWO HAZARDS"), so `u` is bound for the
- * light alone. Under a flat, fully lit mat the gobo is 1 and the two shaders agree with the GLSL lit at 1; under a
- * plate's shadow the mark darkens with the objects beside it.
+ * HOW IT IS LIT (DESIGN.md §5, amended 2026-12-03 and 2026-12-04). Each fragment reads the mat's own light: the kit's
+ * `lit_gobo` at the fragment's world point, through the root slot's view block `u` and its gobo, composed with the kit's
+ * `view` and `light` pieces, as an object reads it; by night the theme's night model. The world point is found from
+ * THIS target's camera in `aw.camera`, never `u`'s: in a held frame the root view block holds the hand's camera (ICE's
+ * "TWO HAZARDS"), so `u` is bound for the light alone. Its flecks catch light only by night.
  *
- * NO INK IS WRITTEN HERE, as in the GLSL: every colour is a uniform read from a root token, an ink in the rows, a
- * printed star's palette in the atlas, or the theme's light. The only colours spelled are light: 0 and 1, and the
- * printed star's warm eyes by night, `EYE_NIGHT`, named once (`at-work-shader.test.ts` holds this text to it too).
+ * NO INK IS WRITTEN HERE: every colour is a uniform read from a root token, an ink in the rows, a printed star's
+ * palette in the atlas, or the theme's light. The only colours spelled are light: 0 and 1, and the printed star's warm
+ * eyes by night, `EYE_NIGHT`, named once (`at-work-shader.test.ts` holds this text to it).
  */
 
 const R = AT_WORK_ROWS;
@@ -42,11 +45,11 @@ const L = AT_WORK_SHADER;
 const A = AT_WORK_ATLAS;
 const S = AT_WORK_STICKER;
 const SEAT = AT_WORK.seat;
-const f = glslFloat;
+const f = shaderFloat;
 
-/** GP-6c (2026-12-03): the GLSL's uniforms as one block, field for uniform (`uView` → `view`, …), plus `camera`: THIS
- * target's camera, which places each fragment on the desk for the mat's light. `castDay` is the GLSL's `uCast` (`cast`
- * is a word WGSL keeps); `light.x` is the night, and `light.y`, the overlay's constant, is not read here. */
+/** GP-6c (2026-12-03): the marks' uniforms as one block (`at-work-shader.ts` says what feeds each), and `camera`: THIS
+ * target's camera, which places each fragment on the desk for the mat's light. `castDay` is the day's cast (`cast` is a
+ * word WGSL keeps); `light.x` is the night, and nothing else of `light` is read. */
 export const AtWorkUniforms = defineStruct("AtWorkUniforms", [
   // the view, CSS px (width, height), its device px per CSS px, —
   ["view", "vec4f"],
@@ -92,9 +95,10 @@ export const AT_WORK_BINDING = {
 
 const B = AT_WORK_BINDING;
 
-/** GP-6c V1 (2026-12-03): the marks' own WGSL — the GLSL's constants, the bindings, every function and both entries.
+/** GP-6c V1 (2026-12-03): the marks' own WGSL — the rows' and the shader's constants, the bindings, every function and
+ * both entries.
  * What the kit composes before it (`atWorkShader`): `MatUniforms` and `AtWorkUniforms`, then `mat.wgsl`'s light. */
-export const AT_WORK_WGSL = `// ---- the rows' layout and the shader's numbers (at-work-shader.ts 357–391, 507–534: HEAD's and the stages' consts)
+export const AT_WORK_WGSL = `// ---- the rows' layout and the shader's numbers
 const ROW_TEXELS: i32 = ${R.texels};
 const O_FRAME: i32 = ${R.object.frame};
 const O_TURN: i32 = ${R.object.turn};
@@ -165,10 +169,10 @@ const EYE_NIGHT = vec3f(1.0, 0.99, 0.965);
 @group(0) @binding(${B.atlas}) var atlas_tex: texture_2d<f32>;
 @group(0) @binding(${B.atlasSampler}) var atlas_samp: sampler;
 
-// at-work-shader.ts 395: one texel of a record
+// one texel of a record
 fn row(r: i32, t: i32) -> vec4f { return rows[r * ROW_TEXELS + t]; }
 
-// ---- the vertex stage (at-work-shader.ts 400–480)
+// ---- the vertex stage
 struct AtWorkVarying {
   @builtin(position) clip: vec4f,
   @location(0) @interpolate(flat) kind: i32,
@@ -184,14 +188,14 @@ const SIDES = array<vec2f, 8>(
   vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0), vec2f(-1.0, -1.0)
 );
 
-// at-work-shader.ts 415–420: one axis of a piece: the strip out on its side, or the span between
+// one axis of a piece: the strip out on its side, or the span between
 fn spanOf(side: f32, inner: f32, outer: f32) -> vec2f {
   if (side < -0.5) { return vec2f(-outer, -inner); }
   if (side > 0.5) { return vec2f(inner, outer); }
   return vec2f(-inner, inner);
 }
 
-// at-work-shader.ts 422–479: each instance is a band piece or a seat; it lays its quad in its object's turn and hands
+// each instance is a band piece or a seat; it lays its quad in its object's turn and hands
 // the fragment its ink-px coordinate there
 @vertex
 fn vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> AtWorkVarying {
@@ -256,39 +260,34 @@ fn vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> AtW
   return out;
 }
 
-// ---- small tools (at-work-shader.ts 536–571; hash12 and valueNoise are the kit's hash12 and value_noise)
-// at-work-shader.ts 541–546
+// ---- small tools (hash12 and value_noise are the kit's)
 fn hash11(p0: f32) -> f32 {
   var p = fract(p0 * 0.1031);
   p *= p + 33.33;
   p *= p + p;
   return fract(p);
 }
-// at-work-shader.ts 555–560
 fn n1(x: f32) -> f32 {
   let i = floor(x);
   var f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
   return mix(hash11(i), hash11(i + 1.0), f);
 }
-// at-work-shader.ts 561
 fn linstep(a: f32, b: f32, x: f32) -> f32 { return clamp((x - a) / max(b - a, 1e-5), 0.0, 1.0); }
-// at-work-shader.ts 562–563: pow(x, 2.0) as a square
+// pow(x, 2.0) as a square
 fn sq(x: f32) -> f32 { return x * x; }
-// at-work-shader.ts 564–565: luma, as arithmetic
+// luma, as arithmetic
 fn luma(c: vec3f) -> f32 { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
-// GLSL's mod, which floors (WGSL's % truncates): x − y·floor(x / y)
+// a mod that floors (WGSL's % truncates): x − y·floor(x / y)
 fn gmod(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
-// at-work-shader.ts 567–571: premultiplied: lay colour c at alpha a over what lies here
+// premultiplied: lay colour c at alpha a over what lies here
 fn lay(acc: ptr<function, vec4f>, c: vec3f, a: f32) {
   let k = clamp(a, 0.0, 1.0);
   *acc = vec4f(c * k, k) + *acc * (1.0 - k);
 }
 
-// ---- the light: the mat's own gobo by day, the theme's night model by night (at-work-shader.ts 573–603)
-// at-work-shader.ts 574
+// ---- the light: the mat's own gobo by day, the theme's night model by night
 fn sunDOf(gobo: f32) -> f32 { return pow(mix(1.0, 0.5 + 0.5 * gobo, 0.975), 1.0 / 2.2); }
-// at-work-shader.ts 575–578
 fn toLinear1(c: f32) -> f32 {
   if (c <= 0.04045) { return c / 12.92; }
   return pow((c + 0.055) / 1.055, 2.4);
@@ -299,7 +298,6 @@ fn encode1(c: f32) -> f32 {
   return 1.055 * pow(c, 1.0 / 2.4) - 0.055;
 }
 fn encode(c: vec3f) -> vec3f { return vec3f(encode1(c.r), encode1(c.g), encode1(c.b)); }
-// at-work-shader.ts 579–588
 fn photopic(c: vec3f) -> f32 { return 0.2126729 * c.r + 0.7151522 * c.g + 0.072175 * c.b; }
 fn scotopic(c: vec3f) -> f32 {
   let x = 0.4124564 * c.r + 0.3575761 * c.g + 0.1804375 * c.b;
@@ -310,7 +308,7 @@ fn scotopic(c: vec3f) -> f32 {
 fn mesopic(lum: f32) -> f32 {
   return clamp(0.767 + 0.3334 * log(max(lum, 1e-9)) * 0.4342944819, 0.0, 1.0);
 }
-// at-work-shader.ts 589–597: the mat's night model on a linear albedo, as the theme's MatLight states it
+// the mat's night model on a linear albedo, as the theme's MatLight states it
 fn moonlit(albedo: vec3f, gobo: f32, noise: f32) -> vec3f {
   let shade = aw.moonlight.w + (1.0 - aw.moonlight.w) * gobo;
   let cone = albedo * aw.moon * shade;
@@ -319,21 +317,19 @@ fn moonlit(albedo: vec3f, gobo: f32, noise: f32) -> vec3f {
   let see = mix(rod * aw.rod, cone, mesopic(lum));
   return encode(aw.eigen + see * aw.moonlight.y) + (noise - 0.5) * aw.moonlight.z;
 }
-// at-work-shader.ts 598–603: a sticker's paper under the one light, untinted (no token holds a shade's tint)
+// a sticker's paper under the one light, untinted (no token holds a shade's tint)
 fn litPaper(a: vec3f, gobo: f32, night: f32, noise: f32) -> vec3f {
   let day = a * sunDOf(gobo);
   if (night <= 0.0) { return day; }
   return mix(day, moonlit(toLinear(a), gobo, noise), night);
 }
 
-// ---- the rounded box: its distance, its outward normal, the length along it (at-work-shader.ts 605–647)
-// at-work-shader.ts 606–610
+// ---- the rounded box: its distance, its outward normal, the length along it
 fn sdRoundBox(p: vec2f, b: vec2f, r0: f32) -> f32 {
   let r = min(r0, min(b.x, b.y));
   let q = abs(p) - b + r;
   return min(max(q.x, q.y), 0.0) + length(max(q, vec2f(0.0))) - r;
 }
-// at-work-shader.ts 611–619
 fn gradRoundBox(p: vec2f, b: vec2f, r0: f32) -> vec2f {
   let r = min(r0, min(b.x, b.y));
   let w = abs(p) - (b - r);
@@ -343,8 +339,8 @@ fn gradRoundBox(p: vec2f, b: vec2f, r0: f32) -> vec2f {
   if (max(w.x, w.y) > 0.0 && l > 1e-5) { return s * q / l; }
   return s * select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), w.x > w.y);
 }
-// at-work-shader.ts 620–647: arc length along the rounded box (half B, corner R), clockwise on screen from the top's
-// centre → x; its perimeter P → y (the GLSL's \`out float P\`)
+// arc length along the rounded box (half B, corner R), clockwise on screen from the top's
+// centre → x; its perimeter P → y
 fn arcS(p: vec2f, B: vec2f, R0: f32) -> vec2f {
   let R = min(R0, min(B.x, B.y));
   let c = max(B - R, vec2f(1e-3));
@@ -379,7 +375,7 @@ fn arcS(p: vec2f, B: vec2f, R0: f32) -> vec2f {
   return vec2f(3.0 * c.x + 3.0 * qc + 4.0 * c.y + R * (th + PI), P);
 }
 
-// ---- iridescence: four stops round the ink (itself, a lean, a pearl, the other lean) (at-work-shader.ts 649–659)
+// ---- iridescence: four stops round the ink (itself, a lean, a pearl, the other lean)
 fn irid(C: vec3f, Ia: vec3f, Ib: vec3f, ph: f32) -> vec3f {
   let a = fract(ph) * 4.0;
   var t = fract(a);
@@ -391,7 +387,7 @@ fn irid(C: vec3f, Ia: vec3f, Ib: vec3f, ph: f32) -> vec3f {
   return mix(Ib, C, t);
 }
 
-// ---- where a stroke starts: under its own seat (at-work-shader.ts 661–669)
+// ---- where a stroke starts: under its own seat
 fn seamOff(rank: f32, hb: vec2f, r: f32) -> f32 {
   let cy = max(hb.y - min(r, min(hb.x, hb.y)), 1.0);
   return min(SEAT_FIRST + SEAT_APART * rank, SEAT_DEEPEST * cy);
@@ -401,22 +397,21 @@ fn seamS(rank: f32, hb: vec2f, r: f32, B: vec2f, R: f32) -> f32 {
   return max(B.x - Rm, 1e-3) + 1.5707963 * Rm + seamOff(rank, hb, r);
 }
 
-// ---- the sticker's fields, cells laid in a grid (at-work-shader.ts 671–698)
-// at-work-shader.ts 672–677
+// ---- the sticker's fields, cells laid in a grid
 fn cellUv(cell: f32, uv: vec2f) -> vec2f {
   let cols = max(aw.atlasGrid.x, 1.0);
   let col = gmod(cell, cols);
   let rank = floor(cell / cols);
   return vec2f((col + uv.x) / cols, (rank + uv.y) / max(aw.atlasGrid.y, 1.0));
 }
-// at-work-shader.ts 678–684: printed: the mark itself (R); else its silhouette with its holes filled (G)
+// printed: the mark itself (R); else its silhouette with its holes filled (G)
 fn glyphField(cell: f32, v: vec2f, box: f32, printed: bool) -> f32 {
   let uv = v / box + 0.5;
   if (uv.x <= 0.004 || uv.x >= 0.996 || uv.y <= 0.004 || uv.y >= 0.996) { return SPREAD_FRAC * box; }
   let tx = textureSampleLevel(atlas_tex, atlas_samp, cellUv(cell, uv), 0.0).rg;
   return (0.5 - select(tx.g, tx.r, printed)) * 2.0 * SPREAD_FRAC * box;
 }
-// at-work-shader.ts 685–693: a printed star's eyes (x) and outline (y), ink px; outside its cell it is far away
+// a printed star's eyes (x) and outline (y), ink px; outside its cell it is far away
 fn starField(cell: f32, v: vec2f, box: f32) -> vec2f {
   let uv = v / box + 0.5;
   if (uv.x <= 0.004 || uv.x >= 0.996 || uv.y <= 0.004 || uv.y >= 0.996) { return vec2f(1e3); }
@@ -425,15 +420,14 @@ fn starField(cell: f32, v: vec2f, box: f32) -> vec2f {
   if (tx.g < 0.02) { d.y = 1e3; }
   return d;
 }
-// at-work-shader.ts 694–698: two shapes joined with a fillet of k where they meet
+// two shapes joined with a fillet of k where they meet
 fn smin(a: f32, b: f32, k: f32) -> f32 {
   let h = max(k - abs(a - b), 0.0) / max(k, 1e-4);
   return min(a, b) - h * h * k * 0.25;
 }
 
-// ---- the marker (at-work-shader.ts 700–926)
-// at-work-shader.ts 700–713: the hand at arc position tau: how far it strays → x, how wide the nib lies → y (the GLSL's
-// \`out wob\`, \`out hw\`)
+// ---- the marker
+// the hand at arc position tau: how far it strays → x, how wide the nib lies → y
 fn hand(tau: f32, P: f32, Tend: f32, seed: f32, turn: f32, nib: f32, hw0: f32, spk: f32) -> vec2f {
   var wob = 4.4 * (n1(tau / 150.0 + seed * 17.31) - 0.5) + 1.8 * (n1(tau / 41.0 + seed * 5.77) - 0.5)
     + 0.6 * (n1(tau / 11.0 + seed * 9.1) - 0.5);
@@ -447,7 +441,7 @@ fn hand(tau: f32, P: f32, Tend: f32, seed: f32, turn: f32, nib: f32, hw0: f32, s
   hw *= mix(mix(0.5, 1.0, smoothstep(0.0, 26.0, Tend - tau)), 1.0, spk);
   return vec2f(wob, hw);
 }
-// at-work-shader.ts 714–722: the wet stretch: the nib while a line is drawn or wiped, the pass over it while work runs
+// the wet stretch: the nib while a line is drawn or wiped, the pass over it while work runs
 fn beadAt(A: vec4f, t: f32, P: f32, Tend: f32) -> f32 {
   if (A.w <= 0.001) { return 0.0; }
   var head = gmod(A.z, P);
@@ -457,8 +451,8 @@ fn beadAt(A: vec4f, t: f32, P: f32, Tend: f32) -> f32 {
   return A.w * (exp(-(nh * nh) / 170.0)
     + 0.7 * exp(-dl / 180.0) * (1.0 - smoothstep(0.5 * P, 0.8 * P, dl)));
 }
-// at-work-shader.ts 723–732: the ink film across the line: raised at both rims, streaked by the nib's fibres, broken
-// where it ran dry → x its height, y the fibre, z the rim (the GLSL's \`out fib\`, \`out rim\`)
+// the ink film across the line: raised at both rims, streaked by the nib's fibres, broken
+// where it ran dry → x its height, y the fibre, z the rim
 fn film(v: f32, x: f32, tau: f32, seed: f32, dry: f32) -> vec3f {
   let av = abs(v);
   let rim = exp(-sq((av - 0.86) / 0.11));
@@ -470,7 +464,7 @@ fn film(v: f32, x: f32, tau: f32, seed: f32, dry: f32) -> vec3f {
   return vec3f(h, fib, rim);
 }
 
-// at-work-shader.ts 734–909: one stroke at this fragment
+// one stroke at this fragment
 fn marker(s: i32, q0: vec2f, hb: vec2f, r: f32, cs: vec2f, aa: f32, night: f32, sunD: f32, clock: f32,
           acc: ptr<function, vec4f>, glow: ptr<function, vec3f>) {
   let A = row(s, S_MOTION);
@@ -651,7 +645,7 @@ fn marker(s: i32, q0: vec2f, hb: vec2f, r: f32, cs: vec2f, aa: f32, night: f32, 
     * level * (1.0 + 1.8 * w1) * (1.0 - quiet) * op;
 }
 
-// at-work-shader.ts 911–926: every stroke of a band piece's object; its light the mat's own gobo here (GP-6c)
+// every stroke of a band piece's object; its light the mat's own gobo here (GP-6c)
 fn bandFrag(o: i32, q: vec2f, aaCss: f32, gobo: f32, acc: ptr<function, vec4f>, glow: ptr<function, vec3f>) {
   let frame = row(o, O_FRAME);
   let turn = row(o, O_TURN);
@@ -669,7 +663,7 @@ fn bandFrag(o: i32, q: vec2f, aaCss: f32, gobo: f32, acc: ptr<function, vec4f>, 
   }
 }
 
-// ---- the sticker (at-work-shader.ts 928–1077): the agent's mark die-cut on foil in its ink, printed in the print
+// ---- the sticker: the agent's mark die-cut on foil in its ink, printed in the print
 // ink, a paper edge, a cut line, a shadow, its own small angle; a count is paper alone; a spark's free star throws only
 // its shadow. Its light the mat's own gobo here (GP-6c)
 fn seatFrag(s: i32, local: vec2f, aaCss: f32, gobo: f32, acc: ptr<function, vec4f>, glow: ptr<function, vec3f>) {
@@ -820,7 +814,7 @@ fn seatFrag(s: i32, local: vec2f, aaCss: f32, gobo: f32, acc: ptr<function, vec4
   *glow *= op;
 }
 
-// ---- the pencil (at-work-shader.ts 1079–1091): the marks keep off a band along the selection's brackets, so the
+// ---- the pencil: the marks keep off a band along the selection's brackets, so the
 // pencil shows through (DESIGN.md §7): 2.5 px keeps off the 1.5 px pencil and its edge
 fn pencilMask(p: vec2f, aaCss: f32) -> f32 {
   if (aw.pencilBox.z <= 0.0) { return 1.0; }
@@ -834,7 +828,7 @@ fn pencilMask(p: vec2f, aaCss: f32) -> f32 {
   return 1.0 - inBand;
 }
 
-// ---- the hand's cover (at-work-shader.ts 1093–1101): an object under the hand is not drawn where the object in hand
+// ---- the hand's cover: an object under the hand is not drawn where the object in hand
 // lies over it
 fn handMask(o: i32, p: vec2f, aaCss: f32) -> f32 {
   if (aw.handBox.z <= 0.0 || row(o, O_STROKES).w < 0.5) { return 1.0; }
@@ -845,7 +839,7 @@ fn handMask(o: i32, p: vec2f, aaCss: f32) -> f32 {
   return smoothstep(-aaCss, aaCss, d);
 }
 
-// ---- the fragment stage (at-work-shader.ts 1103–1120)
+// ---- the fragment stage
 @fragment
 fn fs(in: AtWorkVarying) -> @location(0) vec4f {
   let dpr = max(aw.view.z, 1.0);
@@ -853,7 +847,7 @@ fn fs(in: AtWorkVarying) -> @location(0) vec4f {
   var aaCss = 0.5 + 0.5 / dpr;
   if (dpr > 2.0) { aaCss = 1.5 / dpr; }
   // THE LIGHT (GP-6c): the mat's own where this fragment lies — its world point through THIS target's camera, the gobo
-  // read through the root's view block as an object reads it (in place of the GLSL's mean light, 0.71)
+  // read through the root's view block as an object reads it
   let world = aw.camera.xy + in.screen / max(aw.camera.z, 1e-12);
   let bn = textureSampleLevel(noise_tex, noise_samp, in.clip.xy * u.noise.z + u.noise.xy, 0.0);
   let gobo = lit_gobo(u, gobo_tex, gobo_samp, world, 0.0, desk_of(u, world), bn.z);

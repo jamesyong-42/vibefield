@@ -18,8 +18,8 @@ import { colourOf } from "../../../frame/cards/press/press-colours";
 //
 // NO COLOUR IS WRITTEN HERE. The numbers below are lightness and chroma (§2.9); every colour is computed by the toolkit
 // or read from a root token by the caller (`--vf-atwork-neutral` for a run in no project, the `--vf-atwork-pearl` family
-// for a spark's starlight), as the press reads its colours (`press-colours.ts`). GL takes the linear-light floats; the
-// DOM form takes `css`.
+// for a spark's starlight), as the press reads its colours (`press-colours.ts`). The pass's rows take the encoded floats;
+// the DOM form takes `css`.
 
 /** Item 550 (2026-11-18): the ink's lightness and chroma, and the leans' walk (DESIGN.md §2.9). */
 export const AT_WORK_INK = {
@@ -54,7 +54,7 @@ export type Rgb01 = readonly [number, number, number];
 export interface InkTone {
   /** linear light, ready for GL's blending */
   readonly linear: Rgb01;
-  /** sRGB-encoded, the space the overlay's shader mixes in (its uniforms are encoded sRGB) */
+  /** sRGB-encoded, the space the marks' shader mixes in (its rows and uniforms are encoded sRGB) */
   readonly encoded: Rgb01;
 }
 
@@ -158,7 +158,7 @@ export function starlightInkOf(read: (token: string) => string): AtWorkInk | nul
 }
 
 /** Both inks no project deals, read through `read` (the root, `rootToken`), or null when any token is missing: then the
- * GL form cannot draw, and the DOM form stands. PURE but for `read`. */
+ * pass cannot draw, and the DOM form stands. PURE but for `read`. */
 export function readAtWorkInks(read: (token: string) => string): AtWorkInks | null {
   const starlight = starlightInkOf(read);
   if (starlight === null) return null;

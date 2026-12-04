@@ -17,7 +17,7 @@ import {
 import { COMMENT_PAD_TYPE } from "@vibefield/plugin-comment-pad";
 import { afterEach, describe, expect, it } from "vitest";
 import { setBoardStatus } from "../src/board-status";
-import { atWorkGlDeclined } from "../src/field/desk/at-work/at-work-layer";
+import { atWorkPassDeclined } from "../src/field/desk/at-work/at-work-layer";
 import { atWorkStore } from "../src/field/desk/at-work/at-work-store";
 import { createDeskBlobStore } from "../src/field/desk/desk-blobs";
 import { deskObjects, installDeskDoor, type VfDeskDoor } from "../src/field/desk/desk-door";
@@ -687,7 +687,7 @@ describe("the desk door's reads (DK-8)", () => {
     }
   });
 
-  it("item 550: the at-work read makes no context, and the smokes' at-work doors stand only on a page asked for them (`?atWorkFixture=1`, `?atWorkGl=0`) — the packaged app's page, asked for neither, has neither", () => {
+  it("item 550: the at-work read makes nothing, and the smokes' at-work doors stand only on a page asked for them (`?atWorkFixture=1`, `?atWorkPass=0`, GP-6e) — the packaged app's page, asked for neither, has neither", () => {
     const ce = createFieldEngine(buildRegistry());
     ce.docs.create();
     const install = (docId?: string) => {
@@ -718,11 +718,11 @@ describe("the desk door's reads (DK-8)", () => {
       g.location = { search: "" };
       const plain = install("doc-1");
       expect(plain.door.atWorkFixture).toBeUndefined();
-      expect(atWorkGlDeclined()).toBe(false);
-      // the read makes no context: none before a mark, and no write held back
+      expect(atWorkPassDeclined()).toBe(false);
+      // the read makes nothing: no stage before a mark, and no write held back
       expect(plain.door.atWork()).toMatchObject({
         record: null,
-        contexts: 0,
+        draws: 0,
         stageContexts: 0,
         held: 0,
       });
@@ -744,10 +744,10 @@ describe("the desk door's reads (DK-8)", () => {
       const boardless = install();
       expect(boardless.door.atWorkFixture?.([])).toBe(false);
       boardless.undo();
-      g.location = { search: "?atWorkGl=0" };
+      g.location = { search: "?atWorkPass=0" };
       const declined = install("doc-1");
       expect(declined.door.atWorkFixture).toBeUndefined();
-      expect(atWorkGlDeclined()).toBe(true);
+      expect(atWorkPassDeclined()).toBe(true);
       declined.undo();
     } finally {
       if (before === undefined) delete g.location;

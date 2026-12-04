@@ -1,5 +1,4 @@
 import { type Entity, PrefabId } from "@vibecook/ice";
-import { useCanvasEngine } from "@vibecook/ice/react";
 import type { SparkId } from "@vibefield/contracts";
 import type { SparkStatus } from "@vibefield/design-kit/spark-face";
 import {
@@ -17,16 +16,18 @@ import { useCovered } from "../../../frame/view-state";
 import { useAppTheme } from "../../../theme";
 import { useReducedMotion } from "../bar/bar-motion";
 import { currentDesk, plainWords } from "../desk-door";
-import { type PeersHidden, peersHidden } from "../peers/peers-model";
+import { peersHidden } from "../peers/peers-model";
 import { useBoardFacts } from "../pegboard/board-door";
 import { AtWorkView } from "./AtWorkView";
+import { createAtWorkDesk } from "./at-work-desk";
 import {
   type AtWorkLayer,
+  atWorkPassDeclined,
   countAtWorkRender,
   createAtWorkLayer,
   lentAtWorkSeed,
 } from "./at-work-layer";
-import { createAtWorkReflector } from "./at-work-reflector";
+import { atWorkHostPass } from "./at-work-pass";
 import { type AtWorkBoard, useAtWorkBoard } from "./at-work-store";
 import {
   type AtWorkChipParts,
@@ -36,18 +37,20 @@ import {
   atWorkNamesOf,
 } from "./at-work-words";
 
-// AT WORK ON THE MAT, in the desk (item 550, 2026-11-18; DESIGN.md §8 "At work on the mat"). Mounted as `<Desk>`'s
-// child, before the peers, so it lies in the desk's own box under them. It makes the window's at-work layer
-// (`at-work-layer.ts`: the GL marks, or the DOM form) and its reflector (`at-work-reflector.ts`: placed in the desk's
-// own flush, registered after its compose), hands the layer its verdict and the person's reduced motion, and renders
-// the view (`AtWorkView.tsx`) only when its SHAPE moves — an element coming or going, the form, the verdict — never per
-// frame: the layer writes every place imperatively. The layer stands hidden as the peers' does (`peersHidden`): while
-// the desk does not draw, under a cover, while the board is out; never by a peer's idle. The names read the board the
-// applier publishes (`atWorkStore`), each spark as Chat's list holds it — its name, its seed and its status, the one
-// its star wears (DESIGN.md §2.10: one status on every surface, never one mapped from its row) — and an object's name
-// the bar's words for its type (§9: ‹object› as the bar says it). The overlay draws no frame at rest (§6 "At rest",
-// M5), so a publish of Chat's list that moves a spark at work on this board — read at last, a spark's own new status —
-// touches it once, and a publish that moves none of them draws nothing.
+// AT WORK ON THE MAT, in the desk (item 550, 2026-11-18; GP-6e, 2026-12-04; DESIGN.md §8 "At work on the mat").
+// Mounted as `<Desk>`'s child, before the peers, so it lies in the desk's own box under them. It makes the at-work
+// layer (`at-work-layer.ts`: what the marks keep, their DOM, the live star's stage) and its keeper on the mounted desk
+// (`at-work-desk.ts`: the marks' pass asked of the desk at its first mark — `atWorkHostPass`, drawn in the desk's own
+// frame — and the DOM form's step where the pass cannot draw), hands the layer its verdict, the person's reduced motion
+// and the app's theme, and renders the view (`AtWorkView.tsx`) only when its SHAPE moves — an element coming or going,
+// the form, the verdict — never per frame: the layer writes every place imperatively. The layer stands hidden as the
+// peers' does (`peersHidden`): while the desk does not draw, under a cover, while the board is out; never by a peer's
+// idle. The names read the board the applier publishes (`atWorkStore`), each spark as Chat's list holds it — its name,
+// its seed and its status, the one its star wears (DESIGN.md §2.10: one status on every surface, never one mapped from
+// its row) — and an object's name the bar's words for its type (§9: ‹object› as the bar says it). The marks ask for no
+// frame at rest (§6 "At rest", M5), so a publish of Chat's list that moves a spark at work on this board — read at
+// last, a spark's own new status — touches the layer once (the desk woken for one frame), and a publish that moves none
+// of them asks nothing.
 
 /** A spark as Chat's list holds it: its name for the words, its seed for its star, its status for both. */
 export interface AtWorkSparkKnown {
@@ -57,10 +60,10 @@ export interface AtWorkSparkKnown {
 }
 
 /** A spark's status as Chat's list holds it now, or null while the list does not hold it (DESIGN.md §2.10): the
- * layer's read, which it makes as it steps, outside React's render. */
+ * marks' read, made as they step, outside React's render. */
 const sparkStatusNow = (spark: SparkId): SparkStatus | null => sparkEntryNow(spark)?.status ?? null;
 
-/** Item 550 (2026-11-18): what the overlay reads of the sparks at work on `board`, as one key — a spark's own run's
+/** Item 550 (2026-11-18): what the marks read of the sparks at work on `board`, as one key — a spark's own run's
  * seed and status as Chat's list holds them (its star wears both), a crew run's spark's seed alone (its printed star
  * wears no status). It moves when one of them is read, or a spark's own status changes, and never for a crew spark's
  * status or a spark that is not on the board. PURE. */
@@ -95,10 +98,10 @@ interface SparksRead {
   readonly key: string;
 }
 
-/** Item 550 (2026-11-18): the overlay touched ONCE when what it reads of the sparks at work on `board` moves — a spark
- * read after the first draw, a spark's own new status (DESIGN.md §2.10; §6 "At rest": it draws no frame at rest, so
- * Chat's publish must wake it) — never at its mount, whose first flush reads them, and never for a publish that moves
- * none of them (M5). */
+/** Item 550 (2026-11-18): the layer touched ONCE when what the marks read of the sparks at work on `board` moves — a
+ * spark read after the first draw, a spark's own new status (DESIGN.md §2.10; §6 "At rest": the marks ask no frame at
+ * rest, so Chat's publish must wake the desk) — never at its mount, whose first frame reads them, and never for a
+ * publish that moves none of them (M5). */
 export function useAtWorkSparkWake(
   layer: Pick<AtWorkLayer, "touch">,
   board: AtWorkBoard,
@@ -133,7 +136,6 @@ export function AtWorkOnTheMat({
   /** the board the stage shows (CanvasStage's `docId`); none: no marks */
   docId?: string | undefined;
 }): ReactElement {
-  const ce = useCanvasEngine();
   const covered = useCovered();
   const facts = useBoardFacts();
   const hidden = peersHidden({ drawing, covered, boardOut: facts?.open === true });
@@ -163,47 +165,36 @@ export function AtWorkOnTheMat({
     [],
   );
 
-  // the verdict as placement reads it: while it stands, nothing is placed
-  const hiddenRef = useRef<PeersHidden>(hidden);
   const layer = useMemo(
     () =>
       createAtWorkLayer({
         now: () => performance.now(),
-        frameStamp: () => {
-          const at = typeof document === "undefined" ? null : document.timeline?.currentTime;
-          return typeof at === "number" ? at : null;
-        },
-        requestFrame: (fn) => requestAnimationFrame(() => fn()),
-        cancelFrame: (handle) => cancelAnimationFrame(handle as number),
         setTimer: (fn, ms) => setTimeout(fn, ms),
         clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-        deskAwake: () => !ce.engine.frame.sleepStats().asleep,
         token: rootToken,
         sparkSeed: seedOf,
         sparkStatus: sparkStatusNow,
       }),
-    // one layer per engine: the window's one context is the layer's to borrow, never to make again
-    [ce, seedOf],
+    [seedOf],
   );
-  const reflector = useMemo(
+  // the keeper on the mounted desk: the pass asked at its first mark (a smoke's DOM row declines it)
+  const desk = useMemo(
     () =>
-      createAtWorkReflector({
+      createAtWorkDesk({
         layer,
         now: () => performance.now(),
-        hidden: () => hiddenRef.current !== null,
+        program: atWorkHostPass,
+        declined: atWorkPassDeclined,
       }),
     [layer],
   );
-  useEffect(() => reflector.attach(), [reflector]);
-  // a layer this mount made is let go with it, or with its engine (the window's context stays, for the next mount)
+  useEffect(() => desk.attach(), [desk]);
+  // a layer this mount made is let go with it
   useEffect(() => () => layer.dispose(), [layer]);
-  useLayoutEffect(() => {
-    hiddenRef.current = hidden;
-    // lifted: the desk as it stands now is placed first, so the layer's first frame back is never an old one
-    if (hidden === null) reflector.refresh();
-    layer.setHidden(hidden);
-  }, [layer, reflector, hidden]);
+  useLayoutEffect(() => layer.setHidden(hidden), [layer, hidden]);
   useLayoutEffect(() => layer.setReducedMotion(reduced), [layer, reduced]);
+  // the tokens read again once a theme's turn has reached the root
+  useEffect(() => layer.setTheme(theme), [layer, theme]);
   const shape = useSyncExternalStore(layer.subscribe, layer.shape, layer.shape);
   useAtWorkSparkWake(layer, board, known);
 
@@ -230,7 +221,7 @@ export function AtWorkOnTheMat({
       seedOf={seedOf}
       theme={theme}
       refOf={layer.ref}
-      glRef={layer.host}
+      stageRef={layer.host}
     />
   );
 }

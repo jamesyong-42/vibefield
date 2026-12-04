@@ -1,40 +1,43 @@
 // @vitest-environment happy-dom
 /**
- * Item 550 (2026-11-18) — THE AT-WORK LAYER (DESIGN.md §8 "At work on the mat", §6 "At work on the mat" and M5, §2.10
- * "the desk is a stage", §7 the pencil). Over a recording WebGL2 stand-in, a context door that counts what it makes, a
- * stand-in atlas and a stand-in stage, on a clock of the test's own:
- *   THE CONTEXT is the first mark's: a mount, ten flushes of an empty board and a read make none; the first marked
- *     flush makes the window's one, and a remount keeps it (its canvas taken into the new box);
- *   THE FRAME: at most one draw a frame stamp, from a flush or from the layer's own rAF; none at rest, none while
- *     hidden; the canvas display:none with no mark on screen; the rows' storage made once a build, each draw writing
- *     its rows into it; a lost context the DOM form at once, a restored one the GL form with the atlas uploaded again;
- *   THE DOM FORM is still: an acting mark asks for no frame past its arrival's fade; a window that can bake no sticker
- *     stands in it;
+ * Item 550 (2026-11-18); GP-6e (2026-12-04) — THE AT-WORK LAYER (DESIGN.md §8 "At work on the mat", §6 "At work on the
+ * mat" and M5, §2.10 "the desk is a stage"). The marks are drawn by their pass in the desk's own frame
+ * (`at-work-pass.ts`); here the pass is played as the desk draws it — each frame steps the layer's memory
+ * (`stepAtWorkPlaced`) and hands the frame back (`present`) — over a door the test moves, a stand-in atlas and a
+ * stand-in stage, on a clock of the test's own:
+ *   THE FORMS: the DOM form until the pass's door says `ready`, the root spells the tokens and a sticker can be baked;
+ *     the door's word moves the form (never a poll) and the desk is woken to draw in it; refused, struck or ended, the
+ *     DOM form and why;
+ *   THE DOM FORM is stepped on the desk's step, still: an acting mark asks for frames only through its arrival's fade,
+ *     and none at rest; hidden, nothing is stepped or asked;
+ *   SLEEP AND WAKE: the layer runs no loop: what moves outside a frame wakes the desk through the pass's door in its
+ *     form and the desk's own step in the DOM form; nothing while hidden;
  *   THE FOCUS: while something else is in hand a mark dims over the hand's 560 ms pickup and returns over its 440 ms
- *     put-back (ICE's `HOLD`), both on the island curve, and asks for frames only while it moves; a spark's live star
- *     on its stage, its still and the chips dim with it;
- *   THE SEEDS: a crew star drawn before its spark is read gains its star on a touch, with no desk step;
- *   THE TOKENS are never read inside a flush; a root not yet spelled is read again until it is;
- *   THE STAGE: a spark's live star drawn on the desk's stage each frame while its work moves, its still standing aside;
- *     let go once the ambient is over, and no frame asked after; its context lost, the still again and no new stage;
- *     made after the frame that wants it and sized on its box's resize, never measuring in the desk's flush;
+ *     put-back (ICE's `HOLD`), both on the island curve, asking for frames only while it moves; a spark's live star on
+ *     its stage, its still and the chips dim with it;
+ *   THE HAND'S COVER: the object behind the hand lies under it, the held one's not, through the put-back; a spark's
+ *     still, chip and live star whose centre it covers stand at none;
+ *   THE TOKENS are read at the mount and after a theme's turn, never inside a frame; a root not yet spelled is read
+ *     again until it is;
+ *   THE STAGE: a spark's live star drawn on the desk's stage in each frame while its work moves, its still standing
+ *     aside, its frames asked; let go once the ambient is over, and no frame asked after; its context lost, the still
+ *     again and no new stage; made after the frame that wants it and sized on its box's resize, never measuring in a
+ *     frame;
  *   THE STATUS is Chat's: the stage's face wears the status Chat's list holds, its props by the switch; a change of it
- *     alone, the row unchanged, wakes a resting overlay on a touch and keeps the star live for the ambient; with no
- *     entry the star is its still; a smoke's lent spark stands in only where Chat reads none;
- *   REDUCED MOTION turned at rest is drawn at once, and a ring's timer goes with it;
- *   THE WALL: only the desk door takes up the smokes' switches and lent sparks, and only the mount reads a lent seed;
+ *     alone wakes the desk and keeps the star live for the ambient; with no entry the star is its still; a smoke's
+ *     lent spark stands in only where Chat reads none;
+ *   REDUCED MOTION turned at rest wakes the desk at once;
+ *   THE WALL: only the desk door takes up the smokes' switch and lent sparks, and only the mount reads the switch and a
+ *     lent seed;
  *   THE PACK: each named texel where the shader reads it, for one object with three strokes and three seats; a star
- *     seat whose face is not dealt packs no opacity, so throws no shadow; the objects capped; the layer's one buffer
- *     written in place;
- *   THE MASK: a port of the shader's `pencilMask` holds no overlay ink on the pencil at any point of its lock-on, where
- *     the stroke at its deepest wobble would lie on it: the band is needed and enough.
- * Red first: the layer's commit makes these hold.
+ *     seat whose face is not dealt packs no opacity, so throws no shadow; the objects capped; the pass's one buffer
+ *     written in place; the cover packed.
+ * Red first: the switch's commit makes these hold.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HOLD } from "@vibecook/ice/desk";
-import { DAY_LIGHT } from "@vibecook/ice/desk/kit";
+import { HOLD, type HostPassDoor, type HostPassState } from "@vibecook/ice/desk";
 import { AGENT_CATALOG, type AtWorkState } from "@vibefield/contracts";
 import type {
   DrivenFace,
@@ -55,54 +58,44 @@ import {
 } from "../src/field/desk/at-work/at-work-ink";
 import {
   AT_WORK_FOCUS,
-  AT_WORK_GL,
+  AT_WORK_LAYER,
+  AT_WORK_PACE,
   type AtWorkCells,
-  type AtWorkContext,
-  type AtWorkContextDoor,
   type AtWorkLayer,
   type AtWorkLayerSeams,
   type AtWorkLentSpark,
   type AtWorkScene,
   type AtWorkStageSeams,
-  atWorkDraws,
+  atWorkCellsOf,
+  atWorkDue,
+  atWorkOnScreen,
   atWorkRenders,
   atWorkStageFrames,
   countAtWorkRender,
   createAtWorkLayer,
   lendAtWorkSparks,
   lentAtWorkSeed,
-  makeAtWorkContext,
   packAtWork,
+  stepAtWorkPlaced,
 } from "../src/field/desk/at-work/at-work-layer";
 import {
   AT_WORK,
   AT_WORK_EASE,
   AT_WORK_MOTION,
-  AT_WORK_RING_LIFE_MS,
   AT_WORK_STAR_PROPS,
   type ScreenFrame,
   stepAtWork,
 } from "../src/field/desk/at-work/at-work-model";
 import type { AtWorkRow } from "../src/field/desk/at-work/at-work-rows";
-import {
-  AT_WORK_FS,
-  AT_WORK_NO_HAND,
-  AT_WORK_NO_PENCIL,
-  AT_WORK_PENCIL,
-  AT_WORK_ROWS,
-  AT_WORK_SHADER,
-  AT_WORK_VS,
-  type AtWorkPencil,
-  atWorkHandUniforms,
-  atWorkPencilOf,
-} from "../src/field/desk/at-work/at-work-shader";
+import { AT_WORK_ROWS } from "../src/field/desk/at-work/at-work-shader";
 import { atWorkIds, atWorkPlacementsOf } from "../src/field/desk/at-work/at-work-shape";
 import type { AtWorkBoard } from "../src/field/desk/at-work/at-work-store";
+import { AT_WORK_WGSL } from "../src/field/desk/at-work/at-work-wgsl";
 
 const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 beforeEach(() => {
-  // no observer here: a size the test does not set never draws a frame of its own
+  // no observer here: a size the test does not set never asks for a frame of its own
   vi.stubGlobal("ResizeObserver", undefined);
 });
 
@@ -173,8 +166,6 @@ function boardOf(
   };
 }
 
-const EMPTY = boardOf({});
-
 function sceneOf(
   board: AtWorkBoard,
   extra: { readonly frame?: ScreenFrame; readonly dimmed?: boolean } = {},
@@ -190,100 +181,67 @@ function sceneOf(
       held: false,
     })),
     zoom: 1,
-    view: VIEW,
-    light: DAY_LIGHT,
-    pencil: AT_WORK_NO_PENCIL,
-    theme: "light",
   };
 }
 
 // ———————————————————————————————————————————————————————————————— the stand-ins
 
-interface FakeGl {
-  readonly gl: WebGL2RenderingContext;
-  /** every call, by name, in order */
-  readonly calls: string[];
-  /** the rows each `texSubImage2D` wrote, copied as written */
-  readonly rows: Float32Array[];
-  /** each vec4 uniform as last set, by its name */
-  readonly uniforms: Map<string, number[]>;
-}
-
-/** A WebGL2 stand-in: every call is a no-op that is counted; shaders compile and programs link. */
-function fakeGl(): FakeGl {
-  const calls: string[] = [];
-  const rows: Float32Array[] = [];
-  const uniforms = new Map<string, number[]>();
-  const gl = new Proxy(
-    {},
-    {
-      get(_target, name: string) {
-        if (name === "getShaderParameter" || name === "getProgramParameter") return () => true;
-        if (name === "getExtension") return () => null;
-        if (/^[A-Z_0-9]+$/.test(name)) return 0;
-        return (...args: unknown[]) => {
-          calls.push(name);
-          if (name === "texSubImage2D") rows.push(Float32Array.from(args[8] as Float32Array));
-          // a uniform's location carries its name, so the value set at it is read back by name
-          if (name === "getUniformLocation") return { uniform: args[1] };
-          if (name === "uniform4f")
-            uniforms.set(
-              String((args[0] as { uniform?: string } | null)?.uniform),
-              args.slice(1) as number[],
-            );
-          return name.startsWith("create") || name.startsWith("get") ? { name } : undefined;
-        };
-      },
-    },
-  );
-  return { gl: gl as unknown as WebGL2RenderingContext, calls, rows, uniforms };
-}
-
-const countOf = (calls: readonly string[], name: string): number =>
-  calls.filter((call) => call === name).length;
-
 /** An atlas that bakes nothing but answers every cell (or none, `bake: false`). */
-function stubAtlas(opts: {
-  readonly bake?: boolean;
-  readonly star?: AtWorkPrintedStar;
-}): AtWorkAtlas {
+function stubAtlas(opts: { readonly bake?: boolean; readonly star?: AtWorkPrintedStar } = {}) {
   const { cell, cols } = AT_WORK_ATLAS;
   const data = new Uint8Array(cols * cell * cell * 2);
-  return {
+  const listeners = new Set<() => void>();
+  const atlas: AtWorkAtlas = {
     canBake: () => opts.bake ?? true,
     mark: () => 2,
     count: () => 3,
     star: () => opts.star,
     crewSeat: () => [1.5, -2.5] as const,
     texels: () => ({ data, width: cols * cell, height: cell, revision: 1 }),
-    subscribe: () => () => {},
-  };
-}
-
-/** The window's context door, counting the contexts it makes; `webgl: false` a window with none. */
-function contextDoor(
-  opts: {
-    readonly webgl?: boolean;
-    readonly bake?: boolean;
-    readonly star?: AtWorkPrintedStar;
-  } = {},
-) {
-  const fake = fakeGl();
-  const canvas = document.createElement("canvas");
-  const atlas = stubAtlas(opts);
-  let made: AtWorkContext | null = null;
-  let makes = 0;
-  const door: AtWorkContextDoor = {
-    peek: () => made,
-    make: () => {
-      if (made === null) {
-        makes += 1;
-        made = makeAtWorkContext(canvas, atlas, opts.webgl === false ? null : fake.gl);
-      }
-      return made;
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
     },
   };
-  return { door, fake, canvas, makes: () => makes };
+  const bake = (): void => {
+    for (const fn of [...listeners]) fn();
+  };
+  return { atlas, bake };
+}
+
+/** A door the test moves, and the desk's own wakes, as the keeper links them. */
+function linkOf(state: HostPassState = "ready") {
+  let now: HostPassState = state;
+  const listeners = new Set<(state: HostPassState, reason?: string) => void>();
+  const counts = { doorWakes: 0, deskWakes: 0 };
+  const door: HostPassDoor = {
+    status: () => now,
+    onStatus(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    wake() {
+      counts.doorWakes += 1;
+    },
+    remove() {},
+  };
+  return {
+    link: {
+      door,
+      wake: () => {
+        counts.deskWakes += 1;
+      },
+    },
+    counts,
+    move(next: HostPassState, reason?: string) {
+      now = next;
+      for (const fn of [...listeners]) fn(next, reason);
+    },
+  };
 }
 
 /** A stage the test watches: what it was told to place, how often it rendered, whether it was let go. */
@@ -346,38 +304,19 @@ const NO_STAGE: AtWorkStageSeams = {
   canvas: () => null,
 };
 
-/** The test's clock: the frames asked, the timers set, the token reads. */
+/** The test's clock: its timers and its token reads. */
 interface Clock {
   now: number;
-  stamp: number;
-  asked: number;
   tokenReads: number;
-  readonly frames: (() => void)[];
   readonly timers: Map<number, { readonly fn: () => void; readonly at: number }>;
 }
 
-function harness(door: AtWorkContextDoor, extra: Partial<AtWorkLayerSeams> = {}) {
-  const c: Clock = {
-    now: 1_000,
-    stamp: 1_000,
-    asked: 0,
-    tokenReads: 0,
-    frames: [],
-    timers: new Map(),
-  };
+function harness(extra: Partial<AtWorkLayerSeams> & { readonly bake?: boolean } = {}) {
+  const c: Clock = { now: 1_000, tokenReads: 0, timers: new Map() };
   let id = 0;
+  const { atlas, bake } = stubAtlas({ bake: extra.bake ?? true });
   const seams: AtWorkLayerSeams = {
     now: () => c.now,
-    frameStamp: () => c.stamp,
-    requestFrame: (fn) => {
-      c.asked += 1;
-      c.frames.push(fn);
-      return fn;
-    },
-    cancelFrame: (handle) => {
-      const at = c.frames.indexOf(handle as () => void);
-      if (at >= 0) c.frames.splice(at, 1);
-    },
     setTimer: (fn, ms) => {
       id += 1;
       c.timers.set(id, { fn, at: c.now + ms });
@@ -386,35 +325,46 @@ function harness(door: AtWorkContextDoor, extra: Partial<AtWorkLayerSeams> = {})
     clearTimer: (timer) => {
       c.timers.delete(timer as number);
     },
-    deskAwake: () => false,
     token: (name) => {
       c.tokenReads += 1;
       return TOKENS[name] ?? "";
     },
     sparkSeed: () => null,
     sparkStatus: () => null,
-    context: door,
+    atlas: () => atlas,
     stage: NO_STAGE,
     ...extra,
   };
-  /** One frame `ms` on: the timers due by then, then the frames asked before it. */
-  const tick = (ms = 16): void => {
+  /** The clock `ms` on, and the timers due by then run. */
+  const advance = (ms = 16): void => {
     c.now += ms;
-    c.stamp = c.now;
     for (const [key, timer] of [...c.timers].sort((a, b) => a[1].at - b[1].at)) {
       if (timer.at > c.now || !c.timers.has(key)) continue;
       c.timers.delete(key);
       timer.fn();
     }
-    for (const fn of c.frames.splice(0, c.frames.length)) fn();
   };
-  return { c, seams, tick };
+  return { c, seams, advance, bake };
 }
 
 function mounted(layer: AtWorkLayer): HTMLElement {
   const host = document.createElement("div");
   layer.attach(host);
   return host;
+}
+
+/** The pass as the desk draws it: one frame of `scene` at `now`, stepped over the layer's memory and handed back.
+ * What it drew, and when it asks for the next. */
+function passFrame(layer: AtWorkLayer, scene: AtWorkScene, now: number) {
+  const { drawn } = stepAtWorkPlaced(layer.memory, scene, now, {
+    still: layer.reduced(),
+    focusStill: false,
+    inks: INKS,
+    sparkStatus: layer.statusOf,
+  });
+  const staged = layer.present({ drawn, hand: scene.hand ?? null, view: VIEW, now });
+  const shown = drawn.filter((d) => atWorkOnScreen(d.frame, d.marks, VIEW));
+  return { drawn, staged, due: atWorkDue(layer.memory, shown, now, staged) };
 }
 
 const texelOf = (data: Float32Array, row: number, texel: number): number[] => {
@@ -427,243 +377,221 @@ function near(actual: readonly number[], expected: readonly number[]): void {
   for (const [i, value] of expected.entries()) expect(actual[i]).toBeCloseTo(value, 4);
 }
 
-const last = (fake: FakeGl): Float32Array => {
-  const rows = fake.rows.at(-1);
-  if (rows === undefined) throw new Error("nothing was drawn");
-  return rows;
-};
-
 /** The promises in flight settle (the stage's engine arriving). */
 async function settle(): Promise<void> {
   for (let i = 0; i < 6; i += 1) await Promise.resolve();
 }
 
-// ———————————————————————————————————————————————————————————————— the context
+// ———————————————————————————————————————————————————————————————— the forms
 
-describe("the window's one context is the first mark's (DESIGN.md §8, one context a window)", () => {
-  it("makes none at a mount, over ten flushes of an empty board or for a read; the first marked flush makes it; a remount keeps it", () => {
-    const { door, makes, canvas } = contextDoor();
-    const { seams, tick } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    const host = document.createElement("div");
-    const off = layer.attach(host);
-    for (let i = 0; i < 10; i += 1) {
-      layer.show(sceneOf(EMPTY));
-      tick();
-    }
-    const before = layer.record();
-    expect(makes()).toBe(0);
-    expect(before.contexts).toBe(0);
-    expect(before.why).toMatch(/no mark/);
-    expect(host.childElementCount).toBe(0);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "open")] })));
-    expect(makes()).toBe(1);
-    expect(layer.record().contexts).toBe(1);
-    expect(layer.record().form).toBe("gl");
-    expect(canvas.parentElement).toBe(host);
-    off();
-    layer.dispose();
-    // a remount: the next mount's layer takes the window's canvas into its own box, and makes no other
-    const again = createAtWorkLayer(harness(door).seams);
-    const next = mounted(again);
-    expect(canvas.parentElement).toBe(next);
-    again.show(sceneOf(boardOf({ [KEY]: [row("r1", "open")] })));
-    expect(makes()).toBe(1);
-    expect(again.record().contexts).toBe(1);
-    again.dispose();
-  });
-
-  it("a window with no WebGL2 holds no context and says why; its marks are the DOM form", () => {
-    const { door } = contextDoor({ webgl: false });
-    const layer = createAtWorkLayer(harness(door).seams);
-    mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "open")] })));
-    expect(layer.record().contexts).toBe(0);
-    expect(layer.record().why).toMatch(/no WebGL2/);
-    expect(layer.shape().form).toBe("dom");
-    layer.dispose();
-  });
-});
-
-// ———————————————————————————————————————————————————————————————— the frame
-
-describe("the frame: one draw a stamp, none at rest (DESIGN.md §6 M5)", () => {
-  it("draws at most once a frame: a flush in a frame drawn already is drawn on the next", () => {
-    const { door, fake } = contextDoor();
-    const { seams, tick } = harness(door);
+describe("the forms: the pass where it can draw, the DOM form where it cannot (DESIGN.md §8, GP-6e)", () => {
+  it("stands in the DOM form until the door says ready; the door's word moves the form and wakes the desk to draw in it", () => {
+    const { seams } = harness();
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    const board = boardOf({ [KEY]: [row("r1", "open")] });
-    layer.show(sceneOf(board));
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(1);
-    // the camera moved within the same frame: drawn on the next, never twice in this one
-    layer.show(sceneOf(board, { frame: { ...FRAME, cx: FRAME.cx + 5 } }));
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(1);
-    expect(layer.record().deferred).toBe(1);
-    tick();
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(2);
+    expect(layer.form()).toBe("dom");
+    expect(layer.record().pass).toBe("unasked");
+    expect(layer.record().why).toMatch(/no mark has asked/u);
+    const desk = linkOf("pending");
+    layer.link(desk.link);
+    expect(layer.form()).toBe("dom");
+    expect(layer.record().why).toMatch(/being made/u);
+    layer.atlas();
+    desk.move("ready");
+    expect(layer.form()).toBe("pass");
+    expect(layer.record().why).toBeNull();
+    // ready: the pass's door is woken to draw the first frame in it
+    expect(desk.counts.doorWakes).toBe(1);
+    desk.move("struck", "its prepare threw (strike 3 of 3)");
+    expect(layer.form()).toBe("dom");
+    expect(layer.record().why).toMatch(/struck: its prepare threw/u);
+    // struck: the desk is woken for the DOM form's step
+    expect(desk.counts.deskWakes).toBe(1);
     layer.dispose();
   });
 
-  it("a moving mark draws once a frame on its own rAF, and its rAF never draws a frame a flush drew", () => {
-    const { door, fake } = contextDoor();
-    const { c, seams, tick } = harness(door);
+  it("stands in the DOM form where the window can bake no sticker, or the root spells no token yet — read again until it does", () => {
+    const unbaked = createAtWorkLayer(harness({ bake: false }).seams);
+    mounted(unbaked);
+    unbaked.link(linkOf().link);
+    unbaked.atlas();
+    expect(unbaked.form()).toBe("dom");
+    expect(unbaked.record().why).toMatch(/bake no sticker/u);
+    unbaked.dispose();
+    let spelled = false;
+    const { seams, advance } = harness({
+      token: (name) => (spelled ? (TOKENS[name] ?? "") : ""),
+    });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    // arriving (not landed): it draws on over 780 ms
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "reading")] }, false)));
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(1);
-    expect(c.frames).toHaveLength(1);
-    // the rAF runs in the frame the flush drew (the desk fell asleep after its flush): no second draw, asked again
-    for (const fn of c.frames.splice(0, c.frames.length)) fn();
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(1);
-    expect(c.frames).toHaveLength(1);
-    for (let i = 0; i < 10; i += 1) tick();
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(11);
-    expect(layer.record().deferred).toBe(0);
-    layer.dispose();
-  });
-
-  it("at rest draws nothing, asks no frame and sets no timer; hidden, a camera move draws nothing either", () => {
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    const board = boardOf({ [KEY]: [row("r1", "open")] });
-    layer.show(sceneOf(board));
-    tick();
-    tick();
-    const draws = atWorkDraws();
-    const asked = c.asked;
-    for (let i = 0; i < 20; i += 1) {
-      layer.show(sceneOf(board));
-      tick();
-    }
-    expect(atWorkDraws() - draws).toBe(0);
-    expect(c.asked).toBe(asked);
-    expect(layer.record().moving).toBe(false);
-    expect(layer.record().wakeAt).toBeNull();
-    expect(c.timers.size).toBe(0);
-    layer.setHidden("cover");
-    layer.show(sceneOf(board, { frame: { ...FRAME, cx: 300 } }));
-    tick();
-    expect(atWorkDraws() - draws).toBe(0);
-    expect(layer.record().hidden).toBe("cover");
-    layer.dispose();
-  });
-
-  it("the canvas is display:none with no mark on screen, and shown again when one is", () => {
-    const { door, canvas } = contextDoor();
-    const { seams, tick } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    const board = boardOf({ [KEY]: [row("r1", "open")] });
-    layer.show(sceneOf(board, { frame: { ...FRAME, cx: -5_000 } }));
-    expect(layer.record().onScreen).toBe(0);
-    expect(canvas.style.display).toBe("none");
-    tick();
-    layer.show(sceneOf(board));
-    expect(layer.record().onScreen).toBe(1);
-    expect(canvas.style.display).toBe("");
-    layer.dispose();
-  });
-
-  it("makes the rows' storage once a build and writes each draw's rows into it; a lost context is the DOM form at once, a restored one the GL form with its atlas uploaded again", () => {
-    const { door, fake, canvas } = contextDoor();
-    const { seams, tick } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "reading")] }, false)));
-    for (let i = 0; i < 9; i += 1) tick();
-    const drawn = countOf(fake.calls, "drawArraysInstanced");
-    expect(drawn).toBe(10);
-    expect(countOf(fake.calls, "texStorage2D")).toBe(1);
-    expect(countOf(fake.calls, "texSubImage2D")).toBe(drawn);
-    // the atlas alone is uploaded whole, once its revision is new to the texture
-    expect(countOf(fake.calls, "texImage2D")).toBe(1);
-    expect(layer.shape().form).toBe("gl");
-    canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
-    expect(layer.shape().form).toBe("dom");
-    expect(layer.record().why).toMatch(/lost/);
-    tick();
-    canvas.dispatchEvent(new Event("webglcontextrestored"));
-    expect(layer.shape().form).toBe("gl");
-    expect(countOf(fake.calls, "texStorage2D")).toBe(2);
-    expect(countOf(fake.calls, "texImage2D")).toBe(2);
+    const desk = linkOf();
+    layer.link(desk.link);
+    layer.atlas();
+    expect(layer.form()).toBe("dom");
+    expect(layer.record().why).toMatch(/tokens/u);
+    spelled = true;
+    advance(AT_WORK_LAYER.tokenRetryMs);
+    expect(layer.form()).toBe("pass");
+    // the tokens read moved the form: the desk is woken to draw in it
+    expect(desk.counts.doorWakes).toBe(1);
+    // the owner says the root changed: the tokens are read at once
+    spelled = false;
+    layer.setTokens();
+    expect(layer.form()).toBe("dom");
     layer.dispose();
   });
 });
 
 // ———————————————————————————————————————————————————————————————— the DOM form
 
-describe("the DOM form is still (DESIGN.md §8: without WebGL2, the DOM form)", () => {
-  it("an acting mark in the DOM form asks for no frame past its arrival's fade", () => {
-    const { door } = contextDoor({ webgl: false });
-    const { c, seams, tick } = harness(door);
+describe("the DOM form is stepped on the desk's step, and is still (DESIGN.md §8, §6 M5)", () => {
+  it("places its frames from the scene; an acting mark asks for steps only through its arrival's fade, and none at rest", () => {
+    const { c, seams } = harness();
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "acting")] }, false)));
+    const board = boardOf({ [KEY]: [row("r1", "acting")] }, false);
+    layer.stepDom(sceneOf(board), VIEW, c.now);
     expect(layer.shape().form).toBe("dom");
-    while (c.now < 1_000 + AT_WORK_MOTION.drawMs / 2 + 40) tick();
-    const asked = c.asked;
-    for (let i = 0; i < 30; i += 1) tick();
-    expect(c.asked).toBe(asked);
-    expect(layer.record().moving).toBe(false);
+    expect(layer.shape().objects.map((o) => o.key)).toEqual([KEY]);
+    // fading in: the next step asked at the pace
+    expect(layer.due()).toBe(c.now + AT_WORK_PACE);
+    while (c.now < 1_000 + AT_WORK_MOTION.drawMs / 2 + 40) {
+      c.now += 16;
+      layer.stepDom(sceneOf(board), VIEW, c.now);
+    }
+    // still past it: the acting ink never moves in the DOM form
+    for (let i = 0; i < 30; i += 1) {
+      c.now += 16;
+      layer.stepDom(sceneOf(board), VIEW, c.now);
+    }
+    expect(layer.due()).toBe(Number.POSITIVE_INFINITY);
+    expect(layer.record().wakeAt).toBeNull();
     layer.dispose();
   });
 
-  it("a window that can bake no sticker draws the DOM form, never a sticker of another's cell", () => {
-    const { door, fake } = contextDoor({ bake: false });
-    const layer = createAtWorkLayer(harness(door).seams);
+  it("is not stepped in the pass's form, nor while hidden; hidden, it asks nothing and shows nothing", () => {
+    const { c, seams } = harness();
+    const layer = createAtWorkLayer(seams);
     mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "open")] })));
-    expect(layer.shape().form).toBe("dom");
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(0);
+    const board = boardOf({ [KEY]: [row("r1", "open")] });
+    layer.stepDom(sceneOf(board), VIEW, c.now);
+    const frames = layer.record().frames;
+    layer.setHidden("cover");
+    layer.stepDom(sceneOf(board), VIEW, c.now + 16);
+    expect(layer.record().frames).toBe(frames);
+    expect(layer.due()).toBe(Number.POSITIVE_INFINITY);
+    expect(layer.shape()).toEqual({ form: "dom", hidden: "cover", objects: [] });
+    layer.setHidden(null);
+    layer.link(linkOf().link);
+    layer.atlas();
+    expect(layer.form()).toBe("pass");
+    layer.stepDom(sceneOf(board), VIEW, c.now + 32);
+    expect(layer.record().frames).toBe(frames);
+    expect(layer.due()).toBe(Number.POSITIVE_INFINITY);
     layer.dispose();
   });
 });
 
-// ———————————————————————————————————————————————————————————————— the focus, the seeds, the tokens
+// ———————————————————————————————————————————————————————————————— sleep and wake
+
+describe("the layer runs no loop: what moves outside a frame wakes the desk (DESIGN.md §6 M5)", () => {
+  it("wakes the pass's door in its form, the desk's own step in the DOM form, and nothing while hidden or with no desk", () => {
+    const { seams, bake } = harness();
+    const layer = createAtWorkLayer(seams);
+    mounted(layer);
+    layer.touch();
+    const desk = linkOf();
+    layer.link(desk.link);
+    layer.atlas();
+    layer.touch();
+    expect(desk.counts.doorWakes).toBe(1);
+    // a bake landing is a touch
+    bake();
+    expect(desk.counts.doorWakes).toBe(2);
+    layer.setHidden("board");
+    const asleep = desk.counts.doorWakes;
+    layer.touch();
+    bake();
+    expect(desk.counts.doorWakes).toBe(asleep);
+    // lifted: the desk is woken at once
+    layer.setHidden(null);
+    expect(desk.counts.doorWakes).toBe(asleep + 1);
+    desk.move("refused", "a GPU error in its own scope");
+    const wakes = desk.counts.deskWakes;
+    layer.touch();
+    expect(desk.counts.deskWakes).toBe(wakes + 1);
+    layer.dispose();
+  });
+
+  it("asks the pass's next frame from the drawn marks alone: at the pace while one moves, none at rest", () => {
+    const { c, seams } = harness();
+    const layer = createAtWorkLayer(seams);
+    mounted(layer);
+    const arriving = sceneOf(boardOf({ [KEY]: [row("r1", "reading")] }, false));
+    expect(passFrame(layer, arriving, c.now).due).toBe(c.now + AT_WORK_PACE);
+    const still = sceneOf(boardOf({ [KEY]: [row("r1", "open")] }));
+    const rest = createAtWorkLayer(harness().seams);
+    expect(passFrame(rest, still, 1_000).due).toBe(Number.POSITIVE_INFINITY);
+    expect(passFrame(rest, still, 5_000).due).toBe(Number.POSITIVE_INFINITY);
+    // off screen: nothing asked
+    const away = sceneOf(boardOf({ [KEY]: [row("r1", "reading")] }, false), {
+      frame: { ...FRAME, cx: -5_000 },
+    });
+    const off = createAtWorkLayer(harness().seams);
+    expect(passFrame(off, away, 1_000).due).toBe(Number.POSITIVE_INFINITY);
+    expect(off.record().onScreen).toBe(0);
+    layer.dispose();
+    rest.dispose();
+    off.dispose();
+  });
+});
+
+// ———————————————————————————————————————————————————————————————— the focus
 
 describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIGN.md §6 Something in hand, §8 When not)", () => {
   it("dims over the pickup's 560 ms and returns over the put-back's 440, both on the island curve, asking for frames only while it moves", () => {
     // the hand's own times (ICE's `HOLD`), never the bar's travel
     expect([AT_WORK_FOCUS.inMs, AT_WORK_FOCUS.outMs]).toEqual([HOLD.inMs, HOLD.outMs]);
     expect([HOLD.inMs, HOLD.outMs]).toEqual([560, 440]);
-    const { door, fake } = contextDoor();
-    const { c, seams, tick } = harness(door);
+    const { c, seams } = harness();
     const layer = createAtWorkLayer(seams);
     mounted(layer);
     const board = boardOf({ [KEY]: [row("r1", "open")] });
-    layer.show(sceneOf(board));
-    tick();
-    const opacity = (): number => texelOf(last(fake), 1, AT_WORK_ROWS.stroke.hand)[3] ?? Number.NaN;
+    let last = passFrame(layer, sceneOf(board), c.now);
+    const opacity = (): number => last.drawn[0]?.marks.strokes[0]?.opacity ?? Number.NaN;
     const level = (from: number, to: number, p: number): number =>
       from + (to - from) * AT_WORK_EASE.island(p);
     expect(opacity()).toBeCloseTo(1, 4);
     // something else is taken in hand
-    layer.show(sceneOf(board, { dimmed: true }));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs / 2) tick(20);
-    const p = (c.now - t0) / AT_WORK_FOCUS.inMs;
+    while (c.now < t0 + AT_WORK_FOCUS.inMs / 2) {
+      c.now += 20;
+      last = passFrame(layer, sceneOf(board, { dimmed: true }), c.now);
+    }
+    const p = (c.now - t0 - 20) / AT_WORK_FOCUS.inMs;
     expect(opacity()).toBeCloseTo(level(1, AT_WORK_FOCUS.dimmed, p), 4);
-    expect(layer.record().moving).toBe(true);
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
+    expect(last.due).toBe(c.now + AT_WORK_PACE);
+    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) {
+      c.now += 20;
+      last = passFrame(layer, sceneOf(board, { dimmed: true }), c.now);
+    }
     expect(opacity()).toBeCloseTo(AT_WORK_FOCUS.dimmed, 4);
-    expect(layer.record().moving).toBe(false);
-    // a frame of its own drew nothing since: the put-back's flush is drawn in its own frame
-    tick(20);
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     // it is put back
-    layer.show(sceneOf(board));
     const t1 = c.now;
-    while (c.now < t1 + AT_WORK_FOCUS.outMs / 2) tick(20);
-    const q = (c.now - t1) / AT_WORK_FOCUS.outMs;
+    while (c.now < t1 + AT_WORK_FOCUS.outMs / 2) {
+      c.now += 20;
+      last = passFrame(layer, sceneOf(board), c.now);
+    }
+    const q = (c.now - t1 - 20) / AT_WORK_FOCUS.outMs;
     expect(opacity()).toBeCloseTo(level(AT_WORK_FOCUS.dimmed, 1, q), 4);
-    expect(layer.record().moving).toBe(true);
-    while (c.now < t1 + AT_WORK_FOCUS.outMs + 40) tick(20);
+    expect(last.due).toBe(c.now + AT_WORK_PACE);
+    while (c.now < t1 + AT_WORK_FOCUS.outMs + 40) {
+      c.now += 20;
+      last = passFrame(layer, sceneOf(board), c.now);
+    }
     expect(opacity()).toBeCloseTo(1, 4);
-    expect(layer.record().moving).toBe(false);
-    expect(c.frames).toHaveLength(0);
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     layer.dispose();
   });
 
@@ -671,8 +599,7 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
     const run = "s1";
     const starId = atWorkIds.seat(KEY, run, "star");
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
@@ -682,16 +609,20 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
     const still = document.createElement("div");
     layer.bind(starId, still);
     const board = boardOf({ [KEY]: [row(run, "reading", 1, { spark: SPARK })] });
-    layer.show(sceneOf(board));
+    passFrame(layer, sceneOf(board), c.now);
     await settle();
-    tick(100);
+    passFrame(layer, sceneOf(board), c.now);
+    advance(100);
+    passFrame(layer, sceneOf(board), c.now);
     const alpha = (): number => made[0]?.placed.get(starId)?.alpha ?? Number.NaN;
     const undimmed = alpha();
     expect(undimmed).toBeGreaterThan(0);
     // something else is taken in hand: the star stays live on its stage, its still aside, and dims with the mark
-    layer.show(sceneOf(board, { dimmed: true }));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
+    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) {
+      advance(20);
+      passFrame(layer, sceneOf(board, { dimmed: true }), c.now);
+    }
     expect(made).toHaveLength(1);
     expect(still.style.opacity).toBe("0.000");
     expect(alpha()).toBeCloseTo(AT_WORK_FOCUS.dimmed * undimmed, 4);
@@ -702,11 +633,7 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
     const run = "s1";
     const starId = atWorkIds.seat(KEY, run, "star");
     const chipId = atWorkIds.chip(KEY, run);
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
-      sparkSeed: () => 7,
-      sparkStatus: () => "asking",
-    });
+    const { c, seams } = harness({ sparkSeed: () => 7, sparkStatus: () => "asking" });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
     const still = document.createElement("div");
@@ -715,15 +642,16 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
     layer.bind(chipId, chip);
     // landed open, its status first read: its star is its still, and Asking you stands its chip
     const board = boardOf({ [KEY]: [row(run, "open", 1, { spark: SPARK })] });
-    layer.show(sceneOf(board));
-    tick();
+    passFrame(layer, sceneOf(board), c.now);
     expect(layer.shape().objects[0]?.chips).toEqual([{ run, word: "needs-you" }]);
     expect(still.style.opacity).toBe("1.000");
     expect(chip.style.opacity).toBe("1.000");
     // something else is taken in hand
-    layer.show(sceneOf(board, { dimmed: true }));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
+    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) {
+      c.now += 20;
+      passFrame(layer, sceneOf(board, { dimmed: true }), c.now);
+    }
     expect(still.style.opacity).toBe(AT_WORK_FOCUS.dimmed.toFixed(3));
     expect(chip.style.opacity).toBe(AT_WORK_FOCUS.dimmed.toFixed(3));
     layer.dispose();
@@ -746,7 +674,7 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
       }).marks;
       const placed = atWorkPlacementsOf(
         [{ key: KEY, frame: FRAME, marks }],
-        "gl",
+        "pass",
         () => 120,
         VIEW.width,
       );
@@ -757,6 +685,8 @@ describe("the marks dim with the out-of-focus desk at the hand's own pace (DESIG
     expect(chipAt(AT_WORK_FOCUS.dimmed)?.opacity).toBe("0.350");
   });
 });
+
+// ———————————————————————————————————————————————————————————————— the hand's cover
 
 describe("the object in hand covers the marks behind it (DESIGN.md §8 When not; the pages room's second live run, 2026-11-24)", () => {
   const HELD = "k-held";
@@ -781,62 +711,36 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
   const both = (): AtWorkBoard =>
     boardOf({ [KEY]: [row("r1", "open")], [HELD]: [row("r2", "open")] });
 
-  it("GL: the row of the object behind says it lies under the hand, the held one's not, and the hand's silhouette is set", () => {
-    const { door, fake } = contextDoor();
-    const { c, seams, tick } = harness(door);
+  it("the object behind lies under the hand, the held one's not — through the put-back — and none once it has landed", () => {
+    const { c, seams } = harness();
     const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    const board = both();
-    layer.show(coverScene(board, HAND));
-    expect(texelOf(last(fake), 0, AT_WORK_ROWS.object.strokes)[3]).toBe(1);
-    expect(texelOf(last(fake), 1, AT_WORK_ROWS.object.strokes)[3]).toBe(0);
-    expect(fake.uniforms.get("uHandBox")).toEqual([...atWorkHandUniforms(HAND).box]);
-    expect(fake.uniforms.get("uHandTurn")).toEqual([...atWorkHandUniforms(HAND).turn]);
-    // put down: nothing lies under a hand, and the silhouette is none
-    tick();
-    layer.show(coverScene(board, null));
-    const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.outMs + 40) tick(20);
-    expect(texelOf(last(fake), 0, AT_WORK_ROWS.object.strokes)[3]).toBe(0);
-    expect(fake.uniforms.get("uHandBox")).toEqual([...AT_WORK_NO_HAND.box]);
-    layer.dispose();
-  });
-
-  it("GL: the cover holds through the put-back — the desk's dim eases back, the hand still flies the pane over it", () => {
-    const { door, fake } = contextDoor();
-    const { seams } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
+    const under = (scene: AtWorkScene) =>
+      passFrame(layer, scene, c.now).drawn.map((d) => [d.key, d.under === true]);
+    expect(under(coverScene(both(), HAND))).toEqual([
+      [KEY, true],
+      [HELD, false],
+    ]);
     // Done pressed: nothing is in hand (no object dimmed), but the hand carries the pane home over the one behind
-    layer.show({
-      ...sceneOf(both()),
-      placed: [
-        { key: KEY, frame: FRAME, heldByYou: false, fade: 1, dimmed: false, held: false },
-        { key: HELD, frame: HAND, heldByYou: false, fade: 1, dimmed: false, held: true },
-      ],
-      hand: HAND,
-    });
-    expect(texelOf(last(fake), 0, AT_WORK_ROWS.object.strokes)[3]).toBe(1);
-    expect(texelOf(last(fake), 1, AT_WORK_ROWS.object.strokes)[3]).toBe(0);
-    expect(fake.uniforms.get("uHandBox")).toEqual([...atWorkHandUniforms(HAND).box]);
-    layer.dispose();
-  });
-
-  it("GL: a hand that moves draws again, though no mark moved (the pickup's flight carries the cover)", () => {
-    const { door, fake } = contextDoor();
-    const { c, seams, tick } = harness(door);
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    const board = both();
-    layer.show(coverScene(board, HAND));
-    const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
-    tick();
-    const drawn = countOf(fake.calls, "drawArraysInstanced");
-    const moved = { ...HAND, cx: HAND.cx + 30 };
-    layer.show({ ...coverScene(board, moved), placed: coverScene(board, HAND).placed });
-    expect(countOf(fake.calls, "drawArraysInstanced")).toBe(drawn + 1);
-    expect(fake.uniforms.get("uHandBox")?.[0]).toBe(moved.cx);
+    c.now += 16;
+    expect(
+      under({
+        ...sceneOf(both()),
+        placed: [
+          { key: KEY, frame: FRAME, heldByYou: false, fade: 1, dimmed: false, held: false },
+          { key: HELD, frame: HAND, heldByYou: false, fade: 1, dimmed: false, held: true },
+        ],
+        hand: HAND,
+      }),
+    ).toEqual([
+      [KEY, true],
+      [HELD, false],
+    ]);
+    // landed: nothing lies under a hand
+    c.now += 16;
+    expect(under(coverScene(both(), null))).toEqual([
+      [KEY, false],
+      [HELD, false],
+    ]);
     layer.dispose();
   });
 
@@ -844,11 +748,7 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
     const run = "s1";
     const starId = atWorkIds.seat(KEY, run, "star");
     const chipId = atWorkIds.chip(KEY, run);
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
-      sparkSeed: () => 7,
-      sparkStatus: () => "asking",
-    });
+    const { c, seams } = harness({ sparkSeed: () => 7, sparkStatus: () => "asking" });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
     const still = document.createElement("div");
@@ -859,16 +759,17 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
       [KEY]: [row(run, "open", 1, { spark: SPARK })],
       [HELD]: [row("r2", "open")],
     });
-    layer.show(coverScene(board, HAND));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
+    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) {
+      c.now += 20;
+      passFrame(layer, coverScene(board, HAND), c.now);
+    }
     expect(still.style.opacity).toBe("0.000");
     expect(chip.style.opacity).toBe("0.000");
     // a small object in hand at the view's corner covers neither: they stand at the dimmed level
     const aside: ScreenFrame = { cx: 60, cy: 60, hx: 40, hy: 30, angle: 0, r: 4 };
-    layer.show(coverScene(board, aside));
-    tick(20);
-    tick(20);
+    c.now += 20;
+    passFrame(layer, coverScene(board, aside), c.now);
     expect(still.style.opacity).toBe(AT_WORK_FOCUS.dimmed.toFixed(3));
     expect(chip.style.opacity).toBe(AT_WORK_FOCUS.dimmed.toFixed(3));
     layer.dispose();
@@ -878,8 +779,7 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
     const run = "s1";
     const starId = atWorkIds.seat(KEY, run, "star");
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
@@ -890,13 +790,17 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
       [KEY]: [row(run, "reading", 1, { spark: SPARK })],
       [HELD]: [row("r2", "open")],
     });
-    layer.show(coverScene(board, null));
+    passFrame(layer, coverScene(board, null), c.now);
     await settle();
-    tick(100);
+    passFrame(layer, coverScene(board, null), c.now);
+    advance(100);
+    passFrame(layer, coverScene(board, null), c.now);
     expect(made[0]?.placed.get(starId)?.alpha ?? 0).toBeGreaterThan(0);
-    layer.show(coverScene(board, HAND));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) tick(20);
+    while (c.now < t0 + AT_WORK_FOCUS.inMs + 40) {
+      advance(20);
+      passFrame(layer, coverScene(board, HAND), c.now);
+    }
     expect(made[0]?.placed.get(starId)?.alpha ?? Number.NaN).toBe(0);
     layer.dispose();
   });
@@ -971,56 +875,53 @@ describe("the object in hand covers the marks behind it (DESIGN.md §8 When not;
   });
 });
 
-describe("a crew star drawn before its spark is read gains it on a touch, with no desk step", () => {
-  it("draws no star while the seed is unread, and the printed star once the view touches the layer", () => {
+// ———————————————————————————————————————————————————————————————— the seeds, the tokens
+
+describe("a crew star drawn before its spark is read gains it on a touch, with no desk step of its own", () => {
+  it("packs no star while the seed is unread, the printed star once it is, and the touch wakes the desk to draw it", () => {
     let seed: number | null = null;
-    const { door, fake } = contextDoor({ star: PRINTED });
-    const layer = createAtWorkLayer(harness(door, { sparkSeed: () => seed }).seams);
-    mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("c1", "open", 1, { startedBy: SPARK })] })));
-    // one object, one stroke: its seat is row 2
-    expect(texelOf(last(fake), 2, AT_WORK_ROWS.seat.crew)[0]).toBe(AT_WORK_ROWS.noStar);
+    const { atlas } = stubAtlas({ star: PRINTED });
+    const cells = atWorkCellsOf(atlas, () => seed);
+    // a seed not read yet is a star still to come, never "no star"
+    expect(cells.star(SPARK)).toBeUndefined();
+    expect(cells.face(SPARK)).toBe(false);
     seed = 7;
+    expect(cells.star(SPARK)).toBe(PRINTED);
+    const layer = createAtWorkLayer(harness().seams);
+    mounted(layer);
+    const desk = linkOf();
+    layer.link(desk.link);
+    layer.atlas();
+    // the view touches the layer once the seed is read: the pass's next frame packs it
     layer.touch();
-    near(texelOf(last(fake), 2, AT_WORK_ROWS.seat.crew), [PRINTED.cell, 1, 1.5, -2.5]);
+    expect(desk.counts.doorWakes).toBe(1);
     layer.dispose();
   });
 });
 
-describe("the tokens are read outside the desk's flush, and again until the root spells them", () => {
-  it("reads them at the mount and on a timer, never inside a flush", () => {
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door);
+describe("the tokens are read outside the desk's frame, and again after a theme's turn", () => {
+  it("reads them at the mount and on a timer after the turn, never inside a frame", () => {
+    const { c, seams, advance } = harness();
     const layer = createAtWorkLayer(seams);
     mounted(layer);
     const atMount = c.tokenReads;
     expect(atMount).toBeGreaterThan(0);
     const board = boardOf({ [KEY]: [row("r1", "reading")] }, false);
-    for (let i = 0; i < 5; i += 1) layer.show(sceneOf(board, { frame: { ...FRAME, cx: 400 + i } }));
+    for (let i = 0; i < 5; i += 1) {
+      passFrame(layer, sceneOf(board, { frame: { ...FRAME, cx: 400 + i } }), c.now);
+      layer.stepDom(sceneOf(board), VIEW, c.now);
+    }
     expect(c.tokenReads).toBe(atMount);
-    // the scene's theme is read after the flush, on its own timer
-    tick();
+    // the theme turned: read after the turn has reached the root, on its own timer
+    layer.setTheme("dark");
+    expect(c.tokenReads).toBe(atMount);
+    advance();
     expect(c.tokenReads).toBeGreaterThan(atMount);
-    layer.dispose();
-  });
-
-  it("a root that spells no token yet is the DOM form, read again on a timer until it does; `setTokens` reads at once", () => {
-    let spelled = false;
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, {
-      token: (name) => (spelled ? (TOKENS[name] ?? "") : ""),
-    });
-    const layer = createAtWorkLayer(seams);
-    mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "open")] })));
-    expect(layer.shape().form).toBe("dom");
-    spelled = true;
-    tick(AT_WORK_GL.tokenRetryMs);
-    expect(layer.shape().form).toBe("gl");
-    // the theme turned: the owner says so, and the tokens are read at once
-    spelled = false;
-    layer.setTokens();
-    expect(layer.shape().form).toBe("dom");
+    // the same theme again asks nothing
+    const read = c.tokenReads;
+    layer.setTheme("dark");
+    advance();
+    expect(c.tokenReads).toBe(read);
     layer.dispose();
   });
 });
@@ -1031,10 +932,9 @@ describe("a spark's live star is drawn on the desk's stage (DESIGN.md §2.10 'th
   const STAR_RUN = "s1";
   const starId = atWorkIds.seat(KEY, STAR_RUN, "star");
 
-  it("draws it each frame while its work moves, its still aside; lets the stage go once the ambient is over, and asks no frame after", async () => {
+  it("draws it in each frame while its work moves, its still aside; lets the stage go once the ambient is over, and asks no frame after", async () => {
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
@@ -1043,39 +943,53 @@ describe("a spark's live star is drawn on the desk's stage (DESIGN.md §2.10 'th
     mounted(layer);
     const still = document.createElement("div");
     layer.bind(starId, still);
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] })));
+    const reading = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+    passFrame(layer, reading, c.now);
     await settle();
     // the engine is here; the stage is made after the frame that wants it
+    passFrame(layer, reading, c.now);
     expect(made).toHaveLength(0);
-    tick(100);
+    advance(100);
     expect(made).toHaveLength(1);
     expect(layer.record().stageContexts).toBe(1);
     const frames = atWorkStageFrames();
-    for (let i = 0; i < 10; i += 1) tick(100);
+    for (let i = 0; i < 10; i += 1) {
+      advance(100);
+      expect(passFrame(layer, reading, c.now).due).toBe(c.now + AT_WORK_PACE);
+    }
     expect(atWorkStageFrames() - frames).toBe(10);
     expect(made[0]?.renders).toBeGreaterThanOrEqual(10);
     expect(made[0]?.placed.get(starId)).toMatchObject({ seed: 7, status: "reviewing" });
     expect(still.style.opacity).toBe("0.000");
     // its work stops: open, and nobody touches it — live for the desk's ambient, then a still
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "open", 2, { spark: SPARK })] })));
+    const open = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "open", 2, { spark: SPARK })] }));
     const t0 = c.now;
-    while (c.now < t0 + AT_WORK_MOTION.ambientMs - 300) tick(100);
+    let last = passFrame(layer, open, c.now);
+    while (c.now < t0 + AT_WORK_MOTION.ambientMs - 300) {
+      advance(100);
+      last = passFrame(layer, open, c.now);
+    }
     expect(layer.record().stageContexts).toBe(1);
-    while (c.now < t0 + AT_WORK_MOTION.ambientMs + 300) tick(100);
+    while (c.now < t0 + AT_WORK_MOTION.ambientMs + 300) {
+      advance(100);
+      last = passFrame(layer, open, c.now);
+    }
     expect(made[0]?.released).toBe(true);
     expect(layer.record().stageContexts).toBe(0);
     expect(still.style.opacity).toBe("1.000");
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     const after = atWorkStageFrames();
-    for (let i = 0; i < 10; i += 1) tick(100);
+    for (let i = 0; i < 10; i += 1) {
+      advance(100);
+      passFrame(layer, open, c.now);
+    }
     expect(atWorkStageFrames()).toBe(after);
-    expect(c.frames).toHaveLength(0);
     layer.dispose();
   });
 
   it("its context lost, the star is its still again, and no new stage is made while a star is live", async () => {
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
@@ -1084,45 +998,55 @@ describe("a spark's live star is drawn on the desk's stage (DESIGN.md §2.10 'th
     mounted(layer);
     const still = document.createElement("div");
     layer.bind(starId, still);
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] })));
+    const reading = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+    passFrame(layer, reading, c.now);
     await settle();
-    tick(100);
+    passFrame(layer, reading, c.now);
+    advance(100);
+    passFrame(layer, reading, c.now);
     expect(still.style.opacity).toBe("0.000");
     made[0]?.canvas.dispatchEvent(new Event("webglcontextlost"));
     expect(made[0]?.released).toBe(true);
     expect(layer.record().stageContexts).toBe(0);
-    expect(still.style.opacity).toBe("1.000");
-    for (let i = 0; i < 5; i += 1) tick(100);
+    for (let i = 0; i < 5; i += 1) {
+      advance(100);
+      passFrame(layer, reading, c.now);
+    }
     await settle();
     expect(made).toHaveLength(1);
+    expect(still.style.opacity).toBe("1.000");
     layer.dispose();
   });
 
-  it("a hidden layer lets its stage go", async () => {
+  it("a hidden layer lets its stage go, and is presented nothing", async () => {
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
     });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] })));
+    const reading = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+    passFrame(layer, reading, c.now);
     await settle();
-    tick(100);
+    passFrame(layer, reading, c.now);
+    advance(100);
     expect(layer.record().stageContexts).toBe(1);
     layer.setHidden("cover");
     expect(made[0]?.released).toBe(true);
     expect(layer.record().stageContexts).toBe(0);
+    const frames = layer.record().frames;
+    expect(layer.present({ drawn: [], hand: null, view: VIEW, now: c.now })).toBe(false);
+    expect(layer.record().frames).toBe(frames);
     layer.dispose();
   });
 
-  it("measures no layout in the desk's flush: made after the frame that wants it, sized after a frame whose view moved and on its box's resize", async () => {
-    let flushing = false;
+  it("measures no layout in a frame: made after the frame that wants it, sized after a frame whose view moved and on its box's resize", async () => {
+    let framing = false;
     const measured: string[] = [];
     const { kit, made } = stageKit((what) => {
-      measured.push(flushing ? `${what} in the flush` : what);
+      measured.push(framing ? `${what} in a frame` : what);
     });
     const observers: ResizeObserverCallback[] = [];
     /** the box's own observer, told by the test */
@@ -1134,34 +1058,40 @@ describe("a spark's live star is drawn on the desk's stage (DESIGN.md §2.10 'th
       disconnect(): void {}
     }
     vi.stubGlobal("ResizeObserver", Observer);
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => "reviewing",
     });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    /** the desk's flush, as the reflector hands it */
-    const flush = (scene: AtWorkScene): void => {
-      flushing = true;
+    /** the desk's frame, as the pass hands it */
+    const frame = (view: { width: number; height: number } = VIEW): void => {
+      framing = true;
       try {
-        layer.show(scene);
+        const scene = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+        const { drawn } = stepAtWorkPlaced(layer.memory, scene, c.now, {
+          still: false,
+          focusStill: false,
+          inks: INKS,
+          sparkStatus: layer.statusOf,
+        });
+        layer.present({ drawn, hand: null, view, now: c.now });
       } finally {
-        flushing = false;
+        framing = false;
       }
     };
-    const board = boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] });
-    flush(sceneOf(board));
+    frame();
     await settle();
-    tick(100);
+    frame();
+    advance(100);
+    frame();
     expect(made).toHaveLength(1);
     expect(made[0]?.renders).toBeGreaterThan(0);
     expect(measured).toEqual(["create"]);
-    // the view moved in a flush: drawn at the size it has, and sized after
-    flush({ ...sceneOf(board), view: { width: 900, height: 700 } });
-    tick(100);
-    tick(100);
+    // the view moved in a frame: drawn at the size it has, and sized after
+    frame({ width: 900, height: 700 });
+    advance(100);
     expect(measured).toEqual(["create", "resize"]);
     // its box's own resize sizes it where the layout is fresh
     const box = { contentRect: { width: 900, height: 700 } } as ResizeObserverEntry;
@@ -1178,32 +1108,42 @@ describe("a spark's star wears the status Chat reads (DESIGN.md §2.10, §6 'At 
   const STAR_RUN = "s1";
   const starId = atWorkIds.seat(KEY, STAR_RUN, "star");
 
-  it("wears it on its stage, its props by the switch; a change of it alone, the row unchanged, wakes a resting overlay on a touch and keeps the star live for the ambient", async () => {
+  it("wears it on its stage, its props by the switch; a change of it alone, the row unchanged, wakes the desk and keeps the star live for the ambient", async () => {
     let status: SparkStatus | null = "reviewing";
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => 7,
       sparkStatus: () => status,
     });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    // open and landed: its work does not move, so its star is its still and the overlay rests
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "open", 1, { spark: SPARK })] })));
-    for (let i = 0; i < 3; i += 1) tick(100);
+    const desk = linkOf();
+    layer.link(desk.link);
+    layer.atlas();
+    // open and landed: its work does not move, so its star is its still and the marks rest
+    const open = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "open", 1, { spark: SPARK })] }));
+    let last = passFrame(layer, open, c.now);
+    for (let i = 0; i < 3; i += 1) {
+      advance(100);
+      last = passFrame(layer, open, c.now);
+    }
     await settle();
     expect(made).toHaveLength(0);
-    expect(c.frames).toHaveLength(0);
-    expect(c.timers.size).toBe(0);
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     expect(layer.shape().objects[0]?.seats[0]?.face).toBe("reviewing");
     expect(layer.shape().objects[0]?.chips).toEqual([]);
     // Chat's list publishes a new status; the row is unchanged and nothing else moves: the mount touches the layer
     status = "asking";
     const changed = c.now;
+    const wakes = desk.counts.doorWakes;
     layer.touch();
+    expect(desk.counts.doorWakes).toBe(wakes + 1);
+    passFrame(layer, open, c.now);
     await settle();
-    tick(100);
+    passFrame(layer, open, c.now);
+    advance(100);
+    last = passFrame(layer, open, c.now);
     expect(made).toHaveLength(1);
     expect(made[0]?.placed.get(starId)).toEqual({
       seed: 7,
@@ -1217,26 +1157,35 @@ describe("a spark's star wears the status Chat reads (DESIGN.md §2.10, §6 'At 
     expect(layer.shape().objects[0]?.seats[0]?.face).toBe("asking");
     expect(layer.shape().objects[0]?.chips).toEqual([{ run: STAR_RUN, word: "needs-you" }]);
     // live for the desk's ambient after the change, then its still again, and no frame asked
-    while (c.now < changed + AT_WORK_MOTION.ambientMs - 300) tick(100);
+    while (c.now < changed + AT_WORK_MOTION.ambientMs - 300) {
+      advance(100);
+      last = passFrame(layer, open, c.now);
+    }
     expect(layer.record().stageContexts).toBe(1);
-    while (c.now < changed + AT_WORK_MOTION.ambientMs + 300) tick(100);
+    while (c.now < changed + AT_WORK_MOTION.ambientMs + 300) {
+      advance(100);
+      last = passFrame(layer, open, c.now);
+    }
     expect(made[0]?.released).toBe(true);
     expect(layer.record().stageContexts).toBe(0);
-    expect(c.frames).toHaveLength(0);
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     layer.dispose();
   });
 
   it("with no entry in Chat's list the star is its still, whatever its work: no stage, no face, no chip", async () => {
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, { stage: kit, sparkSeed: () => 7 });
+    const { c, seams, advance } = harness({ stage: kit, sparkSeed: () => 7 });
     const layer = createAtWorkLayer(seams);
     mounted(layer);
     const still = document.createElement("div");
     layer.bind(starId, still);
-    layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] })));
+    const reading = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+    passFrame(layer, reading, c.now);
     await settle();
-    for (let i = 0; i < 5; i += 1) tick(100);
+    for (let i = 0; i < 5; i += 1) {
+      advance(100);
+      passFrame(layer, reading, c.now);
+    }
     await settle();
     expect(made).toHaveLength(0);
     expect(layer.record().stageContexts).toBe(0);
@@ -1249,8 +1198,7 @@ describe("a spark's star wears the status Chat reads (DESIGN.md §2.10, §6 'At 
   it("a smoke's lent spark is drawn in its lent face; a spark Chat reads keeps its own", async () => {
     let chat: { readonly seed: number; readonly status: SparkStatus } | null = null;
     const { kit, made } = stageKit();
-    const { door } = contextDoor();
-    const { seams, tick } = harness(door, {
+    const { c, seams, advance } = harness({
       stage: kit,
       sparkSeed: () => chat?.seed ?? null,
       sparkStatus: () => chat?.status ?? null,
@@ -1259,12 +1207,16 @@ describe("a spark's star wears the status Chat reads (DESIGN.md §2.10, §6 'At 
     try {
       const layer = createAtWorkLayer(seams);
       mounted(layer);
-      layer.show(sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] })));
+      const reading = sceneOf(boardOf({ [KEY]: [row(STAR_RUN, "reading", 1, { spark: SPARK })] }));
+      passFrame(layer, reading, c.now);
       await settle();
-      tick(100);
+      passFrame(layer, reading, c.now);
+      advance(100);
+      passFrame(layer, reading, c.now);
       expect(made[0]?.placed.get(starId)).toMatchObject({ seed: 9, status: "running" });
       chat = { seed: 7, status: "reviewing" };
-      layer.touch();
+      advance(16);
+      passFrame(layer, reading, c.now);
       expect(made[0]?.placed.get(starId)).toMatchObject({ seed: 7, status: "reviewing" });
       layer.dispose();
     } finally {
@@ -1285,21 +1237,28 @@ describe("a spark's star wears the status Chat reads (DESIGN.md §2.10, §6 'At 
 });
 
 describe("reduced motion turned at rest is drawn at once (DESIGN.md §6 M6)", () => {
-  it("draws on the flip with no flush, and a ring's timer goes with it", () => {
-    const { door } = contextDoor();
-    const { c, seams, tick } = harness(door);
+  it("wakes the desk on the flip, and steps a ring as a still under it, asking no time of its own", () => {
+    const { c, seams } = harness();
     const layer = createAtWorkLayer(seams);
     mounted(layer);
-    layer.show(sceneOf(boardOf({ [KEY]: [row("r1", "needs-you")] })));
-    // the first ring is drawn on frames while it lasts; then the layer sleeps on a timer for the next
-    while (c.now < 1_000 + AT_WORK_RING_LIFE_MS + 100) tick(50);
-    expect(layer.record().moving).toBe(false);
-    expect(layer.record().wakeAt).not.toBeNull();
-    const draws = atWorkDraws();
+    const desk = linkOf();
+    layer.link(desk.link);
+    layer.atlas();
+    const needs = sceneOf(boardOf({ [KEY]: [row("r1", "needs-you")] }));
+    let last = passFrame(layer, needs, c.now);
+    // the first ring is drawn on frames while it lasts; then the next ring's time is asked
+    while (c.now < 1_000 + AT_WORK_MOTION.ringMs - 200) {
+      c.now += 50;
+      last = passFrame(layer, needs, c.now);
+    }
+    expect(last.due).toBeGreaterThan(c.now);
+    expect(Number.isFinite(last.due)).toBe(true);
+    const wakes = desk.counts.doorWakes;
     layer.setReducedMotion(true);
-    expect(atWorkDraws()).toBe(draws + 1);
-    expect(layer.record().wakeAt).toBeNull();
-    expect(c.timers.size).toBe(0);
+    expect(desk.counts.doorWakes).toBe(wakes + 1);
+    c.now += 16;
+    last = passFrame(layer, needs, c.now);
+    expect(last.due).toBe(Number.POSITIVE_INFINITY);
     layer.dispose();
   });
 });
@@ -1319,14 +1278,13 @@ describe("the view's renders are counted on the layer's door", () => {
     expect(source).not.toMatch(/\blocation\b|URLSearchParams/);
   });
 
-  it("only the desk door takes up the smokes' switch and lent sparks, and only the mount reads a lent seed: no other product file names them", () => {
+  it("only the desk door takes up the smokes' switch and lent sparks, and only the mount reads the switch and a lent seed: no other product file names them", () => {
     const layer = "field/desk/at-work/at-work-layer.ts";
+    const mount = "field/desk/at-work/AtWorkOnTheMat.tsx";
     const doors: readonly (readonly [RegExp, ReadonlySet<string>])[] = [
-      [
-        /\b(?:declineAtWorkGl|atWorkGlDeclined|lendAtWorkSparks)\b/,
-        new Set([layer, "field/desk/desk-door.ts"]),
-      ],
-      [/\blentAtWorkSeed\b/, new Set([layer, "field/desk/at-work/AtWorkOnTheMat.tsx"])],
+      [/\b(?:declineAtWorkPass|lendAtWorkSparks)\b/, new Set([layer, "field/desk/desk-door.ts"])],
+      [/\batWorkPassDeclined\b/, new Set([layer, mount])],
+      [/\blentAtWorkSeed\b/, new Set([layer, mount])],
     ];
     const src = join(PACKAGE_ROOT, "src");
     const files: string[] = [];
@@ -1429,7 +1387,7 @@ describe("the pack lays each named texel where the shader reads it (the shader's
       }
     }
     // and the shader reads every one of them by the name it is written under
-    const glsl: Readonly<Record<string, number>> = {
+    const named: Readonly<Record<string, number>> = {
       O_FRAME: R.object.frame,
       O_TURN: R.object.turn,
       O_STROKES: R.object.strokes,
@@ -1451,10 +1409,9 @@ describe("the pack lays each named texel where the shader reads it (the shader's
       E_CREW_A: R.seat.crewLeanA,
       E_CREW_B: R.seat.crewLeanB,
     };
-    const both = `${AT_WORK_VS}\n${AT_WORK_FS}`;
-    for (const [name, texel] of Object.entries(glsl)) {
-      expect(both).toContain(`const int ${name} = ${texel};`);
-      expect(both).toContain(`, ${name})`);
+    for (const [name, texel] of Object.entries(named)) {
+      expect(AT_WORK_WGSL).toContain(`const ${name}: i32 = ${texel};`);
+      expect(AT_WORK_WGSL).toContain(`, ${name})`);
     }
   });
 
@@ -1487,7 +1444,7 @@ describe("the pack lays each named texel where the shader reads it (the shader's
     expect(opacityOf(CELLS, 0)).toBeCloseTo(star?.opacity ?? Number.NaN, 4);
   });
 
-  it("caps the objects a draw holds, and writes into the layer's one buffer in place", () => {
+  it("caps the objects a draw holds, and writes into the pass's one buffer in place", () => {
     const marks = stepAtWork(undefined, {
       rows: [row("r1", "open")],
       frame: FRAME,
@@ -1499,111 +1456,25 @@ describe("the pack lays each named texel where the shader reads it (the shader's
       sparkStatus: () => null,
       landed: new Set(["r1"]),
     }).marks;
-    const many = Array.from({ length: AT_WORK_GL.mostObjects + 6 }, () => ({
+    const many = Array.from({ length: AT_WORK_LAYER.mostObjects + 6 }, () => ({
       frame: FRAME,
       marks,
     }));
     const packed = packAtWork(many, CELLS);
-    expect(packed.objects).toBe(AT_WORK_GL.mostObjects);
+    expect(packed.objects).toBe(AT_WORK_LAYER.mostObjects);
     expect(packed.instances).toBe(
-      AT_WORK_GL.mostObjects * AT_WORK_ROWS.pieces + AT_WORK_GL.mostObjects * marks.seats.length,
+      AT_WORK_LAYER.mostObjects * AT_WORK_ROWS.pieces +
+        AT_WORK_LAYER.mostObjects * marks.seats.length,
     );
-    expect(packed.height).toBeLessThanOrEqual(AT_WORK_GL.rows);
-    expect(AT_WORK_GL.rows).toBe(
-      AT_WORK_GL.mostObjects * (1 + AT_WORK_ROWS.strokes + AT_WORK.seat.most),
+    expect(packed.height).toBeLessThanOrEqual(AT_WORK_LAYER.rows);
+    expect(AT_WORK_LAYER.rows).toBe(
+      AT_WORK_LAYER.mostObjects * (1 + AT_WORK_ROWS.strokes + AT_WORK.seat.most),
     );
-    const into = new Float32Array(AT_WORK_ROWS.texels * AT_WORK_GL.rows * 4).fill(9);
+    const into = new Float32Array(AT_WORK_ROWS.texels * AT_WORK_LAYER.rows * 4).fill(9);
     const one = packAtWork([{ frame: FRAME, marks }], CELLS, into);
     expect(one.data).toBe(into);
     // the rows it holds are cleared first (a texel it does not write reads 0); past them it writes nothing
     expect(texelOf(into, 0, 9)).toEqual([0, 0, 0, 0]);
     expect(texelOf(into, one.height, 0)).toEqual([9, 9, 9, 9]);
-  });
-});
-
-// ———————————————————————————————————————————————————————————————— the mask
-
-/** GLSL's `smoothstep`. */
-function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-}
-
-/** The shader's `sdRoundBox`, ported. */
-function sdRoundBox(px: number, py: number, bx: number, by: number, corner: number): number {
-  const r = Math.min(corner, Math.min(bx, by));
-  const qx = Math.abs(px) - bx + r;
-  const qy = Math.abs(py) - by + r;
-  return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r;
-}
-
-/** The shader's `pencilMask`, ported: 1 where the overlay may lie, 0 in the band along the pencil. */
-function pencilMask(px: number, py: number, pencil: AtWorkPencil, aaCss: number): number {
-  const [bx0, by0, bx, by] = pencil.box;
-  if (bx <= 0) return 1;
-  const [c, s, corner, travel] = pencil.turn;
-  const wx = px - bx0;
-  const wy = py - by0;
-  const d = sdRoundBox(c * wx + s * wy, -s * wx + c * wy, bx, by, corner);
-  const h = 0.5 * AT_WORK_SHADER.pencilBand;
-  const outer = travel + h;
-  const inBand = smoothstep(-h - aaCss, -h, d) * (1 - smoothstep(outer, outer + aaCss, d));
-  return 1 - inBand;
-}
-
-describe("the overlay never covers the pencil (DESIGN.md §7)", () => {
-  it("the port is the shader's own mask", () => {
-    for (const line of [
-      "r = min(r, min(b.x, b.y));",
-      "vec2 q = abs(p) - b + r;",
-      "return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;",
-      "vec2 l = vec2(c.x * w.x + c.y * w.y, -c.y * w.x + c.x * w.y);",
-      "float d = sdRoundBox(l, uPencilBox.zw, uPencilTurn.z);",
-      "float h = 0.5 * PENCIL_BAND;",
-      "float outer = uPencilTurn.w + h;",
-      "float inBand = smoothstep(-h - aaCss, -h, d) * (1.0 - smoothstep(outer, outer + aaCss, d));",
-    ])
-      expect(AT_WORK_FS).toContain(line);
-  });
-
-  it("holds no ink on the pencil at any point of its lock-on, where the stroke at its deepest wobble would lie", () => {
-    /** the pencil's line, 1.5 px, and the stroke's deepest wobble (DESIGN.md §8 "The stroke": up to 8) */
-    const PENCIL_HALF = 0.75;
-    const DEEPEST = 8;
-    /** at a pixel density of 2 (the shader's `aaCss`) */
-    const AA = 0.75;
-    const { hw, gap } = AT_WORK.stroke;
-    for (const angle of [0, 0.3]) {
-      const frame: ScreenFrame = { ...FRAME, angle };
-      // mid lock-on the reflector keeps the band the whole arrival wide (`arrive × √2`)
-      const pencil = atWorkPencilOf(frame, AT_WORK_PENCIL.arrive * Math.SQRT2);
-      const corner = Math.min(frame.r + AT_WORK_PENCIL.gap, AT_WORK_PENCIL.radiusMost);
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      let onPencil = 0;
-      let inked = 0;
-      let underInk = 0;
-      for (const e of [0, 0.25, 0.5, 0.75, 1]) {
-        // the brackets lock on from `arrive` further out (ICE's `selectionGeometry`: 6 + (1 − e)·8)
-        const out = AT_WORK_PENCIL.gap + (1 - e) * AT_WORK_PENCIL.arrive;
-        for (let y = -(frame.hy + 20); y <= frame.hy + 20; y += 0.5) {
-          for (let x = -(frame.hx + 20); x <= frame.hx + 20; x += 0.5) {
-            const line = sdRoundBox(x, y, frame.hx + out, frame.hy + out, corner);
-            if (Math.abs(line) > PENCIL_HALF) continue;
-            onPencil += 1;
-            const px = frame.cx + cos * x - sin * y;
-            const py = frame.cy + sin * x + cos * y;
-            // sufficient: nothing of the overlay lies on the pencil
-            if (pencilMask(px, py, pencil, AA) !== 0) inked += 1;
-            // needed: unmasked, the stroke at its deepest wobble in would lie there (zoom 1: an ink px a screen px)
-            const ink = sdRoundBox(x, y, frame.hx + gap, frame.hy + gap, frame.r + gap) + DEEPEST;
-            if (Math.abs(ink) <= hw) underInk += 1;
-          }
-        }
-      }
-      expect(onPencil).toBeGreaterThan(1_000);
-      expect(inked).toBe(0);
-      expect(underInk).toBeGreaterThan(0);
-    }
   });
 });
