@@ -1,39 +1,90 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { DEALT_ICON, type DealtIconFace } from "@vibefield/contracts";
+import {
+  type AppTarget,
+  ArtifactIconDealResult,
+  DEALT_ICON,
+  type DealtIconFace,
+} from "@vibefield/contracts";
 import { createNoopLogger, durableRename, type Logger } from "@vibefield/logging";
 import { packIcns } from "./icns";
 import { type DealtIconPainter, DealtIconPainterError } from "./painter";
 import { isSquarePng } from "./png";
 
-// IN-1 (2026-12-03; IN-D1 (a), AT-D2 (a)) — an app's Mac icon file, from its dealt picture and its glyph: the
+// IN-1 (2026-12-03; IN-D1 (a), AT-D2 (a)) — a thing's Mac icon file, from its dealt picture and its glyph: the
 // picture on the Mac's own icon grid (the body 824 of 1024, centred, with the lab's macOS shadow; field-app's
-// `draw.ts`), at every size macOS asks for, packed by main itself (`icns.ts`). The app writer (IN-3) asks for it
-// when it writes an app's shim; nothing else does. An app with no deal has no icon of its own: the caller uses its
-// fallback.
+// `draw.ts`), at every size macOS asks for, packed by main itself (`icns.ts`). The installer (IN-3) asks for it when
+// it installs an app or a page as a Mac app; nothing else does.
+//  - `writeFor(target, destPath)` (the lead's ruling 1, R3 and R6, 2026-12-04): the installer names the thing by its
+//    `AppTarget`, and the face is asked of fieldd (`artifact.icon.deal`), which deals a page then and there: a page
+//    is dealt only when it is installed. A thing fieldd cannot deal has no icon of its own (`not-dealt`): the caller
+//    uses its fallback. `write(face, destPath)` writes a face the caller already holds (an app's row's `icon`).
 //  - The Mac set is drawn once per picture and kept under LAYOUT.ARTIFACT_DEALT_ICONS_DIR (`<variant>/mac/`); a
 //    picture already drawn is packed without a drawing.
 //  - The file is written by a dot-temp in the destination's own folder and a rename, so an app never wears half an
 //    icon. Its sha256 is answered, for the writer's own record.
 
 export type DealtMacIconResult =
-  | { readonly written: true; readonly path: string; readonly sha256: string }
-  | { readonly written: false; readonly reason: "not-drawn" | "unavailable" };
+  | {
+      readonly written: true;
+      readonly path: string;
+      readonly sha256: string;
+      readonly face: DealtIconFace;
+    }
+  | { readonly written: false; readonly reason: "not-dealt" | "not-drawn" | "unavailable" };
 
 export interface DealtMacIcons {
   /** Write `face`'s Mac icon file at `destPath` (an absolute path the caller owns, ending in `.icns`). */
   write(face: DealtIconFace, destPath: string): Promise<DealtMacIconResult>;
+  /** Deal `target` if it is not dealt yet (fieldd's `artifact.icon.deal`), then write its Mac icon file. */
+  writeFor(target: AppTarget, destPath: string): Promise<DealtMacIconResult>;
+}
+
+/** What answers a target's face: fieldd's `artifact.icon.deal`, asked through main's client of the moment. */
+export type DealtIconDealer = (target: AppTarget) => Promise<DealtIconFace | null>;
+
+/** The dealer main asks: the live client's `artifact.icon.deal`, its answer re-read through the contract. No client,
+ * a refusal, or an answer outside the contract is no face (the caller's fallback), never a throw. */
+export function fielddDealer(
+  client: () => { request(method: string, params: unknown): Promise<unknown> } | null,
+  logger: Logger = createNoopLogger(),
+): DealtIconDealer {
+  return async (target) => {
+    const live = client();
+    if (live === null) return null;
+    try {
+      const answer = ArtifactIconDealResult.safeParse(
+        await live.request("artifact.icon.deal", { target }),
+      );
+      if (!answer.success) return null;
+      const { servedBy: _servedBy, ...face } = answer.data.icon;
+      return face;
+    } catch (error) {
+      logger.info("desktop.dealt_icons.deal_refused", "fieldd dealt no icon for an install", {
+        kind: target.kind,
+        error: error instanceof Error ? error.name : String(error),
+      });
+      return null;
+    }
+  };
 }
 
 export function createDealtMacIcons(opts: {
   painter: DealtIconPainter;
+  /** how a target's face is asked for (`fielddDealer`); absent, `writeFor` deals nothing */
+  deal?: DealtIconDealer;
   logger?: Logger;
   randomId?: () => string;
 }): DealtMacIcons {
   const log = opts.logger ?? createNoopLogger();
   const randomId = opts.randomId ?? (() => randomBytes(9).toString("base64url"));
-  return {
+  const icons: DealtMacIcons = {
+    async writeFor(target, destPath) {
+      const face = (await opts.deal?.(target)) ?? null;
+      if (face === null) return { written: false, reason: "not-dealt" };
+      return await icons.write(face, destPath);
+    },
     async write(face, destPath) {
       if (!destPath.endsWith(".icns")) throw new TypeError("a Mac icon file ends in .icns");
       if (!opts.painter.drawn(face, "mac")) {
@@ -82,7 +133,9 @@ export function createDealtMacIcons(opts: {
         written: true,
         path: destPath,
         sha256: createHash("sha256").update(file).digest("hex"),
+        face,
       };
     },
   };
+  return icons;
 }

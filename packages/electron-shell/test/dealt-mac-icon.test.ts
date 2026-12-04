@@ -5,10 +5,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEALT_ICON } from "@vibefield/contracts";
+import { type AppTarget, DEALT_ICON } from "@vibefield/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { ICNS_REPRESENTATIONS, ICNS_SIZES, packIcns, readIcns } from "../src/main/dealt-icons/icns";
-import { createDealtMacIcons } from "../src/main/dealt-icons/mac-icon";
+import { createDealtMacIcons, fielddDealer } from "../src/main/dealt-icons/mac-icon";
 import { DealtIconPainter } from "../src/main/dealt-icons/painter";
 import { pngSize } from "../src/main/dealt-icons/png";
 import { colourOf, FACE, firstPixel, solidPng, surface } from "./dealt-icons-fixtures";
@@ -105,5 +105,53 @@ describe("IN-1 — an app's Mac icon file", () => {
       written: false,
       reason: "unavailable",
     });
+  });
+});
+
+describe("IN-1 — an install names the thing, and fieldd deals it (the lead's ruling 1, R3)", () => {
+  const page: AppTarget = { kind: "page", appId: "a".repeat(64) };
+
+  it("asks fieldd for the target's face, then writes that face's file; no face is no file", async () => {
+    const painter = new DealtIconPainter({ dataDir: tempRoot(), open: surface().open });
+    cleanup.push(() => painter.dispose());
+    const asked: AppTarget[] = [];
+    const icons = createDealtMacIcons({
+      painter,
+      deal: async (target) => {
+        asked.push(target);
+        return target.kind === "page" ? FACE : null;
+      },
+    });
+    const dest = join(tempRoot(), "page.icns");
+    const written = await icons.writeFor(page, dest);
+    expect(written).toMatchObject({ written: true, path: dest, face: FACE });
+    expect(asked).toEqual([page]);
+    expect(
+      await icons.writeFor({ kind: "app", artifactId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }, dest),
+    ).toEqual({ written: false, reason: "not-dealt" });
+    expect(
+      await createDealtMacIcons({ painter }).writeFor(page, join(tempRoot(), "x.icns")),
+      "no dealer: nothing is dealt",
+    ).toEqual({ written: false, reason: "not-dealt" });
+  });
+
+  it("the dealer asks artifact.icon.deal on the live client, keeps the face alone, and answers none for a refusal", async () => {
+    const calls: Array<[string, unknown]> = [];
+    let answer: unknown = { icon: { pattern: "night", palette: "neptune", servedBy: "dev-a" } };
+    const client = {
+      request: async (method: string, params: unknown) => {
+        calls.push([method, params]);
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+    };
+    const deal = fielddDealer(() => client);
+    expect(await deal(page)).toEqual({ pattern: "night", palette: "neptune" });
+    expect(calls).toEqual([["artifact.icon.deal", { target: page }]]);
+    answer = { icon: { pattern: "spiral", palette: "neptune" } };
+    expect(await deal(page), "an answer outside the contract").toBeNull();
+    answer = new Error("NOT_FOUND");
+    expect(await deal(page), "a refusal").toBeNull();
+    expect(await fielddDealer(() => null)(page), "no client").toBeNull();
   });
 });
