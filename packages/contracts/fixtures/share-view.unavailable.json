@@ -1,5 +1,8 @@
 {
-  "target": { "kind": "page", "appId": "cdc9b5a0f9dddc659b00fa9702977bd55d1ed957ec08b4f0b446e468922d818c" },
+  "target": {
+    "kind": "page",
+    "appId": "cdc9b5a0f9dddc659b00fa9702977bd55d1ed957ec08b4f0b446e468922d818c"
+  },
   "state": "unavailable",
   "reason": "not-linked",
   "device": "dev-a"
