@@ -13468,8 +13468,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         picks for it. Its long press is a card's: Open, Add to Favorites, About this app; About says no preview line.
         It is never named a link or a URL on screen: one whose link the phone cannot read says "This page can't open
         here". VoiceOver hears the card as a link. The Mac's card for a URL page (§8 "Artifacts — the Artifacts
-        shelf's contents", AP-7c, a draft) is the authority on how it looks: where the two differ, this line follows
-        the Mac's. The phone's card keeps its one line under the title (its day, or its project), with no third line.
+        shelf's contents", AP-7c, a draft then; ruled as drawn 2026-12-05, AT-D4 (a)) is the authority on how it
+        looks: where the two differ, this line follows the Mac's. The phone's card keeps its one line under the
+        title (its day, or its project), with no third line.
         A published page with no still yet stands on the fill as a History card with no preview does on the phone
         (the Mac's well wears the fallback squircle there).
         *(Owed, as before: search's strip, the pull's pour and the drop draw History's pages as their preview's crop in
