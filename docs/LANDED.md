@@ -72941,7 +72941,8 @@ half; the first is GP-9, in build (below).
 
 ## AP-7a and AP-7b — an app and a page are two kinds: the deal and Install as App take an app alone (M621)
 
-**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — a page wears its
+**`e5f498144`, `d1adb747c`, `99a74195a`, `43559d4a8`, `3e6c53f4d`, `a4f270010`, `ea589cc6b`
+· 7 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — a page wears its
 card and nothing else; an app is dealt at its publish, and its glyph is its publish's word" · "AP-7: the deal is an
 app's — a page is refused in its own word and never dealt, an app is dealt at its publish, and its glyph is its
 publish's word" · "AP-7: DESIGN.md — Install as App is for an app alone; a page's window has no Install row" · "AP-7:
@@ -72965,7 +72966,7 @@ lead's commits where slices met (M622) and these records. His words are kept as 
 him: the Hub's serves made by hand stay apps; the star, Recent, Share, the Mac's window and the iPhone's frame stay
 for both kinds; a URL page opens in the person's browser; the tools' names. **Nothing of M621…M623 was seen in the
 running app, on a phone or over a live tailnet.** The line's one proof is the whole `pnpm verify` on the test Mac at
-the landing tip, ordered by the PM: the commit after (hashes at the land), which fills these hashes and cannot name
+the landing tip, ordered by the PM: the commit after `8b3d7a13e`, which fills these hashes and cannot name
 itself. What this Mac said before it, none of it the proof, is in M623.
 
 - **What a person sees (nothing of it seen on a screen):** only an app wears a dealt icon and a glyph. A page wears
@@ -73003,7 +73004,8 @@ itself. What this Mac said before it, none of it the proof, is in M623.
 
 ## PB-8 — publish a page: one HTML file, a built folder or a URL; an app's icon word and its deal at publish (M622)
 
-**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "PB-8: contracts — an app and a page are
+**`eb6eac13c`, `efbd84d16`, `7febd91d2`, `3c61dda21`, `e2059a729`, `f09b8f205`, `4ba353dcb`
+· 7 commits, written 2026-12-04 (UTC), by subject:** "PB-8: contracts — an app and a page are
 two kinds, declared at publish" · "PB-8: fieldd publishes a page — one HTML file, a built folder or a URL; an app's
 icon word and its deal at publish" · "AT: line 2's seams — one rule for an app's icon word, and the publish calls the
 deal's own function" · "PB-8 mend: the view's serve kinds are three — H2's row names the published URL page's word" ·
@@ -73065,7 +73067,9 @@ James's ruling of 2026-12-04 on an app and a page; PB-D1, PB-D2; AP-D2 and AP-D4
 
 ## AP-7c and AP-7d — the Mac's shelf and the phone read the declared kind: a published page, a URL page (M623)
 
-**(hashes at the land) · 13 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — the shelf's
+**`14308b63e`, `3834a5fd6`, `5a468cae7`, `96e542c06`, `734f16dcc`, `23c43088d`, `d3e677ae8`, `e4e8b804c`, `4ef404761`,
+`2cff41b58`, `800e2544f`, `a8dbc7d46`, `f0f9b310e`
+· 13 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — the shelf's
 shape follows the declared kind; a published page is a card on its project's island, and a URL page's card names its
 site" · "AP-7: the Mac shelf reads the declared kind — a published page is a card on its project's island, and a URL
 page's card names its site" · "AP-7: a session's pile and History's Made in this session hold the pages it published

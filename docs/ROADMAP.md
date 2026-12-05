@@ -5,7 +5,7 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-05, on (hashes at the land), after M623: track AT's lines alone for its second line (James's ruling
+> Last rewritten: 2026-12-05, on `8b3d7a13e`, after M623: track AT's lines alone for its second line (James's ruling
 > of 2026-12-04 on an app and a page: §1's live program and a dated mark on its heads, the AT block in §2, its
 > lines in §5 and §6, its row in §8, its questions in §9), made from that line's own ledger entries (M621…M623),
 > its commits and their builders' reports. Nothing else was read again. The rewrite before it: 2026-12-04, on
@@ -79,7 +79,7 @@
   land, and the ledger's last entry there (M619, the Swift plane's EL8), are the land's: the commit after
   `2541bff7e`, which writes the records' hashes.*
   *Marked 2026-12-05, at the Apps Track's second line: these heads were not read again. Main's tip at that land, and
-  the ledger's last entry there (M623), are that land's: the commit after (hashes at the land).*
+  the ledger's last entry there (M623), are that land's: the commit after `8b3d7a13e`.*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -2102,7 +2102,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   (DECISIONS, the rulings' rows; his words in `draft/apps-track/rulings/RULING-1b-james-app-and-page-2026-12-04.md`).
   It overturns the lead's ruling 1 where they differ, and unbuilds what line 1 built on it: a page's Install as App,
   its deal at install and its glyph. Built the same day by five builders from main `cb3bdbf38` (M620), stacked by
-  cherry-pick with the lead's seams; landed as M621 on, at the commit after (hashes at the land). Nothing of it was
+  cherry-pick with the lead's seams; landed as M621 on, at the commit after `8b3d7a13e`. Nothing of it was
   seen running. On this Mac before the land, none of it the proof: every stage of `pnpm verify` green at the code tip,
   each alone (cargo 727 passed; vitest 22,892 passed, none failed); the landing gates not run, since its person was at
   the Mac (held, owed: §6). The proof is the test Mac's whole `pnpm verify` at the landing tip, ordered by the PM.
