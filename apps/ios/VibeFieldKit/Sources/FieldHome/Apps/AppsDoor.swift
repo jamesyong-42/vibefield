@@ -140,6 +140,11 @@ struct AppsCues: Equatable, Codable {
   private var openedKeys: [String]?
   /// Absent from a ledger written before MA-6e.
   private var unopenedKeys: Set<String>?
+  /// AP-8 (2026-12-05): whether the ledger has heard the apps' door, whose things (the apps and the published pages,
+  /// by open key) join History's pages in the news. Absent from a ledger written before AP-8, which read History's
+  /// alone, and false while the apps' door has not answered yet: the first time it is heard is no news, as a first
+  /// reading is.
+  private var heardOthers: Bool?
 
   /// Apps that arrived as news and have not been opened on this phone: §8's cyan mark. The first reading is no news.
   var unopened: Set<String> { unopenedKeys ?? [] }
@@ -155,16 +160,26 @@ struct AppsCues: Equatable, Codable {
   /// Search's dot: an app you have not seen waits.
   var dot: Bool { !unseen.isEmpty }
 
-  /// One reading: the fold keys that are new. The first reading is no news.
-  mutating func read(_ foldKeys: [String]) -> [String] {
-    let current = Set(foldKeys)
+  /// One reading: the keys that are new. The first reading is no news.
+  /// AP-8 (2026-12-05): History's pages by fold key, and `others`, the apps' door's things by open key, or nil while
+  /// that door has not answered (then its things are not read at all). The first time the apps' door is heard is no
+  /// news either, so a ledger from before AP-8, or one primed before that door answered, drops nothing for what the
+  /// phone already holds.
+  mutating func read(_ foldKeys: [String], others: [String]? = nil) -> [String] {
+    let keys = foldKeys + (others ?? [])
+    let current = Set(keys)
     guard primed else {
       primed = true
       known = current
+      heardOthers = others != nil
       return []
     }
+    if let others, heardOthers != true {
+      heardOthers = true
+      known.formUnion(others)
+    }
     var said = Set<String>()
-    let news = foldKeys.filter { !known.contains($0) && said.insert($0).inserted }
+    let news = keys.filter { !known.contains($0) && said.insert($0).inserted }
     known.formUnion(current)
     unseen.formUnion(news)
     unseen.formIntersection(current)
@@ -217,14 +232,17 @@ struct AppsCuesStore {
 }
 
 /// The capsule that falls out of the island.
+/// AP-8 (2026-12-05; AT-D5 (a)): a page drops as a page, **New page** with its small card, and an app as an app; a burst
+/// counts each kind.
 struct AppsDrop: Equatable {
   enum Say: Equatable {
-    case one(title: String)
-    case burst(count: Int)
+    case one(title: String, shape: AppsShape)
+    case burst(apps: Int, pages: Int)
   }
 
   let say: Say
-  let foldKey: String?
+  /// The thing that dropped, by its open key (`AppsThing.openKey`); nil for a burst.
+  let openKey: String?
   let until: Date
 
   static let lasts: TimeInterval = 4
@@ -240,23 +258,29 @@ struct AppsDrop: Equatable {
 
   var head: String {
     switch say {
-    case .one: "New app"
-    // Ruled 2026-11-12: kept. Item 273.
-    case .burst(let count): "\(count) new apps"
+    case .one(_, .app): "New app"
+    case .one(_, .page): "New page"
+    // Ruled 2026-11-12: kept. Item 273. AP-8: a burst of pages alone says pages, and one of both says both
+    // (‹to pick›, DESIGN.md §8).
+    case .burst(let apps, 0): "\(apps) new apps"
+    case .burst(0, let pages): "\(pages) new pages"
+    case .burst(let apps, let pages): "\(apps + pages) new apps and pages"
     }
   }
 
   var name: String? {
     switch say {
-    case .one(let title): title
+    case .one(let title, _): title
     case .burst: nil
     }
   }
 
-  fileprivate var count: Int {
+  /// How many of each kind it says.
+  fileprivate var counts: (apps: Int, pages: Int) {
     switch say {
-    case .one: 1
-    case .burst(let count): count
+    case .one(_, .app): (1, 0)
+    case .one(_, .page): (0, 1)
+    case .burst(let apps, let pages): (apps, pages)
     }
   }
 }
@@ -264,8 +288,10 @@ struct AppsDrop: Equatable {
 /// One drop at a time; a burst within its stand becomes one drop that counts them.
 struct AppsDrops: Equatable {
   struct Arrival: Equatable {
-    let foldKey: String
+    /// Its open key (`AppsThing.openKey`): a History page's fold key, an app's or a published page's target key.
+    let openKey: String
     let title: String
+    let shape: AppsShape
   }
 
   private(set) var showing: AppsDrop?
@@ -275,11 +301,14 @@ struct AppsDrops: Equatable {
     guard !blocked, let first = arrivals.first else { return }
     expire(at: now)
     let until = now.addingTimeInterval(AppsDrop.lasts)
-    let standing = showing?.count ?? 0
-    if standing == 0, arrivals.count == 1 {
-      showing = AppsDrop(say: .one(title: first.title), foldKey: first.foldKey, until: until)
+    let standing: (apps: Int, pages: Int) = showing?.counts ?? (0, 0)
+    if standing.apps + standing.pages == 0, arrivals.count == 1 {
+      showing = AppsDrop(say: .one(title: first.title, shape: first.shape), openKey: first.openKey, until: until)
     } else {
-      showing = AppsDrop(say: .burst(count: standing + arrivals.count), foldKey: nil, until: until)
+      let pages = arrivals.filter { $0.shape == .page }.count
+      showing = AppsDrop(
+        say: .burst(apps: standing.apps + arrivals.count - pages, pages: standing.pages + pages), openKey: nil,
+        until: until)
     }
   }
 

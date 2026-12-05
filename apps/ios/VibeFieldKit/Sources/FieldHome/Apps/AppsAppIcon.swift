@@ -25,11 +25,11 @@ struct AppsAppIcon: View {
     let paint = AppIcon.paint(ink: nil, dark: scheme == .dark)
     let shape = RoundedRectangle(cornerRadius: AppIcon.corner(side: side), style: .continuous)
     shape
-      .fill(AppIconView.ground(paint.ground))
+      .fill(AppsIconPaint.ground(paint.ground))
       .overlay {
         Text(MadeAppFacts.initial(title: app.title, filename: ""))
           .font(ChromeType.sans(AppIcon.initialSize(side: side), .semibold))
-          .foregroundStyle(AppIconView.letter(paint.letter))
+          .foregroundStyle(AppsIconPaint.letter(paint.letter))
       }
       .overlay {
         // the dealt picture is already cut to the squircle in its pixels: drawn whole, never clipped again
@@ -54,18 +54,23 @@ struct AppsAppIcon: View {
   }
 }
 
-/// The icon a thing wears where either kind can stand (the frame's capsule and its honest screen): an app's dealt
-/// picture, a page's preview crop. AP-7d (2026-12-04): a published page wears the fallback squircle with its initial,
-/// never a dealt picture (its row is read with none), as a History page with no preview does.
-struct AppsThingIcon: View {
-  let thing: AppsThing
-  let side: CGFloat
+/// §2.9's fallback squircle's paint, as `AppIcon.paint` names it. AP-8 (2026-12-05): an app's alone off the shelf;
+/// *(it was `AppIconView`'s, the page's squircle crop, which AP-8 retired: a page is a card everywhere, `AppsSmallCard`;
+/// and `AppsThingIcon`, the frame's, is `AppsThingPicture` now)*.
+enum AppsIconPaint {
+  static func ground(_ ground: AppIcon.Ground) -> Color {
+    switch ground {
+    case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)
+    case .darkTile: ChromePalette.appFallbackTile
+    case .fill: ChromePalette.fill
+    }
+  }
 
-  var body: some View {
-    switch thing {
-    case .app(let app): AppsAppIcon(app: app, side: side)
-    case .page(let page): AppIconView(app: page, side: side)
-    case .published(let row): AppsAppIcon(app: row, side: side)
+  static func letter(_ letter: AppIcon.Letter) -> Color {
+    switch letter {
+    case .white: .white
+    case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)
+    case .primary: ChromePalette.ink
     }
   }
 }

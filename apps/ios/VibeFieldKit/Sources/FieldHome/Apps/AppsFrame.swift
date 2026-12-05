@@ -247,7 +247,7 @@ struct AppsAppCard: View {
 
   private var head: some View {
     HStack(spacing: 12) {
-      AppsThingIcon(thing: thing, side: AppsFrameChrome.cardIcon)
+      AppsThingPicture(thing: thing, place: .sheet)
         .overlay(alignment: .bottomTrailing) {
           if share.card.isPublic {
             AppsGlobeSticker(side: AppsCardChrome.globe(icon: AppsFrameChrome.cardIcon))

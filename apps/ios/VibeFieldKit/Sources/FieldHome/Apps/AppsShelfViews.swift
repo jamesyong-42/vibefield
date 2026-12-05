@@ -639,10 +639,10 @@ struct AppsAppScreen: View {
     switch face ?? .honest(honest) {
     case .icon, .page:
       // `.page` with no page: a build without the web host, which never serves.
-      AppsThingIcon(thing: thing, side: AppIcon.honestSide)
+      AppsThingPicture(thing: thing, place: .honest)
     case .opening(let words):
       VStack(spacing: Self.gap) {
-        AppsThingIcon(thing: thing, side: AppIcon.honestSide)
+        AppsThingPicture(thing: thing, place: .honest)
         Text(words)
           .font(ChromeType.sans(Self.detailSize))
           .foregroundStyle(ChromePalette.inkSecondary)
@@ -655,7 +655,7 @@ struct AppsAppScreen: View {
 
   private func honestState(_ honest: AppsHonest) -> some View {
     VStack(spacing: Self.gap) {
-      AppsThingIcon(thing: thing, side: AppIcon.honestSide)
+      AppsThingPicture(thing: thing, place: .honest)
       Text(honest.title)
         .font(ChromeType.sans(Self.titleSize, .semibold))
         .foregroundStyle(ChromePalette.ink)
@@ -741,7 +741,7 @@ struct AppsAppScreen: View {
     HStack(spacing: 0) {
       Button(action: openCard) {
         HStack(spacing: 8) {
-          AppsThingIcon(thing: thing, side: AppsGlassRow.capsuleIcon)
+          AppsThingPicture(thing: thing, place: .bar)
           VStack(alignment: .leading, spacing: 1) {
             Text(thing.title)
               .font(ChromeType.sans(AppsGlassRow.nameSize, .semibold))

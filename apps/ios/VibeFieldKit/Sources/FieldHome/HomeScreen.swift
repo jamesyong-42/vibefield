@@ -1483,8 +1483,20 @@ public struct HomeScreen: View {
       && !appsDoor.shelfOpen && appsDoor.zoomKey == nil
   }
 
-  private var appsRecent: [IndexAppRow] {
-    AppsStripContent.of(reading: apps.reading, opened: appsDoor.cues.opened, here: Self.appsHere)?.recent ?? []
+  /// AP-8 (2026-12-05): the strip's four, the pour's too: every thing in its own shape, Recent's record heading them
+  /// as the shelf reads it (a published page by its page target).
+  private var appsRecent: [AppsThing] {
+    AppsStripContent.of(reading: apps.reading, opened: appsOpened, here: Self.appsHere)?.recent ?? []
+  }
+
+  /// Recent's record by open key, newest first: the home's when it keeps one, else this phone's ledger.
+  private var appsOpened: [String] {
+    AppsRecentSource.opened(phone: appsDoor.cues.opened, reading: apps.reading)
+  }
+
+  /// What the open shelf shows, for the ledger's seeing: every thing's open key, both doors' (AP-8).
+  private var appsShownKeys: [String] {
+    AppsDoorModel.things(apps.reading).map(\.openKey)
   }
 
   /// The door's readings, its two timers and the screen's height for the receded card.
@@ -1526,18 +1538,12 @@ public struct HomeScreen: View {
   private var appsDropOverlay: some View {
     ZStack(alignment: .top) {
       if let drop = appsDoor.drops.showing, !searchOpen, !accountMenuOpen, appsDoor.zoomKey == nil {
+        let thing = drop.openKey.flatMap { key in AppsDoorModel.things(apps.reading).first { $0.openKey == key } }
         AppsDropView(
-          drop: drop,
-          app: drop.foldKey.flatMap { key in apps.reading.apps.first { $0.foldKey == key } },
-          zoom: appsZoom,
-          // One app zooms open; a burst has no one app, so it opens the shelf.
+          drop: drop, thing: thing, zoom: appsZoom,
+          // One thing opens as the shelf opens it (AP-8: a URL page in Safari); a burst has none, so it opens the shelf.
           onOpen: {
-            if let key = drop.foldKey {
-              appsDoor.zoom(key)
-              if let app = apps.reading.apps.first(where: { $0.foldKey == key }) { startOpen(app) }
-            } else {
-              openAppsShelf()
-            }
+            if let thing { openThing(thing) } else { openAppsShelf() }
             appsDoor.dismissDrop()
           },
           onAway: { appsDoor.dismissDrop() }
@@ -1581,13 +1587,13 @@ public struct HomeScreen: View {
   /// Short of the commit everything springs back on the bar's spring; at it, the shelf opens.
   private func finishAppsPull() {
     withAnimation(reduceMotion ? nil : AppBar.motion) {
-      if appsDoor.released() { appsDoor.openShelf(showing: apps.reading.apps.map(\.foldKey)) }
+      if appsDoor.released() { appsDoor.openShelf(showing: appsShownKeys) }
     }
   }
 
   private func openAppsShelf() {
     withAnimation(reduceMotion ? nil : AppBar.motion) {
-      appsDoor.openShelf(showing: apps.reading.apps.map(\.foldKey))
+      appsDoor.openShelf(showing: appsShownKeys)
     }
   }
 
@@ -1801,7 +1807,7 @@ public struct HomeScreen: View {
   private func openShelfForStills() {
     #if DEBUG || VF_TESTFLIGHT
       if mock != nil, LaunchArguments.current.contains(AppsFixtureDoor.openArgument) {
-        appsDoor.openShelf(showing: apps.reading.apps.map(\.foldKey))
+        appsDoor.openShelf(showing: appsShownKeys)
       }
     #endif
   }
@@ -2024,9 +2030,9 @@ public struct HomeScreen: View {
       onAct: { act in PhoneSearchWorld.act(act, state: &search, lens: &lens) },
       // MA-6's seams (MA-D7): the Apps strip and Everything's Apps group, each of whose taps goes to the zoom or the shelf.
       appsStrip: {
-        if let strip = AppsStripContent.inSheet(reading: apps.reading, opened: appsDoor.cues.opened, here: Self.appsHere) {
+        if let strip = AppsStripContent.inSheet(reading: apps.reading, opened: appsOpened, here: Self.appsHere) {
           AppsStripView(
-            content: strip, zoom: appsZoom, onOpen: { openApp($0) },
+            content: strip, zoom: appsZoom, onOpen: { openThing($0) },
             onAll: {
               closeSearch()
               openAppsShelf()

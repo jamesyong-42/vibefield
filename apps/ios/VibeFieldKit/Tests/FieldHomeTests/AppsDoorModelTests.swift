@@ -129,18 +129,39 @@ struct AppsDoorModelTests {
     #expect(model.cues.dot == false)
   }
 
-  @Test("a new app drops, says its title and is on the phone")
+  @Test("a new app drops, says its title and is on the phone (AP-8: a History page drops as a page, New page)")
   func newAppDrops() throws {
     let store = try Self.store()
     let model = Self.model(store)
     try land(model, ["a"])
     try land(model, ["a", "b"])
     let drop = try #require(model.drops.showing)
-    #expect(drop.say == AppsDrop.Say.one(title: "b"))
-    #expect(drop.foldKey == "app:b")
+    #expect(drop.say == AppsDrop.Say.one(title: "b", shape: .page))
+    #expect(drop.head == "New page")
+    #expect(drop.openKey == "app:b")
     #expect(drop.until == Self.t0.addingTimeInterval(AppsDrop.lasts))
     #expect(model.cues.dot)
     #expect(store.load(account: Self.me) == model.cues)
+  }
+
+  @Test("AP-8: a published page that arrives drops as a page by its page target; the apps' door first heard drops none")
+  func publishedPageDrops() throws {
+    let model = Self.model(try Self.store())
+    var reading = try Self.reading(["a"])
+    model.land(reading, account: Self.me, blocked: false, calm: false)
+    reading.livePhase = .live
+    reading.live = [try ArtifactViewRow(json: AppsLive.row("app1"))]
+    model.land(reading, account: Self.me, blocked: false, calm: false)
+    #expect(model.drops.showing == nil, "what the apps' door held when first heard is not news")
+    let published = try ArtifactViewRow(
+      json: AppsLive.row("pub", title: "Quarter", published: AppsLive.pagePublished("pub")))
+    reading.live.append(published)
+    model.land(reading, account: Self.me, blocked: false, calm: false)
+    let drop = try #require(model.drops.showing)
+    #expect(drop.say == AppsDrop.Say.one(title: "Quarter", shape: .page))
+    #expect(drop.head == "New page")
+    #expect(drop.openKey == "page:\(AppsLive.pageId("pub"))")
+    #expect(model.cues.dot)
   }
 
   @Test("blocked, no drop stands; the dot still does")

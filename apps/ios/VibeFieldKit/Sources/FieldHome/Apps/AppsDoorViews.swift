@@ -6,10 +6,11 @@ import SwiftUI
 // that drops from it, and search's dot. Each reads the door's model in its own body, so a pull redraws these and not
 // the home screen. How a real pull feels on a device is owed (P6).
 
-/// The four Recent icons, out of the island and toward their row, and the line under them.
+/// The four Recent icons, out of the island and toward their row, and the line under them. AP-8 (2026-12-05; AT-D5
+/// (a)): the strip's four as they stand there, an app's icon at 36 and a page's small card 46 wide.
 struct AppsPourLayer: View {
   let door: AppsDoorModel
-  let recent: [IndexAppRow]
+  let recent: [AppsThing]
   let safeTop: CGFloat
 
   /// The island's middle on the page's frame: y 11, 37 tall.
@@ -27,8 +28,8 @@ struct AppsPourLayer: View {
     let middle = top + AppsPull.pourIcon / 2
     VStack(spacing: Self.lineGap) {
       ZStack {
-        ForEach(Array(recent.prefix(AppsShelfChrome.across).enumerated()), id: \.element.id) { index, app in
-          AppIconView(app: app, side: AppsPull.pourIcon)
+        ForEach(Array(recent.prefix(AppsShelfChrome.across).enumerated()), id: \.element.id) { index, thing in
+          AppsThingPicture(thing: thing, place: .pour)
             .scaleEffect(Self.leaves + (1 - Self.leaves) * progress)
             .offset(
               x: AppsPull.pourX(index: index, count: min(recent.count, AppsShelfChrome.across)) * progress,
@@ -52,11 +53,12 @@ struct AppsPourLayer: View {
   }
 }
 
-/// A new app: **New app** over its name, its icon at 40.
+/// A new app: **New app** over its name, its icon at 40. AP-8 (2026-12-05; AT-D5 (a)): a new page, **New page** over
+/// its name, its small card 58 wide where the icon stood.
 struct AppsDropView: View {
   let drop: AppsDrop
-  /// nil for a burst, which counts and has no one icon.
-  let app: IndexAppRow?
+  /// nil for a burst, which counts and has no one picture.
+  let thing: AppsThing?
   let zoom: Namespace.ID
   let onOpen: () -> Void
   let onAway: () -> Void
@@ -72,9 +74,9 @@ struct AppsDropView: View {
   var body: some View {
     Button(action: onOpen) {
       HStack(spacing: Self.gap) {
-        if let app {
-          AppIconView(app: app, side: AppsDrop.icon)
-            .appsZoomSource(id: app.appKey, in: zoom, side: AppsDrop.icon)
+        if let thing {
+          AppsThingPicture(thing: thing, place: .drop)
+            .appsZoomSource(id: thing.id, in: zoom, corner: AppsThingPicture.corner(thing, at: .drop))
         }
         VStack(alignment: .leading, spacing: 1) {
           Text(drop.head)

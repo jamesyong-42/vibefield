@@ -46,6 +46,35 @@ struct AppsStripTests {
     #expect(titles == ["e", "a", "b", "c"])
   }
 
+  @Test("AP-8: the strip holds every thing by its open key: a published page heads it by its page target, apps beside")
+  func stripThings() throws {
+    var reading = try Self.reading(try Self.rows(["a", "b"]))
+    reading.livePhase = .live
+    reading.live = [
+      try ArtifactViewRow(json: AppsLive.row("app1", at: 2000)),
+      try ArtifactViewRow(json: AppsLive.row("pub", at: 1500, published: AppsLive.pagePublished("pub"))),
+    ]
+    let opened = ["page:\(AppsLive.pageId("pub"))"]
+    let content = try #require(AppsStripContent.of(reading: reading, opened: opened, here: "This desktop"))
+    let titles = content.recent.map(\.title)
+    #expect(titles == ["pub", "app1", "a", "b"])
+    let shapes = content.recent.map(\.shape)
+    #expect(shapes == [.page, .app, .page, .page])
+  }
+
+  @Test("AP-8: the strip stands for apps alone, and for a URL page; it is absent only when the phone holds nothing")
+  func stripAppsAlone() throws {
+    var reading = try Self.reading()
+    reading.livePhase = .live
+    reading.live = [try ArtifactViewRow(json: AppsLive.link("l1"))]
+    let content = try #require(AppsStripContent.of(reading: reading, opened: [], here: "This desktop"))
+    let first = try #require(content.recent.first)
+    #expect(first.isURLPage && first.shape == .page)
+    reading.live = []
+    let none = AppsStripContent.of(reading: reading, opened: [], here: "This desktop")
+    #expect(none == nil)
+  }
+
   @Test("the group is absent with no matches and while the words are not yet the ones answered, and stands once they are")
   func groupAbsent() throws {
     var reading = try Self.reading()

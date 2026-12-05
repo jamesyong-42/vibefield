@@ -246,26 +246,20 @@ struct AppsShelf: Equatable {
     Island(kind: .matched, title: "", apps: things.compactMap(\.app), pages: things.filter { $0.shape == .page })
   }
 
-  /// Search's strip and the pull's pour (MA-D7, §8): four icons, an app opened on this phone heading them and the
-  /// newest after. *(The shelf's Recent was this until A3, AP-D8 (a).)* AP-3 (2026-12-04): still the pages' alone,
-  /// each drawn as its preview's crop; the strip taking apps and pages in their own shapes is owed.
-  static func strip(_ apps: [IndexAppRow], opened: [String]) -> [IndexAppRow] {
+  /// Search's strip and the pull's pour (MA-D7, §8): four, what was opened heading them and the newest after.
+  /// *(The shelf's Recent was this until A3, AP-D8 (a).)* AP-8 (2026-12-05; AT-D5 (a)): every thing the shelf holds,
+  /// History's pages, the published pages and the apps, each by its open key (a published page by its page target), so
+  /// each stands in its own shape. *(AP-3's strip was the pages' alone, each as its preview's crop.)*
+  /// - Parameter opened: Recent's record by open key, newest first (`AppsRecentSource`).
+  static func strip(_ things: [AppsThing], opened: [String]) -> [AppsThing] {
     var seen = Set<String>()
-    let newest = newestFirst(apps.filter { seen.insert($0.appKey).inserted })
-    var byFold: [String: IndexAppRow] = [:]
-    for app in newest where byFold[app.foldKey] == nil { byFold[app.foldKey] = app }
+    let newest = newestFirst(things.filter { seen.insert($0.id).inserted })
+    var byKey: [String: AppsThing] = [:]
+    for thing in newest where byKey[thing.openKey] == nil { byKey[thing.openKey] = thing }
     var shown = Set<String>()
-    let headed = opened.compactMap { byFold[$0] }.filter { shown.insert($0.appKey).inserted }
-    let rest = newest.filter { shown.insert($0.appKey).inserted }
+    let headed = opened.compactMap { byKey[$0] }.filter { shown.insert($0.id).inserted }
+    let rest = newest.filter { shown.insert($0.id).inserted }
     return Array((headed + rest).prefix(AppsShelfChrome.across))
-  }
-
-  /// Newest first, the door's own order breaking a tie.
-  private static func newestFirst(_ apps: [IndexAppRow]) -> [IndexAppRow] {
-    apps.enumerated().sorted { first, second in
-      let (a, b) = (MadeAppFacts.at(first.element), MadeAppFacts.at(second.element))
-      return a != b ? a > b : first.offset < second.offset
-    }.map(\.element)
   }
 
   /// Things newest first by their day (`AppsThing.at`), the order handed in breaking a tie.

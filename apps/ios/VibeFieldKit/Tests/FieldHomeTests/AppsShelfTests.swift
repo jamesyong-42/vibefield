@@ -234,7 +234,7 @@ struct AppsShelfTests {
     #expect(titles == ["twice", "x", "y"])
   }
 
-  @Test("search's strip and the pull keep their four: an app opened on this phone heads them, the newest after")
+  @Test("search's strip and the pull keep their four: what was opened heads them, the newest after (AP-8: every thing)")
   func stripKeepsItsFour() throws {
     let rows = [
       try Self.row("a", at: 900),
@@ -243,7 +243,8 @@ struct AppsShelfTests {
       try Self.row("d", at: 600),
       try Self.row("e", at: 500),
     ]
-    let titles = AppsShelf.strip(rows, opened: ["app:e", "app:gone", "app:c"]).map(\.title)
+    let things = rows.map(AppsThing.page)
+    let titles = AppsShelf.strip(things, opened: ["app:e", "app:gone", "app:c"]).map(\.title)
     #expect(titles == ["e", "c", "a", "b"])
   }
 

@@ -177,7 +177,9 @@ struct AppsDoorTests {
   // MARK: - The drop
 
   private static let t0 = Date(timeIntervalSince1970: 1_000_000)
-  private static func arrival(_ name: String) -> AppsDrops.Arrival { .init(foldKey: "app:\(name)", title: name) }
+  private static func arrival(_ name: String, _ shape: AppsShape = .app) -> AppsDrops.Arrival {
+    .init(openKey: "app:\(name)", title: name, shape: shape)
+  }
 
   @Test("a new app drops: New app over its name, for 4 s")
   func dropOne() throws {
@@ -186,7 +188,7 @@ struct AppsDoorTests {
     let drop = try #require(drops.showing)
     #expect(drop.head == "New app")
     #expect(drop.name == "Notes")
-    #expect(drop.foldKey == "app:Notes")
+    #expect(drop.openKey == "app:Notes")
     #expect(drop.until == Self.t0.addingTimeInterval(4))
   }
 
@@ -197,10 +199,10 @@ struct AppsDoorTests {
     let later = Self.t0.addingTimeInterval(2)
     drops.arrive([Self.arrival("Two"), Self.arrival("Three")], at: later, blocked: false)
     let drop = try #require(drops.showing)
-    #expect(drop.say == AppsDrop.Say.burst(count: 3))
+    #expect(drop.say == AppsDrop.Say.burst(apps: 3, pages: 0))
     #expect(drop.head == "3 new apps")
     #expect(drop.name == nil)
-    #expect(drop.foldKey == nil)
+    #expect(drop.openKey == nil)
     #expect(drop.until == later.addingTimeInterval(4))
   }
 
@@ -215,7 +217,7 @@ struct AppsDoorTests {
     #expect(drops.showing == nil)
     drops.arrive([Self.arrival("Two")], at: Self.t0.addingTimeInterval(5), blocked: false)
     let drop = try #require(drops.showing)
-    #expect(drop.say == AppsDrop.Say.one(title: "Two"))
+    #expect(drop.say == AppsDrop.Say.one(title: "Two", shape: .app))
   }
 
   @Test("no drop while search, the account menu or an app stands; the next app still drops")
@@ -225,7 +227,51 @@ struct AppsDoorTests {
     #expect(drops.showing == nil)
     drops.arrive([Self.arrival("Shown")], at: Self.t0.addingTimeInterval(1), blocked: false)
     let shown = drops.showing?.say
-    #expect(shown == AppsDrop.Say.one(title: "Shown"))
+    #expect(shown == AppsDrop.Say.one(title: "Shown", shape: .app))
+  }
+
+  @Test("AP-8: a page drops as a page, New page over its name; a burst counts each kind")
+  func dropPage() throws {
+    var drops = AppsDrops()
+    drops.arrive([Self.arrival("Report", .page)], at: Self.t0, blocked: false)
+    let page = try #require(drops.showing)
+    #expect(page.say == AppsDrop.Say.one(title: "Report", shape: .page))
+    #expect(page.head == "New page" && page.name == "Report")
+    drops.arrive([Self.arrival("Chart", .page)], at: Self.t0.addingTimeInterval(1), blocked: false)
+    let pages = try #require(drops.showing)
+    #expect(pages.say == AppsDrop.Say.burst(apps: 0, pages: 2))
+    #expect(pages.head == "2 new pages")
+    drops.arrive([Self.arrival("Tool")], at: Self.t0.addingTimeInterval(2), blocked: false)
+    let both = try #require(drops.showing)
+    #expect(both.say == AppsDrop.Say.burst(apps: 1, pages: 2))
+    #expect(both.head == "3 new apps and pages")
+  }
+
+  @Test("AP-8: the apps' door joins the news; the first time it is heard is no news, as a first reading is")
+  func othersJoinTheNews() {
+    var cues = AppsCues()
+    _ = cues.read(["fold:a"])
+    let unheard = cues.read(["fold:a"], others: nil)
+    #expect(unheard.isEmpty)
+    let firstHeard = cues.read(["fold:a"], others: ["app:x", "page:p"])
+    #expect(firstHeard.isEmpty, "what the phone already holds when the door is first heard drops nothing")
+    #expect(cues.dot == false)
+    let next = cues.read(["fold:a"], others: ["app:x", "page:p", "page:q"])
+    #expect(next == ["page:q"])
+    #expect(cues.dot)
+    var fresh = AppsCues()
+    let primed = fresh.read(["fold:a"], others: ["app:x"])
+    #expect(primed.isEmpty)
+    let after = fresh.read(["fold:a", "fold:b"], others: ["app:x", "app:y"])
+    #expect(after == ["fold:b", "app:y"])
+  }
+
+  @Test("AP-8: a ledger written before the apps' door joined reads it as heard for the first time")
+  func olderLedger() throws {
+    let json = #"{"known":["fold:a"],"unseen":[],"primed":true,"peeked":true}"#
+    var cues = try JSONDecoder().decode(AppsCues.self, from: Data(json.utf8))
+    let first = cues.read(["fold:a", "fold:b"], others: ["app:x"])
+    #expect(first == ["fold:b"], "History's news still drops; the apps already held do not")
   }
 
   @Test("a swipe sends it away")

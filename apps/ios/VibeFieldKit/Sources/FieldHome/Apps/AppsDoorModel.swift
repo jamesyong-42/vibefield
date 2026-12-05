@@ -44,18 +44,35 @@ final class AppsDoorModel {
   }
 
   /// One reading of the feed. Only a live reading is news; `blocked` keeps the drop away, `calm` is no sheet standing.
+  /// AP-8 (2026-12-05): the apps' door's things join History's pages in the news once that door has answered, each by
+  /// its open key and in its own shape: a published page drops as a page, an app as an app.
   func land(_ reading: AppsFeed.Reading, account: String?, blocked: Bool, calm: Bool) {
     adopt(account: account)
     guard self.account != nil, reading.phase == .live else { return }
     let before = cues
-    let news = cues.read(reading.apps.map(\.foldKey))
+    let things = Self.things(reading)
+    let others = Self.othersAnswered(reading) ? things.filter { $0.page == nil }.map(\.openKey) : nil
+    let news = cues.read(reading.apps.map(\.foldKey), others: others)
+    var byKey: [String: AppsThing] = [:]
+    for thing in things where byKey[thing.openKey] == nil { byKey[thing.openKey] = thing }
     let arrivals = news.compactMap { key in
-      reading.apps.first { $0.foldKey == key }.map { AppsDrops.Arrival(foldKey: key, title: $0.title) }
+      byKey[key].map { AppsDrops.Arrival(openKey: key, title: $0.title, shape: $0.shape) }
     }
-    if shelfOpen { cues.seen(reading.apps.map(\.foldKey)) }
+    if shelfOpen { cues.seen(things.map(\.openKey)) }
     drops.arrive(arrivals, at: clock(), blocked: blocked)
     if cues != before { save() }
     tryPeek(calm: calm)
+  }
+
+  /// Every thing a reading holds, History's pages first: what the ledger, the drop and the shelf's seeing read.
+  static func things(_ reading: AppsFeed.Reading) -> [AppsThing] {
+    reading.apps.map(AppsThing.page) + reading.live.map(AppsThing.of)
+  }
+
+  /// Whether the apps' door has answered whole: a list, or a home that does not offer it to this phone (which holds
+  /// none of its things).
+  static func othersAnswered(_ reading: AppsFeed.Reading) -> Bool {
+    reading.livePhase == .live || reading.livePhase == .refused
   }
 
   /// The first peek, when it is due and nothing stands in its way.

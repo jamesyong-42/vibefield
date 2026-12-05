@@ -5,23 +5,28 @@ import UIKit
 
 // MA-6c — what MA-D7's two slots hold (DESIGN.md §8 "The phone's Apps", as amended by SE-D3): the strip above the switch
 // before any word, and the group first in Everything once a word is typed. An icon is its fallback until 6e's previews.
+// AP-8 (2026-12-05; AT-D5 (a)): the strip holds every thing the shelf holds, History's pages, the published pages and
+// the apps, each in its own shape (`AppsThingPicture`): an app's icon, a page's small card. Everything's group stays
+// History's (its door's `q`), each page on its small card.
 
-/// The strip: **Apps**, the Recent row and **All apps**. Absent at zero apps (Q7, decided 2026-11-09).
+/// The strip: **Apps**, the Recent row and **All apps**. Absent only when the phone holds nothing (Q7, decided
+/// 2026-11-09; AP-8: the apps' door's things count too).
 struct AppsStripContent: Equatable {
   let head: String
   let all: String
-  let recent: [IndexAppRow]
-  /// The `appKey`s of apps whose desktop is away: listed and greyed.
+  let recent: [AppsThing]
+  /// The ids (`AppsThing.id`) of things whose desktop is away: listed and greyed.
   let away: Set<String>
 
+  /// - Parameter opened: Recent's record by open key, as the shelf reads it (`AppsRecentSource`).
   static func of(reading: AppsFeed.Reading, opened: [String], here: String) -> AppsStripContent? {
-    guard !reading.apps.isEmpty else { return nil }
     let shelf = AppsShelf(
-      reading: .init(pages: reading.apps, sources: reading.sources, clipped: reading.clipped),
+      reading: .init(pages: reading.apps, apps: reading.live, sources: reading.sources, clipped: reading.clipped),
       projects: reading.projects, opened: opened, here: here)
-    // A3: the strip keeps its four (an open heading them, the newest after); the shelf's Recent is AP-D8 (a)'s now
+    guard !shelf.things.isEmpty else { return nil }
+    // A3: the strip keeps its four (what was opened heading them, the newest after); the shelf's Recent is AP-D8 (a)'s
     return AppsStripContent(
-      head: "Apps", all: "All apps", recent: AppsShelf.strip(reading.apps, opened: opened), away: shelf.away)
+      head: "Apps", all: "All apps", recent: AppsShelf.strip(shelf.things, opened: opened), away: shelf.away)
   }
 }
 
@@ -71,78 +76,14 @@ extension AppsSearchGroup {
   }
 }
 
-/// A page's icon, where a page still wears one (search's strip, the pull's pour, the frame): the crop of its preview,
-/// else §2.9's fallback squircle, its project's ink and its title's initial. AP-3 (2026-12-04): a page
-/// never wears a dealt picture, and on the shelf it wears its card; an app's icon is `AppsAppIcon`. *(A3 drew a
-/// page's dealt picture here, over the previews serve.)*
-struct AppIconView: View {
-  let app: IndexAppRow
-  let side: CGFloat
-
-  @Environment(\.colorScheme) private var scheme
-  @Environment(\.appsIconSource) private var source
-  /// Decoded once per icon: a preview's bytes arriving redraws every icon reading the store.
-  @State private var image: UIImage?
-
-  private var digest: String? { app.preview?.digest }
-  private var held: Data? { digest.flatMap { source?.previews.images[$0] } }
-
-  var body: some View {
-    let paint = AppIcon.paint(ink: app.ink.map { Int($0) }, dark: scheme == .dark)
-    let shape = RoundedRectangle(cornerRadius: AppIcon.corner(side: side), style: .continuous)
-    shape
-      .fill(Self.ground(paint.ground))
-      .overlay {
-        Text(MadeAppFacts.initial(title: app.title, filename: app.filename))
-          .font(ChromeType.sans(AppIcon.initialSize(side: side), .semibold))
-          .foregroundStyle(Self.letter(paint.letter))
-      }
-      .overlay {
-        if let image {
-          Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .frame(width: side, height: side)
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(ChromePalette.separator, lineWidth: AppIcon.hairline) }
-        }
-      }
-      // under a finger (item 419): dark over the squircle alone, whatever it holds
-      .overlay { AppsPressDim(outline: shape) }
-      .frame(width: side, height: side)
-      .task(id: "\(digest ?? "")|\(source == nil ? 0 : 1)") { await want() }
-      .onChange(of: held, initial: true) { _, bytes in image = bytes.flatMap(UIImage.init(data:)) }
-      .accessibilityHidden(true)
-  }
-
-  private func want() async {
-    guard let source, let digest, let url = MadeAppFacts.imageURL(app, sources: source.sources) else { return }
-    await source.previews.want(digest: digest, url: url)
-  }
-
-  static func ground(_ ground: AppIcon.Ground) -> Color {
-    switch ground {
-    case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)
-    case .darkTile: ChromePalette.appFallbackTile
-    case .fill: ChromePalette.fill
-    }
-  }
-
-  static func letter(_ letter: AppIcon.Letter) -> Color {
-    switch letter {
-    case .white: .white
-    case .ink(let ink): Color(red: ink.r, green: ink.g, blue: ink.b)
-    case .primary: ChromePalette.ink
-    }
-  }
-}
-
 /// The strip above the switch: the page's section head over Recent's four across.
 struct AppsStripView: View {
   let content: AppsStripContent
   let zoom: Namespace.ID
-  let onOpen: (IndexAppRow) -> Void
+  let onOpen: (AppsThing) -> Void
   let onAll: () -> Void
+
+  @Environment(\.appsShelfFacts) private var facts
 
   /// The page's `.more` and its grid's column gap.
   private static let allSize: CGFloat = 15
@@ -176,15 +117,17 @@ struct AppsStripView: View {
     .padding(.top, SearchSheet.headInset)
   }
 
-  private func tile(_ app: IndexAppRow) -> some View {
+  /// AP-8: an app's icon at 60, or a page's card 76 wide with its foot on the icons' foot; the name under either.
+  private func tile(_ thing: AppsThing) -> some View {
     Button {
-      onOpen(app)
+      onOpen(thing)
     } label: {
       VStack(spacing: Self.nameGap) {
-        AppIconView(app: app, side: AppsShelfChrome.icon)
-          .opacity(content.away.contains(app.appKey) ? AppIcon.awayOpacity : 1)
-          .appsZoomSource(id: app.appKey, in: zoom, side: AppsShelfChrome.icon)
-        Text(app.title)
+        AppsThingPicture(thing: thing, place: .strip)
+          .opacity(content.away.contains(thing.id) ? AppIcon.awayOpacity : 1)
+          .appsZoomSource(id: thing.id, in: zoom, corner: AppsThingPicture.corner(thing, at: .strip))
+          .frame(height: AppsShelfChrome.icon, alignment: .bottom)
+        Text(thing.title)
           .font(ChromeType.sans(AppsShelfChrome.nameSize, .semibold))
           .foregroundStyle(ChromePalette.inkSecondary)
           .multilineTextAlignment(.center)
@@ -193,9 +136,10 @@ struct AppsStripView: View {
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())
     }
-    // the shelf's own press (item 419): the icon darkens under a finger
+    // the shelf's own press (item 419): the icon, or the card, darkens under a finger
     .buttonStyle(AppsPressStyle())
-    .accessibilityLabel(app.title)
+    .accessibilityLabel(thing.title)
+    .modifier(AppsSpokenMarks(thing: thing, isPublic: facts.isPublic(thing)))
   }
 }
 
@@ -225,9 +169,11 @@ struct AppsSearchGroupView: View {
   }
 
   private func label(_ row: AppsSearchGroup.Row) -> some View {
-    HStack(spacing: SearchSheet.rowParts) {
-      AppIconView(app: row.app, side: SearchSheet.offerDisc)
-        .appsZoomSource(id: row.app.appKey, in: zoom, side: SearchSheet.offerDisc)
+    let page = AppsThing.page(row.app)
+    return HStack(spacing: SearchSheet.rowParts) {
+      // AP-8: a page's small card, 40 wide, where an icon stood at 32
+      AppsThingPicture(thing: page, place: .search)
+        .appsZoomSource(id: page.id, in: zoom, corner: AppsThingPicture.corner(page, at: .search))
         .opacity(row.away ? AppIcon.awayOpacity : 1)
       VStack(alignment: .leading, spacing: SearchSheet.rowStack) {
         Text(SearchSheet.marked(row.app.title, terms: terms, size: 16, weight: .semibold, ink: ChromePalette.ink))
