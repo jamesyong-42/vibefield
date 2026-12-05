@@ -5,7 +5,11 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-04, on `2541bff7e`, after M619: track AT's lines alone and its EL8 to rosetta
+> Last rewritten: 2026-12-05, on (hashes at the land), after M623: track AT's lines alone for its second line (James's ruling
+> of 2026-12-04 on an app and a page: §1's live program and a dated mark on its heads, the AT block in §2, its
+> lines in §5 and §6, its row in §8, its questions in §9), made from that line's own ledger entries (M621…M623),
+> its commits and their builders' reports. Nothing else was read again. The rewrite before it: 2026-12-04, on
+> `2541bff7e`, after M619: track AT's lines alone and its EL8 to rosetta
 > 0.1.13 (§1's live program and a dated mark on its heads, the AT block in §2, its lines in §5, §6 and §7 with
 > rosetta's row, its row in §8, its question in §9), made from the Apps Track's own ledger entries (M607…M619), its
 > slices' commits, the EL8's body and their builders' reports, read again after its last slices joined. Nothing else
@@ -74,6 +78,8 @@
   *Marked 2026-12-04, at the Apps Track's records: these heads were not read again. Main's tip at the Apps Track's
   land, and the ledger's last entry there (M619, the Swift plane's EL8), are the land's: the commit after
   `2541bff7e`, which writes the records' hashes.*
+  *Marked 2026-12-05, at the Apps Track's second line: these heads were not read again. Main's tip at that land, and
+  the ledger's last entry there (M623), are that land's: the commit after (hashes at the land).*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -85,7 +91,8 @@
   **HR (one road for agent history, ruled 11-26; landed 2026-11-30 as one train with rosetta 0.1.12 and
   puppeteer 0.4.17, M587…M601)**, **AT (the Apps Track: publish, share and an app's data; apps as icons and pages as
   cards on one shelf, on the Mac and the phone; the app's own window; Install as App; ruled 12-03, built 12-04,
-  M607 on, with rosetta 0.1.13's EL8 on every plane, M618 and M619)**,
+  M607 on, with rosetta 0.1.13's EL8 on every plane, M618 and M619; its second line, an app and a page as two kinds
+  declared at publish, M621…M623)**,
   the release rails, the EL8 watch, the fixer, upstream.
   The first-beta blockers are §3 item 7. Everything valid but unscheduled is §4.
 
@@ -2082,15 +2089,23 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   desk's at-work star onto the WebGPU engine; the phone's Metal port takes the precise hash.
 
 **AT — the Apps Track (Publish and Share, Apps and Pages, The App Window, Install as App)** · lane `/Volumes/SamsungRed/lanes/at` · law DESIGN.md §8 "Artifacts — the Artifacts shelf's contents", "The dealt icon", "What a session made, in the pane's other corner", "The app's window", "The phone's Apps", §9 "The shelf's islands", "Share's words", "The app's window", "Install as App"; DECISIONS PB, AP of *Apps and Pages*, AW, IN, AT and the lead's rulings 1 and 2
-- Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built 2026-12-04 by seven builders in parallel,
-  stacked on main `6faba42c4` and re-based onto `43661303e` (M606's land) before its own, with the lead's wiring
-  where slices met; landed as M607 on, at the land's tip
-  (the commit after `2541bff7e`). Nothing of it was seen running, on a phone or over a live tailnet; the public
-  door was never opened on a real tailnet. On the re-based tip, on this Mac: every stage of `pnpm verify` green, each alone; the
-  landing gates with the screen locked, sixteen of nineteen green, `smoke:pages` blind (no engine source build
-  named), `smoke:studio` red on its window's show, and `smoke:canvas` red on two rows that main itself is red on
-  in the same state; the two are owed a re-run awake (LANDED M617). The proof is the test Mac's whole
-  `pnpm verify` at the landing tip, ordered by the PM.
+- **Line 1 (M607…M619), landed and pushed.** Ruled by 2026-12-03 (James, on the five pages; "all ruled, check"); built
+  2026-12-04 by seven builders in parallel with the lead's wiring where slices met; landed on local main 2026-12-04
+  12:51Z as `6de23a5d801d` on the test Mac's whole `pnpm verify` (`v-at619`), pushed as push 176 (18:54:53Z), GitHub's
+  verify green at it. Nothing of it was seen running, on a phone or over a live tailnet; the public door was never
+  opened on a real tailnet. Its landing gates on this Mac: sixteen of nineteen green with the screen locked and
+  `smoke:pages` blind (no engine source build named); awake at the landed tip, `smoke:studio` green and `smoke:canvas`
+  red at main's standing MORE and HN-3 alone (§6; LANDED M617 and its correction).
+- **Line 2 (M621…M623), on James's ruling of 2026-12-04:** an app and a page are two different things, declared when
+  the thing is published; two publish tools; what History finds is a page, served by VibeField with a real HTML file
+  and a URL page without one; a page is never installed and gets no icon; an app gets its icon at its publish
+  (DECISIONS, the rulings' rows; his words in `draft/apps-track/rulings/RULING-1b-james-app-and-page-2026-12-04.md`).
+  It overturns the lead's ruling 1 where they differ, and unbuilds what line 1 built on it: a page's Install as App,
+  its deal at install and its glyph. Built the same day by five builders from main `cb3bdbf38` (M620), stacked by
+  cherry-pick with the lead's seams; landed as M621 on, at the commit after (hashes at the land). Nothing of it was
+  seen running. On this Mac before the land, none of it the proof: every stage of `pnpm verify` green at the code tip,
+  each alone (cargo 727 passed; vitest 22,892 passed, none failed); the landing gates not run, since its person was at
+  the Mac (held, owed: §6). The proof is the test Mac's whole `pnpm verify` at the landing tip, ordered by the PM.
 - **Built:** PB-1 publish (an agent's built folder kept as a version, its versions doors); PB-2 Share (one public door
   per Mac, Share's four doors); PB-3 the data service, its door and `vf.js`, carried on a published app's private
   serve when its version declares data (the previous boot's serve retired first; a private call with no login is
@@ -2102,21 +2117,29 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   that published it and its project, so it stands on that project's island on the Mac and the phone and in that
   session's stack; DS-9 the
   page proxy; IN-2 the app's window with its doors (the dealt picture or a page's preview, the star by target, Share and
-  its board, Install as App and Remove in ⋯, Versions… and its sheet, the installed app's window in its own tile);
-  IN-3 and IN-4 the app writer and the shim host, an installed page staying open (AT-D2 (a)), an installed copy renamed
+  its board, Install as App and Remove in ⋯ for an app, Versions… and its sheet, the installed app's window in its own tile);
+  IN-3 and IN-4 the app writer and the shim host, an installed copy renamed
   with its thing and trashed at this desktop's own unpublish, and the record sealed (the lead's ruling 2). The word for
   an app or a page is one `AppTarget` in contracts.
+- **Built in line 2:** PB-8, an agent publishes a page (`page_publish`, `page_update`: one HTML file, a built folder
+  or an https URL; a kept page is served and keeps versions as an app does, a URL page keeps its link and opens in the
+  person's browser) and names an app's icon word at its publish, where the app is dealt; what an agent publishes names
+  that agent, for a page's seal. AP-7: the deal and Install as App take an app alone (a page is refused at each door
+  in its own word, and its window's ⋯ holds no Install row); the Mac's shelf and the phone say card or icon from the
+  declared kind (`shelfKindOf`, `AppsThing.of`), a published page a card on its project's island and in its session's
+  pile; History's rows say `pageSource`.
 - **rosetta 0.1.13 is released and pinned (M618):** RO-41, the publish's icon word, kept as a library entry's
   `publication.icon`, with one Atlas `except` line at James's pick ((a), 2026-12-04, typed to VF-PM: "ice published,
   for atlas question, go with your lean"). The projection schema moves 30 → 31: the first start rebuilds History's
   index once (under a record of stores rosettad rebuilds each store before it opens while the others serve; otherwise
   fieldd runs one `rosettad rebuild` and says `rebuilding`); its time on a real data root is not measured (§6). The
-  Swift plane moved the same day (M619), and VibeField reads the word onto a page's row as the glyph's word
-  (AP-D2 (a); M610): an installed page wears the glyph when the word is one of DESIGN.md §13's 73 names.
+  Swift plane moved the same day (M619). Since M621 VibeField reads nothing of that word: a page wears no icon, and an
+  app's glyph is named by the icon word its own publish gives (M622). The pin stays.
 - **Next:** the one Keep → Favorites rename of identifiers and Keep's refusal words (the wire keeps `kept`). PB-3's
   public route (a deliberate widening of `PublicServeRoute`; today a publicly shared app reaches no data). A tombstone
-  so another desktop's removal reaches its installed copies (§6). The phone's search strip and pull's pour in ruling 1's
-  shapes. **DEFERRED:** PB-4…PB-7 (an agent as an app's AI, invites, code behind an app, the cloud), their marks
+  so another desktop's removal reaches its installed copies (§6). A person's own publish of a page (agents only today). Published
+  pages in the phone's search strip, pull's pour and drop, in the shape James picks for a page there (§9); Versions
+  for a published page on the phone. **DEFERRED:** PB-4…PB-7 (an agent as an app's AI, invites, code behind an app, the cloud), their marks
   picked ahead.
 - **E3 and this Mac's own node: read, not measured.** truffle v0.7.31's public source admits this node itself
   (`packages/sidecar-slim/egress.go`'s `netmapNodes` lists Self first; RFC 026 §3.2, "This node itself counts"), so this
@@ -2309,7 +2332,8 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   notarized VibeField hosting an app it installed, Install as App's open point C3, the first run of the record's seal
   under a real custody root); a linked Mac opening one of its own apps in its window (that E3 admits its own node is
   read in truffle's source, not measured); his eye on the shelf, the app's window, its Versions… sheet (a question in
-  §9) and the phone's frame in the running app, by day and by night.
+  §9) and the phone's frame in the running app, by day and by night; and of line 2, an agent asked to publish a page
+  and an app with an icon word, a published page and a URL page on the shelf and the phone (§9's questions).
 - **Left on his Mac by Install as App's checks, each his to move aside:** the trial app in
   `~/Applications/VibeField Trial Apps` (left until his word at checks C6 and C7, 2026-12-03), and one preferences file
   macOS wrote for the IN-4 probe's host, `~/Library/Preferences/dev.vibefield.trial.shimprobe.plist` (149 bytes); the
@@ -2646,7 +2670,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 **Gates (to the fixer's docket, each re-checked)**
 - `pnpm siblings:pin` writes a lock layout biome refuses · a fresh-lane smoke exits 1 in 22 s with no reason line · the smoke shot directory is shared by every lane · `capture:godview` timed out once in four.
 - The sibling 5 s waits need a read now that item 77 placed its own: AttachmentOverTheDoorTests :618 and :352, AttachLogTests :203, LanesOverTheDoorTests :262 (`apps/ios/VibeFieldKit/Tests/FieldTerminalTests/`) — item 77's review.
-- smoke:canvas is red at main on a desktop: MORE in every run on two Macs (2026-11-30: a test Mac with its screen unlocked and its display held on; James's Mac unlocked with the display on for the control, locked with it off for the later runs), NOTE and HN-3 coming and going; DK-11 once, on WO's line, claimed by nobody — LANDED "WO (mend C)". **AT WORK's eight closed at M606 (2026-12-04):** their cause was a colour reader that refused the built stylesheet's eight hex digits (GP-6f); green in the lane's gates since. HN-3 was red in 3 of the lane's 4 canvas runs of 2026-12-04.
+- smoke:canvas is red at main on a desktop: MORE in every run on two Macs (2026-11-30: a test Mac with its screen unlocked and its display held on; James's Mac unlocked with the display on for the control, locked with it off for the later runs), NOTE and HN-3 coming and going; DK-11 once, on WO's line, claimed by nobody — LANDED "WO (mend C)". **AT WORK's eight closed at M606 (2026-12-04):** their cause was a colour reader that refused the built stylesheet's eight hex digits (GP-6f); green in the lane's gates since. HN-3 was red in 3 of the lane's 4 canvas runs of 2026-12-04. **The Apps Track's runs of 2026-12-04 met the same reds** and wrongly called them unknown (LANDED M617, corrected): with the screen locked, on its tip and on main `43661303e`, MORE and NOTE, and on main two more (a press that took no selection, a dropped note's place); awake at the landed tip `6de23a5d801d`, MORE and HN-3 alone.
 - DOWN-GONE read another document across a window's reload once (a test Mac, WO's tip before C4): not found; the row reads `across` since C5 — LANDED "WO (mend C)".
 - DROP (smoke:canvas) reads the desk's pick once, before the tick that fills its spatial index: on James's Mac seen only with the display off (3 of 3 runs: WO's tip once, BP's line twice, 2026-11-30), never with it on (0 of 2: WO's line once, main once); once on a test Mac before WO mend C; the mend is a wait for the pick to answer the note, and with it a `?.` in DOWN-GONE's reading (two uncaught lines in the smoke's own log) — LANDED "WO (mend C)".
 - smoke:phone (row 33) and smoke:profile's seed (row 31) are changed by WO mend C and not run — LANDED "WO (mend C)".
@@ -2695,9 +2719,9 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   before the track) — LANDED M607, M610.
 - LAYOUT's `ARTIFACT_MADE_PREVIEWS_DIR` note says the previews serve carries made apps' previews alone, which is true
   again since ruling 1 (no dealt icon goes there): read it at the next pass — LANDED M610.
-- Two Macs dealing one page at once: each answers the face it wrote and Loro keeps one, so an installer on the losing
-  Mac may write its icon file with the face that did not stand (untested, the window is the seconds before the
-  merge) — LANDED M610.
+- Two Macs dealing one thing at once (an app another desktop made, since M621 never a page): each answers the face it
+  wrote and Loro keeps one, so an installer on the losing Mac may write its icon file with the face that did not stand
+  (untested, the window is the seconds before the merge) — LANDED M610, M621.
 - `artifact.subscribe` re-sends the whole app list whenever any star or open moves, a page's open included (one
   listener set for both kinds); a per-kind listener would cut it — LANDED M611.
 - Keep's identifiers (`MadeAppKeptIntents` now holds apps too) and Keep's refusal words wait for the one rename to
@@ -2716,23 +2740,34 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
 - rosetta 0.1.13's first start rebuilds History's index from its ledgers (schema 30 → 31): read in the source, never
   run over a data root 0.1.12 wrote, and how long History is away on a real root is NOT measured — LANDED M618.
 - The two rosetta 0.1.13 release-age rows go once a day old, in a commit of their own — LANDED M618.
-- `smoke:canvas` on a locked screen is red on main `43661303e` itself (the pill's ↵ for Plugins, a still taken for a
-  note's words, a press that took no selection, a dropped note's place): host state or main's own was not told
-  apart; a run on an awake, unlocked display tells — LANDED M617.
-- A page's glyph is worn only when its icon word is one of DESIGN.md §13's 73 glyph names, and the Artifact tool's
-  own example words ("chart", "calendar", "recipe", "map") name none, so most published pages still wear the
-  picture alone: a word-to-glyph table, or new drawings, is a design question. A published app carries no icon
-  word at all. No Mac icon with a glyph was drawn in a running desktop — LANDED M610.
+- An app's glyph is worn only when the icon word its publish names is one of DESIGN.md §13's 73 glyph names, and the
+  Artifact tool's own example words ("chart", "calendar", "recipe", "map") name none: a word-to-glyph table, or new
+  drawings, is a design question. No app has been published with a word, and no Mac icon with a glyph was drawn in a
+  running desktop. A page wears none since M621 — LANDED M610, M621, M622.
 - The app window's Versions… on an app another desktop published lists its versions, but Show and Remove are local
   doors, so the press says "That version didn't change. Try again."; Send… copies the link (no Mac share menu); a page
   shared from another desktop is read at each open and when the board moves, never pushed between; `asleep` is composed
   by no reader; `appInstallKey` stays an exported alias of `appTargetKey` for the installer's files — LANDED M608,
   M615.
 - An installed copy is never told gone for another desktop's app (its replicated slice carries no tombstone, so a
-  person's removal and an origin's quarantined file look the same) nor for a page (nothing a person does removes one):
-  those copies stay until their person removes them. A tombstone (`apps.removed` in the settings document, written by
-  the origin at its own unpublish) would carry the act. A removal told while no shell is registered is lost if fieldd
-  stops first — LANDED M616.
+  person's removal and an origin's quarantined file look the same): the copy stays until its person removes it. A
+  tombstone (`apps.removed` in the settings document, written by the origin at its own unpublish) would carry the act.
+  A removal told while no shell is registered is lost if fieldd stops first. A page is never installed since M621 —
+  LANDED M616, M621.
+- Left by line 1's builds, never cleaned: a page's icon key in the settings section (ignored; it still counts once
+  when the dealer picks the next picture), and a page a development build installed, whose bundle stays in
+  `~/Applications/VibeField Apps` (never opened, no Remove offered, an app of the same title finds the name taken;
+  trashed by hand). `staysOpen` and `AppStaysOpenPort` keep AT-D2's names with nothing to hold — LANDED M621.
+- Publishing a page is an agent's alone: no screen publishes one. A single HTML file is kept alone, and nothing tells
+  the agent that it names a neighbour file that was not kept — LANDED M622.
+- The phone: published pages are not in search's strip, pull's pour or the new-app drop (History's pages alone there);
+  Versions is offered for a published app only, though a published page keeps versions; a published page whose
+  `pageId` cannot be read has no star, record or Share — LANDED M623.
+- `history-glass.test.tsx`'s "leaves in one 120ms fade under reduced motion" was red once in a whole `pnpm test` under
+  load on the Apps Track's second line and green alone on the same tip (item 267's class: a timed wait) — LANDED M623.
+- The landing gates (`pnpm gate:landing`) were not run on the Apps Track's second line before its land: they open
+  windows on this Mac for about half an hour and its person was at it. Held until he is away or says go; their
+  verdicts are owed in the line's follow-up — LANDED M623.
 - The record's seal has never run under a real custody root (no packaged, team-signed build ran it); custody's root
   locked at start has no test row of its own — LANDED M616.
 - A development build's installed app, opened while dev VibeField is not running, starts bare Electron's default app;
@@ -2862,7 +2897,7 @@ Petition status lives in `draft/petitions/README.md`. Still open or owed there:
 | DV — where agents live | LANDED 2026-12-01 (DV-D1…DV-D4 A, ruled on the page *Where Agents Live*): DV-1…DV-6, M603 | DESIGN.md §8 "The Devices map — the frame's third popup", "By machine", "The phone's corner"; DECISIONS DV | the two-desktop run · *The Device Mark*'s forms through the `machine` seam · the column's pills past the room · the phone's sheet map (§6) |
 | GP — the GPU pieces | ACTIVE; GP-0, GP-1 landed 12-03 (M605); GP-5, GP-6, GP-7 landed 12-04 (M606); GP-8 landed 12-04 (M620) | DESIGN.md §2.10, §6, §8; `scripts/perf-gpu-pieces.mjs`; DECISIONS GP | GP-9, ICE's kept copy (I63-d): measure, release, EL8 · the night's and the hatch's engine |
 | LG — the liquid glass | BUILT; LG-1 landed 12-03 (M605) | DESIGN.md §5 "The liquid glass"; DECISIONS LG | James's eye on it in the app; the tint and the settle's snap |
-| AT — the Apps Track (PB, AP of *Apps and Pages*, AW, IN) | ACTIVE; ruled 12-03, built 12-04: PB-1…PB-3, AP-2, AP-3, AP-4, AP-6, DS-9, IN-1…IN-4 and the late wiring (the phone reads apps, publish meets data, the window meets its doors, the copy follows its thing, the record sealed, a published app's session and project) (M607…M617); rosetta 0.1.13's EL8 (M618, M619) and the glyph's read for a page (M610); PB-4…PB-7 DEFERRED | DESIGN.md §8/§9 (the shelf, the dealt icon, a session's stack, the app's window, the phone's Apps, Share's and Install as App's words); DECISIONS PB, AP, AW, IN, AT and the lead's rulings 1 and 2 | glyphs for the words makers name ("chart", "calendar": a design question) and an icon word on a published app → the Keep → Favorites rename → PB-3's public route → a tombstone for another desktop's removal |
+| AT — the Apps Track (PB, AP of *Apps and Pages*, AW, IN) | ACTIVE; ruled 12-03, built 12-04: PB-1…PB-3, AP-2, AP-3, AP-4, AP-6, DS-9, IN-1…IN-4 and the late wiring (the phone reads apps, publish meets data, the window meets its doors, the copy follows its thing, the record sealed, a published app's session and project) (M607…M617); rosetta 0.1.13's EL8 (M618, M619); landed and pushed 12-04 (push 176). **Line 2, on James's ruling of 12-04 (an app and a page are two kinds, declared at publish): PB-8 and AP-7a…AP-7d (M621…M623)**, which unbuild a page's install, deal and glyph (M610, M616); PB-4…PB-7 DEFERRED | DESIGN.md §8/§9 (the shelf, the dealt icon, a session's stack, the app's window, the phone's Apps, Share's and Install as App's words); DECISIONS PB, AP, AW, IN, AT, the lead's rulings 1 and 2 and James's ruling on an app and a page | James's answers on a URL page's card and a page's crop on the phone (§9) → glyphs for the words makers name ("chart", "calendar": a design question) → a person's own publish of a page → the Keep → Favorites rename → PB-3's public route → a tombstone for another desktop's removal |
 | History (AR-8) / PJ | PARKED; PJ-1…4, 6, 7 landed; DS-7 hands the room another desktop's sessions | `build-hf.md`, `thinking-ar-history-room.md`, `thinking-project-places.md` | R8/R9; B-D4/B-D5; PJ-5 re-judged; PJ-8 (unblocked) |
 | DS / SP — sync planes (was C — mesh) | PARKED; waves 1–3 and DS-7 landed | design-04, `design-06-sync-planes.md`, `thinking-desktop-sync-plane.md`, `thinking-sync-planes.md`, `thinking-c6-meshdata.md` | the two-desktop run (James); DS-9; SP-7 (opened 11-06; 7a's M-b, M-a and M-b2 LANDED; the device run next) |
 | FW — the freeway | PARKED; F1 landed 10-20, packaging 10-27, F1b's desktop half 10-31 (M63 `599998fdd`), its kit half 11-01 (M93 `284e4af9d`) | `thinking-freeway.md` | James's device round (the flag-off); FD1/FD2's owner |
@@ -3018,3 +3053,20 @@ D-1 and D-10, he ruled A the same morning (DECISIONS' compact row). What stays o
    material, 320 wide; "Version ‹n›" over "‹day› · by an agent / by you"; On show with a check; Show (the page reloads
    to it) and Remove (a second press within 5 s, "Confirm remove"); Showing… and Removing… while a press waits. Lean:
    keep it as drawn.
+22. **A URL page's card (AP-7c and AP-7d, M623; track AT).** No mark of the pages draws a page that has no preview,
+   only its link, so its builder drew the smallest honest card, in DESIGN.md §8 first (‹for James›): the well holds
+   §13's `link` glyph with the site's host under it in the secondary ink; the seal, a favorite's disc and the globe
+   stand on it as on any card; the third line is the link line (the outward glyph and the host), so the host stands
+   twice. The phone follows the Mac's. Choices: keep it; the glyph alone on the face; or another third line. Lean:
+   keep it as drawn.
+23. **Does "a page gets no icon" reach a page's preview crop on the phone? (M623; track AT).** The phone's search
+   strip, pull's pour, new-app drop and the frame's bar draw a History page as its preview cropped into an app's
+   squircle (MA-D10 (b)'s crop). It is the page's own picture, not a dealt icon, and line 2 left it. Published pages
+   are in none of the three yet. Lean: a page is a small card there too, drawn in a design pass of its own, with
+   published pages joining then.
+24. **The lead's defaults under the ruling on an app and a page (M621…M623; track AT).** Where James said nothing the
+   lead chose, and each is built: the Hub's serves made by hand (a live server, a served folder) stay apps and wear
+   icons; the star, Recent, Share, the Mac's window and the iPhone's frame stay for a page as for an app; a URL page
+   opens in the person's browser, never in an app window; the tools are `page_publish` and `page_update` beside
+   `artifact_publish` and `artifact_update`; a kept page keeps its versions as an app does and a URL page only its
+   current link; a URL page is not shared (VibeField holds no file of it). Lean: keep each.

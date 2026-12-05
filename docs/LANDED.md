@@ -71962,6 +71962,7 @@ cherry-pick), with a control worktree at GP-0 beside it as the base arm of every
 `c8f394ad4` (GP-7), `4f57157bf`…`5cd0f2621` (GP-6c), `9100010e6`…`10a002021` (GP-6e), `eb4bdb3e7`…`f7cf35f35` (GP-6f),
 `71df83519` (GP-6g) and these records, a fast-forward of `6faba42c49f9` (M605). The push is VF-PM's, after the test Mac's whole verify; its
 number is its own record.**
+> **Added (2026-12-05, at M621's records):** VF-PM pushed it as push 175, 2026-12-04T11:09:24Z.
 The rest of James's ask of 2026-12-03 ("now help me implement this and measure before after performance, you land the
 critical works, and let opus subagents work on other tasks in parallel"), after M605's first part: the star on WebGPU
 (his "port spark engine into offscreen WebGPU") and the at-work marks in the canvas engine (his "i think they should
@@ -72108,6 +72109,11 @@ the first of the two facts stands as written. The lane's one proof is the whole
 `pnpm verify` on the test Mac at the landing tip, ordered by the PM: the commit after `2541bff7e`, which writes these
 hashes and cannot name itself. What single stages said
 before it, all on this Mac and none of them the proof, is in M617.
+*Added 2026-12-05 (at M621's records):* it landed on James's local main 2026-12-04 12:51Z as `6de23a5d801d`, a
+fast-forward of `43661303ed34` (118 commits), on the test Mac's whole `pnpm verify` at that tip, exit 0 (`v-at619`;
+VF-PM's line gives vitest 22,874 / 0 / 22 and cargo 727 / 0 / 15). VF-PM pushed it as push 176, 2026-12-04T18:54:53Z.
+GitHub's verify is green at it (run 47402772286, on its second attempt: the first never got a runner and no step ran).
+The test Mac's kit at the tip (`kit-push176-tip`): 3,407 rows, 3,404 passed, 3 skipped, none failed.
 
 - **What a person can do (through an agent; no screen draws it in this slice):** ask an agent to publish a BUILT folder.
   The agent calls `artifact_publish {folder}` in the tool door's `artifacts` room (beside `artifact_update`,
@@ -72450,6 +72456,8 @@ AP-D1, AP-D4…AP-D6, AP-D8 and AP-D9 (a); AW-D1, AW-D3 and AW-D5…AW-D8 (a); P
   (`make-rig-identity.sh`, with `/usr/bin/openssl`; no keychain and no `security` tool); without it it says the
   identity was not made. One more row, W1 and W3, fails when its suite runs alone, at the base as at the tip, and
   passes in the whole bundle. *Corrected 2026-12-04 (the records' third pass):* this line was marked as still being built.
+  *Added 2026-12-05 (at M621's records):* on the test Mac the same suite is green (the kit at the pushed tip,
+  `kit-push176-tip`: 3,407 rows, none failed), so the 58 are this Mac's alone.
 
 ## DS-9 — the page proxy: fieldd hands the shell E3's address and credential, and each app's own partition goes through it (M614)
 
@@ -72734,6 +72742,13 @@ this ledger, the roadmap, DECISIONS, the doors pages, the gates' list, README an
   dropped note was not where its card was let go): so the two rows are not this stack's. Whether they are the
   locked screen's or main's own is NOT known here. `smoke:canvas` and `smoke:studio` are owed a re-run on an awake,
   unlocked display, and were not re-run at these records.
+  *Corrected 2026-12-05 (at M621's records):* "NOT known here" was wrong when it was written: the roadmap's debts
+  already named `smoke:canvas` red at main on a desktop (MORE in every run on two Macs, NOTE and HN-3 coming and
+  going; ROADMAP §6, LANDED "WO (mend C)"), and M606's entry repeated it the same day. They are main's own, and the
+  control spent seventeen minutes of the shared lock on a question the records answered. The re-run awake, at the
+  landed tip `6de23a5d801d` with the screen unlocked and in use (2026-12-04, 18:09Z to 18:25Z; the lane's
+  `logs/landing/awake-1`): `smoke:studio` green (61 s); `smoke:canvas` red at MORE and HN-3 alone, nothing of the
+  track's.
 - **The session-and-project slice, done:** a published app's row names the agent session that last published it
   (`ArtifactPublishedFacts.sessionId`, `rootSessionId`, replicated by its desktop) and the project that session was
   made in (`projectKey`, `place`, `ink`, joined at the answering door from the root session's cwd, never
@@ -72923,3 +72938,192 @@ half; the first is GP-9, in build (below).
   and 116 of the oracle's 135 stills). ICE's own checks green at its tip. On Dawn a frame from the copy cost 0.14 to
   0.17 ms of JS and 0.07 ms of GPU against 0.28 and 0.46 for a whole frame on a light desk. Its read in a window against
   0.24.0 was running as this was written; that read, the release ask and the EL8 follow.
+
+## AP-7a and AP-7b — an app and a page are two kinds: the deal and Install as App take an app alone (M621)
+
+**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — a page wears its
+card and nothing else; an app is dealt at its publish, and its glyph is its publish's word" · "AP-7: the deal is an
+app's — a page is refused in its own word and never dealt, an app is dealt at its publish, and its glyph is its
+publish's word" · "AP-7: DESIGN.md — Install as App is for an app alone; a page's window has no Install row" · "AP-7:
+contracts — Install as App takes an app alone; a page is answered `unavailable`/`page` and refused `not-an-app`" ·
+"AP-7: main — every door of the installer answers a page in its own words; a page's record entry is not an entry" ·
+"AP-7: the window's ⋯ has no Install row for a page, whatever its state says" · "AP-7: fieldd — the installed set and
+its follower take apps alone; a page's serve no longer reads the install". James's ruling of 2026-12-04 on an app and
+a page (DECISIONS, the rulings' rows); AP-D1…AP-D3 of *Apps and Pages*, IN-D1, AT-D2.
+**The Apps Track's second line (M621…M623).** James, 2026-12-04 about 22:00Z, typed to the track's lead after asking
+what the lead's ruling 1 was (M617): "no, let's clarify, there should be both apis available, to publish app or to
+publish a page, and both tools should also be available to agent, so i can ask an agent to publish an app or publish a
+page, and then for the default bahavior, the agent artifacts found in history will be automatically published as
+pages, those missing a real file will simply be published as a url page which links to the url, those with real html
+file, will be served by vibefield as page / page can not be install as app, no point to do that, and page dont get
+icons / the app gets its icon during the publish / these two are two different things, not just by plumbing". The
+lead's ruling 1 had read AP-D1 (a) as "by its door" and let a page be installed and dealt; M610, M615 and M616 built
+that, and it was pushed (push 176). This line unbuilds those parts and builds his words: five of the track's builders,
+each on a branch of its own cut from main `cb3bdbf38` (M620) or from the stack, stacked by cherry-pick, with the
+lead's commits where slices met (M622) and these records. His words are kept as typed in
+`draft/apps-track/rulings/RULING-1b-james-app-and-page-2026-12-04.md`. Where he said nothing the lead chose and told
+him: the Hub's serves made by hand stay apps; the star, Recent, Share, the Mac's window and the iPhone's frame stay
+for both kinds; a URL page opens in the person's browser; the tools' names. **Nothing of M621…M623 was seen in the
+running app, on a phone or over a live tailnet.** The line's one proof is the whole `pnpm verify` on the test Mac at
+the landing tip, ordered by the PM: the commit after (hashes at the land), which fills these hashes and cannot name
+itself. What this Mac said before it, none of it the proof, is in M623.
+
+- **What a person sees (nothing of it seen on a screen):** only an app wears a dealt icon and a glyph. A page wears
+  its card and nothing else: no row of `index.apps.*` carries an icon, and `artifact.icon.deal` refuses a page with a
+  typed refusal (`PRECONDITION_FAILED`, `{service: "apps", reason: "page-no-icon"}`, never retryable, nothing
+  written). An app is dealt at its publish (`DealtIconService.dealApp(artifactId)`, which the publish calls, M622), a
+  live server or a served folder as it is made, and an app from before this build at its desktop's next start. The
+  glyph is an app's: the icon word its own publish names (`AppIconWord`, contracts' `dealt-icons.ts`; the deal reads
+  it through `iconWordOf` at every answer and never stores it), when the word is one of DESIGN.md §13's 73 names.
+- **Install as App is an app's alone.** A page's window shows Reload and Open in Browser in ⋯ and no Install row,
+  whatever the installer's state says. Main's `state` answers a page `unavailable` with the reason `page`;
+  `installApp` and `removeApp` refuse `not-an-app` and write, sign and trash nothing; `openInstalled` is false, so the
+  page opens in VibeField; the host refuses a page's copy at connect as `unknown`; a record entry naming a page is
+  dropped at the read (no migration: no shipped build wrote one); fieldd's `system.shell.appsInstalled` refuses a set
+  that names a page; `shell.apps.retitled` and `shell.apps.gone` about a page are refused by main and never sent. A
+  made page's idle close reads Keep alone again: AT-D2 (a)'s installed page has nothing left to act on.
+- **Removed:** `IndexApp.icon`; the page's glyph path whole (`IndexCatalogApp.iconWord`, `MadeAppIconWord`,
+  `madeAppIconWord`, `MADE_APP_LIMITS.ICON_WORD_CHARS`, the declared `publication.icon` on our copy of rosetta's
+  library entry, the daemon's `glyphOf`, the fold's `pageSubjects`, `pageIconWord` and `pageTitles`, four fixtures and
+  one kit copy no Swift test read). **VibeField now reads nothing of rosetta's icon word** (RO-41, rosetta 0.1.13);
+  the pin stays (M618, M619).
+- **Left, and said:** a page's icon key that a build of the first line wrote into the settings section is ignored and
+  never removed, and still counts once when the dealer picks the next picture. A page that a development build
+  installed keeps its bundle in `~/Applications/VibeField Apps`: opening it is refused, VibeField offers no Remove for
+  it, and an app of the same title finds the name taken; its person trashes it by hand. `staysOpen` and
+  `AppStaysOpenPort` keep AT-D2's names with nothing to hold.
+- **Ran (labels in the lane's `reports/icons.md` and `reports/shim.md`, "Line 2"), each builder on its branch from
+  main `cb3bdbf38`:** the deal: contracts' dealt-icons, made-apps and fixtures (1,042 passed), fieldd's deal and apps
+  rows (157), two end-to-end files on real daemons (2 and 13), the real-binary search row under rosettad 0.1.13 (20),
+  electron-shell's Mac icon (9), field-app's dealt icons (17), `gen:check`, the walls. The installer: red first (its
+  new page rows failed before the change: 2 in the host's and the ports', 1 in field-app's window, 1 in the
+  follower's), then contracts (989), electron-shell's installed apps, window ports and policy and shell provider
+  (152), field-app's window (20), fieldd with the end-to-end follow (118), the catalog and boundary rows (96), four
+  typechecks, biome on its 35 files, the walls. No Electron was launched.
+
+## PB-8 — publish a page: one HTML file, a built folder or a URL; an app's icon word and its deal at publish (M622)
+
+**(hashes at the land) · 7 commits, written 2026-12-04 (UTC), by subject:** "PB-8: contracts — an app and a page are
+two kinds, declared at publish" · "PB-8: fieldd publishes a page — one HTML file, a built folder or a URL; an app's
+icon word and its deal at publish" · "AT: line 2's seams — one rule for an app's icon word, and the publish calls the
+deal's own function" · "PB-8 mend: the view's serve kinds are three — H2's row names the published URL page's word" ·
+"PB-8: fixtures — a page kept, a URL page, an app with its word and icon, History's page source, and the page tools" ·
+"PB-8b: contracts — a published page names its maker, in the word a History page already speaks" · "PB-8b: fieldd
+records the publishing agent on what it publishes, and every row of it says so". The third and fourth are the lead's.
+James's ruling of 2026-12-04 on an app and a page; PB-D1, PB-D2; AP-D2 and AP-D4 of *Apps and Pages*.
+
+- **What a person can do (through an agent; no screen draws it in this slice):** ask an agent to publish a page.
+  `page_publish` takes exactly one of a built folder (`index.html` at its root), one HTML file, or an https URL;
+  `page_update` shows something new for one of its pages. A file or a folder is kept as a version by the files worker
+  (a single file alone, as the version's `index.html`) and served at its own address behind the login as an app's is,
+  with PB-1's versions (at most 20). A URL is a URL page: VibeField keeps the link, serves nothing and holds no file,
+  and an update replaces the link and counts the version up. A page is never dealt, carries no data route and is never
+  installed. The wrong tool for an id is refused in words that name the other tool, and a kept page stays kept as a
+  URL page stays a link.
+- **The kind is declared on what is published:** `ArtifactPublishedFacts.kind` (`"app"` or `"page"`; absent reads app,
+  so everything published before this line is an app, and fieldd still leaves it out for one), a page's `pageId` (its
+  target id, the sha256 of `vibefield.page`, a newline and its artifact id, derived in fieldd; `AppTarget`'s page arm
+  is unchanged) and an app's `iconWord`. A URL page is a third serve kind, `link`, with `link` and no `url`: openable
+  and active on every device whatever its origin's state. `artifact.reveal` on one checks the link (`ShellLinkUrl`)
+  and opens it in the person's browser through the shell's link open, audited `artifact.live.reveal` without the link,
+  never in an app window (the lead's default). An older peer's strict reader drops a `link` row alone, never the
+  slice.
+- **History's default, said on the row:** `IndexApp.pageSource` is `file` when rosetta captured the page's bytes
+  (VibeField serves it, as before), `url` when there is no real file and a hosted link (a URL page), and absent when
+  there is neither (it cannot open here).
+- **An app's icon at its publish:** `artifact_publish` and `artifact_update` take `icon`, any short text read by the
+  deal's rule (`appIconWord`: trimmed, lower-cased, ASCII letters, digits, hyphens and inner spaces, at most 40;
+  anything else is no word, never a refusal), kept on the app's record and its row. The publish calls `dealApp` once
+  the serve is declared and answers the face; a refused deal costs the answer its face, never the publish.
+- **The maker (PB-8b):** what an agent publishes records that agent at publish time, from the calling run
+  (`AppVersion.provider`, `PublishedLinkPage.provider`; the tool room's `providerOf(runtimeRunId)`), and its row says
+  it while that version is on show (`ArtifactPublishedFacts.provider`, an `AgentProviderId`, the word a History row
+  already speaks; the schema moved to `agent-provider.ts` and is re-exported). A person's publish names none, and the
+  same bytes published again keep the first maker. Nothing compares it to a literal (R23b). An app's row carries it
+  too; nothing reads it for an app.
+- **Shared with the app's tools:** `artifact_preview` checks a folder for either kind, `artifact_unpublish` removes
+  either, `artifacts_list` lists both with `kind` and a URL page's `link`. Share: a kept page shares its folder as an
+  app does; a URL page is refused `no-file`. A published page's star and last open resolve its `appId` to its row.
+- **The lead's seams and mend:** the three slices were written apart on main. The row's `PublishedIconWord` is the
+  deal's `AppIconWord` (the publish slice had spelled the rule a second time, over a limit the deal slice retired);
+  fieldd's publish calls `dealApp`; the deal service takes `iconWordOf` from the publish's record.
+  `made-apps.test.ts`'s H2 row pinned the view's serve kind to two words and was red on the stack: it names three and
+  still refuses `"made"`, since what History finds stays on `index.apps.*`.
+- **Fixtures (EL9):** sixteen, added after the lead found the contracts commit had none: the three views (a kept page,
+  a URL page, an app with its word and icon), the two catalog forms, History's page sources, and the page tools'
+  inputs and answers; an unreadable `kind`, `pageId`, `iconWord`, `link`, `pageSource` or `provider` drops that field
+  alone, never the row.
+- **Not built:** a person publishing a page (agents only; no screen); words telling an agent that a single file names
+  a neighbour that was not kept (the checks are PB-1's). The builder's report file was not written (its environment
+  refused the write); its text is in its answers to the lead, and the lane's contract note `reports/pb8-contracts.md`
+  holds the shapes with their dated corrections.
+- **Ran (the builder's, on its branches):** contracts' publish, tools, doors-page, made-apps, fixtures, dealt-icons
+  and agent-catalog (1,161 passed at the maker's tip); fieldd's publish-page (24) and publish, publish-data-route,
+  publish-doors, share, tool-plane-service, artifact-service, artifact-reveal and index-apps-mesh (151); the
+  typechecks of contracts, fieldd, field-app and electron-shell; `gen` twice, identical; the walls and the literal
+  lint.
+
+## AP-7c and AP-7d — the Mac's shelf and the phone read the declared kind: a published page, a URL page (M623)
+
+**(hashes at the land) · 13 commits, written 2026-12-04 (UTC), by subject:** "AP-7: DESIGN.md first — the shelf's
+shape follows the declared kind; a published page is a card on its project's island, and a URL page's card names its
+site" · "AP-7: the Mac shelf reads the declared kind — a published page is a card on its project's island, and a URL
+page's card names its site" · "AP-7: a session's pile and History's Made in this session hold the pages it published
+as pages; the catalog's plates draw both kinds of page" · "AP-7: DESIGN.md first — the phone's cards and icons by the
+declared kind; a published page, a URL page" · "AP-7: the phone reads PB-8's facts — the declared kind, a page's
+target id, an app's icon word, a URL page's link" · "AP-7: §13's `link` joins the phone's picks, for a URL page's
+card" · "AP-7: the phone's cards and icons by the declared kind — a published page in the frame, a URL page in Safari"
+· "AP-7: DESIGN.md — the phone's URL page card follows the Mac's draft (AP-7c)" · "AP-7: a URL page's card as the
+Mac's draws it, and its honest words name no link" · "AP-7: the kit mirrors PB-8's view and page-source fixtures, and
+reads each whole" · "AP-7: a published page wears its maker's seal — the one seal reading over `published.provider`,
+and the shelf's rule held over the contract fixtures" · "AP-7: DESIGN.md — a published page's seal is its maker's,
+through the one rule a History page's is" · "AP-7: a published page's seal names its maker — the phone reads
+`published.provider` by the rule a History page's is". The first three and the eleventh are the Mac's, the rest the
+phone's. James's ruling of 2026-12-04 on an app and a page; AP-D1, AP-D4…AP-D6 and AP-D8 of *Apps and Pages*.
+
+- **What a person sees on the Mac (catalog plates and tests only):** card or icon follows the declared kind through
+  one function, `shelfKindOf` (`frame/apps/shelf.ts`): every row of `index.apps.*` is a page; an `artifact.*` row is a
+  page when its publish declared one or its serve kind is `link`; every other `artifact.*` row is an app. The shelf,
+  Godview's pane pile and History's pile ask it, and one row holds it to the contract fixtures. A published page is a
+  card among its project's pages, after the island's apps (No project with none), with its serve's still or the
+  fallback squircle, its desktop's name and one word when it cannot open now; its menu holds the star; a press opens
+  its window (`artifact.reveal`). A URL page (a published `link` row, or a History row whose `pageSource` is `url`)
+  opens its link in the browser: `openApp` and `openStackApp` read `openable` alone. A session's pile and History's
+  Made in this session hold the pages it published as pages. Live's "‹n› shared" does not count URL pages. A published
+  page's seal names its maker through the one seal function (`published.provider`), and is `document` with none.
+- **On the phone:** `AppsThing.of` is the one rule. The kit reads the declared kind, `pageId`, `iconWord`, `provider`,
+  `link` and `pageSource`, each tolerantly, and reads a page's row with no icon even when one is sent
+  (`IndexAppRow.icon` is gone). A published page stands on its project's island, is starred, recorded and shared by
+  its page target, and opens in the frame from its row's address. A URL page shows `link` over the site's host, is
+  never greyed while its desktop sleeps, and a tap opens it in Safari itself, the home recording the open. §13's
+  `link` joined the phone's picks (`tooling/glyphs/picks.json` and its generated asset).
+- **A URL page's card is a draft, no mark's (‹for James›, DESIGN.md §8; ROADMAP §9):** the well holds §13's `link`
+  with the site's host under it in the secondary ink, and the third line is MA-D16's link line, so the host stands
+  twice. The phone follows the Mac's.
+- **Not built, and said:** published pages are not in the phone's search strip, pull's pour or new-app drop (History's
+  pages alone there, as before), and those three and the frame's bar still draw a History page's preview crop in an
+  app's squircle: whether "a page gets no icon" reaches that crop is his to say (ROADMAP §9). The phone offers
+  Versions for a published app only, though a published page keeps versions. A published page whose `pageId` cannot be
+  read is a card that opens, with no star, record or Share.
+- **Ran, the builders':** the shelf (labels in the lane's `reports/shelf.md`, "Line 2"): field-app's typecheck,
+  apps-shelf (43 passed at the seal's tip), session-stack (22), made-apps (86), live-apps (12), the goldens,
+  css-class-rules, the UI-system boundaries and the catalog, biome, the walls. The phone (`reports/ios.md`): three kit
+  builds with FieldHome (958 passed at the seal's tip), FieldProduct (449) and FieldDesign (red only at SparkStar's 58
+  stills, this Mac's alone: M613's note); `check:ios-fixtures`, 497 identical; the agent-catalog literals, the web
+  markers and the glyphs' check. FieldWebTests and the app target were not run (nothing of theirs changed).
+- **On the stack, on this Mac, none of it the proof:** the lead's check as each slice joined (`gen`, eight typechecks,
+  the touched test files, the walls, biome, the iOS fixtures, cargo fmt, clippy and field-native's two rows): green at
+  seven commits, red at ten on the one H2 row (mended, M622), green at fifteen and at twenty-two. The whole `pnpm
+  test` at eleven commits: every project green but one field-app row, `history-glass.test.tsx`'s "leaves in one 120ms
+  fade under reduced motion" (a timed wait; nothing of this line touches History's glass), green alone on the same tip
+  (25 of 25). Every stage of `pnpm verify`, each alone under one hold, at the code tip (the twenty-seventh commit;
+  `lead2-final-all-1`, 1,901 s), all green: preflight, the walls, deps, retired names, the iOS fixtures, the web
+  markers, the icons and `gen:check`; the typecheck of every project; lint over the whole tree (4,850 files, no
+  error); `bundle:assert`, `census:assert` (no drift; the shelf's chunk 13,206 to 14,934 bytes, said and not held) and
+  `check:bundled-plugins`; cargo fmt, clippy and `cargo test` (727 passed, none failed, 15 ignored); `pnpm test` in
+  every project (vitest: 1,457 files and 22,892 tests passed, 82 skipped, none failed, History's glass row green in
+  it; node's runner: 571 passed).
+- **The landing gates (`pnpm gate:landing`) were not run on this line at these records.** They open windows on this
+  Mac's display for about half an hour, and its person was at it through the build; they are held until he is away or
+  says go, and their verdicts are owed in the line's follow-up (ROADMAP §6). The last runs of them are line 1's (M617
+  and its correction).
