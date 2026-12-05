@@ -1,7 +1,7 @@
 import { APP_API, APP_DATA_LIMITS } from "@vibefield/contracts";
 
 // PB-3 — HOW AN AGENT LEARNS THE APP API (PB "How an agent learns it"): the briefing the publish tools hand an agent
-// with their answers, and the tool door can hand out whole. The tools are PB-1's (`artifact_publish` and its
+// with their answers, and the tool door can hand out whole. The tools are PB-1's (`app_publish` and its
 // siblings); this module only owns the words, so the tools and the wire cannot drift apart: its test holds every
 // route of APP_API_ROUTES and every bound named here to the contract.
 

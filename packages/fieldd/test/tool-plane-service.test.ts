@@ -303,8 +303,8 @@ const PAGES_ROWS = [
 const ARTIFACTS_ROWS = [
   "artifacts_list",
   "artifact_preview",
-  "artifact_publish",
-  "artifact_update",
+  "app_publish",
+  "app_update",
   "artifact_unpublish",
   "page_publish",
   "page_update",

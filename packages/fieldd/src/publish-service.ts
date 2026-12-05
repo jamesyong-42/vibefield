@@ -238,7 +238,7 @@ function wrongKind(kind: PublishedKind): RpcCallError {
     "PRECONDITION_FAILED",
     kind === "page"
       ? "that id is a page: change it with page_update"
-      : "that id is an app: change it with artifact_update",
+      : "that id is an app: change it with app_update",
     false,
     { fact: "bad-input", problem: "kind" },
   );

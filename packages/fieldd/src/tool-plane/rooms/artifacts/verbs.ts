@@ -24,8 +24,8 @@ import type { PublishCaller, PublishService } from "../../../publish-service";
 // first and writes the audit line before the act (index.ts, MT-L2, CP-L6).
 //
 // PB-8 (2026-12-04; the person's ruling 1b) — and its pages: `page_publish` and `page_update` publish a PAGE (one HTML
-// file, a built folder, or a URL) beside the app's two, under the same rules; `artifacts_list`, `artifact_preview` and
-// `artifact_unpublish` serve both kinds.
+// file, a built folder, or a URL) beside the app's two (`app_publish`, `app_update` since PB-9, 2026-12-05), under the
+// same rules; `artifacts_list`, `artifact_preview` and `artifact_unpublish` serve both kinds.
 
 /** Who an artifacts verb answers: a spark or a settled plain run, by its run and its Agent Profiles. */
 export interface ArtifactsCaller {
@@ -55,14 +55,8 @@ export interface ArtifactsVerbs {
     caller: ArtifactsCaller,
     input: ArtifactPreviewInput,
   ): Promise<ArtifactPreviewOutput>;
-  artifact_publish(
-    caller: ArtifactsCaller,
-    input: ArtifactPublishInput,
-  ): Promise<ArtifactPublishOutput>;
-  artifact_update(
-    caller: ArtifactsCaller,
-    input: ArtifactUpdateInput,
-  ): Promise<ArtifactPublishOutput>;
+  app_publish(caller: ArtifactsCaller, input: ArtifactPublishInput): Promise<ArtifactPublishOutput>;
+  app_update(caller: ArtifactsCaller, input: ArtifactUpdateInput): Promise<ArtifactPublishOutput>;
   artifact_unpublish(
     caller: ArtifactsCaller,
     input: ArtifactUnpublishInput,
@@ -75,8 +69,8 @@ export type ArtifactsVerbName = keyof ArtifactsVerbs;
 const NAMES: ReadonlySet<string> = new Set<ArtifactsVerbName>([
   "artifacts_list",
   "artifact_preview",
-  "artifact_publish",
-  "artifact_update",
+  "app_publish",
+  "app_update",
   "artifact_unpublish",
   "page_publish",
   "page_update",
@@ -127,7 +121,7 @@ export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
       return await deps.publish.preview(input.folder);
     },
 
-    async artifact_publish(caller, input) {
+    async app_publish(caller, input) {
       // only the folder, the name and the icon word are read: whatever else an input carries is never an act
       // (PB-D3 (a))
       return await deps.publish.publish({
@@ -138,7 +132,7 @@ export function createArtifactsVerbs(deps: ArtifactsDeps): ArtifactsVerbs {
       });
     },
 
-    async artifact_update(caller, input) {
+    async app_update(caller, input) {
       return await deps.publish.publish({
         folder: input.folder,
         id: input.id,

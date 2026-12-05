@@ -449,7 +449,7 @@ describe("PB-8 — a URL page", () => {
 });
 
 describe("PB-8 — the kinds are held apart", () => {
-  it("an app's id is refused by page_update and a page's by artifact_update, each naming the other's tool", async () => {
+  it("an app's id is refused by page_update and a page's by app_update, each naming the other's tool", async () => {
     const w = world();
     await w.artifacts.start();
     const dist = write(join(w.root, "dist"), { "index.html": INDEX });
@@ -459,7 +459,7 @@ describe("PB-8 — the kinds are held apart", () => {
     await expect(
       w.publish.publishPage({ folder: dist, id: app.id, caller: agent() }),
     ).rejects.toMatchObject({
-      message: "that id is an app: change it with artifact_update",
+      message: "that id is an app: change it with app_update",
       details: { problem: "kind" },
     });
     await expect(
@@ -554,7 +554,7 @@ describe("PB-8 — the artifacts room's page rows", () => {
     });
     // the app's publish reads its icon word
     const dist = write(join(w.root, "dist"), { "index.html": INDEX });
-    const app = await room.artifact_publish(caller, { folder: dist, icon: "map" });
+    const app = await room.app_publish(caller, { folder: dist, icon: "map" });
     expect(w.publish.iconWordOf(app.id)).toBe("map");
   });
 

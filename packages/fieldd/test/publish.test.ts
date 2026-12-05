@@ -428,13 +428,13 @@ describe("PB-1 — the artifacts room", () => {
     const preview = await room.artifact_preview(caller, { folder: dist });
     expect(preview).toMatchObject({ ready: true, files: 1, problems: [] });
     // the input's extra keys are never read: there is no way to share through it
-    const out = await room.artifact_publish(caller, { folder: dist, share: true } as never);
+    const out = await room.app_publish(caller, { folder: dist, share: true } as never);
     expect(out.version).toBe(1);
     expect(w.artifacts.statuses()[0]?.public).toBeUndefined();
     const listed = await room.artifacts_list(caller, {});
     expect(listed.apps).toEqual([expect.objectContaining({ id: out.id, yours: true, version: 1 })]);
     writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
-    expect((await room.artifact_update(caller, { id: out.id, folder: dist })).version).toBe(2);
+    expect((await room.app_update(caller, { id: out.id, folder: dist })).version).toBe(2);
     expect(await room.artifact_unpublish(caller, { id: out.id })).toEqual({ removed: true });
     await expect(room.artifact_unpublish(caller, { id: out.id })).rejects.toMatchObject({
       kind: "NOT_FOUND",
@@ -626,7 +626,7 @@ describe("PB-1 — a published app names the session that published it", () => {
       },
     });
     const dist = write(join(w.root, "dist"), { "index.html": INDEX });
-    const out = await room.artifact_publish(
+    const out = await room.app_publish(
       { runtimeRunId: "run-1", profiles: ["work"] },
       {
         folder: dist,
@@ -634,7 +634,7 @@ describe("PB-1 — a published app names the session that published it", () => {
     );
     expect(facts(w, out.id)).toMatchObject({ sessionId: "ses-a", rootSessionId: "ses-root" });
     writeFileSync(join(dist, "index.html"), `${INDEX}<p>v2</p>`);
-    const updated = await room.artifact_update(
+    const updated = await room.app_update(
       { runtimeRunId: "run-broken", profiles: ["work"] },
       { id: out.id, folder: dist },
     );
