@@ -72968,6 +72968,12 @@ for both kinds; a URL page opens in the person's browser; the tools' names. **No
 running app, on a phone or over a live tailnet.** The line's one proof is the whole `pnpm verify` on the test Mac at
 the landing tip, ordered by the PM: the commit after `8b3d7a13e`, which fills these hashes and cannot name
 itself. What this Mac said before it, none of it the proof, is in M623.
+*Added 2026-12-05 (at M624's records):* it landed on James's local main 2026-12-05T00:37:19Z as `d995aa0217f4`, a
+fast-forward of `cb3bdbf3890d` (29 commits), on the test Mac's whole `pnpm verify` at that tip, exit 0 (`v-at623`;
+VF-PM's line gives vitest 22,952 / 0 / 22 and cargo 727 / 0 / 15), without waiting for the landing gates (James's word
+of 2026-11-30). VF-PM pushed it as push 178, 00:38:06Z. The test Mac's kit at the tip (`kit-push178-tip`): 3,436 rows,
+3,433 passed, 3 skipped, none failed. GitHub's verify at it was running when VF-PM wrote, and its verdict is not read
+here.
 
 - **What a person sees (nothing of it seen on a screen):** only an app wears a dealt icon and a glyph. A page wears
   its card and nothing else: no row of `index.apps.*` carries an icon, and `artifact.icon.deal` refuses a page with a
@@ -73131,3 +73137,83 @@ phone's. James's ruling of 2026-12-04 on an app and a page; AP-D1, AP-D4…AP-D6
   Mac's display for about half an hour, and its person was at it through the build; they are held until he is away or
   says go, and their verdicts are owed in the line's follow-up (ROADMAP §6). The last runs of them are line 1's (M617
   and its correction).
+  *Added 2026-12-05 (at M624's records):* still not run. Their person was at this Mac through the third line's build
+  as well; the watcher that waits for fifteen minutes without input had not fired.
+
+## PB-9 — the app's tools are app_publish and app_update, and a URL page's card is ruled as drawn (M624)
+
+**(hashes at the land) · 4 commits, written 2026-12-05 (UTC), by subject:** "AT: DESIGN.md — a URL page's card stands
+as drawn (AT-D4 (a)), no longer a draft" · "PB-9: contracts — the app's two tools are app_publish and app_update,
+named as the page's pair is" · "PB-9: fieldd — the artifacts room answers app_publish and app_update, and its words
+name them" · "AT: DESIGN.md — the phone's line says the Mac's URL page card is ruled, where it said a draft". The
+first and the last are the lead's. AT-D4 (a) and AT-D9 (b).
+**The Apps Track's third line (M624, M625).** After the second line landed (M621…M623) the lead put its three open
+questions on a page, *The Page Questions* (https://claude.ai/artifact/FaqWUUxK4UoE5PSCemYJLY), as eight marks,
+AT-D4…AT-D11, each drawn as built beside the other ways it could go. James, 2026-12-05: "all picked" (the store read
+03:46Z; his picks made 03:41Z to 03:45Z; DECISIONS' AT row). Six keep what was built: the card of a URL page (AT-D4
+(a)), and five of the lead's six defaults (AT-D6, AT-D7, AT-D8, AT-D10, AT-D11). Two are new work, built the same hour
+by two of the track's builders, each on a branch cut from main `d995aa0217f4`: the tools' names (AT-D9 (b), against
+the lean, his note: "rename the app's pair to match, app_publish and app_update."), here, and the phone's small card
+for a page (AT-D5 (a)), M625. **Nothing of M624 or M625 was seen in the running app or on a phone.** The line's one
+proof is the whole `pnpm verify` on the test Mac at the landing tip, ordered by the PM: the commit after
+(hashes at the land), which fills these hashes and cannot name itself. What this Mac said before it, none of it the
+proof, is in M625.
+
+- **What a person can do (through an agent):** the same as before, by other names. An agent publishes an app with
+  `app_publish` and changes it with `app_update`, as it publishes a page with `page_publish` and changes it with
+  `page_update`. The tools both kinds share keep their names (`artifact_preview`, `artifact_unpublish`,
+  `artifacts_list`), and so does every `artifact.*` door and every schema (`ArtifactPublishInput`,
+  `ArtifactUpdateInput`, `ArtifactPublishOutput`). A page's update of an app is refused in words that name the new
+  tool ("that id is an app: change it with app_update").
+- **No alias:** a call by an old name is an unknown tool. The names were public for one day (M607, pushed 2026-12-04);
+  the builder searched every installed sibling package, the plugins, the phone's kit and DESIGN.md and found nothing
+  shipped that holds either. `check:retired` lists the pair (`artifact_(publish|update)` as whole words) so neither
+  returns in code; it reads no record, so the ledger, the decision index and the doors page's two dated notes keep the
+  first names.
+- **A URL page's card is ruled as drawn (AT-D4 (a)):** DESIGN.md §8's line for the card, a draft marked for James
+  since M623, gains a dated "Ruled"; the phone's line that follows the Mac's says so too; the stylesheet's comment
+  over the face says ruled. No rule of the stylesheet changed.
+- **Ran (the builder's, on its branch):** contracts' whole vitest (100 files, 2,899 tests passed); fieldd's eleven
+  tool-plane files with publish, publish-page and publish-doors (259 passed); `gen:check`; the typechecks of contracts
+  and fieldd; the walls; `check:retired` with the new entry; biome on its files.
+
+## AP-8 — on the phone a page is a small card off the shelf too: the strip, the pour, the drop and the frame (M625)
+
+**(hashes at the land) · 2 commits, written 2026-12-05 (UTC), by subject:** "AP-8: DESIGN.md first — on the phone a
+page is a small card off the shelf too; published pages join the strip, the pour and the drop" · "AP-8: on the phone a
+page is a small card off the shelf too — the strip, the pour, the drop and the frame; published pages join". AT-D5
+(a); AP-D1 of *Apps and Pages* as James ruled it on 2026-12-04.
+
+- **What a person sees on the phone (tests only; nothing seen on a device):** off the shelf, a page is a small card at
+  16:10 and an app stays its icon, through one card view (`AppsSmallCard`) and one switch (`AppsThingPicture`) that
+  every place draws through. **Search's Apps strip** holds History's pages, published pages and apps: what was opened
+  leads (Recent's record; a published page by its page target), then the newest, and the strip stands whenever the
+  phone holds anything; a page's card stands 76 wide beside the 60 icons, their feet on one line. **The pull's pour**
+  pours the same four things, icons at 36 and cards 46 wide. **The drop** says "New page" over a page's name beside a
+  card 58 wide, and "New app" for an app; a burst counts by kind. **The frame** shows a page's card at 32 in its
+  capsule, 64 in the app's card and 148 on the honest screen. Typed search's Apps group shows each page's row with a
+  card 40 wide.
+- **Published pages and apps are news now:** a published page, or an app, that arrives drops as a History page did.
+  The first hearing of the apps' door after the update is not news, so nothing old drops. A tap on a drop opens
+  through the shelf's own open, so a URL page goes to Safari (a drop's tap went into the frame before).
+- **The sizes are the build's (‹for James›, DESIGN.md §8 "The phone's Apps"; ROADMAP §9):** he picked the small card
+  from the page's drawing, whose numbers were the lead's; every width above is marked for him, and so are the drop's
+  words for a burst ("‹n› new pages", "‹n› new apps", "‹n› new apps and pages"), which are the builder's. A small card
+  wears no seal, star or globe; one with no preview is the plain fill, a URL page's the fill with §13's `link`; its
+  corners are 13% of its width, between 5 and 11. The amendment closes the two "Owed" lines at their source and
+  overturns AP-7d's squircle in the frame.
+- **Not built:** typed search's Apps group still reads History's pages alone; the unopened mark is unchanged; no long
+  press was added; Versions for a published page (M623's debt) stands.
+- **Ran (labels in the lane's `reports/ios.md`, "Line 3"), on its branch from main `d995aa0217f4`:** the whole kit
+  with the rig identity, 17 bundles and 3,445 tests: 16 bundles green, FieldWeb's 68 of 68 among them; the one red is
+  FieldDesign's SparkStar stills (58, this Mac's alone: M613's note). `check:ios-fixtures`, 497 identical; the
+  agent-catalog literals check.
+- **On the stack, on this Mac, none of it the proof:** the lead's check with the rename alone on the stack (`gen`,
+  eight typechecks, the touched test files, the walls, biome, the iOS fixtures, cargo fmt, clippy and field-native's
+  two rows): green. Every stage of `pnpm verify`, each alone under one hold, at the code tip (the fifth commit; the
+  sixth changes one sentence of DESIGN.md; `lead3-final-all-1`, 1,897 s), all green: preflight, the walls, deps,
+  retired names, the iOS fixtures, the web markers, the icons and `gen:check`; the typecheck of every project; lint
+  over the whole tree (4,850 files, no error); `bundle:assert`, `census:assert` (no drift) and
+  `check:bundled-plugins`; cargo fmt, clippy and `cargo test` (727 passed, none failed, 15 ignored); `pnpm test` in
+  every project (vitest: 1,457 files and 22,892 tests passed, 82 skipped, none failed; node's runner: 571 passed). The
+  landing gates were not run (M623's note).
