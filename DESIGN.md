@@ -13296,7 +13296,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
       seam, which MA-6 draws).
   - **The cues** (MA-D8 A).
     - **The drop.** A new app arrives as a glass capsule (`liquidGlassCapsule`) that falls out of the Dynamic Island:
-      316 × 60, corners 30, its icon at 40, **New app** over its name. It stands **4 s**. A tap opens the app, a
+      316 × 60, corners 30, its icon at 40, **New app** over its name (*amended 2026-12-05, AP-8: a page drops as
+      **New page** with its small card, AP-8's amendment under "Which is which" below*). It stands **4 s**. A tap opens the app, a
       swipe up sends it away, and it never covers the bar. Its top is 4 under the island's foot: 52 on the page's
       frame, whose island ends at 48. *Carried erratum:* the iPhone 17 Pro's own island ends at 50.7, where the drop
       would stand 1.3 under it; whether it stands 4 under each phone's own island is James's, open, with the Stories
@@ -13428,6 +13429,7 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         Recent both (opened last on any device; an app the phone opens itself is recorded at the home), and the foot
         counts both on every desktop either names. An app whose desktop does not answer is greyed, as a page of an
         asleep desktop is. Search's strip and the pull's pour still draw pages as their preview's crop: owed.*
+        *(Closed 2026-12-05 by AP-8, below: a page is a small card there, and apps stand beside it as icons.)*
         *Amended again 2026-12-04 (AP-3): an app's **live dot** is read from its own row: green while it serves
         (`active` on a desktop that answers), the t4 mark while its desktop does not answer (§2.4's "the live dot
         asleep"), none while it starts, is being removed or cannot serve. VoiceOver says an app's icon by its name,
@@ -13453,7 +13455,8 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         served, else the fill. Its seal is the file's `document`, since its row names no agent: VoiceOver says "Made by
         an agent" when an agent published it and "A file" when the person did. **No page wears an icon on the phone:**
         a page's row is read with no dealt icon even if one comes, and the frame's capsule and honest screen draw a
-        published page as the fallback squircle with its initial, as a History page with no preview.
+        published page as the fallback squircle with its initial, as a History page with no preview. *(Overturned
+        2026-12-05 by AP-8, below: a page of either kind wears its small card in the frame, never a squircle.)*
         A **URL page** is a page with no file VibeField keeps, only its link: a row of the apps' door of kind `link`,
         or a History row whose `pageSource` is `url`. It never opens in the frame: a tap opens its link in Safari
         itself, and the home records the open, so Recent holds it. It is never greyed while its desktop sleeps, since
@@ -13470,12 +13473,42 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
         A published page with no still yet stands on the fill as a History card with no preview does on the phone
         (the Mac's well wears the fallback squircle there).
         *(Owed, as before: search's strip, the pull's pour and the drop draw History's pages as their preview's crop in
-        a squircle, the page's own picture and never a dealt icon, and take no published page.)*
+        a squircle, the page's own picture and never a dealt icon, and take no published page.)* *(Closed 2026-12-05
+        by AP-8, below.)*
         *Amended 2026-12-04 (PB-8b, the maker on a published row):* a published page's row now names the agent that
         published the version on show (`published.provider`, the catalog's id, the word a History page's `provider`
         is), so its seal is its maker's mark, drawn and said exactly as a History page's ("Made by ‹agent›"), through
         the same one rule. A row that names none (the person's publish, an older home, a word the phone cannot read)
         keeps the file's `document` and the words above, "Made by an agent" or "A file".
+        *Amended 2026-12-05 (AP-8; AT-D5 (a), the person's pick that day on the page *The Page Questions*, made from
+        its drawing):* **a page is a card everywhere on the phone, an app an icon.** Off the shelf a page is a **small
+        card**: its preview at 16:10, aspect-filled from its top, its corners 13% of its width (never under 5, never
+        over 11), edged by the separator's hairline, with no seal, no star and no globe at these sizes. With no
+        preview (a still not drawn yet, or a page never kept) it is the inset fill alone, as the shelf's card is; a
+        URL page is the fill holding §13's `link` at 45% of the card's height (never under 10, never over 22) in the
+        secondary ink, with no host at these sizes. One view draws it (the kit's `AppsSmallCard`), and `AppsThing.of`
+        says which a thing is. ‹for James: every width below; he picked the direction from the page's drawing, and the
+        kit set the numbers›
+        - **Search's strip** holds History's pages, the published pages and the apps, four across: what was opened
+          last (Recent's record, as the shelf reads it, a published page by its page target), then the newest. An
+          app's icon stands at 60; a page's card is **76** wide beside it, its foot on the icons' foot, its name under
+          it as an icon's is. It is absent only when the phone holds nothing.
+        - **The pull's pour** pours the strip's four as they stand there: an app's icon at 36, a page's card **46**
+          wide, 50 apart.
+        - **The drop**: a page that arrives, History's or a published one, drops with **New page** over its name and
+          its card **58** wide where an app's icon stands at 40; an app drops as **New app**. A burst counts them by
+          kind: "‹n› new pages", "‹n› new apps", or "‹n› new apps and pages" (‹for James›). The apps' door joins the
+          news: the dot and the drop read every thing the phone holds, and the first reading of each door is no news,
+          so the first time this build hears the apps' door, what it already holds drops nothing. A tap opens it as
+          the shelf does (a URL page in Safari).
+        - **The frame**: before the name in the capsule a page wears its card **32** wide where an app wears its icon
+          at 30; the app's card heads a page with its card **64** wide (an app's icon at 44); the honest screen draws a
+          page's card **148** wide (an app's icon at 92).
+        - **Everything's Apps group** (search's words): a matching page's row wears its card **40** wide where an icon
+          stood at 32.
+        - Under a finger a card darkens as an icon does. VoiceOver says a page's tile by its title as the shelf says a
+          page (a URL page as a link), and an app's by its name and its marks; no place gains a long press it did not
+          have.
   - **The icon** (MA-D10 B): a squircle at iOS's continuous corner (22.5% of its side) holding the app's preview,
     AH-4's still of the page's top at the desktop's 640 × 400 capture. The squircle aspect-fills from it, taking its
     full height and the middle 400 of its width, drawn as captured in both themes, with a 0.5 hairline in the
