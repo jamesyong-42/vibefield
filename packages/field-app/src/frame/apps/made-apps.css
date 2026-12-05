@@ -262,10 +262,10 @@
   color: var(--vf-apps-ink);
 }
 
-/* A URL page's face (AP-7c, 2026-12-04; DESIGN.md §8 "The card", as amended that day: a draft, owed to the person):
-   no preview and no squircle, §13's `link` at 22 over its site's host at 13/16 500, both in the secondary ink, 6
-   apart, the host one line held 16 in from the well's sides and ending in an ellipsis; on a small card 18 and 11/14,
-   4 apart and 12 in. */
+/* A URL page's face (AP-7c, 2026-12-04; DESIGN.md §8 "The card", as amended that day; ruled as drawn 2026-12-05,
+   AT-D4 (a)): no preview and no squircle, §13's `link` at 22 over its site's host at 13/16 500, both in the
+   secondary ink, 6 apart, the host one line held 16 in from the well's sides and ending in an ellipsis; on a small
+   card 18 and 11/14, 4 apart and 12 in. */
 .vf-apps-site {
   display: grid;
   box-sizing: border-box;

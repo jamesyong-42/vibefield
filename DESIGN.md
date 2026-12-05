@@ -2665,6 +2665,9 @@ all (§6). The selection bar clears the stroke (§8 "The selection bar").
     globe stand on it as on any card. Its third line is MA-D16's link line (`outward` and the host). A press opens its
     URL in the person's browser, never in an app window: a History row by its link, as MA-D16's did; a published URL
     page through `artifact.reveal`, which its home opens through the shell's link open and records for Recent.
+    *Ruled 2026-12-05 (AT-D4 (a), James, on the page The Page Questions):* this card stands as drawn and is no
+    longer a draft: the glyph and the site on the face, and the site again on the third line. That a press opens
+    the URL in the person's browser is ruled the same day (AT-D8, kept).
   - **The maker's seal** (AP-D4 (a)) stands on the preview's bottom left, 8 in (6 on a small card): the agent's
     own mark at 64% on a die-cut square of sticker paper, 28 (24 on a small card), its corners 30% of its side,
     turned −5°, the sticker's paper, cut and cast (§2.8). A page whose agent the catalog does not name wears the
