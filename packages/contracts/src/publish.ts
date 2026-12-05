@@ -34,7 +34,7 @@ import { APP_PUBLISH, PUBLIC_SHARE } from "./registries";
 //
 // PB-8 (2026-12-04; the person's ruling 1b: "these two are two different things") — an APP and a PAGE are two kinds,
 // DECLARED when published and written on the record and its row (`PublishedKind`). Both are published by this one
-// machine: an app from a built folder (`artifact_publish`), a page from one HTML file, a built folder or a URL
+// machine: an app from a built folder (`app_publish`), a page from one HTML file, a built folder or a URL
 // (`page_publish`). A page VibeField keeps is served as an app is; a URL page is kept as its URL alone and served by
 // nothing. A page is never dealt an icon, never carries the data route and is never installed as an app.
 
@@ -353,7 +353,7 @@ export const ArtifactUpdateInput = z
   .passthrough();
 export type ArtifactUpdateInput = z.infer<typeof ArtifactUpdateInput>;
 
-/** What `artifact_publish` and `artifact_update` answer.
+/** What `app_publish` and `app_update` answer.
  *  - id: the app's id, which the agent writes into the folder's `vibefield.app.json` as `id` so its next publish adds
  *    a version to the same app.
  *  - version: the version on show; `unchanged: true` when the folder held the same bytes as a kept version, which is

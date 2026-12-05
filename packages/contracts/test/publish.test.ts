@@ -200,8 +200,8 @@ describe("PB-1 — the artifacts room: five rows, and no row shares (PB-D3 (a))"
     expect(names).toEqual([
       "artifacts_list",
       "artifact_preview",
-      "artifact_publish",
-      "artifact_update",
+      "app_publish",
+      "app_update",
       "artifact_unpublish",
       "page_publish",
       "page_update",

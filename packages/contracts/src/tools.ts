@@ -811,8 +811,11 @@ export const TOOLS: readonly ToolDef[] = [
     description:
       "Check a built folder before you publish it, as publish would: an index.html at its root, no links, within the size limits, and every page and stylesheet using relative URLs, because a shared app is served under a path. Keeps and serves nothing.",
   },
+  // PB-9 (2026-12-05; AT-D9, the person's pick: "rename the app's pair to match") — the app's two rows are named as
+  // the page's are, `app_*` beside `page_*`; the shared rows keep the room's own names. No alias answers the pair's
+  // first names (public one day; check-retired-names holds them gone).
   {
-    name: "artifact_publish",
+    name: "app_publish",
     ...ARTIFACTS,
     readOnly: false,
     destructive: false,
@@ -821,7 +824,7 @@ export const TOOLS: readonly ToolDef[] = [
       'Publish a built folder (absolute, index.html at its root) as an app the user opens on their computer and phone; VibeField keeps it as a version. Name its icon in "icon" (one word, like "globe"). Write the id it returns into vibefield.app.json as "id" so your next publish adds a version.',
   },
   {
-    name: "artifact_update",
+    name: "app_update",
     ...ARTIFACTS,
     readOnly: false,
     destructive: false,
@@ -922,8 +925,8 @@ export const TOOL_SCHEMAS = {
   // PB-1 (the artifacts room; publish.ts)
   artifacts_list: { input: ArtifactsListInput, output: ArtifactsListOutput },
   artifact_preview: { input: ArtifactPreviewInput, output: ArtifactPreviewOutput },
-  artifact_publish: { input: ArtifactPublishInput, output: ArtifactPublishOutput },
-  artifact_update: { input: ArtifactUpdateInput, output: ArtifactPublishOutput },
+  app_publish: { input: ArtifactPublishInput, output: ArtifactPublishOutput },
+  app_update: { input: ArtifactUpdateInput, output: ArtifactPublishOutput },
   artifact_unpublish: { input: ArtifactUnpublishInput, output: ArtifactUnpublishOutput },
   // PB-8 (a page's publish; publish.ts)
   page_publish: { input: PagePublishInput, output: PagePublishOutput },

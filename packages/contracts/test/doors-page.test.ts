@@ -70,8 +70,8 @@ describe("the doors page names the published apps' doors as the registry declare
   for (const tool of [
     "artifacts_list",
     "artifact_preview",
-    "artifact_publish",
-    "artifact_update",
+    "app_publish",
+    "app_update",
     "artifact_unpublish",
     "page_publish",
     "page_update",

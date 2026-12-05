@@ -3880,7 +3880,7 @@ export const SERVED_TOOLS = [
     }
   },
   {
-    "name": "artifact_publish",
+    "name": "app_publish",
     "family": "artifacts",
     "category": "artifacts",
     "audience": "agent",
@@ -4060,7 +4060,7 @@ export const SERVED_TOOLS = [
     }
   },
   {
-    "name": "artifact_update",
+    "name": "app_update",
     "family": "artifacts",
     "category": "artifacts",
     "audience": "agent",

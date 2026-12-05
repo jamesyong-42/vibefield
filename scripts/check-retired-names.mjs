@@ -114,6 +114,11 @@ export const RETIRED = [
   // after it — the host's field and its interface, the renderer's type, the product host's and the preload's door. Clear's
   // channel (`browserDataClear`) stays: the browser profiles' `clear` rides it, and the pattern leaves that key alone
   { name: "BP-D4's Clear door", pattern: /\bFieldBrowserDataHost\b|\bbrowserData\b/u },
+  // PB-9 (2026-12-05; AT-D9, the person's pick) — the app's two tools were renamed to match the page's pair (`app_publish`,
+  // `app_update`), with no alias: their first names were public one day and must not come back as a row, a verb or words
+  // that tell an agent which tool to call. The shared rows (`artifact_preview`, `artifact_unpublish`, `artifacts_list`)
+  // and every `artifact.*` door keep their names
+  { name: "the app's first tool names", pattern: /\bartifact_(?:publish|update)\b/u },
 ];
 
 /** Files that hold a retired thing ABSENT by naming it — each allowed exactly these names. */
