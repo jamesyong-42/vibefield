@@ -5,7 +5,7 @@
 > append-only ledger, one entry per landed slice · `docs/DECISIONS.md` is the decision index (status flips there;
 > definitions stay in their owning docs) · `draft/petitions/README.md` holds petition status. Law stays in the design
 > docs, the specs and `DESIGN.md`. A falsified claim gets a dated correction at its source, never only here.
-> Last rewritten: 2026-12-05, on (hashes at the land), after M625: track AT's lines alone for its third line (James's picks
+> Last rewritten: 2026-12-05, on `676f17d03`, after M625: track AT's lines alone for its third line (James's picks
 > of 2026-12-05 on the page The Page Questions: §1's live program and a dated mark on its heads, the AT block in §2,
 > its lines in §5 and §6, its row in §8, its questions in §9), made from that line's own ledger entries (M624, M625),
 > its commits and their builders' reports. Nothing else was read again. The rewrite before it: 2026-12-05, on
@@ -85,7 +85,7 @@
   *Marked 2026-12-05, at the Apps Track's second line: these heads were not read again. Main's tip at that land, and
   the ledger's last entry there (M623), are that land's: the commit after `8b3d7a13e`.*
   *Marked 2026-12-05, at the Apps Track's third line: these heads were not read again. Main's tip at that land, and
-  the ledger's last entry there (M625), are that land's: the commit after (hashes at the land).*
+  the ledger's last entry there (M625), are that land's: the commit after `676f17d03`.*
 - **The live program.** §2: TS, AO, FG, AL, **AU (updates that wait)**, **PG (the phone's Godview)**, **WI (the
   phone's way in)**, **IOS-12 (the phone's Chat, since 11-04)**, **SD (the sound identity, since 11-05)**, **UM + SE
   (the profile meters and one search, since 11-06)**, **HN (Cards in Hand: the line, the hand, Artifacts in the head)**,
@@ -2114,7 +2114,7 @@ waits James's word); sources `draft/card-stock/v5/`, `draft/card-stock/button/`)
   unsaid as eight marks, AT-D4…AT-D11, and he picked all eight ("all picked"; DECISIONS' AT row). Six keep what line 2
   built. Two were new work, built the same hour: the app's tools renamed `app_publish` and `app_update` (AT-D9 (b),
   against the lean), and on the phone a page drawn as a small card in search's strip, the pull's pour, the drop and
-  the frame (AT-D5 (a)). Landed as M624 on, at the commit after (hashes at the land). Nothing of it was seen running.
+  the frame (AT-D5 (a)). Landed as M624 on, at the commit after `676f17d03`. Nothing of it was seen running.
   On this Mac before the land, none of it the proof: every stage of `pnpm verify` green at the code tip, each alone
   (cargo 727 passed; vitest 22,892 passed, none failed); the phone's whole kit green but SparkStar's stills, this
   Mac's standing red; the landing gates not run (§6). The proof is the test Mac's whole `pnpm verify` at the landing

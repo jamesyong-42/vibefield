@@ -73142,7 +73142,8 @@ phone's. James's ruling of 2026-12-04 on an app and a page; AP-D1, AP-D4…AP-D6
 
 ## PB-9 — the app's tools are app_publish and app_update, and a URL page's card is ruled as drawn (M624)
 
-**(hashes at the land) · 4 commits, written 2026-12-05 (UTC), by subject:** "AT: DESIGN.md — a URL page's card stands
+**`f6fce9578`, `53d36de2e`, `780b97e81`, `60e44e31d`
+· 4 commits, written 2026-12-05 (UTC), by subject:** "AT: DESIGN.md — a URL page's card stands
 as drawn (AT-D4 (a)), no longer a draft" · "PB-9: contracts — the app's two tools are app_publish and app_update,
 named as the page's pair is" · "PB-9: fieldd — the artifacts room answers app_publish and app_update, and its words
 name them" · "AT: DESIGN.md — the phone's line says the Mac's URL page card is ruled, where it said a draft". The
@@ -73156,7 +73157,7 @@ by two of the track's builders, each on a branch cut from main `d995aa0217f4`: t
 the lean, his note: "rename the app's pair to match, app_publish and app_update."), here, and the phone's small card
 for a page (AT-D5 (a)), M625. **Nothing of M624 or M625 was seen in the running app or on a phone.** The line's one
 proof is the whole `pnpm verify` on the test Mac at the landing tip, ordered by the PM: the commit after
-(hashes at the land), which fills these hashes and cannot name itself. What this Mac said before it, none of it the
+`676f17d03`, which fills these hashes and cannot name itself. What this Mac said before it, none of it the
 proof, is in M625.
 
 - **What a person can do (through an agent):** the same as before, by other names. An agent publishes an app with
@@ -73179,7 +73180,8 @@ proof, is in M625.
 
 ## AP-8 — on the phone a page is a small card off the shelf too: the strip, the pour, the drop and the frame (M625)
 
-**(hashes at the land) · 2 commits, written 2026-12-05 (UTC), by subject:** "AP-8: DESIGN.md first — on the phone a
+**`b659d1b26`, `fc68ff35a`
+· 2 commits, written 2026-12-05 (UTC), by subject:** "AP-8: DESIGN.md first — on the phone a
 page is a small card off the shelf too; published pages join the strip, the pour and the drop" · "AP-8: on the phone a
 page is a small card off the shelf too — the strip, the pour, the drop and the frame; published pages join". AT-D5
 (a); AP-D1 of *Apps and Pages* as James ruled it on 2026-12-04.
